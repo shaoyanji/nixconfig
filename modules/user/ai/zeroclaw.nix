@@ -55,13 +55,26 @@
     ```
 
     The initial shell target is `agent-workers:shell`. Create extra lanes only
-    with `agent-` names, never numeric names:
+    with `agent-` names, never numeric names, then cap the pane's systemd scope
+    before sending work. tmux 3.8 moves panes out of the service cgroup into
+    `tmux-spawn-*.scope`, so the service's own `MemoryMax` does not constrain
+    pane workloads until this helper runs:
 
     ```sh
     tmux -S ${tmuxSocket} new-window -t agent-workers -n agent-example -c ${cfg.repoDir}
+    zeroclaw-agent-tmux-cap agent-workers:agent-example 192M 50%
     ```
 
-    For a shell lane, send one complete command and require an exit sentinel:
+    For non-interactive work, prefer a memory-capped transient job over typing
+    the workload directly into a pane:
+
+    ```sh
+    zeroclaw-agent-run example 192M /bin/sh -c 'cd ${cfg.repoDir} && git status --short'
+    systemctl --user status agent-job-example.service
+    journalctl --user -u agent-job-example.service -n 50 --no-pager
+    ```
+
+    For an interactive shell lane, send one complete command and require an exit sentinel:
 
     ```sh
     tmux -S ${tmuxSocket} send-keys -t agent-workers:shell 'cd ${cfg.repoDir} && git status --short; rc=$?; echo __ZC_EXIT:$rc' Enter
@@ -88,6 +101,88 @@
   '';
   xsCurlrc = pkgs.writeText "zeroclaw-xs-curlrc" ''
     resolve = "delphi.cloudforest-kardashev.ts.net:8449:100.123.145.53"
+  '';
+  agentTmuxCap = pkgs.writeShellScriptBin "zeroclaw-agent-tmux-cap" ''
+    set -eu
+
+    target="''${1:-agent-workers:shell}"
+    memory="''${2:-${cfg.workerTmux.memoryMax}}"
+    cpu="''${3:-${cfg.workerTmux.cpuQuota}}"
+
+    case "$target" in
+      agent-*:* | agent-*.* | agent-*) ;;
+      *)
+        echo "zeroclaw-agent-tmux-cap: target must use an agent-* name" >&2
+        exit 2
+        ;;
+    esac
+    case "$memory" in
+      "" | *[!A-Za-z0-9.%]*)
+        echo "zeroclaw-agent-tmux-cap: unsafe memory value: $memory" >&2
+        exit 2
+        ;;
+    esac
+    case "$cpu" in
+      "" | *[!A-Za-z0-9.%]*)
+        echo "zeroclaw-agent-tmux-cap: unsafe CPU value: $cpu" >&2
+        exit 2
+        ;;
+    esac
+
+    pane_pid=""
+    unit=""
+    for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+      pane_pid="$(${pkgs.tmux}/bin/tmux -S ${lib.escapeShellArg tmuxSocket} display-message -p -t "$target" '#{pane_pid}' 2>/dev/null || true)"
+      case "$pane_pid" in
+        "" | *[!0-9]*) ;;
+        *)
+          unit="$(sed -n 's|^.*/\(tmux-spawn-[^/]*\.scope\)$|\1|p' "/proc/$pane_pid/cgroup" 2>/dev/null | head -n 1)"
+          ;;
+      esac
+      [ -n "$unit" ] && break
+      ${pkgs.coreutils}/bin/sleep 0.1
+    done
+
+    if [ -z "$unit" ]; then
+      echo "zeroclaw-agent-tmux-cap: no tmux-spawn scope for $target" >&2
+      exit 1
+    fi
+
+    systemctl --user set-property "$unit" MemoryMax="$memory" CPUQuota="$cpu"
+    printf '%s\n' "$unit"
+  '';
+  agentRun = pkgs.writeShellScriptBin "zeroclaw-agent-run" ''
+    set -eu
+
+    if [ "$#" -lt 3 ]; then
+      echo "usage: zeroclaw-agent-run NAME MEMORY COMMAND [ARGS...]" >&2
+      exit 2
+    fi
+
+    name="$1"
+    memory="$2"
+    shift 2
+
+    case "$name" in
+      "" | *[!A-Za-z0-9-]*)
+        echo "zeroclaw-agent-run: NAME may contain only letters, digits and '-'" >&2
+        exit 2
+        ;;
+    esac
+    case "$memory" in
+      "" | *[!A-Za-z0-9.%]*)
+        echo "zeroclaw-agent-run: unsafe memory value: $memory" >&2
+        exit 2
+        ;;
+    esac
+
+    exec systemd-run --user \
+      --unit="agent-job-$name" \
+      --collect \
+      --description="ZeroClaw worker $name" \
+      -p MemoryMax="$memory" \
+      -p CPUQuota=${cfg.workerTmux.cpuQuota} \
+      "$@"
   '';
   agentTmuxStart = pkgs.writeShellScript "agent-tmux-start" ''
     set -eu
@@ -328,6 +423,8 @@ in {
           allowed_roots = [cfg.repoDir];
           shell_env_passthrough = ["XDG_CACHE_HOME" "XDG_STATE_HOME" "CURL_HOME"];
           allowed_commands = [
+            "zeroclaw-agent-run"
+            "zeroclaw-agent-tmux-cap"
             "git"
             "nix"
             "tmux"
@@ -398,7 +495,7 @@ in {
   };
 
   config = lib.mkIf cfg.enable {
-    home.packages = [cfg.package];
+    home.packages = [cfg.package agentTmuxCap agentRun];
 
     home.activation.zeroclawDirectories = lib.hm.dag.entryAfter ["writeBoundary"] ''
       run mkdir -p ${lib.escapeShellArg cfg.dataDir} \
@@ -463,6 +560,7 @@ in {
         Type = "oneshot";
         RemainAfterExit = true;
         ExecStart = agentTmuxStart;
+        ExecStartPost = "${agentTmuxCap}/bin/zeroclaw-agent-tmux-cap agent-workers:shell";
         ExecStop = agentTmuxStop;
         MemoryMax = cfg.workerTmux.memoryMax;
         CPUQuota = cfg.workerTmux.cpuQuota;

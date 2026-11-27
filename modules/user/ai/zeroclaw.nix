@@ -8,6 +8,114 @@
   cfg = config.programs.zeroclaw-user;
   tomlFormat = pkgs.formats.toml {};
   configTemplate = tomlFormat.generate "zeroclaw-config.toml" cfg.settings;
+  tmuxSocket = "${cfg.dataDir}/runtime/agent-tmux.sock";
+  xsCurlHome = "${cfg.dataDir}/curl-home";
+  fleetWorkerSkill = pkgs.writeText "fleet-worker-plane-SKILL.md" ''
+    ---
+    name: fleet-worker-plane
+    description: Use when ZeroClaw must acquire a CLI tool, run shell work, inspect the canonical nixconfig checkout, or drive a worker pane on lumi. Covers the dedicated agent tmux socket, memory limits, Nix-based tool acquisition, and xs turn logging. Never use it to touch the operator's default tmux server or another agent's pane.
+    version: "0.1.0"
+    ---
+
+    # Fleet worker plane
+
+    Lumi has about 1 GiB RAM. Do not compile Nix packages locally, do not use
+    Debian package managers, and do not run more than one substantial worker at
+    a time. Use the canonical checkout at `${cfg.repoDir}`. The older
+    `/home/devji/nixconfig` path is a snapshot without `.git`, never a source
+    of truth.
+
+    ## Acquiring tools
+
+    Prefer ephemeral Nix invocations:
+
+    ```sh
+    nix run nixpkgs#ripgrep -- --version
+    nix shell nixpkgs#ripgrep -c rg --version
+    ```
+
+    Do not use `nix profile install` for a one-off tool. If Nix starts building
+    rather than substituting, stop that lane and treat the work as too heavy for
+    lumi. Keep tool output inside the workspace or the canonical checkout.
+
+    ## Worker panes
+
+    The only tmux server ZeroClaw may drive is the dedicated agent server at:
+
+    ```sh
+    ${tmuxSocket}
+    ```
+
+    Never use `/tmp/tmux-*`, the `devin` pane, or a human's shell. Read state
+    before typing:
+
+    ```sh
+    tmux -S ${tmuxSocket} list-panes -a -F '#{session_name}:#{window_index}.#{pane_index} #{window_name} #{pane_current_command}'
+    tmux -S ${tmuxSocket} capture-pane -p -t agent-workers:shell | tail -40
+    ```
+
+    The initial shell target is `agent-workers:shell`. Create extra lanes only
+    with `agent-` names, never numeric names:
+
+    ```sh
+    tmux -S ${tmuxSocket} new-window -t agent-workers -n agent-example -c ${cfg.repoDir}
+    ```
+
+    For a shell lane, send one complete command and require an exit sentinel:
+
+    ```sh
+    tmux -S ${tmuxSocket} send-keys -t agent-workers:shell 'cd ${cfg.repoDir} && git status --short; rc=$?; echo __ZC_EXIT:$rc' Enter
+    ```
+
+    A visible command is not completion. Completion is a fresh `__ZC_EXIT:<n>`
+    line, a systemd unit result, or a verified artifact. Do not send Escape or
+    Ctrl-C to a busy pane. If the pane is a TUI rather than a shell, treat it as
+    occupied unless its own prompt is clearly idle.
+
+    ## Shared repository work
+
+    Before editing shared files, use the xs log. On lumi, export the curl
+    resolution shim first because Tailscale DNS is disabled:
+
+    ```sh
+    export CURL_HOME=${xsCurlHome}
+    cd ${cfg.repoDir}
+    task agents:xs:list SUBJECT=nixconfig:<task-id> CLAIM='<path>'
+    ```
+
+    Post `in_progress` before editing and `done` after verification. Do not use
+    handoff files as a queue.
+  '';
+  xsCurlrc = pkgs.writeText "zeroclaw-xs-curlrc" ''
+    resolve = "delphi.cloudforest-kardashev.ts.net:8449:100.123.145.53"
+  '';
+  agentTmuxStart = pkgs.writeShellScript "agent-tmux-start" ''
+    set -eu
+
+    mkdir -p ${lib.escapeShellArg cfg.dataDir}/runtime \
+      ${lib.escapeShellArg cfg.workspace} \
+      ${lib.escapeShellArg cfg.dataDir}/cache \
+      ${lib.escapeShellArg cfg.dataDir}/state
+    chmod 700 ${lib.escapeShellArg cfg.dataDir}/runtime \
+      ${lib.escapeShellArg cfg.workspace} \
+      ${lib.escapeShellArg cfg.dataDir}/cache \
+      ${lib.escapeShellArg cfg.dataDir}/state
+
+    if ${pkgs.tmux}/bin/tmux -S ${lib.escapeShellArg tmuxSocket} has-session -t agent-workers 2>/dev/null; then
+      exit 0
+    fi
+
+    ${pkgs.tmux}/bin/tmux -S ${lib.escapeShellArg tmuxSocket} \
+      new-session -d -s agent-workers -n shell -c ${lib.escapeShellArg cfg.workspace}
+    ${pkgs.tmux}/bin/tmux -S ${lib.escapeShellArg tmuxSocket} \
+      set-option -t agent-workers remain-on-exit on
+  '';
+  agentTmuxStop = pkgs.writeShellScript "agent-tmux-stop" ''
+    set -eu
+    if [ -S ${lib.escapeShellArg tmuxSocket} ]; then
+      ${pkgs.tmux}/bin/tmux -S ${lib.escapeShellArg tmuxSocket} kill-server
+    fi
+  '';
   loadEnv = lib.optionalString (cfg.envFile != null) ''
     if [ -f ${lib.escapeShellArg cfg.envFile} ]; then
       . ${lib.escapeShellArg cfg.envFile}
@@ -32,6 +140,10 @@
       USER="''${USER:-devji}" \
       SHELL=/bin/bash \
       PATH="$PATH" \
+      TERM=xterm-256color \
+      XDG_CACHE_HOME=${lib.escapeShellArg cfg.dataDir}/cache \
+      XDG_STATE_HOME=${lib.escapeShellArg cfg.dataDir}/state \
+      CURL_HOME=${lib.escapeShellArg xsCurlHome} \
       ZEROCLAW_providers__models__custom__infron__api_key="$INFRON_API_KEY" \
       ZEROCLAW_providers__models__custom__infronretry__api_key="$INFRON_API_KEY" \
       ZEROCLAW_providers__models__custom__crow__api_key="''${CROWLLM_API_KEY:-}" \
@@ -69,6 +181,30 @@ in {
       description = "Workspace the agent is constrained to.";
     };
 
+    repoDir = lib.mkOption {
+      type = lib.types.str;
+      default = "${config.home.homeDirectory}/Documents/nixconfig";
+      description = "Canonical nixconfig checkout the agent may inspect and edit through supervised worker lanes.";
+    };
+
+    workerTmux = {
+      enable = lib.mkEnableOption "the dedicated memory-capped agent tmux worker server" // {
+        default = true;
+      };
+
+      memoryMax = lib.mkOption {
+        type = lib.types.str;
+        default = "256M";
+        description = "systemd memory ceiling for the dedicated agent tmux server and its panes.";
+      };
+
+      cpuQuota = lib.mkOption {
+        type = lib.types.str;
+        default = "50%";
+        description = "systemd CPU quota for the dedicated agent tmux server and its panes.";
+      };
+    };
+
     memoryMax = lib.mkOption {
       type = lib.types.str;
       default = "160M";
@@ -82,7 +218,7 @@ in {
     };
 
     settings = lib.mkOption {
-      type = tomlFormat.type;
+      inherit (tomlFormat) type;
       default = {
         schema_version = 4;
 
@@ -156,6 +292,7 @@ in {
           runtime_profile = "lumi";
           risk_profile = "supervised";
           channels = ["telegram.home"];
+          skill_bundles = ["fleet"];
           workspace = {
             path = cfg.workspace;
             unrestricted_filesystem = false;
@@ -188,7 +325,55 @@ in {
           workspace_only = true;
           require_approval_for_medium_risk = true;
           block_high_risk_commands = true;
+          allowed_roots = [cfg.repoDir];
+          shell_env_passthrough = ["XDG_CACHE_HOME" "XDG_STATE_HOME" "CURL_HOME"];
+          allowed_commands = [
+            "git"
+            "nix"
+            "tmux"
+            "task"
+            "systemd-run"
+            "systemctl"
+            "journalctl"
+            "curl"
+            "jq"
+            "yq"
+            "toon"
+            "ls"
+            "cat"
+            "grep"
+            "find"
+            "echo"
+            "pwd"
+            "wc"
+            "head"
+            "tail"
+            "date"
+            "df"
+            "du"
+            "uname"
+            "uptime"
+            "hostname"
+            "free"
+            "python"
+            "python3"
+            "pip"
+            "node"
+            "npm"
+            "cargo"
+            "mkdir"
+            "cp"
+            "mv"
+            "touch"
+            "sed"
+            "awk"
+            "tar"
+            "install"
+            "timeout"
+          ];
         };
+
+        skill_bundles.fleet = {};
 
         memory = {
           backend = "sqlite.default";
@@ -216,8 +401,23 @@ in {
     home.packages = [cfg.package];
 
     home.activation.zeroclawDirectories = lib.hm.dag.entryAfter ["writeBoundary"] ''
-      run mkdir -p ${lib.escapeShellArg cfg.dataDir} ${lib.escapeShellArg cfg.workspace}
-      run chmod 700 ${lib.escapeShellArg cfg.dataDir} ${lib.escapeShellArg cfg.workspace}
+      run mkdir -p ${lib.escapeShellArg cfg.dataDir} \
+        ${lib.escapeShellArg cfg.workspace} \
+        ${lib.escapeShellArg cfg.dataDir}/runtime \
+        ${lib.escapeShellArg cfg.dataDir}/cache \
+        ${lib.escapeShellArg cfg.dataDir}/state \
+        ${lib.escapeShellArg xsCurlHome} \
+        ${lib.escapeShellArg cfg.dataDir}/shared/skills/fleet/fleet-worker-plane
+      run chmod 700 ${lib.escapeShellArg cfg.dataDir} \
+        ${lib.escapeShellArg cfg.workspace} \
+        ${lib.escapeShellArg cfg.dataDir}/runtime \
+        ${lib.escapeShellArg cfg.dataDir}/cache \
+        ${lib.escapeShellArg cfg.dataDir}/state \
+        ${lib.escapeShellArg xsCurlHome}
+      run rm -f ${lib.escapeShellArg cfg.dataDir}/shared/skills/fleet/fleet-worker-plane/SKILL.md
+      run install -m 0644 ${fleetWorkerSkill} ${lib.escapeShellArg cfg.dataDir}/shared/skills/fleet/fleet-worker-plane/SKILL.md
+      run rm -f ${lib.escapeShellArg xsCurlHome}/.curlrc
+      run install -m 0600 ${xsCurlrc} ${lib.escapeShellArg xsCurlHome}/.curlrc
     '';
 
     systemd.user.services.zeroclaw = {
@@ -238,14 +438,49 @@ in {
         PrivateTmp = true;
         ProtectSystem = "strict";
         ProtectHome = "read-only";
-        ReadWritePaths = cfg.dataDir;
+        ReadWritePaths = "${cfg.dataDir} ${cfg.repoDir}";
         UMask = "0077";
         StandardOutput = "journal";
         StandardError = "journal";
         Environment = [
           "HOME=${config.home.homeDirectory}"
           "USER=${config.home.username}"
-          "PATH=${config.home.homeDirectory}/.nix-profile/bin:/usr/local/bin:/usr/bin:/bin"
+          "PATH=${config.home.homeDirectory}/.nix-profile/bin:/nix/var/nix/profiles/default/bin:/usr/local/bin:/usr/bin:/bin"
+          "XDG_CACHE_HOME=${cfg.dataDir}/cache"
+          "XDG_STATE_HOME=${cfg.dataDir}/state"
+          "CURL_HOME=${xsCurlHome}"
+        ];
+      };
+      Install.WantedBy = ["default.target"];
+    };
+
+    systemd.user.services.agent-tmux = lib.mkIf cfg.workerTmux.enable {
+      Unit = {
+        Description = "Dedicated memory-capped tmux server for ZeroClaw worker panes";
+        After = ["default.target"];
+      };
+      Service = {
+        Type = "oneshot";
+        RemainAfterExit = true;
+        ExecStart = agentTmuxStart;
+        ExecStop = agentTmuxStop;
+        MemoryMax = cfg.workerTmux.memoryMax;
+        CPUQuota = cfg.workerTmux.cpuQuota;
+        NoNewPrivileges = true;
+        PrivateTmp = true;
+        ProtectSystem = "strict";
+        ProtectHome = "read-only";
+        ReadWritePaths = "${cfg.dataDir} ${cfg.repoDir}";
+        UMask = "0077";
+        StandardOutput = "journal";
+        StandardError = "journal";
+        Environment = [
+          "HOME=${config.home.homeDirectory}"
+          "USER=${config.home.username}"
+          "PATH=${config.home.homeDirectory}/.nix-profile/bin:/nix/var/nix/profiles/default/bin:/usr/local/bin:/usr/bin:/bin"
+          "XDG_CACHE_HOME=${cfg.dataDir}/cache"
+          "XDG_STATE_HOME=${cfg.dataDir}/state"
+          "CURL_HOME=${xsCurlHome}"
         ];
       };
       Install.WantedBy = ["default.target"];

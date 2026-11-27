@@ -317,7 +317,7 @@ tasks:
       STANDALONE:
         sh: |
           nix eval --json .?submodules=1#homeConfigurations --apply 'c: builtins.attrNames c' 2>/dev/null \
-            | grep -Fxq -- "\"$(hostname)\"" && echo yes || echo no
+            | jq -e --arg host "$(hostname)" 'index($host) != null' >/dev/null && echo yes || echo no
     cmds:
       - |
         set -o pipefail

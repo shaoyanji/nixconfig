@@ -223,6 +223,20 @@ tasks:
     cmds:
       - bash scripts/task/clanker.sh devshell {{.CLI_ARGS}}
 
+  clanker:browser:
+    desc: Run one agent-browser session script on clanker through nix shell (no local browser)
+    summary: >
+      `task clanker:browser -- tests/clanker-browser/session.sh --wait` uploads
+      one POSIX shell session script, enters the pinned
+      `github:numtide/llm-agents.nix#agent-browser` package with `nix shell` in
+      clanker's overlay container, runs the whole browser session there, and
+      fetches `$CLANKER_OUT` back to `.clanker-out/<job>/out`. Script the whole
+      open → act → snapshot → close flow in one file; the ephemeral container is
+      the cleanup boundary for Chromium. Lumi only uploads the script and polls
+      the job.
+    cmds:
+      - bash scripts/task/clanker.sh browser {{.CLI_ARGS}}
+
   clanker:serve:
     desc: Run a service on clanker in a detached tmux session (no published port)
     summary: >

@@ -45,6 +45,7 @@ usage: clanker.sh <command> [args]
   go <pkg> [--wait]      send the tree, `go build` on the box, fetch the binary
   profile [--wait]       send the tree, build and activate homeConfigurations.clanker
   devshell <path[#shell]> [cmd]  send the tree, run a command inside that devShell
+  browser <script> [--wait]    run one agent-browser session script in the overlay container
   serve <name> <port> <cmd>   run a service in a detached tmux session on the box
   services               which tmux services are up, and on which port
   clean-overlay --yes      delete the reproducible /data/nix-overlay build cache
@@ -79,7 +80,7 @@ shq() {
 
 ensure_docker_overlay() {
   local free_kb min_free_kb
-  min_free_kb="${CLANKER_MIN_FREE_KB:-2097152}"
+  min_free_kb="${CLANKER_MIN_FREE_KB:-1048576}"
   free_kb="$(api_exec "df -Pk /data | awk 'NR==2 {print \$4}'" | tr -d '\r' | awk 'NF' | tail -1)"
   case "$free_kb" in
     ''|*[!0-9]*) echo 'clanker: could not measure /data free space' >&2; return 1 ;;
@@ -99,6 +100,16 @@ start_container_job() {
 
 docker_nix_bin() {
   api_exec 'readlink -f "$HOME/.nix-profile/bin/nix"' | tr -d '\r' | awk 'NF' | tail -1
+}
+
+llm_agents_browser_ref() {
+  local rev
+  rev="$(jq -r '.nodes["llm-agents"].locked.rev // empty' "$ROOT/flake.lock")"
+  case "$rev" in
+    ????????????????????????????????????????) ;;
+    *) die 'flake.lock does not pin llm-agents to a git revision' ;;
+  esac
+  printf 'github:numtide/llm-agents.nix/%s#agent-browser' "$rev"
 }
 
 new_id() {
@@ -430,6 +441,49 @@ go version || true" >/dev/null
       rc=0
       bash "$here/clanker.sh" wait "$id" || rc=$?
       bash "$here/clanker.sh" logs "$id" 200
+      exit "$rc"
+    fi
+    ;;
+  browser)
+    script="${1:-}"
+    shift || true
+    waitflag=0
+    [ "${1:-}" = "--wait" ] && waitflag=1
+    [ -n "$script" ] && [ -f "$script" ] || die 'browser needs a local session script: clanker.sh browser <script> [--wait]'
+    id="$(new_id)"
+    push_tree "$id"
+    ensure_docker_overlay || die "clanker docker overlay is not ready"
+    nixbin="$(docker_nix_bin)"
+    [ -n "$nixbin" ] || die "could not resolve clanker nix binary"
+    browser_ref="$(llm_agents_browser_ref)"
+    api_put "$script" "$JOBS/$id/browser.sh" 0755
+
+    inner="$(mktemp)"
+    cat >"$inner" <<EOF
+set -eu
+mkdir -p /job/out /job/home /job/xdg-cache
+export HOME=/job/home XDG_CACHE_HOME=/job/xdg-cache CLANKER_OUT=/job/out
+cd /src
+$nixbin --extra-experimental-features 'nix-command flakes pipe-operators' \
+  --option sandbox false \
+  --option build-users-group '' \
+  --option builders '' \
+  --option max-jobs 4 \
+  --option cores 1 \
+  --option substituters 'https://cache.numtide.com https://shaoyanji.cachix.org https://nix-cache-edge.jisifu.workers.dev https://cache.nixos.org' \
+  --option trusted-public-keys 'niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g= shaoyanji.cachix.org-1:3XUZGFcaq5bXFKwtCR+POG81Hh6WfTqf50Bmz4VHpj0= delphi.edge-1:SAQXl68hP2k5mhlWOIXCyQXFD1rVelBB22oTKQkFzwk= cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY=' \
+  shell --no-write-lock-file '$browser_ref' -c /bin/sh -c 'for fc in /nix/store/*-fontconfig-*/etc/fonts/fonts.conf; do [ -f "\$fc" ] || continue; export FONTCONFIG_FILE="\$fc"; break; done; exec /bin/sh /job/browser.sh'
+EOF
+    api_put "$inner" "$JOBS/$id/inner.sh" 0755
+    rm -f "$inner"
+
+    start_container_job "$id" inner.sh >/dev/null
+    printf '%s\n' "$id"
+    if [ "$waitflag" = 1 ]; then
+      rc=0
+      bash "$here/clanker.sh" wait "$id" || rc=$?
+      bash "$here/clanker.sh" logs "$id" 200
+      bash "$here/clanker.sh" result "$id" || true
       exit "$rc"
     fi
     ;;

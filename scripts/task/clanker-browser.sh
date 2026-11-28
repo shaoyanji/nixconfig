@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
-# agent-browser on InstaBox clanker: the same argv a local run would take, the
-# machine's stdout and exit status back. Quoting is the whole job — the eval
-# script has spaces and quotes, and `instabox.sh exec` joins its arguments, so
-# each one is double-quoted here (backslash-escaped argv splitting fails on
-# clanker's side: the `\(` form arrives as a syntax error).
+# Legacy per-command agent-browser adapter for InstaBox clanker: the same argv
+# a local run would take, the machine's stdout and exit status back. New work
+# should use `task clanker:browser`, which runs a whole session script through
+# the pinned numtide package in the overlay container; this adapter assumes the
+# browser is already installed on clanker and leaves its state outside that
+# cleanup boundary. Quoting is still the whole job — the eval script has spaces
+# and quotes, and `instabox.sh exec` joins its arguments, so each one is
+# double-quoted here (backslash-escaped argv splitting fails on clanker's side:
+# the `\(` form arrives as a syntax error).
 set -uo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 

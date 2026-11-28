@@ -17,7 +17,7 @@ esac
 mkdir -p "$job_dir/tmp" "$job_dir/build"
 chmod 1777 "$job_dir/tmp" "$job_dir/build"
 
-exec docker run --rm --cap-add SYS_ADMIN \
+exec docker run --rm --cap-add SYS_ADMIN --shm-size=512m \
   -v /nix:/host-nix:ro \
   -v "$overlay:/ovl" \
   -v "$src_dir:/src" \

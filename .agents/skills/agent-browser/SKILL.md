@@ -40,6 +40,59 @@ ad-hoc run still goes through `github:`. On a `full`-tier host it is simply
 `--option builders ""` keeps the invocation off nixbuild.net: a cache hit costs
 nothing, a compile would bill the free tier.
 
+### Offloading browser work from lumi
+
+Do not install or run this browser on lumi. Use clanker's batch session surface:
+
+```bash
+task clanker:browser -- tests/clanker-browser/session.sh --wait
+```
+
+The task uploads one POSIX shell script, starts clanker's pinned Alpine overlay
+container, enters the root flake's pinned numtide package with `nix shell
+github:numtide/llm-agents.nix/<locked-rev>#agent-browser`, and runs the whole
+browser session there. Chromium, its runtime memory, its crashpad processes and
+its Nix store growth stay on clanker; lumi only uploads the script, polls the
+job, and downloads `$CLANKER_OUT` into `.clanker-out/<job>/out`.
+
+Write the entire open → act → snapshot/evaluate → capture → close sequence in
+that one script. The container is ephemeral, so a second task invocation is a
+new browser session. `tests/clanker-browser/session.sh` is the canonical proof:
+it fills and clicks a deterministic local HTML form, verifies the DOM mutation,
+and writes snapshot text plus a PNG screenshot. Scripts run under Alpine
+`/bin/sh`; write POSIX shell, not bash-only shell, and put result files under
+`$CLANKER_OUT`. The script also sets `AGENT_BROWSER_SESSION=clanker-proof`;
+use a distinct session name for any parallel browser task.
+
+The container has two browser-specific traps. `task clanker:browser` handles
+fontconfig and shared memory; the session script still owns the browser launch
+flags:
+
+- Alpine has no `/etc/fonts/fonts.conf`. Without `FONTCONFIG_FILE`, Nix
+  Chromium aborts in Skia/fontconfig and `agent-browser open` degenerates into
+  a 25-second load timeout followed by `CDP connection closed`. The runner
+  selects the `fonts.conf` shipped in the Nix closure after `nix shell` has
+  materialized it.
+- The container runs as root, so Chromium needs `--no-sandbox`; that
+  deliberately disables Chromium's own sandbox inside the ephemeral container.
+  Treat the container as the exposure boundary and do not put high-value
+  browser profiles or secrets there. Pass `--args '--no-sandbox,--disable-dev-shm-usage'`
+  on the opening command as the proof script does. The container also runs with
+  `--shm-size=512m`, while
+  `--disable-dev-shm-usage` avoids the small default `/dev/shm` trap.
+
+Measured proof on 2026-11-28, job `20261128T121103-28f9fb`: `agent-browser
+0.45.0` opened `file:///job/out/proof.html` with rc 0, waited for `#name`,
+filled `clanker-proof`, clicked `#go`, evaluated `"Hello clanker-proof"`, and
+saved an 8,717-byte PNG with the correct `89504e47` signature. During the run
+lumi's lowest observed `MemAvailable` was 432,336 KiB and memory pressure
+`some avg10` stayed 0.00; no Chromium or `agent-browser` process ran on lumi.
+
+`scripts/task/clanker-browser.sh` is the older per-command adapter. It is kept
+for legacy callers, but it assumes a browser already installed on clanker and
+leaves browser processes/state outside the overlay container. New work should
+use `task clanker:browser` instead.
+
 ### Authenticated pages (basic auth)
 
 Chrome drops credentials embedded in a URL, so send the header yourself. It is

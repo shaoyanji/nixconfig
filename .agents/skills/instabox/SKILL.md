@@ -96,6 +96,7 @@ work that is measured in minutes and has a result to copy back — not state.
 | A closure imported here | `task clanker:closure -- 'homeConfigurations.lumi.activationPackage'` — build remotely, stream `nix-store --export` back, import locally |
 | A Go binary | `task clanker:go -- ./modules/services/turns-dashboard --wait` |
 | Anything in the repo checkout | `task clanker:run -- '<cmd>'`, then `clanker:wait`, `clanker:logs`, `clanker:result` |
+| A browser session | `task clanker:browser -- tests/clanker-browser/session.sh --wait` — `nix shell` enters the pinned numtide `agent-browser`, the ephemeral overlay container owns Chromium, `$CLANKER_OUT` comes back |
 | Anything else | `task clanker:job -- '<cmd>'` — no tree upload |
 
 **The job is a directory**, not a process: `/data/jobs/<id>/{cmd.sh,log,exit}`. The
@@ -123,16 +124,24 @@ large toolchain, drive a browser, or otherwise exceed lumi's 961 MiB RAM:
 ```bash
 task clanker:run -- 'make heavy-target'
 task clanker:devshell -- ./templates/agent-shell#default 'agent-browser --version'
+task clanker:browser -- tests/clanker-browser/session.sh --wait
 task clanker:closure -- 'homeConfigurations.lumi.activationPackage'
 task clanker:nix -- 'hostChecks.x86_64-linux.fern' --wait
 ```
 
 `devshell` is the interactive-environment analogue: the committed tree and the
-flake shell cross to the box. `closure` is the Nix handoff: clanker compiles or
-substitutes the closure, then lumi imports the finished store paths. A local
-activation can still create tiny profile/generation symlinks, but it must not
-compile the substantial closure. SSH gateway failure does not block either
-path; only `clanker:ssh` and `clanker:forward` still need SSH.
+flake shell cross to the box. `browser` is the browser analogue: one POSIX
+shell script crosses with the job, `nix shell` enters the root flake's pinned
+`github:numtide/llm-agents.nix/<locked-rev>#agent-browser`, and the entire open
+→ act → inspect → capture → close session runs in the ephemeral overlay
+container. Put artifacts in `$CLANKER_OUT`; after `--wait` they are under
+`.clanker-out/<job>/out`. Because the container exits at the end, Chromium and
+its crashpad/helper processes do not leak into clanker's host environment.
+`closure` is the Nix handoff: clanker compiles or substitutes the closure, then
+lumi imports the finished store paths. A local activation can still create tiny
+profile/generation symlinks, but it must not compile the substantial closure.
+SSH gateway failure does not block these paths; only `clanker:ssh` and
+`clanker:forward` still need SSH.
 
 Watch both disks, not just `/data`: the original single-user Nix store is `/nix`
 on the small root filesystem, while jobs and home live on `/data`. Nix builds
@@ -145,15 +154,18 @@ offload box — but it is the storage boundary that keeps the 16 GiB root disk
 from filling. Measured 2026-11-28: the lumi Home Manager activation closure
 built through this path, root stayed at 901 MiB free, `/data/nix-overlay` grew
 to about 2.0 GiB, and lumi imported the six generation paths it was missing.
-The browser shell is the capacity ceiling, not a failure: downloading Chromium
-and its media stack grew the overlay to about 4.5 GiB and left `/data` at
-380 MiB free, after which the reproducible overlay cache was reset and `/data`
-returned to 5.0 GiB free. The Nix task paths therefore refuse to start when
-`/data` has under 2 GiB free (`CLANKER_MIN_FREE_KB` overrides), and
-`task clanker:clean-overlay -- --yes` is the explicit cache reset. `task
-clanker:status` prints both filesystems. Do not delete `/data/nixroot`,
-`/data/nix-offload`, `/data/nix-overlay`, job directories, swapfiles or the Nix
-store as an improvised fix.
+The browser shell is the capacity ceiling, not a failure: the pinned
+`agent-browser` closure carries Chromium and its media stack. Once warm it
+occupies about 2.5 GiB in `/data/nix-overlay`; after the measured browser
+proof `/data` had about 1.8 GiB free while root still had about 900 MiB free.
+A cold browser run therefore needs several GiB of `/data` slack, while a warm
+re-run is small. The Nix task paths refuse to start when `/data` has under
+1 GiB free (`CLANKER_MIN_FREE_KB` overrides), but that floor is not a sizing
+proof for a cold closure. `task clanker:clean-overlay -- --yes` is the
+explicit cache reset and forces the next browser run to download its closure
+again. `task clanker:status` prints both filesystems. Do not delete
+`/data/nixroot`, `/data/nix-offload`, `/data/nix-overlay`, job directories,
+swapfiles or the Nix store as an improvised fix.
 
 ## What is on the box
 

@@ -312,6 +312,18 @@ ss -lntH "sport = :22" 2>/dev/null | grep -q . || exit 7' >/dev/null
 
   api_exec_stdout "$id" "mkdir -p ~/.ssh && chmod 700 ~/.ssh && touch ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys && if ! grep -qF $qkeypart ~/.ssh/authorized_keys 2>/dev/null; then echo $qpub >> ~/.ssh/authorized_keys; fi && grep -qF $qkeypart ~/.ssh/authorized_keys" >/dev/null
 
+  # clanker's tunnel token and runner already live under /data; the bootstrap
+  # keeps the token owner-only and revives the connector when a stop/start did
+  # not preserve processes. This is deliberately not a system service rewrite:
+  # the currently running connector is left alone.
+  api_exec_stdout "$id" '[ -x /data/bin/cloudflared-run ] || exit 8
+[ ! -f /data/etc/cloudflared.env ] || chmod 600 /data/etc/cloudflared.env
+if ! pgrep -x cloudflared >/dev/null 2>&1; then
+  setsid nohup /data/bin/cloudflared-run >/tmp/clanker-cloudflared.log 2>&1 &
+  sleep 2
+fi
+pgrep -x cloudflared >/dev/null 2>&1 || exit 9' >/dev/null
+
   remote_ip="$(api_exec_stdout "$id" 'curl -4fsS --max-time 15 https://www.cloudflare.com/cdn-cgi/trace 2>/dev/null | sed -n "s/^ip=//p" | head -1' | tr -d '\r' | awk 'NF' | tail -1)"
   case "$remote_ip" in
     *[!0-9.]*) die "could not measure the machine's Cloudflare-seen egress address" ;;

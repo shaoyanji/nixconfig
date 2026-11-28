@@ -19,6 +19,33 @@ tasks:
     cmds:
       - FORMAT="{{.FORMAT | default "toon"}}" {{.APPS_DB}} search {{.CLI_ARGS}}
 
+  # Scouting's blind half. These five EU vendors publish openings on their own
+  # pages and never on the aggregators this lane polls, so silence in the record
+  # is unfetched coverage, not a closed market: an empty ATS feed means nobody
+  # onboarded that employer, not that it is not hiring. Read-only and
+  # network-free; `checks:apps:vendors` guards the entry points, and `apps:add`
+  # stays the only write path.
+  apps:vendors:
+    desc: EU open-source vendor careers pages no sweep has read (read-only, adds no rows)
+    summary: >
+      LINBIT (DRBD), B1 Systems (Linux infrastructure), Univention (identity),
+      Open-Xchange (groupware) and Proxmox (virtualisation) are the EU vendors
+      closest to this fleet, and their openings never reach the boards this lane
+      polls: an empty ATS feed for them is unfetched coverage, not a closed
+      market. This prints the five entry points and the rule that counts a page
+      as fetched — one that needs JavaScript or a mailto application is
+      unfetched, not empty.       All five were read on 2026-11-24 (four already held a live row), so
+      re-read rather than refile. Prints only: a row waits for the hold.
+    cmds:
+      - |
+        printf '%s\t%s\t%s\t%s\n' \
+          'LINBIT' 'Linz, AT' 'DRBD, block storage' 'https://www.linbit.com/en/careers/' \
+          'B1 Systems' 'Munich, DE' 'Linux infrastructure' 'https://www.b1-systems.de/jobs' \
+          'Univention' 'Bremen, DE' 'identity, UCS' 'https://www.univention.de/karriere/' \
+          'Open-Xchange' 'Bremen/Cologne, DE' 'mail, groupware' 'https://careers.open-xchange.com/' \
+          'Proxmox' 'Vienna, AT' 'virtualisation, Ceph' 'https://www.proxmox.com/en/careers'
+        printf '\nA page that needs JavaScript or a mailto application is unfetched, not empty.\n'
+
   apps:get:
     desc: View one application and the mail linked to it
     cmds:

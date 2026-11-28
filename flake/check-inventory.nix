@@ -10,6 +10,8 @@
     "checks:appflow:gate" = "leaf";
     "checks:appflow:resolve" = "leaf";
     "checks:appflow:triage" = "leaf";
+    "checks:apps:vendors" = "leaf";
+    "checks:apps:vendors:test" = "leaf";
     "checks:audit:system" = "leaf";
     "checks:blast" = "leaf";
     "checks:boot" = "host";

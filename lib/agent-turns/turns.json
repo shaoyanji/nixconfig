@@ -1,8 +1,108 @@
 {
-  "generated": "2026-11-28T16:18:01Z",
+  "generated": "2026-11-28T16:21:19Z",
   "count": 200,
-  "pin": "159b5dbcc6187650535e82373827f0806bba095ffb0459725feb96ed8358bd14",
+  "pin": "1849e25517f47d89878d6ee34c8a0ceb236dc466f09a36e96182640f7a1870ca",
   "turns": [
+    {
+      "id": "2ee102f1-34a4-42a9-a032-bb0ec68307b4",
+      "ts": "2026-11-28T16:21:06Z",
+      "source": "devin",
+      "subject": "nixconfig:lumi-autonomous-worker-20261128",
+      "action": "claim: build lumi into the bounded autonomous ZeroClaw worker node with firecrawl, qmd vault memory, clanker control, maintenance tasks and Home Manager self-update",
+      "outcome": "in_progress",
+      "claims": [
+        "modules/user/ai",
+        "hosts/lumi.nix",
+        "taskfiles",
+        "scripts/task"
+      ],
+      "files": [
+        "modules/user/ai/zeroclaw.nix",
+        "hosts/lumi.nix"
+      ],
+      "base_commit": "65c2215f284a1c34364de958eeef6429cdfb4c80",
+      "branch": "devin/lumi-clanker-codespaces",
+      "frame": "03hbjkb5x6xbkqbub8m779xij"
+    },
+    {
+      "id": "27bc6973-9f16-495b-afb6-f62a392a183e",
+      "ts": "2026-11-28T16:19:52Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:steward-devin-chain-1719",
+      "action": "chain-change 0.99/0.98: drive agents:1.1 devin — collapse one dead shared-module chain, fail-first gate, commit only own paths (do not touch delphi/lumi/inventory dirty edits), push",
+      "outcome": "in_progress",
+      "claims": [
+        "modules",
+        "flake/check-inventory.nix"
+      ],
+      "files": [],
+      "base_commit": "fd0f93f0d8bf6c8de96e214f525c7ab5d89973ed",
+      "branch": "main",
+      "frame": "03hbjk2hloz235caul13k2en7"
+    },
+    {
+      "id": "14543efa-c581-4082-a16f-ce46bc931b69",
+      "ts": "2026-11-28T16:19:20Z",
+      "source": "freebuff",
+      "subject": "nixconfig:steward-egress-gate-1718",
+      "action": "claim: freebuff builds checks:egress:identity fail-first from the note's own past text (79.215.107.59), wires the fixture and the task, one note line in egress-architecture",
+      "outcome": "in_progress",
+      "claims": [
+        "AGENTS.nix",
+        "taskfiles/checks.yml",
+        "scripts/task/egress-identity-check.sh",
+        "tests/egress-identity"
+      ],
+      "files": [],
+      "base_commit": "da1eeffdd1b536c65218a7eaf3dd11f6f6330f03",
+      "branch": "main",
+      "frame": "03hbjjypk5e2tmdedljbk6sft"
+    },
+    {
+      "id": "22b402ab-43ae-4a59-b85a-982abbc632b1",
+      "ts": "2026-11-28T16:18:59Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:steward-egress-gate-1718",
+      "action": "gate-change 1.00/1.00: drive ssh-hosts:2.1 delphi freebuff — fail-first gate on rotated scraping egress identity, prove old identity fails, AGENTS.nix note, push origin/main",
+      "outcome": "in_progress",
+      "claims": [
+        "AGENTS.nix",
+        "taskfiles/checks.yml"
+      ],
+      "files": [],
+      "base_commit": "fd0f93f0d8bf6c8de96e214f525c7ab5d89973ed",
+      "branch": "main",
+      "frame": "03hbjjw7grobk5q0ov3fdtk9x"
+    },
+    {
+      "id": "61cc34cf-1880-4163-8bf3-bbf2ddb0269b",
+      "ts": "2026-11-28T16:18:58Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:steward-cv-dl-proof-1718",
+      "action": "gate-change 0.78/0.62 (needs_review, decisive margin): drive ssh-hosts:1.1 freebuff — prove CV PDF downloads byte-for-byte vs build, fail-first gate on broken links, push origin/main",
+      "outcome": "in_progress",
+      "claims": [
+        "scripts/task/cv-ats-check.sh",
+        "taskfiles/checks.yml"
+      ],
+      "files": [],
+      "base_commit": "fd0f93f0d8bf6c8de96e214f525c7ab5d89973ed",
+      "branch": "main",
+      "frame": "03hbjjw5xmmyno8x098gfmxnh"
+    },
+    {
+      "id": "96983762-28f7-4c39-96c8-96bf5fd8b4e8",
+      "ts": "2026-11-28T16:18:37Z",
+      "source": "devin",
+      "subject": "nixconfig:steward-devin-gate-1708",
+      "action": "landed: checks:nushell:abi:test — the quick-chain scan found six gates with no fail-first fixture; checks:tasks/policies self-fixture, and nushell:abi is the one that evaluates anything. A nix shim on PATH answers the script's evals with a split pin: drifted pin refused with polars named, dead evaluator exits 2 not the drift code, live pin passes unshimmed | gate: checks:quick green rc=0 zero failures, verify 192/192, tasks no hard violations, shellcheck clean",
+      "outcome": "done",
+      "claims": [],
+      "files": [],
+      "base_commit": "fd0f93f0d8bf6c8de96e214f525c7ab5d89973ed",
+      "branch": "main",
+      "frame": "03hbjjtm3hlqjrrjin1g9ppph"
+    },
     {
       "id": "c2b1a0ab-6309-4c86-8126-7e3fcda2c454",
       "ts": "2026-11-28T16:17:58Z",
@@ -2964,88 +3064,6 @@
       "base_commit": "c992e7926cc3c5386b98988541c3fb57a6565abd",
       "branch": "main",
       "frame": "03hbgkv0jb7eycuftahhi5cn5"
-    },
-    {
-      "id": "1fdc52de-bc2c-4643-a22e-d9cd4c7d2d93",
-      "ts": "2026-11-28T07:05:51Z",
-      "source": "tmux-pane-steward",
-      "subject": "nixconfig:pane-2-freebuff-cv-ats-publish",
-      "action": "drive: publish CV ATS audit as static surface from .#sites.cv-ats-site, verify live pages, push origin/main | gate: publish",
-      "outcome": "in_progress",
-      "claims": [],
-      "files": [],
-      "base_commit": "c992e792",
-      "branch": "main",
-      "frame": "03hbgjuc206kxyxfi0aaivqwl"
-    },
-    {
-      "id": "16f71c76-4771-4334-8049-e77d042dcb47",
-      "ts": "2026-11-28T07:05:39Z",
-      "source": "buffy",
-      "subject": "nixconfig:freebuff-cv-ats-publish-20261128",
-      "action": "landed: cv-ats audit published to cv-ats-8lh.pages.dev (build r83jw9cm, 15 files, 6/6 CVs match records). Gates: checks:site:published:ats PASS 15/15 bytes, checks:site:orphans:ats PASS 7/7, matt:cv:ats:drift PASS 15/15. No tree change, so no commit: main == origin/main == c992e792 (published surface already declared).",
-      "outcome": "done",
-      "claims": [],
-      "files": [],
-      "base_commit": "c992e7926cc3c5386b98988541c3fb57a6565abd",
-      "branch": "main",
-      "frame": "03hbgjsygqejgdil4713rmwv4"
-    },
-    {
-      "id": "3c10b012-5d09-4e04-8520-d793d78d0961",
-      "ts": "2026-11-28T07:05:34Z",
-      "source": "buffy",
-      "subject": "nixconfig:freebuff-cv-ats-publish-20261128",
-      "action": "claim: publish .#sites.cv-ats-site to cv-ats-8lh.pages.dev, prove with checks:site:published:ats + :orphans:ats + matt:cv:ats:drift, confirm main pushed",
-      "outcome": "in_progress",
-      "claims": [
-        "lib/cv-ats-site.nix",
-        "lib/cv-ats-report.py",
-        "taskfiles/site-manifest.json"
-      ],
-      "files": [],
-      "base_commit": "c992e7926cc3c5386b98988541c3fb57a6565abd",
-      "branch": "main",
-      "frame": "03hbgjscbnz5t7eklkhwlvwhw"
-    },
-    {
-      "id": "0615416f-2dfe-4962-9531-8bd0d26653df",
-      "ts": "2026-11-28T07:00:23Z",
-      "source": "buffy",
-      "subject": "nixconfig:freebuff-cv-blog-republish-20261128",
-      "action": "landed: blog CV surface republished from the build. Baseline gate reproduced 6/6 stale PDFs; copied the six PDFs into shaoyanji.is-a.dev assets/files + _site; agents:cv:publish-check now PASS 6/6 linked; blog pushed ea63c93..c629d10; live sha256 6/6 equal to /tmp/matt-site after Pages rebuilt.",
-      "outcome": "done",
-      "claims": [],
-      "files": [],
-      "base_commit": "c992e7926cc3c5386b98988541c3fb57a6565abd",
-      "branch": "main",
-      "frame": "03hbgiryhloxfpfkf0zoyzm1u"
-    },
-    {
-      "id": "33370640-58f2-475b-a53e-a1132163be45",
-      "ts": "2026-11-28T06:59:19Z",
-      "source": "tmux-pane-steward",
-      "subject": "nixconfig:freebuff-cv-republish",
-      "action": "Republish blog CV surface shaoyanji.is-a.dev/cv (publish)",
-      "outcome": "in_progress",
-      "claims": [],
-      "files": [],
-      "base_commit": "c992e7926cc3c5386b98988541c3fb57a6565abd",
-      "branch": "main",
-      "frame": "03hbgikf49ixrleeoftq5jcdh"
-    },
-    {
-      "id": "7b5a57b1-41bf-4a1d-ac31-2b188014971c",
-      "ts": "2026-11-28T06:53:39Z",
-      "source": "buffy",
-      "subject": "nixconfig:freebuff-cv-packet-publish-20261128",
-      "action": "landed: Hisolutions packet refined + CVs republished. Fleet count follows the inventory (26 NixOS -> 'more than twenty') in packet and site; label/summary DevOps-targeted, DevOps skills split, unbacked AWS Lambda dropped, postal 79261 fixed, letter rebuilt (pipeline/rollback/EWE mandate). Packet 2p CV + 1p letter. Gate: matt:cv:evidence PASS (138 items, 16 keywords, 7 providers), matt:cv:check PASS 14/14 live PDFs == artifact.",
-      "outcome": "done",
-      "claims": [],
-      "files": [],
-      "base_commit": "c992e7926cc3c5386b98988541c3fb57a6565abd",
-      "branch": "main",
-      "frame": "03hbghgiujuip9ehr6jnrozyy"
     }
   ]
 }

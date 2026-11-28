@@ -1538,6 +1538,27 @@ tasks:
     cmds:
       - bash tests/appflow-resolve/run.sh
 
+  checks:apps:vendors:
+    desc: "[gate] The five EU vendor careers entry points are distinct https pages and the fetcher rule holds"
+    summary: >
+      LINBIT, B1 Systems, Univention, Open-Xchange and Proxmox publish openings
+      only on their own pages, so an empty ATS feed for them reads as "no
+      openings" — the 2026-11-24 gap. `task apps:vendors` is the executable half;
+      this gate reads its table and fails on a row downgraded to http, a mailto
+      address, a copy-paste duplicate, a dropped vendor, a doubled name, or a
+      deleted unfetched-not-empty rule, because each makes the table report
+      coverage the lane does not have. No network: a page that went JS-only is
+      outside what a gate may check. Vars: ROWS= a captured table. ~0.1 s.
+    env:
+      ROWS: '{{.ROWS | default ""}}'
+    cmds:
+      - bash scripts/task/apps-vendors-check.sh
+
+  checks:apps:vendors:test:
+    desc: Fixture for checks:apps:vendors — http, mailto, duplicate, dropped vendor, doubled name, deleted rule
+    cmds:
+      - bash tests/apps-vendors/run.sh
+
   checks:career:
     desc: Fixture for the career corpus — import, export, set, add and rm against a stub API
     summary: >

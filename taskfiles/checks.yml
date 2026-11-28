@@ -53,6 +53,7 @@ tasks:
       - task: checks:site:links:test
       - task: checks:site:copies:test
       - task: checks:site:deploy:test
+      - task: checks:site:routing:test
       - task: checks:cv:downloads:test
       - task: checks:docs:links:test
       - task: checks:egress:identity
@@ -336,6 +337,38 @@ tasks:
       both ways.
     cmds:
       - bash tests/site-deploy/run.sh
+
+  checks:site:routing:
+    desc: "[gate] Every page in this tree's matt-site build offers the CV its record names"
+    summary: >
+      A CV anchor naming another subject's PDF resolves, downloads and carries
+      `download`, so `site-links.sh` is satisfied and the reader gets the wrong
+      document. `site-routing.sh` judges that, but ran only inside the `matt-site`
+      derivation: the build a deploy publishes had no answer. This resolves `.#sites.matt-site.outPath` (never building) and
+      judges it with this tree's records — one anchor per page, the CV the record
+      names, the twin locale agreeing. An unbuilt attr is exit 2 with its build
+      command, not a pass. Vars: DIR=, RECORDS=, ATTR=. Exit 0 routed, 1 a page
+      disagrees, 2 cannot tell.
+    env:
+      DIR: '{{.DIR | default ""}}'
+      RECORDS: '{{.RECORDS | default ""}}'
+      ATTR: '{{.ATTR | default ""}}'
+    cmds:
+      - bash scripts/task/site-routing-check.sh
+
+  checks:site:routing:test:
+    desc: Fixture for checks:site:routing — a stale href, a dropped page, an unshipped CV, a disagreeing twin
+    summary: >
+      The routing defect is the one the link gate cannot see, so the fixture
+      seeds it rather than a missing file: a page whose anchor resolves to
+      another subject's CV. Also two anchors on one page, a page the build
+      dropped, a CV the record names but the build omits, a German twin that
+      disagrees, a record with no `cv`, an index pointing at a tailored CV, and
+      an anchor with no href. The attr branch runs against a stub `nix`: a real
+      build passes, an unbuilt one and a failed eval cannot tell, and so do a
+      missing record directory and a DIR that is not a directory.
+    cmds:
+      - bash tests/site-routing/run.sh
 
   checks:site:headers:
     desc: "[gate] The live Pages deployment applies the headers the build's _headers declares"

@@ -1,8 +1,142 @@
 {
-  "generated": "2026-11-28T17:32:45Z",
+  "generated": "2026-11-28T17:41:59Z",
   "count": 200,
-  "pin": "448eaf278fc05947320cdef9d92fbe85bcc74a658501b00987018362973e027b",
+  "pin": "24fc1ccb2a2a7d72f7fbae697b53fa75e57f7db84e024d13ac1072f11c04ef47",
   "turns": [
+    {
+      "id": "803fdf5e-32b3-45ad-9e8a-c5bbab142ba6",
+      "ts": "2026-11-28T17:40:53Z",
+      "source": "devin",
+      "subject": "nixconfig:steward-devin-byteproof-1827",
+      "action": "failed with definitive measurement: red never fires on delphi either — xs-services host toplevel drv byte-identical across turns.json churn, same as ares. turns.json reaches no host closure; services read the projection at runtime. Nothing to pin. Corrected record: nix-index instability was parallel inventory.toml edits — byte-proofs need a quiescent tree",
+      "outcome": "failed: premise falsified on both host shapes",
+      "claims": [],
+      "files": [],
+      "base_commit": "773e21452a149c5f48f5bec005b96695858b768d",
+      "branch": "main",
+      "frame": "03hbjzw74j1n8y0aq6juw5e19"
+    },
+    {
+      "id": "b29f276b-535d-491e-9a63-675767e260e0",
+      "ts": "2026-11-28T17:38:49Z",
+      "source": "freebuff",
+      "subject": "nixconfig:cv-evidence-1835",
+      "action": "landed: checks:cv:evidence + checks:cv:evidence:test. Commit eb32ca88 on origin/main. At the tip: cv:ats 15/15, site:published 28/28, cv:evidence 138 items/16 DevOps/7 providers/1 packet, cv:published 6+records, cv:blog 6, fixture 4 cases, checks:tasks and check:verify PASS (215 rows).",
+      "outcome": "done",
+      "claims": [
+        "taskfiles/checks.yml",
+        "scripts/task/tests/cv-evidence"
+      ],
+      "files": [
+        "scripts/task/cv-evidence-check.sh",
+        "tests/cv-evidence/run.sh",
+        "taskfiles/checks.yml",
+        "flake/check-inventory.nix"
+      ],
+      "base_commit": "eb32ca88a3219bf5b6cae26158b56d3d40e29021",
+      "branch": "gate5",
+      "frame": "03hbjzhnnd0ay14cgsdebo98f"
+    },
+    {
+      "id": "ba6c0abf-07f3-442a-9b0b-5ef9fb98c61a",
+      "ts": "2026-11-28T17:38:47Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:steward-gate-ssh1-1834",
+      "action": "claim: checks:site:routing gate + tests/site-routing fixture — site-routing.sh is the wrong-CV judge but ran only inside the matt-site derivation, so a stored build (what a deploy publishes) had no standalone answer and no fixture",
+      "outcome": "in_progress",
+      "claims": [
+        "scripts/task/site-routing-check.sh",
+        "tests/site-routing",
+        "taskfiles/checks.yml",
+        "flake/check-inventory.nix"
+      ],
+      "files": [],
+      "base_commit": "773e21452a149c5f48f5bec005b96695858b768d",
+      "branch": "main",
+      "frame": "03hbjzhhlr08v72ke0dhrjncq"
+    },
+    {
+      "id": "4c10c0ec-aadd-49e6-97e4-f6f4a2cea772",
+      "ts": "2026-11-28T17:38:05Z",
+      "source": "hermes",
+      "subject": "nixconfig:zeroclaw-iteration-ceiling",
+      "action": "Claim: raise resident zeroclaw agent iteration ceiling in canonical nixconfig source; routed to ssh-hosts:1 freebuff pane",
+      "outcome": "in_progress",
+      "claims": [
+        "modules/user/ai/zeroclaw.nix"
+      ],
+      "files": [],
+      "base_commit": "cb7b77847781025e425e4be7ef617457553aecf1",
+      "branch": "main",
+      "frame": "03hbjzciug9u5pz4cpmjlxbne"
+    },
+    {
+      "id": "d90f9bd3-f85b-40d9-97f3-52eeb0a37026",
+      "ts": "2026-11-28T17:38:01Z",
+      "source": "devin",
+      "subject": "nixconfig:steward-chain-ssh4-1808",
+      "action": "landed: roles.home no longer shadows user.ai.antigravity-cli; the hmAiFeatures leaf owns the import, with audit plus fail-first gate | gate: antigravity chain+fixture, checks:tasks, check:verify, yaml/intents PASS; fern drv byte-identical",
+      "outcome": "done",
+      "claims": [
+        "modules",
+        "taskfiles",
+        "flake/check-inventory.nix",
+        "scripts/task",
+        "tests",
+        "docs/ops/hm-chain-audit.md"
+      ],
+      "files": [
+        "modules/roles/home.nix",
+        "docs/ops/hm-chain-audit.md",
+        "taskfiles/checks.yml",
+        "flake/check-inventory.nix",
+        "scripts/task/antigravity-chain-check.sh",
+        "tests/antigravity-chain/run.sh",
+        "lib/agent-turns/turns.json"
+      ],
+      "base_commit": "eb32ca88a3219bf5b6cae26158b56d3d40e29021",
+      "branch": "main",
+      "frame": "03hbjzc2rdpyyw8xxvy5ww0ug"
+    },
+    {
+      "id": "4a9e4959-3a1c-4aaf-b9b3-64afe4e24c00",
+      "ts": "2026-11-28T17:37:06Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:steward-gate-ssh1-1834",
+      "action": "gate-change 0.99: next CV/site fail-first gate, prove red then green, push",
+      "outcome": "in_progress",
+      "claims": [
+        "scripts/task/site-*-check.sh",
+        "tests/site-*"
+      ],
+      "files": [],
+      "base_commit": "773e21452a149c5f48f5bec005b96695858b768d",
+      "branch": "main",
+      "frame": "03hbjz5m3w3x6vn5pnfsr88nv"
+    },
+    {
+      "id": "9c91412a-3766-48be-bc30-44e0c293798f",
+      "ts": "2026-11-28T17:33:46Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:steward-ssh2-gate-1729",
+      "action": "landed: checks:site:deploy:test — 16 cases over every answer the deploy gate has (another build, hand copy, missing, dangling, unbuilt, eval failure, TARGET refs); mutant gate fails 8. Also intents: declared devin-cli, red on main and refusing any commit that staged turns.json | gate: deploy:test + checks:tasks + checks:intents PASS, pushed 0/0",
+      "outcome": "done",
+      "claims": [
+        "tests/site-deploy",
+        "taskfiles/checks.yml",
+        "flake/check-inventory.nix",
+        "flake/intents.nix"
+      ],
+      "files": [
+        "tests/site-deploy/run.sh",
+        "taskfiles/checks.yml",
+        "flake/check-inventory.nix",
+        "flake/intents.nix"
+      ],
+      "base_commit": "773e21452a149c5f48f5bec005b96695858b768d",
+      "branch": "main",
+      "frame": "03hbjyi5bhb6xtpq0e0j0f2ay"
+    },
     {
       "id": "2cd0e682-43af-476a-9e8a-2075bdd24b36",
       "ts": "2026-11-28T17:29:40Z",
@@ -3047,131 +3181,6 @@
       "base_commit": "d2cf5a3ab991c67cf01db7d91f3541fe2e8d7865",
       "branch": "main",
       "frame": "03hbhqiq7cv9wcvh3iss00ssv"
-    },
-    {
-      "id": "a3f7ccfc-75b9-4019-96ba-888f53451213",
-      "ts": "2026-11-28T10:43:01Z",
-      "source": "freebuff",
-      "subject": "nixconfig:pane-2-freebuff-publish-20261128",
-      "action": "claim: publish /cv/ static surface from this tree — build .#sites.matt-site, copy PDFs to the blog checkout, prove agents:cv:publish-check, push",
-      "outcome": "in_progress",
-      "claims": [
-        "lib/matt/cv-*.json",
-        "AGENTS.nix"
-      ],
-      "files": [],
-      "base_commit": "d2cf5a3ab991c67cf01db7d91f3541fe2e8d7865",
-      "branch": "main",
-      "frame": "03hbhq9l0qacjmawy08kiypce"
-    },
-    {
-      "id": "02a987ba-9b13-4470-96ef-1712bbb8fda1",
-      "ts": "2026-11-28T10:42:10Z",
-      "source": "tmux-pane-steward",
-      "subject": "nixconfig:pane-2-freebuff-publish-20261128",
-      "action": "publish /cv/ static surface, prove site gate, push",
-      "outcome": "in_progress",
-      "claims": [
-        "lib/matt/cv-*.json",
-        "AGENTS.nix"
-      ],
-      "files": [],
-      "base_commit": "d2cf5a3ab991c67cf01db7d91f3541fe2e8d7865",
-      "branch": "main",
-      "frame": "03hbhq3l5e3fvd35jea7z4sa8"
-    },
-    {
-      "id": "4c5712e8-7ac0-4881-a88a-f79546faa3cc",
-      "ts": "2026-11-28T10:40:27Z",
-      "source": "devin",
-      "subject": "nixconfig:devin-flake-projection-audit-2026-11-28",
-      "action": "landed: projection audit note closed — 32/32 hosts eval clean, no failing host; freebuff-next lane declared and note-ledger ceiling ratcheted | gate: checks:hosts 32/32 eval PASS + checks:quick PASS + agents-notes-schema PASS + checks:intents PASS",
-      "outcome": "done",
-      "claims": [
-        "AGENTS.nix",
-        "scripts/task/repo-blobs.sh",
-        "flake/intents.nix"
-      ],
-      "files": [
-        "AGENTS.nix",
-        "scripts/task/repo-blobs.sh",
-        "flake/intents.nix",
-        "lib/agent-turns/turns.json"
-      ],
-      "base_commit": "10a2712f87f536ab3930fb318e9e7764772db7af",
-      "branch": "main",
-      "frame": "03hbhprixgx5yp8sc5hl09h09"
-    },
-    {
-      "id": "1e5f0bd6-0cbf-4bf1-846c-5eace64efb08",
-      "ts": "2026-11-28T10:36:45Z",
-      "source": "freebuff",
-      "subject": "nixconfig:freebuff-cv-publish",
-      "action": "landed: visual check on docs + matt EN/DE + DE PDF; lebrel closed as REJECTED note (no note existed; the item was the dead stash change) with AGENTS_CEILING ratcheted to 520560; packet note distilled to what landed | gate: nixcachix hygiene PASS on eb1a24d3, checks:nix:comments PASS in a clean worktree, pages deployed 447 notes",
-      "outcome": "done",
-      "claims": [],
-      "files": [],
-      "base_commit": "10a2712f87f536ab3930fb318e9e7764772db7af",
-      "branch": "main",
-      "frame": "03hbhp1i5zi58ukypvzewmwni"
-    },
-    {
-      "id": "3f5a8386-5dce-41de-be32-e5159d153c81",
-      "ts": "2026-11-28T10:33:26Z",
-      "source": "devin",
-      "subject": "nixconfig:devin-flake-projection-audit-2026-11-28",
-      "action": "claim: declare the observed freebuff-next lane so the intents gate returns green",
-      "outcome": "in_progress",
-      "claims": [
-        "flake/intents.nix"
-      ],
-      "files": [],
-      "base_commit": "10a2712f87f536ab3930fb318e9e7764772db7af",
-      "branch": "main",
-      "frame": "03hbhoe6p8ylficy7ya3nxy0n"
-    },
-    {
-      "id": "87a8c399-cbe2-4e9b-bdb0-6e1b81e604ad",
-      "ts": "2026-11-28T10:30:21Z",
-      "source": "devin",
-      "subject": "nixconfig:devin-flake-projection-audit-2026-11-28",
-      "action": "claim: add the shrink-only note-ledger ceiling edit needed to land the audit note",
-      "outcome": "in_progress",
-      "claims": [
-        "AGENTS.nix scripts/task/repo-blobs.sh"
-      ],
-      "files": [],
-      "base_commit": "10a2712f87f536ab3930fb318e9e7764772db7af",
-      "branch": "main",
-      "frame": "03hbhnsj39tur4ckdh5rc5wli"
-    },
-    {
-      "id": "38ad9188-0fed-445e-a741-2686700aaf38",
-      "ts": "2026-11-28T10:22:04Z",
-      "source": "devin",
-      "subject": "nixconfig:lumi-clanker-codespaces",
-      "action": "landed: API-first clanker jobs plus overlay-container Nix/devshell/closure offload; gates checks:tasks, checks:nix:shell, checks:nix:lint, checks:host HOST=lumi PASS",
-      "outcome": "done",
-      "claims": [
-        "scripts/task/clanker.sh",
-        "scripts/task/clanker-container.sh",
-        "taskfiles/instabox.yml",
-        ".agents/skills/instabox/SKILL.md",
-        "modules/user/ai/zeroclaw.nix"
-      ],
-      "files": [
-        "scripts/task/clanker.sh",
-        "scripts/task/clanker-container.sh",
-        "scripts/task/instabox.sh",
-        "scripts/task/nix-fmt.sh",
-        "taskfiles/instabox.yml",
-        ".agents/skills/instabox/SKILL.md",
-        "modules/user/ai/zeroclaw.nix",
-        "hosts/lumi.nix"
-      ],
-      "base_commit": "f877e13acd860343f1f8d32de3a7fd24a9a3f642",
-      "branch": "devin/lumi-clanker-codespaces",
-      "frame": "03hbhm69de3ashyk2l62yrv7i"
     }
   ]
 }

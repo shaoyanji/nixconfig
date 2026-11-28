@@ -166,6 +166,8 @@
     "checks:site:copies:test" = "leaf";
     "checks:site:deploy" = "leaf";
     "checks:site:deploy:test" = "leaf";
+    "checks:site:routing" = "leaf";
+    "checks:site:routing:test" = "leaf";
     "checks:site:headers" = "leaf";
     "checks:site:headers:test" = "leaf";
     "checks:site:links" = "leaf";

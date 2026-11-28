@@ -79,7 +79,7 @@ remains as the pilot record under the `checks:modules:dead` keep-list.
 | frieren | chain + user overrides | `aria2-user-fallback` off, `hermes-user` on — additive merges |
 | fern | chain + **feature/leaf subsets** | `hmFeatures` = 6/7 in inventory — drops `desktop` (dwlDesktop owns its compositor); `hmAi` subtracts `antigravity-cli` because the APU's broken RDRAND aborts agy; the dead `dms` system feature is subtracted and `fleet.dankShell.enable = false` keeps the HM shell inputs off the fork |
 | cassini | chain (`base macos`) | darwin — `desktop`/`niri` layer self-gates on Linux; eval-level trap documented in roles/home.nix |
-| scratch | chain + **custom HM fork** | `fleet.hmUserModules` is `user.base` + `user.desktop.appimage-menu`, so `roles.home` is not imported; the dead `dms` system feature is subtracted and `fleet.dankShell.enable = false` keeps the HM shell inputs off the dwl fork |
+| scratch | chain + **custom HM fork** | `fleet.hmUserModules` is `user.base` alone, so `roles.home` is not imported; the dead `dms` system feature is subtracted and `fleet.dankShell.enable = false` keeps the HM shell inputs off the dwl fork; `appimage-menu` arrives once through `profiles.dwl-desktop` systemPackages, byte-identical to the retired HM copy |
 
 Feature → module map (`roles/home.nix`): `systemd-policy` `dev`
 `ai` (selector-daemon; the antigravity-cli leaf itself arrives through

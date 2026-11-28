@@ -1,6 +1,6 @@
 # appimage-menu — the AppImage library as a menu of names. Body lives here, not
 # a loose .sh (writeShellApplication lints at build). Consumers:
-# modules/profiles/dwl-desktop.nix, hosts/scratch/configuration.nix.
+# modules/profiles/dwl-desktop.nix.
 # Library reads nothing until a pick — flake/policies.nix#library-content-is-not-scheduled.
 {pkgs, ...}:
 pkgs.writeShellApplication {

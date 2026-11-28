@@ -167,13 +167,13 @@ in {
           compact_context = true;
           prompt_injection_mode = "compact";
           strict_tool_parsing = true;
-          max_tool_iterations = 4;
-          max_actions_per_hour = 20;
+          max_tool_iterations = 40;
+          max_actions_per_hour = 100;
           max_cost_per_day_cents = 25;
           shell_timeout_secs = 20;
-          max_delegation_depth = 1;
+          max_delegation_depth = 2;
           delegation_timeout_secs = 60;
-          agentic_timeout_secs = 120;
+          agentic_timeout_secs = 600;
           max_history_messages = 20;
           max_context_tokens = 8000;
           parallel_tools = false;

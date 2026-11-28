@@ -1,8 +1,132 @@
 {
-  "generated": "2026-11-28T18:23:58Z",
+  "generated": "2026-11-28T18:28:04Z",
   "count": 200,
-  "pin": "43f08682a391264af6f6338fa6542d80df0ba455867ee81f2485f7a1d69b7974",
+  "pin": "acea66425a9bf844d7936066c6563389cc6103151766590b64e75b00cd841509",
   "turns": [
+    {
+      "id": "69cf6af1-e6df-4a33-a416-5bd27309d536",
+      "ts": "2026-11-28T18:27:39Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:steward-gate-agents2-blogcheck-1927",
+      "action": "gate-change - fresh blog published-check fail-first fixture, ignore stale blocked claims, push",
+      "outcome": "in_progress",
+      "claims": [
+        "scripts/task/site-published-check.sh"
+      ],
+      "files": [],
+      "base_commit": "0758db84a4c2c77ed579f75d91901937d3afbfca",
+      "branch": "main",
+      "frame": "03hbk913k7uwmwp2uklj3btvs"
+    },
+    {
+      "id": "3e9f84d6-c28d-4378-9f60-5ccb84e1521c",
+      "ts": "2026-11-28T18:26:58Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:steward-gate-ssh1-1922",
+      "action": "claim: CV deploy gate — fail-first coverage of pages-deploy's readiness half (no URL, a page still 404, every page live) | gate: checks:site:deploy:test + check:verify",
+      "outcome": "in_progress",
+      "claims": [
+        "tests/site-deploy"
+      ],
+      "files": [],
+      "base_commit": "139f7148559f2ae8e8a6ca0afc9b19aac9ff9a12",
+      "branch": "main",
+      "frame": "03hbk8wbwzzyzsgc7qfqbem0j"
+    },
+    {
+      "id": "e104eba6-cc63-42eb-9b55-b4c742090159",
+      "ts": "2026-11-28T18:26:58Z",
+      "source": "freebuff",
+      "subject": "nixconfig:steward-gate-agents2-1922",
+      "action": "blocked: path is already gated. CLAIM=scripts/task/site-published-check.sh already has tests/site-published/run.sh (4 cases) + checks:site:published:test at taskfiles/checks.yml:1518, landed 8833034d — nothing to add. The blog gate the action text names is the real gap: scripts/task/blog-published-check.sh has 0 SCHEME/PORT seams and no tests/site-published-blog dir. Re-aim CLAIM=scripts/task/blog-published-check.sh,tests/site-published-blog.",
+      "outcome": "blocked: claimed path already fixtured in 8833034d; blog gate is the actual gap, claim names the wrong sibling",
+      "claims": [],
+      "files": [],
+      "base_commit": "7e8cce84aaf2e0de56da6145287bee77c58a0ed1",
+      "branch": "gate8",
+      "frame": "03hbk8wadk0vxrsquqh7hgza8"
+    },
+    {
+      "id": "3ce3bb6c-187f-4e5b-852d-724a1a38a665",
+      "ts": "2026-11-28T18:26:52Z",
+      "source": "devin",
+      "subject": "nixconfig:steward-chain-ssh4-1915",
+      "action": "landed: pruned kali standalone-HM shell.starship shadow; roles.minimal already reaches it through user.base → shell. Added checks:starship:chain + fixture. Red: live tree exited 1 naming host-inventory:287; green: seeded old list names both entries. Gates PASS: checks:host kali MODE=eval before+after (316/40), starship chain(:test), shell chain, yaml, tasks, verify, shellcheck; starship/nushell/tmux true.",
+      "outcome": "done",
+      "claims": [
+        "modules/services",
+        "modules/home-manager"
+      ],
+      "files": [
+        "flake/host-inventory.nix",
+        "scripts/task/starship-chain-check.sh",
+        "tests/starship-chain/run.sh",
+        "taskfiles/checks.yml",
+        "flake/check-inventory.nix",
+        "docs/ops/hm-chain-audit.md"
+      ],
+      "base_commit": "a8ca12253b9b944bc21e36aa0a7600e24462c5a2",
+      "branch": "HEAD",
+      "frame": "03hbk8vlyxxmvlil8561uzc8n"
+    },
+    {
+      "id": "e6a52ff0-d7a7-497d-8588-70da3e6ad3f1",
+      "ts": "2026-11-28T18:26:24Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:steward-gate-ssh2-1922",
+      "action": "gate-change 0.98 - ATS published fail-first fixture, red→green, push",
+      "outcome": "in_progress",
+      "claims": [
+        "tests/site-published-ats"
+      ],
+      "files": [],
+      "base_commit": "139f7148559f2ae8e8a6ca0afc9b19aac9ff9a12",
+      "branch": "main",
+      "frame": "03hbk8sbd1ek786b9z7h1gu7u"
+    },
+    {
+      "id": "e72e10d9-46b3-4bb4-b8e2-013cef3d5829",
+      "ts": "2026-11-28T18:26:24Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:steward-gate-ssh1-1922",
+      "action": "gate-change 1.00 - CV deploy gate fail-first coverage, red→green, push",
+      "outcome": "in_progress",
+      "claims": [
+        "tests/site-deploy"
+      ],
+      "files": [],
+      "base_commit": "139f7148559f2ae8e8a6ca0afc9b19aac9ff9a12",
+      "branch": "main",
+      "frame": "03hbk8sav9lk7gstrelydq47e"
+    },
+    {
+      "id": "c16eddd3-18ef-44c3-8123-7c541ea0a063",
+      "ts": "2026-11-28T18:26:24Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:steward-gate-agents2-1922",
+      "action": "gate-change 0.81 - blog published-check fail-first fixture, red→green, push",
+      "outcome": "in_progress",
+      "claims": [
+        "scripts/task/site-published-check.sh"
+      ],
+      "files": [],
+      "base_commit": "139f7148559f2ae8e8a6ca0afc9b19aac9ff9a12",
+      "branch": "main",
+      "frame": "03hbk8sadn9fagtcrndazlo1t"
+    },
+    {
+      "id": "4992e042-9f0b-4df1-ab74-bf67290f347d",
+      "ts": "2026-11-28T18:24:30Z",
+      "source": "devin",
+      "subject": "nixconfig:steward-gate-agents1-1915",
+      "action": "landed: modules:validate fail-first fixture; validate_registry exit path was dead — gate could never fail, now returns nonzero; seeds missing-file knob + corrupt TOML exit nonzero naming seed | gate: checks:quick PASS rc=0 + modules:validate:test PASS + check:verify 228/228",
+      "outcome": "done",
+      "claims": [],
+      "files": [],
+      "base_commit": "139f7148559f2ae8e8a6ca0afc9b19aac9ff9a12",
+      "branch": "main",
+      "frame": "03hbk8evx6lzu6o3lgg21y8b3"
+    },
     {
       "id": "4619b558-51d5-4d8b-a8fd-fb17fd90f148",
       "ts": "2026-11-28T18:20:23Z",
@@ -3056,127 +3180,6 @@
       "base_commit": "64470fddb4987e8e5b2d5d8d33ac50ec8f94f4c0",
       "branch": "main",
       "frame": "03hbikcog5ldzh8f6qm12tu0a"
-    },
-    {
-      "id": "3eaaf421-21d2-4a3d-b710-ce5bacc04856",
-      "ts": "2026-11-28T13:16:19Z",
-      "source": "freebuff",
-      "subject": "nixconfig:freebuff-gate-blog-20261128-1402",
-      "action": "landed: the blog gate was a false positive — the sourcemap names the gem path as well as the ruby; norm now collapses both, 117/117 on blog main c629d10, and real byte edits still fail | gate: checks:quick PASS + checks:site:published:blog PASS",
-      "outcome": "done",
-      "claims": [],
-      "files": [],
-      "base_commit": "fda5a48a7b0b2a880b946031539abf892098df43",
-      "branch": "main",
-      "frame": "03hbik7mvt6f9tn1230zanion"
-    },
-    {
-      "id": "36ebc13f-82a0-40d6-9c63-dac23e251367",
-      "ts": "2026-11-28T13:09:00Z",
-      "source": "freebuff",
-      "subject": "nixconfig:freebuff-gate-blog-20261128-1402",
-      "action": "claim: checks:site:published:blog is a false positive — live is c629d10's build, only the sourcemap sources prefix differs; widen norm, prove strict, push",
-      "outcome": "in_progress",
-      "claims": [
-        "scripts/task"
-      ],
-      "files": [],
-      "base_commit": "abc9c394d0c88f8caa3f9cffa2e63f46c89056a8",
-      "branch": "main",
-      "frame": "03hbiis51uyeiinqzz730g7es"
-    },
-    {
-      "id": "73bb3454-0d34-42cc-9f90-a752eeb9bc0f",
-      "ts": "2026-11-28T13:08:58Z",
-      "source": "devin",
-      "subject": "nixconfig:devin-next-gate-20261128-1402",
-      "action": "landed: inventory-chain-features now accepts canonical chains or a feature name as the base, composes the expected feature list, and still validates + feature suffixes; pre-fix proof failed on frieren-canary naming microvm as an incomplete chain, then testvm and frieren-canary were canonicalized to inventory + microvm; both preserved microvms pass ALLOW_PRESERVED eval (1528 and 1539 assertions); pre-commit refreshed the agent-turns pin | gate: checks:quick PASS",
-      "outcome": "done",
-      "claims": [
-        "flake/checks.nix",
-        "taskfiles/check.yml"
-      ],
-      "files": [],
-      "base_commit": "64470fddb4987e8e5b2d5d8d33ac50ec8f94f4c0",
-      "branch": "main",
-      "frame": "03hbiirxmwfelnbkc6vbn1ya0"
-    },
-    {
-      "id": "6b089fef-b7ed-4caf-9053-e2418d45ad96",
-      "ts": "2026-11-28T13:07:40Z",
-      "source": "freebuff",
-      "subject": "nixconfig:freebuff-gate-blog-20261128-1402",
-      "action": "landed: nothing to land — checks:site:published:blog is already in the tree at abc9c394 and passes: blog checkout clean at c629d10 == origin/main, production rebuild 117 files, 117/117 served files byte-equal (clock, sitemap lastmod, ruby path normalised only). nixconfig 0 commits ahead of origin/main, blog repo clean, so no push was needed | gate: checks:site:published:blog PASS, checks:quick PASS",
-      "outcome": "done",
-      "claims": [],
-      "files": [],
-      "base_commit": "abc9c394d0c88f8caa3f9cffa2e63f46c89056a8",
-      "branch": "main",
-      "frame": "03hbiiisnen6krt8rjimdwlnd"
-    },
-    {
-      "id": "5d5f1ed9-8aa5-4943-9e18-bb4c732cd0cc",
-      "ts": "2026-11-28T13:04:00Z",
-      "source": "freebuff",
-      "subject": "nixconfig:freebuff-gate-blog-20261128-1402",
-      "action": "claim: re-issue of the landed blog gate; run checks:site:published:blog (byte-for-byte rebuild of blog main vs shaoyanji.is-a.dev) and push if anything is pending",
-      "outcome": "in_progress",
-      "claims": [
-        "flake/checks.nix",
-        "taskfiles/check.yml"
-      ],
-      "files": [],
-      "base_commit": "abc9c394d0c88f8caa3f9cffa2e63f46c89056a8",
-      "branch": "main",
-      "frame": "03hbiht2njcvxn3wqz95gudb8"
-    },
-    {
-      "id": "e406e0e5-b86b-4c55-bfb0-29092f6847f8",
-      "ts": "2026-11-28T13:03:42Z",
-      "source": "devin",
-      "subject": "nixconfig:devin-next-gate-20261128-1402",
-      "action": "claim: gate-change — extend projected-host chain validation to feature-base chains",
-      "outcome": "in_progress",
-      "claims": [
-        "flake/checks.nix",
-        "taskfiles/check.yml"
-      ],
-      "files": [],
-      "base_commit": "abc9c394d0c88f8caa3f9cffa2e63f46c89056a8",
-      "branch": "main",
-      "frame": "03hbihqwa587jkzzv9n1dl1jw"
-    },
-    {
-      "id": "ba8af37d-c175-47ea-b485-76ee50ae575f",
-      "ts": "2026-11-28T13:03:28Z",
-      "source": "tmux-pane-steward",
-      "subject": "nixconfig:freebuff-gate-blog-20261128-1402",
-      "action": "gate-change 1.0: verify blog build byte-for-byte, push",
-      "outcome": "in_progress",
-      "claims": [
-        "flake/checks.nix",
-        "taskfiles/check.yml"
-      ],
-      "files": [],
-      "base_commit": "abc9c394d0c88f8caa3f9cffa2e63f46c89056a8",
-      "branch": "main",
-      "frame": "03hbihpjo9hjglvfz4l15xqvv"
-    },
-    {
-      "id": "93ca859b-7f2e-4cfd-96fa-3ac39296da45",
-      "ts": "2026-11-28T13:02:42Z",
-      "source": "tmux-pane-steward",
-      "subject": "nixconfig:devin-next-gate-20261128-1402",
-      "action": "gate-change 1.0: add+prove next missing check, push",
-      "outcome": "in_progress",
-      "claims": [
-        "flake/checks.nix",
-        "taskfiles/check.yml"
-      ],
-      "files": [],
-      "base_commit": "abc9c394d0c88f8caa3f9cffa2e63f46c89056a8",
-      "branch": "main",
-      "frame": "03hbihjxz58v7s1sd7is509aq"
     }
   ]
 }

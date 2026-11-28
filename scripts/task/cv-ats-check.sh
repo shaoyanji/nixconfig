@@ -36,8 +36,17 @@
 # an unrelated French ATS site: a gate that derived the host would compare this
 # build with a stranger's files and call the stranger drift.
 #
+# `--published` asks it of the six PDFs a reader downloads from the CV site:
+# `.#sites.matt-site` byte for byte, and then the served bytes read back through
+# the assertions below against the records `.#sites.cv-ats-site` carries. A byte
+# gate alone proves the reader got some build's file; the build-time audit alone
+# proves the derivation's copy. Neither proves what is on the wire still parses
+# as the record, and `checks:site:published` reports "6 of 28 files" rather than
+# the document — so this names the CV that drifted.
+#
 # Usage: cv-ats-check.sh --record RECORD.json [--application APP.json] PDF
 #        cv-ats-check.sh --deployed [URL]
+#        cv-ats-check.sh --published [URL]
 # Exit: 0 parity holds, 1 a property is missing, 2 bad usage, no pdftotext, no
 #       artifact, or no host recorded for the target.
 set -uo pipefail
@@ -46,6 +55,7 @@ record=""
 application=""
 pdf=""
 deployed=0
+published=0
 url=""
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -59,6 +69,16 @@ while [ "$#" -gt 0 ]; do
       ;;
     --deployed)
       deployed=1
+      shift
+      case "${1:-}" in
+        http://* | https://*)
+          url=$1
+          shift
+          ;;
+      esac
+      ;;
+    --published)
+      published=1
       shift
       case "${1:-}" in
         http://* | https://*)
@@ -147,9 +167,117 @@ if [ "$deployed" = 1 ]; then
     printf 'cv-ats-check: %s of %s deployed file(s) diverge from %s\n' "$drift" "$((same + drift))" "$artifact"
     exit 1
   fi
-  printf 'cv-ats-check: %s file(s) at %s match %s\n' "$same" "$host" "$artifact"
+      printf 'cv-ats-check: %s file(s) at %s match %s\n' "$same" "$host" "$artifact"
   exit 0
 fi
+
+if [ "$published" = 1 ]; then
+  # The CVs a reader downloads, not the audit that describes them.
+  if [ "$deployed" = 1 ]; then
+    echo "cv-ats-check: --deployed and --published ask two different surfaces; pick one" >&2
+    exit 2
+  fi
+  for tool in jq curl nix; do
+    command -v "$tool" >/dev/null 2>&1 || {
+      echo "cv-ats-check: $tool missing" >&2
+      exit 2
+    }
+  done
+
+  # Two evals and no build: a gate spends no build budget, so an unbuilt tree is
+  # a "cannot tell" and names the task that builds it.
+  build=${BUILD:-}
+  [ -n "$build" ] || build=$(nix eval --raw .#sites.matt-site.outPath 2>/dev/null) || build=""
+  [ -n "$build" ] || {
+    echo "cv-ats-check: .#sites.matt-site.outPath does not evaluate here — cannot tell" >&2
+    exit 2
+  }
+  [ -d "$build" ] || {
+    echo "cv-ats-check: $build is not built here — build .#sites.matt-site at the commit under test (task matt:build) first" >&2
+    exit 2
+  }
+
+  records=${RECORDS:-}
+  if [ -z "$records" ]; then
+    audit=$(nix eval --raw .#sites.cv-ats-site.outPath 2>/dev/null) || audit=""
+    records=${audit:+$audit/records}
+  fi
+  [ -n "$records" ] && [ -d "$records" ] || {
+    echo "cv-ats-check: no records for the six CVs — build .#sites.cv-ats-site at the commit under test (task dev:site:build:cv-ats) or pass RECORDS=" >&2
+    exit 2
+  }
+
+  host=${url:-${HOST:-}}
+  if [ -z "$host" ]; then
+    manifest=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/taskfiles/site-manifest.json
+    name=$(jq -r '.targets["matt"].deployHostname // empty' "$manifest" 2>/dev/null)
+    host=https://${name:-matt.bountystash.com}
+  fi
+  host=${host%/}
+
+  work=$(mktemp -d)
+  trap 'rm -rf "$work"' EXIT
+  ok=0
+  drift=0
+  defect=0
+  seen=0
+  while IFS= read -r rec; do
+    name=${rec##*/}
+    name=${name%.json}
+    pdf=$name.pdf
+    seen=$((seen + 1))
+    # Cache-busted: a stale edge copy of a matching file would read as drift in
+    # the other direction.
+    if ! curl -fsSL --max-time 30 -o "$work/$pdf" "$host/$pdf?cb=$(date +%s)" 2>/dev/null; then
+      printf 'FAIL %s is not served at %s/%s\n' "$pdf" "$host" "$pdf"
+      drift=$((drift + 1))
+      continue
+    fi
+    if [ ! -f "$build/$pdf" ]; then
+      printf 'FAIL %s is published, and the build carries no such PDF\n' "$pdf"
+      drift=$((drift + 1))
+      continue
+    fi
+    live=$(sha256sum "$work/$pdf" | cut -d' ' -f1)
+    built=$(sha256sum "$build/$pdf" | cut -d' ' -f1)
+    if [ "$built" != "$live" ]; then
+      printf 'FAIL %s differs  live %s %sB  build %s %sB\n' "$pdf" \
+        "${live:0:12}" "$(wc -c <"$work/$pdf")" "${built:0:12}" "$(wc -c <"$build/$pdf")"
+      drift=$((drift + 1))
+      continue
+    fi
+    rc=0
+    out=$(bash "${BASH_SOURCE[0]}" --record "$rec" "$work/$pdf" 2>&1) || rc=$?
+    case $rc in
+      0) printf 'ok   %s is %s and passes the read-back\n' "$pdf" "${built:0:12}"; ok=$((ok + 1)) ;;
+      1)
+        printf '%s\n' "$out" | grep -E '^(FAIL|cv-ats-check: [0-9]+ defect)' || true
+        printf 'FAIL %s is that build byte for byte and fails the read-back\n' "$pdf"
+        defect=$((defect + 1))
+        ;;
+      *)
+        echo "cv-ats-check: the read-back could not run on $pdf — cannot tell" >&2
+        printf '%s\n' "$out" | sed 's/^/  /' >&2
+        exit 2
+        ;;
+    esac
+  done < <(find "$records" -maxdepth 1 -name '*.json' | sort)
+
+  [ "$seen" -gt 0 ] || {
+    echo "cv-ats-check: $records carries no record JSON — cannot tell which CVs to read" >&2
+    exit 2
+  }
+
+  echo
+  if [ $((drift + defect)) -ne 0 ]; then
+    printf 'cv-ats-check: %s of %s published CV(s) at %s are not %s passing the read-back\n' \
+      "$((drift + defect))" "$seen" "$host" "$build"
+    exit 1
+  fi
+  printf 'cv-ats-check: %s CV(s) at %s are %s byte for byte and pass the read-back\n' "$ok" "$host" "$build"
+  exit 0
+fi
+
 
 [ -n "$record" ] && [ -f "$record" ] || {
   echo "cv-ats-check: no record (usage: cv-ats-check.sh --record RECORD.json [--application APP.json] PDF)" >&2

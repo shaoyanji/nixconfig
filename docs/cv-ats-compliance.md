@@ -345,6 +345,20 @@ derived from the project. Pages assigns the `pages.dev` suffix, and
 would compare this build with a stranger's files, which is exactly what the
 first run of this one did against that host.
 
+### The six CVs a reader downloads can be an older build
+
+The audit page proves the audit is this build; it says nothing about the PDFs on
+`matt.bountystash.com`, which a hand step publishes too. `task
+checks:cv:published` runs `cv-ats-check.sh --published`: it fetches each of the
+six PDFs, compares the bytes with `.#sites.matt-site`, then reads the served file
+back through the parity gate above against the records `.#sites.cv-ats-site`
+carries. Bytes alone prove the reader got *a* build's file and the build-time
+audit proves only the derivation's copy; this is where both questions meet on
+what is on the wire, and it names the CV (`FAIL cv-energy.pdf differs  live
+b2a51a1f0dfe 41769B  build eef0538bb779 41768B`) rather than
+`checks:site:published`'s "6 of 28 files". No build budget: two evals, and an
+unbuilt artifact is a "cannot tell", not a pass.
+
 ## Downstream: `task apps:build` compiles another template
 
 `task apps:build` drives the workflow checkout, and that checkout keeps its own

@@ -26,6 +26,7 @@
     "checks:codespace:sync" = "leaf";
     "checks:counts" = "leaf";
     "checks:counts:test" = "leaf";
+    "checks:cv:published" = "leaf";
     "checks:decision:cache" = "leaf";
     "checks:decision:ensemble" = "leaf";
     "checks:decision:govern" = "leaf";
@@ -176,6 +177,7 @@
     "checks:toml:lint" = "leaf";
     "checks:toml:lint:test" = "leaf";
     "checks:json:lint" = "leaf";
+    "checks:nushell:abi" = "leaf";
     "checks:json:lint:test" = "leaf";
     "checks:toolcall" = "leaf";
     "checks:toon" = "leaf";

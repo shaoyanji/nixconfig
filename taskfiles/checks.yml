@@ -67,6 +67,7 @@ tasks:
       - task: checks:yaml:lint:test
       - task: checks:toml:lint:test
       - task: checks:json:lint
+      - task: checks:nushell:abi
       - task: checks:json:lint:test
       - task: checks:toon
       - task: checks:toon:surfaces
@@ -154,6 +155,25 @@ tasks:
       tell. `matt:cv:ats:drift` runs it before reading `/tmp/cv-ats`.
     cmds:
       - bash scripts/task/site-copies-check.sh
+
+  checks:cv:published:
+    desc: "[gate] The six live CVs are this build's bytes and still pass the ATS read-back"
+    summary: >
+      `checks:site:published` compares bytes but never reads a CV back, and names
+      "6 of 28 files" rather than the document. This fetches the six PDFs,
+      compares them with `.#sites.matt-site`, then runs `cv-ats-check.sh
+      --record` on the served bytes with the audit's records — headings in order,
+      contact, URLs, tags, no glued compound — so what a reader downloads is
+      proven to parse. No build budget: two `nix eval`s; unbuilt artifacts exit 2
+      (`task matt:build`, `task dev:site:build:cv-ats`). Live, absent from
+      `checks:quick`. Vars: HOST=, BUILD=, RECORDS=. Exit 0 pass, 1 drift or
+      defect, 2 cannot tell.
+    env:
+      HOST: '{{.HOST | default ""}}'
+      BUILD: '{{.BUILD | default ""}}'
+      RECORDS: '{{.RECORDS | default ""}}'
+    cmds:
+      - bash scripts/task/cv-ats-check.sh --published
 
   checks:site:deploy:
     desc: "[gate] A surface a deploy would publish is this tree's build, or the console's current bundle"
@@ -2078,6 +2098,16 @@ tasks:
           echo "OK: $count tracked TOML file(s) parse"
         fi
         exit "$fail"
+
+  checks:nushell:abi:
+    desc: "[gate] nushell and its plugins share one version — the ABI drift watch"
+    summary: >
+      The collapsed nushell-plugins-compat overlay was a byte-exact no-op because
+      nothing overrides nushell; the drift that would make compat handling real
+      is a version split, which breaks every plugin at runtime. Reads versions
+      from the pinned nixpkgs, builds nothing.
+    cmds:
+      - bash scripts/task/nushell-abi-check.sh
 
   checks:json:lint:
     desc: Validate that every tracked JSON file parses — the guard for tool-written JSON edits

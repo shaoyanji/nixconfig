@@ -55,6 +55,8 @@ tasks:
       - task: checks:docs:links:test
       - task: checks:egress:identity
       - task: checks:egress:identity:test
+      - task: checks:egress:route
+      - task: checks:egress:route:test
       - task: checks:site:headers:test
       - task: checks:task-shim:test
       - task: checks:images:ship:test
@@ -353,6 +355,29 @@ tasks:
       must exit 0, and a file without the note must exit 2.
     cmds:
       - bash tests/egress-identity/run.sh
+
+  checks:egress:route:
+    desc: "[gate] a scrape leaves by the lane it named, over the tailnet"
+    summary: >
+      Four rules over the route's own files: delphi addresses each lane by
+      inventory `tailscale_ip` (never a `*.ts.net` name — MagicDNS is off
+      there), both lane proxies bind `tailscale ip -4` and allow only
+      100.64.0.0/10, frieren's lane port is a tailnet-only firewall row, and the
+      broker's loopback port is rendered only into loopback URLs with :8469 as
+      the one door. Fixture: bf17a3c6's MagicDNS wiring, which f18b19fe found
+      refusing. Text scan only, no network, no eval.
+    cmds:
+      - bash scripts/task/egress-route-check.sh
+
+  checks:egress:route:test:
+    desc: "Regression fixture for checks:egress:route (the MagicDNS lane wiring)"
+    summary: >
+      Five cases over a copied tree: the endpoints as bf17a3c6 shipped them must
+      exit 1 naming `tailnet_domain`, a proxy bound 0.0.0.0 and a lane row with
+      `lan = true` must each exit 1, the live tree must exit 0, and a tree with
+      no broker block must exit 2.
+    cmds:
+      - bash tests/egress-route/run.sh
 
   checks:task-shim:test:
     desc: Regression fixture for the ~/Taskfile.yml shim (modules/user/task-shim.nix)

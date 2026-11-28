@@ -27,7 +27,12 @@ command -v pdfinfo >/dev/null 2>&1 || { echo "cv-links-check: pdfinfo (poppler) 
 # A reference built from another tree answers the wrong question: the live bytes
 # would match yesterday's site, or disagree with a build nobody deployed. Refuse
 # it before a request is made.
-if [ -n "$ARTIFACT" ] && [ -e "$ARTIFACT" ]; then
+#
+# -L as well as -e: after a store collection `/tmp/matt-site` is an out-link that
+# resolves to nothing, and `-e` alone follows it and calls the copy absent — which
+# skips this guard and the hash comparison below, so the gate would go green with
+# no reference read at all. A present-but-broken copy is `cannot tell`.
+if [ -n "$ARTIFACT" ] && { [ -L "$ARTIFACT" ] || [ -e "$ARTIFACT" ]; }; then
   COPIES="$ARTIFACT=.#sites.matt-site" bash "$(dirname "${BASH_SOURCE[0]}")/site-copies-check.sh" || {
     echo "cv-links-check: $ARTIFACT is not this tree's build — run task matt:build" >&2
     exit 2

@@ -9,9 +9,13 @@
 # `pdfinfo` for the page count — and drives each refusal:
 #
 #   a wrong Content-Type, a click that saves nothing, a click that saves HTML,
-#   a page that never opens, and the 2026-11-21 stall the gate's retry exists for
+#   a page that never opens, the 2026-11-21 stall the gate's retry exists for
 #   (measured: the first `open` of a session times out, the next call works, and a
-#   gate without the retry reported a failure that was not one).
+#   gate without the retry reported a failure that was not one), and a
+#   garbage-collected out-link, which `-e` follows to nothing and calls absent.
+#
+# Every case before the last one runs with `ARTIFACT=` empty, so the reference
+# half of the gate had no fixture at all; the GC case is what proves it is read.
 #
 # Coverage is asserted both ways among the cases that ran, as in tests/cv-letter.
 #
@@ -133,6 +137,7 @@ EXPECTED=(
   "a click that saves a page, not a PDF, is refused"
   "a first open that stalls is retried, not reported"
   "a page that never opens is refused"
+  "a garbage-collected out-link refuses before any request"
 )
 
 ran=()
@@ -200,6 +205,18 @@ reset_state
 run_gate "a page that never opens is refused" \
   "OPEN_FAIL_URLS=$base/brief/platform" "OPEN_FAIL_TIMES=99"
 expect "a page that never opens is refused" 1 "/brief/platform: could not open"
+
+# A GC'd out-link is still an out-link: `-e` follows it to nothing and calls the
+# copy absent, which skips both the guard and the byte comparison below, so the
+# gate goes green against no reference at all. The shape is real — `/tmp/matt-site`
+# stops resolving the first time a store collection runs (`-L` true, `-e` false).
+ln -sfn "$work/gone" "$work/matt-site"
+reset_state
+run_gate "a garbage-collected out-link refuses before any request" "ARTIFACT=$work/matt-site"
+expect "a garbage-collected out-link refuses before any request" 2 "is not this tree's build"
+if grep -qF -- "== headers" "$work/out"; then
+  fail "a garbage-collected out-link refuses before any request" "reached the header sweep"
+fi
 
 for case in "${EXPECTED[@]}"; do
   seen=0

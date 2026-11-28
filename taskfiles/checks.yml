@@ -2699,6 +2699,23 @@ tasks:
     cmds:
       - bash tests/antigravity-chain/run.sh
 
+  checks:dms:chain:
+    desc: "[gate] dwl fork hosts subtract the dms feature and HM shell inputs — the dead-import watch"
+    summary: >
+      fern and scratch run profiles.dwl-desktop. Carrying the dms feature made
+      the greeter exist only to be disabled, and leaving fleet.dankShell on
+      evaluated the niri/DMS Home Manager input modules behind the fork. Both
+      halves were byte-proven inert on fern and scratch, so a dwl fork subtracts
+      the chain instead of disabling options on imports it still carries.
+      ~0.1 s, no eval.
+    cmds:
+      - bash scripts/task/dms-chain-check.sh
+
+  checks:dms:chain:test:
+    desc: Fixture for checks:dms:chain — seeds the dms feature, missing HM subtraction and forced disables, exit 1 naming them
+    cmds:
+      - bash tests/dms-chain/run.sh
+
   checks:shell:chain:
     desc: "[gate] Outer HM chains may not shadow the shell leaf — the dead-import watch"
     summary: >

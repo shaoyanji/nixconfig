@@ -56,18 +56,25 @@ inventory entry, resolved as `fleet.hmBaseFeatures`/`fleet.hmAiFeatures`
 
 | host | shape | notes |
 |---|---|---|
-| aceofspades, aristotle, diogenes, eisen, poseidon, schneeeule, scratch, stark | feature chain (`base nixos dms`), `hmFeatures` = full 7 | own list |
+| aceofspades, aristotle, diogenes, eisen, poseidon, schneeeule, stark | feature chain (`base nixos dms`), `hmFeatures` = full 7 | own list |
 | ancientace | chain + user override | `EDITOR` mkForce on top of the role |
 | frieren | chain + user overrides | `aria2-user-fallback` off, `hermes-user` on — additive merges |
-| fern | chain + **feature/leaf subsets** | `hmFeatures` = 6/7 in inventory — drops `desktop` (dwlDesktop owns its compositor); `hmAi` subtracts `antigravity-cli` because the APU's broken RDRAND aborts agy |
+| fern | chain + **feature/leaf subsets** | `hmFeatures` = 6/7 in inventory — drops `desktop` (dwlDesktop owns its compositor); `hmAi` subtracts `antigravity-cli` because the APU's broken RDRAND aborts agy; the dead `dms` system feature is subtracted and `fleet.dankShell.enable = false` keeps the HM shell inputs off the fork |
 | cassini | chain (`base macos`) | darwin — `desktop`/`niri` layer self-gates on Linux; eval-level trap documented in roles/home.nix |
+| scratch | chain + **custom HM fork** | `fleet.hmUserModules` is `user.base` + `user.desktop.appimage-menu`, so `roles.home` is not imported; the dead `dms` system feature is subtracted and `fleet.dankShell.enable = false` keeps the HM shell inputs off the dwl fork |
 
 Feature → module map (`roles/home.nix`): `systemd-policy` `dev`
 `ai` (selector-daemon; the antigravity-cli leaf itself arrives through
 minimal → user.ai) `browser` (zen + aria2) `media` (multimedia + kitty)
 `desktop` (suite + niri, the latter gated by `dankShell`) `minimal`
-(roles.minimal — the user.base + user.ai floor). Every host above names
-`minimal` first, preserving the old unconditional order.
+(roles.minimal — the user.base + user.ai floor). Every host above that uses
+`roles.home` names `minimal` first, preserving the old unconditional order.
+
+A dwl fork subtracts both halves of the shell chain: `dms` leaves the host's
+system `features` list and `fleet.dankShell.enable = false` removes the niri/DMS
+input modules from `sharedModules`. Fern and scratch were byte-proven on
+2026-11-28: their toplevel drvs were identical before and after that subtraction,
+so forced-off greeter/compositor options were only hiding dead eval weight.
 
 ## Chain C — HM integration without the role
 

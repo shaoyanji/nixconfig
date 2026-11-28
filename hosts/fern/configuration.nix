@@ -45,12 +45,11 @@
 
   # --- Desktop: dwl (profiles.dwlDesktop) ---
   # The profile owns the session end to end: no display manager, getty autologins
-  # tty1, and that login shell execs `programs.dwl`'s wrapper. The chain still
-  # carries the DMS feature, so niri and the DMS greeter are forced off here —
-  # installed but unused is the half-fork the policy exists to stop.
+  # tty1, and that login shell execs `programs.dwl`'s wrapper. The host inventory
+  # subtracts the dead dms feature; this keeps the HM shell inputs on the same
+  # side of the fork instead of evaluating them behind disabled options.
   profiles.dwlDesktop.enable = true;
-  programs.niri.enable = lib.mkForce false;
-  programs.dms-greeter.enable = lib.mkForce false;
+  fleet.dankShell.enable = false;
 
   # `desktop` is the role's niri/DMS home layer and is the one feature the fork
   # drops — declared as `hmFeatures` in flake/host-inventory.nix, not an

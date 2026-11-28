@@ -154,10 +154,9 @@ in
       # Back on dwl (2026-11-09). The Ryoku pilot ran 2026-10-31 → 2026-11-09 and is
       # over: on this 15 W Picasso APU the Ryoku session with the DisplayLink manager
       # daemon was intolerable in daily use. The desktop is a fork, not a disable
-      # [[flake/policies.nix#desktop-fork-not-disable]]: globalModulesNixos is the
-      # fleet chain and the session comes from profiles.dwl-desktop, the same profile
-      # netbook and scratch adopt.
-      features = ["base" "nixos" "dms" "disko"];
+      # [[flake/policies.nix#desktop-fork-not-disable]]: the session comes from
+      # profiles.dwl-desktop, so the dead dms chain feature is subtracted here.
+      features = ["base" "nixos" "disko"];
       hmFeatures = hmDesktopBase ++ hmDesktopSuite;
       # The Ryzen 3 3250U's broken RDRAND makes BoringSSL abort agy. Subtract
       # the leaf here rather than disabling an option its import owns.
@@ -177,7 +176,7 @@ in
     };
 
     scratch = {
-      features = ["base" "nixos" "dms"];
+      features = ["base" "nixos"];
       modules = [../hosts/scratch/configuration.nix];
     };
 

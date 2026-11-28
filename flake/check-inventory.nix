@@ -220,6 +220,8 @@
     "checks:nixvim:chain:test" = "leaf";
     "checks:antigravity:chain" = "leaf";
     "checks:antigravity:chain:test" = "leaf";
+    "checks:dms:chain" = "leaf";
+    "checks:dms:chain:test" = "leaf";
     "checks:shell:chain" = "leaf";
     "checks:shell:chain:test" = "leaf";
     "checks:starship:chain" = "leaf";

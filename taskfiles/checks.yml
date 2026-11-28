@@ -215,15 +215,16 @@ tasks:
       - bash scripts/task/cv-ats-check.sh --published
 
   checks:cv:downloads:test:
-    desc: Regression fixture for the CV download gate (six match, one byte off, a PDF not served, no PDFs at all)
+    desc: Regression fixture for the CV download and read-back legs (a byte off, a PDF not served, a record-free CV, a failing read-back)
     summary: >
-      `checks:cv:published` compares the six served PDFs with the build before it
-      reads them back; this proves that comparison fails on drift, because on
-      2026-11-28 the blog served a build behind the artifact and every CV gate was
-      green. The fixture serves a temp tree on loopback — so a 404 is a 404 — and
-      changes one byte, removes one file, then empties the build. No build budget
-      and no real network: the leg hashes bytes, and the read-back that needs a
-      tagged PDF is the gate, not this. Coverage asserted both ways. ~0.5 s.
+      `checks:cv:published` fetches the six served PDFs, compares them with the
+      build, then reads each one back against its record; this proves both legs
+      fail, because on 2026-11-28 the blog served a build behind the artifact and
+      every CV gate was green. The fixture serves a temp tree on loopback — so a
+      404 is a 404 — changes one byte, removes one file, ships a CV with no
+      record, and stubs poppler so a served CV that lost its Skills heading is
+      named as that document's defect rather than "1 of 28 files". No build
+      budget, no real network. Coverage asserted both ways. ~2 s.
     cmds:
       - bash tests/cv-downloads/run.sh
 

@@ -10,8 +10,7 @@
   lib,
   pkgs,
   ...
-}:
-let
+}: let
   lumiControl = pkgs.writeShellApplication {
     name = "lumi-control";
     runtimeInputs = with pkgs; [
@@ -113,8 +112,7 @@ let
       done
     '';
   };
-in
-{
+in {
   programs.home-manager.enable = true;
 
   # A 961 MiB host cannot absorb checks:quick's otherwise unbounded dependency
@@ -124,7 +122,7 @@ in
     concurrency: 1
   '';
 
-  home.activation.lumiSystemDocumentationBackup = lib.hm.dag.entryBefore [ "linkGeneration" ] ''
+  home.activation.lumiSystemDocumentationBackup = lib.hm.dag.entryBefore ["linkGeneration"] ''
     if [ -e "$HOME/SYSTEM.md" ] && [ ! -L "$HOME/SYSTEM.md" ]; then
       backup="$HOME/SYSTEM.md.pre-nix-$(date +%Y%m%d%H%M%S)"
       $DRY_RUN_CMD mv "$HOME/SYSTEM.md" "$backup"
@@ -169,12 +167,12 @@ in
     zettelLane
   ];
 
-  home.activation.lumiSshDirectory = lib.hm.dag.entryBefore [ "linkGeneration" ] ''
+  home.activation.lumiSshDirectory = lib.hm.dag.entryBefore ["linkGeneration"] ''
     $DRY_RUN_CMD mkdir -p "$HOME/.ssh"
     $DRY_RUN_CMD chmod 700 "$HOME/.ssh"
   '';
 
-  home.activation.lumiAuthorizedKeysCopy = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
+  home.activation.lumiAuthorizedKeysCopy = lib.hm.dag.entryAfter ["linkGeneration"] ''
     if [ -e "$HOME/.ssh/authorized_keys" ]; then
       tmp="$HOME/.ssh/.authorized_keys.copy.$$"
       $DRY_RUN_CMD cp -L "$HOME/.ssh/authorized_keys" "$tmp"
@@ -195,7 +193,7 @@ in
   # private qmd directory is derived cache, but preserve it when it is the only
   # copy: move it into the shared location rather than making the small host
   # reindex. Refuse only the ambiguous case where both caches are nonempty.
-  home.activation.lumiQmdSharedCache = lib.hm.dag.entryAfter [ "zeroclawDirectories" ] ''
+  home.activation.lumiQmdSharedCache = lib.hm.dag.entryAfter ["zeroclawDirectories"] ''
     qmd_target=${lib.escapeShellArg "${config.xdg.cacheHome}/qmd"}
     qmd_link=${lib.escapeShellArg "${config.programs.zeroclaw-user.dataDir}/cache/qmd"}
     run mkdir -p "$qmd_target"
@@ -228,8 +226,8 @@ in
   # No lumi-specific Telegram bot exists in the secrets plane. Reuse the
   # otherwise unused Morrow bot for the first incarnation; rotate this secret name
   # when a purpose-built @lumi bot is created.
-  sops.secrets."ai-services-shared-env" = { };
-  sops.secrets."morrow-telegram" = { };
+  sops.secrets."ai-services-shared-env" = {};
+  sops.secrets."morrow-telegram" = {};
   sops.templates."zeroclaw-lumi.env" = {
     mode = "0400";
     content = ''
@@ -245,7 +243,6 @@ in
       "8679391100"
       "8207284912"
     ];
-
   };
 
   programs.firecrawl-local = {
@@ -409,8 +406,8 @@ in
   systemd.user.services.traefik = {
     Unit = {
       Description = "Traefik edge proxy for lumi.bountystash.com";
-      Wants = [ "lumi-web.service" ];
-      After = [ "lumi-web.service" ];
+      Wants = ["lumi-web.service"];
+      After = ["lumi-web.service"];
       StartLimitIntervalSec = 300;
       StartLimitBurst = 5;
     };
@@ -426,7 +423,7 @@ in
       NoNewPrivileges = true;
       PrivateTmp = true;
     };
-    Install.WantedBy = [ "default.target" ];
+    Install.WantedBy = ["default.target"];
   };
 
   systemd.user.services.lumi-web = {
@@ -443,7 +440,7 @@ in
       NoNewPrivileges = true;
       PrivateTmp = true;
     };
-    Install.WantedBy = [ "default.target" ];
+    Install.WantedBy = ["default.target"];
   };
 
   systemd.user.services.fetch-us-proxy = {
@@ -486,7 +483,7 @@ in
       NoNewPrivileges = true;
       PrivateTmp = true;
     };
-    Install.WantedBy = [ "default.target" ];
+    Install.WantedBy = ["default.target"];
   };
 
   # Bounded control plane for the resident agent. The switch service is manual;
@@ -513,8 +510,8 @@ in
   systemd.user.services.lumi-vault-sync = {
     Unit = {
       Description = "Sync the canonical Obsidian vault";
-      Wants = [ "sops-nix.service" ];
-      After = [ "sops-nix.service" ];
+      Wants = ["sops-nix.service"];
+      After = ["sops-nix.service"];
     };
     Service = {
       Type = "oneshot";
@@ -537,8 +534,8 @@ in
   systemd.user.services.lumi-memory-sync = {
     Unit = {
       Description = "Refresh lumi's shared qmd memory index after vault sync";
-      Wants = [ "sops-nix.service" ];
-      Requires = [ "lumi-vault-sync.service" ];
+      Wants = ["sops-nix.service"];
+      Requires = ["lumi-vault-sync.service"];
       After = [
         "sops-nix.service"
         "lumi-vault-sync.service"
@@ -572,14 +569,14 @@ in
       RandomizedDelaySec = "10min";
       Persistent = true;
     };
-    Install.WantedBy = [ "timers.target" ];
+    Install.WantedBy = ["timers.target"];
   };
 
   systemd.user.services.lumi-zettel-stage = {
     Unit = {
       Description = "Validate and stage one ZeroClaw zettel packet as a reviewed patch";
-      Wants = [ "sops-nix.service" ];
-      After = [ "sops-nix.service" ];
+      Wants = ["sops-nix.service"];
+      After = ["sops-nix.service"];
     };
     Service = {
       Type = "oneshot";
@@ -610,8 +607,8 @@ in
   systemd.user.services.lumi-zettel-publish = {
     Unit = {
       Description = "Publish exactly one reviewed ZeroClaw zettel patch to the canonical vault";
-      Wants = [ "sops-nix.service" ];
-      After = [ "sops-nix.service" ];
+      Wants = ["sops-nix.service"];
+      After = ["sops-nix.service"];
     };
     Service = {
       Type = "oneshot";
@@ -642,8 +639,8 @@ in
   systemd.user.services.lumi-home-manager-switch = {
     Unit = {
       Description = "Bounded clanker-backed Home Manager activation for lumi";
-      Wants = [ "sops-nix.service" ];
-      After = [ "sops-nix.service" ];
+      Wants = ["sops-nix.service"];
+      After = ["sops-nix.service"];
       X-SwitchMethod = "keep-old";
     };
     Service = {
@@ -665,8 +662,8 @@ in
   systemd.user.services.lumi-home-manager-update = {
     Unit = {
       Description = "Daily origin fast-forward and clanker-backed Home Manager activation for lumi";
-      Wants = [ "sops-nix.service" ];
-      After = [ "sops-nix.service" ];
+      Wants = ["sops-nix.service"];
+      After = ["sops-nix.service"];
       X-SwitchMethod = "keep-old";
     };
     Service = {
@@ -694,7 +691,7 @@ in
       RandomizedDelaySec = "10min";
       Persistent = true;
     };
-    Install.WantedBy = [ "timers.target" ];
+    Install.WantedBy = ["timers.target"];
   };
 
   # Debian security updates already belong to unattended-upgrades. This is the
@@ -742,7 +739,6 @@ in
       OnCalendar = "*-*-* 06:10:00";
       Persistent = true;
     };
-    Install.WantedBy = [ "timers.target" ];
+    Install.WantedBy = ["timers.target"];
   };
-
 }

@@ -178,6 +178,14 @@
       via = "the devin pane; this session";
       place = placeIds;
     };
+    devin-cli = {
+      what = "the devin CLI posting under its own name: host harness repairs and fallback-chain flattens";
+      provides = ["chain-change"];
+      claims = ["modules/user/" "hosts/" "scripts/task/"];
+      floor = "resolved";
+      via = "devin-cli dispatch from a host";
+      place = ["eval" "local-gate"];
+    };
     devji = {
       what = "the operator: works the tree directly, every lane's authority";
       provides = kindIds;

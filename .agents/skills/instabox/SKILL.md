@@ -48,7 +48,9 @@ with a token as the login — no key is placed on the machine and no config bloc
 is maintained. Mint one with the API:
 
 ```bash
-curl -sS -H "X-API-Key: $INSTABOX_API_KEY" -H 'Content-Type: application/json' \
+curl -q -sS -H @<(printf 'X-API-Key: %s
+' "$INSTABOX_API_KEY") \
+  -H 'Content-Type: application/json' \
   -d '{"name":"fleet-agent","ttlSeconds":604800}' \
   https://api.instabox.sh/v1/machines/<m_…>/ssh-tokens | jq -r .command
 ```

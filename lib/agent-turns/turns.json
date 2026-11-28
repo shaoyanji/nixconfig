@@ -1,8 +1,21 @@
 {
-  "generated": "2026-11-28T16:58:59Z",
+  "generated": "2026-11-28T16:59:59Z",
   "count": 200,
-  "pin": "2ef36465f4838fb9b158beb3b271a6352bd1449b6257139382885bafcf23c3df",
+  "pin": "0b5a7b7727dcbbfcf62ce64863fc003b9fc2b9b08c12aae3e29d611fbaed7e02",
   "turns": [
+    {
+      "id": "934a7150-34e0-405c-a3df-a6ad55a9f6f2",
+      "ts": "2026-11-28T16:59:39Z",
+      "source": "freebuff",
+      "subject": "nixconfig:steward-egress-gate-1755",
+      "action": "landed: checks:egress:lanes probes us/local through their own proxy with a direct bulk control, addresses from inventory.toml; fixture 4/4 (closed us port names only us, both-serving exits 0, dead control exits 2 naming no lane, no inventory exits 2). Live run: bulk 0.04s, us 0.73s, local 0.18s. gate: checks:egress:lanes PASS",
+      "outcome": "done",
+      "claims": [],
+      "files": [],
+      "base_commit": "d617d742d6b7151469b1f496f18ac2397826d4ab",
+      "branch": "main",
+      "frame": "03hbjru9mr2x5st6aqdnvc4jr"
+    },
     {
       "id": "ac1d833f-a722-4ea7-a538-3eaebe573a0b",
       "ts": "2026-11-28T16:57:27Z",
@@ -3099,21 +3112,6 @@
       "base_commit": "a3657451ec2a6d8ce22532da3b389a5abe12da68",
       "branch": "main",
       "frame": "03hbh1b8bq2qpwowmne95kgxa"
-    },
-    {
-      "id": "49630e54-4485-45f4-b0dc-b101894abd26",
-      "ts": "2026-11-28T08:34:58Z",
-      "source": "tmux-pane-steward",
-      "subject": "nixconfig:pane-2-freebuff-next-20261128",
-      "action": "review staged modules edit, sops gate, commit to main",
-      "outcome": "in_progress",
-      "claims": [
-        "modules/secrets"
-      ],
-      "files": [],
-      "base_commit": "a3657451ec2a6d8ce22532da3b389a5abe12da68",
-      "branch": "main",
-      "frame": "03hbh194j5yup7krw112us5qy"
     }
   ]
 }

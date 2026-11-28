@@ -53,8 +53,10 @@
 #        cv-ats-check.sh --deployed [URL]
 #        cv-ats-check.sh --bytes [URL]
 #        cv-ats-check.sh --published [URL]
-# Exit: 0 parity holds, 1 a property is missing, 2 bad usage, no pdftotext, no
-#       artifact, or no host recorded for the target.
+# Exit: 0 parity holds, 1 a property is missing, 2 bad usage, no pdftotext, an
+#       input the tools cannot read, no artifact, or no host recorded for the
+#       target. A PDF `pdfinfo` refuses and a record that is not JSON are the
+#       second kind: exit 1 names a defect in the document, and neither is one.
 set -uo pipefail
 
 record=""
@@ -429,12 +431,25 @@ import sys
 
 record_path, pdf_path, application_path = sys.argv[1], sys.argv[2], sys.argv[3]
 
-with open(record_path, encoding="utf-8") as fh:
-    record = json.load(fh)
-application = {}
-if application_path:
-    with open(application_path, encoding="utf-8") as fh:
-        application = json.load(fh)
+
+# Both JSON inputs are build output, so a half-written or empty one is a tree that
+# cannot be asked the question — not a CV with a defect. An uncaught exception
+# exited 1, which `--published` reads as a published CV failing its own read-back.
+def load_json(path, what):
+    try:
+        with open(path, encoding="utf-8") as fh:
+            loaded = json.load(fh)
+    except (OSError, ValueError) as exc:
+        print(f"cv-ats-check: the {what} {path} cannot be read as JSON ({exc}) — cannot tell", file=sys.stderr)
+        sys.exit(2)
+    if not isinstance(loaded, dict):
+        print(f"cv-ats-check: the {what} {path} is not a JSON object — cannot tell", file=sys.stderr)
+        sys.exit(2)
+    return loaded
+
+
+record = load_json(record_path, "record")
+application = load_json(application_path, "application") if application_path else {}
 
 # The dialect decides only where the same facts are spelled; the properties asked
 # of the finished PDF are the same for both.
@@ -576,7 +591,20 @@ else:
 # a heading from a larger bold run. It is a compile flag (`--pdf-standard ua-1`),
 # so it is the kind of property that disappears in a refactor without any text
 # changing — hence the assertion rather than a comment.
-info = subprocess.run(["pdfinfo", pdf_path], capture_output=True, text=True).stdout
+# poppler exits 1 on an empty, truncated or permission-denied PDF and prints no
+# `Tagged:` line. Reading that as `Tagged: no` reported a missing structure tree on
+# a file the tool never parsed — a defect verdict on an input that was unreadable,
+# which is the one thing this check must never claim.
+info_run = subprocess.run(["pdfinfo", pdf_path], capture_output=True, text=True)
+if info_run.returncode != 0:
+    detail = (info_run.stderr or info_run.stdout).strip().splitlines()
+    print(
+        f"cv-ats-check: pdfinfo could not read {pdf_path} ({detail[0] if detail else 'no output'}) "
+        "— cannot tell whether it is tagged",
+        file=sys.stderr,
+    )
+    sys.exit(2)
+info = info_run.stdout
 tagged = re.search(r"^Tagged:\s+(\w+)", info, re.M)
 if not tagged or tagged.group(1).lower() != "yes":
     fail("the PDF is not tagged (Tagged: no) — a parser has to rebuild the headings from glyph positions")

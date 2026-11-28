@@ -13,7 +13,10 @@
 #   out of the first three lines, a work row and a contact the template dropped, an
 #   untagged PDF, a line ending in a hyphen and continuing lowercase, and the
 #   2026-11-27 defect the compound leg exists for: `Generation-Alter` arriving as
-#   `GenerationAlter`, a word no parser matches.
+#   `GenerationAlter`, a word no parser matches. The other half of the contract is
+#   driven as well: an input the tools cannot read — a PDF `pdfinfo` refuses, a
+#   record or application that is not JSON, a record that is not an object — is a
+#   cannot-tell (exit 2), never a defect in the document.
 #
 # The JSON Resume dialect is driven too, because the packet ships through the same
 # read-back with `--application` supplying the language, and a section with no data
@@ -54,13 +57,22 @@ cat "${PDFTEXT_DIR:?}/$name.txt"
 EOF
 
 # `pdfinfo PDF` — `Tagged: no` when the case wrote a marker for that filename,
-# because a structure tree is a compile flag and can vanish with no text change.
+# because a structure tree is a compile flag and can vanish with no text change;
+# `fail` exits non-zero, which is a document the tool never read.
 cat >"$stub/pdfinfo" <<'EOF'
 #!/usr/bin/env bash
 name=$(basename "${*: -1}" .pdf)
-if [ -r "${PDFINFO_DIR:?}/$name" ] && [ "$(cat "${PDFINFO_DIR:?}/$name")" = no ]; then
-  printf 'Tagged:          no\n'
-  exit 0
+if [ -r "${PDFINFO_DIR:?}/$name" ]; then
+  case "$(cat "${PDFINFO_DIR:?}/$name")" in
+    no)
+      printf 'Tagged:          no\n'
+      exit 0
+      ;;
+    fail)
+      echo "Syntax Error: Couldn't find trailer dictionary" >&2
+      exit 1
+      ;;
+  esac
 fi
 printf 'Tagged:          yes\n'
 EOF
@@ -80,6 +92,10 @@ EXPECTED=(
   "a compound that arrives whole passes"
   "a clean JSON Resume reads back with --application"
   "a JSON Resume lacking a declared section is refused"
+  "a PDF pdfinfo cannot read cannot tell"
+  "a record that is not JSON cannot tell"
+  "a record that is not an object cannot tell"
+  "an application that is not JSON cannot tell"
   "a JSON Resume with no language cannot tell"
   "a record the run cannot read cannot tell"
   "a PDF the run cannot read cannot tell"
@@ -191,7 +207,7 @@ site_record "$work/cv.json" "Projects"
 site_text "$texts/cv.txt"
 # The gate only asks that each PDF exists; what it extracts is the stub's answer.
 for name in cv house missing-doc order-doc footer-doc dropped-doc nocontact-doc untagged \
-  hyphen-doc glued-doc whole-doc resume nohead-doc; do
+  hyphen-doc glued-doc whole-doc resume nohead-doc unreadable; do
   : >"$docs/$name.pdf"
 done
 read_back "a clean site payload reads back" --record "$work/cv.json" "$docs/cv.pdf"
@@ -291,10 +307,38 @@ read_back "a JSON Resume with no language cannot tell" --record "$work/resume.js
 expect "a JSON Resume with no language cannot tell" 2 "carries no language"
 
 read_back "a record the run cannot read cannot tell" --record "$work/nope.json" "$docs/cv.pdf"
-expect "a record the run cannot read cannot tell" 2 "no record (usage:"
+expect "a record the run cannot read cannot tell" 2 "no record (usage:"; 
 
 read_back "a PDF the run cannot read cannot tell" --record "$work/cv.json" "$work/nope.pdf"
 expect "a PDF the run cannot read cannot tell" 2 "no PDF (usage:"
+
+# poppler refusing the file is not a property of the document. `pdfinfo` exits 1 on
+# an empty, truncated or permission-denied PDF and prints no `Tagged:` line, and the
+# read-back used to call that `Tagged: no`: a FAIL naming a structure tree it never
+# saw, counted as a defect in `--published` where every other unreadable input is a
+# cannot-tell. The text leg answered, so only this one can fail the case.
+cp "$texts/cv.txt" "$texts/unreadable.txt"
+printf fail >"$tags/unreadable"
+read_back "a PDF pdfinfo cannot read cannot tell" --record "$work/cv.json" "$docs/unreadable.pdf"
+expect "a PDF pdfinfo cannot read cannot tell" 2 \
+  "pdfinfo could not read" "cannot tell whether it is tagged"
+rm -f "$tags/unreadable"
+
+# The record is written by the build, so a half-written one is a "cannot tell"
+# rather than a defect in the CV: without the guard the traceback exited 1, which
+# `--published` reads as a published CV failing its own read-back.
+printf '{"profile": ' >"$work/broken.json"
+read_back "a record that is not JSON cannot tell" --record "$work/broken.json" "$docs/cv.pdf"
+expect "a record that is not JSON cannot tell" 2 "the record" "cannot be read as JSON"
+
+printf '[]\n' >"$work/list.json"
+read_back "a record that is not an object cannot tell" --record "$work/list.json" "$docs/cv.pdf"
+expect "a record that is not an object cannot tell" 2 "is not a JSON object"
+
+printf '{"language":\n' >"$work/badapp.json"
+read_back "an application that is not JSON cannot tell" \
+  --record "$work/resume.json" --application "$work/badapp.json" "$docs/resume.pdf"
+expect "an application that is not JSON cannot tell" 2 "the application" "cannot be read as JSON"
 
 for case in "${EXPECTED[@]}"; do
   seen=0

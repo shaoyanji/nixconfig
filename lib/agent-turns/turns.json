@@ -1,8 +1,69 @@
 {
-  "generated": "2026-11-28T16:34:53Z",
+  "generated": "2026-11-28T16:37:36Z",
   "count": 200,
-  "pin": "fb4bae4ba46ff850d5f014eca9c112594f33b709a681ed1368534b9cfe10a4ee",
+  "pin": "84a7e8cfa63b94b2f2ca854fa9eefb0d7bd543addd29715eb4d4f95a16bfe3d9",
   "turns": [
+    {
+      "id": "40be58bb-aa94-44b3-abea-b1a4155d98fb",
+      "ts": "2026-11-28T16:37:35Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:steward-cv-dl-proof-1718",
+      "action": "landed: cv-ats-check --bytes names each drifting CV, compare_download shared with --published; tests/cv-downloads/run.sh serves loopback and fails on one byte, a missing PDF, an empty build | gate: checks:cv:downloads:test PASS 4 cases, checks:cv:published PASS 6/6 byte+read-back, check:verify PASS 197/197, checks:quick PASS",
+      "outcome": "done",
+      "claims": [],
+      "files": [],
+      "base_commit": "dd50834d9be62bddff530db92efa70264363698c",
+      "branch": "main",
+      "frame": "03hbjnj29vhrqkbsbmznnkj0a"
+    },
+    {
+      "id": "d3ca809e-ea7d-4df3-8cbd-1687db18a829",
+      "ts": "2026-11-28T16:36:20Z",
+      "source": "freebuff",
+      "subject": "nixconfig:gate-inventory-note-1740",
+      "action": "claim: note inventory of cv-*/site checks with fixtures vs without, commit ids, push. Reading the check inventory and fixture history first; AGENTS.nix is under a shrink-only ceiling so the note has to be paid for by a trim.",
+      "outcome": "in_progress",
+      "claims": [
+        "AGENTS.nix"
+      ],
+      "files": [],
+      "base_commit": "dd50834d9be62bddff530db92efa70264363698c",
+      "branch": "main",
+      "frame": "03hbjna9kyqjf1zw0ggtl16g6"
+    },
+    {
+      "id": "b933e145-be97-42c8-804e-20ad91f255c0",
+      "ts": "2026-11-28T16:35:46Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:steward-cv-note-1741",
+      "action": "note-change 0.72/0.44: agents:2.1 freebuff — CV/site fail-first gate inventory note",
+      "outcome": "in_progress",
+      "claims": [
+        "AGENTS.nix",
+        "scripts/task",
+        "taskfiles/checks.yml"
+      ],
+      "files": [],
+      "base_commit": "dd50834d9be62bddff530db92efa70264363698c",
+      "branch": "main",
+      "frame": "03hbjn69tb1g2d0v95ldail7e"
+    },
+    {
+      "id": "f194e34c-9694-4a26-a3be-a297a6f2386e",
+      "ts": "2026-11-28T16:35:45Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:steward-devin-chain-1741",
+      "action": "chain-change 0.99/0.98: agents:1.1 devin — next dead-module chain, fail-first gate",
+      "outcome": "in_progress",
+      "claims": [
+        "modules",
+        "flake/check-inventory.nix"
+      ],
+      "files": [],
+      "base_commit": "dd50834d9be62bddff530db92efa70264363698c",
+      "branch": "main",
+      "frame": "03hbjn66olgx13vl5dnst1mq6"
+    },
     {
       "id": "2015eb59-8804-443a-85b0-9c64099a40fc",
       "ts": "2026-11-28T16:33:49Z",
@@ -3031,62 +3092,6 @@
       "base_commit": "c992e7926cc3c5386b98988541c3fb57a6565abd",
       "branch": "main",
       "frame": "03hbgpf3xr2scer6pf7zhd6ru"
-    },
-    {
-      "id": "b1e66b26-01a9-4810-9474-fc275f501fa8",
-      "ts": "2026-11-28T07:34:02Z",
-      "source": "tmux-pane-steward",
-      "subject": "nixconfig:pane-2-freebuff-publish-20261128",
-      "action": "freebuff: rerun cv publish check cycle (publish) — prove gates + push",
-      "outcome": "in_progress",
-      "claims": [
-        "sites.matt-site"
-      ],
-      "files": [],
-      "base_commit": "c992e7926cc3c5386b98988541c3fb57a6565abd",
-      "branch": "main",
-      "frame": "03hbgpcivgtgmsh2feqipxf7u"
-    },
-    {
-      "id": "b0e402bb-aba9-41a2-aea9-2108ac9b5461",
-      "ts": "2026-11-28T07:27:44Z",
-      "source": "buffy",
-      "subject": "nixconfig:freebuff-cv-publish-check-20261128",
-      "action": "landed: re-verified on steward's claim. agents:cv:publish-check rc=0 (6/6 CVs match .#sites.matt-site bhaxz3qp, linked from _site); live sha256 6/6 equal (cv 77682efe, cv-de e4d2166e, cv-energy e11b13e6, cv-energy-de 7f75b112, cv-software a8dcd2d5, cv-software-de 141c7ad3); 14 download anchors across /cv/ (8) and /cv/ryoku/ (6), 0 unresolved live. Push: nothing to push — nixconfig c992e792 == origin/main, blog c629d10 == origin/main, trees clean.",
-      "outcome": "done",
-      "claims": [],
-      "files": [],
-      "base_commit": "c992e7926cc3c5386b98988541c3fb57a6565abd",
-      "branch": "main",
-      "frame": "03hbgo485xebb5ocqvtarglkj"
-    },
-    {
-      "id": "908fa813-393b-4481-85a9-1b1bce6f1be3",
-      "ts": "2026-11-28T07:27:17Z",
-      "source": "tmux-pane-steward",
-      "subject": "nixconfig:freebuff-cv-publish-check-20261128",
-      "action": "publish: cv publish check + live anchor hash compare, gate+push",
-      "outcome": "in_progress",
-      "claims": [
-        "sites/matt-site"
-      ],
-      "files": [],
-      "base_commit": "c992e7926cc3c5386b98988541c3fb57a6565abd",
-      "branch": "main",
-      "frame": "03hbgo1174wolbatsmmebm276"
-    },
-    {
-      "id": "70505d26-4d29-4f52-8b6b-06e810aea708",
-      "ts": "2026-11-28T07:22:05Z",
-      "source": "tmux-pane-steward",
-      "subject": "nixconfig:freebuff-cv-publish-check-20261128",
-      "action": "freebuff: cv publish check + live anchor hash compare",
-      "outcome": "in_progress",
-      "claims": [],
-      "files": [],
-      "base_commit": "c992e7926cc3c5386b98988541c3fb57a6565abd",
-      "branch": "main",
-      "frame": "03hbgn0hq52ovxs3zncn74m6a"
     }
   ]
 }

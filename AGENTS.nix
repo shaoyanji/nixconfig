@@ -7593,32 +7593,12 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-        Scout 2026-11-25i, second pass, filed as note j because the i label was already taken earlier
-        today by a gtg pass that filed IPB, JACOB, MIWE, NT-ware and Proxmox. This pass read the boards again
-        and Stepstone answered for the first time in the lane: its listing pages render normally (25 inline ads
-        per query page), while detail pages only load with a Referer header and otherwise reset the connection
-        in 60 ms. Germantechjobs came back identical for a third time: 1,291 postings, zero new since g, and its
-        ten tag pages are still 6.4 KB with zero items. Berlinstartupjobs produced 28 engineering links and one
-        infra title; WeWorkRemotely 25 US-remote devops roles; RemoteOK 19 mostly US SaaS listings; 20 slug
-        probes across Personio, SmartRecruiters and Ashby, built from the 94 unfiled employers, returned 3
-        postings and 1 infra title.
-        Stepstone: twelve search pages over six infra queries gave 228 unique cards, about 100 unheld
-        direct-employer ads parsed through JobPosting JSON-LD, and six new rows at scouted on origin
-        scout-2026-11-25i, whose other five rows belong to the earlier i pass:
-        DENIC Ops Engineer Kubernetes/CI-CD/Security (Frankfurt), band 5;
-        Schwarz Digits STACKIT control-plane Platform Engineer (Bad Friedrichshall), band 5;
-        Rheinmetall Senior Platform Engineer Linux and Container (Düsseldorf), band 5;
-        Viridium Cloud and Systems Engineer (Neu-Isenburg), band 5;
-        mgm Linux Systemadministrator Cloud Infrastructure (Aachen), band 5;
-        PROTOS Senior DevOps Engineer Cloud/Kubernetes (Berlin), band 5.
-        Dedupe caught Testo (held as Testo SE & Co. KGaA) and SEW-EURODRIVE (held as SEW-Eurodrive), and KubeOps
-        was refused because its ad body is Bechtle boilerplate while both KubeOps and Bechtle sit on the ledger.
-        Agencies skipped: Amadeus Fire, FERCHAU, Brunel, Akkodis, Ratbacher, Instaffo, OMNIGENA, TECCON.
-        Shape refusals: Bauingenieur and Projektleiter infrastructure, solution architects, LLMOps, SAP DevOps.
-        Caveats: Stepstone publishes no salary on any of these ads, so every band is stack coverage only, and
-        all six land on band 5 because the requirement blocks are dense enough to saturate the matcher;
-        Rheinmetall carries on-call and travel; Viridium requires C2 German; PROTOS is consultancy delivery.
-        Exit: nothing sent, nothing past the requirement block, held to 2026-12-07.
+        Six rows at scouted on origin scout-2026-11-25i, all band 5, titles and cities in the row ledger:
+        DENIC, Schwarz Digits, Rheinmetall, Viridium, mgm, PROTOS. Stepstone answered for the first time in the
+        lane (listing pages render, detail pages need a Referer header or reset in 60 ms); germantechjobs was
+        identical for a third time; the remote boards held nothing in lane. Dedupe caught Testo and
+        SEW-EURODRIVE; KubeOps was refused as Bechtle boilerplate. Bands are stack coverage only, Stepstone
+        publishes no salary. Nothing sent, held to 2026-12-07.
       '';
     };
 
@@ -8726,6 +8706,32 @@
       body = ''
         delphi-pane3 + twin: extract a3m-senior-linux-devops and
         kiwigrid-senior-sre, then delete. cv-site: merge-cv-plan-2026-11-28.
+      '';
+    };
+    gate-inventory-cv-site-2026-11-28 = {
+      title = "CV and site gates: three can fail on purpose, the other nine cannot";
+      kind = "reference";
+      status = "DELIVERED";
+      date = "2026-11-28";
+      summary = "A gate is a gate only once a fixture has proved it red. Three of the twelve CV and site checks have one — site:links, cv:published (byte leg only) and cv:letter (record leg only); the rest, including site:path, which cannot even run on x86_64, have never been seen to fail.";
+      refs = {
+        tasks = ["checks:site:links:test" "checks:cv:published" "checks:cv:letter" "checks:site:path"];
+        docs = ["docs/ci-pipeline.md"];
+      };
+      body = ''
+        Fail-first, fixture named with the commit that added it:
+          checks:site:links      tests/site-links/run.sh    b6b74414
+          checks:cv:published    tests/cv-downloads/run.sh  96f38bfc — the --bytes leg only;
+                                 the ATS read-back that names a document has no fixture.
+          checks:cv:letter       tests/cv-letter/run.sh     bc3b90d8 — the record leg; the
+                                 packet leg runs only with PACKET=, so CI proves the record.
+        No fixture, so a green that would be green whatever was served:
+          site:copies, site:deploy, site:headers, site:orphans, site:orphans:ats,
+          site:path, site:published, site:published:ats, site:published:blog.
+        site:path is worse than ungated: .#sites.delphi-site exists only for aarch64, so the
+        gate exits 2 on x86_64 and only delphi can answer it. Order to close the gap:
+        site:path (an evaluable attr, then a loopback server serving a wrong X-Site-Path),
+        then site:published over a temp tree, then the CV ATS read-back.
       '';
     };
   };

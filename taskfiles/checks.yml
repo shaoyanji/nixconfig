@@ -57,6 +57,7 @@ tasks:
       - task: checks:egress:identity:test
       - task: checks:egress:route
       - task: checks:egress:route:test
+      - task: checks:egress:lanes:test
       - task: checks:site:headers:test
       - task: checks:task-shim:test
       - task: checks:images:ship:test
@@ -378,6 +379,32 @@ tasks:
       no broker block must exit 2.
     cmds:
       - bash tests/egress-route/run.sh
+
+  checks:egress:lanes:
+    desc: "[gate] Both proxy lanes answer, and this host has route when they are judged"
+    summary: >
+      `checks:egress:route` proves the binding; this proves something answers
+      behind it. f18b19fe found both lanes declared and refusing while every
+      config file was correct, and the note's exit criterion — both lanes answer
+      a CONNECT — was never asked.
+
+      Control first: one request with no proxy, so a host without route exits 2
+      and never names a lane. Addresses come from `inventory.toml`
+      `network.tailscale_ip`; MagicDNS is off on delphi, so it dials by IP. Live,
+      so absent from `checks:quick`. Vars: ROOT=, US_PROXY=, LOCAL_PROXY=,
+      PROBE_URL=, TIMEOUT=. Exit 0 both serve, 1 a lane refused, 2 cannot tell.
+    cmds:
+      - bash scripts/task/egress-lanes-check.sh
+
+  checks:egress:lanes:test:
+    desc: "Regression fixture for checks:egress:lanes (a closed lane, a dead control)"
+    summary: >
+      Four loopback cases: a closed us port fails naming only us while the local
+      stand-in answers, which is the f18b19fe shape; both answering exits 0; an
+      unreachable probe URL exits 2 without naming a lane; a tree with no
+      inventory exits 2. No eval, no tailnet, no request leaves this host.
+    cmds:
+      - bash tests/egress-lanes/run.sh
 
   checks:task-shim:test:
     desc: Regression fixture for the ~/Taskfile.yml shim (modules/user/task-shim.nix)

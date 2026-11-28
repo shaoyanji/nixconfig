@@ -62,7 +62,7 @@ api() {
   local method="$1" path="$2" body="${3:-}" out
   load_key
   if [ -n "$body" ]; then
-    out="$(curl -q -sS --max-time 90 --retry 2 -X "$method" \
+    out="$(curl -q -sS --max-time 90 -X "$method" \
       -H @<(printf 'X-API-Key: %s\n' "$KEY") -H 'Content-Type: application/json' \
       --data-binary "$body" "$API$path")" || die "network: $API$path unreachable"
   else

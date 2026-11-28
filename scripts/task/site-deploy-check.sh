@@ -90,11 +90,20 @@ target_field() {
   jq -r --arg t "$1" --arg f "$2" '.targets[$t][$f] // empty' "$MANIFEST" 2>/dev/null
 }
 
-# The ref of whichever manifest target publishes this directory. The path is
-# matched as the manifest writes it, so `result` and `/tmp/cv-ats` both land.
+# The ref of whichever manifest target publishes this directory. Both sides are
+# normalised the way `abs_path` reads a path — trailing slashes dropped, a relative
+# outputPath taken against the repo — because a caller that types `/tmp/matt-site/`
+# names the same directory, and a literal compare dropped it out of the manifest,
+# out of the flake, and out of the gate: the surface was named "not gated" and the
+# uploader received a stale build with exit 0.
 ref_for_dir() {
   [ -f "$MANIFEST" ] || return 0
-  jq -r --arg dir "$1" '.targets[] | select(.outputPath == $dir) | .buildCommand // empty' "$MANIFEST" 2>/dev/null |
+  jq -r --arg dir "$(abs_path "${1%/}")" --arg pfx "$repo/" '
+    .targets[]
+    | (.outputPath // "" | sub("/+$"; "")) as $o
+    | (if $o == "" then "" elif $o | startswith("/") then $o else $pfx + $o end) as $full
+    | select($full == $dir)
+    | .buildCommand // empty' "$MANIFEST" 2>/dev/null |
     while IFS= read -r cmd; do ref_for_command "$cmd"; done | sed -n 1p
 }
 

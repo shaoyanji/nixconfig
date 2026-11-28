@@ -59,6 +59,8 @@ an unknown target cannot tell
 a surface no target builds is skipped, and all-skipped is not a pass
 a stale build never reaches the uploader
 a gate that cannot tell also stops the uploader
+a trailing slash does not un-gate the surface
+a trailing slash does not slip past the uploader
 the console bundle missing its index.html is refused
 console data that drifted from the corpus is refused
 a console bundle older than its sources is refused
@@ -300,6 +302,18 @@ run_pages "a stale build never reaches the uploader" 1 \
 run_pages "a gate that cannot tell also stops the uploader" 1 \
   "refusing to upload|build the surface first" \
   "$tmp/hand-diff" "$flake_manifest" STUB_BUILT="$tree_real" STUB_RC=1
+
+# A trailing slash is the same directory. The ref comes from matching the manifest
+# path, so a caller that types one used to fall out of the manifest, out of the
+# flake, and out of the gate: the surface was named "not gated" and the uploader
+# received a stale build with exit 0.
+run "a trailing slash does not un-gate the surface" 1 \
+  "is a hand copy that differs from .#sites.matt-site|fix: task matt:build" \
+  MANIFEST="$flake_manifest" DIR="${tmp}/hand-diff/" STUB_BUILT="$tree_real"
+
+run_pages "a trailing slash does not slip past the uploader" 1 \
+  "refusing to upload ${tmp}/hand-diff|build the surface first" \
+  "${tmp}/hand-diff/" "$flake_manifest" STUB_BUILT="$tree_real"
 
 # The console is built in its own checkout, so the gate proves that checkout's
 # bundle against its own sources and this repo's corpus. A fake checkout is all it

@@ -224,6 +224,8 @@ printf "store_entries: %s\n" "$(find /nix/store -mindepth 1 -maxdepth 1 2>/dev/n
     api_exec 'echo "== box"; nproc | sed "s/^/cpus: /"
 free -g | sed -n 2p | awk "{print \"mem: \" \$2 \"G total, \" \$7 \"G available\"}"
 df -h / /data | tail -2
+echo "== data disk consumers mib"
+du -sm /data/.[!.]* /data/* 2>/dev/null | sort -nr | head -12
 echo "== nix"
 if [ -x "$HOME/.nix-profile/bin/nix" ]; then
   "$HOME/.nix-profile/bin/nix" --version

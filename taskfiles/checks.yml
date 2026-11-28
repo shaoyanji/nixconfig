@@ -52,6 +52,7 @@ tasks:
       - task: checks:docs:links
       - task: checks:site:links:test
       - task: checks:site:copies:test
+      - task: check:site-check:test
       - task: checks:site:deploy:test
       - task: checks:site:routing:test
       - task: checks:site:orphans:ats:test
@@ -203,6 +204,20 @@ tasks:
       tell. `matt:cv:ats:drift` runs it before reading `/tmp/cv-ats`.
     cmds:
       - bash scripts/task/site-copies-check.sh
+
+  check:site-check:test:
+    desc: "Fixture for site-check.sh — a lower-case sitemap:, a crawler-blocking Disallow:/, a foreign og:image"
+    summary: >
+      The published-surface gate is nothing but parses, and it had no fixture: it
+      hard-coded https and port 443, so nothing could stand in for the host.
+      SCHEME/PORT/IP are the seams, and this serves a fixture site on loopback.
+      The two robots cases are the ones the anchored greps got wrong in opposite
+      directions — `sitemap:` in lower case is valid and failed as missing, while
+      `Disallow:/` without the space blocks every crawler and passed as harmless.
+      Plus a page without rel=canonical, an og:image served from another host, a
+      404 path, and a sitemap listing one URL. No network, no hostname, no eval.
+    cmds:
+      - bash tests/site-check/run.sh
 
   checks:site:copies:test:
     desc: Regression fixture for checks:site:copies (a stale out-link, a dangling one, an eval that cannot tell)

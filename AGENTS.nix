@@ -8828,5 +8828,31 @@
         byte-identical; a gate fixture must red on a file evaluation reads.
       '';
     };
+    lumi-worker-audit-open-2026-11-28 = {
+      title = "Lumi's autonomous-worker plane is landed, but external publication and residual clanker risk remain explicit";
+      kind = "open";
+      status = "OPEN";
+      priority = "P2";
+      date = "2026-11-28";
+      summary = "Generation 29 carries the Nix-managed lumi worker plane: pairing survives regeneration, qmd uses the CPU-affordable BM25 lane, firecrawl and browser offload are proven, and clanker closure imports are locally verified. External publication side effects and residual transport lifecycle risks still need explicit proof or retirement.";
+      refs = {
+        hosts = ["lumi"];
+        modules = ["hosts/lumi.nix" "modules/user/ai/zeroclaw.nix" "scripts/task/clanker.sh" "scripts/task/instabox.sh"];
+        tasks = ["checks:host" "clanker:browser" "lumi:maintenance:report"];
+        docs = [".agents/skills/agent-browser/SKILL.md" ".agents/skills/instabox/SKILL.md"];
+      };
+      body = ''
+        Proven: generation 29; ZeroClaw/firecrawl active; paired_tokens survive;
+        qmd BM25 returns a nixconfig result; zettel stage validates through the
+        vault gates; clanker browser proof exits 0; closure import verifies the
+        locally evaluated output path.
+
+        Exit: operator-approved Cloudinary/blog publication probes or a decision
+        that those lanes stay approval-only; publish-lane proof after stale ready
+        patches are reviewed; Cloudflare SSH rotation/Access posture documented
+        or implemented; clanker non-reproducible disk consumers explicitly
+        owned rather than silently deleted.
+      '';
+    };
   };
 }

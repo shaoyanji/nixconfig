@@ -189,10 +189,8 @@
         lib/inventory.nix), and a `.sops.yaml` anchor no group claims. Each is now an excepted entry in
         lib/registry-schema.nix, which is the record.
 
-        Delivered 2026-11-19: `checks.<system>.registry-schema` (in `checks:quick`) fails on any departure not
-        excepted in code; the prose ports are `port` fields, root rows are a census, and since 2026-11-20
-        `.sops.yaml` is covered too (every `keys:` anchor claimed by a group, every alias resolving,
-        `garnix` excepted as garnixMachine's on-host key).
+        Delivered: `checks.<system>.registry-schema` (in `checks:quick`) fails on any departure not
+        excepted in code; `.sops.yaml` is covered since 2026-11-20.
       '';
     };
     model-provider-epistemics = {
@@ -3854,12 +3852,10 @@
         `mark_read` — and a 06:30 user timer that sweeps bulk mail. Engine and weights moved to
         `modules/scripts/needle-model.nix` so the pinned hash has one home.
 
-        **The candidates.** neverest+pimdir fits a large corpus and not this one: Gmail answers
-        `envelope search` server-side in ~1 s at this volume, so a sync daemon and a store would be a
-        moving part bought before the need. mxr is unpackaged and owns the same index role.
-        mailbox-autopilot was rejected as a service and copied as a policy (dry run, audit log,
-        reversible actions). himalaya-mcp adds a Node runtime and a listening surface for what a CLI
-        plus a timer already does. needle3 adopted; himalaya 2.2.1 as-is.
+        **The candidates.** neverest+pimdir and mxr add a sync daemon or an unpackaged index for a
+        corpus Gmail searches server-side; mailbox-autopilot's policy (dry run, audit log, reversible)
+        was copied rather than its service; himalaya-mcp adds a Node runtime for what a CLI plus a
+        timer does. needle3 adopted; himalaya 2.2.1 as-is.
 
         **Two findings shaped it.** A `trash_mail` tool was never selected — "delete the spam" went
         to `mark_read` twice out of two — so delete was removed from the schema rather than gated.
@@ -8694,29 +8690,41 @@
         Ashby c14264f0; CV and letter attached, 72k, start 07.12.2026; Ashby confirmed.
       '';
     };
+    merge-cv-plan-2026-11-28 = {
+      title = "cv-site-2026-11-26: what to take, in what order";
+      kind = "handoff";
+      status = "DELIVERED";
+      date = "2026-11-28";
+      summary = "Area plan for cv-site: closure --target first (2 conflicts), only the vendor-page notes of 20, then split the tip — its every-file deploy probe is missing from main, its SRE retarget needs re-authoring.";
+      refs = {
+        modules = ["scripts/task/closure-analysis.sh" "scripts/task/pages-deploy.sh" "lib/matt-site.nix"];
+      };
+      body = ''
+        Order 1->2->3, rebase each; no turns.json/resume.json.
+
+        1. closure --target: TAKE. clean: closure-analysis.sh, dev.yml;
+        conflict: checks.yml, nixcachix.yml.
+
+        2. notes: TAKE 4eb7ec3b, 8578664a, 88f2fcf8 (vendor pages +
+        task); sweeps duplicate main's. conflict: AGENTS.nix, apps.yml,
+        cv-site-redesign.md; action.yml clean.
+
+        3. tip: TAKE pages-deploy.sh every-file probe (clean; main probes pages); re-author the SRE retarget on main's profile/projects (conflict);
+        matt-site.nix, cases clean.
+      '';
+    };
     remote-branch-landing-2026-11-28 = {
       title = "Three stale remote heads: two are landed, cv-site is a real merge";
       kind = "handoff";
       status = "DELIVERED";
       date = "2026-11-28";
-      summary = "By patch-id and file list, not ancestry: delphi-pane3 and its twin carry nothing main should hold (43/99 patch-identical, the rest only submissions/); cv-site-2026-11-26 landed none of its 23 commits and needs per-area decisions.";
+      summary = "By patch-id and file list, not ancestry: delphi-pane3 + twin carry nothing main should hold (43/99 patch-identical, rest only submissions/); cv-site landed none of 23 and needs per-area decisions.";
       refs = {
         modules = ["lib/matt-site.nix" "scripts/task/closure-analysis.sh" "scripts/task/pages-deploy.sh"];
       };
       body = ''
-        delphi-pane3 and delphi-pane3-20261122-1231 (same tip d3b9de4f):
-        fully landed. 43 of 99 patch-identical; the other 56 touch only
-        submissions/, which main never carries, and 32 of the 34 packet
-        dirs are already private in ~/.local/state/appflow/submissions/.
-        a3m-senior-linux-devops and kiwigrid-senior-sre exist solely on the
-        branch — extract those two, then it is a delete candidate.
-
-        cv-site-2026-11-26 (tip 333cde34): divergent. No commit is patch-
-        identical and no subject is in main: the closure-budget pair
-        a2ece23c/fd6ab06a adds --target (main has none), 20 scout-note commits
-        add 13 ids main lacks, and the
-        tip retargets profile.json at site reliability where main says Systems
-        Engineer. Merge per area, not by cherry-pick.
+        delphi-pane3 + twin: extract a3m-senior-linux-devops and
+        kiwigrid-senior-sre, then delete. cv-site: merge-cv-plan-2026-11-28.
       '';
     };
   };

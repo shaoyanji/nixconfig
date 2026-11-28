@@ -9,8 +9,7 @@
   ];
 
   config = {
-    # home-manager.extraSpecialArgs lives in global.home-manager-shared: the
-    # passthrough was byte-identical here and in the nixos chain baseline.
+    # home-manager.extraSpecialArgs: modules/global/home-manager-shared.nix.
     users.users.${user.name} = {
       inherit (user) name;
       home = "/Users/${user.name}";

@@ -79,8 +79,7 @@ in {
       # passthrough of the fleet options is an extraSpecialArgs, not a config
       # read: an import decision, taken before `config` exists inside the HM
       # module system — resolving it through `_module.args` forces `config`
-      # inside `imports`, the recursion trap (see `roles/home.nix`). This block
-      # used to be spelled identically in global.nixos and global.macos.
+      # inside `imports`, the recursion trap (see `roles/home.nix`).
       extraSpecialArgs = {
         inherit inputs self;
         fleetHost = config.networking.hostName;

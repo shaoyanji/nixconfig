@@ -68,6 +68,8 @@ tasks:
       - task: checks:toml:lint:test
       - task: checks:json:lint
       - task: checks:nushell:abi
+      - task: checks:modules:dead
+      - task: checks:modules:dead:test
       - task: checks:json:lint:test
       - task: checks:toon
       - task: checks:toon:surfaces
@@ -2117,6 +2119,25 @@ tasks:
           echo "OK: $count tracked TOML file(s) parse"
         fi
         exit "$fail"
+
+  checks:modules:dead:
+    desc: "[gate] every module file is imported somewhere, or a declared keep"
+    summary: >
+      Resolves every file under modules/ through the registry's own naming and
+      edge walk (lib/nix-files.nix), plus the dynamic channels — inventory
+      hmModules strings, leaf-name resolution. Fails on a file no chain, host
+      or module imports. Shadow files are exempt by rule; the declared keeps
+      carry their evidence. No host eval: one flake walk, about a second.
+    cmds:
+      - bash scripts/task/modules-dead-check.sh
+
+  checks:modules:dead:test:
+    desc: "Regression fixture for checks:modules:dead (seeded orphan module)"
+    summary: >
+      A scratch worktree gains a module nothing imports — the gate must exit 1
+      and name it — plus a shadow seed that must pass. HEAD stays clean.
+    cmds:
+      - bash tests/modules-dead/run.sh
 
   checks:nushell:abi:
     desc: "[gate] nushell and its plugins share one version — the ABI drift watch"

@@ -179,6 +179,8 @@
     "checks:toml:lint:test" = "leaf";
     "checks:json:lint" = "leaf";
     "checks:nushell:abi" = "leaf";
+    "checks:modules:dead" = "leaf";
+    "checks:modules:dead:test" = "leaf";
     "checks:json:lint:test" = "leaf";
     "checks:toolcall" = "leaf";
     "checks:toon" = "leaf";

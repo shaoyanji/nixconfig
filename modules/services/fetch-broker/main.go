@@ -69,8 +69,11 @@ type errorResponse struct {
 func main() {
 	addr := flag.String("addr", "127.0.0.1:8107", "loopback address to listen on")
 	cacheDir := flag.String("cache-dir", "", "directory for per-lane conditional fetch caches; empty disables validation caching")
-	usProxy := flag.String("us-proxy", "http://lumi.cloudforest-kardashev.ts.net:8470", "HTTP/CONNECT proxy URL for the US lane")
-	localProxy := flag.String("local-proxy", "http://frieren.cloudforest-kardashev.ts.net:8471", "HTTP/CONNECT proxy URL for the local residential lane")
+	// No default: a baked-in lane address is a lane that silently leaves by this
+	// host's own NIC when the flag is missing. delphi runs MagicDNS off, so the
+	// names these once carried resolved nowhere.
+	usProxy := flag.String("us-proxy", "", "HTTP/CONNECT proxy URL for the US lane (required)")
+	localProxy := flag.String("local-proxy", "", "HTTP/CONNECT proxy URL for the local residential lane (required)")
 	renderDoor := flag.String("render-door", "http://127.0.0.1:3002", "firecrawl-local base URL as reachable through the local lane proxy")
 	timeout := flag.Duration("timeout", 45*time.Second, "upstream fetch timeout")
 	maxBody := flag.Int64("max-body-bytes", 8<<20, "maximum response body returned or stored")
@@ -104,6 +107,9 @@ func newBroker(cacheDir, usProxy, localProxy, renderDoor string, timeout time.Du
 	}
 	if maxBody <= 0 {
 		return nil, errors.New("max body must be positive")
+	}
+	if usProxy == "" || localProxy == "" {
+		return nil, errors.New("both -us-proxy and -local-proxy are required: a lane with no proxy leaves by this host's own address")
 	}
 	clients := map[string]laneClients{}
 	for lane, proxy := range map[string]string{"bulk": "", "us": usProxy, "local": localProxy} {

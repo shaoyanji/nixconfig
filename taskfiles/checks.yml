@@ -64,6 +64,7 @@ tasks:
       - task: checks:egress:route
       - task: checks:egress:route:test
       - task: checks:egress:lanes:test
+      - task: checks:egress:broker:test
       - task: checks:site:headers:test
       - task: checks:task-shim:test
       - task: checks:images:ship:test
@@ -585,6 +586,33 @@ tasks:
       inventory exits 2. No eval, no tailnet, no request leaves this host.
     cmds:
       - bash tests/egress-lanes/run.sh
+
+  checks:egress:broker:
+    desc: "[gate] the broker's one door serves, and the lane leaves by the exit it named"
+    summary: >
+      `checks:egress:route` reads the lane config and `checks:egress:lanes`
+      dials the proxies; neither asks the door a caller uses whether a fetch
+      named `bulk` comes back out of delphi's own NIC. A baked-in lane default
+      would send every lane out of the datacenter address. Rules: both proxy
+      flags default empty, /healthz answers `{"ok":true}`, and /v1/fetch
+      reports `upstream_lane` as asked, no fallback, a body. The door is HTTPS
+      by tailnet name, so its address comes from inventory. Live, so absent
+      from `checks:quick`. Vars: BROKER_URL=, PROBE_URL=, LANE=. Exit 0 serves,
+      1 drifted, 2 cannot tell.
+    cmds:
+      - bash scripts/task/egress-broker-check.sh
+
+  checks:egress:broker:test:
+    desc: Regression fixture for checks:egress:broker (a fallback lane, a wrong door)
+    summary: >
+      Seven loopback cases: a bulk fetch that reports `upstream_lane: us` with
+      `fallback: true` exits 1, the drift main.go's old defaults would produce;
+      a healthy door exits 0; a door serving healthz but not /v1/fetch exits 1;
+      a door whose health is false exits 1; a closed port exits 2 without naming
+      a lane; a tree with no inventory exits 2; a main.go baking a `*.ts.net`
+      lane default exits 1. No eval, no tailnet, no request leaves this host.
+    cmds:
+      - bash tests/egress-broker/run.sh
 
   checks:task-shim:test:
     desc: Regression fixture for the ~/Taskfile.yml shim (modules/user/task-shim.nix)

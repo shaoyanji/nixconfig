@@ -10,10 +10,14 @@
 # server over a temp tree, and a build directory whose only difference is one byte.
 #
 # No build budget and no real network: the PDFs are fixture bytes because the leg
-# compares hashes, and the record read-back that needs a tagged PDF is a different
-# gate. The cases are the four answers the leg has — six matching PDFs pass, one
-# changed byte fails by name, a PDF the build carries that the host does not serve
-# fails, and a build with no PDFs at all is a cannot-tell rather than a pass.
+# compares hashes. The read-back leg is driven here too, with `pdftotext` and
+# `pdfinfo` stubbed on PATH: what has to hold is that the gate reads the *served*
+# copy back and names the document when that copy no longer says what its record
+# says, not that poppler works. The cases are the answers the two legs have — six
+# matching PDFs pass, one changed byte or one unserved PDF fails by name, a
+# published CV with no record fails, a clean published set reads back, a served CV
+# that matches the bytes and fails its read-back is named as a defect, and a build
+# with no PDFs at all is a cannot-tell rather than a pass.
 #
 # Coverage is asserted both ways, so deleting a case cannot silently shrink it.
 #
@@ -39,6 +43,8 @@ expected="six matching PDFs pass
 one changed byte fails by name
 a PDF the host does not serve fails
 a build CV with no record fails by name
+a published set that reads back clean passes
+a served CV that matches the bytes and fails the read-back is named
 a build with no PDFs cannot tell"
 
 tmp="$(mktemp -d)"
@@ -80,25 +86,34 @@ done
 fail=0
 cases=0
 ran=()
-run() { # name want_rc needle
-  local name="$1" want="$2" needle="$3" out rc
+judge() { # name want_rc out rc needle...
+  local name="$1" want="$2" out="$3" rc="$4" needle missing=""
+  shift 4
   cases=$((cases + 1))
   ran+=("$name")
-  out="$(BUILD="$build" URL="$base" bash "$gate" --bytes 2>&1)"
-  rc=$?
   if [ "$rc" != "$want" ]; then
     echo "FAIL ${name}: exit ${rc}, want ${want}"
     printf '%s\n' "$out" | sed 's/^/     /'
     fail=1
     return
   fi
-  if [ -n "$needle" ] && ! grep -qF -- "$needle" <<<"$out"; then
-    echo "FAIL ${name}: output lacks '${needle}'"
+  for needle in "$@"; do
+    grep -qF -- "$needle" <<<"$out" || missing+=" '$needle'"
+  done
+  if [ -n "$missing" ]; then
+    echo "FAIL ${name}: output lacks${missing}"
     printf '%s\n' "$out" | sed 's/^/     /'
     fail=1
     return
   fi
   echo "ok   ${name} (exit ${rc})"
+}
+
+run() { # name want_rc needle... — the byte leg
+  local name="$1" want="$2" out rc
+  out="$(BUILD="$build" URL="$base" bash "$gate" --bytes 2>&1)"
+  rc=$?
+  judge "$name" "$want" "$out" "$rc" "${@:3}"
 }
 
 run "six matching PDFs pass" 0 "6 CV(s)"
@@ -138,6 +153,71 @@ else
   echo "ok   ${name} (exit ${rc})"
 fi
 rm -f "$build/cv-extra.pdf" "$served/cv-extra.pdf"
+
+# The read-back leg. `--published` fetches each record's PDF, compares it with the
+# build, and runs the record check on the *served* bytes — the property a byte
+# comparison cannot see, since the served file can be the build's exact bytes and
+# still print a heading no parser matches. poppler is stubbed so the fixture says
+# what each PDF extracts to; the gate's own read-back code still runs.
+texts="$tmp/text"
+bin="$tmp/bin"
+recs_ok="$tmp/records-ok"
+mkdir -p "$texts" "$bin" "$recs_ok"
+good_text() {
+  cat <<'EOF'
+Claude Fixture
+fixture.test
+Berlin
+Experience
+Senior Engineer
+Gate Lane
+Projects
+Fixture Project
+Education
+Fixture University
+MSc
+Skills
+Nix
+Languages
+German
+EOF
+}
+five_labels='{"experience":"Experience","projects":"Projects","education":"Education","skills":"Skills","languages":"Languages"}'
+for f in $six; do
+  good_text >"$texts/${f%.pdf}.txt"
+  printf '{"profile":{"name":"Claude Fixture","handle":"fixture.test","location":"Berlin"},"labels":%s,"work":[{"title":"Senior Engineer","role":"Gate Lane"}],"education":[{"school":"Fixture University","degree":"MSc"}],"projects":[{"name":"Fixture Project"}],"stack":[{"category":"Nix"}]}\n' \
+    "$five_labels" >"$recs_ok/${f%.pdf}.json"
+done
+
+cat >"$bin/pdftotext" <<'EOF'
+#!/usr/bin/env bash
+pdf=${*: -2:1}
+cat "${PDFTEXT_DIR:?}/$(basename "$pdf" .pdf).txt"
+EOF
+cat >"$bin/pdfinfo" <<'EOF'
+#!/usr/bin/env bash
+echo "Tagged:          yes"
+EOF
+chmod +x "$bin/pdftotext" "$bin/pdfinfo"
+
+run_pub() { # name want_rc needle... — the published leg, read-back included
+  local name="$1" want="$2" out rc
+  out="$(BUILD="$build" RECORDS="$recs_ok" URL="$base" PDFTEXT_DIR="$texts" \
+    PATH="$bin:$PATH" bash "$gate" --published 2>&1)"
+  rc=$?
+  judge "$name" "$want" "$out" "$rc" "${@:3}"
+}
+
+run_pub "a published set that reads back clean passes" 0 "6 CV(s)" "pass the read-back"
+
+# Same bytes, one heading gone from the text: an ATS matches the word, so this is
+# the document being unreadable while every hash agrees. The gate has to attribute
+# it to the CV, not to "1 of 28 files".
+good_text | grep -v '^Skills$' >"$texts/cv-energy.txt"
+run_pub "a served CV that matches the bytes and fails the read-back is named" 1 \
+  "heading 'Skills' is not a line" \
+  "cv-energy.pdf is that build byte for byte and fails the read-back"
+good_text >"$texts/cv-energy.txt"
 
 empty="$tmp/empty"
 mkdir -p "$empty"

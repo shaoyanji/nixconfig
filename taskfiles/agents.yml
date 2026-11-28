@@ -468,7 +468,9 @@ tasks:
       `--commit` commits. `hash_key` names the fetch a pin feeds; a `[[hash]]`
       entry is a gist with no file here (shell configs, SSH keys). That sha256 moves
       in the same commit; archives excluded. Each hash line names its value and the
-      commit that pinned it.
+      commit that pinned it. A pin with `manual = true` (the turn snapshot) is
+      skipped here and named MANUAL: a mirror of a live ledger auto-refreshed on
+      every commit is churn on every commit and a conflict on every rebase.
       Vars: CLI_ARGS=, PINS=, PIN_TIMEOUT=.
     cmds:
       - bash scripts/task/pins-refresh.sh {{.CLI_ARGS}}
@@ -483,8 +485,10 @@ tasks:
       already holds is refused, because the ledger is append-only and a
       shrinking view of it is a different claim. The file, not a fetch, is the
       mechanism: the shim wants a bearer header that `builtins.fetchurl` cannot
-      send and the public mount answers 404 for the JSON. Vars: OUT=, LIMIT=
-      (1-200), XS_TURNS_URL=.
+      send and the public mount answers 404 for the JSON. Since 2026-11-28 this
+      is the only refresh path — the pin is `manual` in lib/pins.toml, so the
+      pre-commit hook no longer carries the mirror churn; run this when a fresh
+      corpus is the point of the commit. Vars: OUT=, LIMIT= (1-200), XS_TURNS_URL=.
     cmds:
       - bash scripts/task/turns-snapshot.sh
 

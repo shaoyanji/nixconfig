@@ -36,6 +36,7 @@
     "checks:cv:downloads:test" = "leaf";
     "checks:cv:letter" = "leaf";
     "checks:cv:letter:test" = "leaf";
+    "checks:cv:links:test" = "leaf";
     "checks:cv:published" = "leaf";
     "checks:cv:working-copy" = "leaf";
     "checks:cv:working-copy:test" = "leaf";

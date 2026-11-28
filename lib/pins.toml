@@ -7,11 +7,19 @@
 # `max_bytes` is what stops a large corpus from being dragged in — the kiwix
 # archive and the media trees are not pins.
 
+# manual = true: refreshed by hand, never by the pre-commit hook. The turn
+# snapshot is the newest 200 frames of a ledger the xs shim already serves
+# live, and refreshing it on every commit meant every one-line commit carried
+# a hundred lines of mirror churn — and every concurrent rebase conflicted on
+# it. The eval-time readers (the knowledge graph, the intent schema) project a
+# pinned view that tolerates staleness; refresh with `task
+# agents:turns:snapshot` when a fresh corpus is the point of the commit.
 [[pin]]
 name = "agent-turns"
 path = "lib/agent-turns/turns.json"
 cmd = "task agents:turns:snapshot"
 max_bytes = 300000
+manual = true
 
 [[pin]]
 name = "resume"

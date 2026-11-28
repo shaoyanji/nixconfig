@@ -250,7 +250,7 @@ if grep -Eq '^(hosts/|docs/|\.agents/skills/|AGENTS\.md|MANUAL\.md|ARCHITECTURE\
   fi
 fi
 
-# The small pinned datasets — the turn snapshot and the resume — are files Nix
+# The small pinned datasets — the resume, the xs release pin — are files Nix
 # reads, and a stale one is a build that describes yesterday. Refreshed here and
 # not at push time: a push hook that commits has to push again, because git read
 # the ref before the hook ran, and the push it was called for then fails as a

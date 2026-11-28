@@ -55,6 +55,7 @@ tasks:
       - task: checks:site:deploy:test
       - task: checks:site:routing:test
       - task: checks:site:orphans:ats:test
+      - task: checks:cv:links:test
       - task: checks:cv:downloads:test
       - task: checks:docs:links:test
       - task: checks:egress:identity
@@ -248,6 +249,19 @@ tasks:
     desc: Fixture for checks:cv:letter — a missing closing, no paragraphs, a blank block, a rewritten record
     cmds:
       - bash tests/cv-letter/run.sh
+
+  checks:cv:links:test:
+    desc: Fixture for matt:cv:check — a wrong Content-Type, a save with no bytes, HTML instead of a PDF, a stalled first open
+    summary: >
+      cv-links-check.sh is the browser half of a CV publish and had no fixture at
+      all: it needs the network and headless Chrome, so nothing in CI could reach
+      any of its refusals. The fixture stubs curl, agent-browser and pdfinfo and
+      drives six: a header that is not application/pdf (full-sized, so only the
+      type fails it), a click that saves nothing, a click that saves HTML, a page
+      that never opens, and the 2026-11-21 stall the gate's retry exists for. No
+      network, no Chrome. Exit 0 pass, 1 a case regressed, 2 cannot run.
+    cmds:
+      - bash tests/cv-links/run.sh
 
   checks:cv:working-copy:
     desc: "[gate] The working copies a packet build reads say what the tree's CV corpus says"

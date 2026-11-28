@@ -41,7 +41,7 @@ mode=${1:---refresh}
 
 command -v yq >/dev/null || { printf 'pins: yq is not on PATH\n' >&2; exit 2; }
 
-rows=$(yq -p toml -o json '.pin' "$PINS" | jq -r '.[] | [.name, .path, .cmd, (.max_bytes|tostring), (.hash_key // "")] | @tsv') || {
+rows=$(yq -p toml -o json '.pin' "$PINS" | jq -r '.[] | [.name, .path, .cmd, (.max_bytes|tostring), (.manual // false), (.hash_key // "")] | @tsv') || {
   printf 'pins: could not read %s\n' "$PINS" >&2
   exit 2
 }
@@ -75,7 +75,7 @@ hash_age() { # file value
 # lets `--check` stay offline.
 check_hashes() {
   local rc=0 key url file value known reg
-  known=$(printf '%s\n%s\n' "$(printf '%s\n' "$rows" | cut -f5)" "$(printf '%s\n' "$hash_rows" | cut -f1)")
+  known=$(printf '%s\n%s\n' "$(printf '%s\n' "$rows" | cut -f6)" "$(printf '%s\n' "$hash_rows" | cut -f1)")
 
   for reg in modules/config/fetches.json modules/config/authorized-keys.json; do
     [ -f "$ROOT/$reg" ] || continue
@@ -126,9 +126,18 @@ refresh_hash() { # name key file
   fi
 }
 
-while IFS=$'\t' read -r name path cmd max hash_key; do
+while IFS=$'\t' read -r name path cmd max manual hash_key; do
   [ -n "$name" ] || continue
   file="$ROOT/$path"
+
+  # A manual pin is refreshed by hand, never here: the pre-commit hook runs
+  # this on every commit, and a mirror of a live ledger auto-refreshed that
+  # often is churn on every commit and a conflict on every concurrent rebase.
+  # --check still reports staleness — the cadence is manual, not the honesty.
+  if [ "$manual" = true ] && [ "$mode" != --check ]; then
+    printf 'MANUAL %-12s %s — refresh by hand: %s\n' "$name" "$path" "$cmd"
+    continue
+  fi
 
   if [ "$mode" = --check ]; then
     if [ -f "$file" ] && git -C "$ROOT" diff --quiet -- "$path" 2>/dev/null &&

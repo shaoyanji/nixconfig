@@ -41,15 +41,14 @@
     pkgs.llm-agents.agent-browser # headless Chrome automation CLI (bundles Chromium ~700MB)
   ];
 
-  # Leaf-name → module set; `dsh-launcher` and `reasonix` stay out of the
-  # canonical list on purpose (retired, see their files).
+  # Leaf-name → module set; `dsh-launcher`, `reasonix` and `zed-mcp` stay out
+  # of the canonical list on purpose (retired, see their files).
   aiFeatures = {
     aichat = [self.modules."user.ai.aichat"];
     antigravity-cli = [self.modules."user.ai.antigravity-cli"];
     skills = [self.modules."user.ai.skills"];
     freebuff-remote = [self.modules."user.ai.freebuff-remote"];
     mainframe-remotes = [self.modules."user.ai.mainframe-remotes"];
-    zed-mcp = [self.modules."user.ai.zed-mcp"];
   };
 in {
   # Tiering for AI CLI tooling. There is no `profiles.ai.enable` flag: under

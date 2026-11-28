@@ -43,7 +43,6 @@ rec {
     "skills"
     "freebuff-remote"
     "mainframe-remotes"
-    "zed-mcp"
   ];
   # The envs.net pubnix account: mail lives on mail.envs.net, not on the host,
   # and the IMAP/SMTP login is the full address rather than the unix name.

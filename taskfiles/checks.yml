@@ -120,6 +120,8 @@ tasks:
       - task: checks:mail:jev-route:test
       - task: checks:niri-flake:chain
       - task: checks:niri-flake:chain:test
+      - task: checks:zed-mcp:chain
+      - task: checks:zed-mcp:chain:test
       - task: checks:repo:agents-ceiling
       - task: checks:repo:agents-ceiling:test
       - task: checks:site:published:blog:test
@@ -2745,6 +2747,22 @@ tasks:
     desc: Fixture for checks:nixvim:chain — seeds the pre-collapse chain shape, exit 1 naming the import
     cmds:
       - bash tests/nixvim-chain/run.sh
+
+  checks:zed-mcp:chain:
+    desc: "[gate] user.ai does not import zed-mcp without a merge consumer — the dead-import watch"
+    summary: >
+      modules/user/ai/zed-mcp.nix renders a Zed context_servers fragment and
+      installs zed-mcp-merge, but the fragment is inert until that merge writes
+      Zed settings.json. No activation, service, keybinding, script or module
+      consumed it, so the canonical hmAiFeatures import installed dead HM output.
+      If the pilot is revived, its consumer lands with the import. ~0.1 s, no eval.
+    cmds:
+      - bash scripts/task/zed-mcp-chain-check.sh
+
+  checks:zed-mcp:chain:test:
+    desc: Fixture for checks:zed-mcp:chain — seeds the consumerless zed-mcp import, exit 1 naming it
+    cmds:
+      - bash tests/zed-mcp-chain/run.sh
 
   checks:antigravity:chain:
     desc: "[gate] user.ai owns the antigravity-cli HM leaf; fern subtracts it — the dead-import watch"

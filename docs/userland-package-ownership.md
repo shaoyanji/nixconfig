@@ -13,8 +13,7 @@ owns. The path is the module that owns the property; hosts are consumers.
 - `modules/user/base/default.nix` — general CLI/runtime utilities, and the
   `shell/base.nix` import that makes a shell exist at all.
 - `modules/user/ai/default.nix` — aichat, antigravity-cli, skills,
-  freebuff-remote, mainframe-remotes, zed-mcp; tier-gated by
-  `profiles.ai.enable`.
+  freebuff-remote and mainframe-remotes; tier-gated by `profiles.ai.tier`.
 - `modules/env.nix` — git/env workflow (lazygit).
 
 ## Roles

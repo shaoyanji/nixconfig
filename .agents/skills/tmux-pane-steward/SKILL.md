@@ -1,7 +1,7 @@
 ---
 name: tmux-pane-steward
 description: "Steward tmux panes: keep busy, recover dead server."
-version: 0.4.1
+version: 0.4.2
 platforms: [linux]
 metadata:
   hermes:
@@ -45,11 +45,12 @@ one-line nudges, one consolidated poll; the pane pulls detail from xs itself):
 3. Post the route as a micro-turn: `SUBJECT=nixconfig:<id> CLAIM=<paths>
    ACTION="<route + gate, one line>" OUTCOME=in_progress
    bash scripts/task/xs-micro-turn.sh`. ACTION ≤ ~60 chars (hard cap 72).
-4. Nudge with the one-line reference, never the task prose: `TARGET=agents:<w>
+4. Nudge with the one-line reference, never the task prose: `TARGET=<target>
    SUBJECT=<id> CLAIM=<paths> ACTION=<line> bash scripts/task/pane-nudge.sh`.
-   Windows in session `agents`: `agents:1` devin, `agents:2` freebuff, `agents:3`
-   delphi. The script clears half-typed input, then load-buffer, paste-buffer,
-   one Enter.
+   Targets are discovered, never hardcoded: `task agents:tmux` prints the map
+   across both sessions (`agents`, `ssh-hosts`), and a query scoped to one
+   session hides the other's panes. The script clears half-typed input, then
+   load-buffer, paste-buffer, one Enter.
 5. Verify with one consolidated poll: `bash scripts/task/pane-poll.sh` — a single
    `agents:xs:list LIVE=1`, one row per live subject and its age. A pane's newest
    turn is its state; a quiet pane proves nothing either way.
@@ -78,9 +79,10 @@ idle. use jev decide for giving directions. just feed the context for the
 decisions."** Same procedure as the cron path, triggered by the user rather than
 a cron fire:
 
-1. `tmux capture-pane -t agents:<w> -p | tail -2` for windows 1, 2, 3. A
-   `working...` / `Thinking ·` / `Running tools ·` timer is BUSY — skip it, but
-   read the timer trap in Pitfalls before trusting one.
+1. `task agents:tmux` for the live map across both sessions, then
+   `agents:tmux:show NAME=` for a lane's tail. A `working...` / `Thinking ·` /
+   `Running tools ·` timer is BUSY — skip it, but read the timer trap in
+   Pitfalls before trusting one.
 2. Pull fresh ledger context each cycle; the JSON `state` must reflect the current
    ledger, never a static template:
    ```bash

@@ -57,7 +57,8 @@ its Nix store growth stay on clanker; lumi only uploads the script, polls the
 job, and downloads `$CLANKER_OUT` into `.clanker-out/<job>/out`.
 
 Write the entire open → act → snapshot/evaluate → capture → close sequence in
-that one script. The runner mounts `/browser` as a 256 MiB tmpfs and sets
+that one script. The container is ephemeral, so a second task invocation is a
+new browser session. The runner mounts `/browser` as a 256 MiB tmpfs and sets
 `HOME`, `XDG_CACHE_HOME` and `TMPDIR` inside it, so Chromium's default profile,
 cache and temporary files disappear when the container exits. The persistent
 `/job/tmp` bind is still present for ordinary job scratch, but it is not the
@@ -66,7 +67,8 @@ session script. `tests/clanker-browser/session.sh` is the canonical proof: it
 fills and clicks a deterministic local HTML form, verifies the DOM mutation,
 and writes snapshot text plus a PNG screenshot. Scripts run under Alpine
 `/bin/sh`; write POSIX shell, not bash-only shell, and put result files under
-`$CLANKER_OUT`.
+`$CLANKER_OUT`. The proof script sets `AGENT_BROWSER_SESSION=clanker-proof`; a
+parallel browser task needs its own session name.
 
 The container has two browser-specific traps. `task clanker:browser` handles
 fontconfig and shared memory; the session script still owns the browser launch

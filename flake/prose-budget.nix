@@ -4,7 +4,7 @@
 {lib}: let
   argueAbove = 200;
   pages = {
-    ".agents/skills/agent-browser/SKILL.md" = 195;
+    ".agents/skills/agent-browser/SKILL.md" = 197;
     ".agents/skills/agent-pane-session-recovery/SKILL.md" = 81;
     ".agents/skills/agents-notes/SKILL.md" = 200;
     ".agents/skills/agents/SKILL.md" = 19;
@@ -74,11 +74,11 @@
     ".agents/skills/simplex-admin/SKILL.md" = 13;
     ".agents/skills/steward-cron/SKILL.md" = 116;
     ".agents/skills/stt/SKILL.md" = 74;
-    ".agents/skills/subagent-orchestration/SKILL.md" = 149;
+    ".agents/skills/subagent-orchestration/SKILL.md" = 152;
     ".agents/skills/task-plane/SKILL.md" = 157;
     ".agents/skills/tmux/SKILL.md" = 147;
     ".agents/skills/tmux-pane-driving/SKILL.md" = 44;
-    ".agents/skills/tmux-pane-steward/SKILL.md" = 191;
+    ".agents/skills/tmux-pane-steward/SKILL.md" = 193;
     ".agents/skills/unslop/SKILL.md" = 69;
     ".agents/skills/voice-loop/SKILL.md" = 71;
     ".agents/skills/wikisearch/SKILL.md" = 149;

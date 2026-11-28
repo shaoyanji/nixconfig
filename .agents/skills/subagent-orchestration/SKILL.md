@@ -17,14 +17,17 @@ it does not babysit every pane.
 
 ## Role assignment (this user's division of labor)
 
-Live layout on frieren (session `default`, 3 windows) and delphi (socket
-`/run/user/1000/tmux-1000/default`):
+Live layout — discovered, never hardcoded. There are two sessions, `agents` and
+`ssh-hosts`; a query scoped to one of them (`tmux list-windows -t agents`) hides
+the other, so a live pane looks gone. `task agents:tmux` prints the map and
+`agents:tmux:show NAME=` tails one lane; read that before trusting a row.
 
 | Host | Pane | Model | Use for | Avoid |
 | :--- | :--- | :--- | :--- | :--- |
 | frieren | freebuff (tab 1) | DeepSeek V4.1 Flash | high-technical nixconfig optimization, gated innovation, agent recall/knowledge fetches | email, light research |
 | frieren | devin (tab 2) | Devin (500+ tok/s) | fast software-engineering build-outs, drafting, instabox/clanker builds | online research |
 | frieren | tab 3 (ssh tunnel) | delphi freebuff (DeepSeek) | remote agent pane reached through `ssh -t delphi... tmux attach` — see "Driving a pane over an ssh tunnel" | a raw remote shell (never typed into) |
+| frieren | ssh-hosts:4 | devin | overflow build-out lane; prune dead HM chain modules, gated fixes | online research |
 | delphi | freebuff (window 1) | DeepSeek | high-bandwidth ops (instabox, R2, caches), colocated postgres fetcher | — |
 
 The layout is discovered, not hardcoded — an index from last week can now be an

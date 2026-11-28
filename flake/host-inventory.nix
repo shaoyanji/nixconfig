@@ -284,7 +284,7 @@ in
     kali = {
       features = ["home"];
       modules = [../hosts/kali.nix];
-      hmModules = ["shell.starship" "roles.minimal"];
+      hmModules = ["roles.minimal"];
     };
 
     # The Instabox VM. `kind = "home"` is the honest projection: we own only the

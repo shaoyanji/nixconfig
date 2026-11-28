@@ -213,6 +213,8 @@
     "checks:antigravity:chain:test" = "leaf";
     "checks:shell:chain" = "leaf";
     "checks:shell:chain:test" = "leaf";
+    "checks:starship:chain" = "leaf";
+    "checks:starship:chain:test" = "leaf";
     "checks:modules:dead" = "leaf";
     "checks:modules:dead:test" = "leaf";
     "checks:services:retired" = "leaf";

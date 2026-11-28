@@ -141,8 +141,9 @@ pinned_nixpkgs() {
   fi
   rev="$(nix flake metadata --json "$REPO_ROOT" 2>/dev/null |
     jq -r '.locks.nodes.nixpkgs.locked // empty
-           | select(.type == "github")
-           | "github:\(.owner)/\(.repo)/\(.rev)"' 2>/dev/null)" || true
+           | if .type == "github" then "github:\(.owner)/\(.repo)/\(.rev)"
+             elif .type == "tarball" and has("rev") then "github:NixOS/nixpkgs/\(.rev)"
+             else empty end' 2>/dev/null)" || true
   [ -n "$rev" ] || return 1
   printf '%s\n' "$rev" >"$rev_file"
   if [ -n "$lock_sha" ]; then printf '%s\n' "$lock_sha" >"$stamp_file"; fi

@@ -36,6 +36,7 @@ def args(**overrides):
         himalaya_config="/dev/null",
         account="",
         mailbox="inbox",
+        label="",
         attachments="/tmp",
         html2markdown="cat",
         refill=False,
@@ -62,6 +63,7 @@ class FakeImporter(archive.Importer):
 
     def load_known(self):
         self.known = {message_id: 100 for message_id in self.archived}
+        self.label_count = len(self.archived)
 
     def envelopes(self, page):
         self.pages_read.append(page)

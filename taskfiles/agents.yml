@@ -783,6 +783,28 @@ tasks:
           exit 1
         fi
 
+  agents:mail:jev-route:
+    desc: "Route unresolved mail through Postgres sent/application context, then one Jev decision (TOON; dry run unless APPLY=1)"
+    summary: >
+      scripts/task/email-jev-route.py reads jev-candidates, checks thread-context
+      for archived sent mail and linked applications before any model call, then
+      asks TypeSafe Jev for reply_needed, appflow_update, auto_resolve or
+      needs_human at --min-probability 0.8 --min-margin 0.15. APPLY=1 writes only
+      triage-upsert/triage-resolve; it never touches IMAP and never sends mail.
+    vars:
+      LIM: '{{.LIM | default "25"}}'
+      DAYS: '{{.DAYS | default "14"}}'
+      OWNER: '{{.OWNER | default ""}}'
+      APPLY: '{{.APPLY | default "0"}}'
+      FORMAT: '{{.FORMAT | default "toon"}}'
+    cmds:
+      - |
+        args=(--api "${EMAIL_ARCHIVE_API:-https://delphi.cloudforest-kardashev.ts.net:8450}"
+              --lim "{{.LIM}}" --days "{{.DAYS}}" --owner "{{.OWNER}}")
+        if [ "{{.APPLY}}" = 1 ]; then args+=(--apply); else args+=(--dry-run); fi
+        FORMAT="{{.FORMAT}}"; . scripts/task/toon-io.sh
+        python3 scripts/task/email-jev-route.py "${args[@]}" | toon_emit
+
   agents:mail:attention:
     desc: "What needs a person: person, action and review, unresolved, newest first (TOON; FORMAT=text for a table, LIM=20)"
     vars:

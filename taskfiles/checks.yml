@@ -2071,6 +2071,14 @@ tasks:
     cmds:
       - bash tests/ops-health/run.sh
 
+  checks:mail:jev-route:test:
+    desc: "Offline fixture tests for the Postgres-first Jev mail router"
+    summary: >
+      Runs tests/email-jev-route: pure decision/payload/write-plan tests plus
+      static endpoint contract checks. No IMAP, no live Postgres, no TypeSafe call.
+    cmds:
+      - bash tests/email-jev-route/run.sh
+
   checks:mail-atlas:
     desc: "Mail-atlas probe fixture + the drain unit tests (stub archive, no delphi)"
     summary: >

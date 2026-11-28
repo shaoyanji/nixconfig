@@ -43,6 +43,7 @@ class Importer:
         # message_id -> archived body length, so a run can both skip what is
         # already there and find the rows an older run stored without text.
         self.known = {}
+        self.label_count = 0
         self.imported = 0
         self.refilled = 0
         self.converted = 0
@@ -127,8 +128,19 @@ class Importer:
             for row in rows
             if row.get("messageId")
         }
+        wanted = self.args.label or self.args.mailbox
+        self.label_count = 0
+        for row in rows:
+            labels = row.get("labels") or []
+            if isinstance(labels, str):
+                labels = [part for part in labels.split(",") if part]
+            if wanted in labels:
+                self.label_count += 1
         empty = sum(1 for length in self.known.values() if not length)
-        log(f"archive holds {len(self.known)} known message ids ({empty} with no text)")
+        log(
+            f"archive holds {len(self.known)} known message ids ({empty} with no text); "
+            f"{self.label_count} carry label {wanted}"
+        )
 
     # -- mapping ----------------------------------------------------------
 
@@ -274,7 +286,7 @@ class Importer:
             "subject": envelope.get("subject") or "",
             "sentAt": envelope.get("date") or "",
             # The source folder is a real Gmail label; IMAP flags are not.
-            "labels": self.args.mailbox,
+            "labels": self.args.label or self.args.mailbox,
             "bodyPlain": body,
             "attachmentPath": attachment_path,
         }
@@ -292,8 +304,8 @@ class Importer:
 
     def run(self):
         self.load_known()
-        pages = self.args.max_pages or self.pages_for(len(self.known))
-        if pages * self.args.page_size <= len(self.known):
+        pages = self.args.max_pages or self.pages_for(self.label_count)
+        if pages * self.args.page_size <= self.label_count:
             # A window shorter than the archive stops before the frontier, so
             # every run re-reads mail it already holds and reports success.
             # Measured on delphi 2026-11-26: `--max-pages 20` over 3,516
@@ -302,10 +314,10 @@ class Importer:
             # warning at the end of the run. The derived window is the floor,
             # not a suggestion: an archive that outgrows a fixed window is
             # exactly the case `pages_for` exists for.
-            widened = self.pages_for(len(self.known))
+            widened = self.pages_for(self.label_count)
             log(
                 f"window {pages} x {self.args.page_size} cannot reach past "
-                f"{len(self.known)} archived messages; widening to {widened} pages"
+                f"{self.label_count} archived messages for this label; widening to {widened} pages"
             )
             pages = widened
         start = max(1, self.args.start_page)
@@ -370,6 +382,7 @@ def main():
     parser.add_argument("--himalaya-config", required=True)
     parser.add_argument("--account", default="", help="himalaya account; empty = default")
     parser.add_argument("--mailbox", default="inbox")
+    parser.add_argument("--label", default="", help="archive label; empty uses the mailbox name")
     parser.add_argument("--attachments", required=True)
     parser.add_argument("--html2markdown", default="html2markdown")
     parser.add_argument(

@@ -194,6 +194,28 @@ tasks:
     cmds:
       - bash tests/cv-downloads/run.sh
 
+  checks:cv:letter:
+    desc: "[gate] A cover letter record carries the fields the template would otherwise invent"
+    summary: >
+      anschreiben.typ renders subject, salutation, paragraphs and closing, each
+      with a default: a record missing one compiles and prints "Bewerbung" or
+      "Mit freundlichen Grüßen" the operator never wrote, and an empty paragraph
+      list compiles to a letter with no body while the packet build's page budget
+      stays green. The read-back that catches it, letter-pdf-check.sh, was called
+      from nowhere. Leg 1 fails a record the template would fill in; leg 2
+      compares a built packet's PDF with the record and needs it tagged. Without
+      PACKET leg 2 is skipped by name. Exit 0 pass, 1 defect, 2 cannot tell.
+    env:
+      PACKET: '{{.PACKET | default ""}}'
+      RECORDS: '{{.RECORDS | default ""}}'
+    cmds:
+      - bash scripts/task/letter-record-check.sh
+
+  checks:cv:letter:test:
+    desc: Fixture for checks:cv:letter — a missing closing, no paragraphs, a blank block, a rewritten record
+    cmds:
+      - bash tests/cv-letter/run.sh
+
   checks:site:deploy:
     desc: "[gate] A surface a deploy would publish is this tree's build, or the console's current bundle"
     summary: >

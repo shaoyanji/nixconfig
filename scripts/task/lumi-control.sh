@@ -158,7 +158,7 @@ cmd_hm_switch() {
   # The imported closure carries the build products. Home Manager still links a
   # small user-environment derivation locally, so permit exactly that tiny
   # assembly step without changing lumi's standing max-jobs = 0 posture.
-  NIX_CONFIG=$'max-jobs = 1\nbuilders =' home-manager switch --flake '.?submodules=1#lumi'
+  NIX_CONFIG=$'max-jobs = 1\nbuilders =' home-manager switch --flake ".?submodules=1#$HOST_NAME"
 }
 
 cmd_hm_update() {

@@ -153,6 +153,15 @@ push_tree() {
   local id="$1"
   local src="/data/src/$id" archive="$JOBS/$id.tree.tgz"
   local stage tmp rc=0 path commit
+  # src trees are reproducible git archives, one per job, and nothing ever
+  # deleted them: 71 exited jobs held 1.7 GiB of /data on 2026-11-28 and a
+  # closure build starved at 456 MiB free. Prune the trees of jobs that have
+  # an exit file before pushing a new one; a running job keeps its checkout.
+  api_exec 'for s in /data/src/*/; do
+  sid=$(basename "$s")
+  case "$sid" in '"$id"') continue ;; esac
+  [ -f "/data/jobs/$sid/exit" ] && rm -rf "$s"
+done' >/dev/null 2>&1 || true
   stage="$(mktemp -d)"
   tmp="$(mktemp)"
   (

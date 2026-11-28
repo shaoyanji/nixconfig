@@ -269,6 +269,26 @@
 
   # Mirror origin/main:modules/user/ai/hermes-persona/config.yaml. Hermes is
   # the fleet's probed-chain record; do not invent a different order here.
+  #
+  # Tool-protocol invariant: this chain must stay uniform-native. ZeroClaw's
+  # ReliableModelProvider ANDs `supports_native_tools` across every fallback
+  # candidate (crates/zeroclaw-providers/src/reliable.rs), so a single
+  # `native_tools = false` entry silently degrades the WHOLE chain to the
+  # prompt-guided text protocol — and the DeepSeek/Qwen-family models on these
+  # endpoints answer that protocol with their own trained DSML markup
+  # (`<|DSML|invoke ...>`), which ZeroClaw does not parse: parsed_tool_calls=0
+  # (measured live Telegram turn 2026-11-28T16:32:03Z on runcrate). The
+  # `custom` family also defaults native tools OFF, so the explicit `true`
+  # below is load-bearing, never decorative. Probed 2026-11-28 with a direct
+  # OpenAI-compatible `tools` request per endpoint: runcrate, lebrel, explabs,
+  # nvidia, openrouter, crow, apisfree and sail all returned native
+  # `tool_calls` with finish_reason `tool_calls`. tokenrouter (403
+  # IP_NOT_ALLOWED from lumi) and infron (429 daily cap) could not be probed;
+  # both are OpenAI-compatible routers, and an endpoint that genuinely rejects
+  # the tools schema fails the candidate with HTTP 400, which the chain
+  # treats as a fallback signal — a safe degradation, unlike text mode.
+  # Never mix: a text-only provider may only join this chain if it is removed
+  # again, or every entry flips together.
   providerOrder = [
     "custom.runcrate"
     "custom.lebrel"

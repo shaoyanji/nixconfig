@@ -19,11 +19,12 @@
 let
   user = import moduleFiles."global.user";
 
-  # The container floor, named leaf by leaf: base toolbox + shell + the
-  # skills materialization (the only unconditional piece of user.ai) —
-  # nine `containers` hosts share it. roles.minimal's user.ai wrapper is
-  # skipped, so profiles.ai has no surface to disable.
-  hmContainerFloor = ["user.base" "shell" "user.ai.skills"];
+  # The container floor, named leaf by leaf: base toolbox + the skills
+  # materialization (the only unconditional piece of user.ai). The shell
+  # arrives through user.base's own leaf list, so naming it here would shadow
+  # that subtraction point. Nine `containers` hosts share it. roles.minimal's
+  # user.ai wrapper is skipped, so profiles.ai has no surface to disable.
+  hmContainerFloor = ["user.base" "user.ai.skills"];
 
   # The desktop HM chain — ten `nixos`+`dms` desktops share it; fern and
   # cassini deliberately fork a leaf each. Base and suite stay named so those

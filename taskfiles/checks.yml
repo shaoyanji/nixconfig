@@ -85,6 +85,8 @@ tasks:
       - task: checks:nixvim:chain:test
       - task: checks:antigravity:chain
       - task: checks:antigravity:chain:test
+      - task: checks:shell:chain
+      - task: checks:shell:chain:test
       - task: checks:json:lint:test
       - task: checks:toon
       - task: checks:toon:surfaces
@@ -2549,6 +2551,23 @@ tasks:
     desc: Fixture for checks:antigravity:chain — seeds the shadowing roles.home import, exit 1 naming it
     cmds:
       - bash tests/antigravity-chain/run.sh
+
+  checks:shell:chain:
+    desc: "[gate] Outer HM chains may not shadow the shell leaf — the dead-import watch"
+    summary: >
+      user.base owns the shell leaf through hmBaseFeatures. The desktop role
+      feature map and container floor re-imported the same module while every
+      chain already reached it through user.base, so module-system dedupe made
+      those entries dead eval weight and made the leaf impossible to subtract.
+      Outer chains compose user.base; they do not name the leaf again. ~0.1 s,
+      no eval.
+    cmds:
+      - bash scripts/task/shell-chain-check.sh
+
+  checks:shell:chain:test:
+    desc: Fixture for checks:shell:chain — seeds the three shadowing chain imports, exit 1 naming them
+    cmds:
+      - bash tests/shell-chain/run.sh
 
   checks:json:lint:
     desc: Validate that every tracked JSON file parses — the guard for tool-written JSON edits

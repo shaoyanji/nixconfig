@@ -1,8 +1,34 @@
 {
-  "generated": "2026-11-28T17:53:57Z",
+  "generated": "2026-11-28T17:54:28Z",
   "count": 200,
-  "pin": "83313b856adc71b35f9b087797910d3004abe6dd76091de88a0d68b15e5a7120",
+  "pin": "b2fe23096ad7b1af833966476e90b391e8cbd81f9acd53b9147826c01116c7f8",
   "turns": [
+    {
+      "id": "72eb6728-58ea-4b66-a986-5a990d2e04c8",
+      "ts": "2026-11-28T17:54:09Z",
+      "source": "freebuff",
+      "subject": "nixconfig:steward-publish-ssh2-1853",
+      "action": "blocked: 7 of 9 site/CV surfaces verify (site:deploy 3/3, site:published 28/28, cv:published 6/6+read-back, site:published:ats 15/15, site:copies 2/2, site:orphans 24/24, site:path is the red one). Two reds are outside this tree: blog checkout shaoyanji.is-a.dev dirty (7 paths) + ahead 5/behind 16, and delphi-site one generation stale needing a host switch over 2 other agents' uncommitted host files. No commit of mine to push.",
+      "outcome": "blocked: blog checkout dirty (7 paths, separate repo ahead 5) and delphi-site needs a host switch over 2 other agents' uncommitted files",
+      "claims": [],
+      "files": [],
+      "base_commit": "209a80048ae8ea7e87c64b4b98cbd067e39881a7",
+      "branch": "main",
+      "frame": "03hbk2hg5eg6cemzjpklwdr6y"
+    },
+    {
+      "id": "62f39079-fbeb-4b4c-aaf1-3ea55c5f7456",
+      "ts": "2026-11-28T17:54:06Z",
+      "source": "devin",
+      "subject": "nixconfig:steward-chain-devin-1851",
+      "action": "failed conclusively: nix-index HM import is NOT inert — quiescence-verified byte-proof, inputs hash constant across all evals: ares svk5ijqh-to-lv5b4d8a, fern rz90hlrv-to-07pl72pf. The nix-index-database module does real closure work unenabled — the prebuilt database linkage is the input's point. Files reverted, zero residue",
+      "outcome": "failed: collapse refuted by quiescent byte-proof",
+      "claims": [],
+      "files": [],
+      "base_commit": "a750222c7e253b08020a522bf4f757d2f9d63a88",
+      "branch": "main",
+      "frame": "03hbk2h75lp637afkhq59zn14"
+    },
     {
       "id": "d781dfc9-ff88-4349-9bba-8f0a7a383c7f",
       "ts": "2026-11-28T17:53:08Z",
@@ -3155,44 +3181,6 @@
       "base_commit": "f3088c8c600500b69cde625d753acfd1059e35d0",
       "branch": "main",
       "frame": "03hbi1zspockhkjhitrcvksxt"
-    },
-    {
-      "id": "7e97bc43-cdb3-460a-9ddd-b38fe69e38ac",
-      "ts": "2026-11-28T11:41:14Z",
-      "source": "devin",
-      "subject": "nixconfig:lumi-clanker-agent-browser",
-      "action": "claim: document and prove clanker-hosted agent-browser browser automation without consuming lumi browser resources",
-      "outcome": "in_progress",
-      "claims": [
-        "scripts/task/clanker.sh",
-        "scripts/task/clanker-container.sh",
-        "taskfiles/instabox.yml",
-        ".agents/skills/instabox/SKILL.md",
-        ".agents/skills/agent-browser/SKILL.md"
-      ],
-      "files": [],
-      "base_commit": "f877e13acd860343f1f8d32de3a7fd24a9a3f642",
-      "branch": "devin/lumi-clanker-codespaces",
-      "frame": "03hbi1n04ooslozxfgggep6mj"
-    },
-    {
-      "id": "e35e6672-3c1e-48fa-81e3-de03cbe03998",
-      "ts": "2026-11-28T11:39:38Z",
-      "source": "devin",
-      "subject": "nixconfig:lumi-clanker-codespaces",
-      "action": "activated: hm generation 12 live; agent-tmux and zeroclaw active; taskrc concurrency=1; capped worker probe PASS; closure imported through clanker",
-      "outcome": "done",
-      "claims": [],
-      "files": [
-        "modules/user/ai/zeroclaw.nix",
-        "hosts/lumi.nix",
-        "scripts/task/clanker.sh",
-        "scripts/task/clanker-container.sh",
-        "taskfiles/instabox.yml"
-      ],
-      "base_commit": "f877e13acd860343f1f8d32de3a7fd24a9a3f642",
-      "branch": "devin/lumi-clanker-codespaces",
-      "frame": "03hbi1bt4eigfjv9a801r65x2"
     }
   ]
 }

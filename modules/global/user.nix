@@ -22,7 +22,7 @@ rec {
   # `fleet.hmUserFeatures` to a subset (nixos) and drops the module, not just its
   # config — which is the point, since option surface is what a gate pays for.
   hmDesktopBase = ["minimal" "systemd-policy"];
-  hmDesktopSuite = ["shell" "dev" "ai" "browser" "media"];
+  hmDesktopSuite = ["dev" "ai" "browser" "media"];
   hmFeatures = hmDesktopBase ++ hmDesktopSuite ++ ["desktop"];
   # The leaf lists inside `user.base` and `user.ai`, one name per import so a
   # host can trim the option surface its HM eval pays for. Containers skip

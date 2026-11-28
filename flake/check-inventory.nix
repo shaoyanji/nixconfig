@@ -72,6 +72,8 @@
     "checks:edge:resident" = "leaf";
     "checks:egress:broker" = "leaf";
     "checks:egress:broker:test" = "leaf";
+    "checks:egress:flags" = "leaf";
+    "checks:egress:flags:test" = "leaf";
     "checks:egress:identity" = "leaf";
     "checks:egress:identity:test" = "leaf";
     "checks:egress:lanes" = "leaf";

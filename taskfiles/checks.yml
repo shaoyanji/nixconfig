@@ -66,6 +66,8 @@ tasks:
       - task: checks:egress:route:test
       - task: checks:egress:lanes:test
       - task: checks:egress:broker:test
+      - task: checks:egress:flags
+      - task: checks:egress:flags:test
       - task: checks:site:headers:test
       - task: checks:task-shim:test
       - task: checks:images:ship:test
@@ -646,6 +648,33 @@ tasks:
       lane default exits 1. No eval, no tailnet, no request leaves this host.
     cmds:
       - bash tests/egress-broker/run.sh
+
+  checks:egress:flags:
+    desc: "[gate] The broker's flags in main.go are exactly the flags fetch-broker.nix passes"
+    summary: >
+      scripts/task/egress-flags-check.sh reads the two halves that must agree:
+      each `flag.*` registration in `modules/services/fetch-broker/main.go` and
+      each `"-flag"` token in `fetch-broker.nix`'s `execArgs`. A registered flag
+      the module stops passing silently takes its Go default; a flag the module
+      passes and Go never registers kills the unit at start, invisible to lane
+      gates because the service is down. A `*-proxy` flag keeps an empty default
+      and an error naming it, so a build without the Nix value refuses instead of
+      exiting by the host's own NIC. Exit 0 agree, 1 drift, 2 no source. ~0.1 s.
+    cmds:
+      - bash scripts/task/egress-flags-check.sh
+
+  checks:egress:flags:test:
+    desc: "Regression fixture: the flag gate refuses drift in both directions"
+    summary: >
+      tests/egress-flags/run.sh seeds a temp root with both sources and breaks
+      one rule at a time: a flag dropped from `execArgs`, a flag passed but never
+      registered, a lane proxy that regains a baked-in address, the empty-value
+      refusal deleted, and no source at all (exit 2, never 0). Each break must
+      exit 1 naming that rule, and the live tree must exit 0 first, so a gate
+      that stopped reading either file cannot pass by failing closed. ~0.5 s, no
+      nix, no network.
+    cmds:
+      - bash tests/egress-flags/run.sh
 
   checks:task-shim:test:
     desc: Regression fixture for the ~/Taskfile.yml shim (modules/user/task-shim.nix)

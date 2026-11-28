@@ -20,7 +20,7 @@ JOBS=/data/jobs
 DOCKER_OVERLAY="${CLANKER_DOCKER_OVERLAY:-/data/nix-overlay}"
 DOCKER_IMAGE="${CLANKER_DOCKER_IMAGE:-alpine:3.21@sha256:bc21487101ae47172509130ee1092cc273a831968d64b617776d1f69c81e42ab}"
 CONTAINER_RUNNER=/data/clanker-container.sh
-SOUT="$ROOT/.clanker-out"
+SOUT="${CLANKER_OUT_ROOT:-$ROOT/.clanker-out}"
 
 die() {
   echo "clanker: $*" >&2

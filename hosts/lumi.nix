@@ -10,7 +10,8 @@
   lib,
   pkgs,
   ...
-}: let
+}:
+let
   lumiControl = pkgs.writeShellApplication {
     name = "lumi-control";
     runtimeInputs = with pkgs; [
@@ -35,7 +36,84 @@
     ];
     text = builtins.readFile ../scripts/task/lumi-control.sh;
   };
-in {
+
+  zettelPython = pkgs.python3.withPackages (ps: [
+    ps.pyyaml
+    ps.pytest
+  ]);
+
+  zettelLane = pkgs.writeShellApplication {
+    name = "lumi-zettel-lane";
+    runtimeInputs = with pkgs; [
+      coreutils
+      findutils
+      gawk
+      git
+      gnugrep
+      gnused
+      jq
+      just
+      mdq
+      openssh
+      zettelPython
+    ];
+    text = builtins.readFile ../scripts/task/lumi-zettel-lane.sh;
+  };
+
+  zettelStageRun = pkgs.writeShellApplication {
+    name = "lumi-zettel-stage-run";
+    runtimeInputs = with pkgs; [
+      coreutils
+      findutils
+      zettelLane
+    ];
+    text = ''
+      set -u
+      spool=${lib.escapeShellArg "${config.programs.zeroclaw-user.workspace}/zettel-spool"}
+      mkdir -p "$spool/incoming" "$spool/work" "$spool/ready" "$spool/state"
+      packet=$(find "$spool/incoming" -maxdepth 1 -type f -name '*.json' -printf '%T@ %p\n' 2>/dev/null | sort -n | head -1 | cut -d' ' -f2-)
+      [ -n "$packet" ] || {
+        echo "lumi-zettel-stage: no incoming zettel packet"
+        exit 0
+      }
+      rc=0
+      ${zettelLane}/bin/lumi-zettel-lane stage "$packet" || rc=$?
+      mv -f "$packet" "$packet.submitted"
+      exit "$rc"
+    '';
+  };
+
+  zettelPublishRun = pkgs.writeShellApplication {
+    name = "lumi-zettel-publish-run";
+    runtimeInputs = with pkgs; [
+      coreutils
+      zettelLane
+    ];
+    text = ''
+      set -eu
+      spool=${lib.escapeShellArg "${config.programs.zeroclaw-user.workspace}/zettel-spool"}
+      mkdir -p "$spool/ready" "$spool/published"
+      count=$(find "$spool/ready" -maxdepth 1 -type f -name '*.patch' | wc -l)
+      [ "$count" -eq 1 ] || {
+        echo "lumi-zettel-publish: expected exactly one reviewed ready patch, found $count" >&2
+        exit 1
+      }
+      patch=$(find "$spool/ready" -maxdepth 1 -type f -name '*.patch' | head -1)
+      id=$(basename "$patch" .patch)
+      packet="$spool/work/$id.json"
+      [ -f "$packet" ] || {
+        echo "lumi-zettel-publish: missing staged packet $packet" >&2
+        exit 1
+      }
+      ${zettelLane}/bin/lumi-zettel-lane publish "$packet"
+      for f in "$spool/ready/$id".*; do
+        [ -e "$f" ] || continue
+        mv -f "$f" "$spool/published/"
+      done
+    '';
+  };
+in
+{
   programs.home-manager.enable = true;
 
   # A 961 MiB host cannot absorb checks:quick's otherwise unbounded dependency
@@ -51,14 +129,15 @@ in {
     pkgs.bubblewrap
     pkgs.llm-agents.qmd
     lumiControl
+    zettelLane
   ];
 
-  home.activation.lumiSshDirectory = lib.hm.dag.entryBefore ["linkGeneration"] ''
+  home.activation.lumiSshDirectory = lib.hm.dag.entryBefore [ "linkGeneration" ] ''
     $DRY_RUN_CMD mkdir -p "$HOME/.ssh"
     $DRY_RUN_CMD chmod 700 "$HOME/.ssh"
   '';
 
-  home.activation.lumiAuthorizedKeysCopy = lib.hm.dag.entryAfter ["linkGeneration"] ''
+  home.activation.lumiAuthorizedKeysCopy = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
     if [ -e "$HOME/.ssh/authorized_keys" ]; then
       tmp="$HOME/.ssh/.authorized_keys.copy.$$"
       $DRY_RUN_CMD cp -L "$HOME/.ssh/authorized_keys" "$tmp"
@@ -79,7 +158,7 @@ in {
   # private qmd directory is derived cache, but preserve it when it is the only
   # copy: move it into the shared location rather than making the small host
   # reindex. Refuse only the ambiguous case where both caches are nonempty.
-  home.activation.lumiQmdSharedCache = lib.hm.dag.entryAfter ["zeroclawDirectories"] ''
+  home.activation.lumiQmdSharedCache = lib.hm.dag.entryAfter [ "zeroclawDirectories" ] ''
     qmd_target=${lib.escapeShellArg "${config.xdg.cacheHome}/qmd"}
     qmd_link=${lib.escapeShellArg "${config.programs.zeroclaw-user.dataDir}/cache/qmd"}
     run mkdir -p "$qmd_target"
@@ -112,8 +191,8 @@ in {
   # No lumi-specific Telegram bot exists in the secrets plane. Reuse the
   # otherwise unused Morrow bot for the first incarnation; rotate this secret name
   # when a purpose-built @lumi bot is created.
-  sops.secrets."ai-services-shared-env" = {};
-  sops.secrets."morrow-telegram" = {};
+  sops.secrets."ai-services-shared-env" = { };
+  sops.secrets."morrow-telegram" = { };
   sops.templates."zeroclaw-lumi.env" = {
     mode = "0400";
     content = ''
@@ -125,7 +204,10 @@ in {
   programs.zeroclaw-user = {
     enable = true;
     envFile = toString config.sops.templates."zeroclaw-lumi.env".path;
-    telegramAllowedUsers = ["8679391100" "8207284912"];
+    telegramAllowedUsers = [
+      "8679391100"
+      "8207284912"
+    ];
 
     # `lumi-control` is the implementation inside the systemd units, not an
     # agent command: direct access to its verbs would bypass the memory/CPU and
@@ -139,17 +221,14 @@ in {
       "zeroclaw-agent-tmux-cap"
       "zeroclaw-self-config"
       "zeroclaw-qmd"
-      "qmd"
-      "gh"
-      "git"
-      "nix"
-      "tmux"
-      "task"
-      "systemd-run"
-      "systemctl"
+      "zeroclaw-system-stats"
+      "zeroclaw-scrape"
+      "zeroclaw-cloudinary-upload"
+      "zeroclaw-mataroa-publish"
+      "zeroclaw-blog-publish"
+      "zeroclaw-zettel"
+      "zeroclaw-lumi-unit"
       "journalctl"
-      "curl"
-      "wget"
       "jq"
       "yq"
       "toon"
@@ -169,9 +248,6 @@ in {
       "uptime"
       "hostname"
       "free"
-      "python"
-      "python3"
-      "node"
       "mkdir"
       "cp"
       "mv"
@@ -184,12 +260,11 @@ in {
     ];
   };
 
-
   programs.firecrawl-local = {
     enable = true;
     port = 3002;
     cloud = "off";
-    browser = "auto";
+    browser = "never";
     memoryMax = "128M";
   };
 
@@ -346,8 +421,8 @@ in {
   systemd.user.services.traefik = {
     Unit = {
       Description = "Traefik edge proxy for lumi.bountystash.com";
-      Wants = ["lumi-web.service"];
-      After = ["lumi-web.service"];
+      Wants = [ "lumi-web.service" ];
+      After = [ "lumi-web.service" ];
       StartLimitIntervalSec = 300;
       StartLimitBurst = 5;
     };
@@ -363,7 +438,7 @@ in {
       NoNewPrivileges = true;
       PrivateTmp = true;
     };
-    Install.WantedBy = ["default.target"];
+    Install.WantedBy = [ "default.target" ];
   };
 
   systemd.user.services.lumi-web = {
@@ -380,7 +455,7 @@ in {
       NoNewPrivileges = true;
       PrivateTmp = true;
     };
-    Install.WantedBy = ["default.target"];
+    Install.WantedBy = [ "default.target" ];
   };
 
   systemd.user.services.fetch-us-proxy = {
@@ -423,7 +498,7 @@ in {
       NoNewPrivileges = true;
       PrivateTmp = true;
     };
-    Install.WantedBy = ["default.target"];
+    Install.WantedBy = [ "default.target" ];
   };
 
   # Bounded control plane for the resident agent. The switch service is manual;
@@ -437,28 +512,50 @@ in {
   systemd.user.services.zeroclaw.Service.ReadWritePaths = lib.mkForce (
     lib.concatStringsSep " " [
       config.programs.zeroclaw-user.dataDir
-      config.programs.zeroclaw-user.repoDir
       "${config.xdg.cacheHome}/qmd"
     ]
   );
   systemd.user.services.agent-tmux.Service.ReadWritePaths = lib.mkForce (
     lib.concatStringsSep " " [
       config.programs.zeroclaw-user.dataDir
-      config.programs.zeroclaw-user.repoDir
       "${config.xdg.cacheHome}/qmd"
     ]
   );
 
-  systemd.user.services.lumi-memory-sync = {
+  systemd.user.services.lumi-vault-sync = {
     Unit = {
-      Description = "Sync the canonical Obsidian vault and refresh its qmd index";
-      Wants = ["sops-nix.service"];
-      After = ["sops-nix.service"];
+      Description = "Sync the canonical Obsidian vault";
+      Wants = [ "sops-nix.service" ];
+      After = [ "sops-nix.service" ];
     };
     Service = {
       Type = "oneshot";
       ExecStart = "${lumiControl}/bin/lumi-control vault-sync";
-      ExecStartPost = "${lumiControl}/bin/lumi-control qmd-index";
+      WorkingDirectory = config.home.homeDirectory;
+      MemoryMax = "192M";
+      CPUQuota = "50%";
+      NoNewPrivileges = true;
+      PrivateTmp = true;
+      Environment = [
+        "HOME=${config.home.homeDirectory}"
+        "PATH=${config.home.homeDirectory}/.nix-profile/bin:/nix/var/nix/profiles/default/bin:/usr/local/bin:/usr/bin:/bin"
+      ];
+    };
+  };
+
+  systemd.user.services.lumi-memory-sync = {
+    Unit = {
+      Description = "Refresh lumi's shared qmd memory index after vault sync";
+      Wants = [ "sops-nix.service" ];
+      Requires = [ "lumi-vault-sync.service" ];
+      After = [
+        "sops-nix.service"
+        "lumi-vault-sync.service"
+      ];
+    };
+    Service = {
+      Type = "oneshot";
+      ExecStart = "${lumiControl}/bin/lumi-control qmd-index";
       WorkingDirectory = config.home.homeDirectory;
       MemoryMax = "256M";
       CPUQuota = "50%";
@@ -481,14 +578,76 @@ in {
       RandomizedDelaySec = "10min";
       Persistent = true;
     };
-    Install.WantedBy = ["timers.target"];
+    Install.WantedBy = [ "timers.target" ];
+  };
+
+  systemd.user.services.lumi-zettel-stage = {
+    Unit = {
+      Description = "Validate and stage one ZeroClaw zettel packet as a reviewed patch";
+      Wants = [ "sops-nix.service" ];
+      After = [ "sops-nix.service" ];
+    };
+    Service = {
+      Type = "oneshot";
+      ExecStart = "${zettelStageRun}/bin/lumi-zettel-stage-run";
+      WorkingDirectory = config.home.homeDirectory;
+      TimeoutStartSec = "15min";
+      MemoryMax = "384M";
+      CPUQuota = "50%";
+      NoNewPrivileges = true;
+      PrivateTmp = true;
+      ProtectSystem = "strict";
+      ProtectHome = "read-only";
+      ReadWritePaths = lib.concatStringsSep " " [
+        "${config.home.homeDirectory}/vaults/personal"
+        "${config.programs.zeroclaw-user.workspace}/zettel-spool"
+      ];
+      UMask = "0077";
+      Environment = [
+        "HOME=${config.home.homeDirectory}"
+        "PATH=${config.home.homeDirectory}/.nix-profile/bin:/nix/var/nix/profiles/default/bin:/usr/local/bin:/usr/bin:/bin"
+        "ZETTEL_VAULT=${config.home.homeDirectory}/vaults/personal"
+        "ZETTEL_WORKSPACE=${config.programs.zeroclaw-user.workspace}"
+      ];
+    };
+  };
+
+  systemd.user.services.lumi-zettel-publish = {
+    Unit = {
+      Description = "Publish exactly one reviewed ZeroClaw zettel patch to the canonical vault";
+      Wants = [ "sops-nix.service" ];
+      After = [ "sops-nix.service" ];
+    };
+    Service = {
+      Type = "oneshot";
+      ExecStart = "${zettelPublishRun}/bin/lumi-zettel-publish-run";
+      WorkingDirectory = config.home.homeDirectory;
+      TimeoutStartSec = "10min";
+      MemoryMax = "384M";
+      CPUQuota = "50%";
+      NoNewPrivileges = true;
+      PrivateTmp = true;
+      ProtectSystem = "strict";
+      ProtectHome = "read-only";
+      ReadWritePaths = lib.concatStringsSep " " [
+        "${config.home.homeDirectory}/vaults/personal"
+        "${config.programs.zeroclaw-user.workspace}/zettel-spool"
+      ];
+      UMask = "0077";
+      Environment = [
+        "HOME=${config.home.homeDirectory}"
+        "PATH=${config.home.homeDirectory}/.nix-profile/bin:/nix/var/nix/profiles/default/bin:/usr/local/bin:/usr/bin:/bin"
+        "ZETTEL_VAULT=${config.home.homeDirectory}/vaults/personal"
+        "ZETTEL_WORKSPACE=${config.programs.zeroclaw-user.workspace}"
+      ];
+    };
   };
 
   systemd.user.services.lumi-home-manager-switch = {
     Unit = {
       Description = "Bounded clanker-backed Home Manager activation for lumi";
-      Wants = ["sops-nix.service"];
-      After = ["sops-nix.service"];
+      Wants = [ "sops-nix.service" ];
+      After = [ "sops-nix.service" ];
     };
     Service = {
       Type = "oneshot";
@@ -509,8 +668,8 @@ in {
   systemd.user.services.lumi-home-manager-update = {
     Unit = {
       Description = "Daily origin fast-forward and clanker-backed Home Manager activation for lumi";
-      Wants = ["sops-nix.service"];
-      After = ["sops-nix.service"];
+      Wants = [ "sops-nix.service" ];
+      After = [ "sops-nix.service" ];
     };
     Service = {
       Type = "oneshot";
@@ -537,7 +696,7 @@ in {
       RandomizedDelaySec = "10min";
       Persistent = true;
     };
-    Install.WantedBy = ["timers.target"];
+    Install.WantedBy = [ "timers.target" ];
   };
 
   # Debian security updates already belong to unattended-upgrades. This is the
@@ -584,7 +743,7 @@ in {
       OnCalendar = "*-*-* 06:10:00";
       Persistent = true;
     };
-    Install.WantedBy = ["timers.target"];
+    Install.WantedBy = [ "timers.target" ];
   };
 
 }

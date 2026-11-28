@@ -3,11 +3,15 @@
   config,
   lib,
   pkgs,
+  self,
   ...
-}: let
+}:
+let
   cfg = config.programs.zeroclaw-user;
-  tomlFormat = pkgs.formats.toml {};
-  configTemplate = tomlFormat.generate "zeroclaw-config.toml" (lib.recursiveUpdate baseSettings cfg.settings);
+  tomlFormat = pkgs.formats.toml { };
+  configTemplate = tomlFormat.generate "zeroclaw-config.toml" (
+    lib.recursiveUpdate baseSettings cfg.settings
+  );
   tmuxSocket = "${cfg.dataDir}/runtime/agent-tmux.sock";
   xsCurlHome = "${cfg.dataDir}/curl-home";
   fleetWorkerSkill = pkgs.writeText "fleet-worker-plane-SKILL.md" ''
@@ -109,6 +113,30 @@
     `active`, a standalone CLI copy, or a loopback webhook response is not
     proof of the Telegram bot path.
 
+    ## Resident worker capabilities
+
+    Use the bounded helper commands instead of ad hoc package installation or
+    unrestricted shell pipelines:
+
+    ```sh
+    zeroclaw-system-stats
+    zeroclaw-scrape scrape https://example.com
+    zeroclaw-scrape browser https://example.com
+    zeroclaw-cloudinary-upload ${cfg.workspace}/scrapes/example.png
+    zeroclaw-zettel "Title" "One sentence claim." "Existing Note" "MOC - Topic"
+    zeroclaw-blog-publish my-slug
+    ```
+
+    The direct scrape lane uses firecrawl-local on loopback. The browser lane
+    writes a temporary agent-browser session and offloads it to clanker. Blog
+    preparation never pushes by itself. `--publish` is allowed only after the
+    operator explicitly approves publication in the current turn. Cloudinary
+    uploads are restricted to files inside the workspace so private vault and
+    repository content cannot be uploaded merely by path guessing. Zettel
+    creation uses the canonical vault's own schema-v2 creation and linting
+    scripts; never invent another vault path or write notes by hand when the
+    helper can enforce the contract.
+
     ## Heavy work: route to clanker
 
     Treat work as too heavy for lumi when it would compile a Nix package,
@@ -172,6 +200,36 @@
     command = "https://freeserp.ai/api.php?index=web&q={{query}}&size=5"
     args = { query = "Public web search query" }
   '';
+  fleetHostControlSkill = pkgs.writeText "fleet-host-control-SKILL.toml" ''
+    [skill]
+    name = "fleet_host_control"
+    description = "Bounded fixed lumi host inspection and maintenance controls. Mutating controls start systemd-owned lanes; they never edit units, packages, or Home Manager directly."
+    version = "0.1.0"
+    prompts = ["""
+    Use `fleet_host_control__system_stats` for machine memory, load, disk, pressure and fixed service state. Use status aliases for fixed unit state. Mutating start aliases only queue the exact systemd-owned lane; inspect the corresponding status afterward. Never improvise broad shell commands when a fixed alias exists.
+    """]
+
+    [[tools]]
+    name = "system_stats"
+    description = "Read-only lumi memory, load, disk, pressure, service and endpoint state."
+    kind = "builtin"
+    target = "shell"
+    locked_args = { command = "${systemStats}/bin/zeroclaw-system-stats" }
+
+    [[tools]]
+    name = "memory_sync_status"
+    description = "Read-only fixed status for lumi-memory-sync.service."
+    kind = "builtin"
+    target = "shell"
+    locked_args = { command = "${lumiUnit}/bin/zeroclaw-lumi-unit status lumi-memory-sync.service" }
+
+    [[tools]]
+    name = "home_manager_switch_start"
+    description = "Start the bounded clanker-backed Home Manager switch lane without waiting. Requires operator approval."
+    kind = "builtin"
+    target = "shell"
+    locked_args = { command = "${lumiUnit}/bin/zeroclaw-lumi-unit start lumi-home-manager-switch.service" }
+  '';
   fleetQmdSkill = pkgs.writeText "fleet-qmd-memory-SKILL.md" ''
     ---
     name: fleet-qmd-memory
@@ -195,7 +253,7 @@
     The index is refreshed by the `lumi-memory-sync` user service and timer. If it is stale, report that exact unit state rather than indexing inside the ZeroClaw sandbox:
 
     ```sh
-    systemctl --user status lumi-memory-sync.service lumi-memory-sync.timer
+    zeroclaw-lumi-unit status lumi-memory-sync.service
     journalctl --user -u lumi-memory-sync.service -n 80 --no-pager
     ```
 
@@ -227,7 +285,17 @@
     {
       name = "TOOLS.md";
       path = pkgs.writeText "zeroclaw-agent-TOOLS.md" ''
-        Prefer built-in file, memory, search, fetch, cron and git tools where available. Use `web_search_tool` first for public web search; `fleet_web_search__web_search` is the keyless fallback. Use `web_fetch` for known URLs. Use `zeroclaw-agent-run` for memory-capped batch execution. Use the dedicated tmux socket only for visible worker lanes. Use `zeroclaw-self-config` for whitelisted self-settings; never edit `config.toml` directly. Use `zeroclaw-qmd` for vault/nixconfig memory queries. Use `systemctl --user start lumi-home-manager-switch.service` for a bounded Home Manager switch; never invoke home-manager directly.
+        Prefer built-in file, memory, search, fetch, cron and git tools where available. Use `web_search_tool` first for public web search; `fleet_web_search__web_search` is the keyless fallback. Use `web_fetch` for known URLs. Use these bounded worker commands instead of improvising raw shell pipelines:
+
+        - `zeroclaw-system-stats` for machine memory, load, disk, pressure and service state as JSON.
+        - `zeroclaw-scrape scrape URL` for one direct firecrawl-local extraction; `map URL` for link discovery; `crawl-start`, `crawl-status`, `crawl-fetch` for bounded asynchronous crawls.
+        - `zeroclaw-scrape browser-start URL`, then `browser-status JOB` and `browser-fetch JOB`, for JavaScript/browser pages through clanker offload.
+        - `zeroclaw-cloudinary-upload FILE [PUBLIC_ID]` only for artifacts inside the workspace.
+        - `zeroclaw-zettel TITLE CLAIM LINK1 LINK2 [BODYFILE|-] [TAGCSV] [MOC]` writes a validated zettel packet into the workspace spool; it never writes the personal vault directly. The systemd-owned staging/publish lanes are the only vault mutation path.
+        - `zeroclaw-mataroa-publish SLUG TITLE BODYFILE` publishes through delphi's Mataroa console without giving lumi the bearer token; use `--draft` when publication was not explicitly approved.
+        - `zeroclaw-blog-publish SLUG [--force]` prepares the Jekyll blog lane; add `--publish` only when the operator explicitly approved publication in the current turn.
+
+        Use `zeroclaw-agent-run` for memory-capped batch execution. Use the dedicated tmux socket only for visible worker lanes. Use `zeroclaw-self-config` for whitelisted self-settings; never edit `config.toml` directly. Use `zeroclaw-qmd` for vault/nixconfig memory queries; never invoke raw `qmd`, which would use the daemon-private cache split-brain. Use `zeroclaw-lumi-unit start lumi-home-manager-switch.service` for a bounded Home Manager switch; never invoke home-manager directly.
       '';
     }
     {
@@ -241,8 +309,613 @@
     export XDG_CACHE_HOME=${config.xdg.cacheHome}
     exec ${pkgs.llm-agents.qmd}/bin/qmd "$@"
   '';
+  imageDaily = self.legacyPackages.${pkgs.stdenv.hostPlatform.system}.cli.image.daily;
+  zettelPython = pkgs.python3.withPackages (ps: [ ps.pyyaml ]);
+  lumiUnit = pkgs.writeShellScriptBin "zeroclaw-lumi-unit" ''
+    set -eu
+    export XDG_RUNTIME_DIR="''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+    [ "$#" -eq 2 ] || {
+      echo "usage: zeroclaw-lumi-unit start|status UNIT" >&2
+      exit 2
+    }
+    action="$1"
+    unit="$2"
+    case "$unit" in
+      lumi-vault-sync.service | lumi-memory-sync.service | lumi-zettel-stage.service | lumi-zettel-publish.service | lumi-home-manager-switch.service | lumi-home-manager-update.service | lumi-maintenance-report.service) ;;
+      lumi-debian-update.service)
+        if [ "$action" = start ]; then
+          echo "zeroclaw-lumi-unit: Debian package mutation is operator/timer initiated, not agent-startable" >&2
+          exit 2
+        fi
+        ;;
+      *)
+        echo "zeroclaw-lumi-unit: unit is outside the bounded lumi lane set" >&2
+        exit 2
+        ;;
+    esac
+    case "$action" in
+      start)
+        systemctl --user start --no-block "$unit"
+        ;;
+      status) ;;
+      *)
+        echo "zeroclaw-lumi-unit: action must be start or status" >&2
+        exit 2
+        ;;
+    esac
+    systemctl --user show "$unit" \
+      -p Id -p ActiveState -p SubState -p Result -p ExecMainStatus \
+      -p ActiveEnterTimestamp -p MemoryCurrent -p MemoryMax -p CPUUsageNSec \
+      --no-pager
+  '';
+  systemStats = pkgs.writeShellApplication {
+    name = "zeroclaw-system-stats";
+    runtimeInputs = with pkgs; [
+      coreutils
+      gawk
+      jq
+      procps
+      systemd
+    ];
+    text = ''
+      set -eu
+      export XDG_RUNTIME_DIR="''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+      num_or_zero() {
+        case "$1" in
+          "" | *[!0-9]*) printf '0' ;;
+          *) printf '%s' "$1" ;;
+        esac
+      }
+      read -r load1 load5 load15 _ < /proc/loadavg
+      mem_total=$(awk '/^MemTotal:/ {print int($2/1024)}' /proc/meminfo)
+      mem_avail=$(awk '/^MemAvailable:/ {print int($2/1024)}' /proc/meminfo)
+      swap_total=$(awk '/^SwapTotal:/ {print int($2/1024)}' /proc/meminfo)
+      swap_free=$(awk '/^SwapFree:/ {print int($2/1024)}' /proc/meminfo)
+      disk_root=$(df -Pm / | awk 'NR==2 {printf "%s/%sM %s", $3, $2, $5}')
+      disk_home=$(df -Pm "$HOME" | awk 'NR==2 {printf "%s/%sM %s", $3, $2, $5}')
+      zc_state=$(timeout 3 systemctl --user is-active zeroclaw.service 2>/dev/null || true)
+      fc_state=$(timeout 3 systemctl --user is-active firecrawl-local.service 2>/dev/null || true)
+      zc_mem=$(num_or_zero "$(timeout 3 systemctl --user show zeroclaw.service -p MemoryCurrent --value 2>/dev/null || printf 0)")
+      fc_mem=$(num_or_zero "$(timeout 3 systemctl --user show firecrawl-local.service -p MemoryCurrent --value 2>/dev/null || printf 0)")
+      psi_some=$(awk '{print $1}' /proc/pressure/memory 2>/dev/null || printf 'unavailable')
+      jq -nc \
+        --arg host "$(hostname)" \
+        --arg time "$(date -Is)" \
+        --arg load1 "$load1" \
+        --arg load5 "$load5" \
+        --arg load15 "$load15" \
+        --arg disk_root "$disk_root" \
+        --arg disk_home "$disk_home" \
+        --arg zeroclaw_state "$zc_state" \
+        --arg firecrawl_state "$fc_state" \
+        --arg pressure "$psi_some" \
+        --argjson mem_total "''${mem_total:-0}" \
+        --argjson mem_avail "''${mem_avail:-0}" \
+        --argjson swap_total "''${swap_total:-0}" \
+        --argjson swap_free "''${swap_free:-0}" \
+        --argjson zeroclaw_memory_bytes "''${zc_mem:-0}" \
+        --argjson firecrawl_memory_bytes "''${fc_mem:-0}" \
+        '{host:$host,time:$time,load:{one:$load1,five:$load5,fifteen:$load15},memory_mib:{total:$mem_total,available:$mem_avail},swap_mib:{total:$swap_total,free:$swap_free},disk:{root:$disk_root,home:$disk_home},services:{zeroclaw:{state:$zeroclaw_state,memory_bytes:$zeroclaw_memory_bytes},firecrawl_local:{state:$firecrawl_state,memory_bytes:$firecrawl_memory_bytes}},memory_pressure:$pressure}'
+    '';
+  };
+  scrapeTool = pkgs.writeShellApplication {
+    name = "zeroclaw-scrape";
+    runtimeInputs = with pkgs; [
+      bash
+      coreutils
+      curl
+      findutils
+      git
+      gnugrep
+      gnutar
+      go-task
+      gzip
+      jq
+      openssh
+      sops
+    ];
+    text = ''
+                  set -eu
+                  usage() {
+                    echo "usage: zeroclaw-scrape health|scrape URL|map URL [LIMIT]|crawl-start URL [LIMIT]|crawl-status JOB|crawl-fetch JOB|browser-start URL|browser-status JOB|browser-fetch JOB|browser-cancel JOB" >&2
+                    exit 2
+                  }
+                  [ "$#" -ge 1 ] || usage
+                  mode="$1"
+                  workspace=${lib.escapeShellArg cfg.workspace}
+                  web="$workspace/web"
+                  repo=${lib.escapeShellArg cfg.repoDir}
+                  mkdir -p "$web"
+
+                  valid_url() {
+                    case "$1" in
+                      http://* | https://*) ;;
+                      *) return 1 ;;
+                    esac
+                    case "$1" in
+                      *@* | *localhost* | *127.* | *0.0.0.0* | *[[]* ) return 1 ;;
+                    esac
+                  }
+
+                  compact() {
+                    jq -nc --arg kind "$1" --arg artifact "$2" --argjson status "''${3:-0}" --argjson chars "''${4:-0}" \
+                      '{ok:true,kind:$kind,artifact:$artifact,status_code:$status,markdown_chars:$chars}'
+                  }
+
+                  case "$mode" in
+                    health)
+                      curl -fsS -m 5 http://127.0.0.1:3002/health
+                      ;;
+                    scrape)
+                      [ "$#" -ge 2 ] || usage
+                      url="$2"
+                      valid_url "$url" || { echo "zeroclaw-scrape: unsafe or non-http URL" >&2; exit 2; }
+                      dir="$web/scrape/$(date -u +%Y%m%dT%H%M%SZ)-$$"
+                      mkdir -p "$dir"
+                      jq -nc --arg url "$url" '{url:$url,formats:["markdown","links"],onlyMainContent:true,timeout:12000}' >"$dir/request.json"
+                      curl -fsS -m 18 -X POST -H 'Content-Type: application/json' --data @"$dir/request.json" \
+                        http://127.0.0.1:3002/v2/scrape >"$dir/response.json"
+                      jq -e '.success == true and ((.data.metadata.statusCode // 0) >= 200) and ((.data.metadata.statusCode // 0) < 400)' \
+                        "$dir/response.json" >/dev/null
+                      jq -r '.data.markdown // ""' "$dir/response.json" | head -c 1048576 >"$dir/page.md"
+                      jq '.data.metadata // {}' "$dir/response.json" >"$dir/meta.json"
+                      status=$(jq -r '.data.metadata.statusCode // 0' "$dir/response.json")
+                      chars=$(wc -c <"$dir/page.md")
+                      compact scrape "$dir" "$status" "$chars"
+                      ;;
+                    map)
+                      [ "$#" -ge 2 ] || usage
+                      url="$2"
+                      limit="''${3:-25}"
+                      case "$limit" in
+                        *[!0-9]*)
+                          echo "zeroclaw-scrape: LIMIT must be numeric" >&2
+                          exit 2
+                          ;;
+                      esac
+                      [ "$limit" -le 100 ] || { echo "zeroclaw-scrape: LIMIT must be at most 100" >&2; exit 2; }
+                      valid_url "$url" || { echo "zeroclaw-scrape: unsafe or non-http URL" >&2; exit 2; }
+                      dir="$web/map/$(date -u +%Y%m%dT%H%M%SZ)-$$"
+                      mkdir -p "$dir"
+                      jq -nc --arg url "$url" --argjson limit "$limit" \
+                        '{url:$url,limit:$limit,sitemap:"include",includeSubdomains:false,ignoreQueryParameters:true}' >"$dir/request.json"
+                      curl -fsS -m 18 -X POST -H 'Content-Type: application/json' --data @"$dir/request.json" \
+                        http://127.0.0.1:3002/v2/map >"$dir/response.json"
+                      jq -e '.success == true and (.links | type == "array")' "$dir/response.json" >/dev/null
+                      jq -r '.links[]?.url // empty' "$dir/response.json" >"$dir/links.txt"
+                      jq '{count:(.links|length),warning:.warning}' "$dir/response.json" >"$dir/meta.json"
+                      count=$(jq -r '.links | length' "$dir/response.json")
+                      jq -nc --arg artifact "$dir" --argjson count "$count" '{ok:true,kind:"map",artifact:$artifact,link_count:$count}'
+                      ;;
+                    crawl-start)
+                      [ "$#" -ge 2 ] || usage
+                      url="$2"
+                      limit="''${3:-10}"
+                      case "$limit" in
+                        *[!0-9]*)
+                          echo "zeroclaw-scrape: LIMIT must be numeric" >&2
+                          exit 2
+                          ;;
+                      esac
+                      [ "$limit" -le 25 ] || { echo "zeroclaw-scrape: crawl LIMIT must be at most 25" >&2; exit 2; }
+                      valid_url "$url" || { echo "zeroclaw-scrape: unsafe or non-http URL" >&2; exit 2; }
+                      staging="$web/crawl-starting-$(date -u +%Y%m%dT%H%M%SZ)-$$"
+                      mkdir -p "$staging"
+                      jq -nc --arg url "$url" --argjson limit "$limit"                   '{url:$url,limit:$limit,scrapeOptions:{formats:["markdown"],onlyMainContent:true}}' >"$staging/request.json"
+                      curl -fsS -m 18 -X POST -H 'Content-Type: application/json' --data @"$staging/request.json"                   http://127.0.0.1:3002/v2/crawl >"$staging/response.json"
+                      jq -e '.success == true and (.id | type == "string")' "$staging/response.json" >/dev/null
+                      job=$(jq -r '.id' "$staging/response.json")
+                      case "$job" in
+                        "" | *[!A-Za-z0-9-]*)
+                          echo "zeroclaw-scrape: firecrawl returned an unsafe crawl id" >&2
+                          exit 1
+                          ;;
+                      esac
+                      mkdir -p "$web/crawl"
+                      final="$web/crawl/$job"
+                      mv "$staging" "$final"
+                      jq -nc --arg artifact "$final" --arg job "$job" '{ok:true,kind:"crawl-start",artifact:$artifact,crawl_job:$job}'
+                      ;;
+                    crawl-status)
+                      [ "$#" -ge 2 ] || usage
+                      job="$2"
+                      case "$job" in
+                        "" | *[!A-Za-z0-9-]*)
+                          echo "zeroclaw-scrape: unsafe crawl id" >&2
+                          exit 2
+                          ;;
+                      esac
+                      dir="$web/crawl/$job"
+                      mkdir -p "$dir"
+                      curl -fsS -m 18 "http://127.0.0.1:3002/v2/crawl/$job" >"$dir/status.json"
+                      jq -e '.success == true and (.status | type == "string")' "$dir/status.json" >/dev/null
+                      jq -nc --arg artifact "$dir" --arg job "$job" --arg status "$(jq -r '.status' "$dir/status.json")"                   --argjson completed "$(jq -r '.completed // 0' "$dir/status.json")" --argjson total "$(jq -r '.total // 0' "$dir/status.json")"                   '{ok:true,kind:"crawl-status",artifact:$artifact,crawl_job:$job,status:$status,completed:$completed,total:$total}'
+                      ;;
+                    crawl-fetch)
+                      [ "$#" -ge 2 ] || usage
+                      job="$2"
+                      case "$job" in
+                        "" | *[!A-Za-z0-9-]*)
+                          echo "zeroclaw-scrape: unsafe crawl id" >&2
+                          exit 2
+                          ;;
+                      esac
+                      dir="$web/crawl/$job"
+                      mkdir -p "$dir"
+                      curl -fsS -m 18 "http://127.0.0.1:3002/v2/crawl/$job" >"$dir/status.json"
+                      jq -e '.success == true and .status == "completed"' "$dir/status.json" >/dev/null
+                      mkdir -p "$dir/pages"
+                      jq -c '.data // [] | to_entries[]' "$dir/status.json" | while IFS= read -r row; do
+                        n=$(printf '%s' "$row" | jq -r '.key')
+                        printf '%s' "$row" | jq -r '.value.markdown // empty' >"$dir/pages/page-$(printf '%03d' "$n").md"
+                      done
+                      jq '[.data[]?.metadata // empty]' "$dir/status.json" >"$dir/pages-metadata.json"
+                      count=$(jq -r '.data // [] | length' "$dir/status.json")
+                      [ "$count" -gt 0 ] || { echo "zeroclaw-scrape: crawl completed with zero pages" >&2; exit 1; }
+                      jq -nc --arg artifact "$dir" --arg job "$job" --argjson count "$count"                   '{ok:true,kind:"crawl-fetch",artifact:$artifact,crawl_job:$job,page_count:$count}'
+                      ;;
+                    browser-start)
+                      [ "$#" -ge 2 ] || usage
+                      url="$2"
+                      valid_url "$url" || { echo "zeroclaw-scrape: unsafe or non-http URL" >&2; exit 2; }
+                      seed=$(date -u +%Y%m%dT%H%M%SZ)-$$
+                      staging="$web/browser-starting-$seed"
+                      mkdir -p "$staging"
+                      session="$staging/session.sh"
+                      urlq=$(printf '%q' "$url")
+                      {
+                        printf '%s\n' '#!/bin/sh' 'set -eu'
+                        printf 'url=%s\n' "$urlq"
+                        printf 'export AGENT_BROWSER_SESSION=zeroclaw-%s\n' "$seed"
+                        printf '%s' 'b3V0PSRDTEFOS0VSX09VVApta2RpciAtcCAiJG91dCIKZXhwb3J0IEFHRU5UX0JST1dTRVJfREVGQVVMVF9USU1FT1VUPTkwMDAwCmFnZW50LWJyb3dzZXIgY2xvc2UgPi9kZXYvbnVsbCAyPiYxIHx8IHRydWUKdHJhcCAnYWdlbnQtYnJvd3NlciBjbG9zZSA+L2Rldi9udWxsIDI+JjEgfHwgdHJ1ZScgRVhJVAp0aW1lb3V0IDkwIGFnZW50LWJyb3dzZXIgLS1hcmdzICctLW5vLXNhbmRib3gsLS1kaXNhYmxlLWRldi1zaG0tdXNhZ2UnIG9wZW4gIiR1cmwiID4iJG91dC9vcGVuLnR4dCIgMj4mMQp0aW1lb3V0IDMwIGFnZW50LWJyb3dzZXIgd2FpdCBib2R5IC0tdGltZW91dCAyMDAwMCA+IiRvdXQvd2FpdC50eHQiIDI+JjEgfHwgdHJ1ZQp0aW1lb3V0IDMwIGFnZW50LWJyb3dzZXIgc25hcHNob3QgPiIkb3V0L3NuYXBzaG90LnR4dCIgMj4mMQp0aW1lb3V0IDIwIGFnZW50LWJyb3dzZXIgZXZhbCAnSlNPTi5zdHJpbmdpZnkoe3RpdGxlOmRvY3VtZW50LnRpdGxlLHVybDpsb2NhdGlvbi5ocmVmLHRleHQ6KGRvY3VtZW50LmJvZHkuaW5uZXJUZXh0fHwiIikuc2xpY2UoMCw0MDAwKX0pJyA+IiRvdXQvcGFnZS5qc29uIiAyPiYxCnRpbWVvdXQgMzAgYWdlbnQtYnJvd3NlciBzY3JlZW5zaG90ICIkb3V0L3BhZ2UucG5nIiA+IiRvdXQvc2NyZWVuc2hvdC50eHQiIDI+JjEgfHwgdHJ1ZQp0ZXN0IC1zICIkb3V0L3NuYXBzaG90LnR4dCIK' | base64 -d
+                      } >"$session"
+                      chmod 755 "$session"
+                      startlog=$(cd "$repo" && task clanker:browser -- "$session" 2>&1)
+                      printf '%s\n' "$startlog" >"$staging/start.log"
+                      job=$(printf '%s\n' "$startlog" | awk '/^[A-Za-z0-9-]+$/ {print; exit}')
+                      case "$job" in
+                        "" | *[!A-Za-z0-9-]*)
+                          echo "zeroclaw-scrape: could not parse clanker job id" >&2
+                          exit 1
+                          ;;
+                      esac
+                      final="$web/browser/$job"
+                      mkdir -p "$web/browser"
+                      mv "$staging" "$final"
+                      jq -nc --arg artifact "$final" --arg job "$job" '{ok:true,kind:"browser-start",artifact:$artifact,clanker_job:$job}'
+                      ;;
+                    browser-status)
+                      [ "$#" -ge 2 ] || usage
+                      job="$2"
+                      case "$job" in
+                        "" | *[!A-Za-z0-9-]*)
+                          echo "zeroclaw-scrape: unsafe job id" >&2
+                          exit 2
+                          ;;
+                      esac
+                      state=$(cd "$repo" && bash scripts/task/instabox.sh exec clanker "cat /data/jobs/$job/exit 2>/dev/null || echo running" 2>/dev/null | tr -d '
+      ' | awk 'NF' | tail -1)
+                      [ -n "$state" ] || state=unknown
+                      jq -nc --arg artifact "$web/browser/$job" --arg job "$job" --arg state "$state"                   '{ok:true,kind:"browser-status",artifact:$artifact,clanker_job:$job,state:$state}'
+                      ;;
+                    browser-fetch)
+                      [ "$#" -ge 2 ] || usage
+                      job="$2"
+                      case "$job" in
+                        "" | *[!A-Za-z0-9-]*)
+                          echo "zeroclaw-scrape: unsafe job id" >&2
+                          exit 2
+                          ;;
+                      esac
+                      dir="$web/browser/$job"
+                      mkdir -p "$dir"
+                      (cd "$repo" && task clanker:result -- "$job") >"$dir/result.log" 2>&1
+                      src="$repo/.clanker-out/$job/out"
+                      [ -d "$src" ] || { echo "zeroclaw-scrape: exact clanker result is absent for $job" >&2; exit 1; }
+                      cp -a "$src"/. "$dir"/
+                      test -s "$dir/snapshot.txt"
+                      jq -nc --arg artifact "$dir" --arg job "$job" '{ok:true,kind:"browser-fetch",artifact:$artifact,clanker_job:$job}'
+                      ;;
+                    browser-cancel)
+                      [ "$#" -ge 2 ] || usage
+                      job="$2"
+                      case "$job" in
+                        "" | *[!A-Za-z0-9-]*)
+                          echo "zeroclaw-scrape: unsafe job id" >&2
+                          exit 2
+                          ;;
+                      esac
+                      (cd "$repo" && task clanker:cancel -- "$job")
+                      ;;
+                    *)
+                      usage
+                      ;;
+                  esac
+    '';
+  };
+  cloudinaryUpload = pkgs.writeShellApplication {
+    name = "zeroclaw-cloudinary-upload";
+    runtimeInputs = with pkgs; [
+      bash
+      coreutils
+      file
+      sops
+    ];
+    text = ''
+      set -eu
+      [ "$#" -ge 1 ] || {
+        echo "usage: zeroclaw-cloudinary-upload FILE [PUBLIC_ID]" >&2
+        exit 2
+      }
+      file=$(realpath -m "$1")
+      workspace=$(realpath -m ${lib.escapeShellArg cfg.workspace})
+      case "$file" in
+        "$workspace"/*) ;;
+        *)
+          echo "zeroclaw-cloudinary-upload: only workspace artifacts may be uploaded" >&2
+          exit 2
+          ;;
+      esac
+      [ -f "$file" ] || {
+        echo "zeroclaw-cloudinary-upload: not a file: $1" >&2
+        exit 2
+      }
+      size=$(stat -c %s "$file")
+      [ "$size" -le 20971520 ] || {
+        echo "zeroclaw-cloudinary-upload: file exceeds the 20 MiB bounded lane" >&2
+        exit 2
+      }
+      if [ "$#" -ge 2 ]; then
+        case "$2" in
+          "" | */* | *[!A-Za-z0-9._-]*)
+            echo "zeroclaw-cloudinary-upload: PUBLIC_ID may contain only letters, digits, dot, underscore and dash" >&2
+            exit 2
+            ;;
+        esac
+        name="$2"
+      else
+        name=$(basename "$file" | tr -c 'A-Za-z0-9._-' '-')
+      fi
+      public_id="assets/zeroclaw/$(date +%Y%m%d)/$name"
+      mime=$(file --mime-type -b "$file")
+      rawflag=""
+      case "$mime" in image/*) ;; *) rawflag="--raw" ;; esac
+      export REPO=${lib.escapeShellArg cfg.repoDir}
+      cd "$REPO"
+      if [ -n "$rawflag" ]; then
+        exec ${imageDaily}/bin/image-daily cloudinary upload "$file" --public-id "$public_id" --raw
+      fi
+      exec ${imageDaily}/bin/image-daily cloudinary upload "$file" --public-id "$public_id"
+    '';
+  };
+  mataroaPublish = pkgs.writeShellApplication {
+    name = "zeroclaw-mataroa-publish";
+    runtimeInputs = with pkgs; [
+      bash
+      coreutils
+      curl
+      jq
+    ];
+    text = ''
+      set -eu
+      [ "$#" -ge 3 ] || {
+        echo "usage: zeroclaw-mataroa-publish SLUG TITLE BODYFILE [--draft]" >&2
+        exit 2
+      }
+      slug="$1"
+      title="$2"
+      bodyarg="$3"
+      mode="''${4:-publish}"
+      case "$slug" in
+        "" | */* | *[!a-z0-9-]*)
+          echo "zeroclaw-mataroa-publish: slug must be lowercase letters, digits and dash" >&2
+          exit 2
+          ;;
+      esac
+      case "$mode" in
+        --draft | publish) ;;
+        *)
+          echo "zeroclaw-mataroa-publish: fourth argument must be --draft or omitted" >&2
+          exit 2
+          ;;
+      esac
+      bodyfile=$(realpath -m "$bodyarg")
+      workspace=$(realpath -m ${lib.escapeShellArg cfg.workspace})
+      case "$bodyfile" in
+        "$workspace"/*) ;;
+        *)
+          echo "zeroclaw-mataroa-publish: body file must be a workspace artifact" >&2
+          exit 2
+          ;;
+      esac
+      [ -f "$bodyfile" ] || {
+        echo "zeroclaw-mataroa-publish: body file missing" >&2
+        exit 2
+      }
+      size=$(stat -c %s "$bodyfile")
+      [ "$size" -le 262144 ] || {
+        echo "zeroclaw-mataroa-publish: body exceeds the 256 KiB bounded lane" >&2
+        exit 2
+      }
+      base=https://delphi.cloudforest-kardashev.ts.net:8454
+      payload="$workspace/mataroa-$slug.json"
+      jq -nc --arg title "$title" --rawfile body "$bodyfile" \
+        '{title:$title,body:$body,published_at:""}' >"$payload"
+      curl --config ${xsCurlrc} -fsS -m 20 -X PUT \
+        -H 'X-Mataroa-Write: 1' -H 'Content-Type: application/json' \
+        --data @"$payload" "$base/api/post/$slug" >"$payload.save-response"
+      jq -e '.ok == true' "$payload.save-response" >/dev/null
+      rm -f "$payload"
+      if [ "$mode" = "--draft" ]; then
+        jq -nc --arg slug "$slug" '{ok:true,kind:"mataroa-draft",slug:$slug}'
+        exit 0
+      fi
+      curl --config ${xsCurlrc} -fsS -m 20 -X POST -H 'X-Mataroa-Write: 1' \
+        -H 'Content-Type: application/json' --data '{}' \
+        "$base/api/publish/$slug" >"$workspace/mataroa-$slug.publish-response"
+      jq -e '.ok == true' "$workspace/mataroa-$slug.publish-response" >/dev/null
+      jq -nc --arg slug "$slug" --arg url "https://jisifu.mataroa.blog/blog/$slug/" \
+        '{ok:true,kind:"mataroa-publish",slug:$slug,url:$url}'
+    '';
+  };
+
+  blogPublish = pkgs.writeShellApplication {
+    name = "zeroclaw-blog-publish";
+    runtimeInputs = with pkgs; [
+      bash
+      coreutils
+      gh
+      git
+      gnugrep
+      gawk
+      gnused
+    ];
+    text = ''
+      set -eu
+      [ "$#" -ge 1 ] || {
+        echo "usage: zeroclaw-blog-publish SLUG [--force] [--publish]" >&2
+        exit 2
+      }
+      slug="''${1%.md}"
+      shift
+      publish=0
+      force=0
+      for arg in "$@"; do
+        case "$arg" in
+          --publish) publish=1 ;;
+          --force) force=1 ;;
+          *)
+            echo "unknown option: $arg" >&2
+            exit 2
+            ;;
+        esac
+      done
+      case "$slug" in
+        "" | */* | *[!A-Za-z0-9._-]*)
+          echo "zeroclaw-blog-publish: unsafe slug" >&2
+          exit 2
+          ;;
+      esac
+      blog="$HOME/.zeroclaw/workspace/blog-shaoyanji.is-a.dev"
+      if [ ! -d "$blog/.git" ]; then
+        mkdir -p "$(dirname "$blog")"
+        gh repo clone shaoyanji/shaoyanji.is-a.dev "$blog"
+      fi
+      export BLOG_REPO="$blog"
+      export_args=("$slug")
+      if [ "$force" = 1 ]; then export_args+=(--force); fi
+      bash ${lib.escapeShellArg cfg.repoDir}/scripts/task/blog-export.sh "''${export_args[@]}"
+      target=$(git -C "$blog" status --short -- '_posts' | awk '{print $2}' | head -n 1)
+      [ -n "$target" ] || {
+        echo "zeroclaw-blog-publish: export produced no post" >&2
+        exit 1
+      }
+      printf 'prepared: %s/%s\n' "$blog" "$target"
+      if [ "$publish" = 1 ]; then
+        git -C "$blog" add -- "$target"
+        git -C "$blog" commit -m "Publish $slug"
+        branch=$(git -C "$blog" rev-parse --abbrev-ref HEAD)
+        git -C "$blog" push origin "$branch"
+        printf 'published: branch %s\n' "$branch"
+      else
+        printf '%s\n' 'not pushed: pass --publish only after explicit operator approval in this turn'
+      fi
+    '';
+  };
+  zettelAuthor = pkgs.writeShellApplication {
+    name = "zeroclaw-zettel";
+    runtimeInputs = with pkgs; [
+      bash
+      coreutils
+      gnugrep
+      gnused
+      jq
+    ];
+    text = ''
+      set -eu
+      [ "$#" -ge 4 ] || {
+        echo "usage: zeroclaw-zettel TITLE CLAIM LINK1 LINK2 [BODYFILE|-] [TAGCSV] [MOC]" >&2
+        exit 2
+      }
+      title="$1"
+      claim="$2"
+      link1="$3"
+      link2="$4"
+      bodyarg="''${5:--}"
+      tags="''${6:-zeroclaw,lumi}"
+      moc="''${7:-}"
+      for link in "$link1" "$link2"; do
+        [ -n "$link" ] || {
+          echo "zeroclaw-zettel: links must be non-empty" >&2
+          exit 2
+        }
+        [ "$link" != "..." ] || {
+          echo "zeroclaw-zettel: placeholder links are rejected" >&2
+          exit 2
+        }
+      done
+      workspace=${lib.escapeShellArg cfg.workspace}
+      spool="$workspace/zettel-spool"
+      mkdir -p "$spool/incoming" "$spool/work" "$spool/ready" "$spool/state"
+      slug=$(printf '%s' "$title" | tr '[:upper:]' '[:lower:]' | sed -e 's/[^a-z0-9[:space:]-]//g' -e 's/[[:space:]-][[:space:]-]*/-/g' -e 's/^-//' -e 's/-$//' | head -c 60)
+      [ -n "$slug" ] || slug=untitled
+      id="$(date -u +%Y%m%dt%H%M%Sz)-$slug"
+      if [ "$bodyarg" = "-" ]; then
+        body="$spool/work/$id.body.md"
+        {
+          printf '%s\n\n' '## Claim'
+          printf '%s\n\n' "$claim"
+          printf '%s\n\n' '## Context'
+          printf '%s\n' '- Authored by the resident lumi agent from an explicit operator request.'
+          printf '%s\n\n' '- The staging lane validates this as a draft before any operator-approved vault publication.'
+          printf '%s\n\n' '## Links'
+          printf -- '- [[%s]]\n' "$link1"
+          printf -- '- [[%s]]\n' "$link2"
+        } >"$body"
+      else
+        body=$(realpath -m "$bodyarg")
+        case "$body" in
+          "$workspace"/*) ;;
+          *)
+            echo "zeroclaw-zettel: body file must be in the workspace" >&2
+            exit 2
+            ;;
+        esac
+        [ -f "$body" ] || {
+          echo "zeroclaw-zettel: body file missing" >&2
+          exit 2
+        }
+      fi
+      size=$(stat -c %s "$body")
+      [ "$size" -le 65536 ] || {
+        echo "zeroclaw-zettel: body exceeds the 64 KiB zettel lane" >&2
+        exit 2
+      }
+      grep -q '^## Claim$' "$body"
+      grep -q '^## Context$' "$body"
+      grep -q '^## Links$' "$body"
+      if grep -q '\[\[\.\.\.\]\]' "$body"; then
+        echo "zeroclaw-zettel: placeholder wikilinks are rejected" >&2
+        exit 2
+      fi
+      links=$(grep -o '\[\[[^]]*\]\]' "$body" | grep -vc '\[\[\.\.\.\]\]' || true)
+      [ "$links" -ge 2 ] || {
+        echo "zeroclaw-zettel: body has fewer than two real wikilinks" >&2
+        exit 1
+      }
+      tagsjson=$(printf '%s' "$tags" | jq -R 'split(",") | map(gsub("^\\s+|\\s+$";"")) | map(select(length > 0))')
+      packet="$spool/incoming/$id.json"
+      jq -nc --arg id "$id" --arg title "$title" --arg moc "$moc" --rawfile body "$body" --argjson tags "$tagsjson" \
+        '{id:$id,title:$title,type:"zettel",tags:$tags,moc:$moc,body:$body}' >"$packet.tmp"
+      mv "$packet.tmp" "$packet"
+      chmod 600 "$packet"
+      jq -nc --arg artifact "$packet" --arg id "$id" \
+        '{ok:true,kind:"zettel-spooled",artifact:$artifact,zettel_id:$id,state:"incoming",next:"approve and start lumi-zettel-stage.service through the bounded unit lane"}'
+    '';
+  };
   xsCurlrc = pkgs.writeText "zeroclaw-xs-curlrc" ''
     resolve = "delphi.cloudforest-kardashev.ts.net:8449:100.123.145.53"
+    resolve = "delphi.cloudforest-kardashev.ts.net:8454:100.123.145.53"
   '';
   # The upstream release binary is the standard distribution build and carries
   # the external tool adapters. Building those adapters from source on clanker
@@ -266,9 +939,12 @@
     meta = {
       description = "ZeroClaw standard distribution binary with external tools";
       homepage = "https://github.com/zeroclaw-labs/zeroclaw";
-      license = with pkgs.lib.licenses; [mit asl20];
+      license = with pkgs.lib.licenses; [
+        mit
+        asl20
+      ];
       mainProgram = "zeroclaw";
-      platforms = ["x86_64-linux"];
+      platforms = [ "x86_64-linux" ];
     };
   };
 
@@ -317,251 +993,249 @@
   # these defaults inside the option default lets one nested override replace
   # the entire config and renders a 484-byte no-provider/no-channel ghost.
   baseSettings = {
-        schema_version = 4;
+    schema_version = 4;
 
-        providers.models = {
-          custom.runcrate = {
-            uri = "https://api.runcrate.ai/v1";
-            model = "deepseek-ai/DeepSeek-V4.1-Flash";
-            timeout_secs = 180;
-            context_window = 1048576;
-            native_tools = true;
-            fallback = lib.drop 1 providerOrder;
-          };
-          custom.lebrel = {
-            uri = "https://attested.lebrel.ai/v1";
-            model = "lebrel/deepseek-v4.1-flash-uncensored";
-            timeout_secs = 180;
-            context_window = 1048576;
-            native_tools = true;
-          };
-          custom.explabs = {
-            uri = "https://api.experientiallabs.ai/v1";
-            model = "gpt-6-luna";
-            timeout_secs = 180;
-            context_window = 1050000;
-            native_tools = true;
-          };
-          custom.tokenrouter = {
-            uri = "https://api.tokenrouter.com/v1";
-            model = "deepseek/deepseek-v4.1-flash-1017-free";
-            timeout_secs = 180;
-            context_window = 1048576;
-            native_tools = true;
-          };
-          custom.nvidia = {
-            uri = "https://integrate.api.nvidia.com/v1";
-            model = "nvidia/nemotron-3.5-super-vl-120b-a12b";
-            timeout_secs = 180;
-            context_window = 1048576;
-            native_tools = true;
-          };
-          custom.openrouter = {
-            uri = "https://openrouter.ai/api/v1";
-            model = "baidu/ernie-5.5-flash-preview:free";
-            timeout_secs = 180;
-            context_window = 1024000;
-            native_tools = true;
-          };
-          custom.crow = {
-            uri = "https://crowllm.com/v1";
-            model = "nemotron-3-ultra-550b-a55b-uncensored:free";
-            fallback_models = [
-              "crow-roleplay:free"
-              "laguna-xs-2.1-uncensored:free"
-            ];
-            timeout_secs = 180;
-            context_window = 262144;
-            native_tools = true;
-          };
-          custom.infron = {
-            uri = "https://llm.onerouter.pro/v1";
-            model = "qwen/qwen3.8-27b:free";
-            timeout_secs = 180;
-            context_window = 256000;
-            native_tools = true;
-          };
-          custom.apisfree = {
-            uri = "https://api.apisfreellm.com/v1";
-            model = "free-ai";
-            api_key = "free";
-            timeout_secs = 180;
-            context_window = 32768;
-            native_tools = true;
-          };
-          custom.sail = {
-            uri = "https://api.sailresearch.com/v1";
-            model = "deepseek-ai/DeepSeek-V4.1-Flash-1017";
-            timeout_secs = 180;
-            context_window = 1048576;
-            native_tools = true;
-          };
-        };
+    providers.models = {
+      custom.runcrate = {
+        uri = "https://api.runcrate.ai/v1";
+        model = "deepseek-ai/DeepSeek-V4.1-Flash";
+        timeout_secs = 180;
+        context_window = 1048576;
+        native_tools = true;
+        fallback = lib.drop 1 providerOrder;
+      };
+      custom.lebrel = {
+        uri = "https://attested.lebrel.ai/v1";
+        model = "lebrel/deepseek-v4.1-flash-uncensored";
+        timeout_secs = 180;
+        context_window = 1048576;
+        native_tools = true;
+      };
+      custom.explabs = {
+        uri = "https://api.experientiallabs.ai/v1";
+        model = "gpt-6-luna";
+        timeout_secs = 180;
+        context_window = 1050000;
+        native_tools = true;
+      };
+      custom.tokenrouter = {
+        uri = "https://api.tokenrouter.com/v1";
+        model = "deepseek/deepseek-v4.1-flash-1017-free";
+        timeout_secs = 180;
+        context_window = 1048576;
+        native_tools = true;
+      };
+      custom.nvidia = {
+        uri = "https://integrate.api.nvidia.com/v1";
+        model = "nvidia/nemotron-3.5-super-vl-120b-a12b";
+        timeout_secs = 180;
+        context_window = 1048576;
+        native_tools = true;
+      };
+      custom.openrouter = {
+        uri = "https://openrouter.ai/api/v1";
+        model = "baidu/ernie-5.5-flash-preview:free";
+        timeout_secs = 180;
+        context_window = 1024000;
+        native_tools = true;
+      };
+      custom.crow = {
+        uri = "https://crowllm.com/v1";
+        model = "nemotron-3-ultra-550b-a55b-uncensored:free";
+        fallback_models = [
+          "crow-roleplay:free"
+          "laguna-xs-2.1-uncensored:free"
+        ];
+        timeout_secs = 180;
+        context_window = 262144;
+        native_tools = true;
+      };
+      custom.infron = {
+        uri = "https://llm.onerouter.pro/v1";
+        model = "qwen/qwen3.8-27b:free";
+        timeout_secs = 180;
+        context_window = 256000;
+        native_tools = true;
+      };
+      custom.apisfree = {
+        uri = "https://api.apisfreellm.com/v1";
+        model = "free-ai";
+        api_key = "free";
+        timeout_secs = 180;
+        context_window = 32768;
+        native_tools = true;
+      };
+      custom.sail = {
+        uri = "https://api.sailresearch.com/v1";
+        model = "deepseek-ai/DeepSeek-V4.1-Flash-1017";
+        timeout_secs = 180;
+        context_window = 1048576;
+        native_tools = true;
+      };
+    };
 
-        gateway = {
-          host = "127.0.0.1";
-          port = 42617;
-          require_pairing = true;
-          allow_public_bind = false;
-          allow_remote_admin = false;
-          allow_self_upgrade = false;
-          check_updates = false;
-          trust_forwarded_headers = false;
-        };
+    gateway = {
+      host = "127.0.0.1";
+      port = 42617;
+      require_pairing = true;
+      allow_public_bind = false;
+      allow_remote_admin = false;
+      allow_self_upgrade = false;
+      check_updates = false;
+      trust_forwarded_headers = false;
+    };
 
-        heartbeat = {
-          enabled = false;
-          agent = "primary";
-          interval_minutes = 60;
-          adaptive = false;
-          task_timeout_secs = 120;
-        };
+    heartbeat = {
+      enabled = false;
+      agent = "primary";
+      interval_minutes = 60;
+      adaptive = false;
+      task_timeout_secs = 120;
+    };
 
-        agents.primary = {
-          model_provider = "custom.runcrate";
-          runtime_profile = "lumi";
-          risk_profile = "supervised";
-          channels = ["telegram.home"];
-          skill_bundles = ["fleet"];
-          workspace = {
-            path = cfg.workspace;
-            unrestricted_filesystem = false;
-          };
-        };
+    agents.primary = {
+      model_provider = "custom.runcrate";
+      runtime_profile = "lumi";
+      risk_profile = "supervised";
+      channels = [ "telegram.home" ];
+      skill_bundles = [ "fleet" ];
+      workspace = {
+        path = cfg.workspace;
+        unrestricted_filesystem = false;
+      };
+    };
 
-        runtime_profiles.lumi = {
-          agentic = true;
-          compact_context = true;
-          prompt_injection_mode = "compact";
-          strict_tool_parsing = false;
-          max_tool_iterations = 8;
-          max_actions_per_hour = 100;
-          max_cost_per_day_cents = 25;
-          shell_timeout_secs = 20;
-          max_delegation_depth = 1;
-          delegation_timeout_secs = 60;
-          agentic_timeout_secs = 120;
-          max_history_messages = 20;
-          max_context_tokens = 32768;
-          parallel_tools = false;
-          deferred_builtin_tools = true;
-          max_system_prompt_chars = 16000;
-          max_tool_result_chars = 4000;
-          keep_tool_context_turns = 1;
-          memory_recall_limit = 3;
-        };
+    runtime_profiles.lumi = {
+      agentic = true;
+      compact_context = true;
+      prompt_injection_mode = "compact";
+      strict_tool_parsing = false;
+      max_tool_iterations = 8;
+      max_actions_per_hour = 100;
+      max_cost_per_day_cents = 25;
+      shell_timeout_secs = 20;
+      max_delegation_depth = 1;
+      delegation_timeout_secs = 60;
+      agentic_timeout_secs = 120;
+      max_history_messages = 20;
+      max_context_tokens = 32768;
+      parallel_tools = false;
+      deferred_builtin_tools = true;
+      max_system_prompt_chars = 16000;
+      max_tool_result_chars = 4000;
+      keep_tool_context_turns = 1;
+      memory_recall_limit = 3;
+    };
 
-        risk_profiles.supervised = {
-          level = "supervised";
-          workspace_only = true;
-          require_approval_for_medium_risk = true;
-          block_high_risk_commands = true;
-          allowed_roots = [cfg.repoDir];
-          shell_env_passthrough = ["XDG_CACHE_HOME" "XDG_STATE_HOME" "CURL_HOME"];
-          auto_approve = [
-            "file_read"
-            "file_write"
-            "file_edit"
-            "memory_recall"
-            "memory_store"
-            "web_search_tool"
-            "web_fetch"
-            "calculator"
-            "glob_search"
-            "content_search"
-            "image_info"
-            "weather"
-            "tool_search"
-            "browser_open"
-            "fleet_web_search__web_search"
-          ];
-          allowed_commands = [
-            "zeroclaw-agent-run"
-            "zeroclaw-agent-tmux-cap"
-            "zeroclaw-self-config"
-            "zeroclaw-qmd"
-            "lumi-control"
-            "qmd"
-            "gh"
-            "git"
-            "nix"
-            "tmux"
-            "task"
-            "systemd-run"
-            "systemctl"
-            "journalctl"
-            "curl"
-            "wget"
-            "jq"
-            "yq"
-            "toon"
-            "ls"
-            "cat"
-            "grep"
-            "find"
-            "echo"
-            "pwd"
-            "wc"
-            "head"
-            "tail"
-            "date"
-            "df"
-            "du"
-            "uname"
-            "uptime"
-            "hostname"
-            "free"
-            "python"
-            "python3"
-            "pip"
-            "node"
-            "npm"
-            "cargo"
-            "mkdir"
-            "cp"
-            "mv"
-            "touch"
-            "sed"
-            "awk"
-            "tar"
-            "install"
-            "timeout"
-          ];
-        };
+    risk_profiles.supervised = {
+      level = "supervised";
+      workspace_only = true;
+      require_approval_for_medium_risk = true;
+      block_high_risk_commands = true;
+      allowed_roots = [
+        "/nix/store"
+        "${config.xdg.configHome}/qmd"
+        "${config.xdg.cacheHome}/qmd"
+      ];
+      shell_env_passthrough = [
+        "XDG_CACHE_HOME"
+        "XDG_STATE_HOME"
+        "CURL_HOME"
+      ];
+      always_ask = [ "shell" ];
+      auto_approve = [
+        "file_read"
+        "memory_recall"
+        "memory_store"
+        "web_search_tool"
+        "web_fetch"
+        "calculator"
+        "glob_search"
+        "content_search"
+        "image_info"
+        "weather"
+        "tool_search"
+        "browser_open"
+        "fleet_web_search__web_search"
+        "fleet_host_control__system_stats"
+        "fleet_host_control__memory_sync_status"
+      ];
+      allowed_commands = [
+        "zeroclaw-agent-run"
+        "zeroclaw-agent-tmux-cap"
+        "zeroclaw-self-config"
+        "zeroclaw-qmd"
+        "zeroclaw-system-stats"
+        "zeroclaw-scrape"
+        "zeroclaw-cloudinary-upload"
+        "zeroclaw-mataroa-publish"
+        "zeroclaw-blog-publish"
+        "zeroclaw-zettel"
+        "zeroclaw-lumi-unit"
+        "journalctl"
+        "jq"
+        "yq"
+        "toon"
+        "ls"
+        "cat"
+        "grep"
+        "find"
+        "echo"
+        "pwd"
+        "wc"
+        "head"
+        "tail"
+        "date"
+        "df"
+        "du"
+        "uname"
+        "uptime"
+        "hostname"
+        "free"
+        "mkdir"
+        "cp"
+        "mv"
+        "touch"
+        "sed"
+        "awk"
+        "tar"
+        "install"
+        "timeout"
+      ];
+    };
 
-        skill_bundles.fleet = {};
+    skill_bundles.fleet = { };
 
-        web_search = {
-          enabled = true;
-          search_provider = "tavily";
-          max_results = 5;
-          timeout_secs = 20;
-        };
+    web_search = {
+      enabled = true;
+      search_provider = "tavily";
+      max_results = 5;
+      timeout_secs = 20;
+    };
 
+    web_fetch.firecrawl = {
+      enabled = true;
+      api_url = "http://127.0.0.1:3002/v2";
+      mode = "scrape";
+    };
 
-        web_fetch.firecrawl = {
-          enabled = true;
-          api_url = "http://127.0.0.1:3002/v2";
-          mode = "scrape";
-        };
+    memory = {
+      backend = "sqlite.default";
+      search_mode = "bm25";
+    };
 
-        memory = {
-          backend = "sqlite.default";
-          search_mode = "bm25";
-        };
+    storage.sqlite.default = {
+      open_timeout_secs = 30;
+    };
 
-        storage.sqlite.default = {
-          open_timeout_secs = 30;
-        };
+    channels.telegram.home = {
+      enabled = true;
+    };
 
-        channels.telegram.home = {
-          enabled = true;
-        };
-
-        peer_groups.telegram_home = {
-          channel = "telegram.home";
-          external_peers = cfg.telegramAllowedUsers;
-        };
+    peer_groups.telegram_home = {
+      channel = "telegram.home";
+      external_peers = cfg.telegramAllowedUsers;
+    };
   };
 
   agentTmuxCap = pkgs.writeShellScriptBin "zeroclaw-agent-tmux-cap" ''
@@ -579,14 +1253,16 @@
         ;;
     esac
     case "$memory" in
-      "" | *[!A-Za-z0-9.%]*)
-        echo "zeroclaw-agent-tmux-cap: unsafe memory value: $memory" >&2
+      64M | 96M | 128M | 192M | 256M) ;;
+      *)
+        echo "zeroclaw-agent-tmux-cap: memory must be one of 64M 96M 128M 192M 256M" >&2
         exit 2
         ;;
     esac
     case "$cpu" in
-      "" | *[!A-Za-z0-9.%]*)
-        echo "zeroclaw-agent-tmux-cap: unsafe CPU value: $cpu" >&2
+      25% | 50%) ;;
+      *)
+        echo "zeroclaw-agent-tmux-cap: CPU must be 25% or 50%" >&2
         exit 2
         ;;
     esac
@@ -647,129 +1323,129 @@
       "$@"
   '';
   selfConfig = pkgs.writeShellScriptBin "zeroclaw-self-config" ''
-    set -eu
+        set -eu
 
-    state_file=${lib.escapeShellArg cfg.dataDir}/state/self-settings.tsv
-    zc=${cfg.package}/bin/zeroclaw
-    config_dir=${lib.escapeShellArg cfg.dataDir}
+        state_file=${lib.escapeShellArg cfg.dataDir}/state/self-settings.tsv
+        zc=${cfg.package}/bin/zeroclaw
+        config_dir=${lib.escapeShellArg cfg.dataDir}
 
-    usage() {
-      echo "usage: zeroclaw-self-config paths|list|get PATH|set PATH VALUE|apply" >&2
-      exit 2
-    }
+        usage() {
+          echo "usage: zeroclaw-self-config paths|list|get PATH|set PATH VALUE|apply" >&2
+          exit 2
+        }
 
-    is_uint() {
-      case "$1" in "" | *[!0-9]*) return 1 ;; *) return 0 ;; esac
-    }
+        is_uint() {
+          case "$1" in "" | *[!0-9]*) return 1 ;; *) return 0 ;; esac
+        }
 
-    in_range() {
-      is_uint "$1" || return 1
-      [ "$1" -ge "$2" ] && [ "$1" -le "$3" ]
-    }
+        in_range() {
+          is_uint "$1" || return 1
+          [ "$1" -ge "$2" ] && [ "$1" -le "$3" ]
+        }
 
-    valid_path() {
-      case "$1" in
-        agents.primary.model_provider|runtime_profiles.lumi.max_tool_iterations|runtime_profiles.lumi.max_actions_per_hour|runtime_profiles.lumi.max_cost_per_day_cents|runtime_profiles.lumi.max_history_messages|runtime_profiles.lumi.memory_recall_limit|runtime_profiles.lumi.max_system_prompt_chars|runtime_profiles.lumi.max_context_tokens|runtime_profiles.lumi.deferred_builtin_tools) return 0 ;;
-        *) return 1 ;;
-      esac
-    }
-
-    valid_setting() {
-      path="$1"
-      value="$2"
-      case "$path" in
-        agents.primary.model_provider)
-          case "$value" in
-            custom.runcrate|custom.lebrel|custom.explabs|custom.tokenrouter|custom.nvidia|custom.openrouter|custom.crow|custom.infron|custom.apisfree|custom.sail) return 0 ;;
+        valid_path() {
+          case "$1" in
+            agents.primary.model_provider|runtime_profiles.lumi.max_tool_iterations|runtime_profiles.lumi.max_actions_per_hour|runtime_profiles.lumi.max_cost_per_day_cents|runtime_profiles.lumi.max_history_messages|runtime_profiles.lumi.memory_recall_limit|runtime_profiles.lumi.max_system_prompt_chars|runtime_profiles.lumi.max_context_tokens|runtime_profiles.lumi.deferred_builtin_tools) return 0 ;;
             *) return 1 ;;
           esac
-          ;;
-        runtime_profiles.lumi.max_tool_iterations) in_range "$value" 1 8 ;;
-        runtime_profiles.lumi.max_actions_per_hour) in_range "$value" 1 100 ;;
-        runtime_profiles.lumi.max_cost_per_day_cents) in_range "$value" 0 100 ;;
-        runtime_profiles.lumi.max_history_messages) in_range "$value" 4 80 ;;
-        runtime_profiles.lumi.memory_recall_limit) in_range "$value" 0 10 ;;
-        runtime_profiles.lumi.max_system_prompt_chars) in_range "$value" 8000 32000 ;;
-        runtime_profiles.lumi.max_context_tokens) in_range "$value" 4000 65536 ;;
-        runtime_profiles.lumi.deferred_builtin_tools)
-          case "$value" in true|false) return 0 ;; *) return 1 ;; esac
-          ;;
-        *) return 1 ;;
-      esac
-    }
-
-    print_paths() {
-      cat <<'PATHS'
-agents.primary.model_provider = custom.runcrate|custom.lebrel|custom.explabs|custom.tokenrouter|custom.nvidia|custom.openrouter|custom.crow|custom.infron|custom.apisfree|custom.sail
-runtime_profiles.lumi.max_tool_iterations = 1..8
-runtime_profiles.lumi.max_actions_per_hour = 1..100
-runtime_profiles.lumi.max_cost_per_day_cents = 0..100
-runtime_profiles.lumi.max_history_messages = 4..80
-runtime_profiles.lumi.memory_recall_limit = 0..10
-runtime_profiles.lumi.max_system_prompt_chars = 8000..32000
-runtime_profiles.lumi.max_context_tokens = 4000..65536
-runtime_profiles.lumi.deferred_builtin_tools = true|false
-PATHS
-    }
-
-    [ "$#" -ge 1 ] || usage
-    cmd="$1"
-    shift
-
-    case "$cmd" in
-      paths)
-        print_paths
-        ;;
-      list)
-        [ "$#" -eq 0 ] || usage
-        if [ -f "$state_file" ]; then cat "$state_file"; fi
-        ;;
-      get)
-        [ "$#" -eq 1 ] || usage
-        valid_path "$1" || {
-          echo "zeroclaw-self-config: path is not whitelisted: $1" >&2
-          exit 2
         }
-        exec "$zc" --config-dir "$config_dir" config get "$1"
-        ;;
-      set)
-        [ "$#" -eq 2 ] || usage
-        path="$1"
-        value="$2"
-        valid_setting "$path" "$value" || {
-          echo "zeroclaw-self-config: refused non-whitelisted or out-of-range setting: $path" >&2
-          echo "run: zeroclaw-self-config paths" >&2
-          exit 2
+
+        valid_setting() {
+          path="$1"
+          value="$2"
+          case "$path" in
+            agents.primary.model_provider)
+              case "$value" in
+                custom.runcrate|custom.lebrel|custom.explabs|custom.tokenrouter|custom.nvidia|custom.openrouter|custom.crow|custom.infron|custom.apisfree|custom.sail) return 0 ;;
+                *) return 1 ;;
+              esac
+              ;;
+            runtime_profiles.lumi.max_tool_iterations) in_range "$value" 1 8 ;;
+            runtime_profiles.lumi.max_actions_per_hour) in_range "$value" 1 100 ;;
+            runtime_profiles.lumi.max_cost_per_day_cents) in_range "$value" 0 100 ;;
+            runtime_profiles.lumi.max_history_messages) in_range "$value" 4 80 ;;
+            runtime_profiles.lumi.memory_recall_limit) in_range "$value" 0 10 ;;
+            runtime_profiles.lumi.max_system_prompt_chars) in_range "$value" 8000 32000 ;;
+            runtime_profiles.lumi.max_context_tokens) in_range "$value" 4000 65536 ;;
+            runtime_profiles.lumi.deferred_builtin_tools)
+              case "$value" in true|false) return 0 ;; *) return 1 ;; esac
+              ;;
+            *) return 1 ;;
+          esac
         }
-        "$zc" --config-dir "$config_dir" config set --no-interactive "$path" "$value"
-        mkdir -p "$(${pkgs.coreutils}/bin/dirname "$state_file")"
-        tmp="$state_file.tmp"
-        if [ -f "$state_file" ]; then
-          ${pkgs.gawk}/bin/awk -F '	' -v p="$path" '$1 != p' "$state_file" > "$tmp" || true
-        else
-          : > "$tmp"
-        fi
-        printf '%s	%s
-' "$path" "$value" >> "$tmp"
-        mv "$tmp" "$state_file"
-        chmod 600 "$state_file"
-        ;;
-      apply)
-        [ "$#" -eq 0 ] || usage
-        [ -f "$state_file" ] || exit 0
-        while IFS="$(printf '	')" read -r path value; do
-          [ -n "$path" ] || continue
-          if valid_setting "$path" "$value"; then
-            "$zc" --config-dir "$config_dir" config set --no-interactive "$path" "$value" >/dev/null
-          else
-            echo "zeroclaw-self-config: dropping invalid stored setting: $path" >&2
-          fi
-        done < "$state_file"
-        ;;
-      *)
-        usage
-        ;;
-    esac
+
+        print_paths() {
+          cat <<'PATHS'
+    agents.primary.model_provider = custom.runcrate|custom.lebrel|custom.explabs|custom.tokenrouter|custom.nvidia|custom.openrouter|custom.crow|custom.infron|custom.apisfree|custom.sail
+    runtime_profiles.lumi.max_tool_iterations = 1..8
+    runtime_profiles.lumi.max_actions_per_hour = 1..100
+    runtime_profiles.lumi.max_cost_per_day_cents = 0..100
+    runtime_profiles.lumi.max_history_messages = 4..80
+    runtime_profiles.lumi.memory_recall_limit = 0..10
+    runtime_profiles.lumi.max_system_prompt_chars = 8000..32000
+    runtime_profiles.lumi.max_context_tokens = 4000..65536
+    runtime_profiles.lumi.deferred_builtin_tools = true|false
+    PATHS
+        }
+
+        [ "$#" -ge 1 ] || usage
+        cmd="$1"
+        shift
+
+        case "$cmd" in
+          paths)
+            print_paths
+            ;;
+          list)
+            [ "$#" -eq 0 ] || usage
+            if [ -f "$state_file" ]; then cat "$state_file"; fi
+            ;;
+          get)
+            [ "$#" -eq 1 ] || usage
+            valid_path "$1" || {
+              echo "zeroclaw-self-config: path is not whitelisted: $1" >&2
+              exit 2
+            }
+            exec "$zc" --config-dir "$config_dir" config get "$1"
+            ;;
+          set)
+            [ "$#" -eq 2 ] || usage
+            path="$1"
+            value="$2"
+            valid_setting "$path" "$value" || {
+              echo "zeroclaw-self-config: refused non-whitelisted or out-of-range setting: $path" >&2
+              echo "run: zeroclaw-self-config paths" >&2
+              exit 2
+            }
+            "$zc" --config-dir "$config_dir" config set --no-interactive "$path" "$value"
+            mkdir -p "$(${pkgs.coreutils}/bin/dirname "$state_file")"
+            tmp="$state_file.tmp"
+            if [ -f "$state_file" ]; then
+              ${pkgs.gawk}/bin/awk -F '	' -v p="$path" '$1 != p' "$state_file" > "$tmp" || true
+            else
+              : > "$tmp"
+            fi
+            printf '%s	%s
+    ' "$path" "$value" >> "$tmp"
+            mv "$tmp" "$state_file"
+            chmod 600 "$state_file"
+            ;;
+          apply)
+            [ "$#" -eq 0 ] || usage
+            [ -f "$state_file" ] || exit 0
+            while IFS="$(printf '	')" read -r path value; do
+              [ -n "$path" ] || continue
+              if valid_setting "$path" "$value"; then
+                "$zc" --config-dir "$config_dir" config set --no-interactive "$path" "$value" >/dev/null
+              else
+                echo "zeroclaw-self-config: dropping invalid stored setting: $path" >&2
+              fi
+            done < "$state_file"
+            ;;
+          *)
+            usage
+            ;;
+        esac
   '';
   agentTmuxStart = pkgs.writeShellScript "agent-tmux-start" ''
     set -eu
@@ -841,7 +1517,8 @@ PATHS
       ZEROCLAW_channels__telegram__home__bot_token="$ZEROCLAW_TELEGRAM_BOT_TOKEN" \
       ${cfg.package}/bin/zeroclaw --config-dir ${lib.escapeShellArg cfg.dataDir} daemon --host 127.0.0.1 --port 42617
   '';
-in {
+in
+{
   options.programs.zeroclaw-user = {
     enable = lib.mkEnableOption "the ZeroClaw messaging agent daemon";
 
@@ -901,21 +1578,36 @@ in {
 
     telegramAllowedUsers = lib.mkOption {
       type = lib.types.listOf lib.types.str;
-      default = [];
+      default = [ ];
       description = "Telegram numeric user IDs allowed to talk to the bot.";
     };
 
     settings = lib.mkOption {
       inherit (tomlFormat) type;
-      default = {};
+      default = { };
       description = "ZeroClaw config.toml as a Nix attrset. Secrets arrive through schema-mirror environment overrides.";
     };
   };
 
   config = lib.mkIf cfg.enable {
-    home.packages = [cfg.package agentTmuxCap agentRun selfConfig zeroclawQmd pkgs.llm-agents.qmd pkgs.llm-agents.toon];
+    home.packages = [
+      cfg.package
+      agentTmuxCap
+      agentRun
+      selfConfig
+      zeroclawQmd
+      lumiUnit
+      systemStats
+      scrapeTool
+      cloudinaryUpload
+      mataroaPublish
+      blogPublish
+      zettelAuthor
+      pkgs.llm-agents.qmd
+      pkgs.llm-agents.toon
+    ];
 
-    home.activation.zeroclawDirectories = lib.hm.dag.entryAfter ["writeBoundary"] ''
+    home.activation.zeroclawDirectories = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
       run mkdir -p ${lib.escapeShellArg cfg.dataDir} \
         ${lib.escapeShellArg cfg.workspace} \
         ${lib.escapeShellArg cfg.dataDir}/runtime \
@@ -935,6 +1627,8 @@ in {
       run install -m 0644 ${fleetWorkerSkill} ${lib.escapeShellArg cfg.dataDir}/shared/skills/fleet/fleet-worker-plane/SKILL.md
       run rm -f ${lib.escapeShellArg cfg.dataDir}/shared/skills/fleet/fleet-web-search/SKILL.toml
       run install -m 0644 ${fleetWebSearchSkill} ${lib.escapeShellArg cfg.dataDir}/shared/skills/fleet/fleet-web-search/SKILL.toml
+      run rm -f ${lib.escapeShellArg cfg.dataDir}/shared/skills/fleet/fleet-host-control/SKILL.toml
+      run install -m 0644 ${fleetHostControlSkill} ${lib.escapeShellArg cfg.dataDir}/shared/skills/fleet/fleet-host-control/SKILL.toml
       run rm -f ${lib.escapeShellArg cfg.dataDir}/shared/skills/fleet/fleet-qmd-memory/SKILL.md
       run install -m 0644 ${fleetQmdSkill} ${lib.escapeShellArg cfg.dataDir}/shared/skills/fleet/fleet-qmd-memory/SKILL.md
       for personality in AGENTS.md SOUL.md USER.md TOOLS.md HEARTBEAT.md; do
@@ -949,8 +1643,11 @@ in {
     systemd.user.services.zeroclaw = {
       Unit = {
         Description = "ZeroClaw lightweight messaging agent";
-        After = ["network-online.target" "sops-nix.service"];
-        Wants = ["network-online.target"];
+        After = [
+          "network-online.target"
+          "sops-nix.service"
+        ];
+        Wants = [ "network-online.target" ];
         StartLimitIntervalSec = 0;
       };
       Service = {
@@ -964,7 +1661,7 @@ in {
         PrivateTmp = true;
         ProtectSystem = "strict";
         ProtectHome = "read-only";
-        ReadWritePaths = "${cfg.dataDir} ${cfg.repoDir}";
+        ReadWritePaths = "${cfg.dataDir}";
         UMask = "0077";
         StandardOutput = "journal";
         StandardError = "journal";
@@ -980,13 +1677,13 @@ in {
           "FIRECRAWL_API_KEY=local-loopback"
         ];
       };
-      Install.WantedBy = ["default.target"];
+      Install.WantedBy = [ "default.target" ];
     };
 
     systemd.user.services.agent-tmux = lib.mkIf cfg.workerTmux.enable {
       Unit = {
         Description = "Dedicated memory-capped tmux server for ZeroClaw worker panes";
-        After = ["default.target"];
+        After = [ "default.target" ];
       };
       Service = {
         Type = "oneshot";
@@ -1000,7 +1697,7 @@ in {
         PrivateTmp = true;
         ProtectSystem = "strict";
         ProtectHome = "read-only";
-        ReadWritePaths = "${cfg.dataDir} ${cfg.repoDir}";
+        ReadWritePaths = "${cfg.dataDir}";
         UMask = "0077";
         StandardOutput = "journal";
         StandardError = "journal";
@@ -1013,7 +1710,7 @@ in {
           "CURL_HOME=${xsCurlHome}"
         ];
       };
-      Install.WantedBy = ["default.target"];
+      Install.WantedBy = [ "default.target" ];
     };
   };
 }

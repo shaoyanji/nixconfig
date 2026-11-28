@@ -6,6 +6,7 @@
 set -euo pipefail
 
 REPO="${NIXCONFIG_REPO:-$HOME/Documents/nixconfig}"
+REPO_REMOTE="https://github.com/shaoyanji/nixconfig"
 VAULT_DIR="$HOME/vaults/personal"
 VAULT_REMOTE="https://github.com/shaoyanji/Obsidian-Git-Sync.git"
 QMD_INDEX="$REPO/scripts/task/qmd-docs-index.sh"
@@ -190,6 +191,14 @@ hm_assert_main_can_ff() {
   hm_assert_clean_tree
   branch=$(git branch --show-current)
   [ "$branch" = main ] || { echo "lumi-control: checkout branch is '$branch', not main; refusing automatic origin update" >&2; exit 1; }
+  remote=$(git remote get-url origin 2>/dev/null || true)
+  case "$remote" in
+    "$REPO_REMOTE"|"$REPO_REMOTE.git") ;;
+    *)
+      echo "lumi-control: nixconfig origin is '$remote', not the canonical $REPO_REMOTE remote; refusing automatic update" >&2
+      exit 1
+      ;;
+  esac
   need_gh_auth
   git "${git_cred[@]}" fetch origin main
   if ! git merge-base --is-ancestor HEAD origin/main; then
@@ -219,11 +228,19 @@ cmd_hm_switch() {
   fi
   # Legacy nix-env profiles cannot activate under max-jobs = 0: `nix-env -i`
   # always realizes a builtin buildenv user-environment locally. Modern
-  # `nix profile` installs the already-realized home-path as profile metadata,
-  # so convert once by adding this generation's home-path before activation.
-  # The add is idempotent and uses no remote build or local compilation.
+  # `nix profile` installs an already-realized home-path as profile metadata.
+  # Convert with the current generation when one exists, not the unactivated
+  # new one: if activation later fails, the user's profile still matches the
+  # generation that was already live. First activation has no current home-path
+  # and falls back to the imported closure. Lumi's profile is intentionally
+  # just home-manager-path; this is not a general nix-env migration.
   if [ ! -e "$HOME/.nix-profile/manifest.json" ]; then
-    nix profile add "$activation/home-path"
+    current_gen=$(readlink -e "$HOME/.local/state/nix/profiles/home-manager" 2>/dev/null || true)
+    if [ -n "$current_gen" ] && [ -e "$current_gen/home-path" ]; then
+      nix profile add "$current_gen/home-path"
+    else
+      nix profile add "$activation/home-path"
+    fi
   fi
   # Activate the exact activationPackage closure clanker built. This avoids a
   # second, potentially version-mismatched home-manager CLI build path and keeps

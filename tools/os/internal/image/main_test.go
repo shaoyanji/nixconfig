@@ -586,6 +586,21 @@ func TestCloudUpload(t *testing.T) {
 		t.Fatalf("file part: %q", gotFile)
 	}
 
+	// The bounded agent artifact lane uses raw/upload rather than trying to
+	// publish arbitrary JSON through the image resource endpoint.
+	srvRaw := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !strings.HasSuffix(r.URL.Path, "/v1_1/nm/raw/upload") {
+			t.Errorf("raw upload went to %s", r.URL.Path)
+		}
+		fmt.Fprint(w, `{"secure_url":"https://res.cloudinary.com/nm/raw/upload/v1/artifact.json"}`)
+	}))
+	defer srvRaw.Close()
+	cloudBase = srvRaw.URL
+	if rawURL, err := cloudUploadResource(testCreds, png, "", "assets/zeroclaw/artifact", "raw"); err != nil || !strings.Contains(rawURL, "/raw/upload/") {
+		t.Fatalf("raw cloudUploadResource: url=%q err=%v", rawURL, err)
+	}
+	cloudBase = srv.URL
+
 	// A refusal is an error with the API's own message.
 	srv2 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		fmt.Fprint(w, `{"error":{"message":"Invalid Signature"}}`)
@@ -923,8 +938,8 @@ func TestStagePublish(t *testing.T) {
 	}
 	writeLedger(t, root, []ledgerEntry{
 		{Lane: "wall", Path: good, Verdict: "keep"},
-		{Lane: "wall", Path: good, Verdict: "keep"},                             // the same row twice is one copy
-		{Lane: "wall", Path: "log line\n" + good, Verdict: "keep"},               // legacy: the path is the last line
+		{Lane: "wall", Path: good, Verdict: "keep"},                                // the same row twice is one copy
+		{Lane: "wall", Path: "log line\n" + good, Verdict: "keep"},                 // legacy: the path is the last line
 		{Lane: "wall", Path: root + "/src/wall/2026-11-21/b.png", Verdict: "keep"}, // moved: lives under another day
 		{Lane: "wall", Path: root + "/src/wall/2026-11-21/c.png", Verdict: "keep"}, // nowhere: gone
 		{Lane: "wall", Path: good, Verdict: "discard"},

@@ -124,6 +124,16 @@ func cloudPost(path string, fields map[string]string, fileField, filePath string
 // public_id is excluded from the string to sign, and signing both answers
 // "Invalid Signature". A caller wanting a nested id passes it whole.
 func cloudUpload(c cloudCreds, file, folder, publicID string) (string, error) {
+	return cloudUploadResource(c, file, folder, publicID, "image")
+}
+
+// cloudUploadResource is the same signed upload against image/upload or
+// raw/upload. The raw resource type is for bounded agent artifacts such as
+// scrape JSON; image remains the default for every pre-existing image lane.
+func cloudUploadResource(c cloudCreds, file, folder, publicID, resourceType string) (string, error) {
+	if resourceType != "image" && resourceType != "raw" {
+		return "", fmt.Errorf("cloudinary: unsupported resource type %q", resourceType)
+	}
 	if _, err := os.Stat(file); err != nil {
 		return "", fmt.Errorf("no such file: %s", file)
 	}
@@ -152,7 +162,7 @@ func cloudUpload(c cloudCreds, file, folder, publicID string) (string, error) {
 			Message string `json:"message"`
 		} `json:"error"`
 	}
-	if err := cloudPost("/v1_1/"+c.name+"/image/upload", fields, "file", file, &out); err != nil {
+	if err := cloudPost("/v1_1/"+c.name+"/"+resourceType+"/upload", fields, "file", file, &out); err != nil {
 		return "", err
 	}
 	if out.Error != nil {
@@ -251,12 +261,13 @@ func cloudDestroy(c cloudCreds, id string) error {
 // loop: a flag takes the next word, the first bare word is the positional.
 func cmdCloudinary(args []string) {
 	if len(args) == 0 {
-		die("usage: image-daily cloudinary <upload FILE [--folder F] [--public-id ID]|url ID [--transform T]|list [--prefix P] [--max N] [--json]|destroy ID> [--repo PATH]")
+		die("usage: image-daily cloudinary <upload FILE [--folder F] [--public-id ID] [--raw]|url ID [--transform T]|list [--prefix P] [--max N] [--json]|destroy ID> [--repo PATH]")
 	}
 	sub, rest := args[0], args[1:]
 	repo := os.Getenv("REPO")
 	positional, prefix, folder, publicID := "", "", "", ""
 	transform, max, jsonRows := "f_auto,q_auto", 500, false
+	rawUpload := false
 	for i := 0; i < len(rest); i++ {
 		val := func(name string) string {
 			i++
@@ -284,6 +295,8 @@ func cmdCloudinary(args []string) {
 			max = n
 		case "--json":
 			jsonRows = true
+		case "--raw":
+			rawUpload = true
 		default:
 			if strings.HasPrefix(rest[i], "-") {
 				die("cloudinary %s: unknown argument %s", sub, rest[i])
@@ -306,7 +319,11 @@ func cmdCloudinary(args []string) {
 		if positional == "" {
 			die("cloudinary upload needs a file")
 		}
-		u, err := cloudUpload(c, positional, folder, publicID)
+		resourceType := "image"
+		if rawUpload {
+			resourceType = "raw"
+		}
+		u, err := cloudUploadResource(c, positional, folder, publicID, resourceType)
 		if err != nil {
 			die("cloudinary: %v", err)
 		}

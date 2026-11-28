@@ -354,12 +354,13 @@ tasks:
       - systemctl --user start --wait lumi-debian-update.service
 
   lumi:vault:sync:
-    desc: Clone or fast-forward the canonical Obsidian-Git-Sync vault at ~/vaults/personal
+    desc: Clone or fast-forward the canonical Obsidian-Git-Sync vault through the bounded systemd lane
+    summary: Starts lumi-vault-sync.service and waits for its result. The unit verifies the canonical remote and branch, uses gh's git credential helper with prompts disabled, and refuses dirty or diverged checkouts.
     cmds:
-      - bash scripts/task/lumi-control.sh vault-sync
+      - systemctl --user start --wait lumi-vault-sync.service
 
   lumi:qmd:index:
-    desc: Refresh lumi's qmd vault collection through the memory-bounded systemd lane
+    desc: Refresh lumi's qmd vault and nixconfig collections through the memory-bounded systemd lane
     summary: Starts lumi-memory-sync.service and waits. The unit first fast-forwards the canonical vault, then runs the qmd refresh under the service's memory/CPU limits instead of an unbounded task shell.
     cmds:
       - systemctl --user start --wait lumi-memory-sync.service

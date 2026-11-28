@@ -8713,11 +8713,11 @@
       kind = "reference";
       status = "OPEN";
       date = "2026-11-28";
-      summary = "Lumi's resident ZeroClaw agent uses firecrawl-local on loopback, qmd from the pinned llm-agents package, the canonical ~/vaults/personal main checkout, and systemd-owned units for vault sync plus Home Manager activation/update. Heavy compilation belongs on InstaBox clanker; mutating task lanes start bounded user units through systemctl --wait, and direct lumi-control plus pip/npm/cargo are outside ZeroClaw's allowed command surface. Runtime proof is still open until the corrected generation is activated and one timer lane completes.";
+      summary = "Lumi's resident ZeroClaw agent uses firecrawl-local on loopback, qmd from the pinned llm-agents package, the canonical ~/vaults/personal main checkout, and systemd-owned units for vault sync plus Home Manager activation/update. Heavy compilation belongs on InstaBox clanker; mutating task lanes start bounded user units through systemctl --wait, and direct lumi-control plus pip/npm/cargo are outside ZeroClaw's allowed command surface. An intermediate corrected generation is activated and timers are loaded; the final lane split still needs one activation, then runtime proof is open until one vault/qmd lane and one clean-main Home Manager lane complete.";
       refs = {
         hosts = ["lumi" "clanker"];
         modules = ["hosts/lumi.nix" "modules/user/ai/zeroclaw.nix" "modules/user/ai/firecrawl-local.nix" "scripts/task/lumi-control.sh"];
-        tasks = ["lumi:status" "lumi:timers" "lumi:debian:update" "lumi:hm:switch" "lumi:hm:update" "clanker:closure" "checks:host"];
+        tasks = ["lumi:status" "lumi:timers" "lumi:vault:sync" "lumi:qmd:index" "lumi:debian:update" "lumi:hm:switch" "lumi:hm:update" "clanker:closure" "checks:host"];
       };
       body = ''
         The control-plane shape is deliberate: `scripts/task/lumi-control.sh` is
@@ -8726,10 +8726,14 @@
         Home Manager lane requires a clean checkout because clanker builds
         `git archive HEAD`; it imports that exact `activationPackage` closure and
         runs the closure's pinned `activate` script locally, so no local compile
-        or version-mismatched home-manager CLI participates. The update lane is
+        or version-mismatched home-manager CLI participates. A legacy nix-env
+        profile is converted once with the already-live generation's home-path
+        before activation because `nix-env -i` would require a forbidden local
+        buildenv realization under `max-jobs = 0`. The update lane is
         an explicit fast-forward merge of `origin/main`: dirty, ahead, diverged,
-        or non-main checkouts fail closed, and `pull.rebase` is never allowed to
-        reinterpret the lane. GitHub network lanes use `gh auth git-credential`
+        non-main, or noncanonical-remote checkouts fail closed, and `pull.rebase`
+        is never allowed to reinterpret the lane. GitHub network lanes use
+        `gh auth git-credential`
         with terminal prompts disabled.
 
         `~/vaults/personal` is the canonical cloud-host checkout of
@@ -8746,10 +8750,12 @@
         The timers avoid
         the fleet's 03:00-05:30 quiet window. `devji` linger is an imperative
         Debian prerequisite and is recorded in inventory because Home Manager
-        cannot declare it. Remaining proof: activate once, inspect
-        `lumi-memory-sync.timer` and `lumi-home-manager-update.timer`, run the
-        read-only status tasks, then let one vault/qmd lane and one clean-main
-        Home Manager lane complete before closing this note.
+        cannot declare it. An intermediate corrected generation has been
+        activated once and both maintenance timers are loaded. The final lane
+        split still needs one activation; remaining proof is then end-to-end
+        lane execution: let one vault/qmd lane and one clean-main Home Manager
+        lane complete, then inspect qmd search inside the ZeroClaw sandbox
+        before closing this note.
       '';
     };
     zeroclaw-hermes-chain-truth = {

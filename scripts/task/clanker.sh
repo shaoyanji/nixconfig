@@ -214,7 +214,7 @@ min-free = 268435456
 max-free = 1073741824
 CONF
 "$HOME/.nix-profile/bin/nix" --version
-du -sh /nix 2>/dev/null || true'
+printf "store_entries: %s\n" "$(find /nix/store -mindepth 1 -maxdepth 1 2>/dev/null | wc -l)"'
     ;;
   status)
     api_exec 'echo "== box"; nproc | sed "s/^/cpus: /"
@@ -223,8 +223,8 @@ df -h / /data | tail -2
 echo "== nix"
 if [ -x "$HOME/.nix-profile/bin/nix" ]; then
   "$HOME/.nix-profile/bin/nix" --version
-  du -sh /nix 2>/dev/null | sed "s/^/store: /"
-  du -sh /data/nix-overlay 2>/dev/null | sed "s/^/overlay: /" || true
+  printf "store_entries: %s\n" "$(find /nix/store -mindepth 1 -maxdepth 1 2>/dev/null | wc -l)"
+  printf "overlay_entries: %s\n" "$(find /data/nix-overlay -mindepth 1 -maxdepth 1 2>/dev/null | wc -l)"
 else
   echo "not installed (task instabox:clanker:up)"
 fi
@@ -284,6 +284,7 @@ done'
     api_exec "test -e $(shq "$src") || { echo 'no such path on the box' >&2; exit 1; }; tar -C $(shq "$(dirname "$src")") -czf $(shq "$remote_tgz") $(shq "$(basename "$src")")" >/dev/null ||
       die "nothing to fetch from $src"
     api_get "$remote_tgz" "$SOUT/$1.tgz" || die "download failed for $remote_tgz"
+    api_exec "rm -f $(shq "$remote_tgz")" >/dev/null 2>&1 || true
     tar -xzf "$SOUT/$1.tgz" -C "$SOUT/$1"
     rm -f "$SOUT/$1.tgz"
     printf 'fetched %s -> %s\n' "$src" "$SOUT/$1/$(basename "$src")"

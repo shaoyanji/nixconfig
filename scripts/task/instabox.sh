@@ -63,11 +63,11 @@ api() {
   load_key
   if [ -n "$body" ]; then
     out="$(curl -sS --max-time 90 --retry 2 -X "$method" \
-      -H "X-API-Key: $KEY" -H 'Content-Type: application/json' \
+      -H @<(printf 'X-API-Key: %s\n' "$KEY") -H 'Content-Type: application/json' \
       --data-binary "$body" "$API$path")" || die "network: $API$path unreachable"
   else
     out="$(curl -sS --max-time 90 --retry 2 -X "$method" \
-      -H "X-API-Key: $KEY" "$API$path")" || die "network: $API$path unreachable"
+      -H @<(printf 'X-API-Key: %s\n' "$KEY") "$API$path")" || die "network: $API$path unreachable"
   fi
   if jq -e '.error.code' >/dev/null 2>&1 <<<"$out"; then
     die "$(jq -r '"api " + .error.code + ": " + (.error.message // "")' <<<"$out")"
@@ -100,7 +100,7 @@ put_file() {
   url="$API/v1/machines/$id/files?path=$(uri_encode "$remote_path")&parents=true"
   [ -n "$mode" ] && url="$url&mode=$mode"
   out="$(curl -sS --max-time 7200 --retry 1 -X PUT \
-    -H "X-API-Key: $KEY" -H 'Content-Type: application/octet-stream' \
+    -H @<(printf 'X-API-Key: %s\n' "$KEY") -H 'Content-Type: application/octet-stream' \
     --data-binary "@$local_file" -w '\n%{http_code}' "$url")" ||
     die "network: file upload to $remote_path unreachable"
   code="$(printf '%s' "$out" | tail -1)"
@@ -118,7 +118,7 @@ get_file() {
   mkdir -p "$(dirname "$local_file")"
   tmp="$local_file.tmp.$$"
   code="$(curl -sS --max-time 7200 --retry 1 \
-    -H "X-API-Key: $KEY" \
+    -H @<(printf 'X-API-Key: %s\n' "$KEY") \
     -o "$tmp" -w '%{http_code}' \
     "$API/v1/machines/$id/files/content?path=$(uri_encode "$remote_path")")" || {
     rm -f "$tmp"
@@ -227,12 +227,12 @@ cf_api() {
   load_cf
   if [ -n "$body" ]; then
     out="$(curl -sS --max-time 45 --retry 1 -X "$method" \
-      -H "Authorization: Bearer $CF_TOKEN" -H 'Content-Type: application/json' \
+      -H @<(printf 'Authorization: Bearer %s\n' "$CF_TOKEN") -H 'Content-Type: application/json' \
       --data-binary "$body" "https://api.cloudflare.com/client/v4$path")" ||
       die "network: cloudflare API unreachable"
   else
     out="$(curl -sS --max-time 45 --retry 1 -X "$method" \
-      -H "Authorization: Bearer $CF_TOKEN" \
+      -H @<(printf 'Authorization: Bearer %s\n' "$CF_TOKEN") \
       "https://api.cloudflare.com/client/v4$path")" ||
       die "network: cloudflare API unreachable"
   fi

@@ -233,6 +233,62 @@ let
     command = ""
     target = "shell"
     locked_args = { command = "${lumiUnit}/bin/zeroclaw-lumi-unit start lumi-home-manager-switch.service" }
+
+    [[tools]]
+    name = "home_manager_update_start"
+    description = "Start the bounded origin fast-forward plus clanker-backed Home Manager update lane without waiting. Requires operator approval."
+    kind = "builtin"
+    command = ""
+    target = "shell"
+    locked_args = { command = "${lumiUnit}/bin/zeroclaw-lumi-unit start lumi-home-manager-update.service" }
+
+    [[tools]]
+    name = "home_manager_switch_status"
+    description = "Read-only fixed status for lumi-home-manager-switch.service."
+    kind = "builtin"
+    command = ""
+    target = "shell"
+    locked_args = { command = "${lumiUnit}/bin/zeroclaw-lumi-unit status lumi-home-manager-switch.service" }
+
+    [[tools]]
+    name = "home_manager_update_status"
+    description = "Read-only fixed status for lumi-home-manager-update.service."
+    kind = "builtin"
+    command = ""
+    target = "shell"
+    locked_args = { command = "${lumiUnit}/bin/zeroclaw-lumi-unit status lumi-home-manager-update.service" }
+
+    [[tools]]
+    name = "zettel_stage_start"
+    description = "Start validation and staging of one zettel spool packet. Requires operator approval."
+    kind = "builtin"
+    command = ""
+    target = "shell"
+    locked_args = { command = "${lumiUnit}/bin/zeroclaw-lumi-unit start lumi-zettel-stage.service" }
+
+    [[tools]]
+    name = "zettel_stage_status"
+    description = "Read-only fixed status for lumi-zettel-stage.service."
+    kind = "builtin"
+    command = ""
+    target = "shell"
+    locked_args = { command = "${lumiUnit}/bin/zeroclaw-lumi-unit status lumi-zettel-stage.service" }
+
+    [[tools]]
+    name = "zettel_publish_start"
+    description = "Start publication of exactly one reviewed ready zettel patch. Requires operator approval."
+    kind = "builtin"
+    command = ""
+    target = "shell"
+    locked_args = { command = "${lumiUnit}/bin/zeroclaw-lumi-unit start lumi-zettel-publish.service" }
+
+    [[tools]]
+    name = "zettel_publish_status"
+    description = "Read-only fixed status for lumi-zettel-publish.service."
+    kind = "builtin"
+    command = ""
+    target = "shell"
+    locked_args = { command = "${lumiUnit}/bin/zeroclaw-lumi-unit status lumi-zettel-publish.service" }
   '';
   fleetQmdSkill = pkgs.writeText "fleet-qmd-memory-SKILL.md" ''
     ---
@@ -296,11 +352,11 @@ let
         - `zeroclaw-scrape browser-start URL`, then `browser-status JOB` and `browser-fetch JOB`, for JavaScript/browser pages through clanker offload.
         - `http_request` may POST only to `http://127.0.0.1:3002` for firecrawl-local API orchestration; never use it as a general SSRF or credential probe. Omit `auth_secret` entirely for firecrawl-local; the loopback endpoint has no Authorization secret.
         - `zeroclaw-cloudinary-upload FILE [PUBLIC_ID]` only for artifacts inside the workspace.
-        - `zeroclaw-zettel TITLE CLAIM LINK1 LINK2 [BODYFILE|-] [TAGCSV] [MOC]` writes a validated zettel packet into the workspace spool; it never writes the personal vault directly. The systemd-owned staging/publish lanes are the only vault mutation path.
-        - `zeroclaw-mataroa-publish SLUG TITLE BODYFILE` publishes through delphi's Mataroa console without giving lumi the bearer token; use `--draft` when publication was not explicitly approved.
+        - `zeroclaw-zettel TITLE CLAIM LINK1 LINK2 [BODYFILE|-] [TAGCSV] [MOC]` writes a validated zettel packet into the workspace spool; it never writes the personal vault directly. Stage it only through `fleet_host_control__zettel_stage_start` (or `zeroclaw-lumi-unit start lumi-zettel-stage.service`), inspect `zettel_stage_status`, and publish a reviewed ready patch only through `zettel_publish_start` after explicit operator approval.
+        - `zeroclaw-mataroa-publish SLUG TITLE BODYFILE` saves a draft through delphi's Mataroa console by default; pass `--publish` only when publication was explicitly approved in the current turn.
         - `zeroclaw-blog-draft SLUG TITLE BODYFILE [--force]` authors a bounded Jekyll draft from a workspace artifact; `zeroclaw-blog-publish SLUG [--force]` prepares that draft in the workspace clone, and `--publish` is allowed only when the operator explicitly approved publication in the current turn.
 
-        Use `zeroclaw-agent-run` for memory-capped batch execution. Use the dedicated tmux socket only for visible worker lanes. Use `zeroclaw-self-config` for whitelisted self-settings; never edit `config.toml` directly. Use `zeroclaw-qmd` for vault/nixconfig memory queries; never invoke raw `qmd`, which would use the daemon-private cache split-brain. Use `zeroclaw-lumi-unit start lumi-home-manager-switch.service` for a bounded Home Manager switch; never invoke home-manager directly.
+        Use `zeroclaw-agent-run` for memory-capped batch execution, especially browser-start/browser-fetch, Cloudinary uploads and blog operations that can exceed the 20-second shell timeout. Use the dedicated tmux socket only for visible worker lanes. Use `zeroclaw-self-config` for whitelisted self-settings; never edit `config.toml` directly. Use `zeroclaw-qmd` for vault/nixconfig memory queries; never invoke raw `qmd`, which would use the daemon-private cache split-brain. The canonical nixconfig checkout is read-only inspection context inside the daemon; mutations belong in fixed systemd or clanker lanes. Use `fleet_host_control__home_manager_switch_start` or `home_manager_update_start` for bounded Home Manager work and the matching status alias afterward; never invoke home-manager directly.
       '';
     }
     {
@@ -381,7 +437,7 @@ let
       fc_state=$(timeout 3 systemctl --user is-active firecrawl-local.service 2>/dev/null || true)
       zc_mem=$(num_or_zero "$(timeout 3 systemctl --user show zeroclaw.service -p MemoryCurrent --value 2>/dev/null || printf 0)")
       fc_mem=$(num_or_zero "$(timeout 3 systemctl --user show firecrawl-local.service -p MemoryCurrent --value 2>/dev/null || printf 0)")
-      psi_some=$(awk '{print $1}' /proc/pressure/memory 2>/dev/null || printf 'unavailable')
+      psi_some=$(awk '$1 == "some" {print; exit}' /proc/pressure/memory 2>/dev/null || printf 'unavailable')
       jq -nc \
         --arg host "$(hostname)" \
         --arg time "$(date -Is)" \
@@ -429,7 +485,8 @@ let
                   workspace=${lib.escapeShellArg cfg.workspace}
                   web="$workspace/web"
                   repo=${lib.escapeShellArg cfg.repoDir}
-                  mkdir -p "$web"
+                  export CLANKER_OUT_ROOT="$workspace/clanker-out"
+                  mkdir -p "$web" "$CLANKER_OUT_ROOT"
 
                   valid_url() {
                     case "$1" in
@@ -437,8 +494,30 @@ let
                       *) return 1 ;;
                     esac
                     case "$1" in
-                      *@* | *localhost* | *127.* | *0.0.0.0* | *[[]* ) return 1 ;;
+                      *@* | *[[]* ) return 1 ;;
                     esac
+                    ${pkgs.python3}/bin/python3 - "$1" <<'PY'
+import ipaddress
+import socket
+import sys
+from urllib.parse import urlsplit
+
+socket.setdefaulttimeout(5)
+try:
+    url = urlsplit(sys.argv[1])
+    host = url.hostname
+    if not host or url.username or url.password:
+        raise SystemExit(1)
+    try:
+        addresses = [ipaddress.ip_address(host)]
+    except ValueError:
+        infos = socket.getaddrinfo(host, url.port or (443 if url.scheme == "https" else 80), type=socket.SOCK_STREAM)
+        addresses = [ipaddress.ip_address(info[4][0]) for info in infos]
+    if not addresses or any(not ip.is_global for ip in addresses):
+        raise SystemExit(1)
+except (OSError, ValueError):
+    raise SystemExit(1)
+PY
                   }
 
                   compact() {
@@ -614,7 +693,7 @@ let
                       dir="$web/browser/$job"
                       mkdir -p "$dir"
                       (cd "$repo" && task clanker:result -- "$job") >"$dir/result.log" 2>&1
-                      src="$repo/.clanker-out/$job/out"
+                      src="$CLANKER_OUT_ROOT/$job/out"
                       [ -d "$src" ] || { echo "zeroclaw-scrape: exact clanker result is absent for $job" >&2; exit 1; }
                       cp -a "$src"/. "$dir"/
                       test -s "$dir/snapshot.txt"
@@ -703,13 +782,13 @@ let
     text = ''
       set -eu
       [ "$#" -ge 3 ] || {
-        echo "usage: zeroclaw-mataroa-publish SLUG TITLE BODYFILE [--draft]" >&2
+        echo "usage: zeroclaw-mataroa-publish SLUG TITLE BODYFILE [--draft|--publish]" >&2
         exit 2
       }
       slug="$1"
       title="$2"
       bodyarg="$3"
-      mode="''${4:-publish}"
+      mode="''${4:---draft}"
       case "$slug" in
         "" | */* | *[!a-z0-9-]*)
           echo "zeroclaw-mataroa-publish: slug must be lowercase letters, digits and dash" >&2
@@ -717,9 +796,9 @@ let
           ;;
       esac
       case "$mode" in
-        --draft | publish) ;;
+        --draft | --publish) ;;
         *)
-          echo "zeroclaw-mataroa-publish: fourth argument must be --draft or omitted" >&2
+          echo "zeroclaw-mataroa-publish: fourth argument must be --draft or --publish" >&2
           exit 2
           ;;
       esac
@@ -988,9 +1067,12 @@ let
         echo "zeroclaw-zettel: body exceeds the 64 KiB zettel lane" >&2
         exit 2
       }
-      grep -q '^## Claim$' "$body"
-      grep -q '^## Context$' "$body"
-      grep -q '^## Links$' "$body"
+      for section in Claim Context Links; do
+        grep -q "^## $section$" "$body" || {
+          echo "zeroclaw-zettel: body is missing required section: ## $section" >&2
+          exit 1
+        }
+      done
       if grep -q '\[\[\.\.\.\]\]' "$body"; then
         echo "zeroclaw-zettel: placeholder wikilinks are rejected" >&2
         exit 2
@@ -1431,8 +1513,9 @@ let
         ;;
     esac
     case "$memory" in
-      "" | *[!A-Za-z0-9.%]*)
-        echo "zeroclaw-agent-run: unsafe memory value: $memory" >&2
+      64M | 96M | 128M | 192M | 256M) ;;
+      *)
+        echo "zeroclaw-agent-run: memory must be one of 64M 96M 128M 192M 256M" >&2
         exit 2
         ;;
     esac
@@ -1443,6 +1526,11 @@ let
       --description="ZeroClaw worker $name" \
       -p MemoryMax="$memory" \
       -p CPUQuota=${cfg.workerTmux.cpuQuota} \
+      -p PrivateTmp=true \
+      -p ProtectSystem=strict \
+      -p ProtectHome=read-only \
+      -p ReadWritePaths=${lib.escapeShellArg cfg.workspace} \
+      -p WorkingDirectory=${lib.escapeShellArg cfg.workspace} \
       "$@"
   '';
   selfConfig = pkgs.writeShellScriptBin "zeroclaw-self-config" ''
@@ -1672,7 +1760,7 @@ in
     repoDir = lib.mkOption {
       type = lib.types.str;
       default = "${config.home.homeDirectory}/Documents/nixconfig";
-      description = "Canonical nixconfig checkout the agent may inspect and edit through supervised worker lanes.";
+      description = "Canonical nixconfig checkout the agent may inspect; mutations stay inside fixed systemd or clanker lanes.";
     };
 
     workerTmux = {

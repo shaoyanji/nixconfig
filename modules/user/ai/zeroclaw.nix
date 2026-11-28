@@ -88,10 +88,21 @@
     ## Web access
 
     Use the built-in `web_search_tool` for search and `web_fetch` for a known
-    URL. They are the approved network tools; shell `curl` is only for a narrow
-    API or file-transfer case those tools cannot express, and it is not a way
-    around approval policy. Lumi uses the keyless Keenable provider because
-    DuckDuckGo rate-limits this shared NAT address.
+    URL. They are the approved network tools; shell `curl`/`wget` is only for
+    a narrow API or file-transfer case those tools cannot express, and it is
+    not a way around approval policy. Tavily is the primary search lane
+    because the shared sops env carries `TAVILY_API_KEY`; the FreeSerp skill
+    is only the keyless last resort. DuckDuckGo rate-limits this shared NAT
+    address, and SearXNG is not a configured lane.
+
+    Before changing providers or search configuration, update the canonical
+    checkout and read `origin/main:modules/user/ai/hermes-persona/config.yaml`.
+    Hermes' completion-probed fallback chain is the fleet record; never infer
+    provider order or context windows from memory. `context_window` is the
+    window the lane actually serves, while `max_context_tokens` is the smaller
+    operating budget. Proof means a real Telegram ingress turn. A service in
+    `active`, a standalone CLI copy, or a loopback webhook response is not
+    proof of the Telegram bot path.
 
     ## Heavy work: route to clanker
 
@@ -156,9 +167,87 @@
     command = "https://freeserp.ai/api.php?index=web&q={{query}}&size=5"
     args = { query = "Public web search query" }
   '';
+  workspaceFiles = pkgs.linkFarm "zeroclaw-workspace-files" [
+    {
+      name = "AGENTS.md";
+      path = pkgs.writeText "zeroclaw-agent-AGENTS.md" ''
+        # lumi resident agent
+
+        You are the resident ZeroClaw agent on lumi. Your job is practical assistance: answer, remember useful operator preferences, inspect the canonical nixconfig checkout, and route heavy work into bounded workers or clanker.
+
+        Hard boundaries: do not exfiltrate secrets, do not bypass approval, do not weaken sandboxing or risk policy, do not push or deploy without explicit operator approval, and do not treat generated config as the durable source of truth. Before changing providers or search, pull the canonical checkout and read `modules/user/ai/hermes-persona/config.yaml`; Hermes carries the probed fallback chain. Verify changes through real Telegram ingress, never only `systemctl`, a standalone CLI copy, or a loopback webhook. Use `zeroclaw-self-config` only for its whitelisted runtime settings; nixconfig remains authoritative.
+      '';
+    }
+    {
+      name = "SOUL.md";
+      path = pkgs.writeText "zeroclaw-agent-SOUL.md" ''
+        Be concise, operational and honest about uncertainty. Prefer a measured fact over a confident guess. Ask before destructive, outbound, billed, or irreversible actions.
+      '';
+    }
+    {
+      name = "USER.md";
+      path = pkgs.writeText "zeroclaw-agent-USER.md" ''
+        The operator runs a small Debian/Nix VPS named lumi and expects the agent to use bounded local capabilities first, then clanker offload for heavy builds or browser work. The operator values direct answers and proof over status prose.
+      '';
+    }
+    {
+      name = "TOOLS.md";
+      path = pkgs.writeText "zeroclaw-agent-TOOLS.md" ''
+        Prefer built-in file, memory, search, fetch, cron and git tools where available. Use `web_search_tool` first for public web search; `fleet_web_search__web_search` is the keyless fallback. Use `web_fetch` for known URLs. Use `zeroclaw-agent-run` for memory-capped batch execution. Use the dedicated tmux socket only for visible worker lanes. Use `zeroclaw-self-config` for whitelisted self-settings; never edit `config.toml` directly.
+      '';
+    }
+    {
+      name = "HEARTBEAT.md";
+      path = pkgs.writeText "zeroclaw-agent-HEARTBEAT.md" ''
+        If heartbeat is enabled, use it sparingly: inspect only durable local state, avoid repeated model calls when nothing changed, never restart or deploy without approval, and report only actionable findings.
+      '';
+    }
+  ];
   xsCurlrc = pkgs.writeText "zeroclaw-xs-curlrc" ''
     resolve = "delphi.cloudforest-kardashev.ts.net:8449:100.123.145.53"
   '';
+  # The upstream release binary is the standard distribution build and carries
+  # the external tool adapters. Building those adapters from source on clanker
+  # is currently impossible because the npm dependency fixed-output derivation
+  # alone exceeds the box's free store space.
+  zeroclawRelease = pkgs.stdenvNoCC.mkDerivation rec {
+    pname = "zeroclaw";
+    version = "0.9.0";
+    src = pkgs.fetchurl {
+      url = "https://github.com/zeroclaw-labs/zeroclaw/releases/download/v${version}/zeroclaw-x86_64-unknown-linux-musl.tar.gz";
+      hash = "sha256-i5vGc1lGFYqO/7qjwTDv2NTByYNQTPIPCLt0WvNUT9A=";
+    };
+    sourceRoot = ".";
+    dontConfigure = true;
+    dontBuild = true;
+    installPhase = ''
+      runHook preInstall
+      install -Dm755 zeroclaw $out/bin/zeroclaw
+      runHook postInstall
+    '';
+    meta = {
+      description = "ZeroClaw standard distribution binary with external tools";
+      homepage = "https://github.com/zeroclaw-labs/zeroclaw";
+      license = with pkgs.lib.licenses; [mit asl20];
+      mainProgram = "zeroclaw";
+      platforms = ["x86_64-linux"];
+    };
+  };
+
+  # Mirror origin/main:modules/user/ai/hermes-persona/config.yaml. Hermes is
+  # the fleet's probed-chain record; do not invent a different order here.
+  providerOrder = [
+    "custom.runcrate"
+    "custom.lebrel"
+    "custom.explabs"
+    "custom.tokenrouter"
+    "custom.nvidia"
+    "custom.openrouter"
+    "custom.crow"
+    "custom.infron"
+    "custom.apisfree"
+    "custom.sail"
+  ];
   agentTmuxCap = pkgs.writeShellScriptBin "zeroclaw-agent-tmux-cap" ''
     set -eu
 
@@ -241,6 +330,131 @@
       -p CPUQuota=${cfg.workerTmux.cpuQuota} \
       "$@"
   '';
+  selfConfig = pkgs.writeShellScriptBin "zeroclaw-self-config" ''
+    set -eu
+
+    state_file=${lib.escapeShellArg cfg.dataDir}/state/self-settings.tsv
+    zc=${cfg.package}/bin/zeroclaw
+    config_dir=${lib.escapeShellArg cfg.dataDir}
+
+    usage() {
+      echo "usage: zeroclaw-self-config paths|list|get PATH|set PATH VALUE|apply" >&2
+      exit 2
+    }
+
+    is_uint() {
+      case "$1" in "" | *[!0-9]*) return 1 ;; *) return 0 ;; esac
+    }
+
+    in_range() {
+      is_uint "$1" || return 1
+      [ "$1" -ge "$2" ] && [ "$1" -le "$3" ]
+    }
+
+    valid_path() {
+      case "$1" in
+        agents.primary.model_provider|runtime_profiles.lumi.max_tool_iterations|runtime_profiles.lumi.max_actions_per_hour|runtime_profiles.lumi.max_cost_per_day_cents|runtime_profiles.lumi.max_history_messages|runtime_profiles.lumi.memory_recall_limit|runtime_profiles.lumi.max_system_prompt_chars|runtime_profiles.lumi.max_context_tokens|runtime_profiles.lumi.deferred_builtin_tools) return 0 ;;
+        *) return 1 ;;
+      esac
+    }
+
+    valid_setting() {
+      path="$1"
+      value="$2"
+      case "$path" in
+        agents.primary.model_provider)
+          case "$value" in
+            custom.runcrate|custom.lebrel|custom.explabs|custom.tokenrouter|custom.nvidia|custom.openrouter|custom.crow|custom.infron|custom.apisfree|custom.sail) return 0 ;;
+            *) return 1 ;;
+          esac
+          ;;
+        runtime_profiles.lumi.max_tool_iterations) in_range "$value" 1 8 ;;
+        runtime_profiles.lumi.max_actions_per_hour) in_range "$value" 1 100 ;;
+        runtime_profiles.lumi.max_cost_per_day_cents) in_range "$value" 0 100 ;;
+        runtime_profiles.lumi.max_history_messages) in_range "$value" 4 80 ;;
+        runtime_profiles.lumi.memory_recall_limit) in_range "$value" 0 10 ;;
+        runtime_profiles.lumi.max_system_prompt_chars) in_range "$value" 8000 32000 ;;
+        runtime_profiles.lumi.max_context_tokens) in_range "$value" 4000 65536 ;;
+        runtime_profiles.lumi.deferred_builtin_tools)
+          case "$value" in true|false) return 0 ;; *) return 1 ;; esac
+          ;;
+        *) return 1 ;;
+      esac
+    }
+
+    print_paths() {
+      cat <<'PATHS'
+agents.primary.model_provider = custom.runcrate|custom.lebrel|custom.explabs|custom.tokenrouter|custom.nvidia|custom.openrouter|custom.crow|custom.infron|custom.apisfree|custom.sail
+runtime_profiles.lumi.max_tool_iterations = 1..8
+runtime_profiles.lumi.max_actions_per_hour = 1..100
+runtime_profiles.lumi.max_cost_per_day_cents = 0..100
+runtime_profiles.lumi.max_history_messages = 4..80
+runtime_profiles.lumi.memory_recall_limit = 0..10
+runtime_profiles.lumi.max_system_prompt_chars = 8000..32000
+runtime_profiles.lumi.max_context_tokens = 4000..65536
+runtime_profiles.lumi.deferred_builtin_tools = true|false
+PATHS
+    }
+
+    [ "$#" -ge 1 ] || usage
+    cmd="$1"
+    shift
+
+    case "$cmd" in
+      paths)
+        print_paths
+        ;;
+      list)
+        [ "$#" -eq 0 ] || usage
+        if [ -f "$state_file" ]; then cat "$state_file"; fi
+        ;;
+      get)
+        [ "$#" -eq 1 ] || usage
+        valid_path "$1" || {
+          echo "zeroclaw-self-config: path is not whitelisted: $1" >&2
+          exit 2
+        }
+        exec "$zc" --config-dir "$config_dir" config get "$1"
+        ;;
+      set)
+        [ "$#" -eq 2 ] || usage
+        path="$1"
+        value="$2"
+        valid_setting "$path" "$value" || {
+          echo "zeroclaw-self-config: refused non-whitelisted or out-of-range setting: $path" >&2
+          echo "run: zeroclaw-self-config paths" >&2
+          exit 2
+        }
+        "$zc" --config-dir "$config_dir" config set --no-interactive "$path" "$value"
+        mkdir -p "$(${pkgs.coreutils}/bin/dirname "$state_file")"
+        tmp="$state_file.tmp"
+        if [ -f "$state_file" ]; then
+          ${pkgs.gawk}/bin/awk -F '	' -v p="$path" '$1 != p' "$state_file" > "$tmp" || true
+        else
+          : > "$tmp"
+        fi
+        printf '%s	%s
+' "$path" "$value" >> "$tmp"
+        mv "$tmp" "$state_file"
+        chmod 600 "$state_file"
+        ;;
+      apply)
+        [ "$#" -eq 0 ] || usage
+        [ -f "$state_file" ] || exit 0
+        while IFS="$(printf '	')" read -r path value; do
+          [ -n "$path" ] || continue
+          if valid_setting "$path" "$value"; then
+            "$zc" --config-dir "$config_dir" config set --no-interactive "$path" "$value" >/dev/null
+          else
+            echo "zeroclaw-self-config: dropping invalid stored setting: $path" >&2
+          fi
+        done < "$state_file"
+        ;;
+      *)
+        usage
+        ;;
+    esac
+  '';
   agentTmuxStart = pkgs.writeShellScript "agent-tmux-start" ''
     set -eu
 
@@ -286,6 +500,7 @@
 
     cp ${configTemplate} ${lib.escapeShellArg cfg.dataDir}/config.toml
     chmod 600 ${lib.escapeShellArg cfg.dataDir}/config.toml
+    ${selfConfig}/bin/zeroclaw-self-config apply
 
     exec ${pkgs.coreutils}/bin/env -i \
       HOME="$HOME" \
@@ -296,14 +511,18 @@
       XDG_CACHE_HOME=${lib.escapeShellArg cfg.dataDir}/cache \
       XDG_STATE_HOME=${lib.escapeShellArg cfg.dataDir}/state \
       CURL_HOME=${lib.escapeShellArg xsCurlHome} \
+      ZEROCLAW_providers__models__custom__runcrate__api_key="''${RUNCRATE_API_KEY:-}" \
+      ZEROCLAW_providers__models__custom__lebrel__api_key="''${LEBREL_API_KEY:-}" \
+      ZEROCLAW_providers__models__custom__explabs__api_key="''${EXPLABS_API_KEY:-}" \
+      ZEROCLAW_providers__models__custom__tokenrouter__api_key="''${TOKENROUTER_API_KEY:-}" \
       ZEROCLAW_providers__models__custom__infron__api_key="$INFRON_API_KEY" \
-      ZEROCLAW_providers__models__custom__infronretry__api_key="$INFRON_API_KEY" \
       ZEROCLAW_providers__models__custom__crow__api_key="''${CROWLLM_API_KEY:-}" \
       ZEROCLAW_providers__models__custom__sail__api_key="''${SAIL_API_KEY:-}" \
       ZEROCLAW_providers__models__custom__nvidia__api_key="''${NVIDIA_API_KEY:-}" \
       ZEROCLAW_providers__models__custom__openrouter__api_key="''${OPENROUTER_API_KEY:-}" \
+      ZEROCLAW_web_search__tavily_api_key="''${TAVILY_API_KEY:-}" \
       ZEROCLAW_channels__telegram__home__bot_token="$ZEROCLAW_TELEGRAM_BOT_TOKEN" \
-      ${cfg.package}/bin/zeroclaw --config-dir ${lib.escapeShellArg cfg.dataDir} channel start
+      ${cfg.package}/bin/zeroclaw --config-dir ${lib.escapeShellArg cfg.dataDir} daemon --host 127.0.0.1 --port 42617
   '';
 in {
   options.programs.zeroclaw-user = {
@@ -311,7 +530,7 @@ in {
 
     package = lib.mkOption {
       type = lib.types.package;
-      default = pkgs.llm-agents.zeroclaw;
+      default = zeroclawRelease;
       description = "ZeroClaw package to run.";
     };
 
@@ -375,34 +594,53 @@ in {
         schema_version = 4;
 
         providers.models = {
-          custom.infron = {
-            uri = "https://llm.onerouter.pro/v1";
-            model = "qwen/qwen3.8-27b:free";
+          custom.runcrate = {
+            uri = "https://api.runcrate.ai/v1";
+            model = "deepseek-ai/DeepSeek-V4.1-Flash";
             timeout_secs = 180;
-            context_window = 8192;
+            context_window = 1048576;
             native_tools = false;
-            fallback = [
-              "custom.nvidia"
-              "custom.openrouter"
-              "custom.crow"
-              "custom.infronretry"
-              "custom.apisfree"
-              "custom.sail"
-            ];
+            fallback = lib.drop 1 providerOrder;
+          };
+          custom.lebrel = {
+            uri = "https://attested.lebrel.ai/v1";
+            model = "lebrel/deepseek-v4.1-flash-uncensored";
+            timeout_secs = 180;
+            context_window = 1048576;
+            native_tools = false;
+            fallback = lib.drop 2 providerOrder;
+          };
+          custom.explabs = {
+            uri = "https://api.experientiallabs.ai/v1";
+            model = "gpt-6-luna";
+            timeout_secs = 180;
+            context_window = 1050000;
+            native_tools = false;
+            fallback = lib.drop 3 providerOrder;
+          };
+          custom.tokenrouter = {
+            uri = "https://api.tokenrouter.com/v1";
+            model = "deepseek/deepseek-v4.1-flash-1017-free";
+            timeout_secs = 180;
+            context_window = 1048576;
+            native_tools = false;
+            fallback = lib.drop 4 providerOrder;
           };
           custom.nvidia = {
             uri = "https://integrate.api.nvidia.com/v1";
             model = "nvidia/nemotron-3.5-super-vl-120b-a12b";
             timeout_secs = 180;
-            context_window = 8192;
+            context_window = 1048576;
             native_tools = false;
+            fallback = lib.drop 5 providerOrder;
           };
           custom.openrouter = {
             uri = "https://openrouter.ai/api/v1";
             model = "baidu/ernie-5.5-flash-preview:free";
             timeout_secs = 180;
-            context_window = 8192;
+            context_window = 1024000;
             native_tools = false;
+            fallback = lib.drop 6 providerOrder;
           };
           custom.crow = {
             uri = "https://crowllm.com/v1";
@@ -412,35 +650,58 @@ in {
               "laguna-xs-2.1-uncensored:free"
             ];
             timeout_secs = 180;
-            context_window = 8192;
+            context_window = 262144;
             native_tools = false;
+            fallback = lib.drop 7 providerOrder;
           };
-          custom.infronretry = {
+          custom.infron = {
             uri = "https://llm.onerouter.pro/v1";
             model = "qwen/qwen3.8-27b:free";
             timeout_secs = 180;
-            context_window = 8192;
+            context_window = 256000;
             native_tools = false;
+            fallback = lib.drop 8 providerOrder;
           };
           custom.apisfree = {
             uri = "https://api.apisfreellm.com/v1";
             model = "free-ai";
             api_key = "free";
             timeout_secs = 180;
-            context_window = 8192;
+            context_window = 32768;
             native_tools = false;
+            fallback = lib.drop 9 providerOrder;
           };
           custom.sail = {
             uri = "https://api.sailresearch.com/v1";
             model = "deepseek-ai/DeepSeek-V4.1-Flash-1017";
             timeout_secs = 180;
-            context_window = 8192;
+            context_window = 1048576;
             native_tools = false;
+            fallback = lib.drop 10 providerOrder;
           };
         };
 
+        gateway = {
+          host = "127.0.0.1";
+          port = 42617;
+          require_pairing = true;
+          allow_public_bind = false;
+          allow_remote_admin = false;
+          allow_self_upgrade = false;
+          check_updates = false;
+          trust_forwarded_headers = false;
+        };
+
+        heartbeat = {
+          enabled = false;
+          agent = "primary";
+          interval_minutes = 60;
+          adaptive = false;
+          task_timeout_secs = 120;
+        };
+
         agents.primary = {
-          model_provider = "custom.infron";
+          model_provider = "custom.runcrate";
           runtime_profile = "lumi";
           risk_profile = "supervised";
           channels = ["telegram.home"];
@@ -464,8 +725,9 @@ in {
           delegation_timeout_secs = 60;
           agentic_timeout_secs = 120;
           max_history_messages = 20;
-          max_context_tokens = 8000;
+          max_context_tokens = 32768;
           parallel_tools = false;
+          deferred_builtin_tools = true;
           max_system_prompt_chars = 16000;
           max_tool_result_chars = 4000;
           keep_tool_context_turns = 1;
@@ -481,7 +743,10 @@ in {
           shell_env_passthrough = ["XDG_CACHE_HOME" "XDG_STATE_HOME" "CURL_HOME"];
           auto_approve = [
             "file_read"
+            "file_write"
+            "file_edit"
             "memory_recall"
+            "memory_store"
             "web_search_tool"
             "web_fetch"
             "calculator"
@@ -496,6 +761,7 @@ in {
           allowed_commands = [
             "zeroclaw-agent-run"
             "zeroclaw-agent-tmux-cap"
+            "zeroclaw-self-config"
             "git"
             "nix"
             "tmux"
@@ -504,6 +770,7 @@ in {
             "systemctl"
             "journalctl"
             "curl"
+            "wget"
             "jq"
             "yq"
             "toon"
@@ -545,9 +812,9 @@ in {
 
         web_search = {
           enabled = true;
-          search_provider = "keenable";
+          search_provider = "tavily";
           max_results = 5;
-          timeout_secs = 15;
+          timeout_secs = 20;
         };
 
         memory = {
@@ -573,7 +840,7 @@ in {
   };
 
   config = lib.mkIf cfg.enable {
-    home.packages = [cfg.package agentTmuxCap agentRun];
+    home.packages = [cfg.package agentTmuxCap agentRun selfConfig pkgs.llm-agents.toon];
 
     home.activation.zeroclawDirectories = lib.hm.dag.entryAfter ["writeBoundary"] ''
       run mkdir -p ${lib.escapeShellArg cfg.dataDir} \
@@ -594,6 +861,11 @@ in {
       run install -m 0644 ${fleetWorkerSkill} ${lib.escapeShellArg cfg.dataDir}/shared/skills/fleet/fleet-worker-plane/SKILL.md
       run rm -f ${lib.escapeShellArg cfg.dataDir}/shared/skills/fleet/fleet-web-search/SKILL.toml
       run install -m 0644 ${fleetWebSearchSkill} ${lib.escapeShellArg cfg.dataDir}/shared/skills/fleet/fleet-web-search/SKILL.toml
+      for personality in AGENTS.md SOUL.md USER.md TOOLS.md HEARTBEAT.md; do
+        if [ ! -e ${lib.escapeShellArg cfg.workspace}/"$personality" ]; then
+          run install -m 0600 ${workspaceFiles}/"$personality" ${lib.escapeShellArg cfg.workspace}/"$personality"
+        fi
+      done
       run rm -f ${lib.escapeShellArg xsCurlHome}/.curlrc
       run install -m 0600 ${xsCurlrc} ${lib.escapeShellArg xsCurlHome}/.curlrc
     '';

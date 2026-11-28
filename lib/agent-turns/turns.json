@@ -1,8 +1,165 @@
 {
-  "generated": "2026-11-28T17:57:23Z",
+  "generated": "2026-11-28T18:06:31Z",
   "count": 200,
-  "pin": "d4b4e5cd84890082c5f6bf4ecb6183ab6b34e9899108f837e40bbfbd02f80ea7",
+  "pin": "cc1bb8bdc710ff64e6830b2f5428ca8a2c8fbf43498eeff39bf22f38cdcd1e99",
   "turns": [
+    {
+      "id": "a86b1537-6a42-4661-a3af-66d95686ae99",
+      "ts": "2026-11-28T18:05:14Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:steward-gate-ssh1-1902",
+      "action": "gate-change 1.00: console-branch site-deploy fail-first fixture, red then green, push; driven ssh-hosts:1.1",
+      "outcome": "in_progress",
+      "claims": [],
+      "files": [],
+      "base_commit": "2184ac0f5f33904bded300743bdc94fd3bbd6d6c",
+      "branch": "main",
+      "frame": "03hbk4nfe14pfgad071rt3p2z"
+    },
+    {
+      "id": "274e0906-f695-4158-9346-993d30ea8278",
+      "ts": "2026-11-28T18:05:11Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:steward-gate-console-1902",
+      "action": "claim: console branch of the site-deploy gate — fail-first fixture for bundle missing, data drift, bundle older than sources, on a fake console checkout | gate: checks:site:deploy:test + check:verify",
+      "outcome": "in_progress",
+      "claims": [
+        "checks:site:deploy",
+        "tests/site-deploy/run.sh"
+      ],
+      "files": [],
+      "base_commit": "2184ac0f5f33904bded300743bdc94fd3bbd6d6c",
+      "branch": "main",
+      "frame": "03hbk4n536ubtmx4brt0cdux3"
+    },
+    {
+      "id": "939f927e-89b3-413d-936e-cebd56f5c79c",
+      "ts": "2026-11-28T18:00:19Z",
+      "source": "devin",
+      "subject": "nixconfig:steward-gate-ssh4-1856",
+      "action": "claim (operator-assigned): dead-service fail-first gate; inspect checks:modules:dead, add red fixture coverage then green implementation, push",
+      "outcome": "in_progress",
+      "claims": [
+        "checks:modules:dead",
+        "tests"
+      ],
+      "files": [],
+      "base_commit": "8779064c293eef721ad7f14035abc1599b136e8c",
+      "branch": "HEAD",
+      "frame": "03hbk3ovji2gqctnrxzkycwy2"
+    },
+    {
+      "id": "cf1b2fad-b54b-46dc-b0a3-d1f9af09bb20",
+      "ts": "2026-11-28T18:00:19Z",
+      "source": "freebuff",
+      "subject": "nixconfig:steward-publish-ssh2-1856",
+      "action": "landed: fast-forwarded to 2184ac0f (7 upstream commits), rebuilt cv-ats at that commit -> same store path 7447qz14fqrmav2s52c06k20bi4ipyq9-cv-ats-site, live 15/15 match, so no redeploy was needed and none was made. cv:published 6/6 byte-identical + read-back, site:published 28/28, site:deploy 3/3. Nothing of mine to push: main in sync with origin at 2184ac0f | gate: checks:site:published:ats PASS",
+      "outcome": "done",
+      "claims": [],
+      "files": [],
+      "base_commit": "2184ac0f5f33904bded300743bdc94fd3bbd6d6c",
+      "branch": "main",
+      "frame": "03hbk3osdvor8hszjst2kg0yd"
+    },
+    {
+      "id": "01507d1d-2dff-4964-88bf-66492cff09f9",
+      "ts": "2026-11-28T17:59:52Z",
+      "source": "freebuff",
+      "subject": "nixconfig:ats-fixture-mutation-1926",
+      "action": "done: the claim is already landed as 7e8cce84 (checks:site:published:ats:test). Verified it is load-bearing by mutation on a pristine worktree: cmp-always-true turns 'a stale record byte fails by name' red (exit 0, want 1); non-200-always-ok turns the 404 case red (output lacks 'records/cv-de.json answers 404'). Restored, fixture 3/3 green, worktree clean. Nothing new to push.",
+      "outcome": "done",
+      "claims": [
+        "tests/site-published-ats",
+        "scripts/task/site-published-check.sh"
+      ],
+      "files": [
+        "tests/site-published-ats/run.sh"
+      ],
+      "base_commit": "7e8cce84aaf2e0de56da6145287bee77c58a0ed1",
+      "branch": "gate8",
+      "frame": "03hbk3lql89bjw6fb6mrnbl6s"
+    },
+    {
+      "id": "a13a2bfe-a381-4ecf-a3fb-2d798cd822c6",
+      "ts": "2026-11-28T17:59:02Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:steward-gate-ssh4-1856",
+      "action": "gate-change 1.00: dead-service fail-first gate, red then green, push",
+      "outcome": "in_progress",
+      "claims": [
+        "checks:modules:dead",
+        "tests"
+      ],
+      "files": [],
+      "base_commit": "2184ac0f5f33904bded300743bdc94fd3bbd6d6c",
+      "branch": "main",
+      "frame": "03hbk3fueu2csbkensoeiavhs"
+    },
+    {
+      "id": "b51bbb68-de0e-4161-befc-9cc174e36ca0",
+      "ts": "2026-11-28T17:59:02Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:steward-publish-ssh2-1856",
+      "action": "publish 0.97: cv-ats live fetch verified after build, push",
+      "outcome": "in_progress",
+      "claims": [
+        "site/cv-ats",
+        "modules/services/site"
+      ],
+      "files": [],
+      "base_commit": "2184ac0f5f33904bded300743bdc94fd3bbd6d6c",
+      "branch": "main",
+      "frame": "03hbk3ftvzzb96d69vjsiszw3"
+    },
+    {
+      "id": "37cd1691-ba0c-4ce2-a5b6-4e30f1a1586d",
+      "ts": "2026-11-28T17:59:02Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:steward-gate-freebuff-1856",
+      "action": "gate-change 1.00: stale-record fail-first gate, red then green, push",
+      "outcome": "in_progress",
+      "claims": [
+        "scripts/task/site-published-check.sh",
+        "tests/site-published-ats"
+      ],
+      "files": [],
+      "base_commit": "2184ac0f5f33904bded300743bdc94fd3bbd6d6c",
+      "branch": "main",
+      "frame": "03hbk3ft85fs6qdx4ourdu9ju"
+    },
+    {
+      "id": "f8e8bb82-ec21-4e70-9f5e-8e145a81bb7d",
+      "ts": "2026-11-28T17:59:02Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:steward-chain-devin-1856",
+      "action": "chain-change 0.99: prune dead service module, checks:host green, push",
+      "outcome": "in_progress",
+      "claims": [
+        "modules/services"
+      ],
+      "files": [],
+      "base_commit": "2184ac0f5f33904bded300743bdc94fd3bbd6d6c",
+      "branch": "main",
+      "frame": "03hbk3fsqj3n9qumbsfzw8mth"
+    },
+    {
+      "id": "2d188a42-6e37-4b7f-a8e6-8c32b0da8fc2",
+      "ts": "2026-11-28T17:57:39Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:steward-gate-ssh1-1853",
+      "action": "landed: two composition cases in tests/site-deploy — pages-deploy must refuse a stale build and a gate that cannot tell before wrangler runs; removing the gate call fails both at exit 99 | gate: checks:site:deploy:test 18/18, pushed 0/0",
+      "outcome": "done",
+      "claims": [
+        "checks:site:deploy",
+        "tests/site-deploy/run.sh"
+      ],
+      "files": [
+        "tests/site-deploy/run.sh"
+      ],
+      "base_commit": "2184ac0f5f33904bded300743bdc94fd3bbd6d6c",
+      "branch": "main",
+      "frame": "03hbk365ma3rzlgxzfjof32q0"
+    },
     {
       "id": "659b28d3-5896-43bf-b01c-031b13db3d53",
       "ts": "2026-11-28T17:55:13Z",
@@ -3041,153 +3198,6 @@
       "base_commit": "3acc05cfb5f0cfec8808fda86f5ea9d10df26a23",
       "branch": "main",
       "frame": "03hbi7semanuodbyca596drha"
-    },
-    {
-      "id": "890df141-93f4-4733-939a-4a80246ac679",
-      "ts": "2026-11-28T12:12:10Z",
-      "source": "freebuff",
-      "subject": "nixconfig:freebuff-matt-surface-20261128",
-      "action": "claim: verify matt.bountystash.com against this tree's .#sites.matt-site, fix drift, republish if needed, push",
-      "outcome": "in_progress",
-      "claims": [
-        "lib/matt lib/matt-site.nix taskfiles/bountystash.yml"
-      ],
-      "files": [],
-      "base_commit": "3acc05cfb5f0cfec8808fda86f5ea9d10df26a23",
-      "branch": "main",
-      "frame": "03hbi7okmttrhqkuoowkwtobp"
-    },
-    {
-      "id": "e1a4dfa7-dbd4-4d36-80b1-308295f5b245",
-      "ts": "2026-11-28T12:12:06Z",
-      "source": "tmux-pane-steward",
-      "subject": "nixconfig:freebuff-surface-verify-20261128",
-      "action": "freebuff: verify matt-site surface, fix drift, republish and push",
-      "outcome": "in_progress",
-      "claims": [],
-      "files": [],
-      "base_commit": "3acc05cfb5f0cfec8808fda86f5ea9d10df26a23",
-      "branch": "main",
-      "frame": "03hbi7o1o53crql5zt3508gwl"
-    },
-    {
-      "id": "d1c02b00-10bc-4352-ba94-bd48ed7cb88d",
-      "ts": "2026-11-28T12:06:22Z",
-      "source": "freebuff",
-      "subject": "nixconfig:freebuff-push-and-publish-20261128",
-      "action": "landed: main already at origin/main (3acc05cf; 11b66a07 + 20bce341 + 3acc05cf all on remote, 0 ahead) and docs surface republished: /var/lib/fleet-docs-site/current -> /nix/store/sx1pyw96n2aaji020pivmwsrcxvnlz9c-fleet-docs-site | gate: dev:site:deploy PASS (site-deploy-check 1/1) + served index.html and data/kg/host-b41c877517e596e2.json byte-equal at fleet.frieren.lan",
-      "outcome": "done",
-      "claims": [],
-      "files": [],
-      "base_commit": "3acc05cfb5f0cfec8808fda86f5ea9d10df26a23",
-      "branch": "main",
-      "frame": "03hbi6jpz9uxa31iwh703ppq6"
-    },
-    {
-      "id": "5664112b-6960-4532-9a13-57a4e6dca4c6",
-      "ts": "2026-11-28T12:05:15Z",
-      "source": "tmux-pane-steward",
-      "subject": "nixconfig:delphi-site-gate",
-      "action": "delphi: verify site gate on four surfaces; byte-compare live vs build; report drift",
-      "outcome": "in_progress",
-      "claims": [],
-      "files": [],
-      "base_commit": "3acc05cfb5f0cfec8808fda86f5ea9d10df26a23",
-      "branch": "main",
-      "frame": "03hbi6bwswr2r8lifiwn2puhq"
-    },
-    {
-      "id": "9dd003fa-a2bb-4f9d-83c1-d8b5833bfe60",
-      "ts": "2026-11-28T12:05:15Z",
-      "source": "tmux-pane-steward",
-      "subject": "nixconfig:freebuff-publish",
-      "action": "freebuff: push pending main commits; publish site surface",
-      "outcome": "in_progress",
-      "claims": [],
-      "files": [],
-      "base_commit": "3acc05cfb5f0cfec8808fda86f5ea9d10df26a23",
-      "branch": "main",
-      "frame": "03hbi6bw0yk8m2avy3rxlsp20"
-    },
-    {
-      "id": "506eefac-9ac6-47c5-a059-b86aa39c9fe0",
-      "ts": "2026-11-28T12:04:58Z",
-      "source": "freebuff",
-      "subject": "nixconfig:freebuff-push-and-publish-20261128",
-      "action": "claim: publish the docs site surface (default dev:site target) from tree 3acc05cf",
-      "outcome": "in_progress",
-      "claims": [
-        "scripts/task/site-target.sh"
-      ],
-      "files": [],
-      "base_commit": "3acc05cfb5f0cfec8808fda86f5ea9d10df26a23",
-      "branch": "main",
-      "frame": "03hbi69ukv4ousr6boaj2nf51"
-    },
-    {
-      "id": "c0ef5e4a-8122-46d4-9f0b-dbf857d6fe3c",
-      "ts": "2026-11-28T12:02:35Z",
-      "source": "devin",
-      "subject": "nixconfig:devin-chain-feature-inventory-2026-11-28",
-      "action": "landed: eval-time inventory-chain-features gate; delphi/fern/sledgehammer/stark/zeno module_chain metadata corrected for disko | gate: checks:quick PASS",
-      "outcome": "done",
-      "claims": [
-        "flake/checks.nix",
-        "inventory.toml",
-        "taskfiles/checks.yml"
-      ],
-      "files": [
-        "flake/checks.nix",
-        "inventory.toml",
-        "taskfiles/checks.yml",
-        "lib/agent-turns/turns.json"
-      ],
-      "base_commit": "3acc05cfb5f0cfec8808fda86f5ea9d10df26a23",
-      "branch": "main",
-      "frame": "03hbi5t3cxk6wx36djtglknf4"
-    },
-    {
-      "id": "fb60d19d-8e53-4670-be2b-8c1d83c8c517",
-      "ts": "2026-11-28T11:59:45Z",
-      "source": "devin",
-      "subject": "nixconfig:devin-chain-feature-inventory-2026-11-28",
-      "action": "claim: close the chain-feature inventory drift gate gap",
-      "outcome": "in_progress",
-      "claims": [
-        "flake/checks.nix",
-        "inventory.toml",
-        "taskfiles/checks.yml"
-      ],
-      "files": [],
-      "base_commit": "20bce34178489adb328ea2cf88318b858d12abbc",
-      "branch": "main",
-      "frame": "03hbi598kjdd9imvh87dznovq"
-    },
-    {
-      "id": "6e3d13dc-0444-4b96-b894-1c65261984ab",
-      "ts": "2026-11-28T11:55:44Z",
-      "source": "tmux-pane-steward",
-      "subject": "nixconfig:steward-devin-drive",
-      "action": "drove agents:1 devin chain-change refactor; typing",
-      "outcome": "in_progress",
-      "claims": [],
-      "files": [],
-      "base_commit": "20bce34178489adb328ea2cf88318b858d12abbc",
-      "branch": "main",
-      "frame": "03hbi4gx88qleco2zfnqyosvl"
-    },
-    {
-      "id": "f03d490d-4c2e-4aa7-b557-6ab006f685bf",
-      "ts": "2026-11-28T11:48:17Z",
-      "source": "freebuff",
-      "subject": "nixconfig:freebuff-repo-improvements-20261128",
-      "action": "landed: checks:suites runs the ten tests/ suites nothing executed (357 cases); fixed the env leak in job-page-scrape's key fixture and the subprocess.run default that made portfolio-smoke launch a real browser | gate: checks:quick PASS (183/183 rows, 11 suites)",
-      "outcome": "done",
-      "claims": [],
-      "files": [],
-      "base_commit": "20bce34178489adb328ea2cf88318b858d12abbc",
-      "branch": "main",
-      "frame": "03hbi30i5gz9f9kj92l6vc1g3"
     }
   ]
 }

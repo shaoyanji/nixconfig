@@ -621,16 +621,45 @@
   # page, and a written reason above `argueAbove`. Comparing the record to the tree
   # is what makes growth an edit someone reviews instead of a slide.
   proseBudget = import ./prose-budget.nix {inherit lib;};
-  budgetedPages = ["AGENTS.md"] ++ (skillFiles |> map rel);
-  budgetMeasured = page:
+  measuredOf = base: page:
     if lib.hasSuffix "/SKILL.md" page
-    then lineCount (root + "/${page}") - frontmatterLines (root + "/${page}")
-    else lineCount (root + "/${page}");
-  budgetMissing = budgetedPages |> builtins.filter (pg: !(proseBudget.pages |> builtins.hasAttr pg));
-  budgetStale = proseBudget.pages |> builtins.attrNames |> builtins.filter (pg: !(budgetedPages |> builtins.elem pg));
-  budgetDrift = budgetedPages |> builtins.filter (pg: (proseBudget.pages.${pg} or (-1)) != budgetMeasured pg);
-  budgetUnargued =
-    budgetedPages |> builtins.filter (pg: budgetMeasured pg > proseBudget.argueAbove && !(proseBudget.notes |> builtins.hasAttr pg));
+    then lineCount (base + "/${page}") - frontmatterLines (base + "/${page}")
+    else lineCount (base + "/${page}");
+  budgetVerdict = budget: measured: let
+    pages = measured |> builtins.attrNames;
+  in {
+    missing = pages |> builtins.filter (pg: !(budget.pages |> builtins.hasAttr pg));
+    stale = budget.pages |> builtins.attrNames |> builtins.filter (pg: !(pages |> builtins.elem pg));
+    drift = pages |> builtins.filter (pg: (budget.pages.${pg} or (-1)) != measured.${pg});
+    unargued = pages |> builtins.filter (pg: measured.${pg} > budget.argueAbove && !(budget.notes |> builtins.hasAttr pg));
+  };
+  budgetReport = base: let
+    dir =
+      if builtins.isPath base
+      then base
+      else /. + base;
+    budget = import (dir + "/flake/prose-budget.nix") {inherit lib;};
+    pages =
+      ["AGENTS.md"]
+      ++ (lib.filesystem.listFilesRecursive dir
+        |> builtins.filter (p: p |> toString |> lib.hasSuffix "/SKILL.md")
+        |> map (p: lib.removePrefix (toString dir + "/") (toString p)));
+  in
+    budgetVerdict budget (builtins.listToAttrs (map (pg: {
+      name = pg;
+      value = measuredOf dir pg;
+    }) pages));
+  budgetedPages = ["AGENTS.md"] ++ (skillFiles |> map rel);
+  budgetMeasured = measuredOf root;
+  budgetHere =
+    budgetVerdict proseBudget (builtins.listToAttrs (map (pg: {
+      name = pg;
+      value = budgetMeasured pg;
+    }) budgetedPages));
+  budgetMissing = budgetHere.missing;
+  budgetStale = budgetHere.stale;
+  budgetDrift = budgetHere.drift;
+  budgetUnargued = budgetHere.unargued;
 
   # Removed: the shell/go-mod budget ledger and its file-walk helpers —
   # productionShell/filesUnder/shUnder/goModUnder went with the predicates
@@ -1497,11 +1526,12 @@
   ids = policies |> builtins.attrNames;
   citedIds = citations |> builtins.catAttrs "id" |> lib.unique;
 in {
-  # The two predicates a fixture drives on text that is not in the tree
+  # The three predicates a fixture drives on text that is not the tree
   # (tests/policies/run.sh): the gate and its proof read one implementation.
   probes = {
     ciKeys = ciKeyProblems;
     secretsScript = secretsScriptProblems;
+    budget = budgetReport;
   };
 
   inherit

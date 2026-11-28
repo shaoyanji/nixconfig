@@ -10,6 +10,12 @@
 # 2722-path rebuild); `ddb19d1c^` is a script that decrypted before the resolver
 # existed.
 #
+# `eddcd110` is the tree whose prose budget disagreed with its own bodies: its
+# agent-browser record said 187 while the page carried 201 with no reason, and
+# instabox said 167 while the page carried 200. `agent-prose-budget` fails there
+# and holds at HEAD, and the probe reads the past record and measures the past
+# skills, so the red is the one that shipped rather than a retyped number.
+#
 # Exit: 0 every case behaves, 2 the fixture cannot run.
 set -uo pipefail
 
@@ -30,6 +36,12 @@ git show ddb19d1c^:scripts/task/alwaysdata.sh >"$tmp/spells.sh" 2>/dev/null || {
   echo "fixture: cannot read the past script from history" >&2
   exit 2
 }
+mkdir -p "$tmp/past"
+git archive eddcd110 -- AGENTS.md .agents modules/user/ai flake/prose-budget.nix |
+  tar -x -C "$tmp/past" 2>/dev/null || {
+  echo "fixture: cannot read the past prose tree from history" >&2
+  exit 2
+}
 
 cp .github/workflows/nixcachix.yml "$tmp/wf-head.yml"
 # The same command with the flags behind the quoted attribute: the key set is
@@ -47,8 +59,11 @@ printf '%s\n' '#!/usr/bin/env bash' 'secret=$(sops -d --extract "[\"k\"]" "$1")'
 cat >"$tmp/probe.nix" <<EOF
 let
   f = builtins.getFlake (toString $repo);
-  p = (import $repo/flake/policies.nix {lib = f.inputs.nixpkgs.lib;}).probes;
+  c = import $repo/flake/policies.nix {lib = f.inputs.nixpkgs.lib;};
+  p = c.probes;
 in {
+  budgetPast = p.budget $tmp/past;
+  budgetHead = p.budget (toString $repo);
   ciPast = p.ciKeys (builtins.readFile $tmp/wf-past.yml);
   ciHead = p.ciKeys (builtins.readFile $tmp/wf-head.yml);
   ciFlagsAfter = p.ciKeys (builtins.readFile $tmp/wf-flags-after.yml);
@@ -94,6 +109,37 @@ check "a pre-resolver script fails" fails secretsPast
 check "the current script passes" passes secretsHead
 check "a reader with neither a literal nor the resolver fails" fails secretsReader
 check "the resolver itself is exempt" passes secretsHelper
+
+echo "== agent-prose-budget"
+past_bad="$(jq -r '[.budgetPast.missing, .budgetPast.stale, .budgetPast.drift, .budgetPast.unargued] | map(length) | add' <<<"$out")"
+if [ "${past_bad:-0}" -gt 0 ]; then
+  echo "ok   the past tree fails the budget (${past_bad} finding(s))"
+else
+  echo "FAIL the past tree passes the budget — the fixture is not reproducing the red"
+  fail=1
+fi
+for skill in agent-browser instabox; do
+  if jq -e --arg p ".agents/skills/$skill/SKILL.md" '.budgetPast.drift | index($p)' <<<"$out" >/dev/null; then
+    echo "ok   the past record drifts on $skill"
+  else
+    echo "FAIL $skill is recorded correctly in the past tree — the drift this fixture exists for is gone"
+    fail=1
+  fi
+done
+if jq -e --arg p ".agents/skills/agent-browser/SKILL.md" '.budgetPast.unargued | index($p)' <<<"$out" >/dev/null; then
+  echo "ok   the past tree has a page over the argue line with no reason"
+else
+  echo "FAIL the past tree argues its long pages — nothing is being caught"
+  fail=1
+fi
+head_bad="$(jq -r '[.budgetHead.missing, .budgetHead.stale, .budgetHead.drift, .budgetHead.unargued] | map(length) | add' <<<"$out")"
+if [ "${head_bad:-1}" -eq 0 ]; then
+  echo "ok   the tree records every page it measures"
+else
+  echo "FAIL the tree's budget has ${head_bad} finding(s)"
+  jq -r '.budgetHead | to_entries[] | select(.value | length > 0) | "     \(.key): \(.value | join(", "))"' <<<"$out"
+  fail=1
+fi
 
 echo "== resolver message"
 err="$(NIXCONFIG_ROOT="$tmp" bash -c '. "$1/scripts/task/lib/paths.sh"; secret_get "[\"k\"]"' _ "$repo" 2>&1 >/dev/null)"

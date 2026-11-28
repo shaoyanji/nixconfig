@@ -743,15 +743,15 @@ tasks:
       - nix build --no-link --builders "" .?submodules=1#checks.{{.SYSTEM}}.policies
 
   checks:policies:fixtures:
-    desc: Regression fixture for checks:policies (ci-substituter-keys, secrets-path)
+    desc: Regression fixture for checks:policies (ci-substituter-keys, secrets-path, agent-prose-budget)
     summary: >
-      Proves the two corrected predicates can fail. The failing inputs are
-      checked out of history rather than retyped: the workflow at `4831b449^`
-      declares the keys and does not repeat them on the build command, and a
-      script at `ddb19d1c^` decrypts without the resolver. The current tree, a
-      command whose flags sit behind the quoted attribute, and the one exempt
-      path-reader report nothing; the resolver's failure message is asserted to
-      name no file. One flake eval plus git, ~3 s, no network.
+      Proves three predicates can fail on inputs checked out of history, not
+      retyped: `4831b449^` declares the substituter keys and never repeats them
+      on the build command, `ddb19d1c^` decrypts without the resolver, and
+      `eddcd110` recorded agent-browser at 187 while the page carried 201 with
+      no reason (instabox 167 with 200). The current tree, the flags-after
+      command, the exempt path-reader and HEAD's budget report nothing. One
+      flake eval plus git, ~3 s, no network.
     cmds:
       - bash tests/policies/run.sh
 

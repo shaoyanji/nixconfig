@@ -432,15 +432,42 @@ ssh_cf_on() {
 ssh_gateway_on() {
   local id="$1"
   shift
-  local line
+  local line token_json user host port expected scan scan_file fp cfg
   line="$(ssh_line "$id")"
   split_line "$line"
-  exec ssh -p "$PORT" \
-    -o StrictHostKeyChecking=accept-new \
-    -o "UserKnownHostsFile=$cache/known_hosts" \
-    -o ConnectTimeout=25 \
-    -o ServerAliveInterval=30 \
-    "$HOSTARG" "$@"
+  token_json="$cache/$id.ssh.json"
+  user="${HOSTARG%@*}"
+  host="${HOSTARG#*@}"
+  port="$PORT"
+  expected="$(jq -r '.hostKeyFingerprint // empty' "$token_json" 2>/dev/null || true)"
+  [ -n "$expected" ] || die "gateway ssh token response lacks hostKeyFingerprint"
+  if [ ! -s "$cache/known_hosts" ]; then
+    scan="$(ssh-keyscan -T 10 -p "$port" "$host" 2>/dev/null)" || die "gateway host-key scan failed"
+    [ -n "$scan" ] || die "gateway host-key scan returned no key"
+    scan_file="$(mktemp "$cache/.scan.XXXXXX")"
+    printf '%s
+' "$scan" >"$scan_file"
+    fp="$(ssh-keygen -lf "$scan_file" 2>/dev/null | awk '$2 == fp {print $2; exit}' fp="$expected")"
+    if [ -z "$fp" ]; then
+      rm -f "$scan_file"
+      die "gateway host key does not match the API fingerprint"
+    fi
+    mv "$scan_file" "$cache/known_hosts"
+    chmod 600 "$cache/known_hosts"
+  fi
+  cfg="$cache/$id.gateway.sshconfig"
+  cat >"$cfg" <<EOF
+Host instabox-gateway-$id
+  HostName $host
+  User $user
+  Port $port
+  StrictHostKeyChecking yes
+  UserKnownHostsFile $cache/known_hosts
+  ConnectTimeout 25
+  ServerAliveInterval 30
+EOF
+  chmod 600 "$cfg"
+  exec ssh -F "$cfg" "instabox-gateway-$id" "$@"
 }
 
 ssh_on() {

@@ -195,6 +195,25 @@ tasks:
     cmds:
       - bash scripts/task/site-deploy-check.sh
 
+  checks:site:headers:
+    desc: "[gate] The live Pages deployment applies the headers the build's _headers declares"
+    summary: >
+      `_headers` is the one file no byte gate can see: Pages consumes it at deploy,
+      so `checks:site:published` skips it and `checks:site:orphans` counts it
+      consumed. A cache-rule edit can be pushed and never deployed while all 28
+      served files stay byte-identical, and every CV downloads under yesterday's
+      policy indefinitely. This resolves one live URL per declared rule (`*`
+      expanded against the build), compares the applied header with the declared
+      one, and requires a `.pdf` to download as `application/pdf`. Vars: HOST=,
+      ATTR=, BUILD=, URL= (a local proof). Exit 0 applied, 1 not, 2 cannot tell.
+    env:
+      HOST: '{{.HOST | default ""}}'
+      ATTR: '{{.ATTR | default ""}}'
+      BUILD: '{{.BUILD | default ""}}'
+      URL: '{{.URL | default ""}}'
+    cmds:
+      - bash scripts/task/site-headers-check.sh
+
   checks:site:links:
     desc: "[gate] Build the Nix sites, resolve every internal href/src, prove every shipped CV PDF is linked"
     summary: >

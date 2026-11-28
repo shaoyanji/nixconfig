@@ -262,6 +262,10 @@ site-routing: 1 defect(s)
 
 The `_headers` cache rule is generated from `cvFiles` for the same reason: one
 list names the PDFs, and the installs, the cache rule and both gates read it.
+That rule is also the one no byte gate can see — Pages consumes `_headers` at
+deploy and never serves it — so `task checks:site:headers` asks the live server
+what it applies and fails when a CV would download under a policy the build no
+longer declares.
 
 `--check` is not a flag on this Nix (`2.35.6`): it errors before building, and
 `--rebuild` only re-runs a derivation whose output is already in the store. To

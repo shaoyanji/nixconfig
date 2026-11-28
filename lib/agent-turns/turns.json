@@ -1,8 +1,40 @@
 {
-  "generated": "2026-11-28T15:43:44Z",
+  "generated": "2026-11-28T15:44:59Z",
   "count": 200,
-  "pin": "87932892e7a89ca81371210a65d098597b9e105e08ed833677dedafb56c993e9",
+  "pin": "761212dd0b9c906cdcb5110283568fb954e410e561e630ec24dbf3dbc85badf9",
   "turns": [
+    {
+      "id": "f86739e4-f3f8-48ea-a922-d6fbc1915807",
+      "ts": "2026-11-28T15:44:20Z",
+      "source": "freebuff",
+      "subject": "nixconfig:freebuff-vault-zettel-20261128",
+      "action": "landed: vault zettel on the 2026-11-28 agent workflow state (one ledger, many lanes) | gate: vault just links/tags/structure/lint-note PASS",
+      "outcome": "done",
+      "claims": [],
+      "files": [],
+      "base_commit": "fd92fc0af203681b344147e9ef50471267cd3dd2",
+      "branch": "main",
+      "frame": "03hbjd4jrnmyn49qf6amrhz6z"
+    },
+    {
+      "id": "4150aea5-12a1-42bc-9d70-11133597c952",
+      "ts": "2026-11-28T15:43:57Z",
+      "source": "devin",
+      "subject": "nixconfig:zeroclaw-full-agent-20261128",
+      "action": "claim: build lumi ZeroClaw into the resident bounded daemon agent: gateway/scheduler/runtime tools, controlled self-settings, and missing CLI tool repair",
+      "outcome": "in_progress",
+      "claims": [
+        "modules/user/ai/zeroclaw.nix",
+        "hosts/lumi.nix"
+      ],
+      "files": [
+        "modules/user/ai/zeroclaw.nix",
+        "hosts/lumi.nix"
+      ],
+      "base_commit": "d09623f578a5bf6184a912e3e421026af6700ba5",
+      "branch": "devin/lumi-clanker-codespaces",
+      "frame": "03hbjd1x79ouxbygrgc5at0bq"
+    },
     {
       "id": "8d2aa032-1812-463e-80d2-94645ed2871d",
       "ts": "2026-11-28T15:43:39Z",
@@ -2991,32 +3023,6 @@
       "base_commit": "a7d4bc99ad49e317cd53ec832726f58d48fef90f",
       "branch": "main",
       "frame": "03hbfvqjyq7se22vyaz7o7bdm"
-    },
-    {
-      "id": "7da51a67-893f-4f12-a4c2-cc107054ff48",
-      "ts": "2026-11-28T05:01:21Z",
-      "source": "buffy",
-      "subject": "nixconfig:freebuff-site-orphans-gate-20261128",
-      "action": "landed: checks:site:orphans + :ats (crawl both surfaces, 200 with no build source fails) | gate: checks:tasks PASS, checks:site:orphans PASS matt 24 paths, :ats PASS ats 7 paths, site:published 28/28 + 15/15, fires exit 1 on a planted old CV",
-      "outcome": "done",
-      "claims": [],
-      "files": [],
-      "base_commit": "a7d4bc99ad49e317cd53ec832726f58d48fef90f",
-      "branch": "main",
-      "frame": "03hbfvivbrioq1l1ada16v453"
-    },
-    {
-      "id": "b0a118d1-a2af-42e6-a69e-877e6036d9a2",
-      "ts": "2026-11-28T05:01:21Z",
-      "source": "buffy",
-      "subject": "nixconfig:freebuff-site-orphans-gate-20261128",
-      "action": "gate-change: add checks:site:orphans — fail when a Pages surface serves a file the tree build does not make; prove on a real orphan, push",
-      "outcome": "in_progress",
-      "claims": [],
-      "files": [],
-      "base_commit": "a7d4bc99ad49e317cd53ec832726f58d48fef90f",
-      "branch": "main",
-      "frame": "03hbfvit58cdzefk3c0cqncn7"
     }
   ]
 }

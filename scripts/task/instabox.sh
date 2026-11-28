@@ -28,6 +28,8 @@ usage: instabox.sh <command> [args]
   ls                      machines in this key's workspace
   get  <name|id>          one machine's full record
   token <name|id>         print the machine's ssh line (minted, cached, 7 days)
+  ssh-setup <name|id>     bootstrap the Cloudflare-tunnel ssh path (clanker)
+  ssh-config <name|id>    print an OpenSSH config fragment for the tunnel path
   forward <name|id> <port> [remote]  foreground loopback forward (no remote cmd)
   ssh  <name|id> [-- cmd] interactive shell, or one command
   run  <name|id> -- cmd   one command over ssh
@@ -190,10 +192,229 @@ split_line() { # "ssh -p 2222 token@host" -> PORT HOSTARG
   [ -n "$HOSTARG" ] || die "unreadable ssh line"
 }
 
+shq() {
+  printf '%q' "$1"
+}
+
+# exec through the control plane for bootstrap only. Once the Cloudflare path is
+# up, ordinary work is real ssh and does not round-trip every command as JSON.
+api_exec_stdout() {
+  local id="$1" command_text="$2" out code err
+  out="$(api POST "/v1/machines/$id/exec" \
+    "$(jq -nc --arg c "$command_text" '{cmd: $c, timeoutSeconds: 120}')")"
+  code="$(jq -r '.exitCode // 0' <<<"$out")"
+  if [ "$code" != 0 ]; then
+    err="$(jq -r '.stderr // ""' <<<"$out" | head -c 300 | tr '\n' ' ')"
+    die "bootstrap exec failed ($code): $err"
+  fi
+  jq -r '.stdout // ""' <<<"$out"
+}
+
+CF_ACCOUNT_ID=""
+CF_TOKEN=""
+load_cf() {
+  local file
+  [ -n "$CF_ACCOUNT_ID" ] && [ -n "$CF_TOKEN" ] && return
+  file="$(apikeys_file)" || die "cannot resolve apikeys.yaml"
+  CF_ACCOUNT_ID="$(secret_get '["CLOUDFLARE"]["ACCOUNT"]["ID"]' "$file")"
+  CF_TOKEN="$(secret_get '["CLOUDFLARE"]["API"]["TOKEN"]' "$file")"
+  [ -n "$CF_ACCOUNT_ID" ] || die "no CLOUDFLARE.ACCOUNT.ID in apikeys.yaml"
+  [ -n "$CF_TOKEN" ] || die "no CLOUDFLARE.API.TOKEN in apikeys.yaml"
+}
+
+cf_api() {
+  local method="$1" path="$2" body="${3:-}" out
+  load_cf
+  if [ -n "$body" ]; then
+    out="$(curl -sS --max-time 45 --retry 1 -X "$method" \
+      -H "Authorization: Bearer $CF_TOKEN" -H 'Content-Type: application/json' \
+      --data-binary "$body" "https://api.cloudflare.com/client/v4$path")" ||
+      die "network: cloudflare API unreachable"
+  else
+    out="$(curl -sS --max-time 45 --retry 1 -X "$method" \
+      -H "Authorization: Bearer $CF_TOKEN" \
+      "https://api.cloudflare.com/client/v4$path")" ||
+      die "network: cloudflare API unreachable"
+  fi
+  if ! jq -e '.success == true' >/dev/null 2>&1 <<<"$out"; then
+    die "cloudflare api: $(jq -r '.errors[0].message // .error // "request failed"' <<<"$out" 2>/dev/null || printf 'request failed')"
+  fi
+  printf '%s' "$out"
+}
+
+cf_ssh_file() {
+  printf '%s/%s.cfssh.json' "$cache" "$1"
+}
+
+cf_ssh_meta() {
+  local id="$1" file
+  file="$(cf_ssh_file "$id")"
+  [ -s "$file" ] || die "no Cloudflare ssh bootstrap for $id; run: instabox.sh ssh-setup $id"
+  CF_HOSTNAME="$(jq -r '.hostname // empty' <"$file")"
+  CF_USER="$(jq -r '.user // empty' <"$file")"
+  CF_KEY="$(jq -r '.identityFile // empty' <"$file")"
+  [ -n "$CF_HOSTNAME" ] && [ -n "$CF_USER" ] || die "unreadable Cloudflare ssh bootstrap cache; rerun ssh-setup"
+  [ -f "$CF_KEY" ] || die "ssh identity missing at $CF_KEY; rerun ssh-setup"
+  CF_BIN="$(command -v cloudflared || true)"
+  [ -n "$CF_BIN" ] || die "cloudflared is required on this host for the Cloudflare ssh path"
+}
+
+# The provider gateway is the documented first choice, but lumi's route to
+# ssh.instabox.sh:2222 is a hard TCP timeout. Clanker already runs a remotely
+# managed cloudflared tunnel for its console API; this bootstrap adds one SSH
+# ingress rule to that existing tunnel, proves the connector is the same machine
+# by comparing Cloudflare's connector origin_ip with the machine's Cloudflare-
+# seen egress address, and installs a cache-local ed25519 key through the API.
+# No private key or tunnel token enters the repo; sshd stays pubkey-only.
+cf_ssh_setup() {
+  local id="$1" machine name guest zone host tunnel_name service
+  local key pub qpub remote_ip tunnels tunnel_id conns cur body zones zone_id records target cfbin fingerprint
+  machine="$(api GET "/v1/machines/$id")"
+  name="$(jq -r '.name // empty' <<<"$machine")"
+  guest="$(jq -r '.guestUser // "user"' <<<"$machine")"
+  [ -n "$name" ] || die "machine record has no name"
+  case "$name" in
+    *[!A-Za-z0-9-]*) die "machine name cannot form a DNS hostname: $name" ;;
+  esac
+
+  zone="${INSTABOX_CF_ZONE:-bountystash.com}"
+  host="${INSTABOX_CF_SSH_HOST:-${name}-ssh.$zone}"
+  tunnel_name="${INSTABOX_CF_TUNNEL_NAME:-bountystash-console}"
+  service="${INSTABOX_CF_SSH_SERVICE:-ssh://127.0.0.1:22}"
+  if [ "$name" != clanker ] && [ -z "${INSTABOX_CF_TUNNEL_NAME:-}" ]; then
+    die "Cloudflare ssh bootstrap is proven only for clanker; set INSTABOX_CF_TUNNEL_NAME, INSTABOX_CF_SSH_HOST and INSTABOX_CF_ZONE deliberately"
+  fi
+  cfbin="$(command -v cloudflared || true)"
+  [ -n "$cfbin" ] || die "cloudflared is required on this host"
+  load_cf
+
+  mkdir -p "$cache"
+  chmod 700 "$cache"
+  key="$cache/$id.cfssh.ed25519"
+  if [ ! -f "$key" ]; then
+    ssh-keygen -q -t ed25519 -N '' -C "instabox-${name}-cfssh" -f "$key" ||
+      die "could not generate $key"
+  fi
+  chmod 600 "$key" "$key.pub" 2>/dev/null || true
+  pub="$(awk '{print $1 " " $2 " instabox-cfssh"}' "$key.pub")"
+  qpub="$(shq "$pub")"
+
+  api_exec_stdout "$id" 'if ! sudo -n sshd -T >/dev/null 2>&1; then echo no-usable-sshd >&2; exit 3; fi
+if command -v systemctl >/dev/null 2>&1 && ! systemctl is-active --quiet ssh 2>/dev/null; then
+  sudo -n systemctl start ssh 2>/dev/null || sudo -n systemctl start sshd 2>/dev/null || true
+fi
+sudo -n sshd -T 2>/dev/null | grep -qx "pubkeyauthentication yes" || exit 4
+sudo -n sshd -T 2>/dev/null | grep -qx "passwordauthentication no" || exit 5
+sudo -n sshd -T 2>/dev/null | grep -qx "port 22" || exit 6' >/dev/null
+
+  api_exec_stdout "$id" "mkdir -p ~/.ssh && chmod 700 ~/.ssh && touch ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys && if ! grep -qxF $qpub ~/.ssh/authorized_keys 2>/dev/null; then echo $qpub >> ~/.ssh/authorized_keys; fi && grep -qxF $qpub ~/.ssh/authorized_keys" >/dev/null
+
+  remote_ip="$(api_exec_stdout "$id" 'curl -4fsS --max-time 15 https://www.cloudflare.com/cdn-cgi/trace 2>/dev/null | sed -n "s/^ip=//p" | head -1' | tr -d '\r' | awk 'NF' | tail -1)"
+  case "$remote_ip" in
+    *[!0-9.]*) die "could not measure the machine's Cloudflare-seen egress address" ;;
+  esac
+
+  tunnels="$(cf_api GET "/accounts/$CF_ACCOUNT_ID/cfd_tunnel?is_deleted=false")"
+  tunnel_id="$(jq -r --arg n "$tunnel_name" '[.result[]? | select(.name == $n) | .id][0] // empty' <<<"$tunnels")"
+  [ -n "$tunnel_id" ] || die "no Cloudflare tunnel named $tunnel_name"
+  conns="$(cf_api GET "/accounts/$CF_ACCOUNT_ID/cfd_tunnel/$tunnel_id/connections")"
+  jq -e --arg ip "$remote_ip" '[.result[]?.conns[]?.origin_ip] | index($ip) != null' >/dev/null <<<"$conns" ||
+    die "tunnel $tunnel_name is not connected from this machine (origin ip mismatch)"
+
+  cur="$(cf_api GET "/accounts/$CF_ACCOUNT_ID/cfd_tunnel/$tunnel_id/configurations")"
+  body="$(jq -c --arg host "$host" --arg svc "$service" '
+    (.result.config // {}) as $c |
+    ($c.ingress // []) as $in |
+    (if any($in[]?; .hostname == $host) then
+       [$in[] | if .hostname == $host then . + {service: $svc} else . end]
+     else
+       if ($in | length) > 0 and (($in[-1].hostname? // "") == "") then
+         $in[:-1] + [{hostname: $host, service: $svc}] + [$in[-1]]
+       else
+         $in + [{hostname: $host, service: $svc}, {service: "http_status:404"}]
+       end
+     end) as $rules |
+    {config: ($c + {ingress: $rules})}
+  ' <<<"$cur")"
+  cf_api PUT "/accounts/$CF_ACCOUNT_ID/cfd_tunnel/$tunnel_id/configurations" "$body" >/dev/null
+
+  zones="$(cf_api GET "/zones?name=$(uri_encode "$zone")")"
+  zone_id="$(jq -r '.result[0].id // empty' <<<"$zones")"
+  [ -n "$zone_id" ] || die "Cloudflare zone not found: $zone"
+  records="$(cf_api GET "/zones/$zone_id/dns_records?name=$(uri_encode "$host")")"
+  target="$tunnel_id.cfargotunnel.com"
+  if jq -e --arg target "$target" '[.result[]? | select(.type == "CNAME" and .content == $target)] | length > 0' >/dev/null <<<"$records"; then
+    :
+  elif jq -e '.result | length == 0' >/dev/null <<<"$records"; then
+    cf_api POST "/zones/$zone_id/dns_records" \
+      "$(jq -nc --arg name "$host" --arg content "$target" '{type:"CNAME",name:$name,content:$content,proxied:true,ttl:1}')" >/dev/null
+  else
+    die "DNS name $host exists but does not target $target; refusing to overwrite it"
+  fi
+
+  # Pin the guest's own host key before the first connection. The key is read
+  # through the authenticated InstaBox API, so the SSH path is not trust-on-first-use.
+  hostkey="$(api_exec_stdout "$id" 'cat /etc/ssh/ssh_host_ed25519_key.pub' | awk '/^ssh-ed25519 /{print; exit}')"
+  [ -n "$hostkey" ] || die "no ed25519 host key on the machine"
+  kh="$cache/known_hosts_cf"
+  touch "$kh"
+  chmod 600 "$kh"
+  ssh-keygen -R "$host" -f "$kh" >/dev/null 2>&1 || true
+  printf '%s %s\n' "$host" "$hostkey" >>"$kh"
+
+  jq -nc --arg host "$host" --arg user "$guest" --arg key "$key" --arg tunnel "$tunnel_id" \
+    '{transport:"cloudflare-ssh",hostname:$host,user:$user,identityFile:$key,tunnelId:$tunnel,updatedAt:(now|todateiso8601)}' \
+    >"$(cf_ssh_file "$id")"
+  chmod 600 "$(cf_ssh_file "$id")"
+  fingerprint="$(ssh-keygen -lf "$key.pub" 2>/dev/null | awk '{print $2}')"
+  printf 'ssh-setup: ready: %s@%s through %s (local key fingerprint %s)\n' "$guest" "$host" "$tunnel_name" "$fingerprint"
+}
+
+cf_ssh_config() {
+  local id="$1"
+  cf_ssh_meta "$id"
+  cat <<EOF
+Host instabox-$id
+  HostName $CF_HOSTNAME
+  User $CF_USER
+  IdentityFile $CF_KEY
+  IdentitiesOnly yes
+  ProxyCommand $CF_BIN access ssh --hostname %h
+  StrictHostKeyChecking yes
+  UserKnownHostsFile $cache/known_hosts_cf
+  ServerAliveInterval 30
+EOF
+}
+
+use_cf_ssh() {
+  local id="$1" transport="${INSTABOX_SSH_TRANSPORT:-auto}"
+  case "$transport" in
+    cf | cloudflare) return 0 ;;
+    gateway) return 1 ;;
+    auto) [ -s "$(cf_ssh_file "$id")" ] && command -v cloudflared >/dev/null 2>&1 ;;
+    *) die "INSTABOX_SSH_TRANSPORT must be auto, gateway or cloudflare" ;;
+  esac
+}
+
+ssh_cf_on() {
+  local id="$1"
+  shift
+  cf_ssh_meta "$id"
+  exec ssh \
+    -o "ProxyCommand=$CF_BIN access ssh --hostname %h" \
+    -o StrictHostKeyChecking=yes \
+    -o "UserKnownHostsFile=$cache/known_hosts_cf" \
+    -o IdentitiesOnly=yes \
+    -i "$CF_KEY" \
+    -o ConnectTimeout=25 \
+    -o ServerAliveInterval=30 \
+    "$CF_USER@$CF_HOSTNAME" "$@"
+}
+
 # The gateway terminates ssh, so its host key is what a first connection asks
 # about; `accept-new` pins it once into a cache known_hosts instead of a prompt
 # that would hang an unattended run.
-ssh_on() {
+ssh_gateway_on() {
   local id="$1"
   shift
   local line
@@ -205,6 +426,17 @@ ssh_on() {
     -o ConnectTimeout=25 \
     -o ServerAliveInterval=30 \
     "$HOSTARG" "$@"
+}
+
+ssh_on() {
+  local id="$1"
+  if use_cf_ssh "$id"; then
+    shift
+    ssh_cf_on "$id" "$@"
+  else
+    shift
+    ssh_gateway_on "$id" "$@"
+  fi
 }
 
 cmd="${1:-}"
@@ -226,6 +458,14 @@ case "$cmd" in
     id="$(resolve "${1:-}")"
     printf '%s\n' "$(ssh_line "$id")"
     ;;
+  ssh-setup)
+    id="$(resolve "${1:-}")"
+    cf_ssh_setup "$id"
+    ;;
+  ssh-config)
+    id="$(resolve "${1:-}")"
+    cf_ssh_config "$id"
+    ;;
   ssh)
     id="$(resolve "${1:-}")"
     shift || true
@@ -239,6 +479,20 @@ case "$cmd" in
     local_port="${2:-}"
     remote_port="${3:-$local_port}"
     [ -n "$local_port" ] || usage
+    if use_cf_ssh "$id"; then
+      cf_ssh_meta "$id"
+      exec ssh -N \
+        -L "127.0.0.1:$local_port:127.0.0.1:$remote_port" \
+        -o ExitOnForwardFailure=yes \
+        -o "ProxyCommand=$CF_BIN access ssh --hostname %h" \
+        -o StrictHostKeyChecking=yes \
+        -o "UserKnownHostsFile=$cache/known_hosts_cf" \
+        -o IdentitiesOnly=yes \
+        -i "$CF_KEY" \
+        -o ConnectTimeout=25 \
+        -o ServerAliveInterval=30 \
+        "$CF_USER@$CF_HOSTNAME"
+    fi
     line="$(ssh_line "$id")"
     split_line "$line"
     exec ssh -N \

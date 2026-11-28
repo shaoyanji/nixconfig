@@ -6,10 +6,15 @@
 set -euo pipefail
 
 REPO="${NIXCONFIG_REPO:-$HOME/Documents/nixconfig}"
-HOST_NAME="lumi"
 VAULT_DIR="$HOME/vaults/personal"
 VAULT_REMOTE="https://github.com/shaoyanji/Obsidian-Git-Sync.git"
 QMD_INDEX="$REPO/scripts/task/qmd-docs-index.sh"
+
+# systemd lanes must fail closed rather than wait forever on a credential or
+# confirmation prompt. `gh` is the credential broker for both private GitHub
+# checkouts; the token itself is never printed or copied into this script.
+export GIT_TERMINAL_PROMPT=0
+export GH_PROMPT_DISABLED=1
 
 usage() {
   cat >&2 <<'USAGE'
@@ -21,7 +26,7 @@ usage: lumi-control.sh <command>
   vault-sync             clone or fast-forward the canonical Obsidian-Git-Sync vault
   qmd-index              refresh the qmd vault collection after vault-sync
   hm-status              Home Manager checkout/profile state
-  hm-switch              clanker-warm, bounded home-manager switch for the current checkout
+  hm-switch              clanker-warm, bounded home-manager activation for the current clean checkout
   hm-update              fetch origin/main, fast-forward a clean main checkout, then hm-switch
   firecrawl-health       query the loopback firecrawl-local health endpoint
   zeroclaw-health        query the loopback ZeroClaw gateway health endpoint
@@ -29,10 +34,19 @@ USAGE
   exit 2
 }
 
-git_cred=(-c "credential.helper=!gh auth git-credential")
+# Reset any configured helper chain, then use exactly gh's helper. A stale or
+# interactive helper must not become an undocumented credential path in a timer.
+git_cred=(-c "credential.helper=" -c "credential.helper=!gh auth git-credential")
 
 need_repo() {
   [ -d "$REPO/.git" ] || { echo "lumi-control: missing canonical checkout: $REPO" >&2; exit 1; }
+}
+
+need_gh_auth() {
+  if ! gh auth token >/dev/null 2>&1; then
+    echo "lumi-control: gh has no GitHub token; run 'gh auth login' as the user before using the sync lanes" >&2
+    exit 1
+  fi
 }
 
 print_kv() { printf '%-24s %s\n' "$1" "$2"; }
@@ -48,7 +62,7 @@ host_facts() {
 
 user_service_facts() {
   systemctl --user list-units --type=service,timer --no-pager --no-legend 2>/dev/null |
-    awk '$1 ~ /^(zeroclaw|agent-tmux|firecrawl-local|lumi-|qmd-)/ {printf "  %-42s %-10s %-10s %s\n", $1, $3, $4, substr($0, index($0,$5))}' || true
+    awk '$1 ~ /^(zeroclaw|agent-tmux|firecrawl-local|lumi-|qmd-)/ {desc=""; for (i=5; i<=NF; i++) desc=desc (i>5 ? " " : "") $i; printf "  %-42s %-10s %-10s %s\n", $1, $3, $4, desc}' || true
 }
 
 repo_facts() {
@@ -84,11 +98,17 @@ cmd_status() {
 
 cmd_debian_status() {
   echo '== debian =='
+  # shellcheck source=/dev/null
   . /etc/os-release 2>/dev/null && print_kv os "$PRETTY_NAME"
+  print_kv user_linger "$(loginctl show-user "$USER" -p Linger --value 2>/dev/null || echo unknown)"
   host_facts
   echo '== system services =='
   for unit in ssh tailscaled cloudflared-lumi unattended-upgrades nix-daemon; do
-    print_kv "$unit" "$(systemctl is-active "$unit" 2>/dev/null || echo unknown)/$(systemctl is-enabled "$unit" 2>/dev/null || echo unknown)"
+    # `linked` is a valid enablement state but exits nonzero on Debian's
+    # systemctl; keep the emitted state instead of appending a bogus unknown.
+    active=$(systemctl is-active "$unit" 2>/dev/null || true)
+    enabled=$(systemctl is-enabled "$unit" 2>/dev/null || true)
+    print_kv "$unit" "${active:-unknown}/${enabled:-unknown}"
   done
   echo '== failed system units =='
   systemctl list-units --failed --no-pager --no-legend 2>/dev/null || true
@@ -101,13 +121,14 @@ cmd_debian_status() {
 }
 
 cmd_debian_update() {
-  export DEBIAN_FRONTEND=noninteractive
-  sudo -n apt-get update
-  sudo -n apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold upgrade
-  sudo -n apt-get -y autoremove
+  # sudo env_reset would otherwise strip DEBIAN_FRONTEND before apt saw it.
+  sudo -n env DEBIAN_FRONTEND=noninteractive apt-get update
+  sudo -n env DEBIAN_FRONTEND=noninteractive apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold upgrade
+  sudo -n env DEBIAN_FRONTEND=noninteractive apt-get -y autoremove
 }
 
 cmd_vault_sync() {
+  need_gh_auth
   mkdir -p "$HOME/vaults"
   if [ ! -d "$VAULT_DIR/.git" ]; then
     if [ -e "$VAULT_DIR" ] && [ -n "$(ls -A "$VAULT_DIR" 2>/dev/null)" ]; then
@@ -115,30 +136,63 @@ cmd_vault_sync() {
       exit 1
     fi
     rm -rf "$VAULT_DIR"
-    git "${git_cred[@]}" clone "$VAULT_REMOTE" "$VAULT_DIR"
+    git "${git_cred[@]}" clone --branch main --single-branch "$VAULT_REMOTE" "$VAULT_DIR"
   else
-    git -C "$VAULT_DIR" fetch origin
+    remote=$(git -C "$VAULT_DIR" remote get-url origin 2>/dev/null || true)
+    case "$remote" in
+      https://github.com/shaoyanji/Obsidian-Git-Sync|https://github.com/shaoyanji/Obsidian-Git-Sync.git) ;;
+      *)
+        echo "lumi-control: $VAULT_DIR origin is '$remote', not the canonical Obsidian-Git-Sync remote" >&2
+        exit 1
+        ;;
+    esac
+    branch=$(git -C "$VAULT_DIR" branch --show-current)
+    [ "$branch" = main ] || { echo "lumi-control: vault branch is '$branch', not main; refusing automatic sync" >&2; exit 1; }
     dirty=$(git -C "$VAULT_DIR" status --porcelain)
     [ -z "$dirty" ] || { echo "lumi-control: vault has local changes; refusing pull" >&2; exit 1; }
-    git -C "$VAULT_DIR" pull --ff-only
+    git "${git_cred[@]}" -C "$VAULT_DIR" fetch origin main
+    if ! git -C "$VAULT_DIR" merge-base --is-ancestor HEAD origin/main; then
+      echo "lumi-control: vault main is ahead of or diverged from origin/main; refusing automatic sync" >&2
+      exit 1
+    fi
+    # Explicit merge avoids the checkout's pull.rebase user config: this lane is
+    # fast-forward-only, never an automatic rebase of local commits.
+    git -C "$VAULT_DIR" merge --ff-only origin/main
   fi
   printf 'vault %s\n' "$(git -C "$VAULT_DIR" log -1 --format='%h %s')"
 }
 
 cmd_qmd_index() {
-  [ -d "$VAULT_DIR" ] || cmd_vault_sync
+  need_repo
+  [ -d "$VAULT_DIR/.git" ] || cmd_vault_sync
   QMD_BIN="$(command -v qmd 2>/dev/null || true)"
   export QMD_BIN
-  bash "$QMD_INDEX" ensure vault
+  # qmd-docs-index.sh derives REPO with `git rev-parse`; systemd's default
+  # working directory is $HOME, which is not a git checkout. Pin the working
+  # directory instead of depending on however the command was invoked.
+  (cd "$REPO" && bash "$QMD_INDEX" ensure vault)
 }
 
-hm_assert_clean_ff() {
+hm_assert_clean_tree() {
   need_repo
   cd "$REPO"
   dirty=$(git status --porcelain)
-  [ -z "$dirty" ] || { echo "lumi-control: nixconfig checkout is dirty; refusing automatic update" >&2; exit 1; }
+  # Clanker builds `git archive HEAD`; activating a dirty working tree beside
+  # that imported closure would make the remote proof and the local result two
+  # different configurations.
+  [ -z "$dirty" ] || { echo "lumi-control: nixconfig checkout is dirty; refusing clanker-backed activation" >&2; exit 1; }
+}
+
+hm_assert_main_can_ff() {
+  hm_assert_clean_tree
   branch=$(git branch --show-current)
   [ "$branch" = main ] || { echo "lumi-control: checkout branch is '$branch', not main; refusing automatic origin update" >&2; exit 1; }
+  need_gh_auth
+  git "${git_cred[@]}" fetch origin main
+  if ! git merge-base --is-ancestor HEAD origin/main; then
+    echo "lumi-control: main is ahead of or diverged from origin/main; refusing automatic update" >&2
+    exit 1
+  fi
 }
 
 cmd_hm_status() {
@@ -152,19 +206,26 @@ cmd_hm_status() {
 }
 
 cmd_hm_switch() {
-  need_repo
+  hm_assert_clean_tree
   cd "$REPO"
   task clanker:closure -- 'homeConfigurations.lumi.activationPackage'
-  # The imported closure carries the build products. Home Manager still links a
-  # small user-environment derivation locally, so permit exactly that tiny
-  # assembly step without changing lumi's standing max-jobs = 0 posture.
-  NIX_CONFIG=$'max-jobs = 1\nbuilders =' home-manager switch --flake ".?submodules=1#$HOST_NAME"
+  activation=$(nix eval --raw '.?submodules=1#homeConfigurations.lumi.activationPackage')
+  if [ ! -x "$activation/activate" ]; then
+    echo "lumi-control: clanker completed but $activation is not present in the local store" >&2
+    exit 1
+  fi
+  # Activate the exact activationPackage closure clanker built. This avoids a
+  # second, potentially version-mismatched home-manager CLI build path and keeps
+  # lumi at its standing max-jobs = 0 posture: evaluation happens locally, but
+  # package assembly does not.
+  NIX_CONFIG=$'max-jobs = 0\nbuilders =' "$activation/activate"
 }
 
 cmd_hm_update() {
-  hm_assert_clean_ff
-  git fetch origin main
-  git pull --ff-only origin main
+  hm_assert_main_can_ff
+  # Explicit merge, not `git pull`: roles/lean sets pull.rebase=true, while this
+  # lane is defined strictly as a fast-forward of origin/main.
+  git merge --ff-only origin/main
   cmd_hm_switch
 }
 

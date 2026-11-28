@@ -88,9 +88,14 @@
     ## Web access
 
     Use the built-in `web_search_tool` for search and `web_fetch` for a known
-    URL. They are the approved network tools; shell `curl`/`wget` is only for
+    URL. Tool schemas are deferred: if a named tool is not already in the
+    current schema set, call `tool_search` first and then invoke the named
+    tool. They are the approved network tools; shell `curl`/`wget` is only for
     a narrow API or file-transfer case those tools cannot express, and it is
-    not a way around approval policy. Tavily is the primary search lane
+    not a way around approval policy. When the user has explicitly asked for a
+    bounded shell command, pass the shell tool's boolean `approved` argument
+    as true instead of omitting it and repeatedly hitting the same denial.
+    Tavily is the primary search lane
     because the shared sops env carries `TAVILY_API_KEY`; the FreeSerp skill
     is only the keyless last resort. DuckDuckGo rate-limits this shared NAT
     address, and SearXNG is not a configured lane.
@@ -269,6 +274,12 @@
 
   # Mirror origin/main:modules/user/ai/hermes-persona/config.yaml. Hermes is
   # the fleet's probed-chain record; do not invent a different order here.
+  # ZeroClaw fallback shape is not Hermes' per-entry suffix shape: only the
+  # primary alias carries the complete ordered fallback list, and fallback
+  # aliases stay terminal. ZeroClaw recursively descends each alias's own
+  # fallback list; copying suffixes into every lane creates repeated nested
+  # provider construction, hits MAX_FALLBACK_DEPTH, and can stall the first
+  # daemon turn while it repeatedly warms duplicate connection pools.
   #
   # Tool-protocol invariant: this chain must stay uniform-native. ZeroClaw's
   # ReliableModelProvider ANDs `supports_native_tools` across every fallback
@@ -662,7 +673,6 @@ in {
             timeout_secs = 180;
             context_window = 1048576;
             native_tools = true;
-            fallback = lib.drop 2 providerOrder;
           };
           custom.explabs = {
             uri = "https://api.experientiallabs.ai/v1";
@@ -670,7 +680,6 @@ in {
             timeout_secs = 180;
             context_window = 1050000;
             native_tools = true;
-            fallback = lib.drop 3 providerOrder;
           };
           custom.tokenrouter = {
             uri = "https://api.tokenrouter.com/v1";
@@ -678,7 +687,6 @@ in {
             timeout_secs = 180;
             context_window = 1048576;
             native_tools = true;
-            fallback = lib.drop 4 providerOrder;
           };
           custom.nvidia = {
             uri = "https://integrate.api.nvidia.com/v1";
@@ -686,7 +694,6 @@ in {
             timeout_secs = 180;
             context_window = 1048576;
             native_tools = true;
-            fallback = lib.drop 5 providerOrder;
           };
           custom.openrouter = {
             uri = "https://openrouter.ai/api/v1";
@@ -694,7 +701,6 @@ in {
             timeout_secs = 180;
             context_window = 1024000;
             native_tools = true;
-            fallback = lib.drop 6 providerOrder;
           };
           custom.crow = {
             uri = "https://crowllm.com/v1";
@@ -706,7 +712,6 @@ in {
             timeout_secs = 180;
             context_window = 262144;
             native_tools = true;
-            fallback = lib.drop 7 providerOrder;
           };
           custom.infron = {
             uri = "https://llm.onerouter.pro/v1";
@@ -714,7 +719,6 @@ in {
             timeout_secs = 180;
             context_window = 256000;
             native_tools = true;
-            fallback = lib.drop 8 providerOrder;
           };
           custom.apisfree = {
             uri = "https://api.apisfreellm.com/v1";
@@ -723,7 +727,6 @@ in {
             timeout_secs = 180;
             context_window = 32768;
             native_tools = true;
-            fallback = lib.drop 9 providerOrder;
           };
           custom.sail = {
             uri = "https://api.sailresearch.com/v1";
@@ -731,7 +734,6 @@ in {
             timeout_secs = 180;
             context_window = 1048576;
             native_tools = true;
-            fallback = lib.drop 10 providerOrder;
           };
         };
 
@@ -771,8 +773,8 @@ in {
           compact_context = true;
           prompt_injection_mode = "compact";
           strict_tool_parsing = false;
-          max_tool_iterations = 4;
-          max_actions_per_hour = 20;
+          max_tool_iterations = 8;
+          max_actions_per_hour = 100;
           max_cost_per_day_cents = 25;
           shell_timeout_secs = 20;
           max_delegation_depth = 1;

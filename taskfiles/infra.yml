@@ -348,10 +348,10 @@ tasks:
       - bash scripts/task/lumi-control.sh debian-status
 
   lumi:debian:update:
-    desc: Apply lumi Debian package updates noninteractively
-    summary: Uses passwordless sudo on lumi with apt's noninteractive config-retention mode. This mutates the Debian base OS; it is an operator/systemd lane, not an agent default.
+    desc: Apply lumi Debian package updates noninteractively through the bounded systemd lane
+    summary: Starts lumi-debian-update.service and waits for its result. The unit uses passwordless sudo with apt's noninteractive config-retention mode. This mutates the Debian base OS; unattended-upgrades remains the automatic security lane, while this is the operator-controlled full maintenance lane.
     cmds:
-      - bash scripts/task/lumi-control.sh debian-update
+      - systemctl --user start --wait lumi-debian-update.service
 
   lumi:vault:sync:
     desc: Clone or fast-forward the canonical Obsidian-Git-Sync vault at ~/vaults/personal
@@ -359,9 +359,10 @@ tasks:
       - bash scripts/task/lumi-control.sh vault-sync
 
   lumi:qmd:index:
-    desc: Refresh lumi's qmd vault collection from ~/vaults/personal
+    desc: Refresh lumi's qmd vault collection through the memory-bounded systemd lane
+    summary: Starts lumi-memory-sync.service and waits. The unit first fast-forwards the canonical vault, then runs the qmd refresh under the service's memory/CPU limits instead of an unbounded task shell.
     cmds:
-      - bash scripts/task/lumi-control.sh qmd-index
+      - systemctl --user start --wait lumi-memory-sync.service
 
   lumi:hm:status:
     desc: Show lumi Home Manager checkout, generation and activation-package state
@@ -369,20 +370,27 @@ tasks:
       - bash scripts/task/lumi-control.sh hm-status
 
   lumi:hm:switch:
-    desc: Build lumi's Home Manager closure through clanker and switch the current checkout
+    desc: Build lumi's Home Manager closure through clanker and activate the current clean checkout through systemd
+    summary: Starts lumi-home-manager-switch.service and waits for its result. The service requires a clean checkout because clanker builds `git archive HEAD`, imports that exact activationPackage closure, and runs its pinned `activate` script locally without compilation.
     cmds:
-      - bash scripts/task/lumi-control.sh hm-switch
+      - systemctl --user start --wait lumi-home-manager-switch.service
 
   lumi:hm:update:
-    desc: Fast-forward a clean lumi main checkout from origin and switch Home Manager through clanker
+    desc: Fast-forward a clean lumi main checkout from origin and activate Home Manager through the bounded systemd lane
+    summary: Starts lumi-home-manager-update.service and waits for its result. The service uses gh's git credential helper, refuses dirty or diverged main checkouts, fast-forwards with an explicit merge (never pull.rebase), builds on clanker, and activates the imported closure locally.
     cmds:
-      - bash scripts/task/lumi-control.sh hm-update
+      - systemctl --user start --wait lumi-home-manager-update.service
 
   lumi:agent:services:
     desc: Start lumi memory sync once and report agent service/timer state
     cmds:
-      - systemctl --user start lumi-memory-sync.service
+      - systemctl --user start --wait lumi-memory-sync.service
       - systemctl --user list-units --type=service,timer --no-pager 'zeroclaw*' 'firecrawl*' 'lumi-*'
+
+  lumi:timers:
+    desc: Show lumi's user maintenance timers and their next runs
+    cmds:
+      - systemctl --user list-timers --all --no-pager 'lumi-*'
 
   infra:rebuild:wsl:
     desc: Rebuild WSL host configuration

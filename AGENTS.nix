@@ -8711,22 +8711,41 @@
     lumi-autonomous-worker-plane = {
       title = "Lumi's autonomous worker plane is systemd-bounded and clanker-backed";
       kind = "reference";
-      status = "DELIVERED";
+      status = "OPEN";
       date = "2026-11-28";
-      summary = "Lumi's resident ZeroClaw agent uses firecrawl-local on loopback, qmd from the pinned llm-agents package, the canonical ~/vaults/personal checkout, and systemd-owned units for vault sync plus Home Manager switch/update. Heavy compilation belongs on InstaBox clanker; the agent's Home Manager power is starting exact bounded user units, never unrestricted shell or direct home-manager mutation.";
+      summary = "Lumi's resident ZeroClaw agent uses firecrawl-local on loopback, qmd from the pinned llm-agents package, the canonical ~/vaults/personal main checkout, and systemd-owned units for vault sync plus Home Manager activation/update. Heavy compilation belongs on InstaBox clanker; mutating task lanes start bounded user units through systemctl --wait, and direct lumi-control plus pip/npm/cargo are outside ZeroClaw's allowed command surface. Runtime proof is still open until the corrected generation is activated and one timer lane completes.";
       refs = {
         hosts = ["lumi" "clanker"];
         modules = ["hosts/lumi.nix" "modules/user/ai/zeroclaw.nix" "modules/user/ai/firecrawl-local.nix" "scripts/task/lumi-control.sh"];
-        tasks = ["lumi:status" "lumi:hm:update" "clanker:closure" "checks:host"];
+        tasks = ["lumi:status" "lumi:timers" "lumi:debian:update" "lumi:hm:switch" "lumi:hm:update" "clanker:closure" "checks:host"];
       };
       body = ''
         The control-plane shape is deliberate: `scripts/task/lumi-control.sh` is
-        the small verb set, `taskfiles/infra.yml` exposes it as tasks, and user
-        systemd units own the privileged-by-context execution lanes. ZeroClaw can
-        start `lumi-home-manager-switch.service` or inspect status, but generated
-        config and unit definitions remain Nix-owned. `~/vaults/personal` is the
-        canonical cloud-host checkout of `shaoyanji/Obsidian-Git-Sync`; qmd memory
-        queries use `zeroclaw-qmd`, whose binary comes from `pkgs.llm-agents.qmd`.
+        the small implementation verb set, `taskfiles/infra.yml` exposes the
+        discoverable operator surface, and user systemd units own mutation. The
+        Home Manager lane requires a clean checkout because clanker builds
+        `git archive HEAD`; it imports that exact `activationPackage` closure and
+        runs the closure's pinned `activate` script locally, so no local compile
+        or version-mismatched home-manager CLI participates. The update lane is
+        an explicit fast-forward merge of `origin/main`: dirty, ahead, diverged,
+        or non-main checkouts fail closed, and `pull.rebase` is never allowed to
+        reinterpret the lane. GitHub network lanes use `gh auth git-credential`
+        with terminal prompts disabled.
+
+        `~/vaults/personal` is the canonical cloud-host checkout of
+        `shaoyanji/Obsidian-Git-Sync` on `main`; the vault lane verifies that
+        remote and branch before merging. qmd memory queries use
+        `zeroclaw-qmd`, whose binary comes from `pkgs.llm-agents.qmd`, while the
+        systemd-owned memory unit refreshes the shared index. Because qmd opens
+        even search indexes in SQLite WAL mode, ZeroClaw's otherwise read-only
+        home sandbox whitelists only `~/.cache/qmd` for writes; the vault stays
+        read-only. The timers avoid
+        the fleet's 03:00-05:30 quiet window. `devji` linger is an imperative
+        Debian prerequisite and is recorded in inventory because Home Manager
+        cannot declare it. Remaining proof: activate once, inspect
+        `lumi-memory-sync.timer` and `lumi-home-manager-update.timer`, run the
+        read-only status tasks, then let one vault/qmd lane and one clean-main
+        Home Manager lane complete before closing this note.
       '';
     };
     zeroclaw-hermes-chain-truth = {

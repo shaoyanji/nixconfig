@@ -85,6 +85,62 @@ in {
     enable = true;
     envFile = toString config.sops.templates."zeroclaw-lumi.env".path;
     telegramAllowedUsers = ["8679391100" "8207284912"];
+
+    # `lumi-control` is the implementation inside the systemd units, not an
+    # agent command: direct access to its verbs would bypass the memory/CPU and
+    # fast-forward boundaries those units exist to enforce. The module's other
+    # worker commands stay intact; Home Manager mutation is reached only by
+    # starting the exact systemd-owned units. pip/npm/cargo are absent because
+    # host policy is Nix-ephemeral tool acquisition, not three parallel package
+    # managers on a 961 MiB VPS.
+    settings.risk_profiles.supervised.allowed_commands = lib.mkForce [
+      "zeroclaw-agent-run"
+      "zeroclaw-agent-tmux-cap"
+      "zeroclaw-self-config"
+      "zeroclaw-qmd"
+      "qmd"
+      "gh"
+      "git"
+      "nix"
+      "tmux"
+      "task"
+      "systemd-run"
+      "systemctl"
+      "journalctl"
+      "curl"
+      "wget"
+      "jq"
+      "yq"
+      "toon"
+      "ls"
+      "cat"
+      "grep"
+      "find"
+      "echo"
+      "pwd"
+      "wc"
+      "head"
+      "tail"
+      "date"
+      "df"
+      "du"
+      "uname"
+      "uptime"
+      "hostname"
+      "free"
+      "python"
+      "python3"
+      "node"
+      "mkdir"
+      "cp"
+      "mv"
+      "touch"
+      "sed"
+      "awk"
+      "tar"
+      "install"
+      "timeout"
+    ];
   };
 
 
@@ -333,12 +389,32 @@ in {
   # the update timer is the requested daily origin/Home Manager lane. ZeroClaw
   # may start these exact units through systemctl, but cannot mutate the unit
   # definitions or expand their command surface.
+  # qmd opens its SQLite index in WAL mode even for search, so a read-only
+  # ~/.cache makes the agent's nominally read-only query fail before BM25 runs.
+  # Keep the vault itself read-only to ZeroClaw, but add the one index directory
+  # the qmd implementation must write beside the module's data/repo paths.
+  systemd.user.services.zeroclaw.Service.ReadWritePaths = lib.mkForce (
+    lib.concatStringsSep " " [
+      config.programs.zeroclaw-user.dataDir
+      config.programs.zeroclaw-user.repoDir
+      "${config.xdg.cacheHome}/qmd"
+    ]
+  );
+  systemd.user.services.agent-tmux.Service.ReadWritePaths = lib.mkForce (
+    lib.concatStringsSep " " [
+      config.programs.zeroclaw-user.dataDir
+      config.programs.zeroclaw-user.repoDir
+      "${config.xdg.cacheHome}/qmd"
+    ]
+  );
+
   systemd.user.services.lumi-memory-sync = {
     Unit.Description = "Sync the canonical Obsidian vault and refresh its qmd index";
     Service = {
       Type = "oneshot";
       ExecStart = "${lumiControl}/bin/lumi-control vault-sync";
       ExecStartPost = "${lumiControl}/bin/lumi-control qmd-index";
+      WorkingDirectory = config.home.homeDirectory;
       MemoryMax = "256M";
       CPUQuota = "50%";
       NoNewPrivileges = true;
@@ -346,6 +422,8 @@ in {
       Environment = [
         "HOME=${config.home.homeDirectory}"
         "PATH=${config.home.homeDirectory}/.nix-profile/bin:/nix/var/nix/profiles/default/bin:/usr/local/bin:/usr/bin:/bin"
+        "XDG_CACHE_HOME=${config.xdg.cacheHome}"
+        "XDG_CONFIG_HOME=${config.xdg.configHome}"
       ];
     };
   };
@@ -353,7 +431,9 @@ in {
   systemd.user.timers.lumi-memory-sync = {
     Unit.Description = "Daily Obsidian vault sync and qmd refresh";
     Timer = {
-      OnCalendar = "*-*-* 03:50:00";
+      # Outside the fleet's 03:00-05:30 live-host quiet window.
+      OnCalendar = "*-*-* 02:40:00";
+      RandomizedDelaySec = "10min";
       Persistent = true;
     };
     Install.WantedBy = ["timers.target"];
@@ -364,6 +444,7 @@ in {
     Service = {
       Type = "oneshot";
       ExecStart = "${lumiControl}/bin/lumi-control hm-switch";
+      WorkingDirectory = config.home.homeDirectory;
       TimeoutStartSec = "90min";
       MemoryMax = "384M";
       CPUQuota = "75%";
@@ -381,6 +462,7 @@ in {
     Service = {
       Type = "oneshot";
       ExecStart = "${lumiControl}/bin/lumi-control hm-update";
+      WorkingDirectory = config.home.homeDirectory;
       TimeoutStartSec = "90min";
       MemoryMax = "384M";
       CPUQuota = "75%";
@@ -396,10 +478,35 @@ in {
   systemd.user.timers.lumi-home-manager-update = {
     Unit.Description = "Daily Home Manager update from origin";
     Timer = {
-      OnCalendar = "*-*-* 04:20:00";
+      # Outside the fleet's 03:00-05:30 live-host quiet window, and clear of
+      # the vault/qmd lane so the 961 MiB host runs at most one maintenance job.
+      OnCalendar = "*-*-* 05:45:00";
+      RandomizedDelaySec = "10min";
       Persistent = true;
     };
     Install.WantedBy = ["timers.target"];
+  };
+
+  # Debian security updates already belong to unattended-upgrades. This is the
+  # manual operator lane for a full apt maintenance pass. It is systemd-owned so
+  # the task surface does not need to run `lumi-control debian-update` directly;
+  # NoNewPrivileges is deliberately absent because sudo is the privilege boundary
+  # into apt.
+  systemd.user.services.lumi-debian-update = {
+    Unit.Description = "Bounded Debian package maintenance for lumi";
+    Service = {
+      Type = "oneshot";
+      ExecStart = "${lumiControl}/bin/lumi-control debian-update";
+      WorkingDirectory = config.home.homeDirectory;
+      TimeoutStartSec = "45min";
+      MemoryMax = "256M";
+      CPUQuota = "50%";
+      PrivateTmp = true;
+      Environment = [
+        "HOME=${config.home.homeDirectory}"
+        "PATH=${config.home.homeDirectory}/.nix-profile/bin:/nix/var/nix/profiles/default/bin:/usr/local/bin:/usr/bin:/bin"
+      ];
+    };
   };
 
   systemd.user.services.lumi-maintenance-report = {
@@ -407,9 +514,14 @@ in {
     Service = {
       Type = "oneshot";
       ExecStart = "${lumiControl}/bin/lumi-control status";
-      MemoryMax = "64M";
+      WorkingDirectory = config.home.homeDirectory;
+      MemoryMax = "128M";
       NoNewPrivileges = true;
       PrivateTmp = true;
+      Environment = [
+        "HOME=${config.home.homeDirectory}"
+        "PATH=${config.home.homeDirectory}/.nix-profile/bin:/nix/var/nix/profiles/default/bin:/usr/local/bin:/usr/bin:/bin"
+      ];
     };
   };
 

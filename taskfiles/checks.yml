@@ -546,16 +546,16 @@ tasks:
       - bash scripts/task/site-links.sh /tmp/bountystash-mockup
 
   checks:site:links:test:
-    desc: Regression fixture for the CV-PDF link gate (linked, unlinked, unshipped, no download, dead target)
+    desc: Regression fixture for the CV-PDF link gate (linked, unlinked, unshipped, no download, dead target, percent escape)
     summary: >
       The gate that proves every shipped CV is linked runs inside the `matt-site`
-      derivation, so a defect in it either ships or blocks every deploy. The fast
-      copy on a temp site: the shapes the site emits must pass — two root CVs, a
-      `../` link from `/de/`, a fragment — and an anchor without `download` (or
-      carrying only `downloads`), an unlinked or unshipped PDF and a dead href
-      must fail. Its `--gap` pre-flight passes a site whose anchors lost
-      `download` and fails on a missing PDF or target. Coverage both ways.
-      ~0.3 s.
+      derivation, so a defect either ships or blocks every deploy. The fast copy
+      on a temp site: the shapes the site emits must pass — two root CVs, a `../`
+      link from `/de/`, a fragment, a percent-encoded link to a file with a space
+      — and an anchor without `download` (or carrying only `downloads`), an
+      unlinked or unshipped PDF, and a dead href (escaped or not) must fail. The
+      `--gap` pre-flight passes anchors that lost `download` and fails on a
+      missing PDF or target. Coverage both ways. ~0.3 s.
     cmds:
       - bash tests/site-links/run.sh
 

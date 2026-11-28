@@ -52,7 +52,9 @@ a gap check fails on a required PDF not shipped
 a gap check fails on a dead target
 a single-quoted dead link fails
 a single-quoted anchor without download fails
-a bare href that resolves nowhere fails"
+a bare href that resolves nowhere fails
+a percent-encoded link to a real file passes
+a percent-encoded href that decodes to nothing fails"
 
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
@@ -234,6 +236,25 @@ reset
 check "a bare href that resolves nowhere fails" index.html \
   '<a href=work/none/ download>case study</a>' \
   1 "broken"
+
+# A browser asks for `cv%20de.pdf` and the host decodes it to `cv de.pdf`; the
+# gate resolved the escape literally, so a live link to a file with a space in
+# its name was reported broken, and the same rule that lists a PDF as linked
+# recorded a name no file has. Both sides of that are seeded: the valid escape
+# passes and still counts the PDF as linked, and an escape that decodes to
+# nothing is a broken link rather than a clean one.
+reset
+pdf "cv de.pdf"
+check "a percent-encoded link to a real file passes" index.html \
+  '<a class="cv" href="cv%20de.pdf" download>CV</a>' \
+  0 "all 1 PDFs are linked" "cv de.pdf"
+
+reset
+pdf cv.pdf
+check "a percent-encoded href that decodes to nothing fails" index.html \
+  '<a href="work%20none/index.html">case study</a>
+<a class="cv" href="cv.pdf" download>CV</a>' \
+  1 "FAIL index.html: work%20none/index.html" cv.pdf
 
 for name in "${ran[@]}"; do
   grep -qxF -- "$name" <<<"$expected" || { echo "FAIL unlisted case: ${name}"; fail=1; }

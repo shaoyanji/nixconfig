@@ -378,6 +378,20 @@ tasks:
     cmds:
       - bash tests/cv-ats/run.sh
 
+  checks:cv:ats:deployed:test:
+    desc: Fixture for checks:cv:ats — a served byte behind, a record the host omits, a stale and an absent artifact
+    summary: >
+      `checks:cv:ats` compares the hand-deployed audit with the host, and nothing
+      had driven the walk: `tests/site-copies` stops at the helper called before
+      it. This serves a loopback copy while the artifact stays a separate tree, so
+      a mutation cannot move both sides. A byte behind and a record the host omits
+      fail by name, an index that is not the audit page names the host trap, a
+      stale or an absent artifact is cannot-tell rather than a pass, and the
+      restored tree passes with index.html read as `/`. `nix` stubbed, ~2 s, no
+      build budget.
+    cmds:
+      - bash tests/cv-ats-deployed/run.sh
+
   checks:site:deploy:
     desc: "[gate] A surface a deploy would publish is this tree's build, or the console's current bundle"
     summary: >

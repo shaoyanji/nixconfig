@@ -271,6 +271,12 @@ cmd_hm_update() {
   # Explicit merge, not `git pull`: roles/lean sets pull.rebase=true, while this
   # lane is defined strictly as a fast-forward of origin/main.
   git merge --ff-only origin/main
+  activation=$(nix eval --raw '.?submodules=1#homeConfigurations.lumi.activationPackage')
+  current_gen=$(readlink -e "$HOME/.local/state/nix/profiles/home-manager" 2>/dev/null || true)
+  if [ -n "$current_gen" ] && [ "$activation" = "$current_gen" ]; then
+    echo "lumi-control: Home Manager is already at $activation; no clanker build needed"
+    exit 0
+  fi
   cmd_hm_switch
 }
 

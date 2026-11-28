@@ -378,7 +378,7 @@ tasks:
 
   lumi:hm:update:
     desc: Fast-forward a clean lumi main checkout from origin and activate Home Manager through the bounded systemd lane
-    summary: Starts lumi-home-manager-update.service and waits for its result. The service uses gh's git credential helper, refuses dirty or diverged main checkouts, fast-forwards with an explicit merge (never pull.rebase), builds on clanker, and activates the imported closure locally.
+    summary: Starts lumi-home-manager-update.service and waits for its result. The service uses gh's git credential helper, refuses dirty or diverged main checkouts, fast-forwards with an explicit merge (never pull.rebase), no-ops when the activationPackage is already current, and otherwise builds on clanker before activating locally.
     cmds:
       - systemctl --user start --wait lumi-home-manager-update.service
 

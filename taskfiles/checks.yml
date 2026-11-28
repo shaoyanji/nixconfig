@@ -378,6 +378,20 @@ tasks:
     cmds:
       - bash tests/cv-ats/run.sh
 
+  checks:cv:ats:deployed:test:
+    desc: Fixture for checks:cv:ats — a served byte behind, a record the host omits, a stale and an absent artifact
+    summary: >
+      `checks:cv:ats` compares the hand-deployed audit with the host, and nothing
+      had driven the walk: `tests/site-copies` stops at the helper called before
+      it. This serves a loopback copy while the artifact stays a separate tree, so
+      a mutation cannot move both sides. A byte behind and a record the host omits
+      fail by name, an index that is not the audit page names the host trap, a
+      stale or an absent artifact is cannot-tell rather than a pass, and the
+      restored tree passes with index.html read as `/`. `nix` stubbed, ~2 s, no
+      build budget.
+    cmds:
+      - bash tests/cv-ats-deployed/run.sh
+
   checks:site:deploy:
     desc: "[gate] A surface a deploy would publish is this tree's build, or the console's current bundle"
     summary: >
@@ -554,10 +568,13 @@ tasks:
   checks:egress:route:test:
     desc: "Regression fixture for checks:egress:route (the MagicDNS lane wiring)"
     summary: >
-      Five cases over a copied tree: the endpoints as bf17a3c6 shipped them must
-      exit 1 naming `tailnet_domain`, a proxy bound 0.0.0.0 and a lane row with
-      `lan = true` must each exit 1, the live tree must exit 0, and a tree with
-      no broker block must exit 2.
+      Eleven cases over a copied tree, one per rule: the endpoints as bf17a3c6
+      shipped them exit 1 naming `tailnet_domain`; a proxy bound 0.0.0.0, an
+      allow list widened past the tailnet, and a `Listen` no longer computed
+      from `tailscale ip -4` each exit 1; a lane row with `lan = true`, and one
+      with `tailnet = false`, each exit 1; a mount hardcoding its port, a
+      non-loopback upstream and `fetchBroker.port` on a firewall list each exit
+      1; the live tree exits 0; a tree with no broker block exits 2.
     cmds:
       - bash tests/egress-route/run.sh
 

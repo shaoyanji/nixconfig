@@ -56,11 +56,15 @@ an in-tree surface needs a root index.html
 an in-tree surface with an index.html passes
 a target that publishes elsewhere is named, not passed
 an unknown target cannot tell
-a surface no target builds is skipped, and all-skipped is not a pass"
+a surface no target builds is skipped, and all-skipped is not a pass
+a stale build never reaches the uploader
+a gate that cannot tell also stops the uploader"
 
 tmp="$(mktemp -d)"
 cleanup() { rm -rf "$tmp"; }
 trap cleanup EXIT
+
+script="$repo/scripts/task"
 
 stub="$tmp/bin"
 log="$tmp/nix.log"
@@ -79,6 +83,15 @@ fi
 printf '%s\n' "$STUB_BUILT"
 EOF
 chmod +x "$stub/nix"
+
+# A stub uploader: if a case ever reaches it, its marker fails the case and no
+# request can leave the machine.
+cat >"$stub/wrangler" <<'EOF'
+#!/usr/bin/env bash
+echo "STUB-UPLOADER $*"
+exit 99
+EOF
+chmod +x "$stub/wrangler"
 
 printf 'built\n' >"$tmp/tree/index.html"
 cp -a "$tmp/tree/." "$tmp/hand/"
@@ -196,6 +209,61 @@ run "an unknown target cannot tell" 2 \
 run "a surface no target builds is skipped, and all-skipped is not a pass" 0 \
   "no manifest target builds it|no surface this flake builds is in scope" \
   SURFACES="$tmp/outside=-" STUB_BUILT="$tree_real"
+
+# `pages-deploy.sh` is the caller that matters: it runs this gate as a subprocess
+# and only then reaches wrangler. A gate whose exit code it ignored would be
+# decorative, so these two cases go through it with a manifest of their own (its
+# DIR form resolves the ref by path) and hold the uploader to unreached.
+run_pages() { # name want needle dir manifest [VAR=val ...]
+  local name=$1 want=$2 needle=$3 dir=$4 manifest=$5
+  shift 5
+  cases=$((cases + 1))
+  ran+=("$name")
+
+  local out rc part missing=""
+  out="$(env PATH="$stub:$PATH" MANIFEST="$manifest" WRANGLER="$stub/wrangler" "$@" \
+    bash "$script/pages-deploy.sh" "$dir" --project-name=proof --branch=main 2>&1)"
+  rc=$?
+
+  if [ "$rc" != "$want" ]; then
+    echo "FAIL ${name}: exit ${rc}, want ${want}"
+    printf '%s\n' "$out" | sed 's/^/     /'
+    fail=1
+    return
+  fi
+  while IFS= read -r part; do
+    [ -n "$part" ] || continue
+    grep -qF -- "$part" <<<"$out" || missing+=" '${part}'"
+  done <<<"$(printf '%s' "$needle" | tr '|' '\n')"
+  if [ -n "$missing" ]; then
+    echo "FAIL ${name}: output lacks${missing}"
+    printf '%s\n' "$out" | sed 's/^/     /'
+    fail=1
+    return
+  fi
+  # The uploader resolves a binary, reads a token and execs wrangler; none of its
+  # output may appear when the gate said no. WRANGLER= points that resolution at a
+  # stub, so a skipped gate fails here instead of reaching Cloudflare.
+  if grep -qi 'wrangler\|STUB-UPLOADER' <<<"$out"; then
+    echo "FAIL ${name}: the uploader was reached after the gate refused"
+    printf '%s\n' "$out" | sed 's/^/     /'
+    fail=1
+    return
+  fi
+  echo "ok   ${name} (exit ${rc})"
+}
+
+flake_manifest="$tmp/manifest-flake.json"
+cat >"$flake_manifest" <<EOF
+{"defaultTarget":"proof","targets":{"proof":{"buildCommand":"nix build --builders \"\" .#sites.matt-site","outputPath":"$tmp/hand-diff","deployMethod":"pages","deployTarget":"proof"}}}
+EOF
+run_pages "a stale build never reaches the uploader" 1 \
+  "refusing to upload ${tmp}/hand-diff|build the surface first" \
+  "$tmp/hand-diff" "$flake_manifest" STUB_BUILT="$tree_real"
+
+run_pages "a gate that cannot tell also stops the uploader" 1 \
+  "refusing to upload|build the surface first" \
+  "$tmp/hand-diff" "$flake_manifest" STUB_BUILT="$tree_real" STUB_RC=1
 
 for name in "${ran[@]}"; do
   grep -qxF -- "$name" <<<"$expected" || {

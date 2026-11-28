@@ -1,8 +1,165 @@
 {
-  "generated": "2026-11-28T17:51:12Z",
+  "generated": "2026-11-28T17:55:43Z",
   "count": 200,
-  "pin": "23410685d841f52b60558e1d0039e0ddce5ef25fd79b326c10dae43e298484c9",
+  "pin": "d4b4e5cd84890082c5f6bf4ecb6183ab6b34e9899108f837e40bbfbd02f80ea7",
   "turns": [
+    {
+      "id": "659b28d3-5896-43bf-b01c-031b13db3d53",
+      "ts": "2026-11-28T17:55:13Z",
+      "source": "devin",
+      "subject": "nixconfig:steward-chain-ssh4-1842",
+      "action": "landed: let user.base own the shell HM leaf; removed shadow imports from the home role, hmDesktopSuite and hmContainerFloor, with shell-chain regression coverage. Gates PASS: checks:shell:chain, checks:shell:chain:test, checks:hosts fern ares, checks:tasks, check:verify; direct eval confirms starship/nushell/tmux remain true on fern+ares.",
+      "outcome": "done",
+      "claims": [
+        "modules/home-manager",
+        "modules/global",
+        "modules/roles",
+        "modules/user"
+      ],
+      "files": [
+        "modules/roles/home.nix",
+        "modules/global/user.nix",
+        "flake/host-inventory.nix",
+        "scripts/task/shell-chain-check.sh",
+        "tests/shell-chain/run.sh",
+        "taskfiles/checks.yml",
+        "flake/check-inventory.nix",
+        "docs/ops/hm-chain-audit.md"
+      ],
+      "base_commit": "8779064c293eef721ad7f14035abc1599b136e8c",
+      "branch": "HEAD",
+      "frame": "03hbk2oyco39ao1q859xvij3s"
+    },
+    {
+      "id": "c54b7f7d-6b22-4ff0-bf98-2a54ef23e4b5",
+      "ts": "2026-11-28T17:54:28Z",
+      "source": "freebuff",
+      "subject": "nixconfig:ats-published-fixture-1907",
+      "action": "landed: checks:site:published:ats:test, a loopback fixture for the hand-published audit records (stale record byte, unserved record). Commit 7e8cce84 on origin/main. At the tip: fixture 3/3, live ats gate 15/15, check:verify 223 rows, checks:tasks none.",
+      "outcome": "done",
+      "claims": [
+        "taskfiles/checks.yml",
+        "tests/site-published-ats"
+      ],
+      "files": [
+        "tests/site-published-ats/run.sh",
+        "taskfiles/checks.yml",
+        "flake/check-inventory.nix"
+      ],
+      "base_commit": "7e8cce84aaf2e0de56da6145287bee77c58a0ed1",
+      "branch": "gate8",
+      "frame": "03hbk2jr7dvjfv9rruuwarjxs"
+    },
+    {
+      "id": "72eb6728-58ea-4b66-a986-5a990d2e04c8",
+      "ts": "2026-11-28T17:54:09Z",
+      "source": "freebuff",
+      "subject": "nixconfig:steward-publish-ssh2-1853",
+      "action": "blocked: 7 of 9 site/CV surfaces verify (site:deploy 3/3, site:published 28/28, cv:published 6/6+read-back, site:published:ats 15/15, site:copies 2/2, site:orphans 24/24, site:path is the red one). Two reds are outside this tree: blog checkout shaoyanji.is-a.dev dirty (7 paths) + ahead 5/behind 16, and delphi-site one generation stale needing a host switch over 2 other agents' uncommitted host files. No commit of mine to push.",
+      "outcome": "blocked: blog checkout dirty (7 paths, separate repo ahead 5) and delphi-site needs a host switch over 2 other agents' uncommitted files",
+      "claims": [],
+      "files": [],
+      "base_commit": "209a80048ae8ea7e87c64b4b98cbd067e39881a7",
+      "branch": "main",
+      "frame": "03hbk2hg5eg6cemzjpklwdr6y"
+    },
+    {
+      "id": "62f39079-fbeb-4b4c-aaf1-3ea55c5f7456",
+      "ts": "2026-11-28T17:54:06Z",
+      "source": "devin",
+      "subject": "nixconfig:steward-chain-devin-1851",
+      "action": "failed conclusively: nix-index HM import is NOT inert — quiescence-verified byte-proof, inputs hash constant across all evals: ares svk5ijqh-to-lv5b4d8a, fern rz90hlrv-to-07pl72pf. The nix-index-database module does real closure work unenabled — the prebuilt database linkage is the input's point. Files reverted, zero residue",
+      "outcome": "failed: collapse refuted by quiescent byte-proof",
+      "claims": [],
+      "files": [],
+      "base_commit": "a750222c7e253b08020a522bf4f757d2f9d63a88",
+      "branch": "main",
+      "frame": "03hbk2h75lp637afkhq59zn14"
+    },
+    {
+      "id": "d781dfc9-ff88-4349-9bba-8f0a7a383c7f",
+      "ts": "2026-11-28T17:53:08Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:steward-publish-ssh2-1853",
+      "action": "publish 0.96: verify site/CV surfaces compile+live-fetch, repair, push",
+      "outcome": "in_progress",
+      "claims": [
+        "modules/services/site",
+        "site/"
+      ],
+      "files": [],
+      "base_commit": "a750222c7e253b08020a522bf4f757d2f9d63a88",
+      "branch": "main",
+      "frame": "03hbk2aa7rlyh2wcv17mwvjjh"
+    },
+    {
+      "id": "bc484b28-0835-43fa-a143-b26dc5ade190",
+      "ts": "2026-11-28T17:53:07Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:steward-gate-ssh1-1853",
+      "action": "gate-change 1.00: site-deploy fail-first gate, red then green, push",
+      "outcome": "in_progress",
+      "claims": [
+        "checks:site:deploy",
+        "tests/site-deploy/run.sh"
+      ],
+      "files": [],
+      "base_commit": "a750222c7e253b08020a522bf4f757d2f9d63a88",
+      "branch": "main",
+      "frame": "03hbk2a9nps0bt4hfgg663qgi"
+    },
+    {
+      "id": "d7c0b401-b770-42fb-9ac5-a191d21cd03c",
+      "ts": "2026-11-28T17:52:04Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:steward-gate-ssh1-1844",
+      "action": "landed: checks:site:orphans:ats:test — drives the ATS task with URL= on the real audit build; the orphan seeded is a record renamed out of the build that the page still links, plus another product's page; asserts the remediation names the ATS deploy | gate: fixture 6/6, check:verify 222/222, checks:tasks PASS, pushed 0/0",
+      "outcome": "done",
+      "claims": [
+        "scripts/task/site-orphans-check.sh",
+        "tests/site-orphans-ats"
+      ],
+      "files": [
+        "tests/site-orphans-ats/run.sh",
+        "taskfiles/checks.yml",
+        "flake/check-inventory.nix"
+      ],
+      "base_commit": "a750222c7e253b08020a522bf4f757d2f9d63a88",
+      "branch": "main",
+      "frame": "03hbk22vjkyltns98fpsrijw3"
+    },
+    {
+      "id": "f5986fd8-6de8-4029-b787-26d6fd57176c",
+      "ts": "2026-11-28T17:51:36Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:steward-gate-freebuff-1851",
+      "action": "gate-change 0.99: CV/site fail-first gate, prove red then green, push",
+      "outcome": "in_progress",
+      "claims": [
+        "checks:site",
+        "tests/site-*/run.sh"
+      ],
+      "files": [],
+      "base_commit": "a750222c7e253b08020a522bf4f757d2f9d63a88",
+      "branch": "main",
+      "frame": "03hbk1zi0r40c1cs5kn7s56h9"
+    },
+    {
+      "id": "4ff3d75a-1af2-4ae8-ac17-5f3e8e021ffd",
+      "ts": "2026-11-28T17:51:36Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:steward-chain-devin-1851",
+      "action": "chain-change 1.00: prune dead HM chain module, checks:host green, push",
+      "outcome": "in_progress",
+      "claims": [
+        "modules/home-manager",
+        "checks:host"
+      ],
+      "files": [],
+      "base_commit": "a750222c7e253b08020a522bf4f757d2f9d63a88",
+      "branch": "main",
+      "frame": "03hbk1zhguqx9iykmpf4a6ywe"
+    },
     {
       "id": "009c9159-530d-4e80-8373-441981d75344",
       "ts": "2026-11-28T17:50:07Z",
@@ -3031,168 +3188,6 @@
       "base_commit": "20bce34178489adb328ea2cf88318b858d12abbc",
       "branch": "main",
       "frame": "03hbi30i5gz9f9kj92l6vc1g3"
-    },
-    {
-      "id": "4131de24-2f23-4d1a-a8a4-9af65e0eab9d",
-      "ts": "2026-11-28T11:43:59Z",
-      "source": "freebuff",
-      "subject": "nixconfig:freebuff-repo-improvements-20261128",
-      "action": "claim: run the ten tests/ Python suites nothing executes, fix the two failures they expose, and add checks:suites so they cannot rot silently",
-      "outcome": "in_progress",
-      "claims": [
-        "tests/",
-        "scripts/task/portfolio-smoke.py",
-        "flake/check-inventory.nix",
-        "taskfiles/checks.yml"
-      ],
-      "files": [],
-      "base_commit": "f3088c8c600500b69cde625d753acfd1059e35d0",
-      "branch": "main",
-      "frame": "03hbi26azkvn2nuyv36iw0v1r"
-    },
-    {
-      "id": "a1fc9ef9-4fbc-4ae4-b846-c0a4378626b5",
-      "ts": "2026-11-28T11:43:03Z",
-      "source": "devin",
-      "subject": "nixconfig:devin-toml-lint-fixture-2026-11-28",
-      "action": "landed: checks:toml:lint:test proves malformed inventory.toml is refused; fixture wired into checks:quick | gate: checks:quick PASS",
-      "outcome": "done",
-      "claims": [
-        "taskfiles/checks.yml",
-        "flake/check-inventory.nix",
-        "tests/"
-      ],
-      "files": [
-        "taskfiles/checks.yml",
-        "flake/check-inventory.nix",
-        "tests/toml-lint/run.sh",
-        "lib/agent-turns/turns.json"
-      ],
-      "base_commit": "f3088c8c600500b69cde625d753acfd1059e35d0",
-      "branch": "main",
-      "frame": "03hbi1zspockhkjhitrcvksxt"
-    },
-    {
-      "id": "7e97bc43-cdb3-460a-9ddd-b38fe69e38ac",
-      "ts": "2026-11-28T11:41:14Z",
-      "source": "devin",
-      "subject": "nixconfig:lumi-clanker-agent-browser",
-      "action": "claim: document and prove clanker-hosted agent-browser browser automation without consuming lumi browser resources",
-      "outcome": "in_progress",
-      "claims": [
-        "scripts/task/clanker.sh",
-        "scripts/task/clanker-container.sh",
-        "taskfiles/instabox.yml",
-        ".agents/skills/instabox/SKILL.md",
-        ".agents/skills/agent-browser/SKILL.md"
-      ],
-      "files": [],
-      "base_commit": "f877e13acd860343f1f8d32de3a7fd24a9a3f642",
-      "branch": "devin/lumi-clanker-codespaces",
-      "frame": "03hbi1n04ooslozxfgggep6mj"
-    },
-    {
-      "id": "e35e6672-3c1e-48fa-81e3-de03cbe03998",
-      "ts": "2026-11-28T11:39:38Z",
-      "source": "devin",
-      "subject": "nixconfig:lumi-clanker-codespaces",
-      "action": "activated: hm generation 12 live; agent-tmux and zeroclaw active; taskrc concurrency=1; capped worker probe PASS; closure imported through clanker",
-      "outcome": "done",
-      "claims": [],
-      "files": [
-        "modules/user/ai/zeroclaw.nix",
-        "hosts/lumi.nix",
-        "scripts/task/clanker.sh",
-        "scripts/task/clanker-container.sh",
-        "taskfiles/instabox.yml"
-      ],
-      "base_commit": "f877e13acd860343f1f8d32de3a7fd24a9a3f642",
-      "branch": "devin/lumi-clanker-codespaces",
-      "frame": "03hbi1bt4eigfjv9a801r65x2"
-    },
-    {
-      "id": "043e19f9-95fb-4b2f-94e0-0de24f083e84",
-      "ts": "2026-11-28T11:38:28Z",
-      "source": "devin",
-      "subject": "nixconfig:devin-toml-lint-fixture-2026-11-28",
-      "action": "claim: add the missing toml lint regression fixture",
-      "outcome": "in_progress",
-      "claims": [
-        "taskfiles/checks.yml",
-        "flake/check-inventory.nix",
-        "tests/"
-      ],
-      "files": [],
-      "base_commit": "11b66a0766ceb38960e50ed7a9268b8088e466c2",
-      "branch": "main",
-      "frame": "03hbi13kvpfex4p0try47ntu5"
-    },
-    {
-      "id": "626c9628-a425-4d25-8f68-4dd275599385",
-      "ts": "2026-11-28T11:35:44Z",
-      "source": "devin",
-      "subject": "nixconfig:devin-nix-format-gate-2026-11-28",
-      "action": "landed: checks:quick now gates alejandra formatting, with a fixture proving NixOS/darwin/home host files are covered | gate: checks:quick PASS",
-      "outcome": "done",
-      "claims": [
-        "taskfiles/checks.yml",
-        "scripts/task",
-        "flake/check-inventory.nix",
-        "tests/"
-      ],
-      "files": [
-        "taskfiles/checks.yml",
-        "flake/check-inventory.nix",
-        "tests/nix-format/run.sh",
-        "lib/agent-turns/turns.json"
-      ],
-      "base_commit": "11b66a0766ceb38960e50ed7a9268b8088e466c2",
-      "branch": "main",
-      "frame": "03hbi0k9vpkzurrbdyggfh381"
-    },
-    {
-      "id": "5c8773b8-cc47-40fc-bae2-b72c1054f185",
-      "ts": "2026-11-28T11:35:07Z",
-      "source": "tmux-pane-steward",
-      "subject": "nixconfig:pane-3-delphi-idle-20261128",
-      "action": "delphi agy quota exhausted both routes, resets ~120h — left idle per back-off rule",
-      "outcome": "blocked: agy quota exhausted on free and Pro routes",
-      "claims": [],
-      "files": [],
-      "base_commit": "00339187d4b72be429b4f1cd86ca2370a6008b00",
-      "branch": "main",
-      "frame": "03hbi0fwhi3w6g1i2cugs250w"
-    },
-    {
-      "id": "99eb3e0b-cd0f-4e2c-9b51-41a516ce69c4",
-      "ts": "2026-11-28T11:35:06Z",
-      "source": "tmux-pane-steward",
-      "subject": "nixconfig:pane-2-freebuff-idle-20261128",
-      "action": "jev classify needs_review publish 0.59/m=0.31 — freebuff left idle, no route selected",
-      "outcome": "blocked: jev classify below gate (p=0.59 < 0.8)",
-      "claims": [],
-      "files": [],
-      "base_commit": "00339187d4b72be429b4f1cd86ca2370a6008b00",
-      "branch": "main",
-      "frame": "03hbi0fv1pdiytrw211iucxbc"
-    },
-    {
-      "id": "31e4af42-1076-4525-bc5c-37866c51d3f9",
-      "ts": "2026-11-28T11:29:22Z",
-      "source": "devin",
-      "subject": "nixconfig:devin-nix-format-gate-2026-11-28",
-      "action": "claim: prove the missing nix format regression gate across representative NixOS/darwin/home host files",
-      "outcome": "in_progress",
-      "claims": [
-        "taskfiles/checks.yml",
-        "scripts/task",
-        "flake/check-inventory.nix",
-        "tests/"
-      ],
-      "files": [],
-      "base_commit": "00339187d4b72be429b4f1cd86ca2370a6008b00",
-      "branch": "main",
-      "frame": "03hbhzbj1d67f0bk96m5m3b81"
     }
   ]
 }

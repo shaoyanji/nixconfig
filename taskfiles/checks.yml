@@ -554,10 +554,13 @@ tasks:
   checks:egress:route:test:
     desc: "Regression fixture for checks:egress:route (the MagicDNS lane wiring)"
     summary: >
-      Five cases over a copied tree: the endpoints as bf17a3c6 shipped them must
-      exit 1 naming `tailnet_domain`, a proxy bound 0.0.0.0 and a lane row with
-      `lan = true` must each exit 1, the live tree must exit 0, and a tree with
-      no broker block must exit 2.
+      Eleven cases over a copied tree, one per rule: the endpoints as bf17a3c6
+      shipped them exit 1 naming `tailnet_domain`; a proxy bound 0.0.0.0, an
+      allow list widened past the tailnet, and a `Listen` no longer computed
+      from `tailscale ip -4` each exit 1; a lane row with `lan = true`, and one
+      with `tailnet = false`, each exit 1; a mount hardcoding its port, a
+      non-loopback upstream and `fetchBroker.port` on a firewall list each exit
+      1; the live tree exits 0; a tree with no broker block exits 2.
     cmds:
       - bash tests/egress-route/run.sh
 

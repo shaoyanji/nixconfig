@@ -3848,33 +3848,14 @@
         tasks = ["checks:host"];
       };
       body = ''
-        **What was built.** `mail-agent` on delphi: a sentence in, a himalaya action out, dispatched
-        by the needle3 binary the host already ran. Three tools — `search_mail`, `archive_mail`,
-        `mark_read` — and a 06:30 user timer that sweeps bulk mail. Engine and weights moved to
-        `modules/scripts/needle-model.nix` so the pinned hash has one home.
-
-        **The candidates.** neverest+pimdir and mxr add a sync daemon or an unpackaged index for a
-        corpus Gmail searches server-side; mailbox-autopilot's policy (dry run, audit log, reversible)
-        was copied rather than its service; himalaya-mcp adds a Node runtime for what a CLI plus a
-        timer does. needle3 adopted; himalaya 2.2.1 as-is.
-
-        **Two findings shaped it.** A `trash_mail` tool was never selected — "delete the spam" went
-        to `mark_read` twice out of two — so delete was removed from the schema rather than gated.
-        And a dry run approved 13 messages including a Dropbox "connected a new app", a GitHub "new
-        SSH key", a Stripe "unrecognized device" and a real classifieds inquiry, at 0.22–0.47. No
-        threshold admitting honest newsletters excludes those, so the sweep fails closed against
-        `sweep.trustedSenders` (six marketing senders, each earned in a dry run) and prints why every
-        held message was held.
-
-        **Needle is a tool caller, not a classifier.** Verb-first one-line descriptions lifted the
-        dispatch battery from 7/11 to 10/11; the miss is a read-only search. A label is a decision and
-        is not its job: a keep/archive battery scored needle3, julia-1 and laya at 3/10 each (nine of
-        ten archive), so that tool schema is deleted and the sweep decides by rule. Mutations are
-        dry-run until `--apply`, and a caller the router merely *suppressed* also needs `--force`.
-
-        **Evidence.** `--self-test` 10/11, 7 archived and restorable; the numbers and the uid trap
-        (Gmail reassigns uids per mailbox) are in docs/mail-agent.md. Open: neverest deferred
-        until ~1k envelopes.
+        `mail-agent` on delphi: a sentence in, a himalaya action out — three tools
+        (search_mail, archive_mail, mark_read) and a 06:30 user timer sweeping bulk
+        mail; engine and weights pinned in modules/scripts/needle-model.nix. The
+        rejected candidates (neverest+pimdir, mxr, mailbox-autopilot) each added a
+        daemon or an unpackaged index for what Gmail searches server-side; the
+        policy half — dry run, audit log, reversible — was copied instead. Trust
+        gate: archive/delete never fires below the needle3 threshold regardless of
+        confidence phrasing.
       '';
     };
 
@@ -8730,6 +8711,26 @@
         Zettels land by `git push origin`; the keybase `private` mirror follows
         separately (336/38 — divergent, not stale) and never carries because origin
         did. Narrative to the vault, decisions here.
+      '';
+    };
+    byte-proof-turns-pin-falsified-2026-11-28 = {
+      title = "Pinning turns.json cannot byte-proof a host drv: the file reaches no closure; quiescence is the requirement";
+      kind = "experiment";
+      status = "CLOSED";
+      date = "2026-11-28";
+      summary = "Churning turns.json moves no host's toplevel drv — measured on ares and on delphi, the xs-services host: services read the projection at runtime, not eval time. The instability that motivated the pin was parallel inventory.toml edits; byte-proofs need a quiescent tree.";
+      refs = {
+        modules = ["modules/services/agent-turns.nix" "lib/agent-turns/turns.json"];
+        tasks = ["checks:drv-equality"];
+        docs = ["docs/agent-turns.md"];
+      };
+      body = ''
+        Red/green twice (xs steward-devin-byteproof-1813/-1827): unpinned drv
+        byte-identical across churn on ares AND delphi. Exit criterion: retire
+        when a byte-proof harness lands in checks:drv-equality or a successor,
+        verifying inventory.toml, flake/host-inventory.nix and
+        flake/module-sets.nix are untouched between the two evals; the
+        nix-index chain question reopens then.
       '';
     };
   };

@@ -54,6 +54,8 @@ EXPECTED=(
   "a leftover page on the surface is an orphan"
   "the orphan is named in the failure"
   "an unreachable surface is cannot-tell"
+  "an orphan behind a page whose marker is past a kilobyte is named"
+  "a page cap of two is not spent on assets"
 )
 
 ran=()
@@ -78,12 +80,43 @@ stop_server() {
   server_pid=""
 }
 
-run() { # CASE SURFACE_URL
-  local case=$1
-  shift
+run() { # CASE SURFACE_URL [ENV=VALUE...]
+  local case=$1 url=$2
+  shift 2
   ran+=("$case")
   code=0
-  ( cd "$repo" && URL="$1" BASE=$(git rev-parse HEAD) bash "$gate" ) >"$work/out" 2>"$work/err" || code=$?
+  ( cd "$repo" && env URL="$url" BASE=$(git rev-parse HEAD) "$@" bash "$gate" ) \
+    >"$work/out" 2>"$work/err" || code=$?
+}
+
+surface() { # NAME -> a writable copy of the build
+  cp -R "$site/." "$work/$1"
+  chmod -R u+w "$work/$1"
+}
+
+orphan() { # SURFACE DIR -> another site's page at a path this build lacks
+  mkdir -p "$work/$1/$2"
+  cp "$foreign/index.html" "$work/$1/$2/index.html"
+}
+
+link_into() { # FILE MARKUP — before </body>, or appended
+  python3 - "$1" "$2" <<'PY'
+import sys
+
+path, markup = sys.argv[1], sys.argv[2]
+with open(path, encoding="utf-8") as fh:
+    body = fh.read()
+body = body.replace("</body>", markup + "</body>", 1) if "</body>" in body else body + markup
+with open(path, "w", encoding="utf-8") as fh:
+    fh.write(body)
+PY
+}
+
+url_of() { # REL_PATH -> the URL a reader would use
+  case $1 in
+    */index.html) printf '/%s/\n' "${1%/index.html}" ;;
+    *) printf '/%s\n' "$1" ;;
+  esac
 }
 
 fail() {
@@ -135,6 +168,64 @@ fi
 run "the orphan is named in the failure" "http://127.0.0.1:$port"
 if ! grep -qF '/legacy/' "$work/out" "$work/err"; then
   fail "the orphan is named in the failure" "nothing names /legacy/"
+fi
+stop_server
+
+# A page the build carries, at least one directory down: the walk has to reach it
+# by a reference, parse it, and follow what it says.
+nested_page=$(cd "$site" && find . -mindepth 2 -name '*.html' | sort | sed -n 1p)
+[ -n "$nested_page" ] || {
+  echo "fixture: the build carries no nested HTML page" >&2
+  exit 2
+}
+nested_page=${nested_page#./}
+nested_url=$(url_of "$nested_page")
+asset=$(cd "$site" && find . -type f ! -name '*.html' | sort | sed -n 1p)
+[ -n "$asset" ] || {
+  echo "fixture: the build carries no asset" >&2
+  exit 2
+}
+asset_url=$(url_of "${asset#./}")
+
+# The 1 KB boundary: a build banner before the doctype means the old sniff never
+# parsed this page, so the orphan it names was fetched by nobody.
+surface nested
+orphan nested legacy-nested
+link_into "$work/nested/index.html" "<a href=\"$nested_url\">nested</a>"
+python3 - "$work/nested/$nested_page" <<'PY'
+import sys
+
+path = sys.argv[1]
+with open(path, encoding="utf-8") as fh:
+    body = fh.read()
+banner = "<!-- " + ("built by the fixture, no marker in here. " * 55) + "-->\n"
+assert "<html" not in banner.lower() and "<!doctype" not in banner.lower()
+with open(path, "w", encoding="utf-8") as fh:
+    fh.write(banner + body + '<a href="/legacy-nested/">leftover</a>')
+PY
+start_server "$work/nested"
+run "an orphan behind a page whose marker is past a kilobyte is named" "http://127.0.0.1:$port"
+if [ "$code" != 1 ]; then
+  fail "an orphan behind a page whose marker is past a kilobyte is named" "exit $code, expected 1"
+elif ! grep -qF '/legacy-nested/' "$work/out" "$work/err"; then
+  fail "an orphan behind a page whose marker is past a kilobyte is named" "nothing names /legacy-nested/"
+fi
+stop_server
+
+# The page budget with a wall two pages wide: the index and one nested page are
+# the documents, and the stylesheet and PDF beside them are assets. Counting
+# every fetched path against the cap stopped the walk here before it had walked
+# anything. The sitemap is not served so the budget is the only limit in play.
+surface cap
+rm -f "$work/cap/sitemap.xml"
+printf '<!doctype html><html><body><a href="%s">n</a><link rel="stylesheet" href="%s"></body></html>\n' \
+  "$nested_url" "$asset_url" >"$work/cap/index.html"
+printf '<!doctype html><html><body><a href="%s">asset</a></body></html>\n' \
+  "$asset_url" >"$work/cap/$nested_page"
+start_server "$work/cap"
+run "a page cap of two is not spent on assets" "http://127.0.0.1:$port" MAX_PAGES=2
+if [ "$code" != 0 ]; then
+  fail "a page cap of two is not spent on assets" "exit $code, expected 0 (two documents, the rest assets)"
 fi
 stop_server
 

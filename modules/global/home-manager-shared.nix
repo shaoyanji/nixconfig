@@ -96,7 +96,6 @@ in {
           hmShared.hmUser
           hmShared.sops
           hmShared.sopsKeyCoverage
-          hmShared.nixvim
           hmShared.nixIndex
           # Per-host ~/AGENTS.md from `.#homeAgents.<host>` (lib/home-agents.nix).
           # Shared by every embedded NixOS/darwin HM config; needs self + fleetHost

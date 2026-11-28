@@ -75,6 +75,8 @@ tasks:
       - task: checks:modules:dead
       - task: checks:modules:dead:test
       - task: checks:nushell:abi:test
+      - task: checks:nixvim:chain
+      - task: checks:nixvim:chain:test
       - task: checks:json:lint:test
       - task: checks:toon
       - task: checks:toon:surfaces
@@ -216,6 +218,27 @@ tasks:
     desc: Fixture for checks:cv:letter — a missing closing, no paragraphs, a blank block, a rewritten record
     cmds:
       - bash tests/cv-letter/run.sh
+
+  checks:cv:working-copy:
+    desc: "[gate] The working copies a packet build reads say what the tree's CV corpus says"
+    summary: >
+      appflow-packet.sh builds a CV from $APPFLOW_CONFIG/{resume,lebenslauf}.json
+      — working copies a person edits — while the site builds lib/matt/; nothing
+      compared them, and on 2026-11-28 a 07:52 packet carried a CV a prose review
+      behind, so only its letter could ship. The PII block apps:pii:sync merges in
+      is subtracted; what remains is corpus prose, and a disagreement fails naming
+      the lines. A copy absent from the host is skipped by name, so CI is green
+      without one. No network, no eval. Exit 0 agree, 1 drift, 2 cannot tell.
+    env:
+      CONFIG: '{{.CONFIG | default ""}}'
+      CORPUS: '{{.CORPUS | default ""}}'
+    cmds:
+      - bash scripts/task/cv-working-copy-check.sh
+
+  checks:cv:working-copy:test:
+    desc: Fixture for checks:cv:working-copy — stale prose, gained prose, PII-only, no copy, no corpus
+    cmds:
+      - bash tests/cv-working-copy/run.sh
 
   checks:site:deploy:
     desc: "[gate] A surface a deploy would publish is this tree's build, or the console's current bundle"
@@ -2254,6 +2277,21 @@ tasks:
       2, never the drift code; the live pin passes unshimmed. No eval, ~1 s.
     cmds:
       - bash tests/nushell-abi/run.sh
+
+  checks:nixvim:chain:
+    desc: "[gate] No embedded chain imports the nixvim input module — the dead-import watch"
+    summary: >
+      hmShared.nixvim rode every embedded HM chain while `programs.nixvim` was
+      configured only in hosts/penguin.nix, a standalone host that imports the
+      input directly. An import with no consumer is dead eval weight on every
+      host; a host that wants nixvim carries the import itself. ~0.1 s, no eval.
+    cmds:
+      - bash scripts/task/nixvim-chain-check.sh
+
+  checks:nixvim:chain:test:
+    desc: Fixture for checks:nixvim:chain — seeds the pre-collapse chain shape, exit 1 naming the import
+    cmds:
+      - bash tests/nixvim-chain/run.sh
 
   checks:json:lint:
     desc: Validate that every tracked JSON file parses — the guard for tool-written JSON edits

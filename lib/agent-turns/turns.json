@@ -1,8 +1,117 @@
 {
-  "generated": "2026-11-28T16:37:36Z",
+  "generated": "2026-11-28T16:46:31Z",
   "count": 200,
-  "pin": "84a7e8cfa63b94b2f2ca854fa9eefb0d7bd543addd29715eb4d4f95a16bfe3d9",
+  "pin": "ba72be94678361c6e7200ce931dd988ecf320d89a70ab9e739e4ab0c817dbf6e",
   "turns": [
+    {
+      "id": "23db4ac1-dfba-4565-86cd-9e115544412d",
+      "ts": "2026-11-28T16:46:05Z",
+      "source": "freebuff",
+      "subject": "nixconfig:egress-route",
+      "action": "claim: gate the tailnet scraping egress route, fixture from bf17a3c6's MagicDNS lane wiring",
+      "outcome": "in_progress",
+      "claims": [
+        "scripts/task/egress-route-check.sh",
+        "tests/egress-route",
+        "taskfiles/checks.yml",
+        "flake/check-inventory.nix"
+      ],
+      "files": [],
+      "base_commit": "ce7df1f0ad525154daaa6a653ca051be82645ecc",
+      "branch": "main",
+      "frame": "03hbjp6r5mg777s17zh8gixol"
+    },
+    {
+      "id": "fd63129f-d880-446e-b21b-a13376f9ee32",
+      "ts": "2026-11-28T16:44:02Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:pane-3-delphi-quota-20261128-1740",
+      "action": "no route: delphi agy quota-exceeded (~120h reset); left idle per back-off rule",
+      "outcome": "blocked: agy individual quota exhausted both routes, resets ~120h",
+      "claims": [],
+      "files": [],
+      "base_commit": "21db0cc72d466092e04b3f9a7fbb7aaa0d786229",
+      "branch": "main",
+      "frame": "03hbjose9e9d6npp8y3vrvyf3"
+    },
+    {
+      "id": "a52a6eb9-4527-4a63-82c7-ec8cc811f8ed",
+      "ts": "2026-11-28T16:43:03Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:steward-note-20261128-1740",
+      "action": "note-change 1.00: drove ssh-hosts:1.1 freebuff — AGENTS.nix note on nixconfig push + Obsidian sync",
+      "outcome": "in_progress",
+      "claims": [
+        "AGENTS.nix"
+      ],
+      "files": [],
+      "base_commit": "21db0cc72d466092e04b3f9a7fbb7aaa0d786229",
+      "branch": "main",
+      "frame": "03hbjolqk4vb4qzi1kno5rso2"
+    },
+    {
+      "id": "06954421-8d74-4281-b831-214a13ebdb69",
+      "ts": "2026-11-28T16:42:53Z",
+      "source": "freebuff",
+      "subject": "nixconfig:next-site-gate-1800",
+      "action": "claim: next missing CV/site gate, proved red on a real past drift, then push. Reading what the delphi/site drift class lacks: checks:site:path cannot eval its attr on x86_64 and no surface gate has a fixture.",
+      "outcome": "in_progress",
+      "claims": [
+        "taskfiles/checks.yml",
+        "scripts/task",
+        "tests"
+      ],
+      "files": [],
+      "base_commit": "21db0cc72d466092e04b3f9a7fbb7aaa0d786229",
+      "branch": "main",
+      "frame": "03hbjokevu6pxap9onoyk8avb"
+    },
+    {
+      "id": "b06678ae-9f29-48f6-8607-94edf6e9c714",
+      "ts": "2026-11-28T16:42:36Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:steward-cv-gate-20261128-1740",
+      "action": "gate-change 0.99/0.98: drove agents:2.1 freebuff — next missing CV/site gate, fail-first proof, push",
+      "outcome": "in_progress",
+      "claims": [
+        "scripts/task/cv-ats-check.sh",
+        "scripts/task/cv-evidence-check.sh"
+      ],
+      "files": [],
+      "base_commit": "21db0cc72d466092e04b3f9a7fbb7aaa0d786229",
+      "branch": "main",
+      "frame": "03hbjoic6llek2vy82nt30rwn"
+    },
+    {
+      "id": "5385af2c-0350-4415-8271-c826513ef5e8",
+      "ts": "2026-11-28T16:39:02Z",
+      "source": "freebuff",
+      "subject": "nixconfig:gate-inventory-note-1740",
+      "action": "landed: note gate-inventory-cv-site-2026-11-28 (reference, DELIVERED), commit 21db0cc7 on origin/main. Three of twelve cv/site checks carry a fixture proved red: site:links b6b74414, cv:published byte leg 96f38bfc, cv:letter record leg bc3b90d8; nine have none, site:path among them.",
+      "outcome": "done",
+      "claims": [
+        "AGENTS.nix"
+      ],
+      "files": [
+        "AGENTS.nix"
+      ],
+      "base_commit": "21db0cc72d466092e04b3f9a7fbb7aaa0d786229",
+      "branch": "main",
+      "frame": "03hbjnt9bwlsoamm02lxxpm41"
+    },
+    {
+      "id": "f4e1795c-91eb-4cf5-acf4-76d0cce72e47",
+      "ts": "2026-11-28T16:37:40Z",
+      "source": "freebuff",
+      "subject": "nixconfig:site-headers",
+      "action": "landed: checks:site:headers has a fail-first fixture — a localhost Pages stand-in serves cv.pdf under its four-hour default (max-age=14400) against a build declaring max-age=0, must-revalidate, so the gate exits 1 naming the policy; declared value exits 0; a rule naming a dropped file exits 2. No eval, in checks:quick | gate: checks:site:headers:test 3/3 PASS, checks:tasks PASS, checks:yaml:lint 49 PASS",
+      "outcome": "done",
+      "claims": [],
+      "files": [],
+      "base_commit": "ce7df1f0ad525154daaa6a653ca051be82645ecc",
+      "branch": "main",
+      "frame": "03hbjnjl5l8qkb9c61uw6m4a3"
+    },
     {
       "id": "40be58bb-aa94-44b3-abea-b1a4155d98fb",
       "ts": "2026-11-28T16:37:35Z",
@@ -2993,105 +3102,6 @@
       "base_commit": "c992e7926cc3c5386b98988541c3fb57a6565abd",
       "branch": "main",
       "frame": "03hbgsbk3rm563lltr5ryqjzg"
-    },
-    {
-      "id": "0a7f0ed1-fd7e-412d-984e-5fd2eef9778b",
-      "ts": "2026-11-28T07:48:08Z",
-      "source": "tmux-pane-steward",
-      "subject": "nixconfig:pane-3-delphi-gate-prove",
-      "action": "prove delphi site gate four surfaces",
-      "outcome": "blocked: quota exhausted resets 122h",
-      "claims": [
-        "checks/site/path",
-        "checks/site/published"
-      ],
-      "files": [],
-      "base_commit": "c992e7926cc3c5386b98988541c3fb57a6565abd",
-      "branch": "main",
-      "frame": "03hbgs3ox0g1xwnjj03c2206l"
-    },
-    {
-      "id": "ceea7a33-aeff-4e88-af20-7f315cbc98db",
-      "ts": "2026-11-28T07:48:02Z",
-      "source": "tmux-pane-steward",
-      "subject": "nixconfig:pane-2-freebuff-note-change",
-      "action": "document Hisolutions CV packet AGENTS.nix note",
-      "outcome": "in_progress",
-      "claims": [
-        "lib/matt/cv-*.json",
-        "AGENTS.nix"
-      ],
-      "files": [],
-      "base_commit": "c992e7926cc3c5386b98988541c3fb57a6565abd",
-      "branch": "main",
-      "frame": "03hbgs30rfkwkor266xgz6mf1"
-    },
-    {
-      "id": "41e9cc85-2eff-4ceb-b223-212d49acab6b",
-      "ts": "2026-11-28T07:43:19Z",
-      "source": "tmux-pane-steward",
-      "subject": "nixconfig:pane-3-delphi-gate-20261128",
-      "action": "delphi: prove site gate on four surfaces — blocked: agy quota exhausted on plain agy Pro route too, resets ~122h",
-      "outcome": "blocked: agy quota exhausted on free and Pro account routes, resets ~122h",
-      "claims": [],
-      "files": [],
-      "base_commit": "c992e7926cc3c5386b98988541c3fb57a6565abd",
-      "branch": "main",
-      "frame": "03hbgr5ti4r6t0iihfypp2ri3"
-    },
-    {
-      "id": "8b56b937-fbed-4bf7-8986-da811a8d351b",
-      "ts": "2026-11-28T07:40:50Z",
-      "source": "buffy",
-      "subject": "nixconfig:freebuff-workerbase-packet-20261128",
-      "action": "landed: Workerbase already submitted 2026-11-27 11:06 UTC (archive mail 5891, no-reply@ashbyhq.com confirms receipt); not resubmitted. Record completed: ack mail linked to workerbase-senior-devops-engineer (confirmation 0.95, linkedMail 1), duplicate discovered-workerbase closed, status cites mail+sha256, receipt written. Posting 200. Private state only.",
-      "outcome": "done",
-      "claims": [],
-      "files": [],
-      "base_commit": "c992e7926cc3c5386b98988541c3fb57a6565abd",
-      "branch": "main",
-      "frame": "03hbgqoes615wlm6kqrwikp55"
-    },
-    {
-      "id": "26fcf3b5-7723-4370-a094-5814fae9d2bf",
-      "ts": "2026-11-28T07:39:05Z",
-      "source": "tmux-pane-steward",
-      "subject": "nixconfig:pane-2-freebuff-job-scout-20261128",
-      "action": "freebuff: finish + submit job-scout packet workerbase-senior-devops-engineer (Arbeitnow Munich) — complete packet and record application",
-      "outcome": "in_progress",
-      "claims": [],
-      "files": [],
-      "base_commit": "c992e7926cc3c5386b98988541c3fb57a6565abd",
-      "branch": "main",
-      "frame": "03hbgqc2or7gs6rv9fnuxxjhf"
-    },
-    {
-      "id": "a845567f-6e03-4dd4-ba4b-427f68eb1eaf",
-      "ts": "2026-11-28T07:34:29Z",
-      "source": "tmux-pane-steward",
-      "subject": "nixconfig:pane-3-delphi-gate-20261128",
-      "action": "delphi: prove site gate on four surfaces (gate-change) — blocked: agy quota",
-      "outcome": "blocked: agy Gemini quota exhausted (resets ~122h)",
-      "claims": [
-        "delphi surfaces"
-      ],
-      "files": [],
-      "base_commit": "c992e7926cc3c5386b98988541c3fb57a6565abd",
-      "branch": "main",
-      "frame": "03hbgpfq0zs5uxjugc9gj6br7"
-    },
-    {
-      "id": "f5e33b5e-74c9-4935-98dc-c5f091de4ece",
-      "ts": "2026-11-28T07:34:24Z",
-      "source": "buffy",
-      "subject": "nixconfig:freebuff-cv-publish-check-cycle-20261128",
-      "action": "landed(rerun cycle): agents:cv:publish-check rc=0, 6/6 CVs byte-equal .#sites.matt-site bhaxz3qp; live sha256 6/6 equal on /cv/ and /cv/ryoku/ (14 anchors, 8+6 distinct, 0 unresolved). Gates PASS: checks:site:published 28/28, checks:site:orphans 24/24. No drift -> nothing pushed: nixconfig c992e792, blog c629d10, both == origin/main, trees clean.",
-      "outcome": "done",
-      "claims": [],
-      "files": [],
-      "base_commit": "c992e7926cc3c5386b98988541c3fb57a6565abd",
-      "branch": "main",
-      "frame": "03hbgpf3xr2scer6pf7zhd6ru"
     }
   ]
 }

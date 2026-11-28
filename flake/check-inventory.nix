@@ -32,6 +32,8 @@
     "checks:cv:letter" = "leaf";
     "checks:cv:letter:test" = "leaf";
     "checks:cv:published" = "leaf";
+    "checks:cv:working-copy" = "leaf";
+    "checks:cv:working-copy:test" = "leaf";
     "checks:decision:cache" = "leaf";
     "checks:decision:ensemble" = "leaf";
     "checks:decision:govern" = "leaf";
@@ -188,6 +190,8 @@
     "checks:json:lint" = "leaf";
     "checks:nushell:abi" = "leaf";
     "checks:nushell:abi:test" = "leaf";
+    "checks:nixvim:chain" = "leaf";
+    "checks:nixvim:chain:test" = "leaf";
     "checks:modules:dead" = "leaf";
     "checks:modules:dead:test" = "leaf";
     "checks:json:lint:test" = "leaf";

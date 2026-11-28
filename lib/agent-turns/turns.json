@@ -1,8 +1,128 @@
 {
-  "generated": "2026-11-28T17:01:19Z",
+  "generated": "2026-11-28T17:09:18Z",
   "count": 200,
-  "pin": "678d199410647b157ef992843a3418704acc4bd500b26a004a929a3bcd4f7edf",
+  "pin": "40393c6edcf295a00d7407e65cd0c150e72fd7da32966903ae0bee9388bf78ce",
   "turns": [
+    {
+      "id": "132bc825-8070-4232-91d4-9716b74e1608",
+      "ts": "2026-11-28T17:06:31Z",
+      "source": "devin",
+      "subject": "nixconfig:postgres-mail-jev-routing",
+      "action": "claim: postgres-first sent-mail archive endpoint plus offline-tested jev-decide mail routing primitives and skill",
+      "outcome": "in_progress",
+      "claims": [
+        "modules/services/email-archive.nix",
+        "modules/services/email-archive-import.py",
+        "modules/services/email-archive-endpoints",
+        "scripts/task/email-jev-route.py",
+        "taskfiles/agents.yml",
+        "tests/email-jev-route",
+        ".agents/skills/jev-mail-routing"
+      ],
+      "files": [],
+      "base_commit": "d617d742d6b7151469b1f496f18ac2397826d4ab",
+      "branch": "main",
+      "frame": "03hbjt6jxcjxj42lm0yv3gu7k"
+    },
+    {
+      "id": "0da9d79b-d58b-48bb-8724-93696a8ff9fc",
+      "ts": "2026-11-28T17:05:38Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:steward-gate-agents2-1802",
+      "action": "gate-change 1.00/1.00 (selected): drove agents:2.1 freebuff — claim next CV/site fail-first gate",
+      "outcome": "in_progress",
+      "claims": [],
+      "files": [],
+      "base_commit": "864bdb700f2ff46667f1ab6b0f8e704064803e96",
+      "branch": "main",
+      "frame": "03hbjt0c1h7vxngsgd3vn4raz"
+    },
+    {
+      "id": "7c664432-ec15-419d-9ade-adf6baed03af",
+      "ts": "2026-11-28T17:04:44Z",
+      "source": "devin-cli",
+      "subject": "nixconfig:lumi-harness-repair",
+      "action": "claim: repair lumi resident agent harness; flatten fallback chain; restore durable Home Manager activation path",
+      "outcome": "in_progress",
+      "claims": [
+        "modules/user/ai/zeroclaw.nix",
+        "hosts/lumi.nix",
+        "scripts/task/lumi-control.sh"
+      ],
+      "files": [],
+      "base_commit": "06d1e80444f4f64f89e3fd54b724c8b889e81da3",
+      "branch": "devin/lumi-clanker-codespaces",
+      "frame": "03hbjsu31lsc2pchjnhchdehg"
+    },
+    {
+      "id": "5ba52bb4-b9b2-41e1-9a74-1965380ac16d",
+      "ts": "2026-11-28T16:50:09Z",
+      "source": "devin",
+      "subject": "nixconfig:instabox-ssh",
+      "action": "claim: prove and repair SSH pathway to InstaBox clanker; inspect API metadata, ssh token flow, gateway reachability, remote sshd/listeners",
+      "outcome": "in_progress",
+      "claims": [
+        "scripts/task/instabox.sh scripts/task/clanker.sh scripts/task/clanker-container.sh"
+      ],
+      "files": [],
+      "base_commit": "06d1e80444f4f64f89e3fd54b724c8b889e81da3",
+      "branch": "devin/lumi-clanker-codespaces",
+      "frame": "03hbjsu1cjhb6ay3u0y8nv9mm"
+    },
+    {
+      "id": "969f208b-8a3a-4988-8f0d-9a8f8d66fbab",
+      "ts": "2026-11-28T16:35:30Z",
+      "source": "devin",
+      "subject": "nixconfig:lumi-control-plane-audit",
+      "action": "claim: audit and repair autonomous lumi control plane implementation",
+      "outcome": "in_progress",
+      "claims": [
+        "hosts/lumi.nix",
+        "scripts/task/lumi-control.sh",
+        "taskfiles/infra.yml",
+        "inventory.toml",
+        "AGENTS.nix"
+      ],
+      "files": [],
+      "base_commit": "75bde7ce69b39a06c0bf5d3e673b13b46813eb13",
+      "branch": "devin/lumi-clanker-codespaces",
+      "frame": "03hbjstznxkvi6w07ai8goipn"
+    },
+    {
+      "id": "c307ac89-c041-4b2d-8c7c-3a7cf242de41",
+      "ts": "2026-11-28T17:03:16Z",
+      "source": "freebuff",
+      "subject": "nixconfig:orphaned-live-gate-1900",
+      "action": "landed: checks:site:orphans:test (tests/site-orphans/run.sh) + a real fix — the orphan gate passed a dead surface, because curl prints status 000 and the walk read it as a non-200 it could skip. Commit 19ec7488, now in origin/main via the merge 35f7cce5. tasks/verify PASS, fixture 4/4, live 28/28 bytes, 24/24 orphans.",
+      "outcome": "done",
+      "claims": [
+        "taskfiles/checks.yml",
+        "scripts/task",
+        "tests"
+      ],
+      "files": [
+        "tests/site-orphans/run.sh",
+        "scripts/task/site-orphans-check.sh",
+        "taskfiles/checks.yml",
+        "flake/check-inventory.nix"
+      ],
+      "base_commit": "35f7cce52c0120b67f442bd0fde119f2c7a1d814",
+      "branch": "gate3",
+      "frame": "03hbjsjma98g2oqbx3xyg1u0t"
+    },
+    {
+      "id": "1cc20076-c350-44d5-81cc-ad008f9c947f",
+      "ts": "2026-11-28T17:01:39Z",
+      "source": "devin",
+      "subject": "nixconfig:steward-devin-chain-1753",
+      "action": "failed honestly: profiles audit all live; nix-index byte-proof inconclusive under turns.json churn; wiring swept into 19ec7488, unwound in 864bdb70",
+      "outcome": "failed: measurement inconclusive",
+      "claims": [],
+      "files": [],
+      "base_commit": "864bdb700f2ff46667f1ab6b0f8e704064803e96",
+      "branch": "main",
+      "frame": "03hbjs8aw4jqmkfiofcde3mwy"
+    },
     {
       "id": "c119cc9b-3a2d-4784-b176-e0016352af13",
       "ts": "2026-11-28T17:00:55Z",
@@ -3012,108 +3132,6 @@
       "base_commit": "a3657451ec2a6d8ce22532da3b389a5abe12da68",
       "branch": "main",
       "frame": "03hbha6egmatieietjygp7oyb"
-    },
-    {
-      "id": "a705a1e9-ffb1-4fb3-9dad-79485ab2424d",
-      "ts": "2026-11-28T09:14:55Z",
-      "source": "tmux-pane-steward",
-      "subject": "nixconfig:pane-3-delphi-idle-20261128",
-      "action": "delphi idle: jev needs_review 0.51/0.18, agy quota ~122h",
-      "outcome": "done",
-      "claims": [],
-      "files": [],
-      "base_commit": "a3657451ec2a6d8ce22532da3b389a5abe12da68",
-      "branch": "main",
-      "frame": "03hbh920cyrdbnkdrtnzf41ks"
-    },
-    {
-      "id": "d9394435-786c-44ca-8cd6-f330a0857357",
-      "ts": "2026-11-28T09:06:06Z",
-      "source": "freebuff",
-      "subject": "nixconfig:pane-2-freebuff-main-push-20261128",
-      "action": "claim: push main -> origin/main and verify. HEAD is 2 ahead of origin/main (a3657451, 4d174228); tree clean; submodule modules/secrets at f47b0a6 = origin/master so no pointer bump needed.",
-      "outcome": "in_progress",
-      "claims": [],
-      "files": [],
-      "base_commit": "a3657451ec2a6d8ce22532da3b389a5abe12da68",
-      "branch": "main",
-      "frame": "03hbh7c19d9oitlwecb3mf22t"
-    },
-    {
-      "id": "058c0e34-8702-48ae-a6ae-90e285a8b831",
-      "ts": "2026-11-28T09:05:51Z",
-      "source": "tmux-pane-steward",
-      "subject": "nixconfig:pane-2-freebuff-main-push-20261128",
-      "action": "push main to origin/main and verify (publish)",
-      "outcome": "in_progress",
-      "claims": [],
-      "files": [],
-      "base_commit": "a3657451ec2a6d8ce22532da3b389a5abe12da68",
-      "branch": "main",
-      "frame": "03hbh7aa4h2n2vqsxvdsjq5k3"
-    },
-    {
-      "id": "a6775554-2f37-4920-8865-25054dfb92e6",
-      "ts": "2026-11-28T08:48:42Z",
-      "source": "freebuff",
-      "subject": "nixconfig:pane-2-freebuff-hisolutions-publish-20261128",
-      "action": "verified publish: HEAD a3657451 builds the identical matt-site store path as origin/main (bhaxz3qpa), live site 28/28 files byte-identical, orphans 24/24, CV evidence+ATS+blog-copy green — nothing to upload",
-      "outcome": "done",
-      "claims": [
-        "lib/matt/cv-*.json",
-        "lib/matt-site.nix"
-      ],
-      "files": [
-        "lib/matt/lebenslauf.json"
-      ],
-      "base_commit": "a3657451ec2a6d8ce22532da3b389a5abe12da68",
-      "branch": "main",
-      "frame": "03hbh3xoz7d46dadkptoos9wg"
-    },
-    {
-      "id": "712f1979-3fbf-4cf1-8e29-8e45859cf326",
-      "ts": "2026-11-28T08:47:42Z",
-      "source": "freebuff",
-      "subject": "nixconfig:pane-2-freebuff-hisolutions-publish-20261128",
-      "action": "claim: publish the HiSolutions CV fix — HEAD a3657451 renders a different matt site than origin/main, so build, deploy, and prove the gates",
-      "outcome": "in_progress",
-      "claims": [
-        "lib/matt/cv-*.json",
-        "lib/matt-site.nix"
-      ],
-      "files": [],
-      "base_commit": "a3657451ec2a6d8ce22532da3b389a5abe12da68",
-      "branch": "main",
-      "frame": "03hbh3qmvcw0lwtiltljw93lt"
-    },
-    {
-      "id": "b169fbe2-cf3a-47fd-bec2-f6e24cc80fa0",
-      "ts": "2026-11-28T08:46:45Z",
-      "source": "tmux-pane-steward",
-      "subject": "nixconfig:pane-2-freebuff-hisolutions-publish-20261128",
-      "action": "publish: Hisolutions CV packet + static site",
-      "outcome": "in_progress",
-      "claims": [
-        "lib/matt/cv-*.json",
-        "lib/matt-site.nix"
-      ],
-      "files": [],
-      "base_commit": "a3657451ec2a6d8ce22532da3b389a5abe12da68",
-      "branch": "main",
-      "frame": "03hbh3jwhu3s9zhlcm0k2zl48"
-    },
-    {
-      "id": "c47cfcb1-80a6-453f-bc19-44d9d64f714b",
-      "ts": "2026-11-28T08:38:31Z",
-      "source": "freebuff-next",
-      "subject": "nixconfig:pane-2-freebuff-next-20261128",
-      "action": "reviewed the modules/secrets change: it deletes morrow-telegram that hosts/lumi.nix binds, adds an unreferenced lebrel, and was written at the pre-rekey base (40 recipients, no lumi). Rejected, not committed. Ciphertext kept at ~/.local/state/nixconfig/secrets-lebrel-uncommitted-20261128.yaml; submodule restored to the recorded f47b0a6, mirror byte-identical, tree clean.",
-      "outcome": "done",
-      "claims": [],
-      "files": [],
-      "base_commit": "a3657451ec2a6d8ce22532da3b389a5abe12da68",
-      "branch": "main",
-      "frame": "03hbh1y0rwiev9nliqvu0uurv"
     }
   ]
 }

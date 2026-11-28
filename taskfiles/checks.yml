@@ -256,6 +256,51 @@ tasks:
     cmds:
       - bash tests/cv-working-copy/run.sh
 
+  checks:cv:blog:
+    desc: "[gate] The is-a.dev checkout publishes this build's six CVs, linked with a download"
+    summary: >
+      The CVs are built here and copied into the blog's `assets/files`, so the
+      drift is always the same shape: the anchor survives while the file behind it
+      is a build behind — measured 2026-11-28, six PDFs a build stale while every
+      other CV gate was green — or a variant is added here and never copied, which
+      makes it invisible rather than stale. Both directions fail, as does an anchor
+      without `download` (Pages navigates to a PDF inline) and a link to a file the
+      build dropped. Vars: BLOG_REPO=, ARTIFACT=, SITE=, REQUIRED=. Exit 0 clean,
+      1 drift, 2 cannot tell.
+    env:
+      BLOG_REPO: '{{.BLOG_REPO | default ""}}'
+      ARTIFACT: '{{.ARTIFACT | default ""}}'
+      SITE: '{{.SITE | default ""}}'
+      REQUIRED: '{{.REQUIRED | default ""}}'
+    cmds:
+      - bash scripts/task/cv-blog-check.sh
+
+  checks:cv:blog:test:
+    desc: Fixture for checks:cv:blog — a build-behind copy, an omitted CV, an anchor without download
+    summary: >
+      The 2026-11-28 shape, off production: the real artifact with a checkout and a
+      `_site` built around it, so no Jekyll run and no build budget. A copy one byte
+      behind fails naming both hashes; a CV the build carries and the checkout omits
+      fails naming the direction nothing else sees; an anchor without `download`
+      fails; no checkout is cannot-tell. Exit 0 behaves, 1 regressed, 2 cannot run.
+    cmds:
+      - bash tests/cv-blog/run.sh
+
+  checks:cv:ats:
+    desc: "[gate] The published CV ATS audit is this build, file for file"
+    summary: >
+      The same gate as `matt:cv:ats:drift`, registered where every other CV gate
+      lives: the ATS audit was reachable only from a lane task, so the check
+      inventory had no row for it and nothing ran it from the check surface. Reads
+      `deployHostname` for the cv-ats target from taskfiles/site-manifest.json and
+      compares every file the artifact carries, byte for byte. Build the reference
+      first (`task dev:site:build:cv-ats` writes /tmp/cv-ats); ARTIFACT= points
+      elsewhere. Exit 0 match, 1 drift, 2 no artifact or no host.
+    env:
+      ARTIFACT: '{{.ARTIFACT | default ""}}'
+    cmds:
+      - bash scripts/task/cv-ats-check.sh --deployed
+
   checks:site:deploy:
     desc: "[gate] A surface a deploy would publish is this tree's build, or the console's current bundle"
     summary: >

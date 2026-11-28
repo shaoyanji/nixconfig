@@ -1,8 +1,26 @@
 {
-  "generated": "2026-11-28T16:56:55Z",
+  "generated": "2026-11-28T16:58:59Z",
   "count": 200,
-  "pin": "0d787209c4d2906c6296764c730b4f9aed3c1252beedbd53ef2dc9e586772091",
+  "pin": "2ef36465f4838fb9b158beb3b271a6352bd1449b6257139382885bafcf23c3df",
   "turns": [
+    {
+      "id": "ac1d833f-a722-4ea7-a538-3eaebe573a0b",
+      "ts": "2026-11-28T16:57:27Z",
+      "source": "freebuff",
+      "subject": "nixconfig:steward-egress-gate-1755",
+      "action": "claim(driver freebuff): checks:egress:lanes — probe us/local through their own proxy with a direct bulk control; fixture is a closed port vs a loopback stand-in. Live probe so not in checks:quick.",
+      "outcome": "in_progress",
+      "claims": [
+        "scripts/task/egress-lanes-check.sh",
+        "tests/egress-lanes",
+        "taskfiles/checks.yml",
+        "flake/check-inventory.nix"
+      ],
+      "files": [],
+      "base_commit": "f4f50aace1b6daf91be2fc2fef990a23818038e5",
+      "branch": "main",
+      "frame": "03hbjreqnx90k7poawe1tjzmn"
+    },
     {
       "id": "43053fdf-8c54-4aa9-8ce3-8fb7a3ce7d39",
       "ts": "2026-11-28T16:55:52Z",
@@ -3096,19 +3114,6 @@
       "base_commit": "a3657451ec2a6d8ce22532da3b389a5abe12da68",
       "branch": "main",
       "frame": "03hbh194j5yup7krw112us5qy"
-    },
-    {
-      "id": "925cbda8-e535-462f-99fb-0e1c56486b72",
-      "ts": "2026-11-28T08:26:48Z",
-      "source": "tmux-pane-steward",
-      "subject": "nixconfig:pane-3-delphi-backoff-20261128",
-      "action": "steward: delphi left idle — agy quota resets ~122h; classify gate-change p=0.75 below 0.8; panes 1-2 BUSY",
-      "outcome": "done",
-      "claims": [],
-      "files": [],
-      "base_commit": "a3657451ec2a6d8ce22532da3b389a5abe12da68",
-      "branch": "main",
-      "frame": "03hbgznl22546mokf3vonin3h"
     }
   ]
 }

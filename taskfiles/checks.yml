@@ -80,6 +80,8 @@ tasks:
       - task: checks:nushell:abi:test
       - task: checks:nixvim:chain
       - task: checks:nixvim:chain:test
+      - task: checks:nix-index:chain
+      - task: checks:nix-index:chain:test
       - task: checks:json:lint:test
       - task: checks:toon
       - task: checks:toon:surfaces
@@ -171,14 +173,13 @@ tasks:
   checks:site:copies:test:
     desc: Regression fixture for checks:site:copies (a stale out-link, a dangling one, an eval that cannot tell)
     summary: >
-      The gate that keeps a drift gate honest had never been seen to fail, and on
-      2026-11-28 a stale `/tmp/matt-site` made every CV gate prove yesterday's
-      build. The subject is the comparison, so `nix` is a stub on PATH: the fixture
-      decides what the tree built and where the copy points. A current copy passes;
-      a stale one exits 1 naming both trees and the rebuild task; an ATS copy names
-      its own rebuild; a dangling out-link, a failed eval and a malformed pair are
-      cannot-tell (exit 2); an absent copy is not stale; two copies read at once
-      report how many are stale. Coverage asserted both ways. No eval, no store.
+      The gate that keeps a drift gate honest had never been seen to fail, and a
+      stale `/tmp/matt-site` made every CV gate prove yesterday's build. So `nix` is
+      a stub on PATH: the fixture decides what the tree built and where the copy
+      points. Current passes; stale exits 1 naming both trees and the rebuild task;
+      an ATS copy names its own rebuild; a dangling link, a failed eval and a
+      malformed pair cannot tell; an absent copy is not stale; two copies report how
+      many are stale. Coverage both ways, no eval, no store.
     cmds:
       - bash tests/site-copies/run.sh
 
@@ -1458,6 +1459,20 @@ tasks:
     cmds:
       - bash scripts/task/site-orphans-check.sh
 
+  checks:site:orphans:test:
+    desc: Fixture for checks:site:orphans — a leftover page on a real build's surface, and a dead surface
+    summary: >
+      No older matt-site build in the store carries a file this build dropped (the
+      set has only grown), so the orphan the gate was written for is seeded the way
+      it happens: this tree's real build served locally, plus one page taken from
+      another real site build and linked from the index. The fixture also proved a
+      hole this gate had — curl prints code 000 for a surface that never answered,
+      which the walk read as a 404 and skipped, so a dead host reported "all 0
+      path(s)". A closed port is now cannot-tell. Evals the build, serves loopback,
+      no build budget. Exit 0 behaves, 1 regressed, 2 cannot run.
+    cmds:
+      - bash tests/site-orphans/run.sh
+
   checks:flake:transitive:
     desc: Sweep flake.lock transitive inputs against upstream heads (read-only; fails on drift)
     cmds:
@@ -2345,6 +2360,22 @@ tasks:
     desc: Fixture for checks:nixvim:chain — seeds the pre-collapse chain shape, exit 1 naming the import
     cmds:
       - bash tests/nixvim-chain/run.sh
+
+  checks:nix-index:chain:
+    desc: "[gate] No embedded chain imports the nix-index HM module — the dead-import watch"
+    summary: >
+      hmShared.nixIndex rode every embedded HM chain while `programs.nix-index`
+      was enabled only on cassini, a darwin host outside those chains. Inert
+      until enabled, so the import was dead eval weight — byte-proven: ares
+      and fern toplevel drvs identical across the removal. The NixOS-level
+      module in nixosSupport is untouched. ~0.1 s, no eval.
+    cmds:
+      - bash scripts/task/nix-index-chain-check.sh
+
+  checks:nix-index:chain:test:
+    desc: Fixture for checks:nix-index:chain — seeds the pre-collapse chain shape, exit 1 naming the import
+    cmds:
+      - bash tests/nix-index-chain/run.sh
 
   checks:json:lint:
     desc: Validate that every tracked JSON file parses — the guard for tool-written JSON edits

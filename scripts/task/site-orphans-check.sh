@@ -154,6 +154,12 @@ def get(path):
     if not meta:
         return None, None, b""
     code, _, eff = meta.partition(" ")
+    # curl still prints the write-out when the transfer never happens, and the
+    # code it prints then is 000. Read as a status it looks like a clean
+    # non-200 and the path is silently skipped, so a dead surface used to pass
+    # this gate: measured 2026-11-28 against a closed port, "all 0 path(s)".
+    if code == "000":
+        return None, None, b""
     try:
         with open(body, "rb") as fh:
             payload = fh.read()

@@ -168,6 +168,7 @@
     "checks:site:links:test" = "leaf";
     "checks:site:orphans" = "leaf";
     "checks:site:orphans:ats" = "leaf";
+    "checks:site:orphans:test" = "leaf";
     "checks:site:path" = "leaf";
     "checks:site:path:test" = "leaf";
     "checks:site:published" = "leaf";
@@ -196,6 +197,8 @@
     "checks:nushell:abi:test" = "leaf";
     "checks:nixvim:chain" = "leaf";
     "checks:nixvim:chain:test" = "leaf";
+    "checks:nix-index:chain" = "leaf";
+    "checks:nix-index:chain:test" = "leaf";
     "checks:modules:dead" = "leaf";
     "checks:modules:dead:test" = "leaf";
     "checks:json:lint:test" = "leaf";

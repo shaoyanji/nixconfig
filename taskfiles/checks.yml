@@ -361,17 +361,16 @@ tasks:
       - bash scripts/task/site-deploy-check.sh
 
   checks:site:deploy:test:
-    desc: Fixture for checks:site:deploy — a stale link, a hand copy, a missing build, and the manifest's refs
+    desc: Fixture for checks:site:deploy — a stale link, a hand copy, a missing build, the manifest's refs, and both callers
     summary: >
       Every publish path hands a directory to a remote through this gate, and a
-      stale one 200s on every path, so the gate is the only refusal there is.
-      `nix` is stubbed: a link to this tree's build passes, a link to another
-      build names both, a plain copy is compared and a differing one fails,
-      missing / dangling / never-built are three refusals, and a failed eval, a
-      malformed pair or an unknown target cannot tell. `TARGET=docs` must keep
-      `?submodules=1` in its eval, `TARGET=neocities` is in-tree and needs a root
-      `index.html`, and a surface no target builds is skipped. Coverage asserted
-      both ways.
+      stale one 200s on every path. `nix` is stubbed: this tree's build passes,
+      another build names both, a plain copy is compared and a differing one
+      fails, missing / dangling / never-built are refusals, a failed eval or a
+      malformed pair cannot tell, and `TARGET=docs` keeps `?submodules=1`. Both
+      callers are held to delivering nothing on a refusal — wrangler unreached,
+      `site-target.sh`'s link still absent — so an ignored exit code fails here.
+      Coverage asserted both ways.
     cmds:
       - bash tests/site-deploy/run.sh
 

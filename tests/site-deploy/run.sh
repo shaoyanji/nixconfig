@@ -62,7 +62,9 @@ a gate that cannot tell also stops the uploader
 the console bundle missing its index.html is refused
 console data that drifted from the corpus is refused
 a console bundle older than its sources is refused
-a console bundle built after its clean sources passes"
+a console bundle built after its clean sources passes
+site-target deploy refuses a stale surface and delivers nothing
+site-target deploy delivers this tree's build"
 
 tmp="$(mktemp -d)"
 cleanup() { rm -rf "$tmp"; }
@@ -213,6 +215,11 @@ run "a surface no target builds is skipped, and all-skipped is not a pass" 0 \
   "no manifest target builds it|no surface this flake builds is in scope" \
   SURFACES="$tmp/outside=-" STUB_BUILT="$tree_real"
 
+# Two callers, both fixtures. `site-target.sh deploy` is what every manifest
+# target ships through (`task dev:site:deploy:cv-ats` among them); `pages-deploy.sh`
+# is the direct-caller path (`matt:deploy:prod`, the console). A gate nobody exits
+# on is decorative, so each caller is held to its delivery being unreached.
+#
 # `pages-deploy.sh` is the caller that matters: it runs this gate as a subprocess
 # and only then reaches wrangler. A gate whose exit code it ignored would be
 # decorative, so these two cases go through it with a manifest of their own (its
@@ -311,6 +318,70 @@ run "a console bundle older than its sources is refused" 1 \
 run "a console bundle built after its clean sources passes" 0 \
   "is the console checkout's build (pages deploy)" \
   SURFACES="$tmp/console-clean/dist=-"
+# `site-target.sh deploy` builds, then runs the gate by target name, then hands
+# the directory to its method. The fixture gives it a manifest of its own (the
+# script honours MANIFEST=) whose `proof` target builds through the stubbed nix and
+# publishes by symlink, so delivery is a local link that either appears or does
+# not. Removing the gate call makes the refusal case link the stale surface and
+# fail here, instead of shipping it.
+run_target() { # name want needle|a|b output_path [VAR=val ...]
+  local name=$1 want=$2 needle=$3 outpath=$4
+  shift 4
+  cases=$((cases + 1))
+  ran+=("$name")
+
+  local manifest="$tmp/manifest-target.json" served="$tmp/served/current"
+  cat >"$manifest" <<EOF
+{"defaultTarget":"proof","targets":{"proof":{"buildCommand":"nix build --builders \"\" .#sites.proof","outputPath":"$outpath","deployMethod":"symlink","deployTarget":"$served"}}}
+EOF
+  rm -rf "$tmp/served"
+
+  local out rc part missing=""
+  out="$(env PATH="$stub:$PATH" MANIFEST="$manifest" "$@" \
+    bash "$script/site-target.sh" deploy proof 2>&1)"
+  rc=$?
+
+  if [ "$rc" != "$want" ]; then
+    echo "FAIL ${name}: exit ${rc}, want ${want}"
+    printf '%s\n' "$out" | sed 's/^/     /'
+    fail=1
+    return
+  fi
+  while IFS= read -r part; do
+    [ -n "$part" ] || continue
+    grep -qF -- "$part" <<<"$out" || missing+=" '${part}'"
+  done <<<"$(printf '%s' "$needle" | tr '|' '\n')"
+  if [ -n "$missing" ]; then
+    echo "FAIL ${name}: output lacks${missing}"
+    printf '%s\n' "$out" | sed 's/^/     /'
+    fail=1
+    return
+  fi
+  # A refusal has to leave the published link untouched; a pass has to move it to
+  # the build the gate approved. Either way the link is the evidence, not the log.
+  if [ "$want" = 0 ]; then
+    if [ "$(readlink -f "$served" 2>/dev/null)" != "$(readlink -f "$tmp/tree")" ]; then
+      echo "FAIL ${name}: nothing was published at ${served}"
+      printf '%s\n' "$out" | sed 's/^/     /'
+      fail=1
+      return
+    fi
+  elif [ -e "$served" ] || [ -L "$served" ]; then
+    echo "FAIL ${name}: the surface was published (${served} -> $(readlink -f "$served")) after the gate refused"
+    printf '%s\n' "$out" | sed 's/^/     /'
+    fail=1
+    return
+  fi
+  echo "ok   ${name} (exit ${rc})"
+}
+
+run_target "site-target deploy refuses a stale surface and delivers nothing" 1 \
+  "is a hand copy that differs|refusing to deploy 'proof'" \
+  "$tmp/hand-diff" STUB_BUILT="$tree_real"
+
+run_target "site-target deploy delivers this tree's build" 0 \
+  "Publishing 'proof'|Serving " \
+  "$tmp/link" STUB_BUILT="$tree_real"
 
 for name in "${ran[@]}"; do
   grep -qxF -- "$name" <<<"$expected" || {

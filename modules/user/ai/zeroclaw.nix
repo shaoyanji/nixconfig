@@ -5,10 +5,9 @@
   pkgs,
   self,
   ...
-}:
-let
+}: let
   cfg = config.programs.zeroclaw-user;
-  tomlFormat = pkgs.formats.toml { };
+  tomlFormat = pkgs.formats.toml {};
   configTemplate = tomlFormat.generate "zeroclaw-config.toml" (
     lib.recursiveUpdate baseSettings cfg.settings
   );
@@ -507,245 +506,245 @@ let
       sops
     ];
     text = ''
-                  set -eu
-                  usage() {
-                    echo "usage: zeroclaw-scrape health|scrape URL|map URL [LIMIT]|crawl-start URL [LIMIT]|crawl-status JOB|crawl-fetch JOB|browser-start URL|browser-status JOB|browser-fetch JOB|browser-cancel JOB" >&2
-                    exit 2
-                  }
-                  [ "$#" -ge 1 ] || usage
-                  mode="$1"
-                  workspace=${lib.escapeShellArg cfg.workspace}
-                  web="$workspace/web"
-                  repo=${lib.escapeShellArg cfg.repoDir}
-                  export CLANKER_OUT_ROOT="$workspace/clanker-out"
-                  mkdir -p "$web" "$CLANKER_OUT_ROOT"
+                        set -eu
+                        usage() {
+                          echo "usage: zeroclaw-scrape health|scrape URL|map URL [LIMIT]|crawl-start URL [LIMIT]|crawl-status JOB|crawl-fetch JOB|browser-start URL|browser-status JOB|browser-fetch JOB|browser-cancel JOB" >&2
+                          exit 2
+                        }
+                        [ "$#" -ge 1 ] || usage
+                        mode="$1"
+                        workspace=${lib.escapeShellArg cfg.workspace}
+                        web="$workspace/web"
+                        repo=${lib.escapeShellArg cfg.repoDir}
+                        export CLANKER_OUT_ROOT="$workspace/clanker-out"
+                        mkdir -p "$web" "$CLANKER_OUT_ROOT"
 
-                  valid_url() {
-                    case "$1" in
-                      http://* | https://*) ;;
-                      *) return 1 ;;
-                    esac
-                    case "$1" in
-                      *@* | *[[]* ) return 1 ;;
-                    esac
-                    ${pkgs.python3}/bin/python3 - "$1" <<'PY'
-import ipaddress
-import socket
-import sys
-from urllib.parse import urlsplit
+                        valid_url() {
+                          case "$1" in
+                            http://* | https://*) ;;
+                            *) return 1 ;;
+                          esac
+                          case "$1" in
+                            *@* | *[[]* ) return 1 ;;
+                          esac
+                          ${pkgs.python3}/bin/python3 - "$1" <<'PY'
+      import ipaddress
+      import socket
+      import sys
+      from urllib.parse import urlsplit
 
-socket.setdefaulttimeout(5)
-try:
-    url = urlsplit(sys.argv[1])
-    host = url.hostname
-    if not host or url.username or url.password:
-        raise SystemExit(1)
-    try:
-        addresses = [ipaddress.ip_address(host)]
-    except ValueError:
-        infos = socket.getaddrinfo(host, url.port or (443 if url.scheme == "https" else 80), type=socket.SOCK_STREAM)
-        addresses = [ipaddress.ip_address(info[4][0]) for info in infos]
-    if not addresses or any(not ip.is_global for ip in addresses):
-        raise SystemExit(1)
-except (OSError, ValueError):
-    raise SystemExit(1)
-PY
-                  }
+      socket.setdefaulttimeout(5)
+      try:
+          url = urlsplit(sys.argv[1])
+          host = url.hostname
+          if not host or url.username or url.password:
+              raise SystemExit(1)
+          try:
+              addresses = [ipaddress.ip_address(host)]
+          except ValueError:
+              infos = socket.getaddrinfo(host, url.port or (443 if url.scheme == "https" else 80), type=socket.SOCK_STREAM)
+              addresses = [ipaddress.ip_address(info[4][0]) for info in infos]
+          if not addresses or any(not ip.is_global for ip in addresses):
+              raise SystemExit(1)
+      except (OSError, ValueError):
+          raise SystemExit(1)
+      PY
+                        }
 
-                  compact() {
-                    jq -nc --arg kind "$1" --arg artifact "$2" --argjson status "''${3:-0}" --argjson chars "''${4:-0}" \
-                      '{ok:true,kind:$kind,artifact:$artifact,status_code:$status,markdown_chars:$chars}'
-                  }
+                        compact() {
+                          jq -nc --arg kind "$1" --arg artifact "$2" --argjson status "''${3:-0}" --argjson chars "''${4:-0}" \
+                            '{ok:true,kind:$kind,artifact:$artifact,status_code:$status,markdown_chars:$chars}'
+                        }
 
-                  case "$mode" in
-                    health)
-                      curl -fsS -m 5 http://127.0.0.1:3002/health
-                      ;;
-                    scrape)
-                      [ "$#" -ge 2 ] || usage
-                      url="$2"
-                      valid_url "$url" || { echo "zeroclaw-scrape: unsafe or non-http URL" >&2; exit 2; }
-                      dir="$web/scrape/$(date -u +%Y%m%dT%H%M%SZ)-$$"
-                      mkdir -p "$dir"
-                      jq -nc --arg url "$url" '{url:$url,formats:["markdown","links"],onlyMainContent:true,timeout:12000}' >"$dir/request.json"
-                      curl -fsS -m 18 -X POST -H 'Content-Type: application/json' --data @"$dir/request.json" \
-                        http://127.0.0.1:3002/v2/scrape >"$dir/response.json"
-                      jq -e '.success == true and ((.data.metadata.statusCode // 0) >= 200) and ((.data.metadata.statusCode // 0) < 400)' \
-                        "$dir/response.json" >/dev/null
-                      jq -r '.data.markdown // ""' "$dir/response.json" | head -c 1048576 >"$dir/page.md"
-                      jq '.data.metadata // {}' "$dir/response.json" >"$dir/meta.json"
-                      status=$(jq -r '.data.metadata.statusCode // 0' "$dir/response.json")
-                      chars=$(wc -c <"$dir/page.md")
-                      compact scrape "$dir" "$status" "$chars"
-                      ;;
-                    map)
-                      [ "$#" -ge 2 ] || usage
-                      url="$2"
-                      limit="''${3:-25}"
-                      case "$limit" in
-                        *[!0-9]*)
-                          echo "zeroclaw-scrape: LIMIT must be numeric" >&2
-                          exit 2
-                          ;;
-                      esac
-                      [ "$limit" -le 100 ] || { echo "zeroclaw-scrape: LIMIT must be at most 100" >&2; exit 2; }
-                      valid_url "$url" || { echo "zeroclaw-scrape: unsafe or non-http URL" >&2; exit 2; }
-                      dir="$web/map/$(date -u +%Y%m%dT%H%M%SZ)-$$"
-                      mkdir -p "$dir"
-                      jq -nc --arg url "$url" --argjson limit "$limit" \
-                        '{url:$url,limit:$limit,sitemap:"include",includeSubdomains:false,ignoreQueryParameters:true}' >"$dir/request.json"
-                      curl -fsS -m 18 -X POST -H 'Content-Type: application/json' --data @"$dir/request.json" \
-                        http://127.0.0.1:3002/v2/map >"$dir/response.json"
-                      jq -e '.success == true and (.links | type == "array")' "$dir/response.json" >/dev/null
-                      jq -r '.links[]?.url // empty' "$dir/response.json" >"$dir/links.txt"
-                      jq '{count:(.links|length),warning:.warning}' "$dir/response.json" >"$dir/meta.json"
-                      count=$(jq -r '.links | length' "$dir/response.json")
-                      jq -nc --arg artifact "$dir" --argjson count "$count" '{ok:true,kind:"map",artifact:$artifact,link_count:$count}'
-                      ;;
-                    crawl-start)
-                      [ "$#" -ge 2 ] || usage
-                      url="$2"
-                      limit="''${3:-10}"
-                      case "$limit" in
-                        *[!0-9]*)
-                          echo "zeroclaw-scrape: LIMIT must be numeric" >&2
-                          exit 2
-                          ;;
-                      esac
-                      [ "$limit" -le 25 ] || { echo "zeroclaw-scrape: crawl LIMIT must be at most 25" >&2; exit 2; }
-                      valid_url "$url" || { echo "zeroclaw-scrape: unsafe or non-http URL" >&2; exit 2; }
-                      staging="$web/crawl-starting-$(date -u +%Y%m%dT%H%M%SZ)-$$"
-                      mkdir -p "$staging"
-                      jq -nc --arg url "$url" --argjson limit "$limit"                   '{url:$url,limit:$limit,scrapeOptions:{formats:["markdown"],onlyMainContent:true}}' >"$staging/request.json"
-                      curl -fsS -m 18 -X POST -H 'Content-Type: application/json' --data @"$staging/request.json"                   http://127.0.0.1:3002/v2/crawl >"$staging/response.json"
-                      jq -e '.success == true and (.id | type == "string")' "$staging/response.json" >/dev/null
-                      job=$(jq -r '.id' "$staging/response.json")
-                      case "$job" in
-                        "" | *[!A-Za-z0-9-]*)
-                          echo "zeroclaw-scrape: firecrawl returned an unsafe crawl id" >&2
-                          exit 1
-                          ;;
-                      esac
-                      mkdir -p "$web/crawl"
-                      final="$web/crawl/$job"
-                      mv "$staging" "$final"
-                      jq -nc --arg artifact "$final" --arg job "$job" '{ok:true,kind:"crawl-start",artifact:$artifact,crawl_job:$job}'
-                      ;;
-                    crawl-status)
-                      [ "$#" -ge 2 ] || usage
-                      job="$2"
-                      case "$job" in
-                        "" | *[!A-Za-z0-9-]*)
-                          echo "zeroclaw-scrape: unsafe crawl id" >&2
-                          exit 2
-                          ;;
-                      esac
-                      dir="$web/crawl/$job"
-                      mkdir -p "$dir"
-                      curl -fsS -m 18 "http://127.0.0.1:3002/v2/crawl/$job" >"$dir/status.json"
-                      jq -e '.success == true and (.status | type == "string")' "$dir/status.json" >/dev/null
-                      jq -nc --arg artifact "$dir" --arg job "$job" --arg status "$(jq -r '.status' "$dir/status.json")"                   --argjson completed "$(jq -r '.completed // 0' "$dir/status.json")" --argjson total "$(jq -r '.total // 0' "$dir/status.json")"                   '{ok:true,kind:"crawl-status",artifact:$artifact,crawl_job:$job,status:$status,completed:$completed,total:$total}'
-                      ;;
-                    crawl-fetch)
-                      [ "$#" -ge 2 ] || usage
-                      job="$2"
-                      case "$job" in
-                        "" | *[!A-Za-z0-9-]*)
-                          echo "zeroclaw-scrape: unsafe crawl id" >&2
-                          exit 2
-                          ;;
-                      esac
-                      dir="$web/crawl/$job"
-                      mkdir -p "$dir"
-                      curl -fsS -m 18 "http://127.0.0.1:3002/v2/crawl/$job" >"$dir/status.json"
-                      jq -e '.success == true and .status == "completed"' "$dir/status.json" >/dev/null
-                      mkdir -p "$dir/pages"
-                      jq -c '.data // [] | to_entries[]' "$dir/status.json" | while IFS= read -r row; do
-                        n=$(printf '%s' "$row" | jq -r '.key')
-                        printf '%s' "$row" | jq -r '.value.markdown // empty' >"$dir/pages/page-$(printf '%03d' "$n").md"
-                      done
-                      jq '[.data[]?.metadata // empty]' "$dir/status.json" >"$dir/pages-metadata.json"
-                      count=$(jq -r '.data // [] | length' "$dir/status.json")
-                      [ "$count" -gt 0 ] || { echo "zeroclaw-scrape: crawl completed with zero pages" >&2; exit 1; }
-                      jq -nc --arg artifact "$dir" --arg job "$job" --argjson count "$count"                   '{ok:true,kind:"crawl-fetch",artifact:$artifact,crawl_job:$job,page_count:$count}'
-                      ;;
-                    browser-start)
-                      [ "$#" -ge 2 ] || usage
-                      url="$2"
-                      valid_url "$url" || { echo "zeroclaw-scrape: unsafe or non-http URL" >&2; exit 2; }
-                      seed=$(date -u +%Y%m%dT%H%M%SZ)-$$
-                      staging="$web/browser-starting-$seed"
-                      mkdir -p "$staging"
-                      session="$staging/session.sh"
-                      urlq=$(printf '%q' "$url")
-                      {
-                        printf '%s\n' '#!/bin/sh' 'set -eu'
-                        printf 'url=%s\n' "$urlq"
-                        printf 'export AGENT_BROWSER_SESSION=zeroclaw-%s\n' "$seed"
-                        printf '%s' 'b3V0PSRDTEFOS0VSX09VVApta2RpciAtcCAiJG91dCIKZXhwb3J0IEFHRU5UX0JST1dTRVJfREVGQVVMVF9USU1FT1VUPTkwMDAwCmFnZW50LWJyb3dzZXIgY2xvc2UgPi9kZXYvbnVsbCAyPiYxIHx8IHRydWUKdHJhcCAnYWdlbnQtYnJvd3NlciBjbG9zZSA+L2Rldi9udWxsIDI+JjEgfHwgdHJ1ZScgRVhJVAp0aW1lb3V0IDkwIGFnZW50LWJyb3dzZXIgLS1hcmdzICctLW5vLXNhbmRib3gsLS1kaXNhYmxlLWRldi1zaG0tdXNhZ2UnIG9wZW4gIiR1cmwiID4iJG91dC9vcGVuLnR4dCIgMj4mMQp0aW1lb3V0IDMwIGFnZW50LWJyb3dzZXIgd2FpdCBib2R5IC0tdGltZW91dCAyMDAwMCA+IiRvdXQvd2FpdC50eHQiIDI+JjEgfHwgdHJ1ZQp0aW1lb3V0IDMwIGFnZW50LWJyb3dzZXIgc25hcHNob3QgPiIkb3V0L3NuYXBzaG90LnR4dCIgMj4mMQp0aW1lb3V0IDIwIGFnZW50LWJyb3dzZXIgZXZhbCAnSlNPTi5zdHJpbmdpZnkoe3RpdGxlOmRvY3VtZW50LnRpdGxlLHVybDpsb2NhdGlvbi5ocmVmLHRleHQ6KGRvY3VtZW50LmJvZHkuaW5uZXJUZXh0fHwiIikuc2xpY2UoMCw0MDAwKX0pJyA+IiRvdXQvcGFnZS5qc29uIiAyPiYxCnRpbWVvdXQgMzAgYWdlbnQtYnJvd3NlciBzY3JlZW5zaG90ICIkb3V0L3BhZ2UucG5nIiA+IiRvdXQvc2NyZWVuc2hvdC50eHQiIDI+JjEgfHwgdHJ1ZQp0ZXN0IC1zICIkb3V0L3NuYXBzaG90LnR4dCIK' | base64 -d
-                      } >"$session"
-                      chmod 755 "$session"
-                      startlog=$(cd "$repo" && task clanker:browser -- "$session" 2>&1)
-                      printf '%s\n' "$startlog" >"$staging/start.log"
-                      job=$(printf '%s\n' "$startlog" | awk '/^[A-Za-z0-9-]+$/ {print; exit}')
-                      case "$job" in
-                        "" | *[!A-Za-z0-9-]*)
-                          echo "zeroclaw-scrape: could not parse clanker job id" >&2
-                          exit 1
-                          ;;
-                      esac
-                      final="$web/browser/$job"
-                      mkdir -p "$web/browser"
-                      mv "$staging" "$final"
-                      jq -nc --arg artifact "$final" --arg job "$job" '{ok:true,kind:"browser-start",artifact:$artifact,clanker_job:$job}'
-                      ;;
-                    browser-status)
-                      [ "$#" -ge 2 ] || usage
-                      job="$2"
-                      case "$job" in
-                        "" | *[!A-Za-z0-9-]*)
-                          echo "zeroclaw-scrape: unsafe job id" >&2
-                          exit 2
-                          ;;
-                      esac
-                      state=$(cd "$repo" && bash scripts/task/instabox.sh exec clanker "cat /data/jobs/$job/exit 2>/dev/null || echo running" 2>/dev/null | tr -d '
-      ' | awk 'NF' | tail -1)
-                      [ -n "$state" ] || state=unknown
-                      jq -nc --arg artifact "$web/browser/$job" --arg job "$job" --arg state "$state"                   '{ok:true,kind:"browser-status",artifact:$artifact,clanker_job:$job,state:$state}'
-                      ;;
-                    browser-fetch)
-                      [ "$#" -ge 2 ] || usage
-                      job="$2"
-                      case "$job" in
-                        "" | *[!A-Za-z0-9-]*)
-                          echo "zeroclaw-scrape: unsafe job id" >&2
-                          exit 2
-                          ;;
-                      esac
-                      dir="$web/browser/$job"
-                      mkdir -p "$dir"
-                      (cd "$repo" && task clanker:result -- "$job") >"$dir/result.log" 2>&1
-                      src="$CLANKER_OUT_ROOT/$job/out"
-                      [ -d "$src" ] || { echo "zeroclaw-scrape: exact clanker result is absent for $job" >&2; exit 1; }
-                      cp -a "$src"/. "$dir"/
-                      test -s "$dir/snapshot.txt"
-                      jq -nc --arg artifact "$dir" --arg job "$job" '{ok:true,kind:"browser-fetch",artifact:$artifact,clanker_job:$job}'
-                      ;;
-                    browser-cancel)
-                      [ "$#" -ge 2 ] || usage
-                      job="$2"
-                      case "$job" in
-                        "" | *[!A-Za-z0-9-]*)
-                          echo "zeroclaw-scrape: unsafe job id" >&2
-                          exit 2
-                          ;;
-                      esac
-                      (cd "$repo" && task clanker:cancel -- "$job")
-                      ;;
-                    *)
-                      usage
-                      ;;
-                  esac
+                        case "$mode" in
+                          health)
+                            curl -fsS -m 5 http://127.0.0.1:3002/health
+                            ;;
+                          scrape)
+                            [ "$#" -ge 2 ] || usage
+                            url="$2"
+                            valid_url "$url" || { echo "zeroclaw-scrape: unsafe or non-http URL" >&2; exit 2; }
+                            dir="$web/scrape/$(date -u +%Y%m%dT%H%M%SZ)-$$"
+                            mkdir -p "$dir"
+                            jq -nc --arg url "$url" '{url:$url,formats:["markdown","links"],onlyMainContent:true,timeout:12000}' >"$dir/request.json"
+                            curl -fsS -m 18 -X POST -H 'Content-Type: application/json' --data @"$dir/request.json" \
+                              http://127.0.0.1:3002/v2/scrape >"$dir/response.json"
+                            jq -e '.success == true and ((.data.metadata.statusCode // 0) >= 200) and ((.data.metadata.statusCode // 0) < 400)' \
+                              "$dir/response.json" >/dev/null
+                            jq -r '.data.markdown // ""' "$dir/response.json" | head -c 1048576 >"$dir/page.md"
+                            jq '.data.metadata // {}' "$dir/response.json" >"$dir/meta.json"
+                            status=$(jq -r '.data.metadata.statusCode // 0' "$dir/response.json")
+                            chars=$(wc -c <"$dir/page.md")
+                            compact scrape "$dir" "$status" "$chars"
+                            ;;
+                          map)
+                            [ "$#" -ge 2 ] || usage
+                            url="$2"
+                            limit="''${3:-25}"
+                            case "$limit" in
+                              *[!0-9]*)
+                                echo "zeroclaw-scrape: LIMIT must be numeric" >&2
+                                exit 2
+                                ;;
+                            esac
+                            [ "$limit" -le 100 ] || { echo "zeroclaw-scrape: LIMIT must be at most 100" >&2; exit 2; }
+                            valid_url "$url" || { echo "zeroclaw-scrape: unsafe or non-http URL" >&2; exit 2; }
+                            dir="$web/map/$(date -u +%Y%m%dT%H%M%SZ)-$$"
+                            mkdir -p "$dir"
+                            jq -nc --arg url "$url" --argjson limit "$limit" \
+                              '{url:$url,limit:$limit,sitemap:"include",includeSubdomains:false,ignoreQueryParameters:true}' >"$dir/request.json"
+                            curl -fsS -m 18 -X POST -H 'Content-Type: application/json' --data @"$dir/request.json" \
+                              http://127.0.0.1:3002/v2/map >"$dir/response.json"
+                            jq -e '.success == true and (.links | type == "array")' "$dir/response.json" >/dev/null
+                            jq -r '.links[]?.url // empty' "$dir/response.json" >"$dir/links.txt"
+                            jq '{count:(.links|length),warning:.warning}' "$dir/response.json" >"$dir/meta.json"
+                            count=$(jq -r '.links | length' "$dir/response.json")
+                            jq -nc --arg artifact "$dir" --argjson count "$count" '{ok:true,kind:"map",artifact:$artifact,link_count:$count}'
+                            ;;
+                          crawl-start)
+                            [ "$#" -ge 2 ] || usage
+                            url="$2"
+                            limit="''${3:-10}"
+                            case "$limit" in
+                              *[!0-9]*)
+                                echo "zeroclaw-scrape: LIMIT must be numeric" >&2
+                                exit 2
+                                ;;
+                            esac
+                            [ "$limit" -le 25 ] || { echo "zeroclaw-scrape: crawl LIMIT must be at most 25" >&2; exit 2; }
+                            valid_url "$url" || { echo "zeroclaw-scrape: unsafe or non-http URL" >&2; exit 2; }
+                            staging="$web/crawl-starting-$(date -u +%Y%m%dT%H%M%SZ)-$$"
+                            mkdir -p "$staging"
+                            jq -nc --arg url "$url" --argjson limit "$limit"                   '{url:$url,limit:$limit,scrapeOptions:{formats:["markdown"],onlyMainContent:true}}' >"$staging/request.json"
+                            curl -fsS -m 18 -X POST -H 'Content-Type: application/json' --data @"$staging/request.json"                   http://127.0.0.1:3002/v2/crawl >"$staging/response.json"
+                            jq -e '.success == true and (.id | type == "string")' "$staging/response.json" >/dev/null
+                            job=$(jq -r '.id' "$staging/response.json")
+                            case "$job" in
+                              "" | *[!A-Za-z0-9-]*)
+                                echo "zeroclaw-scrape: firecrawl returned an unsafe crawl id" >&2
+                                exit 1
+                                ;;
+                            esac
+                            mkdir -p "$web/crawl"
+                            final="$web/crawl/$job"
+                            mv "$staging" "$final"
+                            jq -nc --arg artifact "$final" --arg job "$job" '{ok:true,kind:"crawl-start",artifact:$artifact,crawl_job:$job}'
+                            ;;
+                          crawl-status)
+                            [ "$#" -ge 2 ] || usage
+                            job="$2"
+                            case "$job" in
+                              "" | *[!A-Za-z0-9-]*)
+                                echo "zeroclaw-scrape: unsafe crawl id" >&2
+                                exit 2
+                                ;;
+                            esac
+                            dir="$web/crawl/$job"
+                            mkdir -p "$dir"
+                            curl -fsS -m 18 "http://127.0.0.1:3002/v2/crawl/$job" >"$dir/status.json"
+                            jq -e '.success == true and (.status | type == "string")' "$dir/status.json" >/dev/null
+                            jq -nc --arg artifact "$dir" --arg job "$job" --arg status "$(jq -r '.status' "$dir/status.json")"                   --argjson completed "$(jq -r '.completed // 0' "$dir/status.json")" --argjson total "$(jq -r '.total // 0' "$dir/status.json")"                   '{ok:true,kind:"crawl-status",artifact:$artifact,crawl_job:$job,status:$status,completed:$completed,total:$total}'
+                            ;;
+                          crawl-fetch)
+                            [ "$#" -ge 2 ] || usage
+                            job="$2"
+                            case "$job" in
+                              "" | *[!A-Za-z0-9-]*)
+                                echo "zeroclaw-scrape: unsafe crawl id" >&2
+                                exit 2
+                                ;;
+                            esac
+                            dir="$web/crawl/$job"
+                            mkdir -p "$dir"
+                            curl -fsS -m 18 "http://127.0.0.1:3002/v2/crawl/$job" >"$dir/status.json"
+                            jq -e '.success == true and .status == "completed"' "$dir/status.json" >/dev/null
+                            mkdir -p "$dir/pages"
+                            jq -c '.data // [] | to_entries[]' "$dir/status.json" | while IFS= read -r row; do
+                              n=$(printf '%s' "$row" | jq -r '.key')
+                              printf '%s' "$row" | jq -r '.value.markdown // empty' >"$dir/pages/page-$(printf '%03d' "$n").md"
+                            done
+                            jq '[.data[]?.metadata // empty]' "$dir/status.json" >"$dir/pages-metadata.json"
+                            count=$(jq -r '.data // [] | length' "$dir/status.json")
+                            [ "$count" -gt 0 ] || { echo "zeroclaw-scrape: crawl completed with zero pages" >&2; exit 1; }
+                            jq -nc --arg artifact "$dir" --arg job "$job" --argjson count "$count"                   '{ok:true,kind:"crawl-fetch",artifact:$artifact,crawl_job:$job,page_count:$count}'
+                            ;;
+                          browser-start)
+                            [ "$#" -ge 2 ] || usage
+                            url="$2"
+                            valid_url "$url" || { echo "zeroclaw-scrape: unsafe or non-http URL" >&2; exit 2; }
+                            seed=$(date -u +%Y%m%dT%H%M%SZ)-$$
+                            staging="$web/browser-starting-$seed"
+                            mkdir -p "$staging"
+                            session="$staging/session.sh"
+                            urlq=$(printf '%q' "$url")
+                            {
+                              printf '%s\n' '#!/bin/sh' 'set -eu'
+                              printf 'url=%s\n' "$urlq"
+                              printf 'export AGENT_BROWSER_SESSION=zeroclaw-%s\n' "$seed"
+                              printf '%s' 'b3V0PSRDTEFOS0VSX09VVApta2RpciAtcCAiJG91dCIKZXhwb3J0IEFHRU5UX0JST1dTRVJfREVGQVVMVF9USU1FT1VUPTkwMDAwCmFnZW50LWJyb3dzZXIgY2xvc2UgPi9kZXYvbnVsbCAyPiYxIHx8IHRydWUKdHJhcCAnYWdlbnQtYnJvd3NlciBjbG9zZSA+L2Rldi9udWxsIDI+JjEgfHwgdHJ1ZScgRVhJVAp0aW1lb3V0IDkwIGFnZW50LWJyb3dzZXIgLS1hcmdzICctLW5vLXNhbmRib3gsLS1kaXNhYmxlLWRldi1zaG0tdXNhZ2UnIG9wZW4gIiR1cmwiID4iJG91dC9vcGVuLnR4dCIgMj4mMQp0aW1lb3V0IDMwIGFnZW50LWJyb3dzZXIgd2FpdCBib2R5IC0tdGltZW91dCAyMDAwMCA+IiRvdXQvd2FpdC50eHQiIDI+JjEgfHwgdHJ1ZQp0aW1lb3V0IDMwIGFnZW50LWJyb3dzZXIgc25hcHNob3QgPiIkb3V0L3NuYXBzaG90LnR4dCIgMj4mMQp0aW1lb3V0IDIwIGFnZW50LWJyb3dzZXIgZXZhbCAnSlNPTi5zdHJpbmdpZnkoe3RpdGxlOmRvY3VtZW50LnRpdGxlLHVybDpsb2NhdGlvbi5ocmVmLHRleHQ6KGRvY3VtZW50LmJvZHkuaW5uZXJUZXh0fHwiIikuc2xpY2UoMCw0MDAwKX0pJyA+IiRvdXQvcGFnZS5qc29uIiAyPiYxCnRpbWVvdXQgMzAgYWdlbnQtYnJvd3NlciBzY3JlZW5zaG90ICIkb3V0L3BhZ2UucG5nIiA+IiRvdXQvc2NyZWVuc2hvdC50eHQiIDI+JjEgfHwgdHJ1ZQp0ZXN0IC1zICIkb3V0L3NuYXBzaG90LnR4dCIK' | base64 -d
+                            } >"$session"
+                            chmod 755 "$session"
+                            startlog=$(cd "$repo" && task clanker:browser -- "$session" 2>&1)
+                            printf '%s\n' "$startlog" >"$staging/start.log"
+                            job=$(printf '%s\n' "$startlog" | awk '/^[A-Za-z0-9-]+$/ {print; exit}')
+                            case "$job" in
+                              "" | *[!A-Za-z0-9-]*)
+                                echo "zeroclaw-scrape: could not parse clanker job id" >&2
+                                exit 1
+                                ;;
+                            esac
+                            final="$web/browser/$job"
+                            mkdir -p "$web/browser"
+                            mv "$staging" "$final"
+                            jq -nc --arg artifact "$final" --arg job "$job" '{ok:true,kind:"browser-start",artifact:$artifact,clanker_job:$job}'
+                            ;;
+                          browser-status)
+                            [ "$#" -ge 2 ] || usage
+                            job="$2"
+                            case "$job" in
+                              "" | *[!A-Za-z0-9-]*)
+                                echo "zeroclaw-scrape: unsafe job id" >&2
+                                exit 2
+                                ;;
+                            esac
+                            state=$(cd "$repo" && bash scripts/task/instabox.sh exec clanker "cat /data/jobs/$job/exit 2>/dev/null || echo running" 2>/dev/null | tr -d '
+            ' | awk 'NF' | tail -1)
+                            [ -n "$state" ] || state=unknown
+                            jq -nc --arg artifact "$web/browser/$job" --arg job "$job" --arg state "$state"                   '{ok:true,kind:"browser-status",artifact:$artifact,clanker_job:$job,state:$state}'
+                            ;;
+                          browser-fetch)
+                            [ "$#" -ge 2 ] || usage
+                            job="$2"
+                            case "$job" in
+                              "" | *[!A-Za-z0-9-]*)
+                                echo "zeroclaw-scrape: unsafe job id" >&2
+                                exit 2
+                                ;;
+                            esac
+                            dir="$web/browser/$job"
+                            mkdir -p "$dir"
+                            (cd "$repo" && task clanker:result -- "$job") >"$dir/result.log" 2>&1
+                            src="$CLANKER_OUT_ROOT/$job/out"
+                            [ -d "$src" ] || { echo "zeroclaw-scrape: exact clanker result is absent for $job" >&2; exit 1; }
+                            cp -a "$src"/. "$dir"/
+                            test -s "$dir/snapshot.txt"
+                            jq -nc --arg artifact "$dir" --arg job "$job" '{ok:true,kind:"browser-fetch",artifact:$artifact,clanker_job:$job}'
+                            ;;
+                          browser-cancel)
+                            [ "$#" -ge 2 ] || usage
+                            job="$2"
+                            case "$job" in
+                              "" | *[!A-Za-z0-9-]*)
+                                echo "zeroclaw-scrape: unsafe job id" >&2
+                                exit 2
+                                ;;
+                            esac
+                            (cd "$repo" && task clanker:cancel -- "$job")
+                            ;;
+                          *)
+                            usage
+                            ;;
+                        esac
     '';
   };
   cloudinaryUpload = pkgs.writeShellApplication {
@@ -1155,7 +1154,7 @@ PY
         asl20
       ];
       mainProgram = "zeroclaw";
-      platforms = [ "x86_64-linux" ];
+      platforms = ["x86_64-linux"];
     };
   };
 
@@ -1308,8 +1307,8 @@ PY
       model_provider = "custom.runcrate";
       runtime_profile = "lumi";
       risk_profile = "supervised";
-      channels = [ "telegram.home" ];
-      skill_bundles = [ "fleet" ];
+      channels = ["telegram.home"];
+      skill_bundles = ["fleet"];
       workspace = {
         path = cfg.workspace;
         unrestricted_filesystem = false;
@@ -1353,7 +1352,7 @@ PY
         "XDG_STATE_HOME"
         "CURL_HOME"
       ];
-      always_ask = [ "shell" ];
+      always_ask = ["shell"];
       auto_approve = [
         "file_read"
         "file_write"
@@ -1428,7 +1427,7 @@ PY
       ];
     };
 
-    skill_bundles.fleet = { };
+    skill_bundles.fleet = {};
 
     web_search = {
       enabled = true;
@@ -1937,8 +1936,7 @@ PY
       ZEROCLAW_channels__telegram__home__bot_token="$ZEROCLAW_TELEGRAM_BOT_TOKEN" \
       ${cfg.package}/bin/zeroclaw --config-dir ${lib.escapeShellArg cfg.dataDir} daemon --host 127.0.0.1 --port 42617
   '';
-in
-{
+in {
   options.programs.zeroclaw-user = {
     enable = lib.mkEnableOption "the ZeroClaw messaging agent daemon";
 
@@ -1973,9 +1971,11 @@ in
     };
 
     workerTmux = {
-      enable = lib.mkEnableOption "the dedicated memory-capped agent tmux worker server" // {
-        default = true;
-      };
+      enable =
+        lib.mkEnableOption "the dedicated memory-capped agent tmux worker server"
+        // {
+          default = true;
+        };
 
       memoryMax = lib.mkOption {
         type = lib.types.str;
@@ -1998,13 +1998,13 @@ in
 
     telegramAllowedUsers = lib.mkOption {
       type = lib.types.listOf lib.types.str;
-      default = [ ];
+      default = [];
       description = "Telegram numeric user IDs allowed to talk to the bot.";
     };
 
     settings = lib.mkOption {
       inherit (tomlFormat) type;
-      default = { };
+      default = {};
       description = "ZeroClaw config.toml as a Nix attrset. Secrets arrive through schema-mirror environment overrides.";
     };
   };
@@ -2029,7 +2029,7 @@ in
       pkgs.llm-agents.toon
     ];
 
-    home.activation.zeroclawDirectories = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+    home.activation.zeroclawDirectories = lib.hm.dag.entryAfter ["writeBoundary"] ''
       run mkdir -p ${lib.escapeShellArg cfg.dataDir} \
         ${lib.escapeShellArg cfg.workspace} \
         ${lib.escapeShellArg cfg.dataDir}/runtime \
@@ -2063,7 +2063,7 @@ in
           "network-online.target"
           "sops-nix.service"
         ];
-        Wants = [ "network-online.target" ];
+        Wants = ["network-online.target"];
         StartLimitIntervalSec = 0;
       };
       Service = {
@@ -2094,13 +2094,13 @@ in
           "FIRECRAWL_API_KEY=local-loopback"
         ];
       };
-      Install.WantedBy = [ "default.target" ];
+      Install.WantedBy = ["default.target"];
     };
 
     systemd.user.services.agent-tmux = lib.mkIf cfg.workerTmux.enable {
       Unit = {
         Description = "Dedicated memory-capped tmux server for ZeroClaw worker panes";
-        After = [ "default.target" ];
+        After = ["default.target"];
       };
       Service = {
         Type = "oneshot";
@@ -2128,7 +2128,7 @@ in
           "CURL_HOME=${xsCurlHome}"
         ];
       };
-      Install.WantedBy = [ "default.target" ];
+      Install.WantedBy = ["default.target"];
     };
   };
 }

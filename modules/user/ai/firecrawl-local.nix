@@ -133,23 +133,25 @@ in {
         Wants = ["network-online.target"];
         StartLimitIntervalSec = 0;
       };
-      Service = {
-        Type = "simple";
-        ExecStart = "${firecrawlLocal}/bin/firecrawl-local serve --port ${toString cfg.port}";
-        Environment = [
-          "FIRECRAWL_CLOUD=${cfg.cloud}"
-          "FIRECRAWL_LOCAL_BROWSER=${cfg.browser}"
-          "FIRECRAWL_CHROME_PATH=${firecrawlChrome}/bin/firecrawl-chrome"
-        ];
-        Restart = "always";
-        RestartSec = 2;
-        StandardOutput = "journal";
-        StandardError = "journal";
-        NoNewPrivileges = true;
-        PrivateTmp = true;
-      } // lib.optionalAttrs (cfg.memoryMax != null) {
-        MemoryMax = cfg.memoryMax;
-      };
+      Service =
+        {
+          Type = "simple";
+          ExecStart = "${firecrawlLocal}/bin/firecrawl-local serve --port ${toString cfg.port}";
+          Environment = [
+            "FIRECRAWL_CLOUD=${cfg.cloud}"
+            "FIRECRAWL_LOCAL_BROWSER=${cfg.browser}"
+            "FIRECRAWL_CHROME_PATH=${firecrawlChrome}/bin/firecrawl-chrome"
+          ];
+          Restart = "always";
+          RestartSec = 2;
+          StandardOutput = "journal";
+          StandardError = "journal";
+          NoNewPrivileges = true;
+          PrivateTmp = true;
+        }
+        // lib.optionalAttrs (cfg.memoryMax != null) {
+          MemoryMax = cfg.memoryMax;
+        };
       Install.WantedBy = ["default.target"];
     };
   };

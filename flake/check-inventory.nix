@@ -29,6 +29,7 @@
     "checks:counts" = "leaf";
     "checks:counts:test" = "leaf";
     "checks:cv:ats" = "leaf";
+    "checks:cv:ats:test" = "leaf";
     "checks:cv:blog" = "leaf";
     "checks:cv:evidence" = "leaf";
     "checks:cv:evidence:test" = "leaf";

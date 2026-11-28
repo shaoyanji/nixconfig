@@ -57,6 +57,7 @@ tasks:
       - task: checks:site:orphans:ats:test
       - task: checks:cv:links:test
       - task: checks:cv:downloads:test
+      - task: checks:cv:ats:test
       - task: checks:docs:links:test
       - task: checks:egress:identity
       - task: checks:egress:identity:test
@@ -360,6 +361,20 @@ tasks:
       ARTIFACT: '{{.ARTIFACT | default ""}}'
     cmds:
       - bash scripts/task/cv-ats-check.sh --deployed
+
+  checks:cv:ats:test:
+    desc: Fixture for the CV read-back — a house-word heading, a dropped row, an untagged PDF, a glued compound
+    summary: >
+      The read-back every `matt-cv-*` derivation and `packet.nix` run had no
+      fixture of its own; cv-downloads reaches it only through `--published`.
+      poppler is stubbed, so each refusal is driven directly: a house-word heading,
+      a heading the text lacks, sections out of reading order, a name out of the
+      first three lines, a dropped work row and contact, an untagged PDF, a
+      hyphenated line end, and the 2026-11-27 `Generation-Alter` arriving glued —
+      plus the JSON Resume dialect, whose language comes from `--application`. No
+      build, no poppler, ~1 s. Coverage both ways.
+    cmds:
+      - bash tests/cv-ats/run.sh
 
   checks:site:deploy:
     desc: "[gate] A surface a deploy would publish is this tree's build, or the console's current bundle"

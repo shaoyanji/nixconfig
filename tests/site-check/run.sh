@@ -16,7 +16,9 @@
 #
 # Three more cover what sits around that parse, each a false red on a healthy
 # site: a directive in mixed case, a UTF-8 BOM before the first directive, and a
-# sitemap written on one line instead of one `<loc>` per line.
+# sitemap written on one line instead of one `<loc>` per line. The last two are
+# the og:image tag itself: HTML gives attribute order and quote style no meaning,
+# and the gate read both spellings as a page that advertises no card.
 #
 # Exit: 0 every case behaves, 1 a case regressed, 2 the fixture cannot run.
 set -uo pipefail
@@ -221,6 +223,44 @@ printf '%s' "<?xml version=\"1.0\" encoding=\"UTF-8\"?><urlset xmlns=\"http://ww
 start_server "$dir"
 run "a sitemap written on one line passes"
 expect "a sitemap written on one line passes" 0 "0 failed"
+stop_server
+
+# 11. Attribute order carries no meaning: `content` before `property` is the same
+# card, and the gate's anchored grep read it as no og:image at all.
+dir=$(site content-first-og)
+python3 - "$dir/index.html" "$origin/og.png" <<'PY'
+import sys
+path, og = sys.argv[1:3]
+with open(path, encoding="utf-8") as fh:
+    body = fh.read()
+old = '<meta property="og:image" content="%s">' % og
+new = '<meta content="%s" property="og:image">' % og
+assert old in body, "page helper changed shape"
+with open(path, "w", encoding="utf-8") as fh:
+    fh.write(body.replace(old, new))
+PY
+start_server "$dir"
+run "an og:image written content-first passes"
+expect "an og:image written content-first passes" 0 "0 failed"
+stop_server
+
+# 12. Single-quoted attribute values are the same markup; the double-quoted grep
+# saw neither the tag nor its URL.
+dir=$(site single-quoted-og)
+python3 - "$dir/index.html" "$origin/og.png" <<'PY'
+import sys
+path, og = sys.argv[1:3]
+with open(path, encoding="utf-8") as fh:
+    body = fh.read()
+old = '<meta property="og:image" content="%s">' % og
+new = "<meta property='og:image' content='%s'>" % og
+assert old in body, "page helper changed shape"
+with open(path, "w", encoding="utf-8") as fh:
+    fh.write(body.replace(old, new))
+PY
+start_server "$dir"
+run "a single-quoted og:image passes"
+expect "a single-quoted og:image passes" 0 "0 failed"
 stop_server
 
 if [ "$fail" != 0 ]; then

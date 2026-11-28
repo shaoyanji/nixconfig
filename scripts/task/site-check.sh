@@ -51,16 +51,25 @@ for path in "$@"; do
   page=$(get "$path")
   status=$(code "$path")
   if [ "$status" = "200" ]; then verdict 0 "$host$path returns 200 (got $status)"; else verdict 1 "$host$path returns 200 (got $status)"; fi
+  # HTML gives attribute order and quote style no meaning, so read the tag's
+  # attributes rather than one anchored spelling of them: a card written
+  # `content=` before `property=`, or single-quoted, is the same card, and the
+  # anchored grep reported both as a page that advertises no og:image at all.
+  og=$(printf '%s' "$page" | python3 -c '
+import re, sys
+q = "\"" + chr(39)
+tag = re.search("<meta\\b[^>]*(?:property|name)\\s*=\\s*[" + q + "]og:image[" + q + "][^>]*>", sys.stdin.read(), re.I)
+m = tag and re.search("content\\s*=\\s*[" + q + "]([^" + q + "]*)[" + q + "]", tag.group(0), re.I)
+print(m.group(1) if m else "")
+')
   printf '%s' "$page" | grep -q 'rel="canonical"'
   verdict $? "$host$path has rel=canonical"
-  printf '%s' "$page" | grep -q 'property="og:image"'
-  verdict $? "$host$path has og:image"
+  if [ -n "$og" ]; then verdict 0 "$host$path has og:image"; else verdict 1 "$host$path has og:image"; fi
   printf '%s' "$page" | grep -q 'name="robots" content="index'
   verdict $? "$host$path asks to be indexed"
   printf '%s' "$page" | grep -q 'hreflang="de"'
   verdict $? "$host$path carries hreflang alternates"
 
-  og=$(printf '%s' "$page" | grep -o 'property="og:image" content="[^"]*"' | sed -n 1p | sed 's/.*content="//; s/"$//')
   if [ -z "$og" ]; then
     verdict 1 "$host$path advertises no og:image"
   else

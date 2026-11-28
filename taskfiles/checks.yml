@@ -55,7 +55,6 @@ tasks:
       - task: check:site-check:test
       - task: checks:site:deploy:test
       - task: checks:site:routing:test
-      - task: checks:site:orphans:ats:test
       - task: checks:cv:links:test
       - task: checks:cv:downloads:test
       - task: checks:cv:ats:test

@@ -1,0 +1,215 @@
+#!/usr/bin/env bash
+# Regression fixture for `checks:site:deploy` (scripts/task/site-deploy-check.sh).
+#
+# The gate stands between a directory and a remote. `pages-deploy.sh` and
+# `site-target.sh` hand it whatever path the caller named, and a directory from
+# yesterday's tree publishes exactly as successfully as today's: every path
+# answers 200, no readiness wait fails, and the only evidence is the build it
+# actually is. So the gate's answers are the whole safety property, and this
+# fixture seeds every one of them.
+#
+# `nix` is a stub on PATH, because the subject is the comparison and the
+# instruction it prints, not whether a store path exists on the machine running
+# the fixture: the fixture decides what this tree "built" and where the surface
+# points. What the gate must get right regardless of the host is the shape of
+# each refusal and the ref it evals — `TARGET=docs` carries the
+# `?submodules=1` query, and a surface no manifest target builds is named
+# ungated rather than silently passed.
+#
+# Coverage is asserted both ways, so deleting a case cannot silently shrink it.
+#
+# Exit: 0 every case behaves, 1 a case regressed, 2 the fixture cannot run.
+
+set -uo pipefail
+
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+repo="$(cd "$here/../.." && pwd)"
+gate=${GATE:-$repo/scripts/task/site-deploy-check.sh}
+
+[ -f "$gate" ] || {
+  echo "fixture: no gate at $gate" >&2
+  exit 2
+}
+
+# One real build to stand in for "another build": the gate's store-path branch is
+# a string prefix check, so any store directory reaches it and nothing is walked.
+# `find -print -quit` and not `ls`: a real store here is large enough that sorting
+# it for one name costs longer than the whole fixture.
+store="$(find /nix/store -mindepth 1 -maxdepth 1 -type d -name '*-*' -print -quit 2>/dev/null)"
+if [ -z "$store" ] || [ ! -d "$store" ]; then
+  echo "fixture: no /nix/store directory to stand in for another build — cannot tell" >&2
+  exit 2
+fi
+
+expected="a link to this tree's build passes
+a link to another build fails naming both
+a plain copy of this build passes
+a hand copy that differs fails
+a missing surface fails and names its build
+a dangling link is refused
+a build this tree does not have is refused
+an attr that does not evaluate cannot tell
+a malformed pair cannot tell
+two failing surfaces are counted
+TARGET=docs keeps the submodule query in its eval
+an in-tree surface needs a root index.html
+an in-tree surface with an index.html passes
+a target that publishes elsewhere is named, not passed
+an unknown target cannot tell
+a surface no target builds is skipped, and all-skipped is not a pass"
+
+tmp="$(mktemp -d)"
+cleanup() { rm -rf "$tmp"; }
+trap cleanup EXIT
+
+stub="$tmp/bin"
+log="$tmp/nix.log"
+mkdir -p "$stub" "$tmp/tree" "$tmp/hand" "$tmp/hand-diff" "$tmp/outside" \
+  "$tmp/proof-index" "$tmp/proof-empty"
+cat >"$stub/nix" <<'EOF'
+#!/usr/bin/env bash
+# Stand-in for `nix eval --raw <ref>.outPath`: the fixture decides what this tree
+# built and records the ref it was asked for. STUB_RC simulates an attr that does
+# not evaluate here.
+printf '%s\n' "$*" >>"${STUB_LOG:-/dev/null}"
+if [ "${STUB_RC:-0}" != 0 ]; then
+  echo "error: attribute does not exist" >&2
+  exit "${STUB_RC}"
+fi
+printf '%s\n' "$STUB_BUILT"
+EOF
+chmod +x "$stub/nix"
+
+printf 'built\n' >"$tmp/tree/index.html"
+cp -a "$tmp/tree/." "$tmp/hand/"
+cp -a "$tmp/tree/." "$tmp/hand-diff/"
+printf 'edited\n' >>"$tmp/hand-diff/index.html"
+printf 'page\n' >"$tmp/proof-index/index.html"
+ln -sfn "$tmp/tree" "$tmp/link"
+ln -sfn "$tmp/gone" "$tmp/dangling"
+ln -sfn "$store" "$tmp/other-build"
+tree_real="$(readlink -f "$tmp/tree")"
+
+fail=0
+cases=0
+ran=()
+run() { # name want_rc needle|a|b [LOG_NEEDLE=x] [VAR=val ...]
+  local name="$1" want="$2" needle="$3"
+  shift 3
+  cases=$((cases + 1))
+  ran+=("$name")
+
+  local want_log="${LOG_NEEDLE-}" out rc part missing=""
+  unset LOG_NEEDLE
+  : >"$log"
+
+  out="$(env PATH="$stub:$PATH" STUB_LOG="$log" "$@" bash "$gate" 2>&1)"
+  rc=$?
+
+  if [ "$rc" != "$want" ]; then
+    echo "FAIL ${name}: exit ${rc}, want ${want}"
+    printf '%s\n' "$out" | sed 's/^/     /'
+    fail=1
+    return
+  fi
+  while IFS= read -r part; do
+    [ -n "$part" ] || continue
+    grep -qF -- "$part" <<<"$out" || missing+=" '${part}'"
+  done <<<"$(printf '%s' "$needle" | tr '|' '\n')"
+  if [ -n "$missing" ]; then
+    echo "FAIL ${name}: output lacks${missing}"
+    printf '%s\n' "$out" | sed 's/^/     /'
+    fail=1
+    return
+  fi
+  if [ -n "$want_log" ] && ! grep -qF -- "$want_log" "$log"; then
+    echo "FAIL ${name}: eval did not carry '${want_log}'"
+    printf '%s\n' "$(cat "$log")" | sed 's/^/     /'
+    fail=1
+    return
+  fi
+  echo "ok   ${name} (exit ${rc})"
+}
+
+run "a link to this tree's build passes" 0 \
+  "-> ${tree_real}|surface(s) are this tree's build" \
+  SURFACES="$tmp/link=.#sites.matt-site" STUB_BUILT="$tree_real"
+
+run "a link to another build fails naming both" 1 \
+  "is another build|this tree builds ${tree_real}" \
+  SURFACES="$tmp/other-build=.#sites.matt-site" STUB_BUILT="$tree_real"
+
+run "a plain copy of this build passes" 0 \
+  "is a plain copy of .#sites.matt-site" \
+  SURFACES="$tmp/hand=.#sites.matt-site" STUB_BUILT="$tree_real"
+
+run "a hand copy that differs fails" 1 \
+  "is a hand copy that differs from .#sites.matt-site|fix: task matt:build" \
+  SURFACES="$tmp/hand-diff=.#sites.matt-site" STUB_BUILT="$tree_real"
+
+run "a missing surface fails and names its build" 1 \
+  "is missing — nothing to publish|fix: task matt:build" \
+  SURFACES="$tmp/absent=.#sites.matt-site" STUB_BUILT="$tree_real"
+
+run "a dangling link is refused" 1 \
+  "is a link to nothing" \
+  SURFACES="$tmp/dangling=.#sites.matt-site" STUB_BUILT="$tree_real"
+
+run "a build this tree does not have is refused" 1 \
+  "which is not built here|${tmp}/never-built is missing" \
+  SURFACES="$tmp/link=.#sites.matt-site" STUB_BUILT="$tmp/never-built"
+
+run "an attr that does not evaluate cannot tell" 2 \
+  "does not evaluate here — cannot tell" \
+  SURFACES="$tmp/link=.#sites.matt-site" STUB_BUILT="$tree_real" STUB_RC=1
+
+run "a malformed pair cannot tell" 2 \
+  "is not DIR=REF" \
+  SURFACES="$tmp/tree" STUB_BUILT="$tree_real"
+
+run "two failing surfaces are counted" 1 \
+  "2 surface(s) cannot be published" \
+  SURFACES="$tmp/absent-a=.#sites.matt-site $tmp/absent-b=.#sites.matt-site" \
+  STUB_BUILT="$tree_real"
+
+run "TARGET=docs keeps the submodule query in its eval" 0 \
+  "surface(s) are this tree's build" \
+  LOG_NEEDLE=".?submodules=1#sites.fleet-docs-site.outPath" \
+  TARGET=docs DIR="$tmp/link" STUB_BUILT="$tree_real"
+
+run "an in-tree surface needs a root index.html" 1 \
+  "has no index.html|fix: bash scripts/task/neocities-push.sh --preflight" \
+  TARGET=neocities DIR="$tmp/proof-empty" STUB_BUILT="$tree_real"
+
+run "an in-tree surface with an index.html passes" 0 \
+  "is an in-tree surface with a root index.html" \
+  TARGET=neocities DIR="$tmp/proof-index" STUB_BUILT="$tree_real"
+
+run "a target that publishes elsewhere is named, not passed" 0 \
+  "dragoncourt has no outputPath in this tree — its own deploy task owns delivery" \
+  TARGET=dragoncourt STUB_BUILT="$tree_real"
+
+run "an unknown target cannot tell" 2 \
+  "'nope' is not a target" \
+  TARGET=nope STUB_BUILT="$tree_real"
+
+run "a surface no target builds is skipped, and all-skipped is not a pass" 0 \
+  "no manifest target builds it|no surface this flake builds is in scope" \
+  SURFACES="$tmp/outside=-" STUB_BUILT="$tree_real"
+
+for name in "${ran[@]}"; do
+  grep -qxF -- "$name" <<<"$expected" || {
+    echo "FAIL unlisted case: ${name}"
+    fail=1
+  }
+done
+while IFS= read -r name; do
+  [ -n "$name" ] || continue
+  printf '%s\n' "${ran[@]}" | grep -qxF -- "$name" || {
+    echo "FAIL case never ran: ${name}"
+    fail=1
+  }
+done <<<"$expected"
+
+echo "site-deploy fixture: ${cases} cases"
+[ "$fail" = 0 ] || exit 1

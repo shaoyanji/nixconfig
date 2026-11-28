@@ -52,6 +52,7 @@ tasks:
       - task: checks:docs:links
       - task: checks:site:links:test
       - task: checks:site:copies:test
+      - task: checks:site:deploy:test
       - task: checks:cv:downloads:test
       - task: checks:docs:links:test
       - task: checks:egress:identity
@@ -320,6 +321,23 @@ tasks:
       EVAL_TIMEOUT: '{{.EVAL_TIMEOUT | default ""}}'
     cmds:
       - bash scripts/task/site-deploy-check.sh
+
+  checks:site:deploy:test:
+    desc: Fixture for checks:site:deploy — a stale link, a hand copy, a missing build, and the manifest's refs
+    summary: >
+      Every publish path hands a directory to a remote through this gate, and a
+      stale one publishes with a 200 on every path, so the gate is the only
+      refusal there is. `nix` is stubbed and each answer is seeded: a link to this
+      tree's build passes, a link to another build names both, a plain copy is
+      compared and a differing one fails, missing / dangling / never-built are
+      three refusals, and an eval that fails, a malformed pair and an unknown
+      target cannot tell. `TARGET=docs` must carry `?submodules=1` into the eval
+      (the docs site is only the docs site built under that query), `TARGET=neocities`
+      is in-tree and needs a root `index.html`, `TARGET=dragoncourt` publishes
+      elsewhere and is named rather than passed, and a surface no target builds is
+      skipped while all-skipped is still exit 0. Coverage asserted both ways.
+    cmds:
+      - bash tests/site-deploy/run.sh
 
   checks:site:headers:
     desc: "[gate] The live Pages deployment applies the headers the build's _headers declares"

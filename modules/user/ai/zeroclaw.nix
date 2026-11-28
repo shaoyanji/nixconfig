@@ -1248,6 +1248,7 @@ let
         "memory_store"
         "web_search_tool"
         "web_fetch"
+        "http_request"
         "calculator"
         "glob_search"
         "content_search"

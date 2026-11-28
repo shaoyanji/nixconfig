@@ -13,6 +13,13 @@
 }: {
   programs.home-manager.enable = true;
 
+  # A 961 MiB host cannot absorb checks:quick's otherwise unbounded dependency
+  # fan-out. This taskrc is host policy, not a repo-wide default: dependencies
+  # still run in parallel on larger fleet machines.
+  home.file.".taskrc.yml".text = ''
+    concurrency: 1
+  '';
+
   home.packages = [
     pkgs.traefik
     pkgs.darkhttpd

@@ -32,6 +32,8 @@ usage: instabox.sh <command> [args]
   ssh  <name|id> [-- cmd] interactive shell, or one command
   run  <name|id> -- cmd   one command over ssh
   exec <name|id> -- cmd   one command through the API (no ssh, no token)
+  put  <name|id> <local> <remote> [mode]  upload one file through the API
+  get-file <name|id> <remote> <local>     download one file through the API
   start|stop|suspend|resume|wake <name|id>
   ports <name|id>         published ports
 EOF
@@ -69,6 +71,65 @@ api() {
     die "$(jq -r '"api " + .error.code + ": " + (.error.message // "")' <<<"$out")"
   fi
   printf '%s' "$out"
+}
+
+uri_encode() {
+  jq -rn --arg v "$1" '$v | @uri'
+}
+
+file_error() {
+  local verb="$1" code="$2" body="$3"
+  die "api file $verb failed ($code): $(printf '%s' "$body" | head -c 300 | tr '\n' ' ')"
+}
+
+# The file endpoints move raw bytes, unlike every other endpoint here. Uploads
+# are atomic on the box and downloads are atomic locally, so neither transport
+# leaves a half-written file behind as a successful-looking artifact.
+put_file() {
+  local id="$1" local_file="$2" remote_path="$3" mode="${4:-}"
+  local url out code body
+  [ -f "$local_file" ] || die "no such local file: $local_file"
+  if [ -n "$mode" ]; then
+    case "$mode" in
+      *[!0-7]* | ? | ?? | ?????*) die "mode must be three or four octal digits, not: $mode" ;;
+    esac
+  fi
+  load_key
+  url="$API/v1/machines/$id/files?path=$(uri_encode "$remote_path")&parents=true"
+  [ -n "$mode" ] && url="$url&mode=$mode"
+  out="$(curl -sS --max-time 7200 --retry 1 -X PUT \
+    -H "X-API-Key: $KEY" -H 'Content-Type: application/octet-stream' \
+    --data-binary "@$local_file" -w '\n%{http_code}' "$url")" ||
+    die "network: file upload to $remote_path unreachable"
+  code="$(printf '%s' "$out" | tail -1)"
+  body="$(printf '%s' "$out" | sed '$d')"
+  case "$code" in
+    2*) ;;
+    *) file_error upload "$code" "$body" ;;
+  esac
+}
+
+get_file() {
+  local id="$1" remote_path="$2" local_file="$3"
+  local tmp code
+  load_key
+  mkdir -p "$(dirname "$local_file")"
+  tmp="$local_file.tmp.$$"
+  code="$(curl -sS --max-time 7200 --retry 1 \
+    -H "X-API-Key: $KEY" \
+    -o "$tmp" -w '%{http_code}' \
+    "$API/v1/machines/$id/files/content?path=$(uri_encode "$remote_path")")" || {
+    rm -f "$tmp"
+    die "network: file download from $remote_path unreachable"
+  }
+  case "$code" in
+    2*)
+      mv "$tmp" "$local_file"
+      ;;
+    *)
+      file_error download "$code" "$(cat "$tmp" 2>/dev/null || true)"
+      ;;
+  esac
 }
 
 # A name is what a person remembers; an id is what never collides. Both are
@@ -202,7 +263,8 @@ case "$cmd" in
     shift || true
     [ "${1:-}" = "--" ] && shift
     [ $# -gt 0 ] || usage
-    body="$(jq -nc --arg c "$*" '{cmd: $c}')"
+    body="$(jq -nc --arg c "$*" --arg t "${INSTABOX_EXEC_TIMEOUT:-600}" \
+      '{cmd: $c, timeoutSeconds: ($t | tonumber)}')"
     out="$(api POST "/v1/machines/$id/exec" "$body")"
     # Empty stderr is the common case: printing it unconditionally is a blank
     # line before every answer, which reads as a broken command in a script.
@@ -210,6 +272,18 @@ case "$cmd" in
     [ -n "$err" ] && printf '%s\n' "$err" >&2
     jq -r '.stdout // ""' <<<"$out"
     exit "$(jq -r '.exitCode // 0' <<<"$out")"
+    ;;
+  put)
+    id="$(resolve "${1:-}")"
+    [ -n "${2:-}" ] && [ -n "${3:-}" ] || usage
+    put_file "$id" "$2" "$3" "${4:-}"
+    printf 'uploaded %s -> %s:%s\n' "$2" "$id" "$3"
+    ;;
+  get-file)
+    id="$(resolve "${1:-}")"
+    [ -n "${2:-}" ] && [ -n "${3:-}" ] || usage
+    get_file "$id" "$2" "$3"
+    printf 'downloaded %s:%s -> %s\n' "$id" "$2" "$3"
     ;;
   start | stop | suspend | resume | wake)
     id="$(resolve "${1:-}")"

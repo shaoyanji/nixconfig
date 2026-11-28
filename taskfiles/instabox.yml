@@ -59,6 +59,26 @@ tasks:
     cmds:
       - bash scripts/task/instabox.sh exec {{.CLI_ARGS}}
 
+
+  instabox:put:
+    desc: Upload one local file to a machine through the HTTP API
+    summary: >
+      `task instabox:put -- clanker ./local.tar.gz /data/home/local.tar.gz`.
+      Raw bytes cross as `application/octet-stream`; parent directories are
+      created, and the machine renames the file into place only after every
+      byte arrives. This needs no ssh route.
+    cmds:
+      - bash scripts/task/instabox.sh put {{.CLI_ARGS}}
+
+  instabox:get-file:
+    desc: Download one file from a machine through the HTTP API
+    summary: >
+      `task instabox:get-file -- clanker /data/home/result.tgz ./result.tgz`.
+      The local file is written through a temporary name and moved into place
+      only after the download succeeds. This needs no ssh route.
+    cmds:
+      - bash scripts/task/instabox.sh get-file {{.CLI_ARGS}}
+
   instabox:token:
     desc: Print a machine's ssh line (minted; cached for seven days)
     summary: >
@@ -134,17 +154,43 @@ tasks:
     cmds:
       - bash scripts/task/clanker.sh profile {{.CLI_ARGS}}
 
+
+  clanker:run:
+    desc: Run one command in the committed repo checkout on clanker
+    summary: >
+      `task clanker:run -- 'make heavy-target'` prints a job id. The committed
+      tree, including initialized submodules, is uploaded through the file API;
+      the command runs in that checkout with `CLANKER_OUT` pointing at the job's
+      output directory. Poll with `clanker:wait`/`clanker:logs` and fetch output
+      with `clanker:result`. Use `clanker:devshell` instead when the command
+      needs a flake devShell environment.
+    cmds:
+      - bash scripts/task/clanker.sh run {{.CLI_ARGS}}
+
   clanker:nix:
     desc: Build one flake attribute on clanker in the background
     summary: >
       `task clanker:nix -- 'hostChecks.x86_64-linux.fern' --wait` (a bare attr;
       the task adds the `.#`). The tree is
-      sent with `git archive HEAD` (so commit first — uncommitted work does not
-      travel), and the build runs detached from the ssh channel. This box has no
+      sent from the committed tree, including initialized submodule content (so commit first —
+      uncommitted work does not travel), and the build runs detached from the ssh channel. This box has no
       version of the fleet's cache write keys: a build here warms nothing until
       `nix copy` is given a destination deliberately.
     cmds:
       - bash scripts/task/clanker.sh nix {{.CLI_ARGS}}
+
+
+  clanker:closure:
+    desc: Build a flake attribute on clanker and import its closure into this store
+    summary: >
+      `task clanker:closure -- 'homeConfigurations.lumi.activationPackage'`. The box builds the
+      attribute, exports the runtime closure with `nix-store --export`, compresses
+      it, and this host streams it into `nix-store --import`. This is the heavy-work
+      handoff for lumi: compilation and substitution happen on the 4 vCPU / 8 GiB
+      box, while lumi only materializes the finished store paths. The local user
+      must be a Nix trusted user because export/import carries no cache signatures.
+    cmds:
+      - bash scripts/task/clanker.sh closure {{.CLI_ARGS}}
 
   clanker:go:
     desc: Build a Go package on clanker and fetch the binary
@@ -232,7 +278,7 @@ tasks:
     desc: Fetch a job's output directory back as a tar
     summary: >
       `task clanker:result -- <id>` lands in `.clanker-out/<id>/` (gitignored).
-      The box has no rsync, so the return trip is one tar over ssh.
+      The box has no rsync, so the return trip is one tar through the InstaBox file API.
     cmds:
       - bash scripts/task/clanker.sh result {{.CLI_ARGS}}
 

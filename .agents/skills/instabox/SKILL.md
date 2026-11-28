@@ -1,7 +1,7 @@
 ---
 name: instabox
-description: "Pick me to reach an InstaBox machine without their CLI, and to use clanker as the fleet's offload box: the API key in sops, an SSH token minted through the API, `exec` when no ssh is needed, and detached jobs for background builds."
-version: 0.2.0
+description: "Pick me to reach an InstaBox machine without their CLI, and to use clanker as the fleet's offload box: the API key in sops, API file upload/download, `exec` and detached jobs without ssh, plus Nix closure import for heavy work on lumi."
+version: 0.3.0
 author: Shaoyan Ji (shaoyanji), Buffy
 license: MIT
 platforms: [linux]
@@ -26,15 +26,19 @@ login, a config directory and a wholesale dependency tree; every call this skill
 makes is one HTTP request, and everything is already in the closure (`curl`,
 `jq`, `openssh`) or in sops.
 
-## The three transports, narrowest first
+## The transports, narrowest first
 
 1. **`exec` — one API call, no ssh.** `task instabox:exec -- clanker 'nproc'`.
    Returns stdout, stderr and the command's exit status; mints nothing and needs
    no `known_hosts`. This is the path for an unattended agent.
-2. **`ssh` — a real shell.** `task instabox:ssh -- clanker`, or
+2. **`put` / `get-file` — one file over the API.** These use
+   `PUT /v1/machines/<id>/files` and `GET .../files/content`. They carry raw
+   bytes without ssh, and both sides write through a temporary name before the
+   final rename. Use them for job scripts, tree archives, logs and results.
+3. **`ssh` — a real shell.** `task instabox:ssh -- clanker`, or
    `task instabox:ssh -- clanker 'uname -a'`. Use it for an interactive session, a
    pty, or a port forward.
-3. **`token` — print the ssh line** for a tool that cannot read sops. The line
+4. **`token` — print the ssh line** for a tool that cannot read sops. The line
    *is* the credential (see below), so treat it as a password.
 
 ## SSH without their CLI
@@ -89,8 +93,10 @@ work that is measured in minutes and has a result to copy back — not state.
 | One-time bring-up | `task clanker:up` — single-user Nix at `$HOME/.nix-profile`, `nix.conf` with the fleet substituters, `max-jobs = 4`, `cores = 1`, `sandbox = false` |
 | The toolbox | `task clanker:profile` — sends the tree, builds `.#homeConfigurations.clanker` (`role:lean`: git, gh, go, go-task, ripgrep, jq, yq, tmux, direnv, rsync, shellcheck) and runs the generation's own `activate` |
 | A closure build | `task clanker:nix -- '.#hostChecks.x86_64-linux.fern' --wait` |
+| A closure imported here | `task clanker:closure -- 'homeConfigurations.lumi.activationPackage'` — build remotely, stream `nix-store --export` back, import locally |
 | A Go binary | `task clanker:go -- ./modules/services/turns-dashboard --wait` |
-| Anything else | `task clanker:job -- '<cmd>'`, then `clanker:wait`, `clanker:logs`, `clanker:result` |
+| Anything in the repo checkout | `task clanker:run -- '<cmd>'`, then `clanker:wait`, `clanker:logs`, `clanker:result` |
+| Anything else | `task clanker:job -- '<cmd>'` — no tree upload |
 
 **The job is a directory**, not a process: `/data/jobs/<id>/{cmd.sh,log,exit}`. The
 wrapper writes `exit` last, so the *absence* of `exit` is what "running" means — a
@@ -98,13 +104,41 @@ pid file would go stale across the suspend the box does to itself. `setsid` star
 it, so closing the ssh channel does not kill it; the 120-minute run clock does, and
 that is why long work is written to resume from its log.
 
-**The tree travels as `git archive HEAD`**, so a build uses the last commit, not
-what is in your working tree. Commit first, or the box builds yesterday.
+**The tree travels from `HEAD`, including initialized submodule content**, so a
+build uses the last commit, not what is in your working tree. Commit first, or
+the box builds yesterday. The archive crosses through the InstaBox file API;
+SSH is no longer on the job path.
 
 **No credential goes there that can write to a cache.** Measured 2026-11-06: a
 build on clanker warms nothing, because the box holds no cachix or R2 key, and a
-result comes back only through `clanker:result` (a tar, since the image has no
-rsync). Giving it one is a deliberate temporary exception, never a default.
+result comes back only through `clanker:result` or `clanker:closure` (file API,
+since the image has no rsync). Giving it one is a deliberate temporary exception, never a default.
+
+
+## Lumi's Codespaces-shaped offload
+
+Use clanker when a command is expected to compile, evaluate broadly, install a
+large toolchain, drive a browser, or otherwise exceed lumi's 961 MiB RAM:
+
+```bash
+task clanker:run -- 'make heavy-target'
+task clanker:devshell -- ./templates/agent-shell#default 'agent-browser --version'
+task clanker:closure -- 'homeConfigurations.lumi.activationPackage'
+task clanker:nix -- 'hostChecks.x86_64-linux.fern' --wait
+```
+
+`devshell` is the interactive-environment analogue: the committed tree and the
+flake shell cross to the box. `closure` is the Nix handoff: clanker compiles or
+substitutes the closure, then lumi imports the finished store paths. A local
+activation can still create tiny profile/generation symlinks, but it must not
+compile the substantial closure. SSH gateway failure does not block either
+path; only `clanker:ssh` and `clanker:forward` still need SSH.
+
+Watch both disks, not just `/data`: the single-user Nix store is `/nix` on the
+small root filesystem, while jobs and home live on `/data`. `task clanker:status`
+prints both. If `/` has less than about 1 GiB free, stop and report the storage
+problem; do not delete `/data/nixroot`, job directories, swapfiles or the Nix
+store as an improvised fix.
 
 ## What is on the box
 

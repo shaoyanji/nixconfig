@@ -85,6 +85,36 @@
     Ctrl-C to a busy pane. If the pane is a TUI rather than a shell, treat it as
     occupied unless its own prompt is clearly idle.
 
+    ## Heavy work: route to clanker
+
+    Treat work as too heavy for lumi when it would compile a Nix package,
+    evaluate or build a whole host closure, install a large toolchain, drive a
+    browser, or use more than about 128 MiB of worker memory. Do not start that
+    work locally. Use clanker, the 4 vCPU / 8 GiB InstaBox offload machine:
+
+    ```sh
+    cd ${cfg.repoDir}
+    task clanker:status
+    task clanker:run -- 'make heavy-target'
+    task clanker:devshell -- ./templates/agent-shell#default 'agent-browser --version'
+    task clanker:nix -- 'hostChecks.x86_64-linux.lumi' --wait
+    task clanker:closure -- 'homeConfigurations.lumi.activationPackage'
+    ```
+
+    `clanker:run` is the generic checkout handoff. `clanker:devshell` is the
+    Codespaces-shaped environment handoff: the committed tree crosses to the
+    box and the command runs inside the named flake shell. `clanker:closure` is the Nix store handoff: clanker builds the
+    substantial closure and lumi imports finished store paths. Job control and
+    file transfer use the InstaBox HTTP API, so the broken SSH gateway is not
+    on the critical path. `clanker:ssh` and `clanker:forward` are optional
+    interactive conveniences, not prerequisites.
+
+    Clanker builds the committed tree, including initialized submodule content.
+    Commit first or the box builds yesterday. No cache-write credential belongs
+    on clanker. A heavy job is complete only when `task clanker:wait` returns
+    the remote status and the result artifact or imported store path has been
+    verified locally.
+
     ## Shared repository work
 
     Before editing shared files, use the xs log. On lumi, export the curl

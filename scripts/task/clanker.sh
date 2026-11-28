@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# clanker as an extension of the fleet: Nix on the box, jobs that outlive an ssh
-# channel, and results that come back as a tar because the box has no rsync.
-# Every call goes through scripts/task/instabox.sh (API key + minted ssh token),
-# so nothing here needs the provider CLI. Procedure: .agents/skills/instabox.
+# clanker as an extension of the fleet: Nix on the box, jobs that outlive the
+# API call that started them, and results that come back through InstaBox's file
+# endpoint. Job control and file transport use the HTTP API, so ssh is only the
+# optional interactive/forwarding path. Procedure: .agents/skills/instabox.
 #
 # The box gives 4 vCPU and 8 GiB for at most 120 minutes per run and suspends
 # after 30 idle ones, so a job is written to be resumable from its log and is
@@ -36,7 +36,9 @@ usage: clanker.sh <command> [args]
   wait <id> [seconds]    poll until the job exits, return its status
   result <id> [path]     tar a job's out/ (or an absolute path) back here
   cancel <id>            kill a job's process group
+  run -- <cmd>           send the tree, run a command in that checkout on the box
   nix <attr> [--wait]    send the tree, `nix build .#<attr>` on the box, print the path
+  closure <attr>         build on the box, export its closure, import it into this store
   go <pkg> [--wait]      send the tree, `go build` on the box, fetch the binary
   profile [--wait]       send the tree, build and activate homeConfigurations.clanker
   devshell <path[#shell]> [cmd]  send the tree, run a command inside that devShell
@@ -57,6 +59,18 @@ box() {
 # The API exec path: no token, no known_hosts, text back. Cheap enough to poll.
 api_exec() {
   bash "$here/instabox.sh" exec "$BOX" "$1" 2>&1
+}
+
+api_put() {
+  bash "$here/instabox.sh" put "$BOX" "$1" "$2" "${3:-}" >/dev/null
+}
+
+api_get() {
+  bash "$here/instabox.sh" get-file "$BOX" "$1" "$2" >/dev/null
+}
+
+shq() {
+  printf '%q' "$1"
 }
 
 new_id() {
@@ -83,16 +97,45 @@ mv "$dir/exit.tmp" "$dir/exit"
 
 start_job() {
   local id="$1" cmd="$2"
-  printf '%s' "$cmd" | box "set -e; mkdir -p $JOBS/$id; cat > $JOBS/$id/cmd.sh; chmod +x $JOBS/$id/cmd.sh"
-  printf '%s' "$WRAP" | box "cat > $JOBS/$id/wrap.sh; chmod +x $JOBS/$id/wrap.sh"
-  # setsid, not just nohup: the gateway closes the session when this ssh ends,
-  # and a child in the session's process group would be killed with it.
-  box "setsid nohup $JOBS/$id/wrap.sh $JOBS/$id </dev/null >/dev/null 2>&1 & sleep 1; echo started $id"
+  local tmpdir rc=0
+  tmpdir="$(mktemp -d)"
+  printf '%s' "$cmd" >"$tmpdir/cmd.sh"
+  printf '%s' "$WRAP" >"$tmpdir/wrap.sh"
+  api_put "$tmpdir/cmd.sh" "$JOBS/$id/cmd.sh" &&
+    api_put "$tmpdir/wrap.sh" "$JOBS/$id/wrap.sh" &&
+    api_exec "chmod 755 $JOBS/$id/cmd.sh $JOBS/$id/wrap.sh; setsid nohup $JOBS/$id/wrap.sh $JOBS/$id </dev/null >/dev/null 2>&1 & sleep 1; echo started $id" >/dev/null ||
+    rc=$?
+  rm -f "$tmpdir/cmd.sh" "$tmpdir/wrap.sh"
+  rmdir "$tmpdir"
+  return "$rc"
 }
 
 push_tree() {
-  local src="/data/src/$1"
-  git -C "$ROOT" archive --format=tar HEAD | box "mkdir -p $src && tar -xf - -C $src && echo unpacked >&2"
+  local id="$1"
+  local src="/data/src/$id" archive="$JOBS/$id.tree.tgz"
+  local stage tmp rc=0 path commit
+  stage="$(mktemp -d)"
+  tmp="$(mktemp)"
+  (
+    cd "$ROOT"
+    git archive --format=tar HEAD | tar -xf - -C "$stage"
+    while read -r _ path; do
+      [ -n "$path" ] || continue
+      commit="$(git ls-tree HEAD "$path" | awk '$2 == "commit" {print $3; exit}')"
+      [ -n "$commit" ] || die "submodule $path has no gitlink in HEAD"
+      git -C "$ROOT/$path" archive --prefix="$path/" "$commit" 2>/dev/null | tar -xf - -C "$stage" ||
+        die "submodule $path is not initialized at $commit"
+    done < <(git config --file .gitmodules --get-regexp path 2>/dev/null || true)
+    tar -czf "$tmp" -C "$stage" .
+  ) || rc=$?
+  if [ "$rc" -eq 0 ]; then
+    api_put "$tmp" "$archive" &&
+      api_exec "mkdir -p $(shq "$src") && tar -xzf $(shq "$archive") -C $(shq "$src") && rm -f $(shq "$archive")" >/dev/null ||
+      rc=$?
+  fi
+  rm -rf "$stage"
+  rm -f "$tmp"
+  return "$rc"
 }
 
 cmd="${1:-}"
@@ -103,7 +146,7 @@ case "$cmd" in
     box "$*"
     ;;
   up)
-    box 'set -eu
+    api_exec 'set -eu
 export PATH="$HOME/.nix-profile/bin:$PATH"
 if ! command -v nix >/dev/null 2>&1; then
   echo "installing nix (single-user, no daemon) ..."
@@ -119,7 +162,8 @@ max-jobs = 4
 cores = 1
 sandbox = false
 auto-optimise-store = true
-min-free = 2147483648
+min-free = 268435456
+max-free = 1073741824
 CONF
 "$HOME/.nix-profile/bin/nix" --version
 du -sh /nix 2>/dev/null || true'
@@ -160,7 +204,7 @@ done'
     ;;
   logs)
     require_id "${1:-}"
-    box "tail -n ${2:-40} $JOBS/$1/log 2>/dev/null || echo 'no log yet'"
+    api_exec "tail -n ${2:-40} $JOBS/$1/log 2>/dev/null || echo 'no log yet'"
     ;;
   wait)
     require_id "${1:-}"
@@ -187,15 +231,29 @@ done'
     require_id "${1:-}"
     src="${2:-$JOBS/$1/out}"
     mkdir -p "$SOUT/$1"
-    box "test -e $src || { echo 'no such path on the box: $src' >&2; exit 1; }; tar -C $(dirname "$src") -czf - $(basename "$src")" >"$SOUT/$1.tgz" ||
+    remote_tgz="$JOBS/$1/result.tgz"
+    api_exec "test -e $(shq "$src") || { echo 'no such path on the box' >&2; exit 1; }; tar -C $(shq "$(dirname "$src")") -czf $(shq "$remote_tgz") $(shq "$(basename "$src")")" >/dev/null ||
       die "nothing to fetch from $src"
+    api_get "$remote_tgz" "$SOUT/$1.tgz" || die "download failed for $remote_tgz"
     tar -xzf "$SOUT/$1.tgz" -C "$SOUT/$1"
     rm -f "$SOUT/$1.tgz"
     printf 'fetched %s -> %s\n' "$src" "$SOUT/$1/$(basename "$src")"
     ;;
   cancel)
     require_id "${1:-}"
-    box "pkill -TERM -f '$JOBS/$1/' || true; echo 143 > $JOBS/$1/exit; echo cancelled $1"
+    api_exec "pkill -TERM -f '$JOBS/$1/' || true; echo 143 > $JOBS/$1/exit; echo cancelled $1"
+    ;;
+  run)
+    [ "${1:-}" = "--" ] && shift
+    [ $# -gt 0 ] || usage
+    id="$(new_id)"
+    push_tree "$id"
+    start_job "$id" "set -euo pipefail
+export CLANKER_OUT=$JOBS/$id/out
+mkdir -p \"\$CLANKER_OUT\"
+cd /data/src/$id
+$*" >/dev/null
+    printf '%s\n' "$id"
     ;;
   nix)
     attr="${1:-}"
@@ -215,6 +273,43 @@ nix path-info -S \"\$(cat $JOBS/$id/out.path)\" | tail -1" >/dev/null
       bash "$here/clanker.sh" logs "$id" 200
       exit "$rc"
     fi
+    ;;
+  closure)
+    attr="${1:-}"
+    [ -n "$attr" ] || usage
+    id="$(new_id)"
+    push_tree "$id"
+    start_job "$id" "set -euo pipefail
+export PATH=\"\$HOME/.nix-profile/bin:\$PATH\"
+cd /data/src/$id
+nix build -L '.#$attr' --no-link --print-out-paths | tee $JOBS/$id/out.path
+out=\"\$(cat $JOBS/$id/out.path)\"
+nix-store -qR \"\$out\" > $JOBS/$id/closure.paths
+printf 'paths: '; wc -l < $JOBS/$id/closure.paths" >/dev/null
+    printf '%s\n' "$id"
+    rc=0
+    bash "$here/clanker.sh" wait "$id" || rc=$?
+    bash "$here/clanker.sh" logs "$id" 120
+    if [ "$rc" -eq 0 ]; then
+      mkdir -p "$SOUT/$id"
+      api_get "$JOBS/$id/closure.paths" "$SOUT/$id/closure.paths"
+      : >"$SOUT/$id/missing.paths"
+      while IFS= read -r store_path; do
+        [ -e "$store_path" ] || printf '%s\n' "$store_path" >>"$SOUT/$id/missing.paths"
+      done <"$SOUT/$id/closure.paths"
+      missing_count="$(wc -l <"$SOUT/$id/missing.paths")"
+      if [ "$missing_count" -eq 0 ]; then
+        echo 'closure already present in the local store'
+      else
+        api_put "$SOUT/$id/missing.paths" "$JOBS/$id/missing.paths"
+        INSTABOX_EXEC_TIMEOUT=600 api_exec "nix-store --export \$(cat $JOBS/$id/missing.paths) | gzip -1 > $JOBS/$id/closure.nar.gz" >/dev/null
+        api_get "$JOBS/$id/closure.nar.gz" "$SOUT/$id/closure.nar.gz"
+        gzip -dc "$SOUT/$id/closure.nar.gz" | nix-store --import
+        printf 'imported %s missing paths into the local store\n' "$missing_count"
+      fi
+      rm -f "$SOUT/$id/closure.nar.gz" "$SOUT/$id/closure.paths" "$SOUT/$id/missing.paths"
+    fi
+    exit "$rc"
     ;;
   profile)
     # The lean toolbox, activated from this tree's pinned home-manager rather
@@ -277,7 +372,7 @@ nix develop --accept-flake-config '$flake' --command bash -c '$cmd'" >/dev/null
     shift 2 || true
     cmd="${1:-}"
     [ -n "$name" ] && [ -n "$cmd" ] || usage
-    box "set -e
+    api_exec "set -e
 export PATH=\"\$HOME/.nix-profile/bin:\$PATH\"
 mkdir -p /data/svc
 tmux has-session -t 'svc-$name' 2>/dev/null && { echo 'already running: svc-$name' >&2; exit 1; }
@@ -288,7 +383,7 @@ tmux has-session -t 'svc-$name' >/dev/null && echo 'started svc-$name on the box
 tmux capture-pane -p -t 'svc-$name' | tail -5"
     ;;
   services)
-    box 'set +e
+    api_exec 'set +e
 export PATH="$HOME/.nix-profile/bin:$PATH"
 for f in /data/svc/*.port; do
   [ -e "$f" ] || continue
@@ -307,7 +402,7 @@ exit 0'
   stop-serve)
     name="${1:-}"
     [ -n "$name" ] || usage
-    box "export PATH=\"\$HOME/.nix-profile/bin:\$PATH\"; tmux kill-session -t 'svc-$name' 2>/dev/null && echo 'stopped svc-$name' || echo 'not running: svc-$name'; rm -f /data/svc/$name.port"
+    api_exec "export PATH=\"\$HOME/.nix-profile/bin:\$PATH\"; tmux kill-session -t 'svc-$name' 2>/dev/null && echo 'stopped svc-$name' || echo 'not running: svc-$name'; rm -f /data/svc/$name.port"
     ;;
   go)
     pkg="${1:-}"

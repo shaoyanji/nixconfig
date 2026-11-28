@@ -4,7 +4,7 @@
 #   1. an over-MAX blob in committed history → --history exits 1 naming it
 #   2. the same blob staged but uncommitted  → --index exits 1 naming it
 #   3. an over-MAX path inside ALLOW globs   → allowed, exit 0
-#   4. the live tree                          → --history passes (checks:quick green)
+#   4. the live tree                          → --history names only the shipped plates
 set -uo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd "$here/../.." && pwd)"
@@ -51,15 +51,22 @@ else
   echo "$out" | tail -4; fail=1
 fi
 
-# 4. the live tree is designed-red in --history: the four legacy blobs the
-# script's own header names stay reachable until a history rewrite. The honest
-# live assertion is discrimination — exactly those four, nothing new.
+# 4. the live tree is designed-red in --history. Bisected 2026-11-28 the set it
+# names is exactly the two plates the tree ships: no skyline or STL object is
+# reachable from any ref in this clone and the clone is not shallow, so the
+# year-old blobs the gate's header describes are no longer history here. The
+# honest live assertion is discrimination — those two paths, nothing new.
+plates="wallpapers/nixconfig-dark.png wallpapers/nordic-fjord-blue-hour.png"
 out=$(cd "$repo" && bash scripts/task/repo-blobs.sh --history 2>&1); rc=$?
 overs=$(printf '%s' "$out" | grep -c 'OVER')
-if [ $rc -eq 1 ] && [ "$overs" -eq 4 ] && ! printf '%s' "$out" | grep 'OVER' | grep -qvE 'skyline|wallpaper'; then
-  echo "ok   live tree --history names exactly the 4 documented legacy blobs, no new drift"
+new_drift=0
+for p in $(printf '%s' "$out" | grep 'OVER' | awk '{print $3}'); do
+  case " $plates " in *" $p "*) : ;; *) new_drift=1 ;; esac
+done
+if [ $rc -eq 1 ] && [ "$overs" -eq 2 ] && [ "$new_drift" -eq 0 ]; then
+  echo "ok   live tree --history names exactly the two shipped plates, no new drift"
 else
-  echo "FAIL live tree: rc=$rc overs=$overs — expected rc=1 with exactly the 4 documented legacy blobs" >&2
+  echo "FAIL live tree: rc=$rc overs=$overs new_drift=$new_drift — expected rc=1 naming only the two plates" >&2
   printf '%s' "$out" | grep 'OVER' | head -6; fail=1
 fi
 

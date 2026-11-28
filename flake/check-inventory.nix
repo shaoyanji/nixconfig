@@ -29,6 +29,8 @@
     "checks:counts" = "leaf";
     "checks:counts:test" = "leaf";
     "checks:cv:downloads:test" = "leaf";
+    "checks:cv:letter" = "leaf";
+    "checks:cv:letter:test" = "leaf";
     "checks:cv:published" = "leaf";
     "checks:decision:cache" = "leaf";
     "checks:decision:ensemble" = "leaf";

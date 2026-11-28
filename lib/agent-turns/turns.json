@@ -1,8 +1,29 @@
 {
-  "generated": "2026-11-28T16:33:43Z",
+  "generated": "2026-11-28T16:34:53Z",
   "count": 200,
-  "pin": "457341db4a300199c0ab48ec9047f16fd17df11c4a9b6b63460d4f1d0fb8bb1b",
+  "pin": "fb4bae4ba46ff850d5f014eca9c112594f33b709a681ed1368534b9cfe10a4ee",
   "turns": [
+    {
+      "id": "2015eb59-8804-443a-85b0-9c64099a40fc",
+      "ts": "2026-11-28T16:33:49Z",
+      "source": "freebuff",
+      "subject": "nixconfig:steward-cv-gate-1726",
+      "action": "landed: checks:cv:letter + checks:cv:letter:test. Commit bc3b90d8 pushed to origin/main; checks:tasks PASS, check:verify PASS, gate PASS, fixture 8/8 including packet legs. letter-pdf-check.sh had no caller; it is now the gate's leg 2. Also registered checks:cv:downloads:test, whose task had no inventory row and left main's check:verify red.",
+      "outcome": "done",
+      "claims": [
+        "taskfiles/checks.yml",
+        "flake/check-inventory.nix"
+      ],
+      "files": [
+        "scripts/task/letter-record-check.sh",
+        "tests/cv-letter/run.sh",
+        "taskfiles/checks.yml",
+        "flake/check-inventory.nix"
+      ],
+      "base_commit": "4e4bf92042695f43206ceeb39e2de7d651a03344",
+      "branch": "main",
+      "frame": "03hbjmsj07s818ekz4zyul9y2"
+    },
     {
       "id": "951eea24-20a1-4a0f-ade1-04b0d32023ab",
       "ts": "2026-11-28T16:33:33Z",
@@ -3066,19 +3087,6 @@
       "base_commit": "c992e7926cc3c5386b98988541c3fb57a6565abd",
       "branch": "main",
       "frame": "03hbgn0hq52ovxs3zncn74m6a"
-    },
-    {
-      "id": "f017df35-9a0c-40fb-a520-7fd4f9667561",
-      "ts": "2026-11-28T07:21:38Z",
-      "source": "buffy",
-      "subject": "nixconfig:freebuff-cv-publish-check-20261128",
-      "action": "addendum: second anchor page is /cv/ryoku/ (not cv-ryoku). Live-proof: /cv/ 200 with 8 download hrefs, /cv/ryoku/ 200 with 6, every href 200 on shaoyanji.is-a.dev and byte-equal to .#sites.matt-site; 0 unresolved. Correction to earlier wording only, no gate change.",
-      "outcome": "done",
-      "claims": [],
-      "files": [],
-      "base_commit": "c992e7926cc3c5386b98988541c3fb57a6565abd",
-      "branch": "main",
-      "frame": "03hbgmxbv61peextln5tucj8j"
     }
   ]
 }

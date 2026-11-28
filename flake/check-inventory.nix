@@ -231,6 +231,8 @@
     "checks:nixvim:chain:test" = "leaf";
     "checks:zed-mcp:chain" = "leaf";
     "checks:zed-mcp:chain:test" = "leaf";
+    "checks:clanker:browser:hygiene" = "leaf";
+    "checks:clanker:browser:hygiene:test" = "leaf";
     "checks:niri-flake:chain" = "leaf";
     "checks:niri-flake:chain:test" = "leaf";
     "checks:antigravity:chain" = "leaf";

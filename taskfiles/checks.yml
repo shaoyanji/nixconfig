@@ -123,6 +123,8 @@ tasks:
       - task: checks:niri-flake:chain:test
       - task: checks:zed-mcp:chain
       - task: checks:zed-mcp:chain:test
+      - task: checks:clanker:browser:hygiene
+      - task: checks:clanker:browser:hygiene:test
       - task: checks:repo:agents-ceiling
       - task: checks:repo:agents-ceiling:test
       - task: checks:notes
@@ -2766,6 +2768,23 @@ tasks:
     desc: Fixture for checks:zed-mcp:chain — seeds the consumerless zed-mcp import, exit 1 naming it
     cmds:
       - bash tests/zed-mcp-chain/run.sh
+
+  checks:clanker:browser:hygiene:
+    desc: "[gate] clanker browser state stays inside an owned cleanup boundary — canonical tmpfs plus legacy containment"
+    summary: >
+      The canonical browser lane must keep HOME, XDG cache and TMPDIR on the
+      container's ephemeral `/browser` tmpfs, while the janitor removes job
+      scratch without deleting unfetched output. The legacy per-command adapter
+      has no container around it, so it must contain HOME/TMPDIR/XDG state under
+      `/data/tmp`, reap stale session runtimes, and remove its exact runtime on
+      `close`. Static plus print-remote-command inspection, ~0.2 s, no eval.
+    cmds:
+      - bash scripts/task/clanker-browser-hygiene-check.sh
+
+  checks:clanker:browser:hygiene:test:
+    desc: Fixture for checks:clanker:browser:hygiene — seeds tmpfs, close-cleanup and unfetched-output regressions, exit 1 naming them
+    cmds:
+      - bash tests/clanker-browser-hygiene/run.sh
 
   checks:antigravity:chain:
     desc: "[gate] user.ai owns the antigravity-cli HM leaf; fern subtracts it — the dead-import watch"

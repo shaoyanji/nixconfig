@@ -34,7 +34,9 @@
 #
 # Env: ARTIFACT (default /tmp/matt-site — the output of `task matt:build`),
 # PACKETS (default the is-a.dev checkout's `assets/files/packets`; a machine
-# without that checkout simply has no packets to read).
+# without that checkout simply has no packets to read), ROOT (default this
+# checkout — the corpora are data, so the fixture asks the same question of a
+# copy rather than editing the tree).
 # Builds nothing, writes nothing.
 #
 # EXIT
@@ -46,14 +48,17 @@
 #      corpus that will not parse
 set -uo pipefail
 
-root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+root=${ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}
 ARTIFACT="${ARTIFACT:-/tmp/matt-site}"
 PACKETS="${PACKETS:-$HOME/Documents/shaoyanji.is-a.dev/assets/files/packets}"
 
 # The render leg asks whether a stack item reaches a built PDF, so an artifact
-# from another tree answers for claims this one may already have dropped.
+# from another tree answers for claims this one may already have dropped. The
+# helper comes from this checkout, not `$root`: ROOT names a corpus, and the
+# fixture's copy carries no scripts.
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 if [ -d "$ARTIFACT" ]; then
-  COPIES="$ARTIFACT=.#sites.matt-site" bash "$root/scripts/task/site-copies-check.sh" || {
+  COPIES="$ARTIFACT=.#sites.matt-site" bash "$here/site-copies-check.sh" || {
     echo "cv-evidence-check: $ARTIFACT is not this tree's build — run task matt:build" >&2
     exit 2
   }

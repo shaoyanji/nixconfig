@@ -1,8 +1,70 @@
 {
-  "generated": "2026-11-28T17:41:59Z",
+  "generated": "2026-11-28T17:43:07Z",
   "count": 200,
-  "pin": "24fc1ccb2a2a7d72f7fbae697b53fa75e57f7db84e024d13ac1072f11c04ef47",
+  "pin": "21e6145dbb270c34ccd83dbe6e3fd806ffb0896e708c8f3aad0d0fdd2933a784",
   "turns": [
+    {
+      "id": "77a530b8-8130-4194-8fb1-c18a8bb415d7",
+      "ts": "2026-11-28T17:42:56Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:steward-chain-ssh4-1842",
+      "action": "chain-change 0.98: prune dead HM chain, checks:host per chain, push",
+      "outcome": "in_progress",
+      "claims": [
+        "modules/home-manager"
+      ],
+      "files": [],
+      "base_commit": "4c30824a9b0fdea4bdbeec9d1fb8a73a1b3b868d",
+      "branch": "main",
+      "frame": "03hbk0am8izf1xk7cifm4d6c9"
+    },
+    {
+      "id": "f96f6cda-76f5-443b-86e5-939401ac4545",
+      "ts": "2026-11-28T17:42:56Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:steward-gate-freebuff-1842",
+      "action": "gate-change 1.00: site:published fail-first fixture, check:verify, push",
+      "outcome": "in_progress",
+      "claims": [
+        "scripts/task/site-published-check.sh",
+        "taskfiles/checks.yml"
+      ],
+      "files": [],
+      "base_commit": "4c30824a9b0fdea4bdbeec9d1fb8a73a1b3b868d",
+      "branch": "main",
+      "frame": "03hbk0akrii586ghd1bnxn2h8"
+    },
+    {
+      "id": "17bf9ee7-9cc7-4f38-9ebb-7c7980e19446",
+      "ts": "2026-11-28T17:42:55Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:steward-note-devin-1842",
+      "action": "note-change 1.00: falsified byte-proof note + exit criterion; checks:kg",
+      "outcome": "in_progress",
+      "claims": [
+        "AGENTS.nix"
+      ],
+      "files": [],
+      "base_commit": "4c30824a9b0fdea4bdbeec9d1fb8a73a1b3b868d",
+      "branch": "main",
+      "frame": "03hbk0ajasyljymchwdmmb9xl"
+    },
+    {
+      "id": "b5ada549-62b0-4e7d-87ac-a7c206fe108d",
+      "ts": "2026-11-28T17:42:41Z",
+      "source": "freebuff",
+      "subject": "nixconfig:wall-batch-heaven-hell",
+      "action": "24 heaven/hell battle wallpapers rendered from a 100-brief bank (3 viewed first: ophanim, angel-vs-sorcerer portal, angel-vs-burning-colossus) and published: manifest 884->907, 55ebfb0a.bountystash-assets.pages.dev live, new asset 200. Burst window caps ~4 min/plate, so the remaining 77 briefs run detached as image-batch-hh2; 66 of today's allowance unspent, tail spills past 00:00Z reset.",
+      "outcome": "in_progress",
+      "claims": [
+        "~/.local/state/image-batch",
+        "~/Pictures/generated/src/wall/2026-11-28/batch-heaven-hell"
+      ],
+      "files": [],
+      "base_commit": "b25779ce423ce9391eb53d43f7eda9c4e9d84f1b",
+      "branch": "main",
+      "frame": "03hbk08v7pi3nv88zxb0xw3ot"
+    },
     {
       "id": "803fdf5e-32b3-45ad-9e8a-c5bbab142ba6",
       "ts": "2026-11-28T17:40:53Z",
@@ -3115,72 +3177,6 @@
       "base_commit": "a52d4e5e83e1c623f554858e087360432e24affd",
       "branch": "main",
       "frame": "03hbhtwb4ulb4u9im7jvn80eb"
-    },
-    {
-      "id": "cb6da8a7-d7ff-4568-ac4e-bf0b9897569b",
-      "ts": "2026-11-28T10:49:19Z",
-      "source": "devin",
-      "subject": "nixconfig:devin-flake-projection-gate-2026-11-28",
-      "action": "claim: add and prove the missing bounded projection-eval gate for every flake-projected host",
-      "outcome": "in_progress",
-      "claims": [
-        "taskfiles/checks.yml",
-        "scripts/task",
-        "flake/check-inventory.nix",
-        "tests/"
-      ],
-      "files": [],
-      "base_commit": "d2cf5a3ab991c67cf01db7d91f3541fe2e8d7865",
-      "branch": "main",
-      "frame": "03hbhrhxg63mgoxl59f219l0g"
-    },
-    {
-      "id": "741e422a-519b-4e77-afe2-3ac28d4e4143",
-      "ts": "2026-11-28T10:48:45Z",
-      "source": "tmux-pane-steward",
-      "subject": "nixconfig:pane-2-freebuff-gate-20261128",
-      "action": "gate-change: gate the blog build verify blog main tracks origin/main",
-      "outcome": "in_progress",
-      "claims": [
-        "blog",
-        "/cv/"
-      ],
-      "files": [],
-      "base_commit": "d2cf5a3ab991c67cf01db7d91f3541fe2e8d7865",
-      "branch": "main",
-      "frame": "03hbhrdwrpfsozs1dkdju6lbx"
-    },
-    {
-      "id": "674d58c2-5c3d-4106-80ac-885c1c6027a9",
-      "ts": "2026-11-28T10:48:45Z",
-      "source": "tmux-pane-steward",
-      "subject": "nixconfig:pane-1-devin-gate-20261128",
-      "action": "gate-change: add and verify next missing check on flake-projected hosts",
-      "outcome": "in_progress",
-      "claims": [
-        "flake/hosts",
-        "flake/outputs.nix"
-      ],
-      "files": [],
-      "base_commit": "d2cf5a3ab991c67cf01db7d91f3541fe2e8d7865",
-      "branch": "main",
-      "frame": "03hbhrdv2c71n1s4fh6x35euu"
-    },
-    {
-      "id": "0dd161a0-8171-4e44-81ec-3a42bd1f4ee7",
-      "ts": "2026-11-28T10:44:19Z",
-      "source": "freebuff",
-      "subject": "nixconfig:pane-2-freebuff-publish-20261128",
-      "action": "landed: /cv/ surface already current — .#sites.matt-site built from HEAD d2cf5a3a matches the blog checkout and live byte-for-byte (6 CV PDFs), 8 download anchors 200 on /cv/ and 3 on /cv/ryoku/; blog main == origin/main at c629d10 (Build and Deploy 46119108172 success); no tree change, nothing pushed | gate: agents:cv:publish-check PASS",
-      "outcome": "done",
-      "claims": [
-        "lib/matt/cv-*.json",
-        "AGENTS.nix"
-      ],
-      "files": [],
-      "base_commit": "d2cf5a3ab991c67cf01db7d91f3541fe2e8d7865",
-      "branch": "main",
-      "frame": "03hbhqiq7cv9wcvh3iss00ssv"
     }
   ]
 }

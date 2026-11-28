@@ -62,10 +62,11 @@ inventory entry, resolved as `fleet.hmBaseFeatures`/`fleet.hmAiFeatures`
 | cassini | chain (`base macos`) | darwin — `desktop`/`niri` layer self-gates on Linux; eval-level trap documented in roles/home.nix |
 
 Feature → module map (`roles/home.nix`): `systemd-policy` `shell` `dev`
-`ai` (antigravity-cli + selector-daemon) `browser` (zen + aria2)
-`media` (multimedia + kitty) `desktop` (suite + niri, the latter gated by
-`dankShell`) `minimal` (roles.minimal — the user.base + user.ai floor). Every
-host above names `minimal` first, preserving the old unconditional order.
+`ai` (selector-daemon; the antigravity-cli leaf itself arrives through
+minimal → user.ai) `browser` (zen + aria2) `media` (multimedia + kitty)
+`desktop` (suite + niri, the latter gated by `dankShell`) `minimal`
+(roles.minimal — the user.base + user.ai floor). Every host above names
+`minimal` first, preserving the old unconditional order.
 
 ## Chain C — HM integration without the role
 

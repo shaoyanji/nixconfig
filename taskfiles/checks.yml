@@ -82,6 +82,7 @@ tasks:
       - task: checks:modules:dead:test
       - task: checks:services:retired
       - task: checks:services:retired:test
+      - task: checks:modules:validate:test
       - task: checks:nushell:abi:test
       - task: checks:nixvim:chain
       - task: checks:nixvim:chain:test
@@ -2571,6 +2572,11 @@ tasks:
     desc: Fixture for checks:shell:chain — seeds the three shadowing chain imports, exit 1 naming them
     cmds:
       - bash tests/shell-chain/run.sh
+
+  checks:modules:validate:test:
+    desc: Fixture for checks:modules:validate — missing-file knob and corrupt TOML exit nonzero
+    cmds:
+      - bash tests/modules-validate/run.sh
 
   checks:services:retired:
     desc: "[gate] An enable-gated service module nothing enables — the retired-import watch"

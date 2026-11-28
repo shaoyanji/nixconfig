@@ -230,6 +230,7 @@ validate_registry() {
     gum style --foreground 42 "✓ All $(yq '.knobs | length' "$MODULES_FILE") knobs validated successfully with existing module paths!"
   else
     gum style --foreground 196 "✗ Found ${errors} validation errors in modules.toml."
+    return 1
   fi
 }
 
@@ -287,7 +288,7 @@ main_menu() {
         read -r -p "Press Enter to continue..." || true
         ;;
       "validate"*)
-        validate_registry
+        validate_registry || true
         echo ""
         read -r -p "Press Enter to continue..." || true
         ;;

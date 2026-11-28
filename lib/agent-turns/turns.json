@@ -1,8 +1,55 @@
 {
-  "generated": "2026-11-28T16:21:43Z",
+  "generated": "2026-11-28T16:27:26Z",
   "count": 200,
-  "pin": "247e50c03d18d835672a8d481c5b0a6c351303a84313d6fed27f3d36250b55d7",
+  "pin": "79882ff5b631bfd47b80a70d04902243fc4be255e8851174d1a1602ddf2ee866",
   "turns": [
+    {
+      "id": "a8033bc0-d282-43bb-abba-4d2d1690d846",
+      "ts": "2026-11-28T16:27:17Z",
+      "source": "freebuff",
+      "subject": "nixconfig:steward-cv-gate-1726",
+      "action": "claim: freebuff on the next CV drift gate, fail-first, then push origin/main. Surveying which cv-* script has no gate yet and coordinating around the lane already editing checks.yml (cv-downloads landed at 96f38bfc).",
+      "outcome": "in_progress",
+      "claims": [
+        "taskfiles/checks.yml",
+        "scripts/task",
+        "tests"
+      ],
+      "files": [],
+      "base_commit": "12ff01552e25aad2081cb5a84b6ae72cb353095c",
+      "branch": "main",
+      "frame": "03hbjlikdqw6q8lsqwhud4uc0"
+    },
+    {
+      "id": "ce4558c6-3c4e-446b-a79f-f10a8b837a39",
+      "ts": "2026-11-28T16:26:34Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:steward-cv-gate-1726",
+      "action": "gate-change 1.00/1.00: next CV drift gate, fail-first, push origin/main",
+      "outcome": "in_progress",
+      "claims": [
+        "cv-site-redesign.md",
+        "AGENTS.nix",
+        "checks.yml"
+      ],
+      "files": [],
+      "base_commit": "12ff01552e25aad2081cb5a84b6ae72cb353095c",
+      "branch": "main",
+      "frame": "03hbjldk48a9vwlcaoid64nst"
+    },
+    {
+      "id": "07ab5fcc-27de-4fac-b7fe-b15c15b6dd61",
+      "ts": "2026-11-28T16:21:56Z",
+      "source": "freebuff",
+      "subject": "nixconfig:steward-egress-gate-1718",
+      "action": "landed: checks:egress:identity refuses a public IPv4 in the egress note (loopback/RFC1918/tailnet exempt); fixture is the note's own text at 4e699181, which exits 1 naming 79.215.107.59, and the corrected AS-only note, live AGENTS.nix and a noteless file cover exit 0/0/2 | note: egress-architecture carries the gate line, AGENTS.nix 519696/519700 | gate: checks:egress:identity:test 4/4 PASS, checks:tasks PASS, checks:prose PASS, checks:yaml:lint 49 PASS, alejandra clean",
+      "outcome": "done",
+      "claims": [],
+      "files": [],
+      "base_commit": "46614f8a1b58642b9e2a12c3d076022fb5fe2666",
+      "branch": "main",
+      "frame": "03hbjkgytp49xseiz5a8x99tm"
+    },
     {
       "id": "01b4424e-9015-4180-8f56-c3a2ec7e61ab",
       "ts": "2026-11-28T16:21:34Z",
@@ -3028,48 +3075,6 @@
       "base_commit": "c992e7926cc3c5386b98988541c3fb57a6565abd",
       "branch": "main",
       "frame": "03hbglgoi9nubye400beq2p1s"
-    },
-    {
-      "id": "cd494341-74b2-498c-a77e-04628dfefe6f",
-      "ts": "2026-11-28T07:13:48Z",
-      "source": "buffy",
-      "subject": "nixconfig:freebuff-cv-ats-verify-20261128",
-      "action": "claim(rerun): rebuild cv-ats from origin/main in a detached worktree, cmp all 9 live documents + report.json, redeploy only on drift, run the published gate",
-      "outcome": "in_progress",
-      "claims": [
-        "lib/cv-ats-site.nix",
-        "taskfiles/site-manifest.json"
-      ],
-      "files": [],
-      "base_commit": "c992e7926cc3c5386b98988541c3fb57a6565abd",
-      "branch": "main",
-      "frame": "03hbgleb5k0436h6evogzb216"
-    },
-    {
-      "id": "ebb8b4c1-ab8e-4109-8fea-db084b89c2df",
-      "ts": "2026-11-28T07:12:42Z",
-      "source": "tmux-pane-steward",
-      "subject": "nixconfig:pane-2-freebuff-cv-ats-publish",
-      "action": "verify cv-ats against origin/main: rebuild, diff, gate, push",
-      "outcome": "in_progress",
-      "claims": [],
-      "files": [],
-      "base_commit": "c992e7926cc3c5386b98988541c3fb57a6565abd",
-      "branch": "main",
-      "frame": "03hbgl6icrhu3zvn77pd3e2nu"
-    },
-    {
-      "id": "cd190241-c200-475a-8cd5-6aeb764fe845",
-      "ts": "2026-11-28T07:11:11Z",
-      "source": "buffy",
-      "subject": "nixconfig:freebuff-cv-ats-verify-20261128",
-      "action": "landed: verified against origin/main. Detached worktree at c992e792 rebuilt .#sites.cv-ats-site -> r83jw9cm, identical store path to the local build. Live 9 documents + report.json + 6 logs = 15/15 cmp-identical, 0 drift, so no redeploy. Gates PASS: checks:site:published:ats 15/15, :orphans:ats 7/7. No tree change, nothing to push: HEAD == origin/main == c992e792.",
-      "outcome": "done",
-      "claims": [],
-      "files": [],
-      "base_commit": "c992e7926cc3c5386b98988541c3fb57a6565abd",
-      "branch": "main",
-      "frame": "03hbgkvtxz2jcd87mhmeatfx0"
     }
   ]
 }

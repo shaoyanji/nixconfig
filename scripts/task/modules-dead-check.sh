@@ -78,7 +78,6 @@ for nf in nixfiles:
 # The keep-list: each entry is a documented deliberate record, with the
 # evidence. An entry here that loses its evidence is drift of its own.
 keeps = {
-    'profiles.impermanence-greeter': 'intentionally not imported — hosts/ares/configuration.nix',
     'services.gokrazy': 'module output is the spec scripts/task/gok.sh renders',
     'user.ai.dsh-launcher': 'retired leaf slot — modules/user/ai/default.nix',
     'user.ai.reasonix': 'retired leaf slot — modules/user/ai/default.nix',

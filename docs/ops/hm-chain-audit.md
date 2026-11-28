@@ -49,6 +49,15 @@ inventory entry, resolved as `fleet.hmBaseFeatures`/`fleet.hmAiFeatures`
 (embedded, via `home-manager-shared`) or straight into `extraSpecialArgs`
 (containers/demo/standalone).
 
+The shell input list is exact about which niri-flake HM module it needs:
+`inputs.niri.homeModules.config` renders `programs.niri.settings` into
+`niri/config.kdl` and provides `config.lib.niri.actions`. The wider
+`homeModules.niri` wrapper only adds package/keyring/portal configuration
+behind the HM `programs.niri.enable`, which embedded fleet hosts never set —
+the NixOS compositor owns that half. Poseidon's toplevel drv was byte-identical
+across the substitution on 2026-11-28; `checks:niri-flake:chain` owns the
+invariant.
+
 `home-manager-shared` is imported by exactly two global modules:
 
 - `modules/global/nixos.nix` → the `nixos` feature → **11 hosts**

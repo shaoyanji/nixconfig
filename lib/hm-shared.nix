@@ -13,7 +13,7 @@
   homeAgents = self.modules."user.ai.home-agents";
   taskShim = self.modules."user.task-shim";
   dankShell = [
-    inputs.niri.homeModules.niri
+    inputs.niri.homeModules.config
     inputs.dms.homeModules.dank-material-shell
     inputs.dms.homeModules.niri
   ];

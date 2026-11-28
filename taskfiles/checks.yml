@@ -93,6 +93,8 @@ tasks:
       - task: checks:nushell:abi:test
       - task: checks:nixvim:chain
       - task: checks:nixvim:chain:test
+      - task: checks:niri-flake:chain
+      - task: checks:niri-flake:chain:test
       - task: checks:antigravity:chain
       - task: checks:antigravity:chain:test
       - task: checks:shell:chain
@@ -2685,6 +2687,22 @@ tasks:
     desc: Fixture for checks:nixvim:chain — seeds the pre-collapse chain shape, exit 1 naming the import
     cmds:
       - bash tests/nixvim-chain/run.sh
+
+  checks:niri-flake:chain:
+    desc: "[gate] Embedded HM uses niri-flake's config renderer, never its dead enable wrapper — the dead-import watch"
+    summary: >
+      inputs.niri.homeModules.niri wraps homeModules.config with a
+      package/keyring/portal half gated by HM programs.niri.enable. Fleet
+      hosts enable niri in NixOS, never HM, so the wrapper was byte-proven
+      inert on poseidon; the settings renderer is the live import. ~0.1 s,
+      no eval.
+    cmds:
+      - bash scripts/task/niri-flake-chain-check.sh
+
+  checks:niri-flake:chain:test:
+    desc: Fixture for checks:niri-flake:chain — seeds the dead niri enable wrapper, exit 1 naming it
+    cmds:
+      - bash tests/niri-flake-chain/run.sh
 
   checks:antigravity:chain:
     desc: "[gate] user.ai owns the antigravity-cli HM leaf; fern subtracts it — the dead-import watch"

@@ -66,6 +66,8 @@ tasks:
       - task: checks:yaml:lint
       - task: checks:yaml:lint:test
       - task: checks:toml:lint:test
+      - task: checks:json:lint
+      - task: checks:json:lint:test
       - task: checks:toon
       - task: checks:toon:surfaces
       - task: checks:toon:surfaces:test
@@ -2076,6 +2078,39 @@ tasks:
           echo "OK: $count tracked TOML file(s) parse"
         fi
         exit "$fail"
+
+  checks:json:lint:
+    desc: Validate that every tracked JSON file parses — the guard for tool-written JSON edits
+    summary: >
+      JSON reaches the repo from generators and hand edits alike, and a file that
+      stops parsing only fails when its consumer reads it — turns.json is the xs
+      snapshot the fleet projections fuse from. Lists every file that no longer
+      parses and exits 1. jq is the strict parser: comments and trailing commas
+      are refused, so a jsonc habit cannot slip in under a .json name.
+    cmds:
+      - |
+        fail=0
+        count=0
+        for f in $(git ls-files '*.json'); do
+          count=$((count + 1))
+          if ! jq empty "$f" >/dev/null 2>&1; then
+            echo "INVALID JSON: $f" >&2
+            fail=1
+          fi
+        done
+        if [ "$fail" = 0 ]; then
+          echo "OK: $count tracked JSON file(s) parse"
+        fi
+        exit "$fail"
+
+  checks:json:lint:test:
+    desc: "Regression fixture for checks:json:lint (seeded malformed turns.json copy)"
+    summary: >
+      A scratch worktree appends a trailing comma to lib/agent-turns/turns.json —
+      the classic hand-edit jsonc slip. The ls-files + jq loop must exit 1 and
+      name the file; HEAD stays clean.
+    cmds:
+      - bash tests/json-lint/run.sh
 
   checks:btrfs:stats:
     desc: Inspect Btrfs device error counters across root and data storage pools (EXP-022)

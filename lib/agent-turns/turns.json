@@ -1,8 +1,23 @@
 {
-  "generated": "2026-11-28T15:18:09Z",
+  "generated": "2026-11-28T15:19:31Z",
   "count": 200,
-  "pin": "030ab188850b75b16e07be5e385599eb1d147744f17019512ca556d91bd6c154",
+  "pin": "9627715ada8a09c432e367ed018ca3c8ef893f8c9c55cd50fe4ab92703fe250e",
   "turns": [
+    {
+      "id": "57d69dff-75e5-4705-8d61-b22d3813e724",
+      "ts": "2026-11-28T15:18:31Z",
+      "source": "freebuff",
+      "subject": "nixconfig:cv-ats-a11y-20261128-1600",
+      "action": "landed: compound assertion now reads both CV dialects; cv.typ boxes a hyphenated compound so it cannot break at its hyphen. The six CVs had shipped selfhosted, CIPrüfungen, ModellEndpunkte, NixEntwicklungsumgebung; the forced Education page break went too, budgets 2/2/1/1/1/1 | gate: .#sites.matt-site + .#sites.cv-ats-site PASS 6/6, checks:prose + checks:docs:links PASS. Live is one build behind; publish lane owns deploy.",
+      "outcome": "done",
+      "claims": [
+        "cv/a11y lib/matt/cv.typ scripts/task/cv-ats-check.sh docs/cv-ats-compliance.md"
+      ],
+      "files": [],
+      "base_commit": "52b873bded793e1ff437f3d0e1d7e46c45dae204",
+      "branch": "main",
+      "frame": "03hbj82z1wzhvzoqz85oldnww"
+    },
     {
       "id": "d2441470-08b6-4f18-a881-8a94b60e62c8",
       "ts": "2026-11-28T15:16:32Z",
@@ -3001,22 +3016,6 @@
       "base_commit": "a7d4bc99ad49e317cd53ec832726f58d48fef90f",
       "branch": "main",
       "frame": "03hbfj8b1y1b8gw0c47vgvjae"
-    },
-    {
-      "id": "34b97ed6-49a3-4194-a271-734eba1352c2",
-      "ts": "2026-11-28T03:55:23Z",
-      "source": "tmux-pane-steward",
-      "subject": "nixconfig:freebuff-cv-republish-20261128",
-      "action": "publish: republish CV site + ATS surface, verify live pages, push",
-      "outcome": "in_progress",
-      "claims": [
-        "lib/cv-ats-site.nix",
-        "lib/cv-ats-report.py"
-      ],
-      "files": [],
-      "base_commit": "a7d4bc99ad49e317cd53ec832726f58d48fef90f",
-      "branch": "main",
-      "frame": "03hbfimxh5avnc4ean3qmhm9d"
     }
   ]
 }

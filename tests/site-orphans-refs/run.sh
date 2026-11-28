@@ -12,7 +12,8 @@
 #     page that wrote it (`../../legacy/evil.pdf`)
 #   - a single-quoted attribute
 #   - a protocol-relative URL (`//host/path`), which is this host with no scheme
-#   - a `srcset` candidate, which is a list of references, not one attribute
+#   - a `srcset` candidate, which is a list of references, not one attribute,
+#     including a candidate whose URL carries a comma
 #
 # `nix` is stubbed: the gate's only question of Nix is `eval --raw ATTR.outPath`,
 # and a fixture that needed this revision's site built would be "cannot tell" on
@@ -146,6 +147,7 @@ EXPECTED=(
   "a single-quoted reference is followed"
   "a protocol-relative reference is followed"
   "a srcset candidate is followed"
+  "a srcset candidate whose URL holds a comma is followed"
 )
 
 ran=()
@@ -234,6 +236,20 @@ run "a srcset candidate is followed"
 [ "$code" = 1 ] || fail "a srcset candidate is followed" "exit $code, expected 1"
 grep -qF "/legacy/evil.pdf" "$work/out" "$work/err" ||
   fail "a srcset candidate is followed" "nothing names /legacy/evil.pdf"
+stop_server
+
+# 6. A comma separates candidates only at a candidate's end or after its
+# descriptor; a URL may carry one (`/w_100,h_100/x.jpg` is an ordinary CDN path),
+# and splitting on every comma turns that URL into two paths that both 404.
+seed comma-url
+mkdir -p "$work/comma-url/legacy/a,b"
+cp "$build/cv.pdf" "$work/comma-url/legacy/a,b/evil.pdf"
+link "$work/comma-url/index.html" '<img srcset="/legacy/a,b/evil.pdf 1x" alt="">'
+start_server "$work/comma-url"
+run "a srcset candidate whose URL holds a comma is followed"
+[ "$code" = 1 ] || fail "a srcset candidate whose URL holds a comma is followed" "exit $code, expected 1"
+grep -qF "/legacy/a,b/evil.pdf" "$work/out" "$work/err" ||
+  fail "a srcset candidate whose URL holds a comma is followed" "nothing names /legacy/a,b/evil.pdf"
 stop_server
 
 for case in "${EXPECTED[@]}"; do

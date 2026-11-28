@@ -176,6 +176,30 @@ def get(path):
     return code, (urlsplit(eff).path or "/"), payload
 
 
+def srcset_urls(value):
+    """The URLs in a `srcset` list. A comma ends a candidate only after its
+    descriptor or at the URL's own end: a URL may carry one, and `/w_100,h_100/`
+    is an ordinary CDN path, so splitting on every comma reads two paths that are
+    not there — and an orphan behind the real one answers unseen."""
+    urls = []
+    pos, size = 0, len(value)
+    while pos < size:
+        while pos < size and value[pos] in " \t\r\n,":
+            pos += 1
+        start = pos
+        while pos < size and value[pos] not in " \t\r\n":
+            pos += 1
+        url = value[start:pos]
+        if url.endswith(","):
+            url = url.rstrip(",")
+        else:
+            while pos < size and value[pos] != ",":
+                pos += 1
+        if url:
+            urls.append(url)
+    return urls
+
+
 def references(text):
     """The references a document carries: href, src, and each srcset candidate."""
     for name, double, single, bare in ATTR.findall(text):
@@ -183,11 +207,8 @@ def references(text):
         if name.lower() != "srcset":
             yield value
             continue
-        # "a.png 1x, b.png 2x" — the candidate is the URL, not its descriptor.
-        for candidate in value.split(","):
-            parts = candidate.split()
-            if parts:
-                yield parts[0]
+        for url in srcset_urls(value):
+            yield url
 
 
 def links(path, payload):

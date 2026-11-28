@@ -86,6 +86,7 @@ tasks:
       - task: checks:modules:validate:test
       - task: checks:profiles:retired
       - task: checks:profiles:retired:test
+      - task: checks:repo:blobs:test
       - task: checks:nushell:abi:test
       - task: checks:nixvim:chain
       - task: checks:nixvim:chain:test
@@ -2593,6 +2594,11 @@ tasks:
     desc: Fixture for checks:shell:chain — seeds the three shadowing chain imports, exit 1 naming them
     cmds:
       - bash tests/shell-chain/run.sh
+
+  checks:repo:blobs:test:
+    desc: Fixture for checks:repo:blobs — history/index/ALLOW cases plus the designed-red live discrimination
+    cmds:
+      - bash tests/repo-blobs/run.sh
 
   checks:profiles:retired:
     desc: "[gate] A profile/global module whose enable is never set — the services:retired shape one layer up"

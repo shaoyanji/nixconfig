@@ -213,6 +213,7 @@ let
     name = "system_stats"
     description = "Read-only lumi memory, load, disk, pressure, service and endpoint state."
     kind = "builtin"
+    command = ""
     target = "shell"
     locked_args = { command = "${systemStats}/bin/zeroclaw-system-stats" }
 
@@ -220,6 +221,7 @@ let
     name = "memory_sync_status"
     description = "Read-only fixed status for lumi-memory-sync.service."
     kind = "builtin"
+    command = ""
     target = "shell"
     locked_args = { command = "${lumiUnit}/bin/zeroclaw-lumi-unit status lumi-memory-sync.service" }
 
@@ -227,6 +229,7 @@ let
     name = "home_manager_switch_start"
     description = "Start the bounded clanker-backed Home Manager switch lane without waiting. Requires operator approval."
     kind = "builtin"
+    command = ""
     target = "shell"
     locked_args = { command = "${lumiUnit}/bin/zeroclaw-lumi-unit start lumi-home-manager-switch.service" }
   '';

@@ -211,55 +211,6 @@ in
       "8207284912"
     ];
 
-    # `lumi-control` is the implementation inside the systemd units, not an
-    # agent command: direct access to its verbs would bypass the memory/CPU and
-    # fast-forward boundaries those units exist to enforce. The module's other
-    # worker commands stay intact; Home Manager mutation is reached only by
-    # starting the exact systemd-owned units. pip/npm/cargo are absent because
-    # host policy is Nix-ephemeral tool acquisition, not three parallel package
-    # managers on a 961 MiB VPS.
-    settings.risk_profiles.supervised.allowed_commands = lib.mkForce [
-      "zeroclaw-agent-run"
-      "zeroclaw-agent-tmux-cap"
-      "zeroclaw-self-config"
-      "zeroclaw-qmd"
-      "zeroclaw-system-stats"
-      "zeroclaw-scrape"
-      "zeroclaw-cloudinary-upload"
-      "zeroclaw-mataroa-publish"
-      "zeroclaw-blog-publish"
-      "zeroclaw-zettel"
-      "zeroclaw-lumi-unit"
-      "journalctl"
-      "jq"
-      "yq"
-      "toon"
-      "ls"
-      "cat"
-      "grep"
-      "find"
-      "echo"
-      "pwd"
-      "wc"
-      "head"
-      "tail"
-      "date"
-      "df"
-      "du"
-      "uname"
-      "uptime"
-      "hostname"
-      "free"
-      "mkdir"
-      "cp"
-      "mv"
-      "touch"
-      "sed"
-      "awk"
-      "tar"
-      "install"
-      "timeout"
-    ];
   };
 
   programs.firecrawl-local = {
@@ -650,6 +601,7 @@ in
       Description = "Bounded clanker-backed Home Manager activation for lumi";
       Wants = [ "sops-nix.service" ];
       After = [ "sops-nix.service" ];
+      X-SwitchMethod = "keep-old";
     };
     Service = {
       Type = "oneshot";
@@ -672,6 +624,7 @@ in
       Description = "Daily origin fast-forward and clanker-backed Home Manager activation for lumi";
       Wants = [ "sops-nix.service" ];
       After = [ "sops-nix.service" ];
+      X-SwitchMethod = "keep-old";
     };
     Service = {
       Type = "oneshot";

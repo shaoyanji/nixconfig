@@ -10,6 +10,11 @@
 # to exactly that — a stale record byte, and a record the build carries that the
 # host does not serve — off a loopback copy of the real audit, never production.
 #
+# Two cases drive the task, not the script: `ATTR` and `DEPLOY` live in
+# `taskfiles/checks.yml`, and a copy-paste from the sibling gate would byte-compare
+# matt's build and point a reader at matt's deploy while every script-level case
+# still passed. Only the task can be asked what it actually names.
+#
 # Costs no build budget: the artifact is the build this commit already has. Exit 0
 # every case behaves, 2 the fixture cannot run.
 set -uo pipefail
@@ -22,7 +27,7 @@ gate="$repo/scripts/task/site-published-check.sh"
   echo "fixture: $gate missing" >&2
   exit 2
 }
-for tool in curl python3 nix git; do
+for tool in curl python3 nix git task; do
   command -v "$tool" >/dev/null 2>&1 || {
     echo "fixture: $tool missing" >&2
     exit 2
@@ -30,7 +35,9 @@ for tool in curl python3 nix git; do
 done
 
 expected="a served copy of the audit passes
+the task names the audit attr and passes
 a stale record byte fails by name
+the remediation names the ATS deploy
 a record the build carries that is not served fails"
 
 tmp="$(mktemp -d)"
@@ -89,14 +96,10 @@ done
 fail=0
 cases=0
 ran=()
-run() { # name want_rc needle
-  local name="$1" want="$2" needle="$3" out rc
+judge() { # name want_rc out rc needle
+  local name="$1" want="$2" out="$3" rc="$4" needle="$5"
   cases=$((cases + 1))
   ran+=("$name")
-  out=$(cd "$worktree" && HOST=127.0.0.1 SCHEME=http PORT="$port" IP=127.0.0.1 \
-    ATTR=sites.cv-ats-site BASE="$(git -C "$repo" rev-parse --short "$base_sha")" \
-    TIMEOUT=10 bash "$worktree/scripts/task/site-published-check.sh" 2>&1)
-  rc=$?
   if [ "$rc" != "$want" ]; then
     echo "FAIL ${name}: exit ${rc}, want ${want}"
     printf '%s\n' "$out" | sed 's/^/     /'
@@ -112,7 +115,31 @@ run() { # name want_rc needle
   echo "ok   ${name} (exit ${rc})"
 }
 
+run() { # name want_rc needle — the script, with the audit attr named here
+  local name="$1" want="$2" needle="$3" out rc
+  out=$(cd "$worktree" && HOST=127.0.0.1 SCHEME=http PORT="$port" IP=127.0.0.1 \
+    ATTR=sites.cv-ats-site BASE="$(git -C "$repo" rev-parse --short "$base_sha")" \
+    TIMEOUT=10 bash "$worktree/scripts/task/site-published-check.sh" 2>&1)
+  rc=$?
+  judge "$name" "$want" "$out" "$rc" "$needle"
+}
+
+run_task() { # name want_rc needle — the task, so ATTR and DEPLOY are what lands
+  local name="$1" want="$2" needle="$3" out rc
+  out=$(cd "$repo" && HOST=127.0.0.1 SCHEME=http PORT="$port" IP=127.0.0.1 \
+    BASE="$(git -C "$repo" rev-parse --short "$base_sha")" TIMEOUT=10 \
+    task checks:site:published:ats 2>&1)
+  rc=$?
+  printf '%s\n' "$out" >"$tmp/task.out"
+  judge "$name" "$want" "$out" "$rc" "$needle"
+}
+
 run "a served copy of the audit passes" 0 "file(s) at 127.0.0.1"
+
+# The task's own `ATTR`: if it drifted to another surface, the tree still equals
+# origin/main and the gate passes that leg, but the served audit no longer matches
+# the build it compares against — which is the whole check.
+run_task "the task names the audit attr and passes" 0 "file(s) at 127.0.0.1 match"
 
 # The record set is the half that a by-hand publish gets wrong: the page rebuilds,
 # the record does not.
@@ -120,6 +147,14 @@ record=$(find "$served/records" -maxdepth 1 -name '*.json' | sort | sed -n 1p)
 rel=${record#"$served"/}
 printf '\n' >>"$record"
 run "a stale record byte fails by name" 1 "$rel differs"
+
+# A divergence has to name the ATS deploy: the sibling gate's remediation is one
+# copy-paste away and would send the operator to publish matt's site instead.
+run_task "the remediation names the ATS deploy" 201 "redeploy it: task dev:site:deploy:cv-ats"
+if grep -qF -- "task matt:deploy:prod" "$tmp/task.out"; then
+  echo "FAIL the remediation names the ATS deploy: the remediation names matt's deploy"
+  fail=1
+fi
 
 cp "$build/$rel" "$served/$rel"
 chmod u+w "$served/$rel"

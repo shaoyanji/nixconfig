@@ -1,8 +1,80 @@
 {
-  "generated": "2026-11-28T17:43:07Z",
+  "generated": "2026-11-28T17:47:20Z",
   "count": 200,
-  "pin": "21e6145dbb270c34ccd83dbe6e3fd806ffb0896e708c8f3aad0d0fdd2933a784",
+  "pin": "e7a1add40e525af938e7859c688e52ca37eeee8b44f40088ce31f4c36103556f",
   "turns": [
+    {
+      "id": "b0557862-82f9-4bea-bc98-4e483c73f4fe",
+      "ts": "2026-11-28T17:44:41Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:steward-gate-ssh1-1844",
+      "action": "gate-change: orphans:ats fail-first fixture, check:verify, push",
+      "outcome": "in_progress",
+      "claims": [
+        "scripts/task/site-orphans-check.sh",
+        "taskfiles/checks.yml"
+      ],
+      "files": [],
+      "base_commit": "378f29e7b836881970bc8f0bcfe971ea4a28b38c",
+      "branch": "main",
+      "frame": "03hbk0mvp9agm2shynsvn3pa7"
+    },
+    {
+      "id": "4bce5837-b905-4c12-bccc-504cda24b443",
+      "ts": "2026-11-28T17:44:12Z",
+      "source": "devin",
+      "subject": "nixconfig:steward-chain-ssh4-1842",
+      "action": "claim (operator-assigned): prune the next dead HM chain module; investigate the nonexistent modules/home-manager claim as the HM module chains under modules/{global,roles,user}; checks:host per affected chain before removal",
+      "outcome": "in_progress",
+      "claims": [
+        "modules/home-manager",
+        "modules/global",
+        "modules/roles",
+        "modules/user"
+      ],
+      "files": [],
+      "base_commit": "378f29e7b836881970bc8f0bcfe971ea4a28b38c",
+      "branch": "main",
+      "frame": "03hbk0jj10ydrvl2oojuy7ja1"
+    },
+    {
+      "id": "8879f960-4e65-442f-800f-a6d921ebdef8",
+      "ts": "2026-11-28T17:44:07Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:steward-publish-ssh2-1844",
+      "action": "publish 0.97: pending site/CV surfaces, compiled + live fetch, push",
+      "outcome": "in_progress",
+      "claims": [
+        "scripts/task/pages-deploy.sh"
+      ],
+      "files": [],
+      "base_commit": "378f29e7b836881970bc8f0bcfe971ea4a28b38c",
+      "branch": "main",
+      "frame": "03hbk0iwcsfyrr2sv6v4sc68d"
+    },
+    {
+      "id": "786d3e4d-b16d-47d2-9232-afa5e4b91544",
+      "ts": "2026-11-28T17:43:31Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:steward-gate-ssh1-1834",
+      "action": "landed: checks:site:routing + checks:site:routing:test — site-routing.sh now has a standalone gate that resolves .#sites.matt-site.outPath without building; 14 cases seed each defect (stale href, twin anchors, dropped page, unshipped CV, disagreeing twin, no cv, tailored index, no href) | gate: routing:test 14/14, routing 16 pages, checks:tasks PASS, pushed 0/0",
+      "outcome": "done",
+      "claims": [
+        "scripts/task/site-routing-check.sh",
+        "tests/site-routing",
+        "taskfiles/checks.yml",
+        "flake/check-inventory.nix"
+      ],
+      "files": [
+        "scripts/task/site-routing-check.sh",
+        "tests/site-routing/run.sh",
+        "taskfiles/checks.yml",
+        "flake/check-inventory.nix"
+      ],
+      "base_commit": "378f29e7b836881970bc8f0bcfe971ea4a28b38c",
+      "branch": "main",
+      "frame": "03hbk0eob20rijvwqmbdefm2x"
+    },
     {
       "id": "77a530b8-8130-4194-8fb1-c18a8bb415d7",
       "ts": "2026-11-28T17:42:56Z",
@@ -3114,69 +3186,6 @@
       "base_commit": "00339187d4b72be429b4f1cd86ca2370a6008b00",
       "branch": "main",
       "frame": "03hbhz0i58ssm88fiyc74rxt6"
-    },
-    {
-      "id": "e8e008ab-861e-4ff3-929e-e5868ef4aeaf",
-      "ts": "2026-11-28T11:27:47Z",
-      "source": "tmux-pane-steward",
-      "subject": "nixconfig:pane-1-devin-next-gate-20261128",
-      "action": "jev gate-change p=0.68/m=0.39: next missing check on flake-projected hosts, commit and push",
-      "outcome": "in_progress",
-      "claims": [],
-      "files": [],
-      "base_commit": "00339187d4b72be429b4f1cd86ca2370a6008b00",
-      "branch": "main",
-      "frame": "03hbhz0cruori9ne2q9nyfeoj"
-    },
-    {
-      "id": "9de372ba-9187-4dc2-86ae-f23c8f38dc83",
-      "ts": "2026-11-28T11:11:16Z",
-      "source": "devin",
-      "subject": "nixconfig:devin-flake-projection-gate-2026-11-28",
-      "action": "landed: checks:drv-equality MODE=projection evaluates every inventory-projected NixOS/darwin/home config one process at a time; fixture proves seeded assertion refusal | gate: checks:drv-equality MODE=projection PASS",
-      "outcome": "done",
-      "claims": [
-        "taskfiles/checks.yml",
-        "scripts/task",
-        "flake/check-inventory.nix",
-        "tests/"
-      ],
-      "files": [
-        "scripts/task/drv-equality.py",
-        "taskfiles/checks.yml",
-        "flake/check-inventory.nix",
-        "tests/drv-equality/run.sh",
-        "lib/agent-turns/turns.json"
-      ],
-      "base_commit": "00339187d4b72be429b4f1cd86ca2370a6008b00",
-      "branch": "main",
-      "frame": "03hbhvs9v7ai2zdyogq4qtwuq"
-    },
-    {
-      "id": "a8544e7b-5231-4142-b988-0df90e14b750",
-      "ts": "2026-11-28T11:08:56Z",
-      "source": "freebuff",
-      "subject": "nixconfig:pane-2-freebuff-publish-20261128",
-      "action": "landed: checks:site:published:blog — rejects a dirty or non-main blog checkout, rebuilds blog main in production mode, compares 117/117 served files (build clock, sitemap lastmod, sourcemap ruby path are placeholders only); cv-blog-check builds instead of reading _site; failure modes proven | gate: checks:site:published:blog PASS, agents:cv:publish-check PASS, nixcachix success",
-      "outcome": "done",
-      "claims": [],
-      "files": [],
-      "base_commit": "a52d4e5e83e1c623f554858e087360432e24affd",
-      "branch": "main",
-      "frame": "03hbhvbzj9etqzsw91ydjd2iy"
-    },
-    {
-      "id": "8365278b-a407-4aac-a47e-ff78d61b3bfc",
-      "ts": "2026-11-28T11:01:37Z",
-      "source": "tmux-pane-steward",
-      "subject": "nixconfig:pane-3-delphi-idle-20261128",
-      "action": "jev classify gate-change p=0.9/m=0.82; delphi left idle, back off",
-      "outcome": "blocked: agy quota exhausted ~120h; delphi left idle, back off",
-      "claims": [],
-      "files": [],
-      "base_commit": "a52d4e5e83e1c623f554858e087360432e24affd",
-      "branch": "main",
-      "frame": "03hbhtwb4ulb4u9im7jvn80eb"
     }
   ]
 }

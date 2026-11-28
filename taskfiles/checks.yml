@@ -1508,6 +1508,19 @@ tasks:
     cmds:
       - bash scripts/task/site-published-check.sh
 
+  checks:site:published:test:
+    desc: Fixture for checks:site:published — a stale byte, an unserved file, a tree that is not the base
+    summary: >
+      The gate was written for a deploy that answers 200 either way, and the drift
+      showed up on 2026-11-28 as a published tree a build behind. The fixture
+      serves the real build over loopback — the scheme, port and address are the
+      three things a real host implies — and seeds a stale byte, a file the build
+      carries that is not served, and a worktree whose site input changed. Each
+      runs from a throwaway worktree at HEAD, because the tree leg must be able to
+      refuse a dirty checkout rather than skip it. No build budget.
+    cmds:
+      - bash tests/site-published/run.sh
+
   checks:site:published:ats:
     desc: "[gate] The live cv-ats audit is byte for byte the build origin/main makes"
     summary: >

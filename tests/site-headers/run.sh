@@ -134,7 +134,44 @@ else
   fail=1
 fi
 
-# 4. A rule the build cannot expand is "cannot tell", never a pass.
+# 4. A declared directive is a token, not a substring: `max-age=600` inside
+#    `max-age=6000` is a longer cache, and reading text let it pass.
+mkdir -p "$tmp/prefix"
+printf '<!doctype html><title>fixture</title>\n' >"$tmp/prefix/index.html"
+printf '%%PDF-1.4 fixture\n' >"$tmp/prefix/cv.pdf"
+cat >"$tmp/prefix/_headers" <<'EOF'
+/cv.pdf
+  Cache-Control: public, max-age=600
+EOF
+port="$(start_server prefix)"
+if [ -z "$port" ]; then
+  echo "FAIL prefix case: the stand-in never bound a port"
+  exit 2
+fi
+out="$(BUILD="$tmp/prefix" URL="http://127.0.0.1:$port" bash "$gate" 2>&1)"
+rc=$?
+stop_server
+if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'max-age=6000'; then
+  echo "ok   max-age=6000 does not satisfy a declared max-age=600"
+else
+  echo "FAIL prefix case: rc=$rc — expected exit 1 naming max-age=6000"
+  printf '%s\n' "$out" | tail -6
+  fail=1
+fi
+
+# 5. A request that never answered is not a deployment that predates the build.
+closed=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()')
+out="$(BUILD="$build" URL="http://127.0.0.1:$closed" bash "$gate" 2>&1)"
+rc=$?
+if [ "$rc" -eq 2 ] && printf '%s' "$out" | grep -q 'never answered'; then
+  echo "ok   a host that never answers cannot tell, exit 2"
+else
+  echo "FAIL dead-port case: rc=$rc — expected exit 2 saying the request never answered"
+  printf '%s\n' "$out" | tail -6
+  fail=1
+fi
+
+# 6. A rule the build cannot expand is "cannot tell", never a pass.
 mkdir -p "$tmp/dropped"
 cp "$build/index.html" "$tmp/dropped/index.html"
 cat >"$tmp/dropped/_headers" <<'EOF'

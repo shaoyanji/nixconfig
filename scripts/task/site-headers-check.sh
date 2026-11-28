@@ -28,8 +28,8 @@
 # EXIT
 #   0  every header the build declares is applied, and every CV is a PDF
 #   1  one is not applied, or a CV does not download as a PDF
-#   2  cannot tell: no build here, no `_headers`, a rule that names no file,
-#      or no usable answer from the host
+#   2  cannot tell: no build here, no `_headers`, a rule that names no file, a
+#      request that never answered, or no usable answer from the host
 set -uo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/../.." || exit 2
@@ -147,13 +147,42 @@ field() { # FILE NAME -> last value on stdout
   ' "$2"
 }
 
+# A declared header value is a comma-separated list of directives, and a
+# directive is a token, not text: `max-age=600` inside `max-age=6000` is a longer
+# cache read as the shorter one, so a policy six times over what the build
+# declares reported as applied. Every declared token must appear as a whole live
+# token; a value with no comma is still one token and compares exactly.
+tokens() {
+  tr ',' '\n' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' | tr '[:upper:]' '[:lower:]' |
+    grep -v '^$'
+}
+
+applies() { # live want -> 0 every declared directive is live
+  local t live
+  live=$(tokens <<<"$1")
+  while IFS= read -r t; do
+    grep -qxF -- "$t" <<<"$live" || return 1
+  done < <(tokens <<<"$2")
+  return 0
+}
+
 checks=0
 bad=0
+unknown=0
 while IFS=$'\t' read -r path name want; do
   [ -n "$path" ] || continue
   checks=$((checks + 1))
   code=$(curl -sSL --max-time "$TIMEOUT" -D "$work/hdr" -o /dev/null \
-    -w '%{http_code}' "$base$path" 2>/dev/null) || code=""
+    -w '%{http_code}' "$base$path" 2>/dev/null)
+  curl_rc=$?
+  # No answer is not a stale deployment: a closed port or a timeout used to land
+  # in the divergence count and the gate told the operator to republish, which
+  # can never clear a host nobody reached.
+  if [ "$curl_rc" -ne 0 ] || [ -z "$code" ] || [ "$code" = 000 ]; then
+    printf 'UNKNOWN %s%s never answered (curl %s) — cannot tell\n' "$host" "$path" "$curl_rc"
+    unknown=$((unknown + 1))
+    continue
+  fi
   if [ "$code" != 200 ]; then
     printf 'FAIL %s%s answers %s, the build declares a header for it\n' \
       "$host" "$path" "${code:-nothing}"
@@ -161,7 +190,7 @@ while IFS=$'\t' read -r path name want; do
     continue
   fi
   got=$(field "$name" "$work/hdr")
-  if [ -n "$got" ] && [[ "${got,,}" == *"${want,,}"* ]]; then
+  if [ -n "$got" ] && applies "$got" "$want"; then
     printf 'ok   %s %s: %s\n' "$path" "$name" "$got"
   else
     printf 'FAIL %s %s: live %s, build %s\n' \
@@ -184,6 +213,12 @@ while IFS=$'\t' read -r path name want; do
 done <<<"$rules"
 
 echo
+if [ "$unknown" -ne 0 ] && [ "$bad" -eq 0 ]; then
+  printf 'site-headers: %s of %s declared check(s) never answered at %s — cannot tell, retry\n' \
+    "$unknown" "$checks" "$host"
+  exit 2
+fi
+
 if [ "$bad" -ne 0 ]; then
   printf 'site-headers: %s of %s declared check(s) are not what %s applies\n' \
     "$bad" "$checks" "$host"

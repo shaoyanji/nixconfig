@@ -40,6 +40,7 @@
     "checks:cv:letter:test" = "leaf";
     "checks:cv:links:test" = "leaf";
     "checks:cv:published" = "leaf";
+    "checks:cv:published:test" = "leaf";
     "checks:cv:working-copy" = "leaf";
     "checks:cv:working-copy:test" = "leaf";
     "checks:decision:cache" = "leaf";

@@ -219,6 +219,20 @@ tasks:
     cmds:
       - bash scripts/task/cv-ats-check.sh --published
 
+  checks:cv:published:test:
+    desc: Fixture for checks:cv:published — both eval lanes, a not-built tree, records that cannot tell, a read-back that cannot run
+    summary: >
+      `checks:cv:published`'s two answers are driven by `tests/cv-downloads`;
+      everything before the first fetch was never run, and those lanes decide
+      whether it can tell at all. Stubbed `nix` and `pdftotext`: an eval that
+      fails, a tree never built, records that do not evaluate or hold no record,
+      a read-back that exits 2 — each a cannot-tell. A published CV with no
+      record is the anchor (exit 1), so a gate regressed to `exit 2` still fails.
+      It also found `--deployed --published` was accepted and audited the deploy
+      surface, so that guard now sits above both branches. ~1 s, one server.
+    cmds:
+      - bash tests/cv-published/run.sh
+
   checks:cv:downloads:test:
     desc: Regression fixture for the CV download and read-back legs (a byte off, a PDF not served, a record-free CV, a failing read-back)
     summary: >

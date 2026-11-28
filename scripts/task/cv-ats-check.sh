@@ -142,6 +142,15 @@ compare_download() { # BUILD PDF WORKDIR -> 0 match, 1 drift
   return 0
 }
 
+# Two surfaces in one call names neither: `--deployed` compares the audit's tree
+# and `--published` walks the records, and the branch that happens to be written
+# first would answer a question nobody asked. Refused before any tool runs, so a
+# combined invocation cannot reach the network at all.
+if [ "$deployed" = 1 ] && [ "$published" = 1 ]; then
+  echo "cv-ats-check: --deployed and --published ask two different surfaces; pick one" >&2
+  exit 2
+fi
+
 if [ "$bytes" = 1 ]; then
   # The six CVs a reader downloads, by name, and nothing else. `--published`
   # derives its set from the audit's records and then reads each PDF back; this
@@ -285,11 +294,8 @@ if [ "$deployed" = 1 ]; then
 fi
 
 if [ "$published" = 1 ]; then
-  # The CVs a reader downloads, not the audit that describes them.
-  if [ "$deployed" = 1 ]; then
-    echo "cv-ats-check: --deployed and --published ask two different surfaces; pick one" >&2
-    exit 2
-  fi
+  # The CVs a reader downloads, not the audit that describes them. The
+  # `--deployed` combination was refused above, before either branch could run.
   for tool in jq curl nix; do
     command -v "$tool" >/dev/null 2>&1 || {
       echo "cv-ats-check: $tool missing" >&2

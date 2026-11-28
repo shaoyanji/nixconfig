@@ -83,14 +83,17 @@ cap outcome "$outcome" 300
 # element to the shim, whose commits array of hashes then fails validation with a
 # 400 — and a 400 is poison in the queue replay, so the turn is parked in
 # queue.rejected.jsonl and never sent (measured 2026-11-26: a devin turn lost
-# that way). Refuse it here, where the caller still holds the values.
+# that way). Refuse it here, where the caller still holds the values. The hash
+# shape is the shim's, not this script's: `commitRe` in
+# modules/services/agent-turns/shim/validate.go is `^[0-9a-f]{7,40}$`, lowercase
+# only, and a laxer [0-9a-fA-F] here would pass a hash the shim still 400s.
 if [ -n "${commits//[[:space:]]/}" ]; then
   while IFS= read -r entry; do
     entry=${entry#"${entry%%[![:space:]]*}"}
     entry=${entry%"${entry##*[![:space:]]}"}
     [ -n "$entry" ] || continue
-    [[ $entry =~ ^[0-9a-fA-F]{7,40}$ ]] ||
-      fail 2 "COMMITS is comma-separated hashes: write COMMITS=abc1234,def5678, not '$entry'"
+    [[ $entry =~ ^[0-9a-f]{7,40}$ ]] ||
+      fail 2 "COMMITS is comma-separated lowercase hashes: write COMMITS=abc1234,def5678, not '$entry'"
   done < <(printf '%s\n' "$commits" | tr ',' '\n')
 fi
 [[ $ts =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ ]] ||

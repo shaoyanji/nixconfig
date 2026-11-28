@@ -2787,7 +2787,7 @@
       kind = "reference";
       status = "DELIVERED";
       date = "2026-11-28";
-      summary = "A scrape enters at delphi:8469, a stored validator answers before a lane is spent, and a miss leaves by bulk (delphi direct), us (lumi) or local (frieren) — so trust and geography belong to the exit, never to the caller.";
+      summary = "A scrape enters at delphi:8469, a stored validator answers before a lane is spent, then bulk (delphi), us (lumi) or local (frieren) — trust and geography belong to the exit, never the caller.";
       from = ["egress-lanes-research"];
       refs = {
         hosts = ["delphi" "frieren" "lumi"];
@@ -2804,33 +2804,34 @@
       body = ''
         **Placement.** One door: `fetch-broker` on delphi, loopback 8107, published
         tailnet-only at :8469 by the servicePortal mount — no firewall port, so a
-        crawl is charged to the tailnet once. Delphi owns it: its bytes are cheapest
-        and its datacenter address may be spent; the lanes are peers, not tunnels.
+        crawl is charged to the tailnet once. Delphi owns it: cheapest bytes and a
+        datacenter address that may be spent.
 
         **Lanes.** `bulk` is delphi's own NIC with no proxy hop; `us` is lumi's
         tinyproxy at :8470 (four clients), `local` is frieren's at :8471 (sixteen).
-        Each binds `tailscale ip -4` and allows only 100.64.0.0/10, so a lane is a
-        tailnet address that can be retired. MagicDNS is off here, so the broker
-        resolves them from `inventory.toml` and delphi asserts both keys exist.
+        Each binds `tailscale ip -4`, allows only 100.64.0.0/10, and is a tailnet
+        address that can be retired. MagicDNS is off, so the broker resolves them
+        from `inventory.toml` and delphi asserts both keys exist.
 
         **Policy.** Identity before bandwidth. `bulk` for sources that answer a
         datacenter (RSS, sitemaps, HF, GitHub, corpora), `us` for US geography,
         `local` for sources that trust only a residential IP and for the render door
-        at 127.0.0.1:3002. The one retry is `us` -> `bulk`, reported as
-        `fallback: true`; nothing retries `local`, because a blocklist hit is a fact
-        about the exit and repeating it spends the one address the fleet cannot
-        replace.
+        at 127.0.0.1:3002 — a loopback the `local` proxy resolves on frieren, so a
+        page renders from the residential lease and `render` elsewhere is refused.
+        Retry is `us` -> `bulk` only (`fallback: true`); nothing retries `local`,
+        because a blocklist hit is a fact about the exit.
 
         **Order.** Validator, then lane. `fetchcache` keys by SHA-256 of the
-        normalized URL, stores body, status, headers, ETag, Last-Modified and
-        fetched-at per lane, and revalidates with `If-None-Match` — a 304 is the only
-        zero-upstream-byte hit, and there is no TTL. The broker consults it before a
-        lane is touched; `cache: false` is the one bypass. A repeat therefore costs
-        no lane bytes and no blocklist budget.
+        normalized URL, stores body, status, headers, ETag, fetched-at per lane,
+        and revalidates with `If-None-Match` — a 304 is the only zero-byte hit, and
+        there is no TTL. The broker consults it before a lane is touched;
+        `cache: false` bypasses it, so a repeat costs no lane bytes and no blocklist
+        budget.
 
-        **Latency (2026-11-28, delphi:8469, five probes, cache off).** Warm p50:
-        `bulk` 138 ms, `us` 194, `local` 159 — and each exit IP is its own lane:
-        92.5.115.103 delphi, 93.127.139.146 lumi:8470, 79.215.107.59 frieren:8471.
+        **Latency (2026-11-28, delphi:8469, 5 probes, cache off).** p50:
+        `bulk` 138 ms, `us` 194, `local` 159. Lanes are ASes: delphi AS31898
+        Oracle Frankfurt, lumi AS401479 Database Mart KC, frieren AS3320 Telekom
+        Waldkirch — a lease that moved 79.215.107.59 -> 93.217.87.153 in a day.
       '';
     };
     exp-120 = {

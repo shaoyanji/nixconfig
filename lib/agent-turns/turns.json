@@ -1,8 +1,155 @@
 {
-  "generated": "2026-11-28T14:36:03Z",
+  "generated": "2026-11-28T15:14:17Z",
   "count": 200,
-  "pin": "27a6bb67a9ee77d3d592080ffb8052c2a013da6fd93fcdbc04f9ab3e7606091c",
+  "pin": "d51fb4197deff2a700e391cbaab5cb44a771c77d04ec13020ec5d18480d6a9d3",
   "turns": [
+    {
+      "id": "1c387615-777e-4488-a768-75c8992d9a29",
+      "ts": "2026-11-28T15:08:56Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:lumi-maint-doc-20261128-1610",
+      "action": "prose-change 0.84/0.74: audit lumi maintenance cheatsheet vs live service state; fix proven drift; verify",
+      "outcome": "in_progress",
+      "claims": [
+        "docs/maintenance"
+      ],
+      "files": [],
+      "base_commit": "2e871b5f747e486fe91960dbddf520498971e877",
+      "branch": "main",
+      "frame": "03hbj67kn0inj884obsvy8g9x"
+    },
+    {
+      "id": "6bdf4e82-5767-4746-8c11-ceb0536dcffb",
+      "ts": "2026-11-28T15:08:55Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:cv-ats-a11y-20261128-1600",
+      "action": "bug-fix 0.83/0.72: fix one proven CV a11y defect on matt.bountystash.com; verify cv-ats-check; push origin/main",
+      "outcome": "in_progress",
+      "claims": [
+        "cv/a11y"
+      ],
+      "files": [],
+      "base_commit": "2e871b5f747e486fe91960dbddf520498971e877",
+      "branch": "main",
+      "frame": "03hbj67j6lwu0jfa2nnclakag"
+    },
+    {
+      "id": "4644d9d6-115f-404b-baf7-ae758bf773ac",
+      "ts": "2026-11-28T15:02:43Z",
+      "source": "freebuff",
+      "subject": "nixconfig:freebuff-publish-20261128-1558",
+      "action": "publish no-op at 2e871b5f: checks:site:published PASS 28/28 matt.bountystash.com == store xbz14wah; checks:site:published:ats PASS 15/15 cv-ats-8lh.pages.dev == store r83jw9cm; both builds identical to origin/main, so nothing to deploy and nothing to push (HEAD == origin/main); tree dirt is the hermes/infron lane (persona config.yaml, infron-check.sh), left uncommitted",
+      "outcome": "done",
+      "claims": [
+        "matt-site",
+        "cv-ats"
+      ],
+      "files": [],
+      "base_commit": "2e871b5f747e486fe91960dbddf520498971e877",
+      "branch": "main",
+      "frame": "03hbj4zyklnv9nq982oi9vs39"
+    },
+    {
+      "id": "97be87a0-53dc-4348-8f98-69aabb4c5807",
+      "ts": "2026-11-28T15:01:40Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:devin-gate-20261128-1558",
+      "action": "gate-change 0.99: add+prove next missing check on host chain, push",
+      "outcome": "in_progress",
+      "claims": [
+        "modules",
+        "flake"
+      ],
+      "files": [],
+      "base_commit": "2e871b5f747e486fe91960dbddf520498971e877",
+      "branch": "main",
+      "frame": "03hbj4sjrcu1z2yifqym70i86"
+    },
+    {
+      "id": "5c5a6e79-1e56-4d24-b614-4e0e2dcd6b93",
+      "ts": "2026-11-28T15:01:40Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:freebuff-publish-20261128-1558",
+      "action": "publish 0.95: gate matt CV/site site:published byte-compare, push",
+      "outcome": "in_progress",
+      "claims": [
+        "matt-site",
+        "cv-ats"
+      ],
+      "files": [],
+      "base_commit": "2e871b5f747e486fe91960dbddf520498971e877",
+      "branch": "main",
+      "frame": "03hbj4sibv1ewztpiv2slktmq"
+    },
+    {
+      "id": "230e030d-8317-4421-9826-a7860b3b0d94",
+      "ts": "2026-11-28T15:01:02Z",
+      "source": "freebuff",
+      "subject": "nixconfig:hermes-fallback-probe-20261128",
+      "action": "final 13-lane tally: 11/13 proved PONG (10 custom + openrouter 200 PONG); 2 unproven on 429 — infron qwen3.8-27b:free daily limit ~9.3h, nvidia nemotron-3.5-super 25m41s cooldown from hermes auth list (not called); all keys resolved; /tmp/fallback-probe.md; config.yaml untouched",
+      "outcome": "done",
+      "claims": [],
+      "files": [],
+      "base_commit": "2e871b5f747e486fe91960dbddf520498971e877",
+      "branch": "main",
+      "frame": "03hbj4o0rxntqkpxw5802w0ec"
+    },
+    {
+      "id": "0c640dd9-c0a8-46bb-8e3e-d0ee4662e3d4",
+      "ts": "2026-11-28T15:00:39Z",
+      "source": "hermes",
+      "subject": "nixconfig:hermes-oauth-fix",
+      "action": "main model nous OAuth tencent/hy4-flash:free (PONG via hermes -z); 13-lane chain committed 2e871b5f; rebuilt frieren -> gen 314 via infra:apply; hermes config check exit 0; lane probe 10/11 PONG (infron 429 daily cap)",
+      "outcome": "done",
+      "claims": [
+        "modules/user/ai/hermes-persona/config.yaml"
+      ],
+      "files": [],
+      "base_commit": "2e871b5f747e486fe91960dbddf520498971e877",
+      "branch": "main",
+      "frame": "03hbj4ld8imijmowcf8iitjs1"
+    },
+    {
+      "id": "b01298e8-fd2b-4fc6-8a77-bc75b5a6855e",
+      "ts": "2026-11-28T14:50:25Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:steward-freebuff-deploy-20261128",
+      "action": "drove agents:2.1 freebuff on jev deploy 0.92/0.87; pane completed matt.bountystash.com stylesheet deploy (pages-deploy exit 0, build xbz14wah), gate checks:site:orphans PASS 24/24; no commit, deploy only",
+      "outcome": "done",
+      "claims": [],
+      "files": [],
+      "base_commit": "2e871b5f747e486fe91960dbddf520498971e877",
+      "branch": "main",
+      "frame": "03hbj2mdm55ijazp9u8nofx76"
+    },
+    {
+      "id": "09bb6e65-9861-40d5-9d47-8da2e74b51ba",
+      "ts": "2026-11-28T14:44:45Z",
+      "source": "hermes",
+      "subject": "nixconfig:hermes-oauth-fix",
+      "action": "main model -> nous OAuth tencent/hy4-flash:free; chain 13 lanes (runcrate,cantrust,lebrel,explabs,tokenrouter,nvidia,openrouter,crowllm x3,sail,infron,apisfreellm); commit 2e871b5f pushed; warm build running",
+      "outcome": "in_progress",
+      "claims": [
+        "modules/user/ai/hermes-persona/config.yaml"
+      ],
+      "files": [],
+      "base_commit": "2e871b5f747e486fe91960dbddf520498971e877",
+      "branch": "main",
+      "frame": "03hbj1hirwlfip7yrz06z5pwb"
+    },
+    {
+      "id": "74e0c31f-3e1f-4f87-81cd-7babd46ac5b1",
+      "ts": "2026-11-28T14:44:23Z",
+      "source": "freebuff",
+      "subject": "nixconfig:hermes-fallback-probe-20261128",
+      "action": "probed 11 custom fallback lanes with a real completion on frieren: 10/11 returned PONG; infron qwen3.8-27b:free HTTP 429 free daily limit (resets ~9.3h), key present; table /tmp/fallback-probe.md; config.yaml untouched",
+      "outcome": "done",
+      "claims": [],
+      "files": [],
+      "base_commit": "2e871b5f747e486fe91960dbddf520498971e877",
+      "branch": "main",
+      "frame": "03hbj1f1h46kv91fb924aekfs"
+    },
     {
       "id": "b3bd69a5-9af9-4eba-b01f-e04befcd5099",
       "ts": "2026-11-28T14:28:33Z",
@@ -2865,151 +3012,6 @@
       "base_commit": "a7d4bc99ad49e317cd53ec832726f58d48fef90f",
       "branch": "main",
       "frame": "03hbfg8rk04s6tqg9h78hpc9y"
-    },
-    {
-      "id": "ff3e61ac-0504-4aba-8f77-22ae164fb9b6",
-      "ts": "2026-11-28T03:42:38Z",
-      "source": "tmux-pane-steward",
-      "subject": "nixconfig:freebuff-cv-gate-20261128",
-      "action": "gate-change: land stale-copies gate, push, guard other CV gates",
-      "outcome": "in_progress",
-      "claims": [
-        "scripts/task/cv-links-check.sh",
-        "scripts/task/cv-ats-check.sh",
-        "scripts/task/site-drift.sh"
-      ],
-      "files": [],
-      "base_commit": "a7d4bc99ad49e317cd53ec832726f58d48fef90f",
-      "branch": "main",
-      "frame": "03hbfg56d6mvnrozeq0bevm1y"
-    },
-    {
-      "id": "c2408a2d-34a2-4cc0-a287-e540221e663c",
-      "ts": "2026-11-28T03:33:44Z",
-      "source": "tmux-pane-steward",
-      "subject": "nixconfig:pane-steward-delphi-20261128",
-      "action": "novel 0.54/0.36 — delphi: Option B merge+checks:host+push",
-      "outcome": "in_progress",
-      "claims": [
-        "hosts/delphi",
-        "flake/host-inventory.nix"
-      ],
-      "files": [],
-      "base_commit": "e01eb48f66f03ab95d86e202afd1e33d40cc178a",
-      "branch": "main",
-      "frame": "03hbfeemkyavrxqjcuqpzpgep"
-    },
-    {
-      "id": "cc125044-a111-4afc-9097-d49af1e45190",
-      "ts": "2026-11-28T03:33:44Z",
-      "source": "tmux-pane-steward",
-      "subject": "nixconfig:pane-steward-freebuff-20261128",
-      "action": "gate-change 1.0/1.0 — freebuff: stale-copies CV/site gate",
-      "outcome": "in_progress",
-      "claims": [
-        "scripts/task/cv-links-check.sh",
-        "scripts/task/cv-ats-check.sh",
-        "scripts/task/site-drift.sh"
-      ],
-      "files": [],
-      "base_commit": "e01eb48f66f03ab95d86e202afd1e33d40cc178a",
-      "branch": "main",
-      "frame": "03hbfeem1ta439gjdjn0tfk9a"
-    },
-    {
-      "id": "a9961d5c-8125-43ec-a3ed-b7a52aa3b784",
-      "ts": "2026-11-28T03:25:57Z",
-      "source": "tmux-pane-steward",
-      "subject": "nixconfig:delphi-egress-deploy",
-      "action": "host-change 0.92: verified fetchBroker enable=true with inventory IPs on origin/main; blocked on local/origin divergence before push",
-      "outcome": "blocked: local main (e01eb48f) diverged from origin/main (bc4802a9) — rebase or merge required before push",
-      "claims": [],
-      "files": [],
-      "base_commit": "e01eb48f66f03ab95d86e202afd1e33d40cc178a",
-      "branch": "main",
-      "frame": "03hbfcvywngd26qs8oi7h7d4g"
-    },
-    {
-      "id": "a09f5c81-19fb-4358-a572-28ecbe8a003b",
-      "ts": "2026-11-28T03:24:43Z",
-      "source": "buffy",
-      "subject": "nixconfig:freebuff-wrangler-lookup-2026-11-28",
-      "action": "fix on top of 942994e7: that commit carried a stale taskfiles/checks.yml + check-inventory.nix (copied from a checkout 149 commits behind), so 10 keys and 4 task blocks left with it and check:verify hid it — key and task rolled back together. bc4802a9 rebuilds both from 88903f52 with only the wrangler rows; 170 rows / 170 tasks, no drift, four tasks back | gate: checks:wrangler + check:verify PASS",
-      "outcome": "done",
-      "claims": [],
-      "files": [],
-      "base_commit": "e01eb48f66f03ab95d86e202afd1e33d40cc178a",
-      "branch": "main",
-      "frame": "03hbfcnbfqycp6uek6ule1zpx"
-    },
-    {
-      "id": "bf9a035d-8c76-423b-83a7-50cf7bc0069a",
-      "ts": "2026-11-28T03:24:24Z",
-      "source": "tmux-pane-steward",
-      "subject": "nixconfig:delphi-egress-deploy-2026-11-28",
-      "action": "deploy 0.96/0.95: enable refusing egress proxy lanes, verify each by exit IP, land done, push",
-      "outcome": "in_progress",
-      "claims": [],
-      "files": [],
-      "base_commit": "e01eb48f66f03ab95d86e202afd1e33d40cc178a",
-      "branch": "main",
-      "frame": "03hbfcl007pstu60g4dbuui7j"
-    },
-    {
-      "id": "009c082b-24be-4fe2-8039-765bdaa318bb",
-      "ts": "2026-11-28T03:22:32Z",
-      "source": "buffy",
-      "subject": "nixconfig:freebuff-wrangler-lookup-2026-11-28",
-      "action": "landed: wrangler.sh tries WRANGLER, PATH, then the newest realised store copy before evaluating nixpkgs, surfaces nix's error when all fail, and answers --which without the token. checks:wrangler (scripts/task/wrangler-lookup-check.sh, wired into checks:quick + check-inventory) demands a realised copy resolve with nix stubbed to refuse, PATH to win, a bogus WRANGLER to be refused; 2 legs fail on the pre-fix script. whoami proves the sops token | gate: checks:wrangler PASS",
-      "outcome": "done",
-      "claims": [],
-      "files": [],
-      "base_commit": "e01eb48f66f03ab95d86e202afd1e33d40cc178a",
-      "branch": "main",
-      "frame": "03hbfc7xv66oixtayym2his9d"
-    },
-    {
-      "id": "17ead676-0412-4371-a7a2-b779efa6dbd8",
-      "ts": "2026-11-28T03:16:50Z",
-      "source": "tmux-pane-steward",
-      "subject": "nixconfig:delphi-egress-arch-note-2026-11-28",
-      "action": "novel: delphi egress arch note landed, schema gate passed, promoted from proposal to reference — pushed to origin main",
-      "outcome": "done",
-      "claims": [
-        "AGENTS.nix"
-      ],
-      "files": [
-        "AGENTS.nix"
-      ],
-      "base_commit": "e01eb48f66f03ab95d86e202afd1e33d40cc178a",
-      "branch": "main",
-      "frame": "03hbfb3vdh76l2kzj9mmoz62b"
-    },
-    {
-      "id": "dea38de9-2b0e-4744-84fe-82d803755c65",
-      "ts": "2026-11-28T03:16:12Z",
-      "source": "tmux-pane-steward",
-      "subject": "nixconfig:delphi-egress-arch-note-2026-11-28",
-      "action": "re-drove agents:3 (delphi) jev route novel (0.95/0.93): land the delphi egress architecture note, schema gate, push to origin main",
-      "outcome": "in_progress",
-      "claims": [],
-      "files": [],
-      "base_commit": "e01eb48f66f03ab95d86e202afd1e33d40cc178a",
-      "branch": "main",
-      "frame": "03hbfazdhxv5xfugqg34pr1zo"
-    },
-    {
-      "id": "2e5692d4-8b83-412a-8395-530cb1116151",
-      "ts": "2026-11-28T03:16:12Z",
-      "source": "tmux-pane-steward",
-      "subject": "nixconfig:freebuff-wrangler-lookup-2026-11-28",
-      "action": "re-drove agents:2 (freebuff) jev route novel (0.94/0.91): fix the CV wrangler lookup so record links resolve, gate, push to origin main",
-      "outcome": "in_progress",
-      "claims": [],
-      "files": [],
-      "base_commit": "e01eb48f66f03ab95d86e202afd1e33d40cc178a",
-      "branch": "main",
-      "frame": "03hbfazctmx1mowk1oi7497lq"
     }
   ]
 }

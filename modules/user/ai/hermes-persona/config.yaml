@@ -66,7 +66,7 @@ agent:
   # when they run out, so `1` (the value that sat dead under `fallback:`)
   # would have capped the chain at its first hop — measured 2026-11-19, when
   # the qwen failover worked and the turn died activating the next lane.
-  api_max_retries: 11
+  api_max_retries: 12
   # A stop waits this long for a running cron job before tearing down. The
   # default (30 s) plus adapter teardown crossed the 60 s shutdown watchdog on
   # every stop here, because pane-idle-watch runs for most of its 2-minute
@@ -144,12 +144,12 @@ web:
 display:
   interface: cli
   tool_progress: all
-# Fallback chain: NIM leads because it is near and unthrottled (measured
-# 2026-11-22); the qwen lane mid-chain shares the Infron route's
-# account-scoped daily quota with the main model, so it covers a per-model
-# failure (limit, delisting) but dies with the main model on a quota outage —
-# the keyless apisfreellm terminal behind it does not. Infron's daily
-# allowance is account-scoped: a quota outage ended a turn instead of
+# Fallback chain: the strong deepseek lanes lead, the keyless apisfreellm is
+# the free terminal and sail the paid last resort. The qwen lane mid-chain
+# shares Infron's account-scoped daily quota (1000 req/day, hit 2026-11-24
+# and again 2026-11-28) but with the main model on nous OAuth since
+# 2026-11-28 that quota no longer takes the primary down with it. Infron's
+# daily allowance is account-scoped: a quota outage ended a turn instead of
 # degrading it (2026-11-19).
 # Each entry's free contract is structural, not a remembered price: `:free` is
 # the suffix the Infron route bills at zero, `nvidia` is NIM's free dev tier
@@ -165,14 +165,13 @@ display:
 # the NIM lane, not the custom endpoint: the billed pick that cost the Infron
 # balance (2026-11-19) was this model resolved through a metered route.
 fallback_providers:
-  # NIM leads (2026-11-22), ahead of the two lanes that used to. Order is cost,
-  # not preference: `GET <base>/models` measured 0.107 s for NIM (connect
-  # 0.016 s, against a 0.066 s github baseline) where openrouter was 0.984 s and
-  # onerouter 1.055 s, both with a 0.214 s connect. While those two are answering
-  # 429 on completions, leading with them made every turn pay a distant
-  # handshake plus a rejection before reaching the lane that actually answers —
-  # a 3-hop failover for a one-word reply. The near, unthrottled lane belongs
-  # where the throttle fires.
+  # The deepseek-v4.1-flash lanes lead (2026-11-28): the strongest free model
+  # first, one lane per independent provider so a single provider's outage or
+  # quota cannot take the chain down with it. All four answered a PONG
+  # completion probe on 2026-11-28 (runcrate 2.7 s, tokenrouter 2.1 s, lebrel
+  # 3.6 s, explabs 3.5 s; NIM 0.5 s is the fastest lane but the smaller model).
+  # cantrust.ai was removed the same day: its completion answers 402
+  # "Insufficient balance: need 1000" — a payment wall, same shape as xpl.
   # CrowLLM free lanes (probed 2026-11-24). The live /models catalog lists
   # only three surviving :free models: the 550b nemotron, crow-roleplay, and
   # laguna-xs-2.1-uncensored. deepseek-v4-flash / minimax-m3.1-flash were
@@ -181,10 +180,6 @@ fallback_providers:
     model: deepseek-ai/DeepSeek-V4.1-Flash
     base_url: https://api.runcrate.ai/v1
     key_env: RUNCRATE_API_KEY
-  - provider: custom
-    model: deepseek/deepseek-v4.1-flash
-    base_url: https://api.cantrustai.xyz/v1
-    key_env: CANTRUSTAI_API_KEY
   - provider: custom
     model: lebrel/deepseek-v4.1-flash-uncensored
     base_url: https://attested.lebrel.ai/v1
@@ -214,10 +209,6 @@ fallback_providers:
     base_url: https://crowllm.com/v1
     key_env: CROWLLM_API_KEY
   - provider: custom
-    model: deepseek-ai/DeepSeek-V4.1-Flash-1017
-    base_url: https://api.sailresearch.com/v1
-    key_env: SAIL_API_KEY
-  - provider: custom
     model: qwen/qwen3.8-27b:free
     base_url: https://llm.onerouter.pro/v1
     key_env: INFRON_API_KEY
@@ -225,6 +216,10 @@ fallback_providers:
     model: free-ai
     base_url: https://api.apisfreellm.com/v1
     api_key: free
+  - provider: custom
+    model: deepseek-ai/DeepSeek-V4.1-Flash-1017
+    base_url: https://api.sailresearch.com/v1
+    key_env: SAIL_API_KEY
 tts:
   primary: speechify
   speechify:

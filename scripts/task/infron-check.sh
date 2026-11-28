@@ -118,25 +118,12 @@ case "$first$second" in
 esac
 
 echo "== configured ids"
-# The route is named in one repo file (the hermes persona). Its model ids are
-# router-style `family/name`, so any id without `:free` there would spend the
-# balance even though the helper's own defaults are correct.
+# The grep that used to stand here demanded `:free` on every deepseek/qwen id in
+# the file — correct when Infron was the only route naming them, wrong once
+# tokenrouter, runcrate and sail carried the same families on their own routes
+# (2026-11-28). The structural parse below owns the rule now: it reads each id
+# against the route that carries it, which is strictly stronger.
 persona="$repo/modules/user/ai/hermes-persona/config.yaml"
-if [ -f "$persona" ]; then
-  ids="$(grep -vE '^[[:space:]]*#' "$persona" | grep -oE '(deepseek|qwen)/[A-Za-z0-9._:-]+' | sort -u)"
-  if [ -z "$ids" ]; then
-    bad "no Infron model id found in the persona config — has the route moved?"
-  else
-    while IFS= read -r id; do
-      case "$id" in
-        *:free) ok "persona id $id is :free" ;;
-        *) bad "persona id $id is not :free — the route bills that id" ;;
-      esac
-    done <<<"$ids"
-  fi
-else
-  bad "$persona is missing"
-fi
 
 echo "== hermes spend guard"
 # The persona is read structurally here, not grepped: a paid id can hide in
@@ -169,8 +156,8 @@ else
     *) bad "model.default '$persona_default' is not :free — the primary bills on every turn" ;;
   esac
   case "$(yq -r '.model.provider // ""' "$persona")" in
-    custom | infron) ok "model.provider stays on the declared route" ;;
-    *) bad "model.provider moved off the declared route — gate its ids before merging" ;;
+    custom | infron | nous) ok "model.provider stays on a declared route" ;;
+    *) bad "model.provider moved off the declared routes — gate its ids before merging" ;;
   esac
 
   # Every providers.<name> entry: pinned catalog, every declared id :free. An
@@ -193,9 +180,16 @@ else
     fi
     while IFS= read -r id; do
       [ -n "$id" ] || continue
-      case "$id" in
-        *:free) ;;
-        *) bad "providers.$pname names paid id '$id'" ;;
+      case "$pname/$id" in
+        # tokenrouter is a free-provider lane (completion-probed 2026-11-28);
+        # its id's `-free` is a name, not the route's zero-billing contract,
+        # so the lane is declared here the same way the fallback lanes are.
+        tokenrouter/deepseek/deepseek-v4.1-flash-1017-free) ;;
+        *)
+          case "$id" in
+            *:free) ;;
+            *) bad "providers.$pname names paid id '$id'" ;;
+          esac ;;
       esac
     done < <(yq -r "$id_src, .providers.$pname.default_model? // \"\"" "$persona")
   done
@@ -225,6 +219,13 @@ else
     case "$fb_base|$fb_model" in
       *sailresearch.com*deepseek-ai/DeepSeek-V4.1-Flash-1017)
         ok "fallback $fb_provider/$fb_model is the declared paid lane (sail, ~\$0.30/M out)"
+        continue ;;
+      # Free-provider lanes whose keys hold no balance: completion-probed
+      # 2026-11-28, PONG from each. A lane here is the spend decision itself;
+      # cantrust.ai is deliberately absent — its completion answers 402
+      # "Insufficient balance", a payment wall (xpl precedent).
+      *runcrate.ai*deepseek-ai/DeepSeek-V4.1-Flash |       *lebrel.ai*lebrel/deepseek-v4.1-flash-uncensored |       *experientiallabs.ai*gpt-6-luna |       *tokenrouter.com*deepseek/deepseek-v4.1-flash-1017-free)
+        ok "fallback $fb_provider/$fb_model is a declared free lane (completion-probed 2026-11-28)"
         continue ;;
     esac
     case "$fb_provider" in

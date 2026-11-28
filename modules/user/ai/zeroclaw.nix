@@ -121,7 +121,7 @@ let
     ```sh
     zeroclaw-system-stats
     zeroclaw-scrape scrape https://example.com
-    zeroclaw-scrape browser https://example.com
+    zeroclaw-scrape browser-start https://example.com
     zeroclaw-cloudinary-upload ${cfg.workspace}/scrapes/example.png
     zeroclaw-zettel "Title" "One sentence claim." "Existing Note" "MOC - Topic"
     zeroclaw-blog-publish my-slug
@@ -288,11 +288,12 @@ let
     {
       name = "TOOLS.md";
       path = pkgs.writeText "zeroclaw-agent-TOOLS.md" ''
-        Prefer built-in file, memory, search, fetch, cron and git tools where available. Use `web_search_tool` first for public web search; `fleet_web_search__web_search` is the keyless fallback. Use `web_fetch` for known URLs. Use these bounded worker commands instead of improvising raw shell pipelines:
+        Prefer built-in file, memory, search, fetch, cron and git tools where available. Built-in tools may be deferred; if one is not visible, call `tool_search` first and then use the exact registered name. Use `web_search_tool` first for public web search; `fleet_web_search__web_search` is the keyless fallback. Use `web_fetch` for known URLs; it falls back to firecrawl-local when a plain fetch is insufficient. For crawl/map/browser orchestration, prefer the bounded helpers below rather than improvising raw shell pipelines:
 
-        - `zeroclaw-system-stats` for machine memory, load, disk, pressure and service state as JSON.
+        - `fleet_host_control__system_stats` (or `zeroclaw-system-stats`) for machine memory, load, disk, pressure and service state as JSON.
         - `zeroclaw-scrape scrape URL` for one direct firecrawl-local extraction; `map URL` for link discovery; `crawl-start`, `crawl-status`, `crawl-fetch` for bounded asynchronous crawls.
         - `zeroclaw-scrape browser-start URL`, then `browser-status JOB` and `browser-fetch JOB`, for JavaScript/browser pages through clanker offload.
+        - `http_request` may POST only to `http://127.0.0.1:3002` for firecrawl-local API orchestration; never use it as a general SSRF or credential probe.
         - `zeroclaw-cloudinary-upload FILE [PUBLIC_ID]` only for artifacts inside the workspace.
         - `zeroclaw-zettel TITLE CLAIM LINK1 LINK2 [BODYFILE|-] [TAGCSV] [MOC]` writes a validated zettel packet into the workspace spool; it never writes the personal vault directly. The systemd-owned staging/publish lanes are the only vault mutation path.
         - `zeroclaw-mataroa-publish SLUG TITLE BODYFILE` publishes through delphi's Mataroa console without giving lumi the bearer token; use `--draft` when publication was not explicitly approved.
@@ -1232,6 +1233,17 @@ let
       mode = "scrape";
     };
 
+    http_request = {
+      enabled = true;
+      allowed_domains = [ "*" ];
+      allowed_private_hosts = [
+        "127.0.0.1"
+        "localhost"
+      ];
+      max_response_size = 1000000;
+      timeout_secs = 30;
+    };
+
     memory = {
       backend = "sqlite.default";
       search_mode = "bm25";
@@ -1646,9 +1658,8 @@ in
       run rm -f ${lib.escapeShellArg cfg.dataDir}/shared/skills/fleet/fleet-qmd-memory/SKILL.md
       run install -m 0644 ${fleetQmdSkill} ${lib.escapeShellArg cfg.dataDir}/shared/skills/fleet/fleet-qmd-memory/SKILL.md
       for personality in AGENTS.md SOUL.md USER.md TOOLS.md HEARTBEAT.md; do
-        if [ ! -e ${lib.escapeShellArg cfg.workspace}/"$personality" ]; then
-          run install -m 0600 ${workspaceFiles}/"$personality" ${lib.escapeShellArg cfg.workspace}/"$personality"
-        fi
+        run rm -f ${lib.escapeShellArg cfg.workspace}/"$personality"
+        run install -m 0600 ${workspaceFiles}/"$personality" ${lib.escapeShellArg cfg.workspace}/"$personality"
       done
       run rm -f ${lib.escapeShellArg xsCurlHome}/.curlrc
       run install -m 0600 ${xsCurlrc} ${lib.escapeShellArg xsCurlHome}/.curlrc

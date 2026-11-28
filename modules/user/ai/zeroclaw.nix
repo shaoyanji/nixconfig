@@ -85,6 +85,14 @@
     Ctrl-C to a busy pane. If the pane is a TUI rather than a shell, treat it as
     occupied unless its own prompt is clearly idle.
 
+    ## Web access
+
+    Use the built-in `web_search_tool` for search and `web_fetch` for a known
+    URL. They are the approved network tools; shell `curl` is only for a narrow
+    API or file-transfer case those tools cannot express, and it is not a way
+    around approval policy. Lumi uses the keyless Keenable provider because
+    DuckDuckGo rate-limits this shared NAT address.
+
     ## Heavy work: route to clanker
 
     Treat work as too heavy for lumi when it would compile a Nix package,
@@ -131,6 +139,22 @@
 
     Post `in_progress` before editing and `done` after verification. Do not use
     handoff files as a queue.
+  '';
+  fleetWebSearchSkill = pkgs.writeText "fleet-web-search-SKILL.toml" ''
+    [skill]
+    name = "fleet_web_search"
+    description = "Keyless public web search through FreeSerp for current public information. Never send secrets, credentials, private files, or personal data as a query."
+    version = "0.1.0"
+    prompts = ["""
+    Use `fleet_web_search__web_search` when the user asks for current or public web information. It calls a keyless public GET endpoint, so treat the query as public. For a known URL, prefer the built-in `web_fetch` tool when it is available. Do not use shell `curl` merely to bypass tool approval.
+    """]
+
+    [[tools]]
+    name = "web_search"
+    description = "Search the public web with the keyless FreeSerp index. Returns JSON search results. Use only public, non-sensitive queries."
+    kind = "http"
+    command = "https://freeserp.ai/api.php?index=web&q={{query}}&size=5"
+    args = { query = "Public web search query" }
   '';
   xsCurlrc = pkgs.writeText "zeroclaw-xs-curlrc" ''
     resolve = "delphi.cloudforest-kardashev.ts.net:8449:100.123.145.53"
@@ -431,7 +455,7 @@ in {
           agentic = true;
           compact_context = true;
           prompt_injection_mode = "compact";
-          strict_tool_parsing = true;
+          strict_tool_parsing = false;
           max_tool_iterations = 4;
           max_actions_per_hour = 20;
           max_cost_per_day_cents = 25;
@@ -442,7 +466,7 @@ in {
           max_history_messages = 20;
           max_context_tokens = 8000;
           parallel_tools = false;
-          max_system_prompt_chars = 8000;
+          max_system_prompt_chars = 16000;
           max_tool_result_chars = 4000;
           keep_tool_context_turns = 1;
           memory_recall_limit = 3;
@@ -455,6 +479,20 @@ in {
           block_high_risk_commands = true;
           allowed_roots = [cfg.repoDir];
           shell_env_passthrough = ["XDG_CACHE_HOME" "XDG_STATE_HOME" "CURL_HOME"];
+          auto_approve = [
+            "file_read"
+            "memory_recall"
+            "web_search_tool"
+            "web_fetch"
+            "calculator"
+            "glob_search"
+            "content_search"
+            "image_info"
+            "weather"
+            "tool_search"
+            "browser_open"
+            "fleet_web_search__web_search"
+          ];
           allowed_commands = [
             "zeroclaw-agent-run"
             "zeroclaw-agent-tmux-cap"
@@ -505,6 +543,13 @@ in {
 
         skill_bundles.fleet = {};
 
+        web_search = {
+          enabled = true;
+          search_provider = "keenable";
+          max_results = 5;
+          timeout_secs = 15;
+        };
+
         memory = {
           backend = "sqlite.default";
           search_mode = "bm25";
@@ -537,7 +582,8 @@ in {
         ${lib.escapeShellArg cfg.dataDir}/cache \
         ${lib.escapeShellArg cfg.dataDir}/state \
         ${lib.escapeShellArg xsCurlHome} \
-        ${lib.escapeShellArg cfg.dataDir}/shared/skills/fleet/fleet-worker-plane
+        ${lib.escapeShellArg cfg.dataDir}/shared/skills/fleet/fleet-worker-plane \
+        ${lib.escapeShellArg cfg.dataDir}/shared/skills/fleet/fleet-web-search
       run chmod 700 ${lib.escapeShellArg cfg.dataDir} \
         ${lib.escapeShellArg cfg.workspace} \
         ${lib.escapeShellArg cfg.dataDir}/runtime \
@@ -546,6 +592,8 @@ in {
         ${lib.escapeShellArg xsCurlHome}
       run rm -f ${lib.escapeShellArg cfg.dataDir}/shared/skills/fleet/fleet-worker-plane/SKILL.md
       run install -m 0644 ${fleetWorkerSkill} ${lib.escapeShellArg cfg.dataDir}/shared/skills/fleet/fleet-worker-plane/SKILL.md
+      run rm -f ${lib.escapeShellArg cfg.dataDir}/shared/skills/fleet/fleet-web-search/SKILL.toml
+      run install -m 0644 ${fleetWebSearchSkill} ${lib.escapeShellArg cfg.dataDir}/shared/skills/fleet/fleet-web-search/SKILL.toml
       run rm -f ${lib.escapeShellArg xsCurlHome}/.curlrc
       run install -m 0600 ${xsCurlrc} ${lib.escapeShellArg xsCurlHome}/.curlrc
     '';

@@ -3679,7 +3679,7 @@
       summary = "A login+hourly timer opened every AppImage in /Volumes/data/appimages with unsquashfs/readelf to write .desktop entries. On the netbook that was ~300 MB of NFS reads inside four minutes of boot on a Celeron over wifi; on frieren, 61 images and 50 CPU-seconds per run. It is deleted and gated: a launch is the only thing that may touch a library's bytes.";
       refs = {
         hosts = ["netbook" "frieren"];
-        modules = ["modules/scripts/appimage-menu.nix" "modules/user/desktop/appimage-menu.nix" "flake/policies.nix" "modules/profiles/burgernas-client.nix"];
+        modules = ["modules/scripts/appimage-menu.nix" "flake/policies.nix" "modules/profiles/burgernas-client.nix"];
         tasks = ["checks:host" "checks:tasks"];
       };
       body = ''

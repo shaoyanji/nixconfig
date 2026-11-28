@@ -1235,8 +1235,9 @@ tasks:
     desc: "Fixture for checks:intents — seeded reports refuse, live admit proves the three verdict classes"
     summary: >
       Proves the gate refuses what the schema declares broken — a seeded
-      report with an undeclared xs source and one with an admit-verdict miss
-      both fail and name the failure — and proves the verdict classes live:
+      report with an undeclared xs source, one with an admit-verdict miss,
+      and one whose ok=true contradicts its failure rows all fail and name
+      the failure — and proves the verdict classes live:
       devin admits an in-radius chain-change, tmux-pane-steward is refused
       with "route, do not execute", freebuff is refused out of radius, an
       undeclared capability refuses. classOf is shown to ignore subject and

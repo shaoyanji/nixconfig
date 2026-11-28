@@ -30,10 +30,17 @@ actors="$(jq -r '(.verbActorArtifacts // []) | length' <<<"$report")"
 kindverbs="$(jq -r '(.verbKindArtifacts // []) | length' <<<"$report")"
 sources="$(jq -r '.undeclaredSources | length' <<<"$report")"
 
-if [ "$ok" = "true" ]; then
+if [ "$ok" = "true" ] && [ "$failures" = "0" ] && [ "$sources" = "0" ]; then
   echo "intents ok: ${failures} failures — kinds' gates resolve, capabilities declared, admit verdicts as intended, all xs sources declared (${verbs} ACTION prefixes outside the verb table after alias/actor/kind normalization: ${actors} actor tags, ${kindverbs} kind-prefixed dispatches — reported, not gated)"
 else
-  echo "intents FAIL (${failures} failure(s), ${sources} undeclared source(s)):" >&2
-  jq -r '.failures[] | "  - \(.)"' <<<"$report" >&2
+  echo "intents FAIL (${failures} failure(s), ${sources} undeclared source(s), ok=${ok}):" >&2
+  if [ "$failures" != "0" ]; then
+    jq -r '.failures[] | "  - \(.)"' <<<"$report" >&2
+  else
+    echo "  - report inconsistent: ok=${ok} with no failure rows" >&2
+  fi
+  if [ "$sources" != "0" ]; then
+    jq -r '.undeclaredSources[] | "  - undeclared source: \(.)"' <<<"$report" >&2
+  fi
   exit 1
 fi

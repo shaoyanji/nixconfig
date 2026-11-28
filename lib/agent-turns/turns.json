@@ -1,8 +1,21 @@
 {
-  "generated": "2026-11-28T18:23:58Z",
+  "generated": "2026-11-28T18:25:53Z",
   "count": 200,
-  "pin": "43f08682a391264af6f6338fa6542d80df0ba455867ee81f2485f7a1d69b7974",
+  "pin": "55cc55301f37f2d3856133faf8e15cc72608fe02a7b0a89a5f44fa408f82e3e8",
   "turns": [
+    {
+      "id": "4992e042-9f0b-4df1-ab74-bf67290f347d",
+      "ts": "2026-11-28T18:24:30Z",
+      "source": "devin",
+      "subject": "nixconfig:steward-gate-agents1-1915",
+      "action": "landed: modules:validate fail-first fixture; validate_registry exit path was dead — gate could never fail, now returns nonzero; seeds missing-file knob + corrupt TOML exit nonzero naming seed | gate: checks:quick PASS rc=0 + modules:validate:test PASS + check:verify 228/228",
+      "outcome": "done",
+      "claims": [],
+      "files": [],
+      "base_commit": "139f7148559f2ae8e8a6ca0afc9b19aac9ff9a12",
+      "branch": "main",
+      "frame": "03hbk8evx6lzu6o3lgg21y8b3"
+    },
     {
       "id": "4619b558-51d5-4d8b-a8fd-fb17fd90f148",
       "ts": "2026-11-28T18:20:23Z",
@@ -3161,22 +3174,6 @@
       "base_commit": "abc9c394d0c88f8caa3f9cffa2e63f46c89056a8",
       "branch": "main",
       "frame": "03hbihpjo9hjglvfz4l15xqvv"
-    },
-    {
-      "id": "93ca859b-7f2e-4cfd-96fa-3ac39296da45",
-      "ts": "2026-11-28T13:02:42Z",
-      "source": "tmux-pane-steward",
-      "subject": "nixconfig:devin-next-gate-20261128-1402",
-      "action": "gate-change 1.0: add+prove next missing check, push",
-      "outcome": "in_progress",
-      "claims": [
-        "flake/checks.nix",
-        "taskfiles/check.yml"
-      ],
-      "files": [],
-      "base_commit": "abc9c394d0c88f8caa3f9cffa2e63f46c89056a8",
-      "branch": "main",
-      "frame": "03hbihjxz58v7s1sd7is509aq"
     }
   ]
 }

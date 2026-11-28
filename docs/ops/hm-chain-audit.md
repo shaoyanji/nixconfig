@@ -25,11 +25,12 @@ imports — penguin's kickstart-nixvim is the example.
 |---|---|
 | alarm | `roles.minimal` |
 | clanker | `roles.lean` |
-| kali | `shell.starship` + `roles.minimal` |
+| kali | `roles.minimal` — starship arrives through minimal → user.base → shell |
+| lumi | `roles.lean` `sops` `config.authorized-keys` `user.ai.zeroclaw` |
 | penguin | `shell` `env` `lf` `sops` `scripts` |
 
-An edit to `hmSharedModulesHome` lands on exactly these 4 — aarch64-linux
-(alarm, kali) and x86_64-linux (clanker, penguin). None of them takes
+An edit to `hmSharedModulesHome` lands on exactly these 5 — aarch64-linux
+(alarm, kali) and x86_64-linux (clanker, lumi, penguin). None of them takes
 `roles.home`, so user-role edits do NOT reach them through this chain.
 
 ## Chain B — `roles.home` via `fleet.hmUserModules` / `fleet.hmUserFeatures`

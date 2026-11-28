@@ -90,6 +90,8 @@ tasks:
       - task: checks:antigravity:chain:test
       - task: checks:shell:chain
       - task: checks:shell:chain:test
+      - task: checks:starship:chain
+      - task: checks:starship:chain:test
       - task: checks:json:lint:test
       - task: checks:toon
       - task: checks:toon:surfaces
@@ -2577,6 +2579,22 @@ tasks:
     desc: Fixture for checks:modules:validate — missing-file knob and corrupt TOML exit nonzero
     cmds:
       - bash tests/modules-validate/run.sh
+
+  checks:starship:chain:
+    desc: "[gate] Standalone-HM module lists may not shadow the starship leaf — the dead-import watch"
+    summary: >
+      shell owns the starship leaf, user.base owns shell, and roles.minimal
+      imports user.base. A standalone-HM hmModules list that names
+      shell.starship beside roles.minimal imports the same module twice; the
+      module system dedupes it, so the direct entry is dead eval weight and
+      makes the leaf impossible to subtract. ~0.1 s, no eval.
+    cmds:
+      - bash scripts/task/starship-chain-check.sh
+
+  checks:starship:chain:test:
+    desc: Fixture for checks:starship:chain — seeds the kali shadowing hmModules list, exit 1 naming it
+    cmds:
+      - bash tests/starship-chain/run.sh
 
   checks:services:retired:
     desc: "[gate] An enable-gated service module nothing enables — the retired-import watch"

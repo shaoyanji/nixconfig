@@ -294,7 +294,7 @@ let
         - `fleet_host_control__system_stats` (or `zeroclaw-system-stats`) for machine memory, load, disk, pressure and service state as JSON.
         - `zeroclaw-scrape scrape URL` for one direct firecrawl-local extraction; `map URL` for link discovery; `crawl-start`, `crawl-status`, `crawl-fetch` for bounded asynchronous crawls.
         - `zeroclaw-scrape browser-start URL`, then `browser-status JOB` and `browser-fetch JOB`, for JavaScript/browser pages through clanker offload.
-        - `http_request` may POST only to `http://127.0.0.1:3002` for firecrawl-local API orchestration; never use it as a general SSRF or credential probe.
+        - `http_request` may POST only to `http://127.0.0.1:3002` for firecrawl-local API orchestration; never use it as a general SSRF or credential probe. Omit `auth_secret` entirely for firecrawl-local; the loopback endpoint has no Authorization secret.
         - `zeroclaw-cloudinary-upload FILE [PUBLIC_ID]` only for artifacts inside the workspace.
         - `zeroclaw-zettel TITLE CLAIM LINK1 LINK2 [BODYFILE|-] [TAGCSV] [MOC]` writes a validated zettel packet into the workspace spool; it never writes the personal vault directly. The systemd-owned staging/publish lanes are the only vault mutation path.
         - `zeroclaw-mataroa-publish SLUG TITLE BODYFILE` publishes through delphi's Mataroa console without giving lumi the bearer token; use `--draft` when publication was not explicitly approved.

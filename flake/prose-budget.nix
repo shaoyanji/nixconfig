@@ -1,6 +1,4 @@
-# The prose budget as data: body lines per page, plus the reason a long page
-# earns them. Gate `#agent-prose-budget`, reader
-# `nix eval --json .#proseBudget | toon -e`; frontmatter is not counted.
+# Body lines per page; gate flake/policies.nix#agent-prose-budget, reader .#proseBudget.
 {lib}: let
   argueAbove = 200;
   pages = {

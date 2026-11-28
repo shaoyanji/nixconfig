@@ -23,20 +23,11 @@
     sha256 = "1ypnr30mgx6fbs6xwy7hxifzw1x05sfiwxpf0zl6adqqfswq2qgv";
   };
 
-  # The characters this keyboard's broken ribbon connector lost, and the living
-  # key each one is rented from. One list, two projections: the dwl chords
-  # spliced into the keymap, and the card `Mod+Shift+grave` shows.
-  #
-  # The rent is the bottom row, left to right, then the three free keys beside
-  # it. The row is the point: it is the one run no fleet chord borders, so a slip
-  # between neighbours types another dead character — `p` sat on `Mod+y`, one key
-  # from `Mod+t`, and a mistyped word spawned a terminal instead. Nine bottom-row
-  # keys hold nine dead keys; `u`, `o` and `p` take the last three because they
-  # are what is left that no fleet chord touches, and a tenth bottom-row key does
-  # not exist without dropping a character.
-  # The table is `dead-keys.toml`, not a literal here: three readers consume it —
-  # the keymap rows below, the card, and `netbook-keys --json`, which is the
-  # contract a consumer reads instead of guessing at this file.
+  # The characters the broken ribbon connector lost, rented from the bottom row
+  # (the one run no fleet chord borders; `p` sat one key from `Mod+t`). The table
+  # is `dead-keys.toml` with three readers — the keymap rows below, the card, and
+  # `netbook-keys --json`, the contract a consumer reads instead of this file.
+  # Story: .agents/deploy/hosts/netbook.md.
   deadKeys = (builtins.fromTOML (builtins.readFile ./dead-keys.toml)).key;
 
   # A shell-quoted word for one character, then the C literal that carries it
@@ -55,9 +46,7 @@
       TYPED(${d.key}, MODKEY, ${cString d.plain}),
       TYPED(${d.key}, MODKEY | WLR_MODIFIER_SHIFT, ${cString d.shifted}),
     '')
-    deadKeys; # The same list as a cheat sheet, spelled out two keys to a line. The first
-  # version packed three keys into a cell (`y pP`), and a card you have to decode
-  # is the menu this replaced: every line now states both modifiers in words.
+    deadKeys; # One cheat-sheet line per key pair; the packed cell it replaced needed decoding.
   keyPair = d: "Mod+${d.key} ${d.plain}  Mod+Shift+${d.key} ${d.shifted}";
   keyTable = lib.concatStringsSep "\n" (
     builtins.genList
@@ -157,17 +146,14 @@ in {
   systemd.services.nas-path-governor.wantedBy = lib.mkForce [];
 
   # NetworkManager-wait-online stays enabled on purpose. Masking it on
-  # 2026-10-22 looked like a 1.895 s win but only moved the wait: nas-path-governor
-  # is WantedBy nix-gc.service (which runs at boot via `nix.gc.persistent`), and
-  # without the gate it probed before the link was up, failed twice and spent
-  # 12.1 s instead of 0.3 s. Same total, less predictable.
+  # 2026-10-22: the 1.895 s win only moved the wait — nas-path-governor is
+  # WantedBy nix-gc, and ungated it spent 12.1 s instead of 0.3 s.
+  # Story: .agents/deploy/hosts/netbook.md.
 
   boot.kernelParams = [
-    # pti=off was tried here on 2026-10-22 (gens 60 and 62): both boots came
-    # back unusable, gen 61 without it was fine — out until a watched boot says
-    # what failed (Story: .agents/deploy/hosts/netbook.md §"`pti=off`
-    # black-panels this machine"; the re-test baseline lives there). The rest of
-    # the block is dormant candidates from the same pass, never enabled.
+    # pti=off black-panels this machine (2026-10-22, gens 60/62): Story:
+    # .agents/deploy/hosts/netbook.md §"pti=off black-panels this machine". The
+    # rest are dormant candidates from that pass, never enabled.
     # "fsck.mode=skip"
     # "nomodeset"
     # "console=tty1"
@@ -182,35 +168,25 @@ in {
     "vm.dirty_ratio" = 10;
     "vm.dirty_background_ratio" = 5;
   };
-  # Verbose on purpose: this machine has no serial port, and at the old level 3
-  # a failing boot was indistinguishable from a frozen screen — generation 50
-  # died with nothing on the console to read.
+  # Verbose on purpose: no serial port, and at level 3 a dead boot read as a
+  # frozen screen (generation 50). Story: .agents/deploy/hosts/netbook.md.
   boot.consoleLogLevel = 7;
   nix.optimise.automatic = true;
-  # Flake-only, matching the fleet: the NixOS default appends
-  # `/nix/var/nix/profiles/per-user/root/channels` to NIX_PATH, which this host
-  # no longer populates, so every `<nixpkgs>` lookup warned it did not exist.
+  # Flake-only: the default NIX_PATH channel this host does not populate.
   nix.channel.enable = false;
   nix.gc = {
     automatic = true;
     persistent = true;
     dates = "weekly";
-    # Nix 2.31 wants `--delete-older-than 30d` (space); the hyphenated form this
-    # machine shipped with is not a flag, so every run exited 1 and generations
-    # piled up until the eMMC was 84 %% full. Measured: `nix-collect-garbage
-    # --help` lists the space-separated form only.
-    # 30 d (this host's old value) meant a day of deploy testing could keep five
-    # generations alive for a month against a 6.7 GiB closure. A week still
-    # covers "broke it, fix it tomorrow" without hoarding.
+    # `--delete-older-than` takes the space form; the hyphenated one is not a
+    # flag and exits 1. A week, not 30 d, against a 6.7 GiB closure — Trap:
+    # .agents/deploy/hosts/netbook.md.
     options = "--delete-older-than 7d";
   };
   nix.settings = {
-    # This host only receives closures (`nix copy` from frieren); it never builds
-    # or imports by hand, so hashing every path written is a tax on each deploy
-    # with no dedupe to show for it. The weekly optimise timer still runs.
+    # Receives closures only (`nix copy`); hashing every path is a tax with no dedupe.
     auto-optimise-store = false;
-    # Flakes on, because this host is now a fleet host rather than a channel
-    # island: deploys resolve `.#nixosConfigurations.netbook`.
+    # Fleet host: deploys resolve `.#nixosConfigurations.netbook`.
     experimental-features = ["nix-command" "flakes"];
     # The LAN cache is 3.4 ms away and answers 200 from here (measured), but the
     # image shipped with cache.nixos.org only — so nothing it already had on the
@@ -259,15 +235,9 @@ in {
 
   time.timeZone = "Europe/Berlin";
 
-  # Firmware TPM (Intel PTT, ACPI MSFT0101) — the netbook's sops identity. The
-  # chip is only useful once `tss` owns /dev/tpmrm0, and the sealed identity is
-  # generated ON this host as alice, so alice needs the group. Procedure and
-  # traps: docs/sops-rekey.md § TPM-sealed identity. The sealed key lives at
-  # ~alice/.config/sops/age/tpm-identity-netbook.txt with `keys.txt` symlinked
-  # to it, so plain `sops -d` finds the TPM identity with no env var and no
-  # keyFile to configure. Its recipient is `.sops.yaml`'s `&tpmnetbook` — the
-  # one identity here that is not derived from an SSH key. No sops-nix plane
-  # is wired yet, so it is used by hand.
+  # Firmware TPM (Intel PTT) is the netbook's sops identity: `tss` owns
+  # /dev/tpmrm0, the key is sealed on this host as alice, recipient `.sops.yaml`'s
+  # `&tpmnetbook`. Procedure and traps: docs/sops-rekey.md § TPM-sealed identity.
   security.tpm2 = {
     enable = true;
     tctiEnvironment.enable = true;

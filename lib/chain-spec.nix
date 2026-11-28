@@ -20,8 +20,7 @@
     then acc // {pending = null; plus = acc.plus ++ [w];}
     else acc // {pending = null; minus = acc.minus ++ [w];};
 in {
-  # "a - b + c" -> base/minus/plus; no operator means prose, kept whole as base
-  # for `flake/checks.nix` to look up. A string with an operator has one first word.
+  # "a - b + c" -> base/minus/plus; no operator means prose, looked up whole (flake/checks.nix).
   parse = text: let
     words = builtins.filter (w: builtins.isString w && w != "") (builtins.split "[[:space:]]+" text);
     withOps = builtins.filter isOp words != [];

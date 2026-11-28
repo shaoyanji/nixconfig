@@ -371,12 +371,12 @@ let
     set -eu
     export XDG_CACHE_HOME=${config.xdg.cacheHome}
     [ "$#" -ge 1 ] || {
-      echo "usage: zeroclaw-qmd query|search|vsearch|get|multi-get|ls|status|collection list|collection show|collection metadata|context list|skills list|skills get|skills path|skill show" >&2
+      echo "usage: zeroclaw-qmd search|vsearch|get|multi-get|ls|status|collection list|collection show|collection metadata|context list|skills list|skills get|skills path|skill show" >&2
       exit 2
     }
     verb="$1"
     case "$verb" in
-      query | search | vsearch | get | multi-get | ls | status) ;;
+      search | vsearch | get | multi-get | ls | status) ;;
       collection)
         case "''${2:-}" in
           list | show | metadata) ;;
@@ -414,9 +414,9 @@ let
     unit="$2"
     case "$unit" in
       lumi-vault-sync.service | lumi-memory-sync.service | lumi-zettel-stage.service | lumi-zettel-publish.service | lumi-home-manager-switch.service | lumi-home-manager-update.service | lumi-maintenance-report.service) ;;
-      lumi-debian-update.service)
+      zeroclaw.service | firecrawl-local.service | lumi-debian-update.service)
         if [ "$action" = start ]; then
-          echo "zeroclaw-lumi-unit: Debian package mutation is operator/timer initiated, not agent-startable" >&2
+          echo "zeroclaw-lumi-unit: '$unit' is status-only in the agent lane" >&2
           exit 2
         fi
         ;;

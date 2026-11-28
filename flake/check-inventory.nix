@@ -253,6 +253,7 @@
     "checks:units" = "host";
     "checks:ups:drill" = "leaf";
     "checks:wrangler" = "leaf";
+    "checks:wrangler:test" = "leaf";
     "checks:yaml:lint" = "leaf";
     "checks:yaml:lint:test" = "leaf";
   };

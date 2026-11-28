@@ -136,6 +136,7 @@ tasks:
       - task: checks:images
       - task: checks:images:test
       - task: checks:wrangler
+      - task: checks:wrangler:test
       - task: checks:agents:xs-post
       - task: checks:counts
       - task: checks:counts:test
@@ -750,17 +751,30 @@ tasks:
   checks:wrangler:
     desc: "[gate] The publish path resolves a runnable wrangler with none on PATH and no age key"
     summary: >
-      `wrangler.sh --which` with `NIXCONFIG_APIKEYS` pointed at a path that does
-      not exist and no `WRANGLER` override: the answer must be an executable that
-      runs `--version`, PATH must win over the store copy, and two lookups must
-      agree. Then the same script without `--which` must still refuse that
-      missing secrets file, and a `WRANGLER` that does not exist must be refused
-      rather than quietly replaced. External state: on a host where nothing is
-      realised and nixpkgs is unreachable it says so and exits 0, like
-      `checks:images` on a missing asset root. Exit 0 all legs held, 1 a leg
-      failed.
+      Hermetic since 2026-11-28: the gate seeds its own wrangler on PATH plus a
+      refusing `nix` and `sops`, so the order WRANGLER, PATH, store, nix is asked
+      on every host; the old shape skipped its own rules where nothing was
+      realised and still exited 0. Four rules: a PATH copy answers and runs;
+      `WRANGLER` is honoured while a wrong one is refused, not replaced; `--which`
+      reads no secret and a real run stops when sops refuses; a realised store
+      copy answers while nix refuses. `SCRIPT=` aims it at any copy and
+      `checks:wrangler:test` seeds three broken ones. Exit 0 held, 1 failed, 2 no
+      script.
     cmds:
       - bash scripts/task/wrangler-lookup-check.sh
+
+  checks:wrangler:test:
+    desc: "Regression fixture: the wrangler lookup gate refuses a broken publish path"
+    summary: >
+      tests/wrangler-lookup/run.sh: the live publish path passes, then three
+      copies of wrangler.sh, each stripped of one rule (the WRANGLER branch, the
+      `--which` early exit, the token read), must make `checks:wrangler` exit 1
+      naming that leg. Each copy gets a sibling `lib/paths.sh`, or it dies before
+      any rule is asked. `GATE=` runs the fixture against an older gate, which is
+      how the red is reproduced: without the `SCRIPT` seam it runs the live
+      script and passes all three. ~1 s, no network, no sops.
+    cmds:
+      - bash tests/wrangler-lookup/run.sh
 
   checks:image-daily:
     desc: "[gate] The image-daily command family is structurally able to ship"

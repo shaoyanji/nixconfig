@@ -28,7 +28,10 @@
 # Usage: blog-published-check.sh
 #
 # Env: BLOG_REPO (default ~/Documents/shaoyanji.is-a.dev), HOST
-# (shaoyanji.is-a.dev), TIMEOUT (25), BUNDLE (see blog-build.sh).
+# (shaoyanji.is-a.dev), TIMEOUT (25), BUNDLE (see blog-build.sh), and the three
+# fields that name where the fetch goes: SCHEME (https), PORT (443), IP (the
+# resolver's answer). A fixture sets them for a loopback server; a run against
+# the real site sets none of them.
 #
 # EXIT
 #   0  every file the build carries is served at HOST, byte for byte
@@ -41,6 +44,13 @@ cd "$(dirname "${BASH_SOURCE[0]}")/../.." || exit 2
 BLOG_REPO=${BLOG_REPO:-$HOME/Documents/shaoyanji.is-a.dev}
 HOST=${HOST:-shaoyanji.is-a.dev}
 TIMEOUT=${TIMEOUT:-25}
+SCHEME=${SCHEME:-https}
+PORT=${PORT:-443}
+
+# The authority a browser would use: the port is only written when it is not
+# 443, so the real-site URL stays the one a reader sees.
+authority=$HOST
+[ "$PORT" = 443 ] || authority=$HOST:$PORT
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
@@ -98,11 +108,11 @@ echo "ok   $BLOG_REPO is clean at origin/main $short"
 build="$tmp/site"
 bash "$(dirname "${BASH_SOURCE[0]}")/blog-build.sh" "$build" || fail "could not build the blog"
 
-ip=$(dig +short @1.1.1.1 "$HOST" | grep -E '^[0-9]' | sed -n 1p)
+ip=${IP:-$(dig +short @1.1.1.1 "$HOST" | grep -E '^[0-9]' | sed -n 1p)}
 [ -n "$ip" ] || fail "1.1.1.1 returns no A record for $HOST"
 
 fetch() { # PATH -> body on stdout
-  curl -sSL --max-time "$TIMEOUT" --resolve "$HOST:443:$ip" "https://$HOST$1"
+  curl -sSL --max-time "$TIMEOUT" --resolve "$HOST:$PORT:$ip" "$SCHEME://$authority$1"
 }
 
 fetch / >"$tmp/root" || fail "$HOST / did not answer"
@@ -121,8 +131,8 @@ while IFS= read -r rel; do
     */index.html) url="/${rel%/index.html}/" ;;
     *) url="/$rel" ;;
   esac
-  code=$(curl -sSL --max-time "$TIMEOUT" --resolve "$HOST:443:$ip" \
-    -o "$tmp/body" -w '%{http_code}' "https://$HOST$url")
+  code=$(curl -sSL --max-time "$TIMEOUT" --resolve "$HOST:$PORT:$ip" \
+    -o "$tmp/body" -w '%{http_code}' "$SCHEME://$authority$url")
   if [ "$code" != 200 ]; then
     printf 'FAIL %s%s answers %s, the build of %s carries it\n' "$HOST" "$url" "$code" "$short"
     bad=$((bad + 1))

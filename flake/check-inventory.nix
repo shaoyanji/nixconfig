@@ -190,6 +190,7 @@
     "checks:site:published:ats:test" = "leaf";
     "checks:site:published:test" = "leaf";
     "checks:site:published:blog" = "leaf";
+    "checks:site:published:blog:test" = "leaf";
     "checks:skills:mirror" = "leaf";
     "checks:skills:mirror:test" = "leaf";
     "checks:sops:drift" = "leaf";

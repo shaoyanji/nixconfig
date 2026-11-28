@@ -8708,5 +8708,28 @@
         Ashby c14264f0; CV and letter attached, 72k, start 07.12.2026; Ashby confirmed.
       '';
     };
+    zeroclaw-hermes-chain-truth = {
+      title = "ZeroClaw mirrors Hermes' probed chain and proves itself through Telegram";
+      kind = "reference";
+      status = "DELIVERED";
+      date = "2026-11-28";
+      summary = "Before changing lumi's resident ZeroClaw agent, pull current origin/main and read modules/user/ai/hermes-persona/config.yaml: Hermes carries the completion-probed provider fallback chain. Never invent order or context windows from memory; verify the bot through real Telegram ingress, not a service-active line, standalone CLI copy, or loopback webhook.";
+      refs = {
+        hosts = ["lumi"];
+        modules = ["modules/user/ai/zeroclaw.nix" "modules/user/ai/hermes-persona/config.yaml" "hosts/lumi.nix"];
+        tasks = ["checks:host"];
+      };
+      body = ''
+        Standing rule for lumi's only resident agent: Hermes' config is the fleet's
+        current provider-chain record, while zeroclaw.nix carries ZeroClaw's adapted
+        expression of it. Main Hermes OAuth/Nous is unavailable to ZeroClaw, so its
+        chain starts at Hermes fallback 1. `context_window` is the lane's served
+        window; `max_context_tokens` is the smaller operating budget. Tavily is the
+        primary search lane because ai-services-shared-env carries TAVILY_API_KEY;
+        keyless lanes are fallback, not the design. Proof of repair requires one
+        real Telegram ingress turn and evidence of the returned reply; a webhook
+        probe exercises a different ingress path and never settles that claim.
+      '';
+    };
   };
 }

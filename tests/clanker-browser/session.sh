@@ -19,7 +19,7 @@ trap 'agent-browser close >/dev/null 2>&1 || true' EXIT
 
 agent-browser --version >"$out/version.txt" 2>&1
 set +e
-timeout 90 agent-browser --args '--no-sandbox,--disable-dev-shm-usage' open "$url" >"$out/open.txt" 2>&1
+timeout 90 agent-browser --args '--no-sandbox' open "$url" >"$out/open.txt" 2>&1
 openrc=$?
 set -e
 printf '%s\n' "$openrc" >"$out/open.rc"

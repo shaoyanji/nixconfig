@@ -17,7 +17,9 @@ ROOT="$(git -C "$here" rev-parse --show-toplevel 2>/dev/null)" || true
 
 BOX="${CLANKER_NAME:-clanker}"
 JOBS=/data/jobs
+STATUS=/data/job-status
 DOCKER_OVERLAY="${CLANKER_DOCKER_OVERLAY:-/data/nix-overlay}"
+BROWSER_OVERLAY="${CLANKER_BROWSER_OVERLAY:-/data/browser-overlay}"
 DOCKER_IMAGE="${CLANKER_DOCKER_IMAGE:-alpine:3.21@sha256:bc21487101ae47172509130ee1092cc273a831968d64b617776d1f69c81e42ab}"
 CONTAINER_RUNNER=/data/clanker-container.sh
 SOUT="${CLANKER_OUT_ROOT:-$ROOT/.clanker-out}"
@@ -38,17 +40,17 @@ usage: clanker.sh <command> [args]
   logs <id> [lines]      tail a job's log
   wait <id> [seconds]    poll until the job exits, return its status
   result <id> [path]     tar a job's out/ (or an absolute path) back here
-  cancel <id>            kill a job's process group
+  cancel <id>            terminate a job and wait for its exit state
   run -- <cmd>           send the tree, run a command in that checkout on the box
   nix <attr> [--wait]    send the tree, `nix build .#<attr>` on the box, print the path
-  closure <attr>         build on the box, export its closure, import it into this store
+  closure <attr>         trusted-producer build on the box, export/import its closure
   go <pkg> [--wait]      send the tree, `go build` on the box, fetch the binary
   profile [--wait]       send the tree, build and activate homeConfigurations.clanker
   devshell <path[#shell]> [cmd]  send the tree, run a command inside that devShell
   browser <script> [--wait]    run one agent-browser session script in the overlay container
   serve <name> <port> <cmd>   run a service in a detached tmux session on the box
   services               which tmux services are up, and on which port
-  clean-overlay --yes      delete the reproducible /data/nix-overlay build cache
+  clean-overlay --yes      delete the reproducible build and browser overlay caches
   stop-serve <name>      end one service's session
   forward <port> [remote]  foreground loopback forward to a service (no publish)
 EOF
@@ -78,8 +80,23 @@ shq() {
   printf '%q' "$1"
 }
 
+valid_overlay_path() {
+  case "$1" in
+    /data/?*) ;;
+    *) return 1 ;;
+  esac
+  case "$1" in
+    *[!A-Za-z0-9._/-]*|*..*|*//*) return 1 ;;
+  esac
+}
+
 ensure_docker_overlay() {
+  local overlay="${1:-$DOCKER_OVERLAY}"
   local free_kb min_free_kb
+  valid_overlay_path "$overlay" || {
+    echo "clanker: unsafe overlay path: $overlay" >&2
+    return 1
+  }
   min_free_kb="${CLANKER_MIN_FREE_KB:-1048576}"
   free_kb="$(api_exec "df -Pk /data | awk 'NR==2 {print \$4}'" | tr -d '\r' | awk 'NF' | tail -1)"
   case "$free_kb" in
@@ -89,13 +106,14 @@ ensure_docker_overlay() {
     echo "clanker: /data has ${free_kb}KiB free; need at least ${min_free_kb}KiB for overlay work" >&2
     return 1
   fi
-  INSTABOX_EXEC_TIMEOUT=120 api_exec "mkdir -p $DOCKER_OVERLAY/upper $DOCKER_OVERLAY/work" >/dev/null &&
+  INSTABOX_EXEC_TIMEOUT=120 api_exec "mkdir -p $(shq "$overlay/upper") $(shq "$overlay/work")" >/dev/null &&
     api_put "$here/clanker-container.sh" "$CONTAINER_RUNNER" 0755
 }
 
 start_container_job() {
-  local id="$1" inner="$2"
-  start_job "$id" "bash $CONTAINER_RUNNER $(shq "$JOBS/$id") $(shq "/data/src/$id") $(shq "$DOCKER_OVERLAY") $(shq "$DOCKER_IMAGE") $(shq "$inner")"
+  local id="$1" inner="$2" overlay="${3:-$DOCKER_OVERLAY}"
+  valid_overlay_path "$overlay" || die "unsafe overlay path: $overlay"
+  start_job "$id" "bash $CONTAINER_RUNNER $(shq "$JOBS/$id") $(shq "/data/src/$id") $(shq "$overlay") $(shq "$DOCKER_IMAGE") $(shq "$inner")"
 }
 
 docker_nix_bin() {
@@ -123,15 +141,16 @@ require_id() {
   esac
 }
 
-# The wrapper writes `exit` last, so its absence *is* "running" — no pid file to
-# go stale when the box suspends under the job.
+# The wrapper writes the authoritative `exit` last outside the job mount, so its
+# absence *is* "running" and a container cannot forge completion through /job.
 WRAP='#!/usr/bin/env bash
 set -u
 dir="$1"
+status="$2"
 cd "$dir" || exit 1
 bash "$dir/cmd.sh" > "$dir/log" 2>&1
-printf "%s\n" "$?" > "$dir/exit.tmp"
-mv "$dir/exit.tmp" "$dir/exit"
+printf "%s\n" "$?" > "$status/exit.tmp"
+mv "$status/exit.tmp" "$status/exit"
 '
 
 start_job() {
@@ -140,9 +159,9 @@ start_job() {
   tmpdir="$(mktemp -d)"
   printf '%s' "$cmd" >"$tmpdir/cmd.sh"
   printf '%s' "$WRAP" >"$tmpdir/wrap.sh"
-  api_put "$tmpdir/cmd.sh" "$JOBS/$id/cmd.sh" &&
-    api_put "$tmpdir/wrap.sh" "$JOBS/$id/wrap.sh" &&
-    api_exec "mkdir -p $JOBS/$id; chmod 700 $JOBS/$id $JOBS/$id/cmd.sh $JOBS/$id/wrap.sh; setsid nohup $JOBS/$id/wrap.sh $JOBS/$id </dev/null >/dev/null 2>&1 & sleep 1; echo started $id" >/dev/null ||
+  api_put "$tmpdir/cmd.sh" "$JOBS/$id/cmd.sh" 0700 &&
+    api_put "$tmpdir/wrap.sh" "$JOBS/$id/wrap.sh" 0700 &&
+    api_exec "set -e; mkdir -p $JOBS/$id $STATUS/$id; touch $STATUS/$id/authoritative; chmod 700 $JOBS/$id $STATUS/$id $JOBS/$id/cmd.sh $JOBS/$id/wrap.sh; setsid nohup $JOBS/$id/wrap.sh $JOBS/$id $STATUS/$id </dev/null >/dev/null 2>&1 & sleep 1; echo started $id" >/dev/null ||
     rc=$?
   rm -f "$tmpdir/cmd.sh" "$tmpdir/wrap.sh"
   rmdir "$tmpdir"
@@ -155,17 +174,12 @@ push_tree() {
   local stage tmp rc=0 path commit
   # src trees are reproducible git archives, one per job, and nothing ever
   # deleted them: 71 exited jobs held 1.7 GiB of /data on 2026-11-28 and a
-  # closure build starved at 456 MiB free. Prune the trees of jobs that have
-  # an exit file before pushing a new one; a running job keeps its checkout.
-  api_exec 'for s in /data/src/*/; do
-  sid=$(basename "$s")
-  case "$sid" in '"$id"') continue ;; esac
-  if [ -f "/data/jobs/$sid/exit" ]; then
-    rm -rf "$s"
-    rm -rf "/data/jobs/$sid/out" "/data/jobs/$sid/home" "/data/jobs/$sid/xdg-cache" "/data/jobs/$sid/tmp" "/data/jobs/$sid/build"
-    rm -f "/data/jobs/$sid"/*.tgz "/data/jobs/$sid/closure.nar.gz"
-  fi
-done' >/dev/null 2>&1 || true
+  # closure build starved at 456 MiB free. The janitor prunes reproducible
+  # trees/scratch only for authoritative completed jobs; unfetched output is
+  # operator data and stays behind.
+  api_put "$here/clanker-janitor.sh" /data/clanker-janitor.sh 0700 || true
+  cleanup_report="$(api_exec "bash /data/clanker-janitor.sh $(shq "$id")" 2>&1 || true)"
+  [ -z "$cleanup_report" ] || printf '%s\n' "$cleanup_report" >&2
   stage="$(mktemp -d)"
   tmp="$(mktemp)"
   (
@@ -231,6 +245,7 @@ if [ -x "$HOME/.nix-profile/bin/nix" ]; then
   "$HOME/.nix-profile/bin/nix" --version
   printf "store_entries: %s\n" "$(find /nix/store -mindepth 1 -maxdepth 1 2>/dev/null | wc -l)"
   printf "overlay_entries: %s\n" "$(find /data/nix-overlay -mindepth 1 -maxdepth 1 2>/dev/null | wc -l)"
+  printf "browser_overlay_entries: %s\n" "$(find /data/browser-overlay -mindepth 1 -maxdepth 1 2>/dev/null | wc -l)"
 else
   echo "not installed (task instabox:clanker:up)"
 fi
@@ -238,7 +253,13 @@ echo "== jobs"
 for d in $(ls -dt /data/jobs/*/ 2>/dev/null | head -20); do
   [ -d "$d" ] || continue
   id=$(basename "$d")
-  if [ -f "$d/exit" ]; then st="exit $(cat "$d/exit")"; else st=running; fi
+  if [ -f "/data/job-status/$id/exit" ]; then
+    st="exit $(cat "/data/job-status/$id/exit")"
+  elif [ ! -f "/data/job-status/$id/authoritative" ] && [ -f "$d/exit" ]; then
+    st="exit $(cat "$d/exit")"
+  else
+    st=running
+  fi
   printf "%s  %-10s %s\n" "$id" "$st" "$(tail -c 90 "$d/log" 2>/dev/null | tr "\n" " ")"
 done'
     ;;
@@ -246,7 +267,13 @@ done'
     api_exec 'for d in $(ls -dt /data/jobs/*/ 2>/dev/null | head -50); do
   [ -d "$d" ] || continue
   id=$(basename "$d")
-  if [ -f "$d/exit" ]; then st="exit $(cat "$d/exit")"; else st=running; fi
+  if [ -f "/data/job-status/$id/exit" ]; then
+    st="exit $(cat "/data/job-status/$id/exit")"
+  elif [ ! -f "/data/job-status/$id/authoritative" ] && [ -f "$d/exit" ]; then
+    st="exit $(cat "$d/exit")"
+  else
+    st=running
+  fi
   printf "%s  %-10s %s\n" "$id" "$st" "$(head -c 80 "$d/cmd.sh" 2>/dev/null | tr "\n" " ")"
 done'
     ;;
@@ -270,7 +297,7 @@ done'
       # empty and a finished job looks like one in the instant between the file
       # existing and its value arriving — i.e. it never returns (measured
       # 2026-11-07: an exited job reported "still running" for its whole limit).
-      state="$(api_exec "cat $JOBS/$1/exit 2>/dev/null || echo running" | tr -d '\r' | awk 'NF' | tail -1)"
+      state="$(api_exec "if [ -f $STATUS/$1/authoritative ]; then cat $STATUS/$1/exit 2>/dev/null || echo running; else cat $JOBS/$1/exit 2>/dev/null || echo running; fi" | tr -d '\r' | awk 'NF' | tail -1)"
       # Empty is not an exit status: it is the instant between the file existing
       # and the wrapper's value arriving.
       if [ -n "$state" ] && [ "$state" != "running" ]; then
@@ -285,32 +312,41 @@ done'
   result)
     require_id "${1:-}"
     src="${2:-$JOBS/$1/out}"
+    default_src=0
+    [ $# -lt 2 ] && default_src=1
     mkdir -p "$SOUT/$1"
     remote_tgz="$JOBS/$1/result.tgz"
-    api_exec "test -e $(shq "$src") || { echo 'no such path on the box' >&2; exit 1; }; tar -C $(shq "$(dirname "$src")") -czf $(shq "$remote_tgz") $(shq "$(basename "$src")")" >/dev/null ||
-      die "nothing to fetch from $src"
-    api_get "$remote_tgz" "$SOUT/$1.tgz" || die "download failed for $remote_tgz"
-    api_exec "rm -f $(shq "$remote_tgz")" >/dev/null 2>&1 || true
-    tar -xzf "$SOUT/$1.tgz" -C "$SOUT/$1"
+    api_exec "mkdir -p $STATUS/$1 && touch $STATUS/$1/fetch.active" >/dev/null ||
+      die "could not mark result fetch active for $1"
+    rc=0
+    api_exec "test -e $(shq "$src") || { echo 'no such path on the box' >&2; exit 1; }; tar -C $(shq "$(dirname "$src")") -czf $(shq "$remote_tgz") $(shq "$(basename "$src")")" >/dev/null || rc=$?
+    if [ "$rc" -eq 0 ]; then
+      api_get "$remote_tgz" "$SOUT/$1.tgz" || rc=$?
+    fi
+    if [ "$rc" -eq 0 ]; then
+      api_exec "rm -f $(shq "$remote_tgz")" >/dev/null 2>&1 || true
+      tar -xzf "$SOUT/$1.tgz" -C "$SOUT/$1" || rc=$?
+    fi
     rm -f "$SOUT/$1.tgz"
+    if [ "$rc" -eq 0 ] && [ "$default_src" -eq 1 ]; then
+      api_exec "touch $STATUS/$1/out.fetched" >/dev/null 2>&1 ||
+        echo "clanker: fetched $1 but could not record out.fetched; automatic cleanup will preserve it" >&2
+    fi
+    api_exec "rm -f $STATUS/$1/fetch.active" >/dev/null 2>&1 || true
+    [ "$rc" -eq 0 ] || die "nothing fetched from $src"
     printf 'fetched %s -> %s\n' "$src" "$SOUT/$1/$(basename "$src")"
     ;;
   cancel)
     require_id "${1:-}"
-    api_exec "pkill -TERM -f '$JOBS/$1/' || true; echo 143 > $JOBS/$1/exit; echo cancelled $1"
+    api_put "$here/clanker-cancel.sh" /data/clanker-cancel.sh 0700 || die "could not upload the cancellation helper"
+    INSTABOX_EXEC_TIMEOUT=30 api_exec "bash /data/clanker-cancel.sh $(shq "$1") $(shq "$JOBS") $(shq "$STATUS")"
     ;;
   clean-overlay)
-    [ "${1:-}" = "--yes" ] || die "clean-overlay deletes the reproducible build cache; pass --yes"
-    api_exec "set -e
-if docker ps -q | xargs -r docker inspect --format '{{json .Mounts}}' | grep -q '$DOCKER_OVERLAY'; then
-  echo 'a container is using $DOCKER_OVERLAY' >&2
-  exit 1
-fi
-sudo rm -rf '$DOCKER_OVERLAY'
-mkdir -p '$DOCKER_OVERLAY/upper' '$DOCKER_OVERLAY/work'
-chmod 755 '$DOCKER_OVERLAY' '$DOCKER_OVERLAY/upper' '$DOCKER_OVERLAY/work'
-echo 'reset $DOCKER_OVERLAY'
-df -h /data | tail -1"
+    [ "${1:-}" = "--yes" ] || die "clean-overlay deletes the reproducible overlay caches; pass --yes"
+    valid_overlay_path "$DOCKER_OVERLAY" || die "unsafe build overlay path: $DOCKER_OVERLAY"
+    valid_overlay_path "$BROWSER_OVERLAY" || die "unsafe browser overlay path: $BROWSER_OVERLAY"
+    api_put "$here/clanker-clean-overlay.sh" /data/clanker-clean-overlay.sh 0700 || die "could not upload the overlay cleanup helper"
+    INSTABOX_EXEC_TIMEOUT=120 api_exec "bash /data/clanker-clean-overlay.sh $(shq "$DOCKER_OVERLAY") $(shq "$BROWSER_OVERLAY")"
     ;;
   run)
     [ "${1:-}" = "--" ] && shift
@@ -333,8 +369,8 @@ $*" >/dev/null
       *[!A-Za-z0-9_.#+=?-]*) die "unsafe flake attribute: $attr" ;;
     esac
     id="$(new_id)"
-    push_tree "$id"
     ensure_docker_overlay || die "clanker docker overlay is not ready"
+    push_tree "$id"
     nixbin="$(docker_nix_bin)"
     [ -n "$nixbin" ] || die "could not resolve clanker nix binary"
 
@@ -401,8 +437,8 @@ EOF
       *) die "local output path for $attr is not a store path: $expected_out" ;;
     esac
     id="$(new_id)"
-    push_tree "$id"
     ensure_docker_overlay || die "clanker docker overlay is not ready"
+    push_tree "$id"
     nixbin="$(docker_nix_bin)"
     [ -n "$nixbin" ] || die "could not resolve clanker nix binary"
     nixstore="$(dirname "$nixbin")/nix-store"
@@ -425,7 +461,7 @@ out=\$(cat /job/out.path)
 $nixstore -qR "\$out" >/job/closure.paths
 printf 'paths: '; wc -l </job/closure.paths
 EOF
-    api_put "$inner" "$JOBS/$id/docker-build.sh" 0755
+    api_put "$inner" "$JOBS/$id/docker-build.sh" 0700
     rm -f "$inner"
 
     start_container_job "$id" docker-build.sh >/dev/null
@@ -434,6 +470,7 @@ EOF
     bash "$here/clanker.sh" wait "$id" || rc=$?
     bash "$here/clanker.sh" logs "$id" 120
     if [ "$rc" -eq 0 ]; then
+      api_exec "mkdir -p $STATUS/$id && touch $STATUS/$id/fetch.active" >/dev/null 2>&1 || true
       mkdir -p "$SOUT/$id"
       api_get "$JOBS/$id/closure.paths" "$SOUT/$id/closure.paths"
       grep -Fqx "$expected_out" "$SOUT/$id/closure.paths" ||
@@ -456,7 +493,7 @@ EOF
 set -eu
 $nixstore --export \$(cat /job/missing.paths)
 EOF
-        api_put "$export_inner" "$JOBS/$id/docker-export.sh" 0755
+        api_put "$export_inner" "$JOBS/$id/docker-export.sh" 0700
         rm -f "$export_inner"
         export_cmd="bash $CONTAINER_RUNNER $(shq "$JOBS/$id") $(shq "/data/src/$id") $(shq "$DOCKER_OVERLAY") $(shq "$DOCKER_IMAGE") docker-export.sh"
         INSTABOX_EXEC_TIMEOUT=600 api_exec "$export_cmd | gzip -1 > $JOBS/$id/closure.nar.gz" >/dev/null
@@ -464,8 +501,10 @@ EOF
         gzip -dc "$SOUT/$id/closure.nar.gz" | nix-store --import
         [ -e "$expected_out" ] || die "locally evaluated output path missing after import"
         printf 'imported %s missing paths into the local store; verified %s\n' "$missing_count" "$expected_out"
+        printf 'closure trust: clanker is a trusted producer; path checks do not authenticate remote contents\n' >&2
       fi
       rm -f "$SOUT/$id/closure.nar.gz" "$SOUT/$id/closure.paths" "$SOUT/$id/missing.paths"
+      api_exec "rm -f $STATUS/$id/fetch.active" >/dev/null 2>&1 || true
     fi
     exit "$rc"
     ;;
@@ -500,8 +539,8 @@ go version || true" >/dev/null
     [ "${1:-}" = "--wait" ] && waitflag=1
     [ -n "$script" ] && [ -f "$script" ] || die 'browser needs a local session script: clanker.sh browser <script> [--wait]'
     id="$(new_id)"
+    ensure_docker_overlay "$BROWSER_OVERLAY" || die "clanker browser overlay is not ready"
     push_tree "$id"
-    ensure_docker_overlay || die "clanker docker overlay is not ready"
     nixbin="$(docker_nix_bin)"
     [ -n "$nixbin" ] || die "could not resolve clanker nix binary"
     browser_ref="$(llm_agents_browser_ref)"
@@ -510,8 +549,8 @@ go version || true" >/dev/null
     inner="$(mktemp)"
     cat >"$inner" <<EOF
 set -eu
-mkdir -p /job/out /browser/home /browser/xdg-cache
-export HOME=/browser/home XDG_CACHE_HOME=/browser/xdg-cache CLANKER_OUT=/job/out
+mkdir -p /job/out /browser/home /browser/xdg-cache /browser/tmp
+export HOME=/browser/home XDG_CACHE_HOME=/browser/xdg-cache TMPDIR=/browser/tmp CLANKER_OUT=/job/out
 cd /src
 $nixbin --extra-experimental-features 'nix-command flakes pipe-operators' \
   --option sandbox false \
@@ -526,7 +565,7 @@ EOF
     api_put "$inner" "$JOBS/$id/inner.sh" 0700
     rm -f "$inner"
 
-    start_container_job "$id" inner.sh >/dev/null
+    start_container_job "$id" inner.sh "$BROWSER_OVERLAY" >/dev/null
     printf '%s\n' "$id"
     if [ "$waitflag" = 1 ]; then
       rc=0
@@ -558,8 +597,8 @@ EOF
     flakeq="$(shq "$flake")"
     cmdq="$(shq "$cmd")"
     id="$(new_id)"
-    push_tree "$id"
     ensure_docker_overlay || die "clanker docker overlay is not ready"
+    push_tree "$id"
     nixbin="$(docker_nix_bin)"
     [ -n "$nixbin" ] || die "could not resolve clanker nix binary"
 

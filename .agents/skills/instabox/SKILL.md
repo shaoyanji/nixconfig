@@ -99,11 +99,25 @@ work that is measured in minutes and has a result to copy back — not state.
 | A browser session | `task clanker:browser -- tests/clanker-browser/session.sh --wait` — `nix shell` enters the pinned numtide `agent-browser`, the ephemeral overlay container owns Chromium, `$CLANKER_OUT` comes back |
 | Anything else | `task clanker:job -- '<cmd>'` — no tree upload |
 
-**The job is a directory**, not a process: `/data/jobs/<id>/{cmd.sh,log,exit}`. The
-wrapper writes `exit` last, so the *absence* of `exit` is what "running" means — a
-pid file would go stale across the suspend the box does to itself. `setsid` starts
-it, so closing the ssh channel does not kill it; the 120-minute run clock does, and
-that is why long work is written to resume from its log.
+**The job is two directories**, not a process: `/data/jobs/<id>/` carries
+`cmd.sh`, `log` and output, while `/data/job-status/<id>/` carries the
+authoritative completion marker. New jobs get `authoritative` before launch;
+the wrapper writes `exit` last into that unmounted status directory, so the
+*absence* of `exit` is what "running" means and a container job cannot forge
+completion by writing `/job/exit`. Legacy jobs are still read from their old
+in-job `exit` only when they have no `authoritative` marker. `setsid` starts
+the job, so closing the ssh channel does not kill it; the 120-minute run clock
+does, and that is why long work is written to resume from its log. `cancel`
+terminates the wrapper's process group, waits for death, and only then writes
+`143` if the wrapper did not report first.
+
+Before each tree-uploading job, a janitor removes reproducible source trees and
+scratch directories (`home`, `xdg-cache`, `tmp`, `build`) for exited jobs. It
+refuses symlinked job/source paths, skips jobs with a fresh `fetch.active`
+marker, and **does not remove `out` until a successful default
+`clanker:result` fetch has written `out.fetched`**. Reproducible source trees
+or tree archives left behind before a job directory exists expire after one
+hour. Small logs, scripts and exit markers remain as audit state.
 
 **The tree travels from `HEAD`, including initialized submodule content**, so a
 build uses the last commit, not what is in your working tree. Commit first, or
@@ -133,39 +147,58 @@ task clanker:nix -- 'hostChecks.x86_64-linux.fern' --wait
 flake shell cross to the box. `browser` is the browser analogue: one POSIX
 shell script crosses with the job, `nix shell` enters the root flake's pinned
 `github:numtide/llm-agents.nix/<locked-rev>#agent-browser`, and the entire open
-→ act → inspect → capture → close session runs in the ephemeral overlay
+→ act → inspect → capture → close session runs in the browser-dedicated overlay
 container. Put artifacts in `$CLANKER_OUT`; after `--wait` they are under
-`.clanker-out/<job>/out`. Because the container exits at the end, Chromium and
-its crashpad/helper processes do not leak into clanker's host environment.
+`.clanker-out/<job>/out`. The container's `/browser` tmpfs owns Chromium home,
+cache, temporary files and default profile, so browser state dies with the
+container rather than remaining in the persistent job `/tmp`.
 `closure` is the Nix handoff: clanker compiles or substitutes the closure, then
 lumi imports the finished store paths. A local activation can still create tiny
 profile/generation symlinks, but it must not compile the substantial closure.
 SSH gateway failure does not block these paths; only `clanker:ssh` and
 `clanker:forward` still need SSH.
 
+`closure` is a **trusted-producer lane**, not a verified binary cache. The lane
+locally evaluates the expected output path, rejects malformed or incomplete
+remote closure inventories, and requires that path to exist after import; those
+checks catch transport/truncation mistakes, but input-addressed store paths do
+not authenticate contents. A compromised clanker can still produce malicious
+contents under the expected path. That is the normal Nix remote-builder trust
+boundary. The practical isolation here is that browser work cannot write the
+closure-build overlay through the normal browser lane; anything needing
+stronger integrity must be built locally, rebuilt reproducibly, or produced by
+a signer whose key is not on clanker.
+
 Watch both disks, not just `/data`: the original single-user Nix store is `/nix`
 on the small root filesystem, while jobs and home live on `/data`. Nix builds
 and devshells run in a pinned Alpine container whose only special capability is
 `SYS_ADMIN` for one overlay mount: clanker's `/nix` is the read-only lower,
-`/data/nix-overlay/upper` receives every new store path and SQLite copy-up, and
-the job's `/tmp` and `/build` are also on `/data`. The container is not a trust
-boundary beyond docker itself — docker access is already root-equivalent on this
-offload box — but it is the storage boundary that keeps the 16 GiB root disk
-from filling. Measured 2026-11-28: the lumi Home Manager activation closure
-built through this path, root stayed at 901 MiB free, `/data/nix-overlay` grew
-to about 2.0 GiB, and lumi imported the six generation paths it was missing.
-The browser shell is the capacity ceiling, not a failure: the pinned
-`agent-browser` closure carries Chromium and its media stack. Once warm it
-occupies about 2.5 GiB in `/data/nix-overlay`; after the measured browser
-proof `/data` had about 1.8 GiB free while root still had about 900 MiB free.
-A cold browser run therefore needs several GiB of `/data` slack, while a warm
-re-run is small. The Nix task paths refuse to start when `/data` has under
-1 GiB free (`CLANKER_MIN_FREE_KB` overrides), but that floor is not a sizing
-proof for a cold closure. `task clanker:clean-overlay -- --yes` is the
-explicit cache reset and forces the next browser run to download its closure
-again. `task clanker:status` prints both filesystems. Do not delete
-`/data/nixroot`, `/data/nix-offload`, `/data/nix-overlay`, job directories,
-swapfiles or the Nix store as an improvised fix.
+`/data/nix-overlay/upper` receives build-lane store growth and SQLite copy-up,
+and the job's `/tmp` and `/build` are also on `/data`. Browser jobs use the
+separate `/data/browser-overlay` instead. Every container holds a per-overlay
+host `flock` for the whole `docker run`, because Linux does not define
+concurrent use of one overlayfs upper/work pair; `clean-overlay` takes the same
+lock before resetting a cache.
+
+The container is not a trust boundary beyond docker itself — docker access is
+already root-equivalent on this offload box — but it is the storage boundary
+that keeps the 16 GiB root disk from filling, and the browser/build overlay
+split keeps ordinary web workloads out of the closure-build cache. Measured
+2026-11-28: the lumi Home Manager activation closure built through this path
+and lumi imported the missing generation paths. In the repaired browser lane,
+job `20261128T215756-ef2422` passed after a cold `/data/browser-overlay` grew
+to 526 MiB; the job's persistent `/tmp` had no browser residue after exit. At
+that point `/data` had only about 890 MiB free because non-reproducible
+operator data and the existing build overlay dominate the disk.
+
+The Nix task paths refuse to start when `/data` has under 1 GiB free
+(`CLANKER_MIN_FREE_KB` overrides), but that floor is not a sizing proof for a
+cold closure. `task clanker:clean-overlay -- --yes` is the explicit reset for
+both reproducible overlay caches and forces their next runs to substitute or
+build again. `task clanker:status` prints both filesystems and the largest
+`/data` consumers. Do not delete `/data/nixroot`, `/data/nix-offload`,
+`/data/nix-overlay`, `/data/browser-overlay`, job directories, swapfiles or
+the Nix store as an improvised fix.
 
 ## What is on the box
 

@@ -4742,21 +4742,21 @@
       summary = "A 4 vCPU / 8 GiB Instabox VM is permanent as of 2026-11-06, so work measured in minutes — a closure build, a Go binary, a tool trial — moves off the host that asked for it, and the monthly cache diff gains a machine that can compute it.";
       refs = {
         hosts = ["clanker"];
-        modules = ["hosts/clanker.nix" "modules/roles/lean.nix" "scripts/task/clanker.sh"];
-        tasks = ["clanker:profile" "clanker:nix" "clanker:job" "clanker:wait"];
+        modules = ["hosts/clanker.nix" "modules/roles/lean.nix" "scripts/task/clanker.sh" "scripts/task/clanker-container.sh" "scripts/task/clanker-janitor.sh"];
+        tasks = ["clanker:profile" "clanker:nix" "clanker:job" "clanker:wait" "clanker:browser"];
         docs = [".agents/skills/instabox/SKILL.md"];
       };
       body = ''
         **What it is.** Instabox VM: 4 vCPU, 8 GiB, `/data` 20 GiB, 120 min per run,
         suspend after 30 idle. Not a host — the image owns boot, kernel and accounts; we
         own `~/.nix-profile` and `/data`, registered `kind = "home"` with `role:lean`.
-
         **Tiers.** Always-on services stay on delphi and frieren (dsh-web is delphi's
         unit); clanker is the burst tier — browser work, authenticated sessions, artifact
-        compilation, a tool tried before it reaches a host's closure. A job is a directory
-        (`cmd.sh`, `log`, `exit`), so it survives the channel that started it and
-        "running" means no `exit` yet.
-
+        compilation, a tool tried before it reaches a host's closure. A job is payload
+        under `/data/jobs` plus authoritative completion under `/data/job-status`,
+        so it survives the channel that started it and a container cannot forge
+        `exit`. Browser work uses its own overlay and tmpfs state, never the
+        closure-build cache.
         **Measured 2026-11-06.** `clanker:devshell` sent the tree and ran
         `templates/agent-shell`: agent-browser 0.41.2 substituted from `cache.numtide.com`,
         opened example.com, returned its accessibility snapshot with refs. `page-check`
@@ -4764,12 +4764,10 @@
         service reached only by `ssh -L` answered HTTP 200 with nothing published; dsh
         runs there and answers its auth fence through the tunnel (its token exchange is
         the open gap, not the reach).
-
         **What may not.** State: no sops or age key, no cache write key, nothing that must
         answer. The cache trial (extends exp-021) is the deliberate exception — a monthly
         `nix flake update` diff built here into R2's 10 GiB against the box's 20, so a
         laptop fetches a diff.
-
         **Pinwheel profiles.** Each flake devShell is a disposable environment — new tree,
         new shell, nothing installed on the host, `nix flake init -t .#agent-shell` for
         the next box. With `gh` and a wasm toolchain this tier compiles what the fleet
@@ -8834,24 +8832,32 @@
       status = "OPEN";
       priority = "P2";
       date = "2026-11-28";
-      summary = "Generation 29 carries the Nix-managed lumi worker plane: pairing survives regeneration, qmd uses the CPU-affordable BM25 lane, firecrawl and browser offload are proven, and clanker closure imports are locally verified. External publication side effects and residual transport lifecycle risks still need explicit proof or retirement.";
+      summary = "Generation 30 carries the Nix-managed lumi worker plane, and the late clanker audit repair now makes job completion authoritative, preserves unfetched results, isolates browser state/cache from the closure-build lane, and serializes overlay use. External publication, Cloudflare SSH rotation, disk ownership, and clanker's trusted-producer closure boundary remain explicit.";
       refs = {
         hosts = ["lumi"];
-        modules = ["hosts/lumi.nix" "modules/user/ai/zeroclaw.nix" "scripts/task/clanker.sh" "scripts/task/instabox.sh"];
-        tasks = ["checks:host" "clanker:browser" "lumi:maintenance:report"];
+        modules = ["hosts/lumi.nix" "modules/user/ai/zeroclaw.nix" "scripts/task/clanker.sh" "scripts/task/clanker-container.sh" "scripts/task/clanker-janitor.sh" "scripts/task/instabox.sh"];
+        tasks = ["checks:host" "clanker:browser" "clanker:clean-overlay" "lumi:maintenance:report"];
         docs = [".agents/skills/agent-browser/SKILL.md" ".agents/skills/instabox/SKILL.md"];
       };
       body = ''
-        Proven: generation 29; ZeroClaw/firecrawl active; paired_tokens survive;
+        Proven: generation 30; ZeroClaw/firecrawl active; paired_tokens survive;
         qmd BM25 returns a nixconfig result; zettel stage validates through the
-        vault gates; clanker browser proof exits 0; closure import verifies the
-        locally evaluated output path.
+        vault gates; clanker browser job 20261128T215756-ef2422 exits 0 with no
+        persistent browser residue; closure import verifies transport shape.
+        Repaired after audit: new jobs write authoritative completion outside
+        the job mount, cancellation waits for process-group death, the janitor
+        keeps unfetched output and expires preflight orphan trees, browser uses
+        /browser tmpfs plus a dedicated overlay, and container/clean-overlay
+        operations serialize on the overlay lock.
 
         Exit: operator-approved Cloudinary/blog publication probes or a decision
         that those lanes stay approval-only; publish-lane proof after stale ready
         patches are reviewed; Cloudflare SSH rotation/Access posture documented
         or implemented; clanker non-reproducible disk consumers explicitly
-        owned rather than silently deleted.
+        owned rather than silently deleted. Closure import remains a trusted
+        producer lane because input-addressed store paths do not authenticate
+        remote output contents; a stronger boundary needs reproducible local
+        verification or a signing key outside clanker.
       '';
     };
   };

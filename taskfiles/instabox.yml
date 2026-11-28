@@ -122,10 +122,10 @@ tasks:
 
   # ── clanker as a fleet offload box ──────────────────────────────────────────
   # Permanent since 2026-11-06: 4 vCPU / 8 GiB, `/data` 20 GiB, 120 minutes per
-  # run, suspended after 30 idle. A job is a directory on the box (`cmd.sh`, `log`,
-  # `exit`) so it survives the ssh channel that started it — and the absence of
-  # `exit` is what "running" means, which is why there is no pid file to go stale
-  # when the box suspends. Plan: AGENTS.nix `clanker-offload-fixture`.
+  # run, suspended after 30 idle. A job is payload under `/data/jobs` plus an
+  # authoritative status directory outside the container job mount, so it survives
+  # the ssh channel that started it and a job cannot forge completion by writing
+  # its own `exit`. Plan: AGENTS.nix `clanker-offload-fixture`.
 
   clanker:up:
     desc: Install Nix on clanker (single-user), write its nix.conf, make job dirs
@@ -188,19 +188,22 @@ tasks:
       `task clanker:closure -- 'homeConfigurations.lumi.activationPackage'`.
       Clanker builds in `/data/nix-overlay` (not its small root disk), exports
       the runtime closure, and lumi imports only missing store paths. The local
-      user must be a Nix trusted user because export/import carries no cache
-      signatures.
+      user must be a Nix trusted user. Input-addressed store paths do not
+      authenticate contents: clanker is a trusted producer for this lane, not a
+      verified binary cache. Browser work uses a separate overlay so web content
+      cannot write the closure-build cache through the normal browser lane.
     cmds:
       - bash scripts/task/clanker.sh closure {{.CLI_ARGS}}
 
   clanker:clean-overlay:
-    desc: Delete clanker's reproducible /data/nix-overlay build cache
+    desc: Delete clanker's reproducible build and browser overlay caches
     summary: >
       `task clanker:clean-overlay -- --yes`. This is deliberately explicit: it
-      deletes only the overlay upper/work cache created for containerized Nix
-      work, never clanker's host `/nix` store, job directories, `/data/nixroot`,
-      or other pre-existing data. Use it when `/data` pressure makes a fresh
-      overlay cheaper than keeping cached toolchains.
+      deletes only the overlay upper/work caches created for containerized Nix
+      and browser work, never clanker's host `/nix` store, job directories,
+      `/data/nixroot`, or other pre-existing data. The helper canonicalizes the
+      target, rejects symlinks and mountpoints, and takes the same overlay lock
+      used by container jobs before removing anything.
     cmds:
       - bash scripts/task/clanker.sh clean-overlay {{.CLI_ARGS}}
 
@@ -227,13 +230,12 @@ tasks:
     desc: Run one agent-browser session script on clanker through nix shell (no local browser)
     summary: >
       `task clanker:browser -- tests/clanker-browser/session.sh --wait` uploads
-      one POSIX shell session script, enters the pinned
-      `github:numtide/llm-agents.nix#agent-browser` package with `nix shell` in
-      clanker's overlay container, runs the whole browser session there, and
-      fetches `$CLANKER_OUT` back to `.clanker-out/<job>/out`. Script the whole
-      open → act → snapshot → close flow in one file; the ephemeral container is
-      the cleanup boundary for Chromium. Lumi only uploads the script and polls
-      the job.
+      one POSIX session script, enters the pinned
+      `github:numtide/llm-agents.nix#agent-browser` package in clanker's
+      browser-dedicated overlay container, runs the whole browser session there,
+      and fetches `$CLANKER_OUT` back. Chromium home, cache, temp files and the
+      default profile live on the container tmpfs; the dedicated overlay keeps
+      web workloads out of the trusted closure-build cache.
     cmds:
       - bash scripts/task/clanker.sh browser {{.CLI_ARGS}}
 
@@ -272,8 +274,9 @@ tasks:
     summary: >
       `task clanker:job -- 'nix flake update'`. The `--` is required: go-task
       reads a bare word as a task name. The command runs in `/data/jobs/<id>`,
-      its output in `log`, its status in `exit`; it keeps running when the ssh
-      channel closes, and the box suspends it after 30 idle minutes.
+      its output in `log`, and its authoritative status in `/data/job-status/<id>/exit`;
+      it keeps running when the ssh channel closes, and the box suspends it
+      after 30 idle minutes.
     cmds:
       - bash scripts/task/clanker.sh job {{.CLI_ARGS}}
 
@@ -301,11 +304,13 @@ tasks:
     summary: >
       `task clanker:result -- <id>` lands in `.clanker-out/<id>/` (gitignored).
       The box has no rsync, so the return trip is one tar through the InstaBox file API.
+      A successful default-output fetch writes `out.fetched`; only then may the
+      janitor remove the remote output directory.
     cmds:
       - bash scripts/task/clanker.sh result {{.CLI_ARGS}}
 
   clanker:cancel:
-    desc: Kill a job's process group and mark it cancelled
+    desc: Terminate a job, wait for process death, and mark it cancelled
     cmds:
       - bash scripts/task/clanker.sh cancel {{.CLI_ARGS}}
 

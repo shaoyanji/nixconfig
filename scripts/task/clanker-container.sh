@@ -13,9 +13,27 @@ inner="${5:-inner.sh}"
 case "$inner" in
   *[!A-Za-z0-9._-]*) echo "unsafe inner script name: $inner" >&2; exit 2 ;;
 esac
+case "$overlay" in
+  /data/?*) ;;
+  *) echo "unsafe overlay path: $overlay" >&2; exit 2 ;;
+esac
+case "$overlay" in
+  *[!A-Za-z0-9._/-]*|*..*|*//*) echo "unsafe overlay path: $overlay" >&2; exit 2 ;;
+esac
 
 mkdir -p "$job_dir/tmp" "$job_dir/build"
 chmod 1777 "$job_dir/tmp" "$job_dir/build"
+
+# Linux does not define concurrent use of one overlayfs upper/work pair. Hold
+# one host lock for the whole docker run so parallel jobs queue instead of
+# corrupting the shared build cache.
+lock="${overlay%/}.lock"
+mkdir -p "$(dirname "$lock")"
+exec 9>"$lock"
+if ! flock -w 900 9; then
+  echo "timed out waiting for overlay lock: $overlay" >&2
+  exit 75
+fi
 
 exec docker run --rm --cap-add SYS_ADMIN --shm-size=512m \
   -v /nix:/host-nix:ro \

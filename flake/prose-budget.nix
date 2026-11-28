@@ -4,7 +4,7 @@
 {lib}: let
   argueAbove = 200;
   pages = {
-    ".agents/skills/agent-browser/SKILL.md" = 187;
+    ".agents/skills/agent-browser/SKILL.md" = 201;
     ".agents/skills/agent-pane-session-recovery/SKILL.md" = 81;
     ".agents/skills/agents-notes/SKILL.md" = 229;
     ".agents/skills/agents/SKILL.md" = 19;
@@ -39,7 +39,7 @@
     ".agents/skills/hermes-pane-context-restore/SKILL.md" = 79;
     ".agents/skills/image-generate/SKILL.md" = 58;
     ".agents/skills/infra/SKILL.md" = 61;
-    ".agents/skills/instabox/SKILL.md" = 167;
+    ".agents/skills/instabox/SKILL.md" = 200;
     ".agents/skills/iventoy/SKILL.md" = 110;
     ".agents/skills/job-scout-lane/SKILL.md" = 84;
     ".agents/skills/jobsearch-pipeline/SKILL.md" = 81;
@@ -92,6 +92,7 @@
     "modules/user/ai/skills/wsl-browser-controller/SKILL.md" = 74;
   };
   notes = {
+    ".agents/skills/agent-browser/SKILL.md" = "the verb table, the session flags and the traps that make a headed run look headless";
     ".agents/skills/agents-notes/SKILL.md" = "the note contract, the status table, and the promotion ladder that keeps a note code-shaped";
     ".agents/skills/calendar/SKILL.md" = "two calendars and a consent flow with three documented dead ends";
     ".agents/skills/cpg/SKILL.md" = "four lanes over one client, one auth story, two budgets, one shared failure table";

@@ -54,6 +54,8 @@ EXPECTED=(
   "a copy a build behind is refused"
   "a CV the build carries and the checkout omits is refused"
   "an anchor without download is refused"
+  "a single-quoted anchor with download passes"
+  "a single-quoted anchor without download is refused"
   "no checkout is cannot-tell"
 )
 
@@ -145,6 +147,41 @@ if [ "$code" != 1 ]; then
   fail "an anchor without download is refused" "exit $code, expected 1"
 elif ! grep -qF 'no anchor carrying download' "$work/out"; then
   fail "an anchor without download is refused" "the anchor is not named"
+fi
+
+# A single-quoted value is valid HTML. The gate read double quotes only, so it
+# saw neither the anchor nor its `download`: the checkout was refused for the
+# wrong reason ("no page links") when the attribute was missing, and a
+# single-quoted anchor that had lost it was invisible entirely.
+single_quote() { # FILE [strip-download]
+  python3 - "$1" "${2:-}" <<'PY'
+import sys
+
+path, strip = sys.argv[1], sys.argv[2] == "strip"
+with open(path, encoding="utf-8") as fh:
+    body = fh.read()
+body = body.replace('href="', "href='").replace('" download>', "' download>")
+if strip:
+    body = body.replace(" download>", ">")
+with open(path, "w", encoding="utf-8") as fh:
+    fh.write(body)
+PY
+}
+
+surface "$work/quoted"
+single_quote "$work/quoted/_site/index.html"
+run "a single-quoted anchor with download passes" "$work/quoted" "$work/quoted/_site"
+if [ "$code" != 0 ]; then
+  fail "a single-quoted anchor with download passes" "exit $code, expected 0"
+fi
+
+surface "$work/quoted-nodl"
+single_quote "$work/quoted-nodl/_site/index.html" strip
+run "a single-quoted anchor without download is refused" "$work/quoted-nodl" "$work/quoted-nodl/_site"
+if [ "$code" != 1 ]; then
+  fail "a single-quoted anchor without download is refused" "exit $code, expected 1"
+elif ! grep -qF 'no anchor carrying download' "$work/out"; then
+  fail "a single-quoted anchor without download is refused" "the anchor is not named"
 fi
 
 run "no checkout is cannot-tell" "$work/no-such-checkout" ""

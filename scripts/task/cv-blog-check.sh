@@ -84,9 +84,27 @@ import sys
 site, files, artifact, required = sys.argv[1:5]
 required = required.split()
 HTML = re.compile(r"\.html?$", re.I)
-HREF = re.compile(r'(?:href|src)\s*=\s*"([^"]*)"', re.I)
+# Every value form HTML allows — double-quoted, single-quoted, bare — because a
+# value this cannot read is an anchor it reports as absent. The lookbehind keeps
+# `data-href` from counting as an href.
+ATTR = re.compile(
+    r"""(?<![\w-])(href|src)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'`=<>]+))""",
+    re.I | re.S,
+)
 ANCHOR = re.compile(r"<a\b[^>]*>", re.I)
-ANCHOR_HREF = re.compile(r'\bhref\s*=\s*"([^"]*)"', re.I)
+
+
+def attribute_values(text, names):
+    for name, double, single, bare in ATTR.findall(text):
+        if name.lower() in names:
+            yield double or single or bare
+
+
+def anchor_href(tag):
+    for name, double, single, bare in ATTR.findall(tag):
+        if name.lower() == "href":
+            return double or single or bare
+    return None
 HAS_DOWNLOAD = re.compile(r"(?<![-_\w])download(?![\w-])", re.I)
 
 
@@ -147,7 +165,7 @@ for base, _, names in os.walk(site):
         here = "/" + posixpath.dirname(rel)
         with open(path, encoding="utf-8", errors="replace") as fh:
             text = fh.read()
-        for raw in HREF.findall(text):
+        for raw in attribute_values(text, ("href", "src")):
             href = raw.strip()
             if not href or href.startswith(("#", "mailto:", "data:", "tel:", "javascript:")):
                 continue
@@ -161,10 +179,9 @@ for base, _, names in os.walk(site):
             target = bare if bare.startswith("/") else posixpath.join(here, bare)
             linked.setdefault(posixpath.normpath(target), set()).add(rel)
         for tag in ANCHOR.findall(text):
-            match = ANCHOR_HREF.search(tag)
-            if match is None:
+            href = anchor_href(tag)
+            if href is None:
                 continue
-            href = match.group(1)
             if not href.lower().split("#")[0].split("?")[0].endswith(".pdf"):
                 continue
             anchors.append((rel, href, HAS_DOWNLOAD.search(tag) is not None))

@@ -673,6 +673,26 @@ in {
           Host = "audiobooks.frieren.lan";
         };
       }
+      # lumi's edge end to end: public HTTPS, then both tailnet ports (.#inventory hosts.lumi.network).
+      {
+        name = "lumi edge (public)";
+        url = "https://lumi.bountystash.com/";
+        group = "lumi";
+        interval = "2m";
+        conditions = ["[STATUS] == 200"];
+      }
+      {
+        name = "lumi ssh (tailnet)";
+        url = "tcp://100.110.93.14:22";
+        group = "lumi";
+        interval = "2m";
+      }
+      {
+        name = "lumi fetch-us proxy";
+        url = "tcp://100.110.93.14:8470";
+        group = "lumi";
+        interval = "2m";
+      }
       # paperless came off the NAS; its check moves from frieren's retired list
       # to the host that serves it.
       {

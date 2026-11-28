@@ -342,7 +342,7 @@ set -eu
 cd /src
 attempt=1
 rc=1
-while [ "$attempt" -le 8 ]; do
+while [ "\$attempt" -le 8 ]; do
   # Unsandboxed single-user Nix uses /homeless-shelter as a sentinel HOME.
   # Some builders create it; in this disposable container root it is safe to
   # remove between retries, and completed store paths remain reusable.
@@ -358,15 +358,15 @@ while [ "$attempt" -le 8 ]; do
     rc=0
     break
   fi
-  rc=$?
-  if grep -q 'homeless-shelter' /job/build.log && [ "$attempt" -lt 8 ]; then
-    attempt=$((attempt + 1))
+  rc=\$?
+  if grep -q 'homeless-shelter' /job/build.log && [ "\$attempt" -lt 8 ]; then
+    attempt=\$((attempt + 1))
     continue
   fi
   cat /job/build.log >&2
-  exit "$rc"
+  exit "\$rc"
 done
-[ "$rc" -eq 0 ] || { cat /job/build.log >&2; exit "$rc"; }
+[ "\$rc" -eq 0 ] || { cat /job/build.log >&2; exit "\$rc"; }
 cat /job/build.log
 cat /job/out.path
 $nixbin --extra-experimental-features 'nix-command flakes' path-info -S "\$(cat /job/out.path)" | tail -1
@@ -389,6 +389,12 @@ EOF
     [ -n "$attr" ] || usage
     case "$attr" in
       *[!A-Za-z0-9_.#+=?-]*) die "unsafe flake attribute: $attr" ;;
+    esac
+    expected_out="$(nix --extra-experimental-features 'nix-command flakes pipe-operators' eval --raw ".#$attr" 2>/dev/null)" ||
+      die "could not evaluate the expected local output path for $attr; refusing an unverified closure import"
+    case "$expected_out" in
+      /nix/store/?*) ;;
+      *) die "local output path for $attr is not a store path: $expected_out" ;;
     esac
     id="$(new_id)"
     push_tree "$id"
@@ -426,8 +432,14 @@ EOF
     if [ "$rc" -eq 0 ]; then
       mkdir -p "$SOUT/$id"
       api_get "$JOBS/$id/closure.paths" "$SOUT/$id/closure.paths"
+      grep -Fqx "$expected_out" "$SOUT/$id/closure.paths" ||
+        die "remote closure does not contain the locally evaluated output path"
       : >"$SOUT/$id/missing.paths"
       while IFS= read -r store_path; do
+        case "$store_path" in
+          /nix/store/?*) ;;
+          *) die "remote closure contains a non-store path: $store_path" ;;
+        esac
         [ -e "$store_path" ] || printf '%s\n' "$store_path" >>"$SOUT/$id/missing.paths"
       done <"$SOUT/$id/closure.paths"
       missing_count="$(wc -l <"$SOUT/$id/missing.paths")"
@@ -446,7 +458,8 @@ EOF
         INSTABOX_EXEC_TIMEOUT=600 api_exec "$export_cmd | gzip -1 > $JOBS/$id/closure.nar.gz" >/dev/null
         api_get "$JOBS/$id/closure.nar.gz" "$SOUT/$id/closure.nar.gz"
         gzip -dc "$SOUT/$id/closure.nar.gz" | nix-store --import
-        printf 'imported %s missing paths into the local store\n' "$missing_count"
+        [ -e "$expected_out" ] || die "locally evaluated output path missing after import"
+        printf 'imported %s missing paths into the local store; verified %s\n' "$missing_count" "$expected_out"
       fi
       rm -f "$SOUT/$id/closure.nar.gz" "$SOUT/$id/closure.paths" "$SOUT/$id/missing.paths"
     fi

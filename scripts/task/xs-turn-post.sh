@@ -165,7 +165,9 @@ if command -v flock >/dev/null; then
 fi
 
 post() { # post <body-file>: prints the http code; non-zero means no answer
-  curl -sS --max-time 15 \
+  resolve_args=()
+  [ -z "${XS_TURNS_RESOLVE:-}" ] || resolve_args=(--resolve "$XS_TURNS_RESOLVE")
+  curl -sS --max-time 15 "${resolve_args[@]}" \
     -H "Authorization: Bearer $token" \
     -H 'Content-Type: application/json' \
     -X POST --data-binary "@$1" \

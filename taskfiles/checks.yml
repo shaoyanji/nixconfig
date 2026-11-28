@@ -51,6 +51,7 @@ tasks:
       - task: checks:repo:hostpaths:test
       - task: checks:docs:links
       - task: checks:site:links:test
+      - task: checks:site:copies:test
       - task: checks:cv:downloads:test
       - task: checks:docs:links:test
       - task: checks:egress:identity
@@ -166,6 +167,20 @@ tasks:
       tell. `matt:cv:ats:drift` runs it before reading `/tmp/cv-ats`.
     cmds:
       - bash scripts/task/site-copies-check.sh
+
+  checks:site:copies:test:
+    desc: Regression fixture for checks:site:copies (a stale out-link, a dangling one, an eval that cannot tell)
+    summary: >
+      The gate that keeps a drift gate honest had never been seen to fail, and on
+      2026-11-28 a stale `/tmp/matt-site` made every CV gate prove yesterday's
+      build. The subject is the comparison, so `nix` is a stub on PATH: the fixture
+      decides what the tree built and where the copy points. A current copy passes;
+      a stale one exits 1 naming both trees and the rebuild task; an ATS copy names
+      its own rebuild; a dangling out-link, a failed eval and a malformed pair are
+      cannot-tell (exit 2); an absent copy is not stale; two copies read at once
+      report how many are stale. Coverage asserted both ways. No eval, no store.
+    cmds:
+      - bash tests/site-copies/run.sh
 
   checks:cv:published:
     desc: "[gate] The six live CVs are this build's bytes and still pass the ATS read-back"

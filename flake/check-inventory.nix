@@ -160,6 +160,7 @@
     "checks:sessions:reaper" = "leaf";
     "checks:shell-inputs:test" = "leaf";
     "checks:site:copies" = "leaf";
+    "checks:site:copies:test" = "leaf";
     "checks:site:deploy" = "leaf";
     "checks:site:headers" = "leaf";
     "checks:site:headers:test" = "leaf";

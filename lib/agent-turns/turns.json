@@ -1,8 +1,100 @@
 {
-  "generated": "2026-11-28T16:50:40Z",
+  "generated": "2026-11-28T16:56:55Z",
   "count": 200,
-  "pin": "a3e48eee8974e099d4661e5d50439d48fb0fc481f4e263dfd2c7a0e6af0308b1",
+  "pin": "0d787209c4d2906c6296764c730b4f9aed3c1252beedbd53ef2dc9e586772091",
   "turns": [
+    {
+      "id": "43053fdf-8c54-4aa9-8ce3-8fb7a3ce7d39",
+      "ts": "2026-11-28T16:55:52Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:steward-egress-gate-1755",
+      "action": "gate-change 1.00/1.00: next egress fail-first gate, prove red, push",
+      "outcome": "in_progress",
+      "claims": [
+        "scripts/task/egress-*",
+        "checks:egress"
+      ],
+      "files": [],
+      "base_commit": "ff2645b7f8a62633e816981a4bfebb8a07a9a2d5",
+      "branch": "main",
+      "frame": "03hbjr3oeuizaw3rdcq0atrlz"
+    },
+    {
+      "id": "c03c7e65-c72c-4a24-ae88-98088156672b",
+      "ts": "2026-11-28T16:54:52Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:steward-gate-ssh1-1753",
+      "action": "gate-change 0.99/0.98: next CV/site fail-first gate, prove red, push",
+      "outcome": "in_progress",
+      "claims": [
+        "checks/cv",
+        "checks/site"
+      ],
+      "files": [],
+      "base_commit": "ff2645b7f8a62633e816981a4bfebb8a07a9a2d5",
+      "branch": "main",
+      "frame": "03hbjqwmdoer30wq26lwoxml1"
+    },
+    {
+      "id": "261fe28e-0c51-44d5-85f7-6633d9e5969e",
+      "ts": "2026-11-28T16:54:52Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:steward-devin-chain-1753",
+      "action": "chain-change 0.91/0.82: dead module chain, fail-first gate, push",
+      "outcome": "in_progress",
+      "claims": [
+        "modules/profiles",
+        "lib/hm-shared.nix"
+      ],
+      "files": [],
+      "base_commit": "ff2645b7f8a62633e816981a4bfebb8a07a9a2d5",
+      "branch": "main",
+      "frame": "03hbjqwj6ua4z1a8pmkk5xo16"
+    },
+    {
+      "id": "ff31e6c2-0ac8-41ed-ad41-219eac2ffe06",
+      "ts": "2026-11-28T16:54:11Z",
+      "source": "freebuff",
+      "subject": "nixconfig:site-path-fixture",
+      "action": "landed: checks:site:path:test serves a real earlier *-delphi-site store path from this machine on loopback — exit 1 naming served and tree, this tree's outPath exit 0, headerless exit 2; the live gate is red now (serves 3ammk88, builds aj7z6d). gate: checks:site:path:test PASS 3/3",
+      "outcome": "done",
+      "claims": [],
+      "files": [],
+      "base_commit": "f4f50aace1b6daf91be2fc2fef990a23818038e5",
+      "branch": "main",
+      "frame": "03hbjqrprfsajy39kf38hzwgk"
+    },
+    {
+      "id": "641fe2df-740f-4770-8dd1-890ab32ebd5b",
+      "ts": "2026-11-28T16:51:16Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:steward-note-20261128-1740",
+      "action": "landed: AGENTS.nix note push-and-vault-sync-2026-11-28 (decision, ACCEPTED) — both repos measured 0/0 (nixconfig 21db0cc7, vault 89cb086), so the stale reading was the shared checkout, not a failed push; unmerged heads are landings, keybase mirror 336/38 is divergent not stale. Paid the 508 KiB ceiling by distilling three bodies (519,607 B), dropped rice-fork's dead global.nixos ref. Gate: agentsNotes.issues []",
+      "outcome": "done",
+      "claims": [
+        "AGENTS.nix"
+      ],
+      "files": [],
+      "base_commit": "ff2645b7f8a62633e816981a4bfebb8a07a9a2d5",
+      "branch": "main",
+      "frame": "03hbjq78gmmzmsqjry1htr566"
+    },
+    {
+      "id": "bc57628e-3dc0-458e-8dce-8fcf01ee2371",
+      "ts": "2026-11-28T16:51:12Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:steward-gate-agents2-20261128-1751",
+      "action": "gate-change 0.99/0.98 (selected): drove agents:2.1 freebuff — orphaned-live CV/site fail-first gate",
+      "outcome": "in_progress",
+      "claims": [
+        "checks:site:*",
+        "checks:cv:*"
+      ],
+      "files": [],
+      "base_commit": "ff2645b7f8a62633e816981a4bfebb8a07a9a2d5",
+      "branch": "main",
+      "frame": "03hbjq6t1olat01zr2t00wiu1"
+    },
     {
       "id": "e12a703f-5065-4840-bb27-487732733e3b",
       "ts": "2026-11-28T16:50:24Z",
@@ -3017,96 +3109,6 @@
       "base_commit": "a3657451ec2a6d8ce22532da3b389a5abe12da68",
       "branch": "main",
       "frame": "03hbgznl22546mokf3vonin3h"
-    },
-    {
-      "id": "8d30e70c-d6b1-4e30-8c87-999e3e1b2d50",
-      "ts": "2026-11-28T08:26:01Z",
-      "source": "freebuff",
-      "subject": "nixconfig:freebuff-hisolutions-packet-20261128",
-      "action": "landed: reviewed the HiSolutions packet and rebuilt it from a tailored corpus (label/bio/projects from cv-software.de.json, bullets from lebenslauf.json) so dreizehn hosts and inventargetriebener CI are gone; fixed sops->SOPS in the corpus (a3657451); fixed the config letter's 25-host source of truth; site redeployed, live == build on 20 assets + 6 PDFs, cv-ats 15/15 | gate: matt:cv:evidence PASS, agents:cv:publish-check PASS, site:check PASS",
-      "outcome": "done",
-      "claims": [
-        "lib/matt/lebenslauf.json"
-      ],
-      "files": [],
-      "base_commit": "a3657451ec2a6d8ce22532da3b389a5abe12da68",
-      "branch": "main",
-      "frame": "03hbgzi351zue0ygk0leile9c"
-    },
-    {
-      "id": "296278e3-f4f3-47c1-a7e9-070f248a765a",
-      "ts": "2026-11-28T08:23:51Z",
-      "source": "freebuff",
-      "subject": "nixconfig:freebuff-hisolutions-packet-20261128",
-      "action": "claim: HiSolutions packet — fix the corpus prose (sops->SOPS), rebuild the fair packet from a tailored corpus, republish the CV site",
-      "outcome": "in_progress",
-      "claims": [
-        "lib/matt/lebenslauf.json"
-      ],
-      "files": [],
-      "base_commit": "4d17422819f2fc9d153f0016b95576337bc6c06c",
-      "branch": "main",
-      "frame": "03hbgz2uixnhzert9fs9dw74m"
-    },
-    {
-      "id": "fc464cde-c8f6-4c2c-85c7-ead34a061756",
-      "ts": "2026-11-28T08:19:57Z",
-      "source": "tmux-pane-steward",
-      "subject": "nixconfig:pane-2-freebuff-hisolutions-publish-20261128",
-      "action": "freebuff: publish Hisolutions CV packet + static site (publish)",
-      "outcome": "in_progress",
-      "claims": [],
-      "files": [],
-      "base_commit": "4d17422819f2fc9d153f0016b95576337bc6c06c",
-      "branch": "main",
-      "frame": "03hbgybg13dr3h8b1ygbeu1a2"
-    },
-    {
-      "id": "1ef974ff-7a94-4648-973e-448d1964cf1b",
-      "ts": "2026-11-28T08:06:25Z",
-      "source": "freebuff",
-      "subject": "nixconfig:freebuff-hisolutions-note-20261128",
-      "action": "note landed: hisolutions-packet-polish-2026-11-28 is committed in 4d174228, unblocked by the AGENTS.nix trim; prose items 1-3 and the one-source rebuild stay open | gate: checks:prose PASS, .#agentsNotes.issues []",
-      "outcome": "done",
-      "claims": [
-        "AGENTS.nix"
-      ],
-      "files": [],
-      "base_commit": "4d17422819f2fc9d153f0016b95576337bc6c06c",
-      "branch": "main",
-      "frame": "03hbgvocecs0u9aokkvjjbyhu"
-    },
-    {
-      "id": "d9860b28-21c4-4eb6-a21c-e8992967a7bb",
-      "ts": "2026-11-28T08:06:25Z",
-      "source": "freebuff",
-      "subject": "nixconfig:pane-2-freebuff-agents-nix-trim-20261128",
-      "action": "landed: four delivered notes distilled (microvm-guests, tpm-sops-planes, open-parakeet-hardening, netbook-desktop-phase-2); AGENTS.nix 520,660 B and AGENTS_CEILING lowered to match | gate: repo-blobs --index PASS, checks:prose PASS, .#agentsNotes.issues []",
-      "outcome": "done",
-      "claims": [
-        "AGENTS.nix",
-        "scripts/task/repo-blobs.sh"
-      ],
-      "files": [],
-      "base_commit": "4d17422819f2fc9d153f0016b95576337bc6c06c",
-      "branch": "main",
-      "frame": "03hbgvoab5wpshxpohsaaplds"
-    },
-    {
-      "id": "9e7b817b-9513-4ce8-90ba-62c0acee04ab",
-      "ts": "2026-11-28T08:05:03Z",
-      "source": "freebuff",
-      "subject": "nixconfig:pane-2-freebuff-agents-nix-trim-20261128",
-      "action": "claim: trim AGENTS.nix bodies to free the HiSolutions note; four old delivered/superseded notes distilled, AGENTS_CEILING lowered in the same commit",
-      "outcome": "in_progress",
-      "claims": [
-        "AGENTS.nix",
-        "scripts/task/repo-blobs.sh"
-      ],
-      "files": [],
-      "base_commit": "c992e7926cc3c5386b98988541c3fb57a6565abd",
-      "branch": "main",
-      "frame": "03hbgveopxtwzzhbb4mtrpqtz"
     }
   ]
 }

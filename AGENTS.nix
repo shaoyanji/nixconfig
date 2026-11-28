@@ -182,30 +182,17 @@
         docs = [".agents/skills/cpg/SKILL.md"];
       };
       body = ''
-        Swept 2026-11-11 with `task agents:review:schema` over modules.toml, the first six rows of taskfiles/checks.toml
-        (now `flake/check-inventory.nix`) and two inventory hosts. `checks:knobs` already proves every knob path exists,
-        every host resolves and `metadata.total_knobs` matches. These are the rules nothing proves.
+        Swept 2026-11-11 with `task agents:review:schema`. `checks:knobs` already proves every knob path exists,
+        every host resolves and `metadata.total_knobs` matches; the rules it did not prove were a census, not a fix:
+        one knob path outside profiles/services, three camelCase options among 14 kebab, six services naming a port
+        only in prose, a root row missing for `checks:audit`, `managed` omitted on 27 hosts (defaulted false in
+        lib/inventory.nix), and a `.sops.yaml` anchor no group claims. Each is now an excepted entry in
+        lib/registry-schema.nix, which is the record.
 
-        - `knobs.ai.path` is `modules/global/noDE.nix`, the only one of 17 outside `modules/profiles/` or
-          `modules/services/`. The gate allows it, so the convention is real only in the other 16 entries.
-        - Three options are camelCase (`profiles.dwlDesktop.enable`, `services.zettelGraph.enable`,
-          `services.mataroaConsole.enable`); 14 are kebab. All resolve as Nix paths, so nothing decides which style holds.
-        - Six services name their port only inside `description` (:5000, :8123, :8088, :6801, :8453, :8454).
-          `checks:ports` audits firewall against live listeners, so two knobs could claim one port unseen.
-        - `taskfiles/checks.toml` has a root row for `checks:appflow` and none for `checks:audit`, which exists only as
-          `:handoff` and `:system`. `check:verify` pairs rows with tasks; it says nothing about roots.
-        - `inventory.toml` omits `managed` on 27 of 38 hosts. That one is settled — `lib/inventory.nix` defaults it to
-          false — and is recorded so the next sweep does not re-open it.
-        - `.sops.yaml` defines the `garnix` anchor and references it in no group, and `acersops`/`acersopshost` carry
-          one recipient value.
-
-        Delivered 2026-11-19: `lib/registry-schema.nix` records the conventions and each departure WITH the excepted
-        value, and `checks.<system>.registry-schema` (built by `checks:quick`) fails on any other departure; the six
-        prose ports are `port` fields now. Root rows are recorded as a census (30 flat families, `appflow` the only
-        umbrella) since `check:verify` pairs rows with tasks; `.sops.yaml` is another registry.
-        2026-11-20: the check now covers `.sops.yaml` too — every `keys:` anchor must be claimed by a group's age list
-        and every `*alias` must resolve; `sopsAnchorExceptions` records `garnix` (garnixMachine's on-host
-        repo-key, not a group recipient).
+        Delivered 2026-11-19: `checks.<system>.registry-schema` (in `checks:quick`) fails on any departure not
+        excepted in code; the prose ports are `port` fields, root rows are a census, and since 2026-11-20
+        `.sops.yaml` is covered too (every `keys:` anchor claimed by a group, every alias resolving,
+        `garnix` excepted as garnixMachine's on-host key).
       '';
     };
     model-provider-epistemics = {
@@ -3888,10 +3875,9 @@
         ten archive), so that tool schema is deleted and the sweep decides by rule. Mutations are
         dry-run until `--apply`, and a caller the router merely *suppressed* also needs `--force`.
 
-        **Evidence.** `--self-test` 10/11; the unit ran 2.6 s / 86 MB peak and archived 7, all seven
-        left the inbox, one restored from All Mail on demand. The audit stores `message-id`, not the
-        uid, because Gmail reassigns uids per mailbox (310172 in INBOX, 621165 in All Mail).
-        Operations: docs/mail-agent.md. Open: neverest stays deferred, revisit past ~1k envelopes.
+        **Evidence.** `--self-test` 10/11, 7 archived and restorable; the numbers and the uid trap
+        (Gmail reassigns uids per mailbox) are in docs/mail-agent.md. Open: neverest deferred
+        until ~1k envelopes.
       '';
     };
 
@@ -8706,6 +8692,31 @@
       };
       body = ''
         Ashby c14264f0; CV and letter attached, 72k, start 07.12.2026; Ashby confirmed.
+      '';
+    };
+    remote-branch-landing-2026-11-28 = {
+      title = "Three stale remote heads: two are landed, cv-site is a real merge";
+      kind = "handoff";
+      status = "DELIVERED";
+      date = "2026-11-28";
+      summary = "By patch-id and file list, not ancestry: delphi-pane3 and its twin carry nothing main should hold (43/99 patch-identical, the rest only submissions/); cv-site-2026-11-26 landed none of its 23 commits and needs per-area decisions.";
+      refs = {
+        modules = ["lib/matt-site.nix" "scripts/task/closure-analysis.sh" "scripts/task/pages-deploy.sh"];
+      };
+      body = ''
+        delphi-pane3 and delphi-pane3-20261122-1231 (same tip d3b9de4f):
+        fully landed. 43 of 99 patch-identical; the other 56 touch only
+        submissions/, which main never carries, and 32 of the 34 packet
+        dirs are already private in ~/.local/state/appflow/submissions/.
+        a3m-senior-linux-devops and kiwigrid-senior-sre exist solely on the
+        branch — extract those two, then it is a delete candidate.
+
+        cv-site-2026-11-26 (tip 333cde34): divergent. No commit is patch-
+        identical and no subject is in main: the closure-budget pair
+        a2ece23c/fd6ab06a adds --target (main has none), 20 scout-note commits
+        add 13 ids main lacks, and the
+        tip retargets profile.json at site reliability where main says Systems
+        Engineer. Merge per area, not by cherry-pick.
       '';
     };
   };

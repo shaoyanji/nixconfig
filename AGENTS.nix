@@ -108,32 +108,19 @@
         ];
       };
       body = ''
-        Built 2026-11-19 from crates.io `firecrawl-local` 0.1.0 on clanker (`nix shell nixpkgs#rustc nixpkgs#cargo nixpkgs#gcc`,
-        5m42s on 4 vCPU): 23,843,336 bytes, sha256 2c7fbf19…cc8b. It links against clanker's store glibc, so it is patched
-        to frieren's loader and gcc-16.2.0-lib rpath (`--set-interpreter`, `--set-rpath`) before first use.
+        Measured 2026-11-19: crates.io `firecrawl-local` 0.1.0 compiled once on
+        clanker, was patched to frieren's loader, ran as a user service on
+        127.0.0.1:3002, and answered warm scrapes 5-25x faster than the cloud path
+        at 23.1 MiB idle. JavaScript pages needed the browser-backed `auto` mode.
 
-        Runtime, not a derivation: ~/.local/bin/firecrawl-local, unit ~/.config/systemd/user/firecrawl-local.service
-        (`serve --port 3002`, FIRECRAWL_CLOUD=off, FIRECRAWL_LOCAL_BROWSER=auto). Chrome comes from the store, not the
-        repo: ~/.local/bin/firecrawl-chrome execs the chromium agent-browser already pins (157, on cache.nixos.org, so
-        nothing is pushed to the fleet edge) and gc-roots it under ~/.local/state. JS-only pages were header-only under
-        `never` and render under `auto` (quotes.toscrape.com/js: 0 → 3 quotes, status 200).
+        Hermes was pinned to the loopback service through `web.extract_backend` and
+        `FIRECRAWL_API_URL`. A stopped unit named port 3002, after which keyless
+        cloud rescued the extract, so a dead loopback degraded quietly.
 
-        Measured 3 runs per page, warm: example.com 0.02 s vs 0.42 s cloud, NixOS manual 0.33 s vs 1.59 s; idle RSS
-        23.1 MiB, not the vendor's 11.
-
-        Wiring is two pins. `hermes doctor` named extract firecrawl while the tool resolved to tavily (measured
-        2026-11-19), so the persona config pins `web.extract_backend: firecrawl`, and FIRECRAWL_API_URL in
-        ~/.hermes/.env.local (folded in by hermes-env-sync) points that provider's self-hosted branch at 127.0.0.1:3002.
-
-        Verified by calling `web_extract_tool` with the unit stopped: it named port 3002 and refused. It also rescued
-        that failure through keyless cloud, so a dead loopback degrades quietly rather than erroring.
-
-        Exit: replace the user-local binary and unit with something a host rebuild owns, then REJECT this note.
-        Met 2026-11-24: `programs.hermes-user.firecrawl` in hermes-user.nix builds the crate as a `buildRustPackage`
-        derivation (the cargoHash the prebuilt note called the blocker: fetched crates.io 0.1.0 plus a `cargoDeps`
-        vendor run), declares the same unit (`serve --port 3002`, FIRECRAWL_CLOUD=off, FIRECRAWL_LOCAL_BROWSER=auto),
-        ports the firecrawl-chrome launcher to a store script, and removes all three hand-placed files in a
-        checkLinkTargets guard. frieren sets `firecrawl.enable`; every other host keeps the defaults.
+        Closed 2026-11-24: `programs.hermes-user.firecrawl` builds the crate,
+        declares the same unit and browser launcher, and removes the three
+        hand-placed files in a link-target guard. frieren enables it; other hosts
+        keep the defaults.
       '';
     };
     firecrawl-local-dragoncourt = {
@@ -1601,36 +1588,15 @@
         docs = [".agents/deploy/hosts/eisen.md"];
       };
       body = ''
-        Nix 2.35.2 — what the pinned nixpkgs (`47addd76`, 2026-10-05) ships through
-        `nix.package = nixVersions.latest` — is affected by the 2026-10-13 advisory: a
-        heap out-of-bounds write while evaluating untrusted expressions, store-path
-        repair tampering and a macOS Seatbelt escape, chainable to local root. Fixed in
-        upstream 2.35.3 / Lix 2.95.4. `nix-2.35.3` is already on cache.nixos.org for
-        x86_64-linux, aarch64-linux and aarch64-darwin, so the upgrade compiles nothing.
+        Nix 2.35.2 was affected by the 2026-10-13 local-root advisory; upstream
+        2.35.3 carried the fix and was already cached. The fleet moved through one
+        full flake update rather than a separate `nix.package` pin, because a new
+        binary invalidates the store paths either way.
 
-        Decision: stay upstream and move the pin to >= 2.35.3. Rejected alternatives:
-
-        - Determinate Nix 3.23.3 (2026-10-16, LGPL-2.1, based on 2.35.3) fixes the
-          advisory and adds parallel evaluation, lazy trees, `nix ps` and OTel tracing.
-          Rejected for the fleet: NixOS installs it through its own module/ISO,
-          `determinate-nixd` upgrades imperatively and owns `/etc/nix/nix.conf`, and its
-          nix-eval-jobs is a separate fork — three things that fight a declarative fleet
-          whose flake pin is the rollback unit.
-        - Lix: nixpkgs still carries 2.95.3 (pre-fix), and 2.96 accepts flakes upstream
-          cannot evaluate (flake validation change) — a one-way door for a repo shared
-          with CI. 2.97 removes `ssh://` store URIs, which
-          `scripts/task/closure-analysis.sh` uses for every `HOST=` read.
-
-        Ruling (owner, 2026-10-19): land it as a full flake update, not a `nix.package`
-        pin. A new Nix binary invalidates the store paths anyway, so the fleet should
-        move to one nixpkgs instead of sitting on two.
-
-        Superseded 2026-10-19: the pin did move (nixpkgs `f20cd90e`, Nix 2.35.3), and
-        the 'stay upstream' half stands — but the Determinate Nix rejection did not
-        survive its own trial. eisen ran DN 3.23.3 for a session with a 0-build switch
-        and a generation rollback, which is the two things the paragraph above said
-        were disqualifying. The fleet-wide ruling is now
-        `decision-determinate-nix-fleet`.
+        The Determinate Nix and Lix alternatives recorded here did not survive the
+        same-day eisen trial. The operative ruling, module shape and rollback notes
+        now live in `decision-determinate-nix-fleet`; this record remains so the
+        supersession edge has its reason.
       '';
     };
     open-flake-bump-2-35-3 = {
@@ -2047,9 +2013,10 @@
       kind = "experiment";
       status = "DELIVERED";
       date = "2026-10-13";
-      summary = "Graduated into sqlite-maintenance.nix on 2026-10-13; the module is the source of truth and this is the design record.";
+      summary = "Graduated into sqlite-maintenance.nix on 2026-10-13; after consolidation into fleetGovernor that module was pruned, so fleet-governor.nix is now the source of truth and this is the design record.";
       refs = {
-        modules = ["modules/services/sqlite-maintenance.nix"];
+        modules = ["modules/services/fleet-governor.nix" "scripts/task/retired-import-check.sh"];
+        tasks = ["checks:services:retired"];
       };
     };
     exp-038 = {
@@ -8740,6 +8707,47 @@
         verifying inventory.toml, flake/host-inventory.nix and
         flake/module-sets.nix are untouched between the two evals; the
         nix-index chain question reopens then.
+      '';
+    };
+    hm-dead-chain-measurements-2026-11-28 = {
+      title = "Dead-chain byte-proofs: nix-index is live closure work, turns.json reaches no host closure";
+      kind = "experiment";
+      status = "CLOSED";
+      date = "2026-11-28";
+      summary = "Three measurements now bound dead-chain pruning: the nix-index Home Manager import is not inert, fern's antigravity subtraction left its toplevel drv byte-identical at e14d97e2, and the delphi turns.json red fixture never fired because the file reaches no host closure.";
+      from = ["byte-proof-turns-pin-falsified-2026-11-28"];
+      refs = {
+        hosts = ["ares" "fern" "delphi"];
+        modules = ["flake/module-sets.nix" "flake/host-inventory.nix" "hosts/fern/configuration.nix" "modules/services/agent-turns.nix" "lib/agent-turns/turns.json"];
+        tasks = ["checks:drv-equality" "checks:antigravity:chain" "checks:host"];
+        docs = ["docs/agent-turns.md" "docs/ops/hm-chain-audit.md"];
+      };
+      body = ''
+        Measurements, not chain folklore:
+
+        - nix-index is not inert. xs frame 03hbk2h75lp637afkhq59zn14
+          (`nixconfig:steward-chain-devin-1851`, `base_commit` a750222c) reports
+          ares `svk5ijqh-to-lv5b4d8a` and fern `rz90hlrv-to-07pl72pf` with the
+          quiescence inputs constant. The unenabled Home Manager import still
+          links the prebuilt database input into evaluation closure. No prune
+          commit exists; the files were reverted.
+        - fern's subtraction is byte-neutral at commit e14d97e2
+          (e14d97e25ebf8ca838411ff43262f5b413ff24b0). The controlled dirty-tree
+          comparison kept base, dirtyRevision and unrelated dirty files equal;
+          pre/post toplevel drv was
+          `/nix/store/d0xvgzw8ghdh9rwb1z3sq9j9v8w20vx6-nixos-system-fern-26.11.20261122.619c39f.drv`.
+          xs frame 03hbki3mplt5ivkplhneuv7ph records the landing. The noDE proof
+          at 8bc58fd4 used the same controlled method on guckloch.
+        - delphi's red fixture never fires. xs frame 03hbjzw74j1n8y0aq6juw5e19
+          (`nixconfig:steward-devin-byteproof-1827`, `base_commit` 773e2145)
+          measured the xs-services host toplevel drv byte-identical across
+          turns.json churn; frame 03hbjx49cuucibhq14xa9pwcr measured the same on
+          ares (`base_commit` cb7b7784). The fixture cannot red because services
+          read the projection at runtime, not eval time.
+
+        Rules: compare only trees with identical quiescence inputs and dirty
+        state; a dead import is provable by subtraction when the drv is
+        byte-identical; a gate fixture must red on a file evaluation reads.
       '';
     };
   };

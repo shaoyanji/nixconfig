@@ -69,6 +69,8 @@
     "checks:edge:resident" = "leaf";
     "checks:egress:identity" = "leaf";
     "checks:egress:identity:test" = "leaf";
+    "checks:egress:lanes" = "leaf";
+    "checks:egress:lanes:test" = "leaf";
     "checks:egress:route" = "leaf";
     "checks:egress:route:test" = "leaf";
     "checks:email:bodies" = "leaf";

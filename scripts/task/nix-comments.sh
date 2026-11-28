@@ -14,8 +14,8 @@
 # re-implemented scanner can disagree with the gate.
 #
 # Usage: nix-comments.sh [--json]
-# Exit:  0 clean · 1 a breached ceiling, an unresolved pointer, or a rule line ·
-#        2 the census or the oracle failed
+# Exit:  0 clean · 1 a breached or stale ceiling, an unresolved pointer, or a
+#        rule line · 2 the census or the oracle failed
 set -euo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
@@ -115,13 +115,13 @@ if [ "$json" = 1 ]; then
       files: $files,
       comments: $comments,
       pointers: $pointers,
-      header: {measured: $header, ceiling: $ceiling, ok: ($header <= $ceiling)},
-      dated: {measured: $dated, ceiling: $datedCeiling, ok: ($dated <= $datedCeiling)},
+      header: {measured: $header, ceiling: $ceiling, ok: ($header == $ceiling)},
+      dated: {measured: $dated, ceiling: $datedCeiling, ok: ($dated == $datedCeiling)},
       rules: {measured: $rules, ok: ($rules == 0)},
       taskCites: $taskCites,
       recipes: $recipes,
       unresolved: ($unresolved | split("\n") | map(select(length > 0))),
-      ok: ($header <= $ceiling and $dated <= $datedCeiling and $rules == 0
+      ok: ($header == $ceiling and $dated == $datedCeiling and $rules == 0
            and ($unresolved | split("\n") | map(select(length > 0)) | length) == 0)
     }')
   printf '%s\n' "$out"
@@ -165,5 +165,21 @@ if [ "$rule_total" -ne 0 ]; then
   exit 1
 fi
 
-echo "== census: every ceiling holds =="
+# The ratchet only falls, and a cleanup lowers the number in its own commit. A
+# ceiling ABOVE the count is the same drift from the other side: the budget it
+# re-grants is what this tree already gave up, so `6494` recorded over `6492`
+# measured lets the next two prose lines back in silently. Checked last so a
+# dangling pointer is still named first — and zero slack on purpose: one line of
+# slack is the same bug, smaller, and unmeasurable.
+if [ "$ceiling" -gt "$header_total" ]; then
+  echo "== the ceiling is stale: ${ceiling} recorded, ${header_total} measured — lower it to ${header_total} in flake/nix-comments.nix =="
+  exit 1
+fi
+
+if [ "$dated_ceiling" -gt "$dated_total" ]; then
+  echo "== the dated ceiling is stale: ${dated_ceiling} recorded, ${dated_total} measured — lower it to ${dated_total} in flake/nix-comments.nix =="
+  exit 1
+fi
+
+echo "== census: every ceiling holds, none above its count =="
 exit 0

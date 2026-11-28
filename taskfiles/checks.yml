@@ -2464,13 +2464,14 @@ tasks:
       - bash scripts/task/nix-comments.sh
 
   checks:nix:comments:test:
-    desc: "Regression fixture for checks:nix:comments (dangling pointer, replayed drift)"
+    desc: "Regression fixture for checks:nix:comments (dangling pointer, replayed drift, stale ceiling)"
     summary: >
       A worktree's check-inventory.nix gains a comment citing `nope:zzz` — a
       pointer to a recipe the task plane never had — and then 18 prose lines,
       the drift 2ca9a316 landed while the gate printed `6513/6495` and exited 0.
-      The census must refuse both, naming the pointer and the breach; HEAD stays
-      clean.
+      The census must refuse both, naming the pointer and the breach. A ceiling
+      three above its count, and a dated one two above its own, must fail as
+      stale: the ratchet only falls. HEAD stays clean.
     cmds:
       - bash tests/nix-comments/run.sh
 

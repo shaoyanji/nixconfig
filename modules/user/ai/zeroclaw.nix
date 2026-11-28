@@ -544,6 +544,7 @@ PATHS
       XDG_CACHE_HOME=${lib.escapeShellArg cfg.dataDir}/cache \
       XDG_STATE_HOME=${lib.escapeShellArg cfg.dataDir}/state \
       CURL_HOME=${lib.escapeShellArg xsCurlHome} \
+      FIRECRAWL_API_KEY=local-loopback \
       ZEROCLAW_providers__models__custom__runcrate__api_key="''${RUNCRATE_API_KEY:-}" \
       ZEROCLAW_providers__models__custom__lebrel__api_key="''${LEBREL_API_KEY:-}" \
       ZEROCLAW_providers__models__custom__explabs__api_key="''${EXPLABS_API_KEY:-}" \
@@ -632,7 +633,7 @@ in {
             model = "deepseek-ai/DeepSeek-V4.1-Flash";
             timeout_secs = 180;
             context_window = 1048576;
-            native_tools = false;
+            native_tools = true;
             fallback = lib.drop 1 providerOrder;
           };
           custom.lebrel = {
@@ -640,7 +641,7 @@ in {
             model = "lebrel/deepseek-v4.1-flash-uncensored";
             timeout_secs = 180;
             context_window = 1048576;
-            native_tools = false;
+            native_tools = true;
             fallback = lib.drop 2 providerOrder;
           };
           custom.explabs = {
@@ -648,7 +649,7 @@ in {
             model = "gpt-6-luna";
             timeout_secs = 180;
             context_window = 1050000;
-            native_tools = false;
+            native_tools = true;
             fallback = lib.drop 3 providerOrder;
           };
           custom.tokenrouter = {
@@ -656,7 +657,7 @@ in {
             model = "deepseek/deepseek-v4.1-flash-1017-free";
             timeout_secs = 180;
             context_window = 1048576;
-            native_tools = false;
+            native_tools = true;
             fallback = lib.drop 4 providerOrder;
           };
           custom.nvidia = {
@@ -664,7 +665,7 @@ in {
             model = "nvidia/nemotron-3.5-super-vl-120b-a12b";
             timeout_secs = 180;
             context_window = 1048576;
-            native_tools = false;
+            native_tools = true;
             fallback = lib.drop 5 providerOrder;
           };
           custom.openrouter = {
@@ -672,7 +673,7 @@ in {
             model = "baidu/ernie-5.5-flash-preview:free";
             timeout_secs = 180;
             context_window = 1024000;
-            native_tools = false;
+            native_tools = true;
             fallback = lib.drop 6 providerOrder;
           };
           custom.crow = {
@@ -684,7 +685,7 @@ in {
             ];
             timeout_secs = 180;
             context_window = 262144;
-            native_tools = false;
+            native_tools = true;
             fallback = lib.drop 7 providerOrder;
           };
           custom.infron = {
@@ -692,7 +693,7 @@ in {
             model = "qwen/qwen3.8-27b:free";
             timeout_secs = 180;
             context_window = 256000;
-            native_tools = false;
+            native_tools = true;
             fallback = lib.drop 8 providerOrder;
           };
           custom.apisfree = {
@@ -701,7 +702,7 @@ in {
             api_key = "free";
             timeout_secs = 180;
             context_window = 32768;
-            native_tools = false;
+            native_tools = true;
             fallback = lib.drop 9 providerOrder;
           };
           custom.sail = {
@@ -709,7 +710,7 @@ in {
             model = "deepseek-ai/DeepSeek-V4.1-Flash-1017";
             timeout_secs = 180;
             context_window = 1048576;
-            native_tools = false;
+            native_tools = true;
             fallback = lib.drop 10 providerOrder;
           };
         };

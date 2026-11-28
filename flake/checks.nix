@@ -77,30 +77,34 @@ lib.genAttrs systems.work (
       # in `lib/chain-spec.nix`.
       chainSpec = import ../lib/chain-spec.nix {inherit lib;};
       chainSpecFixture = [
-        (chainSpec.parse "globalModulesNixos" == {
-          base = "globalModulesNixos";
-          plus = [];
-          minus = [];
-          error = null;
-        })
-        (chainSpec.parse "globalModulesNixos - dms + disko" == {
-          base = "globalModulesNixos";
-          plus = ["disko"];
-          minus = ["dms"];
-          error = null;
-        })
-        (chainSpec.parse "  globalModulesHome + impermanence " == {
-          base = "globalModulesHome";
-          plus = ["impermanence"];
-          minus = [];
-          error = null;
-        })
-        (chainSpec.parse "Own configuration only (no global chain), fleet nixpkgs" == {
-          base = "Own configuration only (no global chain), fleet nixpkgs";
-          plus = [];
-          minus = [];
-          error = null;
-        })
+        (chainSpec.parse "globalModulesNixos"
+          == {
+            base = "globalModulesNixos";
+            plus = [];
+            minus = [];
+            error = null;
+          })
+        (chainSpec.parse "globalModulesNixos - dms + disko"
+          == {
+            base = "globalModulesNixos";
+            plus = ["disko"];
+            minus = ["dms"];
+            error = null;
+          })
+        (chainSpec.parse "  globalModulesHome + impermanence "
+          == {
+            base = "globalModulesHome";
+            plus = ["impermanence"];
+            minus = [];
+            error = null;
+          })
+        (chainSpec.parse "Own configuration only (no global chain), fleet nixpkgs"
+          == {
+            base = "Own configuration only (no global chain), fleet nixpkgs";
+            plus = [];
+            minus = [];
+            error = null;
+          })
         ((chainSpec.parse "globalModulesNixos - dms +").error != null)
         ((chainSpec.parse "globalModulesNixos - dms disko").error != null)
         ((chainSpec.parse "globalModulesNixos - DMS").error != null)

@@ -2482,21 +2482,23 @@ tasks:
         exit "$fail"
 
   checks:modules:dead:
-    desc: "[gate] every module file is imported somewhere, or a declared keep"
+    desc: "[gate] every module file is reachable from a live root, or a declared keep"
     summary: >
       Resolves every file under modules/ through the registry's own naming and
       edge walk (lib/nix-files.nix), plus the dynamic channels — inventory
-      hmModules strings, leaf-name resolution. Fails on a file no chain, host
-      or module imports. Shadow files are exempt by rule; the declared keeps
-      carry their evidence. No host eval: one flake walk, about a second.
+      hmModules strings, leaf-name resolution. Fails on a file no live chain,
+      host or library reaches; a dead importer cannot keep a dead service
+      alive. Shadow files are exempt by rule; the declared keeps carry their
+      evidence. No host eval: one flake walk, about a second.
     cmds:
       - bash scripts/task/modules-dead-check.sh
 
   checks:modules:dead:test:
     desc: "Regression fixture for checks:modules:dead (seeded orphan module)"
     summary: >
-      A scratch worktree gains a module nothing imports — the gate must exit 1
-      and name it — plus a shadow seed that must pass. HEAD stays clean.
+      A scratch worktree gains a module nothing imports and a dead service
+      hidden behind a dead importer — the gate must exit 1 and name every
+      unreachable file — plus a shadow seed that must pass. HEAD stays clean.
     cmds:
       - bash tests/modules-dead/run.sh
 

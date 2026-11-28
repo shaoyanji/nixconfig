@@ -1,8 +1,26 @@
 {
-  "generated": "2026-11-28T18:07:38Z",
+  "generated": "2026-11-28T18:08:11Z",
   "count": 200,
-  "pin": "3ddc603024ef68299d05ce32fc7c63a5f04be06ef5e64e8ee4d7b12781f307af",
+  "pin": "d6c7316806886c37ddae57908a5dedd22f5829c9206d72b5a0eee7b4c3d3bea9",
   "turns": [
+    {
+      "id": "0f02f93e-d4f1-441f-9613-a99d98a7fb42",
+      "ts": "2026-11-28T18:08:04Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:steward-gate-console-1902",
+      "action": "landed: console branch of the site-deploy gate is now covered — fake checkout (build.js, .git, dist/, data/ from lib/bountystash) drives bundle-missing, data-drift and bundle-older-than-sources refusals plus the clean pass | gate: checks:site:deploy:test 22/22, check:verify 225/225, pushed 0/0",
+      "outcome": "done",
+      "claims": [
+        "checks:site:deploy",
+        "tests/site-deploy/run.sh"
+      ],
+      "files": [
+        "tests/site-deploy/run.sh"
+      ],
+      "base_commit": "adea0a4374d3e656575f3fd1a5c00f40529e79c2",
+      "branch": "main",
+      "frame": "03hbk57d5vjdm82j76d4nqpou"
+    },
     {
       "id": "75187622-61b6-4eff-b51a-4174e597e326",
       "ts": "2026-11-28T18:06:57Z",
@@ -3181,23 +3199,6 @@
       "base_commit": "60b9f2cc0363b51e6c2a9820c8880202d8f9a1ac",
       "branch": "devin/lumi-clanker-codespaces",
       "frame": "03hbi86r09jbqnpk3qswvwf3c"
-    },
-    {
-      "id": "f2551fd2-afaf-446f-8bcf-4250490697fb",
-      "ts": "2026-11-28T12:14:08Z",
-      "source": "hermes",
-      "subject": "nixconfig:hermes-oauth-fix",
-      "action": "assigned to Devin: bump OAuth nous to main, Infron qwen to #1 fallback, reorder chain, commit to repo, apply to frieren+delphi",
-      "outcome": "in_progress",
-      "claims": [
-        "agents:1",
-        "modules/user/ai/hermes-persona/config.yaml",
-        "~/.hermes/config.yaml"
-      ],
-      "files": [],
-      "base_commit": "3acc05cfb5f0cfec8808fda86f5ea9d10df26a23",
-      "branch": "main",
-      "frame": "03hbi82br8f1j0l1me47alppl"
     }
   ]
 }

@@ -51,7 +51,17 @@ tasks:
       - task: checks:repo:hostpaths:test
       - task: checks:docs:links
       - task: checks:site:links:test
+      - task: checks:site:copies:test
+      - task: checks:site:deploy:test
+      - task: checks:site:routing:test
+      - task: checks:site:orphans:ats:test
+      - task: checks:cv:downloads:test
       - task: checks:docs:links:test
+      - task: checks:egress:identity
+      - task: checks:egress:identity:test
+      - task: checks:egress:route
+      - task: checks:egress:route:test
+      - task: checks:site:headers:test
       - task: checks:task-shim:test
       - task: checks:images:ship:test
       - task: checks:images:publish:test
@@ -68,6 +78,13 @@ tasks:
       - task: checks:toml:lint:test
       - task: checks:json:lint
       - task: checks:nushell:abi
+      - task: checks:modules:dead
+      - task: checks:modules:dead:test
+      - task: checks:nushell:abi:test
+      - task: checks:nixvim:chain
+      - task: checks:nixvim:chain:test
+      - task: checks:antigravity:chain
+      - task: checks:antigravity:chain:test
       - task: checks:json:lint:test
       - task: checks:toon
       - task: checks:toon:surfaces
@@ -156,24 +173,168 @@ tasks:
     cmds:
       - bash scripts/task/site-copies-check.sh
 
+  checks:site:copies:test:
+    desc: Regression fixture for checks:site:copies (a stale out-link, a dangling one, an eval that cannot tell)
+    summary: >
+      The gate that keeps a drift gate honest had never been seen to fail, and a
+      stale `/tmp/matt-site` made every CV gate prove yesterday's build. So `nix` is
+      a stub on PATH: the fixture decides what the tree built and where the copy
+      points. Current passes; stale exits 1 naming both trees and the rebuild task;
+      an ATS copy names its own rebuild; a dangling link, a failed eval and a
+      malformed pair cannot tell; an absent copy is not stale; two copies report how
+      many are stale. Coverage both ways, no eval, no store.
+    cmds:
+      - bash tests/site-copies/run.sh
+
   checks:cv:published:
-    desc: "[gate] The six live CVs are this build's bytes and still pass the ATS read-back"
+    desc: "[gate] The six live CVs are this build's bytes, each has a record, and each parses"
     summary: >
       `checks:site:published` compares bytes but never reads a CV back, and names
-      "6 of 28 files" rather than the document. This fetches the six PDFs,
-      compares them with `.#sites.matt-site`, then runs `cv-ats-check.sh
-      --record` on the served bytes with the audit's records — headings in order,
-      contact, URLs, tags, no glued compound — so what a reader downloads is
-      proven to parse. No build budget: two `nix eval`s; unbuilt artifacts exit 2
-      (`task matt:build`, `task dev:site:build:cv-ats`). Live, absent from
-      `checks:quick`. Vars: HOST=, BUILD=, RECORDS=. Exit 0 pass, 1 drift or
-      defect, 2 cannot tell.
+      "6 of 28 files" rather than the document. This derives its set from the
+      audit's records and then walks the build: a CV this build publishes with no
+      record fails by name before any read-back, so a new variant cannot ship
+      unaudited. Each CV is fetched, compared with the build, and run through
+      `--record` on the served bytes. Two `nix eval`s; unbuilt artifacts exit 2
+      (`task matt:build`, `task dev:site:build:cv-ats`). Vars: HOST=, BUILD=,
+      RECORDS=. Exit 0 pass, 1 drift or defect or an unrecorded CV, 2 cannot
+      tell.
     env:
       HOST: '{{.HOST | default ""}}'
       BUILD: '{{.BUILD | default ""}}'
       RECORDS: '{{.RECORDS | default ""}}'
     cmds:
       - bash scripts/task/cv-ats-check.sh --published
+
+  checks:cv:downloads:test:
+    desc: Regression fixture for the CV download gate (six match, one byte off, a PDF not served, no PDFs at all)
+    summary: >
+      `checks:cv:published` compares the six served PDFs with the build before it
+      reads them back; this proves that comparison fails on drift, because on
+      2026-11-28 the blog served a build behind the artifact and every CV gate was
+      green. The fixture serves a temp tree on loopback — so a 404 is a 404 — and
+      changes one byte, removes one file, then empties the build. No build budget
+      and no real network: the leg hashes bytes, and the read-back that needs a
+      tagged PDF is the gate, not this. Coverage asserted both ways. ~0.5 s.
+    cmds:
+      - bash tests/cv-downloads/run.sh
+
+  checks:cv:letter:
+    desc: "[gate] A cover letter record carries the fields the template would otherwise invent"
+    summary: >
+      anschreiben.typ renders subject, salutation, paragraphs and closing, each
+      with a default: a record missing one compiles and prints "Bewerbung" or
+      "Mit freundlichen Grüßen" the operator never wrote, and an empty paragraph
+      list compiles to a letter with no body while the packet build's page budget
+      stays green. The read-back that catches it, letter-pdf-check.sh, was called
+      from nowhere. Leg 1 fails a record the template would fill in; leg 2
+      compares a built packet's PDF with the record and needs it tagged. Without
+      PACKET leg 2 is skipped by name. Exit 0 pass, 1 defect, 2 cannot tell.
+    env:
+      PACKET: '{{.PACKET | default ""}}'
+      RECORDS: '{{.RECORDS | default ""}}'
+    cmds:
+      - bash scripts/task/letter-record-check.sh
+
+  checks:cv:letter:test:
+    desc: Fixture for checks:cv:letter — a missing closing, no paragraphs, a blank block, a rewritten record
+    cmds:
+      - bash tests/cv-letter/run.sh
+
+  checks:cv:working-copy:
+    desc: "[gate] The working copies a packet build reads say what the tree's CV corpus says"
+    summary: >
+      appflow-packet.sh builds a CV from $APPFLOW_CONFIG/{resume,lebenslauf}.json
+      — working copies a person edits — while the site builds lib/matt/; nothing
+      compared them, and on 2026-11-28 a 07:52 packet carried a CV a prose review
+      behind, so only its letter could ship. The PII block apps:pii:sync merges in
+      is subtracted; what remains is corpus prose, and a disagreement fails naming
+      the lines. A copy absent from the host is skipped by name, so CI is green
+      without one. No network, no eval. Exit 0 agree, 1 drift, 2 cannot tell.
+    env:
+      CONFIG: '{{.CONFIG | default ""}}'
+      CORPUS: '{{.CORPUS | default ""}}'
+    cmds:
+      - bash scripts/task/cv-working-copy-check.sh
+
+  checks:cv:working-copy:test:
+    desc: Fixture for checks:cv:working-copy — stale prose, gained prose, PII-only, no copy, no corpus
+    cmds:
+      - bash tests/cv-working-copy/run.sh
+
+  checks:cv:blog:
+    desc: "[gate] The is-a.dev checkout publishes this build's six CVs, linked with a download"
+    summary: >
+      The CVs are built here and copied into the blog's `assets/files`, so the
+      drift is always the same shape: the anchor survives while the file behind it
+      is a build behind — measured 2026-11-28, six PDFs a build stale while every
+      other CV gate was green — or a variant is added here and never copied, which
+      makes it invisible rather than stale. Both directions fail, as does an anchor
+      without `download` (Pages navigates to a PDF inline) and a link to a file the
+      build dropped. Vars: BLOG_REPO=, ARTIFACT=, SITE=, REQUIRED=. Exit 0 clean,
+      1 drift, 2 cannot tell.
+    env:
+      BLOG_REPO: '{{.BLOG_REPO | default ""}}'
+      ARTIFACT: '{{.ARTIFACT | default ""}}'
+      SITE: '{{.SITE | default ""}}'
+      REQUIRED: '{{.REQUIRED | default ""}}'
+    cmds:
+      - bash scripts/task/cv-blog-check.sh
+
+  checks:cv:blog:test:
+    desc: Fixture for checks:cv:blog — a build-behind copy, an omitted CV, an anchor without download
+    summary: >
+      The 2026-11-28 shape, off production: the real artifact with a checkout and a
+      `_site` built around it, so no Jekyll run and no build budget. A copy one byte
+      behind fails naming both hashes; a CV the build carries and the checkout omits
+      fails naming the direction nothing else sees; an anchor without `download`
+      fails; no checkout is cannot-tell. Exit 0 behaves, 1 regressed, 2 cannot run.
+    cmds:
+      - bash tests/cv-blog/run.sh
+
+  checks:cv:evidence:
+    desc: "[gate] Every skills claim renders in a CV, names a real artifact, or is dropped"
+    summary: >
+      A skills line is a claim. Four legs over the corpora the PDFs are built
+      from: every stack item appears in a built CV's text, every DevOps keyword in
+      a JSON Resume names a rendered stack item, every provider claim (AWS,
+      Prometheus, Kubernetes…) names an artifact in this tree, and every public
+      packet still matches the stack. Written after 2026-11-27, when resume.cv.json
+      carried a DevOps keyword at Master that nothing rendered and no check read.
+      Called from lane tasks until now. Vars: ARTIFACT=, PACKETS=, ROOT=. Exit 0
+      backed, 1 unbacked claim, 2 cannot tell.
+    env:
+      ARTIFACT: '{{.ARTIFACT | default ""}}'
+      PACKETS: '{{.PACKETS | default ""}}'
+      ROOT: '{{.ROOT | default ""}}'
+    cmds:
+      - bash scripts/task/cv-evidence-check.sh
+
+  checks:cv:evidence:test:
+    desc: Fixture for checks:cv:evidence — a stack item no CV prints, a DevOps keyword the stack lacks
+    summary: >
+      The 2026-11-27 shapes, off a copy of the corpus: a stack item added to the
+      profile that no built PDF prints fails by name, and a DevOps keyword added
+      to resume.cv.json where the stack lacks it fails by name — both the silent
+      class, text in a corpus that no byte comparison sees. A clean copy passes, an
+      absent artifact is cannot-tell. Uses the tree's own build and copies JSON;
+      no build budget, no network.
+    cmds:
+      - bash tests/cv-evidence/run.sh
+
+  checks:cv:ats:
+    desc: "[gate] The published CV ATS audit is this build, file for file"
+    summary: >
+      The same gate as `matt:cv:ats:drift`, registered where every other CV gate
+      lives: the ATS audit was reachable only from a lane task, so the check
+      inventory had no row for it and nothing ran it from the check surface. Reads
+      `deployHostname` for the cv-ats target from taskfiles/site-manifest.json and
+      compares every file the artifact carries, byte for byte. Build the reference
+      first (`task dev:site:build:cv-ats` writes /tmp/cv-ats); ARTIFACT= points
+      elsewhere. Exit 0 match, 1 drift, 2 no artifact or no host.
+    env:
+      ARTIFACT: '{{.ARTIFACT | default ""}}'
+    cmds:
+      - bash scripts/task/cv-ats-check.sh --deployed
 
   checks:site:deploy:
     desc: "[gate] A surface a deploy would publish is this tree's build, or the console's current bundle"
@@ -195,6 +356,53 @@ tasks:
     cmds:
       - bash scripts/task/site-deploy-check.sh
 
+  checks:site:deploy:test:
+    desc: Fixture for checks:site:deploy — a stale link, a hand copy, a missing build, and the manifest's refs
+    summary: >
+      Every publish path hands a directory to a remote through this gate, and a
+      stale one 200s on every path, so the gate is the only refusal there is.
+      `nix` is stubbed: a link to this tree's build passes, a link to another
+      build names both, a plain copy is compared and a differing one fails,
+      missing / dangling / never-built are three refusals, and a failed eval, a
+      malformed pair or an unknown target cannot tell. `TARGET=docs` must keep
+      `?submodules=1` in its eval, `TARGET=neocities` is in-tree and needs a root
+      `index.html`, and a surface no target builds is skipped. Coverage asserted
+      both ways.
+    cmds:
+      - bash tests/site-deploy/run.sh
+
+  checks:site:routing:
+    desc: "[gate] Every page in this tree's matt-site build offers the CV its record names"
+    summary: >
+      A CV anchor naming another subject's PDF resolves, downloads and carries
+      `download`, so `site-links.sh` is satisfied and the reader gets the wrong
+      document. `site-routing.sh` judges that, but ran only inside the `matt-site`
+      derivation: the build a deploy publishes had no answer. This resolves `.#sites.matt-site.outPath` (never building) and
+      judges it with this tree's records — one anchor per page, the CV the record
+      names, the twin locale agreeing. An unbuilt attr is exit 2 with its build
+      command, not a pass. Vars: DIR=, RECORDS=, ATTR=. Exit 0 routed, 1 a page
+      disagrees, 2 cannot tell.
+    env:
+      DIR: '{{.DIR | default ""}}'
+      RECORDS: '{{.RECORDS | default ""}}'
+      ATTR: '{{.ATTR | default ""}}'
+    cmds:
+      - bash scripts/task/site-routing-check.sh
+
+  checks:site:routing:test:
+    desc: Fixture for checks:site:routing — a stale href, a dropped page, an unshipped CV, a disagreeing twin
+    summary: >
+      The routing defect is the one the link gate cannot see, so the fixture
+      seeds it rather than a missing file: a page whose anchor resolves to
+      another subject's CV. Also two anchors on one page, a page the build
+      dropped, a CV the record names but the build omits, a German twin that
+      disagrees, a record with no `cv`, an index pointing at a tailored CV, and
+      an anchor with no href. The attr branch runs against a stub `nix`: a real
+      build passes, an unbuilt one and a failed eval cannot tell, and so do a
+      missing record directory and a DIR that is not a directory.
+    cmds:
+      - bash tests/site-routing/run.sh
+
   checks:site:headers:
     desc: "[gate] The live Pages deployment applies the headers the build's _headers declares"
     summary: >
@@ -213,6 +421,19 @@ tasks:
       URL: '{{.URL | default ""}}'
     cmds:
       - bash scripts/task/site-headers-check.sh
+
+  checks:site:headers:test:
+    desc: "Regression fixture for checks:site:headers (the four-hour CV cache)"
+    summary: >
+      The drift the gate was written for, off production: a local stand-in for
+      Pages serves the CV under its four-hour default (`public, max-age=14400`)
+      against a build declaring `max-age=0, must-revalidate`, and the gate must
+      exit 1 naming the policy it found; the same build against a server
+      applying the declared value must exit 0. A `_headers` naming a file the
+      build dropped must exit 2 — an unexpandable rule cannot be a silent pass.
+      BUILD= and URL= only, so no eval and no request leaves localhost.
+    cmds:
+      - bash tests/site-headers/run.sh
 
   checks:site:links:
     desc: "[gate] Build the Nix sites, resolve every internal href/src, prove every shipped CV PDF is linked"
@@ -253,6 +474,51 @@ tasks:
       no network, no eval.
     cmds:
       - bash tests/docs-links/run.sh
+
+  checks:egress:identity:
+    desc: "[gate] an egress identity is recorded as an AS, never as an address"
+    summary: >
+      Reads the `egress-architecture` note and refuses any public IPv4 in it.
+      The address is a lease: `local` moved 79.215.107.59 -> 93.217.87.153
+      between two readings without the lane changing, so a record that pins an
+      address silently misinforms whoever trusts it next. Loopback, RFC1918 and
+      the tailnet CIDR are exempt — none is an identity a scraper presents.
+      Fixture: the note's own pre-correction text, which must still fail. Text
+      scan only, no network, no eval.
+    cmds:
+      - bash scripts/task/egress-identity-check.sh
+
+  checks:egress:identity:test:
+    desc: "Regression fixture for checks:egress:identity (the note's past text)"
+    summary: >
+      Four cases: the note as it stood at 4e699181 must exit 1 naming
+      79.215.107.59, the corrected AS-only note must exit 0, the live AGENTS.nix
+      must exit 0, and a file without the note must exit 2.
+    cmds:
+      - bash tests/egress-identity/run.sh
+
+  checks:egress:route:
+    desc: "[gate] a scrape leaves by the lane it named, over the tailnet"
+    summary: >
+      Four rules over the route's own files: delphi addresses each lane by
+      inventory `tailscale_ip` (never a `*.ts.net` name — MagicDNS is off
+      there), both lane proxies bind `tailscale ip -4` and allow only
+      100.64.0.0/10, frieren's lane port is a tailnet-only firewall row, and the
+      broker's loopback port is rendered only into loopback URLs with :8469 as
+      the one door. Fixture: bf17a3c6's MagicDNS wiring, which f18b19fe found
+      refusing. Text scan only, no network, no eval.
+    cmds:
+      - bash scripts/task/egress-route-check.sh
+
+  checks:egress:route:test:
+    desc: "Regression fixture for checks:egress:route (the MagicDNS lane wiring)"
+    summary: >
+      Five cases over a copied tree: the endpoints as bf17a3c6 shipped them must
+      exit 1 naming `tailnet_domain`, a proxy bound 0.0.0.0 and a lane row with
+      `lan = true` must each exit 1, the live tree must exit 0, and a tree with
+      no broker block must exit 2.
+    cmds:
+      - bash tests/egress-route/run.sh
 
   checks:task-shim:test:
     desc: Regression fixture for the ~/Taskfile.yml shim (modules/user/task-shim.nix)
@@ -1209,6 +1475,19 @@ tasks:
     cmds:
       - bash scripts/task/site-drift.sh
 
+  checks:site:path:test:
+    desc: "Regression fixture for checks:site:path (a stale delphi-site generation)"
+    summary: >
+      The gate was red live on 2026-11-28: the vhost still answered with the
+      previous `delphi-site` generation after the tree moved, and every path was
+      a 200 with nothing else to see. This serves a genuinely earlier
+      `*-delphi-site` store path from this machine on loopback and requires exit
+      1 naming served and tree, then this tree's own outPath for exit 0, then a
+      headerless answer for exit 2. The attr is aarch64 only, so this is not in
+      `checks:quick`: off that host it reports cannot tell, never a pass.
+    cmds:
+      - bash tests/site-path/run.sh
+
   checks:site:published:
     desc: "[gate] The live Pages site is byte for byte the build origin/main makes"
     summary: >
@@ -1229,6 +1508,19 @@ tasks:
       DEPLOY: '{{.DEPLOY | default ""}}'
     cmds:
       - bash scripts/task/site-published-check.sh
+
+  checks:site:published:test:
+    desc: Fixture for checks:site:published — a stale byte, an unserved file, a tree that is not the base
+    summary: >
+      The gate was written for a deploy that answers 200 either way, and the drift
+      showed up on 2026-11-28 as a published tree a build behind. The fixture
+      serves the real build over loopback — the scheme, port and address are the
+      three things a real host implies — and seeds a stale byte, a file the build
+      carries that is not served, and a worktree whose site input changed. Each
+      runs from a throwaway worktree at HEAD, because the tree leg must be able to
+      refuse a dirty checkout rather than skip it. No build budget.
+    cmds:
+      - bash tests/site-published/run.sh
 
   checks:site:published:ats:
     desc: "[gate] The live cv-ats audit is byte for byte the build origin/main makes"
@@ -1304,6 +1596,35 @@ tasks:
       DEPLOY: task dev:site:deploy:cv-ats
     cmds:
       - bash scripts/task/site-orphans-check.sh
+
+  checks:site:orphans:ats:test:
+    desc: Fixture for checks:site:orphans:ats — a record and a page the audit build does not make
+    summary: >
+      The ATS task's untested part is its wiring, so the fixture drives the task
+      with `URL=` on the real audit build: `ATTR=sites.cv-ats-site` over a page
+      that links its own `records/*.json`, and a remediation that names the ATS
+      deploy. The orphan seeded is the ATS one — a record renamed out of the
+      build while the surface still serves and links the old name, which is a
+      200 for a path no gate looks at — plus another product's page left behind.
+      A closed port cannot tell, and a tree that is not BASE's build is the
+      cheap refusal. `BASE=HEAD`, so tree/main divergence stays with
+      `checks:site:published`.
+    cmds:
+      - bash tests/site-orphans-ats/run.sh
+
+  checks:site:orphans:test:
+    desc: Fixture for checks:site:orphans — a leftover page on a real build's surface, and a dead surface
+    summary: >
+      No older matt-site build in the store carries a file this build dropped (the
+      set has only grown), so the orphan the gate was written for is seeded the way
+      it happens: this tree's real build served locally, plus one page taken from
+      another real site build and linked from the index. The fixture also proved a
+      hole this gate had — curl prints code 000 for a surface that never answered,
+      which the walk read as a 404 and skipped, so a dead host reported "all 0
+      path(s)". A closed port is now cannot-tell. Evals the build, serves loopback,
+      no build budget. Exit 0 behaves, 1 regressed, 2 cannot run.
+    cmds:
+      - bash tests/site-orphans/run.sh
 
   checks:flake:transitive:
     desc: Sweep flake.lock transitive inputs against upstream heads (read-only; fails on drift)
@@ -1535,6 +1856,27 @@ tasks:
     cmds:
       - bash tests/appflow-resolve/run.sh
 
+  checks:apps:vendors:
+    desc: "[gate] The five EU vendor careers entry points are distinct https pages and the fetcher rule holds"
+    summary: >
+      LINBIT, B1 Systems, Univention, Open-Xchange and Proxmox publish openings
+      only on their own pages, so an empty ATS feed for them reads as "no
+      openings" — the 2026-11-24 gap. `task apps:vendors` is the executable half;
+      this gate reads its table and fails on a row downgraded to http, a mailto
+      address, a copy-paste duplicate, a dropped vendor, a doubled name, or a
+      deleted unfetched-not-empty rule, because each makes the table report
+      coverage the lane does not have. No network: a page that went JS-only is
+      outside what a gate may check. Vars: ROWS= a captured table. ~0.1 s.
+    env:
+      ROWS: '{{.ROWS | default ""}}'
+    cmds:
+      - bash scripts/task/apps-vendors-check.sh
+
+  checks:apps:vendors:test:
+    desc: Fixture for checks:apps:vendors — http, mailto, duplicate, dropped vendor, doubled name, deleted rule
+    cmds:
+      - bash tests/apps-vendors/run.sh
+
   checks:career:
     desc: Fixture for the career corpus — import, export, set, add and rm against a stub API
     summary: >
@@ -1757,6 +2099,14 @@ tasks:
       pass, and a nonsense ceiling exits 2.
     cmds:
       - bash tests/ops-health/run.sh
+
+  checks:mail:jev-route:test:
+    desc: "Offline fixture tests for the Postgres-first Jev mail router"
+    summary: >
+      Runs tests/email-jev-route: pure decision/payload/write-plan tests plus
+      static endpoint contract checks. No IMAP, no live Postgres, no TypeSafe call.
+    cmds:
+      - bash tests/email-jev-route/run.sh
 
   checks:mail-atlas:
     desc: "Mail-atlas probe fixture + the drain unit tests (stub archive, no delphi)"
@@ -2118,6 +2468,25 @@ tasks:
         fi
         exit "$fail"
 
+  checks:modules:dead:
+    desc: "[gate] every module file is imported somewhere, or a declared keep"
+    summary: >
+      Resolves every file under modules/ through the registry's own naming and
+      edge walk (lib/nix-files.nix), plus the dynamic channels — inventory
+      hmModules strings, leaf-name resolution. Fails on a file no chain, host
+      or module imports. Shadow files are exempt by rule; the declared keeps
+      carry their evidence. No host eval: one flake walk, about a second.
+    cmds:
+      - bash scripts/task/modules-dead-check.sh
+
+  checks:modules:dead:test:
+    desc: "Regression fixture for checks:modules:dead (seeded orphan module)"
+    summary: >
+      A scratch worktree gains a module nothing imports — the gate must exit 1
+      and name it — plus a shadow seed that must pass. HEAD stays clean.
+    cmds:
+      - bash tests/modules-dead/run.sh
+
   checks:nushell:abi:
     desc: "[gate] nushell and its plugins share one version — the ABI drift watch"
     summary: >
@@ -2127,6 +2496,48 @@ tasks:
       from the pinned nixpkgs, builds nothing.
     cmds:
       - bash scripts/task/nushell-abi-check.sh
+
+  checks:nushell:abi:test:
+    desc: Regression fixture for checks:nushell:abi (drifted pin, dead evaluator, live pin)
+    summary: >
+      Proves the ABI watch can fail. A `nix` shim on PATH answers the script's
+      evals with a split pin — nushell ahead of polars — and the unmodified
+      script must exit 1 naming the drifted plugin; a dead evaluator must exit
+      2, never the drift code; the live pin passes unshimmed. No eval, ~1 s.
+    cmds:
+      - bash tests/nushell-abi/run.sh
+
+  checks:nixvim:chain:
+    desc: "[gate] No embedded chain imports the nixvim input module — the dead-import watch"
+    summary: >
+      hmShared.nixvim rode every embedded HM chain while `programs.nixvim` was
+      configured only in hosts/penguin.nix, a standalone host that imports the
+      input directly. An import with no consumer is dead eval weight on every
+      host; a host that wants nixvim carries the import itself. ~0.1 s, no eval.
+    cmds:
+      - bash scripts/task/nixvim-chain-check.sh
+
+  checks:nixvim:chain:test:
+    desc: Fixture for checks:nixvim:chain — seeds the pre-collapse chain shape, exit 1 naming the import
+    cmds:
+      - bash tests/nixvim-chain/run.sh
+
+  checks:antigravity:chain:
+    desc: "[gate] roles.home may not shadow the antigravity-cli HM leaf — the dead-import watch"
+    summary: >
+      user.ai.antigravity-cli is owned by the hmAiFeatures leaf list: the module
+      itself says being imported is the enable decision. roles.home's ai feature
+      re-imported it while every desktop chain already reached it through
+      minimal → user.ai, so the duplicate was dead eval weight and made the leaf
+      impossible to subtract. The leaf owns the import; roles.home carries only
+      selector-daemon. ~0.1 s, no eval.
+    cmds:
+      - bash scripts/task/antigravity-chain-check.sh
+
+  checks:antigravity:chain:test:
+    desc: Fixture for checks:antigravity:chain — seeds the shadowing roles.home import, exit 1 naming it
+    cmds:
+      - bash tests/antigravity-chain/run.sh
 
   checks:json:lint:
     desc: Validate that every tracked JSON file parses — the guard for tool-written JSON edits

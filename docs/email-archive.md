@@ -122,9 +122,10 @@ row, and there is no function to forget on a bulk load.
 
 ## Triage: a tier, an owner, and a loop
 
-`email_triage` is a verdict *about* a message, not a property of it. Keyed
-`(message_id, classifier)` so two classifiers can disagree and both rows stand,
-and so re-classifying never rewrites the archive.
+`email_triage` is a verdict *about* a message, not a property of it. It is
+`UNIQUE (message_id)` — one verdict per message, and a second classifier
+**replaces** the first, so a promotion record cannot be a verdict: the next run
+overwrites it.
 
 | column | meaning |
 | :--- | :--- |
@@ -159,6 +160,11 @@ the queue. On 2026-11-03 that plus the 30-day expiry took it from 511 to 50 (the
 `email-archive.vip-senders`; sops-nix lands it as a 0400 file at `triage.vipFile`,
 so a family address in this public tree is a leak and a plaintext state file is a
 second thing to remember. A `sops --set` plus a rebuild is the whole edit.
+
+**A tag, not a tier, is a newsletter.** `tier = 'digest'` is 4312 rows of
+receipts; `email_tag.tag = 'newsletter'` is 348 messages (~25 a month), selected
+by `GET /api/atlas-newsletters`. `task agents:mail:zettel` promotes one; the
+`mail-archive` skill is the procedure.
 
 ## The job pipeline lives here too
 
@@ -213,10 +219,6 @@ systemctl status npgsqlrest email-archive-db-init --no-pager
 ss -tlnp | grep ':8080'                       # 127.0.0.1, never 0.0.0.0
 sudo tailscale serve status | grep 8450       # tailnet-only front
 curl -s http://127.0.0.1:8080/health          # Healthy + database check
-
-# from a tailnet client
-curl -s 'https://delphi.cloudforest-kardashev.ts.net:8450/api/list-emails?lim=5' | jq
-curl -s 'https://delphi.cloudforest-kardashev.ts.net:8450/api/emails-search?q=invoice' | jq
 ```
 
 ```bash

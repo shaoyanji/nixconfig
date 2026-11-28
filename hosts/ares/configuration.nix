@@ -16,10 +16,8 @@
   # entire user-facing UI.
   services.xserver.enable = true;
 
-  # noDE kiosk — the dms/niri greeter lives in
-  # modules/profiles/impermanence-greeter.nix which is intentionally NOT
-  # imported here (the dms option does not exist in the containers chain
-  # closure).
+  # noDE kiosk — no greeter at all: the dms option does not exist in the
+  # containers chain closure, and a kiosk session is the entire UI.
 
   system.stateVersion = "25.05";
 }

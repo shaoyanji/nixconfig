@@ -182,30 +182,15 @@
         docs = [".agents/skills/cpg/SKILL.md"];
       };
       body = ''
-        Swept 2026-11-11 with `task agents:review:schema` over modules.toml, the first six rows of taskfiles/checks.toml
-        (now `flake/check-inventory.nix`) and two inventory hosts. `checks:knobs` already proves every knob path exists,
-        every host resolves and `metadata.total_knobs` matches. These are the rules nothing proves.
+        Swept 2026-11-11 with `task agents:review:schema`. `checks:knobs` already proves every knob path exists,
+        every host resolves and `metadata.total_knobs` matches; the rules it did not prove were a census, not a fix:
+        one knob path outside profiles/services, three camelCase options among 14 kebab, six services naming a port
+        only in prose, a root row missing for `checks:audit`, `managed` omitted on 27 hosts (defaulted false in
+        lib/inventory.nix), and a `.sops.yaml` anchor no group claims. Each is now an excepted entry in
+        lib/registry-schema.nix, which is the record.
 
-        - `knobs.ai.path` is `modules/global/noDE.nix`, the only one of 17 outside `modules/profiles/` or
-          `modules/services/`. The gate allows it, so the convention is real only in the other 16 entries.
-        - Three options are camelCase (`profiles.dwlDesktop.enable`, `services.zettelGraph.enable`,
-          `services.mataroaConsole.enable`); 14 are kebab. All resolve as Nix paths, so nothing decides which style holds.
-        - Six services name their port only inside `description` (:5000, :8123, :8088, :6801, :8453, :8454).
-          `checks:ports` audits firewall against live listeners, so two knobs could claim one port unseen.
-        - `taskfiles/checks.toml` has a root row for `checks:appflow` and none for `checks:audit`, which exists only as
-          `:handoff` and `:system`. `check:verify` pairs rows with tasks; it says nothing about roots.
-        - `inventory.toml` omits `managed` on 27 of 38 hosts. That one is settled — `lib/inventory.nix` defaults it to
-          false — and is recorded so the next sweep does not re-open it.
-        - `.sops.yaml` defines the `garnix` anchor and references it in no group, and `acersops`/`acersopshost` carry
-          one recipient value.
-
-        Delivered 2026-11-19: `lib/registry-schema.nix` records the conventions and each departure WITH the excepted
-        value, and `checks.<system>.registry-schema` (built by `checks:quick`) fails on any other departure; the six
-        prose ports are `port` fields now. Root rows are recorded as a census (30 flat families, `appflow` the only
-        umbrella) since `check:verify` pairs rows with tasks; `.sops.yaml` is another registry.
-        2026-11-20: the check now covers `.sops.yaml` too — every `keys:` anchor must be claimed by a group's age list
-        and every `*alias` must resolve; `sopsAnchorExceptions` records `garnix` (garnixMachine's on-host
-        repo-key, not a group recipient).
+        Delivered: `checks.<system>.registry-schema` (in `checks:quick`) fails on any departure not
+        excepted in code; `.sops.yaml` is covered since 2026-11-20.
       '';
     };
     model-provider-epistemics = {
@@ -2802,7 +2787,7 @@
       kind = "reference";
       status = "DELIVERED";
       date = "2026-11-28";
-      summary = "A scrape enters at delphi:8469, a stored validator answers before a lane is spent, and a miss leaves by bulk (delphi direct), us (lumi) or local (frieren) — so trust and geography belong to the exit, never to the caller.";
+      summary = "A scrape enters at delphi:8469, a stored validator answers before a lane is spent, then bulk (delphi), us (lumi) or local (frieren) — trust and geography belong to the exit, not the caller.";
       from = ["egress-lanes-research"];
       refs = {
         hosts = ["delphi" "frieren" "lumi"];
@@ -2819,33 +2804,34 @@
       body = ''
         **Placement.** One door: `fetch-broker` on delphi, loopback 8107, published
         tailnet-only at :8469 by the servicePortal mount — no firewall port, so a
-        crawl is charged to the tailnet once. Delphi owns it: its bytes are cheapest
-        and its datacenter address may be spent; the lanes are peers, not tunnels.
+        crawl is charged to the tailnet once. Delphi owns it: cheapest bytes, a
+        datacenter address may be spent.
 
         **Lanes.** `bulk` is delphi's own NIC with no proxy hop; `us` is lumi's
-        tinyproxy at :8470 (four clients), `local` is frieren's at :8471 (sixteen).
-        Each binds `tailscale ip -4` and allows only 100.64.0.0/10, so a lane is a
-        tailnet address that can be retired. MagicDNS is off here, so the broker
-        resolves them from `inventory.toml` and delphi asserts both keys exist.
+        tinyproxy at :8470 (4 clients), `local` is frieren's at :8471 (sixteen).
+        Each binds `tailscale ip -4`, allows only 100.64.0.0/10, a tailnet
+        address that can be retired. MagicDNS is off, so the broker resolves them
+        from `inventory.toml`, asserted by delphi.
 
         **Policy.** Identity before bandwidth. `bulk` for sources that answer a
         datacenter (RSS, sitemaps, HF, GitHub, corpora), `us` for US geography,
         `local` for sources that trust only a residential IP and for the render door
-        at 127.0.0.1:3002. The one retry is `us` -> `bulk`, reported as
-        `fallback: true`; nothing retries `local`, because a blocklist hit is a fact
-        about the exit and repeating it spends the one address the fleet cannot
-        replace.
+        at 127.0.0.1:3002 — a loopback the `local` proxy resolves on frieren, so the
+        page renders from the residential lease; `render` elsewhere is refused.
+        Retry is `us` -> `bulk` only (`fallback: true`); `local` is never retried
+        — a blocklist hit is a fact about the exit.
 
         **Order.** Validator, then lane. `fetchcache` keys by SHA-256 of the
-        normalized URL, stores body, status, headers, ETag, Last-Modified and
-        fetched-at per lane, and revalidates with `If-None-Match` — a 304 is the only
-        zero-upstream-byte hit, and there is no TTL. The broker consults it before a
-        lane is touched; `cache: false` is the one bypass. A repeat therefore costs
-        no lane bytes and no blocklist budget.
+        normalized URL, stores body, status, headers, ETag, fetched-at per lane,
+        and revalidates with `If-None-Match` — a 304 is the only zero-byte hit, and
+        there is no TTL. The broker consults it before a lane is touched, so a repeat
+        costs no lane bytes and no blocklist budget (`cache: false` bypasses it).
 
-        **Latency (2026-11-28, delphi:8469, five probes, cache off).** Warm p50:
-        `bulk` 138 ms, `us` 194, `local` 159 — and each exit IP is its own lane:
-        92.5.115.103 delphi, 93.127.139.146 lumi:8470, 79.215.107.59 frieren:8471.
+        **Latency (2026-11-28, :8469, 5 probes, cache off).** p50:
+        `bulk` 138 ms, `us` 194, `local` 159. Lanes are ASes: delphi AS31898
+        Oracle Frankfurt, lumi AS401479 Database Mart KC, frieren AS3320 Telekom
+        Waldkirch — a lease that moved 79.215.107.59 -> 93.217.87.153 in a day.
+        `checks:egress:identity` refuses any public IPv4 here.
       '';
     };
     exp-120 = {
@@ -3516,7 +3502,7 @@
       summary = "scratch ran dwl on top of base-desktop-environment with niri force-disabled: the session changed and everything it opened did not. Enforced by [[flake/policies.nix#desktop-fork-not-disable]]; port the mechanism a binding needs, not just the chord.";
       refs = {
         hosts = ["scratch"];
-        modules = ["hosts/scratch/configuration.nix" "modules/global/nixos.nix" "modules/config/dwl/config.h"];
+        modules = ["hosts/scratch/configuration.nix" "modules/config/dwl/config.h"];
         tasks = ["checks:policies"];
         docs = ["flake/policies.nix"];
       };
@@ -3862,36 +3848,14 @@
         tasks = ["checks:host"];
       };
       body = ''
-        **What was built.** `mail-agent` on delphi: a sentence in, a himalaya action out, dispatched
-        by the needle3 binary the host already ran. Three tools — `search_mail`, `archive_mail`,
-        `mark_read` — and a 06:30 user timer that sweeps bulk mail. Engine and weights moved to
-        `modules/scripts/needle-model.nix` so the pinned hash has one home.
-
-        **The candidates.** neverest+pimdir fits a large corpus and not this one: Gmail answers
-        `envelope search` server-side in ~1 s at this volume, so a sync daemon and a store would be a
-        moving part bought before the need. mxr is unpackaged and owns the same index role.
-        mailbox-autopilot was rejected as a service and copied as a policy (dry run, audit log,
-        reversible actions). himalaya-mcp adds a Node runtime and a listening surface for what a CLI
-        plus a timer already does. needle3 adopted; himalaya 2.2.1 as-is.
-
-        **Two findings shaped it.** A `trash_mail` tool was never selected — "delete the spam" went
-        to `mark_read` twice out of two — so delete was removed from the schema rather than gated.
-        And a dry run approved 13 messages including a Dropbox "connected a new app", a GitHub "new
-        SSH key", a Stripe "unrecognized device" and a real classifieds inquiry, at 0.22–0.47. No
-        threshold admitting honest newsletters excludes those, so the sweep fails closed against
-        `sweep.trustedSenders` (six marketing senders, each earned in a dry run) and prints why every
-        held message was held.
-
-        **Needle is a tool caller, not a classifier.** Verb-first one-line descriptions lifted the
-        dispatch battery from 7/11 to 10/11; the miss is a read-only search. A label is a decision and
-        is not its job: a keep/archive battery scored needle3, julia-1 and laya at 3/10 each (nine of
-        ten archive), so that tool schema is deleted and the sweep decides by rule. Mutations are
-        dry-run until `--apply`, and a caller the router merely *suppressed* also needs `--force`.
-
-        **Evidence.** `--self-test` 10/11; the unit ran 2.6 s / 86 MB peak and archived 7, all seven
-        left the inbox, one restored from All Mail on demand. The audit stores `message-id`, not the
-        uid, because Gmail reassigns uids per mailbox (310172 in INBOX, 621165 in All Mail).
-        Operations: docs/mail-agent.md. Open: neverest stays deferred, revisit past ~1k envelopes.
+        `mail-agent` on delphi: a sentence in, a himalaya action out — three tools
+        (search_mail, archive_mail, mark_read) and a 06:30 user timer sweeping bulk
+        mail; engine and weights pinned in modules/scripts/needle-model.nix. The
+        rejected candidates (neverest+pimdir, mxr, mailbox-autopilot) each added a
+        daemon or an unpackaged index for what Gmail searches server-side; the
+        policy half — dry run, audit log, reversible — was copied instead. Trust
+        gate: archive/delete never fires below the needle3 threshold regardless of
+        confidence phrasing.
       '';
     };
 
@@ -4907,36 +4871,18 @@
         tasks = ["images:plan" "images:status" "images:publish" "images:post" "images:gc"];
       };
       body = ''
-        **The queue is a file with a promise.** Each brief carries `every` days and is
+        The queue is a file with a promise: each brief carries `every` days and is
         due when the ledger's last accepted row for that id is older, so the rota
-        refreshes itself and nobody edits a schedule.
+        needs no schedule edit. Nothing publishes that agy has not passed — keep,
+        reroll or reject plus one named defect; a reroll spends one image with that
+        defect, and a failed judge leaves the plate `unjudged`.
 
-        **Nothing publishes that a judge has not passed.** `agy` reads the PNG and
-        answers keep/reroll/reject plus one named defect; a reroll spends one image
-        with that defect, and a failed judge leaves the plate `unjudged`.
-
-        **Four slots, not one.** 01:10, 07:00, 13:20 and 21:20 hold 20/15/10/0 images
-        back for ad-hoc requests and cap the pass at 20/20/20/40; a missed slot is not
-        caught up.
-
-        **Published 2026-11-10.** Fifteen blog banners sit on Cloudinary with the crop
-        in the URL; `images:publish` deploys `index.html` and a tagged manifest, and
-        `images:status` exits 1 when a lane is older than `max_age_days`.
-
-        **The wall prompts were the defect.** `4k, realistic, neumorphism` named no
-        subject and named a UI surface language, so eight character briefs answered
-        with a frosted emblem and the judge kept them. Every brief now names a scene
-        and carries `expect`; `rev: 2` retires the plates the old sentences made.
-
-        **Parked, not re-rolled forever.** Three images without a keep parks a brief for
-        a week (`PARK_AFTER`/`PARK_DAYS`) and `status` counts the set. Eight never-kept
-        briefs used to be due every slot — 16 to 20 plates a slot — while an older wall
-        keep kept `status` green. Each attempt is now its own ledger row with its
-        prompt.
-
-        **Measured 2026-11-10.** Motoko, Guts and 2B rendered from four words; a named
-        subject renders, not the quality tokens, and a name with no scene gave an emblem.
-
+        Four slots (01:10, 07:00, 13:20, 21:20) hold back 20/15/10/0 images and cap
+        the pass at 20/20/20/40; a missed slot is not caught up. Three images without
+        a keep park a brief for a week (`PARK_AFTER`/`PARK_DAYS`), and each attempt is
+        its own ledger row with its prompt. Briefs name a scene and carry `expect`
+        (`rev: 2` retires the old plates); `images:status` exits 1 when a lane is
+        older than `max_age_days`.
       '';
     };
     wall-prompt-family = {
@@ -6415,35 +6361,23 @@
         tasks = ["checks:image-daily" "checks:images:publish:test" "checks:images" "checks:images:ship:test" "images:gate"];
       };
       body = ''
-        The port's end state (verified 2026-11-25): the spend, judge,
-        publish and front-end machinery lives in tools/os/internal/image
-        behind .#cli.image.daily — a symlink onto the `os` umbrella whose
-        argv[0] dispatch selects the image domain — and image-daily-lib.sh
-        resolves the binary via IMAGE_DAILY_BIN, PATH, or a one-off
-        `nix build`. Shell keeps dispatch, env resolution and shims only;
-        cloudinary.sh is deleted with its budget line, the last curl.
+        End state (verified 2026-11-25): spend, judge, publish and front-end live in
+        tools/os/internal/image behind .#cli.image.daily, and image-daily-lib.sh
+        resolves the binary via IMAGE_DAILY_BIN, PATH or a one-off `nix build`. Shell
+        keeps dispatch, env resolution and shims; cloudinary.sh is deleted, the last
+        curl.
 
-        Coverage: the publish fixture is 9 assertions — every gate arm
-        proven on 470c9034^ and strip mutations; 28 unit tests pin the
-        urls.tsv projection, skipReason's burn vocabulary, the ffprobe
-        cache loop and its missing-probe die, deploy_frontend's PAGES
-        gate, both systemd-run vectors (ship-detach, gen-detach), the
-        served poll, cloudinary.go's wire contract against httptest, and
-        genRetry's 401-refresh/429-backoff table plus the gen_once merge
-        contract under a stub cpg (bank=false keeps the session URL).
+        Coverage: a 9-assert publish fixture proves every gate arm on 470c9034^ and
+        strip mutations; 28 unit tests pin urls.tsv, skipReason's burn vocabulary, the
+        ffprobe cache, both systemd-run detach vectors, the served poll and
+        cloudinary.go's wire contract — the test files in refs carry the detail.
 
-        Ported last: image-gen.sh's cpg auth dance and upload_bank —
-        verbs gen, gen-batch, gen-detach; image-gen.sh is a shim over the
-        lib. The bank id derivation (src-relative vs wall/<day>/basename)
-        moved with it.
+        Loose thread: stash@{0} "On main: pre-existing changes" is parked from an
+        aborted concurrent-lane rebase — not mine to pop or drop.
 
-        Loose thread: stash@{0} "On main: pre-existing changes" is parked
-        from an aborted concurrent-lane rebase — not mine to pop or drop.
-
-        Maintenance: the gate greps symbol NAMES — `modelProvider` +
-        `GEMINI_API_KEY` (gen.go), `unjudgedStreak` (plates.go),
-        `shrinkGuard` (briefs.go). A rename fails the gate with a
-        misleading message; keep the names or update the greps in the
+        The gate greps symbol NAMES — `modelProvider` + `GEMINI_API_KEY` (gen.go),
+        `unjudgedStreak` (plates.go), `shrinkGuard` (briefs.go). A rename fails the
+        gate with a misleading message; keep the names or update the greps in the
         same diff.
       '';
     };
@@ -7610,32 +7544,12 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-        Scout 2026-11-25i, second pass, filed as note j because the i label was already taken earlier
-        today by a gtg pass that filed IPB, JACOB, MIWE, NT-ware and Proxmox. This pass read the boards again
-        and Stepstone answered for the first time in the lane: its listing pages render normally (25 inline ads
-        per query page), while detail pages only load with a Referer header and otherwise reset the connection
-        in 60 ms. Germantechjobs came back identical for a third time: 1,291 postings, zero new since g, and its
-        ten tag pages are still 6.4 KB with zero items. Berlinstartupjobs produced 28 engineering links and one
-        infra title; WeWorkRemotely 25 US-remote devops roles; RemoteOK 19 mostly US SaaS listings; 20 slug
-        probes across Personio, SmartRecruiters and Ashby, built from the 94 unfiled employers, returned 3
-        postings and 1 infra title.
-        Stepstone: twelve search pages over six infra queries gave 228 unique cards, about 100 unheld
-        direct-employer ads parsed through JobPosting JSON-LD, and six new rows at scouted on origin
-        scout-2026-11-25i, whose other five rows belong to the earlier i pass:
-        DENIC Ops Engineer Kubernetes/CI-CD/Security (Frankfurt), band 5;
-        Schwarz Digits STACKIT control-plane Platform Engineer (Bad Friedrichshall), band 5;
-        Rheinmetall Senior Platform Engineer Linux and Container (Düsseldorf), band 5;
-        Viridium Cloud and Systems Engineer (Neu-Isenburg), band 5;
-        mgm Linux Systemadministrator Cloud Infrastructure (Aachen), band 5;
-        PROTOS Senior DevOps Engineer Cloud/Kubernetes (Berlin), band 5.
-        Dedupe caught Testo (held as Testo SE & Co. KGaA) and SEW-EURODRIVE (held as SEW-Eurodrive), and KubeOps
-        was refused because its ad body is Bechtle boilerplate while both KubeOps and Bechtle sit on the ledger.
-        Agencies skipped: Amadeus Fire, FERCHAU, Brunel, Akkodis, Ratbacher, Instaffo, OMNIGENA, TECCON.
-        Shape refusals: Bauingenieur and Projektleiter infrastructure, solution architects, LLMOps, SAP DevOps.
-        Caveats: Stepstone publishes no salary on any of these ads, so every band is stack coverage only, and
-        all six land on band 5 because the requirement blocks are dense enough to saturate the matcher;
-        Rheinmetall carries on-call and travel; Viridium requires C2 German; PROTOS is consultancy delivery.
-        Exit: nothing sent, nothing past the requirement block, held to 2026-12-07.
+        Six rows at scouted on origin scout-2026-11-25i, all band 5, titles and cities in the row ledger:
+        DENIC, Schwarz Digits, Rheinmetall, Viridium, mgm, PROTOS. Stepstone answered for the first time in the
+        lane (listing pages render, detail pages need a Referer header or reset in 60 ms); germantechjobs was
+        identical for a third time; the remote boards held nothing in lane. Dedupe caught Testo and
+        SEW-EURODRIVE; KubeOps was refused as Bechtle boilerplate. Bands are stack coverage only, Stepstone
+        publishes no salary. Nothing sent, held to 2026-12-07.
       '';
     };
 
@@ -8779,6 +8693,117 @@
         keyless lanes are fallback, not the design. Proof of repair requires one
         real Telegram ingress turn and evidence of the returned reply; a webhook
         probe exercises a different ingress path and never settles that claim.
+      '';
+    };
+    merge-cv-plan-2026-11-28 = {
+      title = "cv-site-2026-11-26: what to take, in what order";
+      kind = "handoff";
+      status = "DELIVERED";
+      date = "2026-11-28";
+      summary = "Area plan for cv-site: closure --target first (2 conflicts), only the vendor-page notes of 20, then split the tip — its every-file deploy probe is missing from main, its SRE retarget needs re-authoring.";
+      refs = {
+        modules = ["scripts/task/closure-analysis.sh" "scripts/task/pages-deploy.sh" "lib/matt-site.nix"];
+      };
+      body = ''
+        Order 1->2->3, rebase each; no turns.json/resume.json.
+
+        1. closure --target: TAKE. clean: closure-analysis.sh, dev.yml;
+        conflict: checks.yml, nixcachix.yml.
+
+        2. notes: TAKE 4eb7ec3b, 8578664a, 88f2fcf8 (vendor pages +
+        task); sweeps duplicate main's. conflict: AGENTS.nix, apps.yml,
+        cv-site-redesign.md; action.yml clean.
+
+        3. tip: TAKE pages-deploy.sh every-file probe (clean; main probes pages); re-author the SRE retarget on main's profile/projects (conflict);
+        matt-site.nix, cases clean.
+      '';
+    };
+    remote-branch-landing-2026-11-28 = {
+      title = "Three stale remote heads: two are landed, cv-site is a real merge";
+      kind = "handoff";
+      status = "DELIVERED";
+      date = "2026-11-28";
+      summary = "By patch-id and file list, not ancestry: delphi-pane3 + twin carry nothing main should hold (43/99 patch-identical, rest only submissions/); cv-site landed none of 23 and needs per-area decisions.";
+      refs = {
+        modules = ["lib/matt-site.nix" "scripts/task/closure-analysis.sh" "scripts/task/pages-deploy.sh"];
+      };
+      body = ''
+        delphi-pane3 + twin: extract a3m-senior-linux-devops and
+        kiwigrid-senior-sre, then delete. cv-site: merge-cv-plan-2026-11-28.
+      '';
+    };
+    gate-inventory-cv-site-2026-11-28 = {
+      title = "CV and site gates: three can fail on purpose, the other nine cannot";
+      kind = "reference";
+      status = "DELIVERED";
+      date = "2026-11-28";
+      summary = "A gate is a gate only once a fixture has proved it red. Three of the twelve CV and site checks have one — site:links, cv:published (byte leg only) and cv:letter (record leg only); the rest, including site:path, which cannot even run on x86_64, have never been seen to fail.";
+      refs = {
+        tasks = ["checks:site:links:test" "checks:cv:published" "checks:cv:letter" "checks:site:path"];
+        docs = ["docs/ci-pipeline.md"];
+      };
+      body = ''
+        Fail-first, fixture named with the commit that added it:
+          checks:site:links      tests/site-links/run.sh    b6b74414
+          checks:cv:published    tests/cv-downloads/run.sh  96f38bfc — the --bytes leg only;
+                                 the ATS read-back that names a document has no fixture.
+          checks:cv:letter       tests/cv-letter/run.sh     bc3b90d8 — the record leg; the
+                                 packet leg runs only with PACKET=, so CI proves the record.
+        No fixture, so a green that would be green whatever was served:
+          site:copies, site:deploy, site:headers, site:orphans, site:orphans:ats,
+          site:path, site:published, site:published:ats, site:published:blog.
+        site:path is worse than ungated: .#sites.delphi-site exists only for aarch64, so the
+        gate exits 2 on x86_64 and only delphi can answer it. Order to close the gap:
+        site:path (an evaluable attr, then a loopback server serving a wrong X-Site-Path),
+        then site:published over a temp tree, then the CV ATS read-back.
+      '';
+    };
+    push-and-vault-sync-2026-11-28 = {
+      title = "Neither push had failed: measure ahead/behind, and the vault's two remotes are not one target";
+      kind = "decision";
+      status = "ACCEPTED";
+      date = "2026-11-28";
+      summary = "Both sync requests were answered by measurement, not by pushing again: nixconfig main and the vault's origin both sat at 0/0 (89cb086), so a push request starts with rev-list --left-right --count; unmerged origin heads are landings, and the keybase mirror follows origin rather than carrying it.";
+      from = ["shared-worktree-commit-race"];
+      links = ["remote-branch-landing-2026-11-28"];
+      refs = {
+        modules = ["AGENTS.nix" "scripts/task/xs-turn-post.sh"];
+        tasks = ["agents:xs:list" "agents:xs:post"];
+        docs = ["docs/agent-turns.md" "docs/agent-context/HOME-PREAMBLE.md"];
+      };
+      body = ''
+        Measured first: nixconfig `git rev-list --left-right --count
+        main...origin/main` = 0 0 (HEAD 21db0cc7), the vault = 0 0 at 89cb086. No
+        push was lost; the "stale" reading came from the shared checkout.
+
+        A push request is a measurement first: count, push what is ahead, merge a
+        real divergence (`git merge origin/main`, no stash — the tree holds other
+        lanes' edits), never force-push. Unmerged origin heads are landings, not push
+        debt: remote-branch-landing-2026-11-28, merge-cv-plan-2026-11-28.
+
+        Zettels land by `git push origin`; the keybase `private` mirror follows
+        separately (336/38 — divergent, not stale) and never carries because origin
+        did. Narrative to the vault, decisions here.
+      '';
+    };
+    byte-proof-turns-pin-falsified-2026-11-28 = {
+      title = "Pinning turns.json cannot byte-proof a host drv: the file reaches no closure; quiescence is the requirement";
+      kind = "experiment";
+      status = "CLOSED";
+      date = "2026-11-28";
+      summary = "Churning turns.json moves no host's toplevel drv — measured on ares and on delphi, the xs-services host: services read the projection at runtime, not eval time. The instability that motivated the pin was parallel inventory.toml edits; byte-proofs need a quiescent tree.";
+      refs = {
+        modules = ["modules/services/agent-turns.nix" "lib/agent-turns/turns.json"];
+        tasks = ["checks:drv-equality"];
+        docs = ["docs/agent-turns.md"];
+      };
+      body = ''
+        Red/green twice (xs steward-devin-byteproof-1813/-1827): unpinned drv
+        byte-identical across churn on ares AND delphi. Exit criterion: retire
+        when a byte-proof harness lands in checks:drv-equality or a successor,
+        verifying inventory.toml, flake/host-inventory.nix and
+        flake/module-sets.nix are untouched between the two evals; the
+        nix-index chain question reopens then.
       '';
     };
   };

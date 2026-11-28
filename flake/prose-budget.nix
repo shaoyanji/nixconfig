@@ -44,10 +44,11 @@
     ".agents/skills/job-scout-lane/SKILL.md" = 84;
     ".agents/skills/jobsearch-pipeline/SKILL.md" = 81;
     ".agents/skills/jev-email-cleansing/SKILL.md" = 12;
-    ".agents/skills/jevdecide/SKILL.md" = 170;
+    ".agents/skills/jev-mail-routing/SKILL.md" = 52;
+    ".agents/skills/jevdecide/SKILL.md" = 171;
     ".agents/skills/knowledge-base/SKILL.md" = 197;
     ".agents/skills/mail-alias/SKILL.md" = 83;
-    ".agents/skills/mail-archive/SKILL.md" = 169;
+    ".agents/skills/mail-archive/SKILL.md" = 188;
     ".agents/skills/master-toon/SKILL.md" = 153;
     ".agents/skills/microvm/SKILL.md" = 72;
     ".agents/skills/moto/SKILL.md" = 29;

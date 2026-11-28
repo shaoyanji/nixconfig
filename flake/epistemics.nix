@@ -62,6 +62,21 @@
         };
       };
     };
+    "email-archive" = {
+      # Correspondence, not history at large — docs/email-archive.md
+      what = "the archived mailbox on delphi — every imported message with its plain-text body: what a sender communicated, on what date, to what address";
+      standing = "authored";
+      volatility = "live";
+      vintage = asOf;
+      settles = ["historical-fact"];
+      routes.archive-api = {
+        how = "curl -s \"$EMAIL_ARCHIVE_API/api/emails-search?q=…\" for the row, then /api/message-body?messageId=… for the one body — never a list dump";
+        cost = 60;
+        offline = false;
+        metered = "none";
+        fanout = true;
+      };
+    };
     "upstream-repo" = {
       what = "a third-party repository's own files at a pinned rev, read through the GitHub API rather than a rendered page";
       standing = "authored";
@@ -147,7 +162,7 @@
       };
     };
   };
-  sourceIds = ["repo-docs" "vault-claims" "zim-shelf" "upstream-repo" "web" "jev-decide"];
+  sourceIds = ["repo-docs" "vault-claims" "email-archive" "zim-shelf" "upstream-repo" "web" "jev-decide"];
 
   # --- precedence ------------------------------------------------------------
   # Epistemics outranks policy: a policy is a JUDGMENT ("this protects
@@ -188,7 +203,7 @@
       volatility = "stable";
       evidenceFloor = "resolved";
       what = "what happened, and when";
-      persist = "a vault claim with the date and the source";
+      persist = "a vault claim with the date and the source — a message becomes a zettel whose `source:` names `message:<id>`";
     };
     "current-release" = {
       volatility = "moving";

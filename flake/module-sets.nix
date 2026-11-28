@@ -12,15 +12,10 @@
   # modules instead of pointing at them; the walk is the one list.
   moduleFiles,
 }: let
-  # Compiled fleet inventory (lib/inventory.nix), injected into EVERY chain so
-  # every host kind — nixos, darwin, containers/demo, standalone home-manager —
-  # gets both `{inventory, ...}` as a module argument and a read-only
-  # `config.fleet.inventory`. `inventory.toml` is parsed exactly once, at flake
-  # level, and the result is plain data shared by every host.
-  #
-  # `_module.args` is deliberate rather than only an option: reading a leaf
-  # (`inventory.hosts.fern.role`) stays cheap and lazy, so this adds no
-  # meaningful eval cost to any host.
+  # Compiled fleet inventory (lib/inventory.nix), injected into EVERY chain:
+  # every host kind gets `{inventory, ...}` as a module argument and the
+  # read-only `config.fleet.inventory`, parsed once at flake level. `_module.args`
+  # is deliberate: a leaf read (`inventory.hosts.fern.role`) stays lazy.
   # Two modules, not one: the module system rejects `_module` at the top level
   # of a module that also declares `options`/`config` ("unsupported attribute
   # `_module` … move all of them into the explicit `config` attribute").

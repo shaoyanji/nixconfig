@@ -5,10 +5,7 @@
   config,
   pkgs,
   osConfig ? {},
-  # ~/AGENTS.md itself comes from modules/user/ai/home-agents.nix (the flake's
-  # `.#homeAgents.<host>`, injected via extraSpecialArgs in
-  # modules/global/nixos.nix). This module only mirrors that link into
-  # ~/.hermes/ for the gateway daemon.
+  # ~/AGENTS.md itself: modules/user/ai/home-agents.nix — mirrored into ~/.hermes/ for the gateway daemon.
   ...
 }: let
   # The session keepalive's first step. Minting a token does not count as

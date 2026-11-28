@@ -43,7 +43,7 @@ tailnet does not reach.
 | Table | What it is | How it changes |
 | :--- | :--- | :--- |
 | `emails` | the archive: every imported message, body as plain text | `POST /api/add-email` only; an upsert that keeps existing non-null columns, so a second post fills gaps instead of overwriting |
-| `email_triage` | verdicts: one row per `(message_id, classifier)` | `POST /api/triage-upsert`; the only other writable column is `resolved_at` |
+| `email_triage` | verdicts: one per message (`UNIQUE (message_id)`; a second classifier **replaces** the first) | `POST /api/triage-upsert`; the only other writable column is `resolved_at` |
 | `applications`, `application_mail` | the job pipeline, a plugin of the same database | `modules/plugins/appflow/README.md` and the `apps` skill |
 
 Read semantics worth knowing before you query:
@@ -121,6 +121,8 @@ onto those five; a sixth tier is a queue nothing reads.
 | done with one message | `task agents:mail:resolve ID=<messageId>` |
 | clear a block by sender/tier/age | `task agents:mail:sweep SENDER=… DRY=1` then `DRY=0` |
 | who owns what backlog | `task agents:hub` |
+| the newsletter batch | `task agents:mail:newsletters DAYS=30` — the tag, not `tier=digest` |
+| promote one newsletter into the vault | `task agents:mail:zettel ID=<messageId> CLAIM="…"` (`APPLY=1` writes) |
 | anything else | the route above |
 
 A new route is a new `.sql` file plus a switch — never a new script, and never a
@@ -152,6 +154,23 @@ Rules that keep this honest:
   `attachmentPath`; the body is what an agent reads, and it must be plain text.
 - `himalaya` is also the way to read a body the archive stored empty: the archive
   keeps what the importer saw at import time.
+
+## Newsletters → zettels
+
+`tier = 'digest'` is 4312 rows of receipts; the `newsletter` tag is 348 messages
+and ~25 a month (measured 2026-11-28). `GET /api/atlas-newsletters?days=&lim=` is
+that selection, and `task agents:mail:zettel` promotes one into the vault through
+the zettel service's own write surface (8453), then closes the mail.
+
+- **A claim is the caller's sentence.** The verb writes frontmatter, a 1200-char
+excerpt and `source: message:<id>`; it refuses without `CLAIM`, because a zettel
+that states nothing is a bookmark.
+- **The note is the only promotion record.** `email_triage` is one row per
+message, so a `zettel` verdict would be replaced by the next classifier run; the
+note title carries `(m<hash>)` and a second promote is refused on it.
+- **Provenance is not a graph edge.** The vault export strips frontmatter, so
+`source:` is for a person and a `grep`; the note id and the archive row are the
+two ends and the verb is what knows both.
 
 ## Safety
 

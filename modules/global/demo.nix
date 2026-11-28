@@ -34,7 +34,6 @@ in
         sharedModules =
           [
             hmShared.hmUser
-            hmShared.nixvim
             hmShared.nixIndex
           ]
           ++ hmShared.dankShell

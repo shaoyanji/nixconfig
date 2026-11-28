@@ -1,0 +1,22 @@
+[
+  {
+    "messageId": "sent-1",
+    "threadId": "thread-1",
+    "sender": "me@example.com",
+    "recipients": ["recruiter@example.com"],
+    "subject": "Re: Platform engineer application",
+    "sentAt": "2026-11-20T11:00:00Z",
+    "applications": [
+      {
+        "id": "acme-platform",
+        "company": "Acme",
+        "role": "Platform engineer",
+        "stage": "applied",
+        "status": "Applied",
+        "nextAction": "wait",
+        "matchedBy": "thread",
+        "confidence": 0.9
+      }
+    ]
+  }
+]

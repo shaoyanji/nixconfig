@@ -142,7 +142,7 @@ start_job() {
   printf '%s' "$WRAP" >"$tmpdir/wrap.sh"
   api_put "$tmpdir/cmd.sh" "$JOBS/$id/cmd.sh" &&
     api_put "$tmpdir/wrap.sh" "$JOBS/$id/wrap.sh" &&
-    api_exec "chmod 755 $JOBS/$id/cmd.sh $JOBS/$id/wrap.sh; setsid nohup $JOBS/$id/wrap.sh $JOBS/$id </dev/null >/dev/null 2>&1 & sleep 1; echo started $id" >/dev/null ||
+    api_exec "mkdir -p $JOBS/$id; chmod 700 $JOBS/$id $JOBS/$id/cmd.sh $JOBS/$id/wrap.sh; setsid nohup $JOBS/$id/wrap.sh $JOBS/$id </dev/null >/dev/null 2>&1 & sleep 1; echo started $id" >/dev/null ||
     rc=$?
   rm -f "$tmpdir/cmd.sh" "$tmpdir/wrap.sh"
   rmdir "$tmpdir"
@@ -160,7 +160,11 @@ push_tree() {
   api_exec 'for s in /data/src/*/; do
   sid=$(basename "$s")
   case "$sid" in '"$id"') continue ;; esac
-  [ -f "/data/jobs/$sid/exit" ] && rm -rf "$s"
+  if [ -f "/data/jobs/$sid/exit" ]; then
+    rm -rf "$s"
+    rm -rf "/data/jobs/$sid/out" "/data/jobs/$sid/home" "/data/jobs/$sid/xdg-cache" "/data/jobs/$sid/tmp" "/data/jobs/$sid/build"
+    rm -f "/data/jobs/$sid"/*.tgz "/data/jobs/$sid/closure.nar.gz"
+  fi
 done' >/dev/null 2>&1 || true
   stage="$(mktemp -d)"
   tmp="$(mktemp)"
@@ -367,7 +371,7 @@ cat /job/build.log
 cat /job/out.path
 $nixbin --extra-experimental-features 'nix-command flakes' path-info -S "\$(cat /job/out.path)" | tail -1
 EOF
-    api_put "$inner" "$JOBS/$id/inner.sh" 0755
+    api_put "$inner" "$JOBS/$id/inner.sh" 0700
     rm -f "$inner"
 
     start_container_job "$id" inner.sh >/dev/null
@@ -484,13 +488,13 @@ go version || true" >/dev/null
     nixbin="$(docker_nix_bin)"
     [ -n "$nixbin" ] || die "could not resolve clanker nix binary"
     browser_ref="$(llm_agents_browser_ref)"
-    api_put "$script" "$JOBS/$id/browser.sh" 0755
+    api_put "$script" "$JOBS/$id/browser.sh" 0700
 
     inner="$(mktemp)"
     cat >"$inner" <<EOF
 set -eu
-mkdir -p /job/out /job/home /job/xdg-cache
-export HOME=/job/home XDG_CACHE_HOME=/job/xdg-cache CLANKER_OUT=/job/out
+mkdir -p /job/out /browser/home /browser/xdg-cache
+export HOME=/browser/home XDG_CACHE_HOME=/browser/xdg-cache CLANKER_OUT=/job/out
 cd /src
 $nixbin --extra-experimental-features 'nix-command flakes pipe-operators' \
   --option sandbox false \
@@ -502,7 +506,7 @@ $nixbin --extra-experimental-features 'nix-command flakes pipe-operators' \
   --option trusted-public-keys 'niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g= shaoyanji.cachix.org-1:3XUZGFcaq5bXFKwtCR+POG81Hh6WfTqf50Bmz4VHpj0= delphi.edge-1:SAQXl68hP2k5mhlWOIXCyQXFD1rVelBB22oTKQkFzwk= cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY=' \
   shell --no-write-lock-file '$browser_ref' -c /bin/sh -c 'for fc in /nix/store/*-fontconfig-*/etc/fonts/fonts.conf; do [ -f "\$fc" ] || continue; export FONTCONFIG_FILE="\$fc"; break; done; exec /bin/sh /job/browser.sh'
 EOF
-    api_put "$inner" "$JOBS/$id/inner.sh" 0755
+    api_put "$inner" "$JOBS/$id/inner.sh" 0700
     rm -f "$inner"
 
     start_container_job "$id" inner.sh >/dev/null
@@ -556,7 +560,7 @@ $nixbin --extra-experimental-features 'nix-command flakes pipe-operators' \
   --option trusted-public-keys 'shaoyanji.cachix.org-1:3XUZGFcaq5bXFKwtCR+POG81Hh6WfTqf50Bmz4VHpj0= delphi.edge-1:SAQXl68hP2k5mhlWOIXCyQXFD1rVelBB22oTKQkFzwk= cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY=' \
   develop --accept-flake-config $flakeq --command bash -c $cmdq
 EOF
-    api_put "$inner" "$JOBS/$id/inner.sh" 0755
+    api_put "$inner" "$JOBS/$id/inner.sh" 0700
     rm -f "$inner"
 
     start_container_job "$id" inner.sh >/dev/null

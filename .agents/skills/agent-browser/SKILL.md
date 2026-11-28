@@ -95,17 +95,17 @@ use `task clanker:browser` instead.
 
 ### Authenticated pages (basic auth)
 
-Chrome drops credentials embedded in a URL, so send the header yourself. It is
-scoped to that origin for the session:
+The clanker browser lane is for public pages or deliberately low-value,
+short-lived test credentials. Do not put high-value cookies, bearer tokens or
+basic-auth passwords in the uploaded session script or in `--headers` argv:
+argv is visible while the process runs, and job scripts/logs are operator-only
+but deliberately retained as audit state. If a page needs a real credential,
+use a narrower authenticated API lane instead of a browser.
 
-```bash
-B64=$(printf 'user:password' | base64 -w0)
-agent-browser open https://host/admin/ \
-  --headers "{\"Authorization\":\"Basic $B64\"}"
-```
-
-Verified 2026-10-30 against a Basic-auth admin UI: the snapshot came back with
-the authenticated page, not a 401.
+For a disposable test credential on a non-clanker host, Chrome drops credentials
+embedded in a URL, so the header has to be supplied explicitly and scoped to
+that origin for the session. That mechanism is named here only to explain the
+boundary; it is not approval to place production secrets in command arguments.
 
 ### When `open` appears to hang
 

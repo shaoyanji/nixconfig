@@ -22,6 +22,7 @@ exec docker run --rm --cap-add SYS_ADMIN --shm-size=512m \
   -v "$overlay:/ovl" \
   -v "$src_dir:/src" \
   -v "$job_dir:/job" \
+  --tmpfs /browser:rw,nosuid,nodev,size=256m \
   -v "$job_dir/tmp:/tmp" \
   -v "$job_dir/build:/build" \
   "$image" /bin/sh -c 'mkdir -p /nix; mount -t overlay overlay -o lowerdir=/host-nix,upperdir=/ovl/upper,workdir=/ovl/work /nix; exec /bin/sh /job/'"$inner"

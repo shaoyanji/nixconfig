@@ -350,6 +350,7 @@ let
         - `fleet_host_control__system_stats` (or `zeroclaw-system-stats`) for machine memory, load, disk, pressure and service state as JSON.
         - `zeroclaw-scrape scrape URL` for one direct firecrawl-local extraction; `map URL` for link discovery; `crawl-start`, `crawl-status`, `crawl-fetch` for bounded asynchronous crawls.
         - `zeroclaw-scrape browser-start URL`, then `browser-status JOB` and `browser-fetch JOB`, for JavaScript/browser pages through clanker offload.
+        - `zeroclaw-clanker status`, `nix-start ATTR`, `wait JOB`, `logs JOB`, `result JOB`, `cancel JOB`, `closure ATTR`, and `browser SCRIPT` are the only clanker compile/control lanes. They reject arbitrary remote shell commands and keep results in the workspace. Use `zeroclaw-agent-run` around `closure` or long waits.
         - `http_request` may POST only to `http://127.0.0.1:3002` for firecrawl-local API orchestration; never use it as a general SSRF or credential probe. Omit `auth_secret` entirely for firecrawl-local; the loopback endpoint has no Authorization secret.
         - `zeroclaw-cloudinary-upload FILE [PUBLIC_ID]` only for artifacts inside the workspace.
         - `zeroclaw-zettel TITLE CLAIM LINK1 LINK2 [BODYFILE|-] [TAGCSV] [MOC]` writes a validated zettel packet into the workspace spool; it never writes the personal vault directly. Stage it only through `fleet_host_control__zettel_stage_start` (or `zeroclaw-lumi-unit start lumi-zettel-stage.service`), inspect `zettel_stage_status`, and publish a reviewed ready patch only through `zettel_publish_start` after explicit operator approval.
@@ -1387,6 +1388,7 @@ PY
         "zeroclaw-blog-publish"
         "zeroclaw-zettel"
         "zeroclaw-lumi-unit"
+        "zeroclaw-clanker"
         "journalctl"
         "curl"
         "wget"
@@ -1565,6 +1567,116 @@ PY
       -p WorkingDirectory=${lib.escapeShellArg cfg.workspace} \
       "$@"
   '';
+  clankerControl = pkgs.writeShellApplication {
+    name = "zeroclaw-clanker";
+    runtimeInputs = with pkgs; [
+      bash
+      coreutils
+      curl
+      findutils
+      git
+      gnugrep
+      gnutar
+      gzip
+      jq
+      openssh
+      sops
+    ];
+    text = ''
+      set -eu
+      usage() {
+        echo "usage: zeroclaw-clanker status|jobs|nix-start ATTR|closure ATTR|wait JOB [SECONDS]|logs JOB [LINES]|result JOB|cancel JOB|browser SCRIPT [--wait]" >&2
+        exit 2
+      }
+      [ "$#" -ge 1 ] || usage
+      op="$1"
+      shift
+      repo=${lib.escapeShellArg cfg.repoDir}
+      workspace=$(realpath -m ${lib.escapeShellArg cfg.workspace})
+      export CLANKER_OUT_ROOT="$workspace/clanker-out"
+      mkdir -p "$CLANKER_OUT_ROOT"
+      clanker="$repo/scripts/task/clanker.sh"
+
+      valid_job() {
+        case "$1" in
+          "" | *[!A-Za-z0-9-]*) return 1 ;;
+        esac
+      }
+      valid_attr() {
+        case "$1" in
+          "" | *[!A-Za-z0-9_.#+=?-]* | *..*) return 1 ;;
+        esac
+        [ "''${#1}" -le 160 ]
+      }
+
+      case "$op" in
+        status | jobs)
+          [ "$#" -eq 0 ] || usage
+          cd "$repo"
+          exec bash "$clanker" "$op"
+          ;;
+        nix-start)
+          [ "$#" -eq 1 ] || usage
+          valid_attr "$1" || { echo "zeroclaw-clanker: unsafe flake attr" >&2; exit 2; }
+          cd "$repo"
+          exec bash "$clanker" nix "$1"
+          ;;
+        closure)
+          [ "$#" -eq 1 ] || usage
+          valid_attr "$1" || { echo "zeroclaw-clanker: unsafe flake attr" >&2; exit 2; }
+          cd "$repo"
+          exec bash "$clanker" closure "$1"
+          ;;
+        wait)
+          [ "$#" -ge 1 ] && [ "$#" -le 2 ] || usage
+          valid_job "$1" || { echo "zeroclaw-clanker: unsafe job id" >&2; exit 2; }
+          cd "$repo"
+          if [ "$#" -eq 2 ]; then
+            case "$2" in "" | *[!0-9]*) echo "zeroclaw-clanker: seconds must be numeric" >&2; exit 2 ;; esac
+            [ "$2" -le 7200 ] || { echo "zeroclaw-clanker: wait seconds must be at most 7200" >&2; exit 2; }
+            exec bash "$clanker" wait "$1" "$2"
+          fi
+          exec bash "$clanker" wait "$1"
+          ;;
+        logs)
+          [ "$#" -ge 1 ] && [ "$#" -le 2 ] || usage
+          valid_job "$1" || { echo "zeroclaw-clanker: unsafe job id" >&2; exit 2; }
+          cd "$repo"
+          if [ "$#" -eq 2 ]; then
+            case "$2" in "" | *[!0-9]*) echo "zeroclaw-clanker: lines must be numeric" >&2; exit 2 ;; esac
+            [ "$2" -le 1000 ] || { echo "zeroclaw-clanker: log lines must be at most 1000" >&2; exit 2; }
+            exec bash "$clanker" logs "$1" "$2"
+          fi
+          exec bash "$clanker" logs "$1"
+          ;;
+        result | cancel)
+          [ "$#" -eq 1 ] || usage
+          valid_job "$1" || { echo "zeroclaw-clanker: unsafe job id" >&2; exit 2; }
+          cd "$repo"
+          exec bash "$clanker" "$op" "$1"
+          ;;
+        browser)
+          [ "$#" -ge 1 ] && [ "$#" -le 2 ] || usage
+          script=$(realpath -m "$1")
+          case "$script" in
+            "$workspace"/*) ;;
+            *) echo "zeroclaw-clanker: browser session script must live inside the workspace" >&2; exit 2 ;;
+          esac
+          [ -f "$script" ] || { echo "zeroclaw-clanker: browser session script is missing" >&2; exit 2; }
+          cd "$repo"
+          if [ "''${2:-}" = "--wait" ]; then
+            exec bash "$clanker" browser "$script" --wait
+          fi
+          [ "$#" -eq 1 ] || usage
+          exec bash "$clanker" browser "$script"
+          ;;
+        *)
+          usage
+          ;;
+      esac
+    '';
+  };
+
   selfConfig = pkgs.writeShellScriptBin "zeroclaw-self-config" ''
         set -eu
 
@@ -1722,6 +1834,72 @@ PY
       . ${lib.escapeShellArg cfg.envFile}
     fi
   '';
+  configRenderPy = pkgs.writeText "zeroclaw-render-config.py" ''
+    import json
+    import os
+    import sys
+    import tempfile
+    import tomllib
+
+    template, target = sys.argv[1:3]
+    tokens = []
+    if os.path.exists(target):
+        try:
+            with open(target, "rb") as existing:
+                current = tomllib.load(existing)
+            raw_tokens = current.get("gateway", {}).get("paired_tokens", [])
+            if isinstance(raw_tokens, list):
+                tokens = [token for token in raw_tokens if isinstance(token, str) and token]
+        except (OSError, tomllib.TOMLDecodeError):
+            tokens = []
+
+    with open(template, encoding="utf-8") as source:
+        lines = source.read().splitlines()
+
+    rendered = []
+    in_gateway = False
+    inserted = False
+    token_line = "paired_tokens = [" + ", ".join(json.dumps(token) for token in tokens) + "]"
+    for line in lines:
+        stripped = line.strip()
+        if stripped.startswith("[") and stripped.endswith("]"):
+            in_gateway = stripped == "[gateway]"
+            rendered.append(line)
+            if in_gateway and tokens and not inserted:
+                rendered.append(token_line)
+                inserted = True
+            continue
+        if in_gateway and stripped.startswith("paired_tokens"):
+            continue
+        rendered.append(line)
+    if tokens and not inserted:
+        rendered.extend(["", "[gateway]", token_line])
+
+    directory = os.path.dirname(target) or "."
+    os.makedirs(directory, mode=0o700, exist_ok=True)
+    fd, temporary = tempfile.mkstemp(prefix=".config.toml.", dir=directory, text=True)
+    try:
+        os.fchmod(fd, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as output:
+            output.write("\n".join(rendered) + "\n")
+            output.flush()
+            os.fsync(output.fileno())
+        os.replace(temporary, target)
+    except BaseException:
+        try:
+            os.unlink(temporary)
+        except FileNotFoundError:
+            pass
+        raise
+  '';
+  configRenderer = pkgs.writeShellScript "zeroclaw-render-config" ''
+    set -eu
+    [ "$#" -eq 2 ] || {
+      echo "usage: zeroclaw-render-config TEMPLATE TARGET" >&2
+      exit 2
+    }
+    exec ${pkgs.python3}/bin/python3 ${configRenderPy} "$@"
+  '';
   startScript = pkgs.writeShellScript "zeroclaw-user-start" ''
     set -eu
 
@@ -1733,8 +1911,7 @@ PY
     : "''${INFRON_API_KEY:?INFRON_API_KEY is missing}"
     : "''${ZEROCLAW_TELEGRAM_BOT_TOKEN:?ZEROCLAW_TELEGRAM_BOT_TOKEN is missing}"
 
-    cp ${configTemplate} ${lib.escapeShellArg cfg.dataDir}/config.toml
-    chmod 600 ${lib.escapeShellArg cfg.dataDir}/config.toml
+    ${configRenderer} ${configTemplate} ${lib.escapeShellArg cfg.dataDir}/config.toml
     ${selfConfig}/bin/zeroclaw-self-config apply
 
     exec ${pkgs.coreutils}/bin/env -i \
@@ -1840,6 +2017,7 @@ in
       selfConfig
       zeroclawQmd
       lumiUnit
+      clankerControl
       systemStats
       scrapeTool
       cloudinaryUpload

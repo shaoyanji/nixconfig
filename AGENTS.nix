@@ -8708,6 +8708,27 @@
         Ashby c14264f0; CV and letter attached, 72k, start 07.12.2026; Ashby confirmed.
       '';
     };
+    lumi-autonomous-worker-plane = {
+      title = "Lumi's autonomous worker plane is systemd-bounded and clanker-backed";
+      kind = "reference";
+      status = "DELIVERED";
+      date = "2026-11-28";
+      summary = "Lumi's resident ZeroClaw agent uses firecrawl-local on loopback, qmd from the pinned llm-agents package, the canonical ~/vaults/personal checkout, and systemd-owned units for vault sync plus Home Manager switch/update. Heavy compilation belongs on InstaBox clanker; the agent's Home Manager power is starting exact bounded user units, never unrestricted shell or direct home-manager mutation.";
+      refs = {
+        hosts = ["lumi" "clanker"];
+        modules = ["hosts/lumi.nix" "modules/user/ai/zeroclaw.nix" "modules/user/ai/firecrawl-local.nix" "scripts/task/lumi-control.sh"];
+        tasks = ["lumi:status" "lumi:hm:update" "clanker:closure" "checks:host"];
+      };
+      body = ''
+        The control-plane shape is deliberate: `scripts/task/lumi-control.sh` is
+        the small verb set, `taskfiles/infra.yml` exposes it as tasks, and user
+        systemd units own the privileged-by-context execution lanes. ZeroClaw can
+        start `lumi-home-manager-switch.service` or inspect status, but generated
+        config and unit definitions remain Nix-owned. `~/vaults/personal` is the
+        canonical cloud-host checkout of `shaoyanji/Obsidian-Git-Sync`; qmd memory
+        queries use `zeroclaw-qmd`, whose binary comes from `pkgs.llm-agents.qmd`.
+      '';
+    };
     zeroclaw-hermes-chain-truth = {
       title = "ZeroClaw mirrors Hermes' probed chain and proves itself through Telegram";
       kind = "reference";

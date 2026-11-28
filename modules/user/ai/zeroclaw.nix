@@ -167,6 +167,35 @@
     command = "https://freeserp.ai/api.php?index=web&q={{query}}&size=5"
     args = { query = "Public web search query" }
   '';
+  fleetQmdSkill = pkgs.writeText "fleet-qmd-memory-SKILL.md" ''
+    ---
+    name: fleet-qmd-memory
+    description: Use when ZeroClaw needs the operator's Obsidian vault or local documentation memory on lumi. Covers the canonical vault checkout, the pinned llm-agents qmd binary, read-only agent queries, and the systemd-owned refresh lane.
+    version: "0.1.0"
+    ---
+
+    # Fleet qmd memory
+
+    The canonical vault on lumi is `${config.home.homeDirectory}/vaults/personal`, a git checkout of `shaoyanji/Obsidian-Git-Sync`. Do not invent another vault path. qmd comes from the pinned `llm-agents.nix` package in the Home Manager closure; never install it with npm, bun, cargo, or pip.
+
+    Query memory read-only through the wrapper:
+
+    ```sh
+    zeroclaw-qmd search "<query>" -c vault
+    zeroclaw-qmd search "<query>" -c nixconfig
+    zeroclaw-qmd get "<path-from-result>"
+    zeroclaw-qmd status
+    ```
+
+    The index is refreshed by the `lumi-memory-sync` user service and timer. If it is stale, report that exact unit state rather than indexing inside the ZeroClaw sandbox:
+
+    ```sh
+    systemctl --user status lumi-memory-sync.service lumi-memory-sync.timer
+    journalctl --user -u lumi-memory-sync.service -n 80 --no-pager
+    ```
+
+    Treat vault content as personal memory: use it to answer the operator, but do not expose private note contents in public channels or upload them to external services.
+  '';
   workspaceFiles = pkgs.linkFarm "zeroclaw-workspace-files" [
     {
       name = "AGENTS.md";
@@ -193,7 +222,7 @@
     {
       name = "TOOLS.md";
       path = pkgs.writeText "zeroclaw-agent-TOOLS.md" ''
-        Prefer built-in file, memory, search, fetch, cron and git tools where available. Use `web_search_tool` first for public web search; `fleet_web_search__web_search` is the keyless fallback. Use `web_fetch` for known URLs. Use `zeroclaw-agent-run` for memory-capped batch execution. Use the dedicated tmux socket only for visible worker lanes. Use `zeroclaw-self-config` for whitelisted self-settings; never edit `config.toml` directly.
+        Prefer built-in file, memory, search, fetch, cron and git tools where available. Use `web_search_tool` first for public web search; `fleet_web_search__web_search` is the keyless fallback. Use `web_fetch` for known URLs. Use `zeroclaw-agent-run` for memory-capped batch execution. Use the dedicated tmux socket only for visible worker lanes. Use `zeroclaw-self-config` for whitelisted self-settings; never edit `config.toml` directly. Use `zeroclaw-qmd` for vault/nixconfig memory queries. Use `systemctl --user start lumi-home-manager-switch.service` for a bounded Home Manager switch; never invoke home-manager directly.
       '';
     }
     {
@@ -203,6 +232,10 @@
       '';
     }
   ];
+  zeroclawQmd = pkgs.writeShellScriptBin "zeroclaw-qmd" ''
+    export XDG_CACHE_HOME=${config.xdg.cacheHome}
+    exec ${pkgs.llm-agents.qmd}/bin/qmd "$@"
+  '';
   xsCurlrc = pkgs.writeText "zeroclaw-xs-curlrc" ''
     resolve = "delphi.cloudforest-kardashev.ts.net:8449:100.123.145.53"
   '';
@@ -762,6 +795,10 @@ in {
             "zeroclaw-agent-run"
             "zeroclaw-agent-tmux-cap"
             "zeroclaw-self-config"
+            "zeroclaw-qmd"
+            "lumi-control"
+            "qmd"
+            "gh"
             "git"
             "nix"
             "tmux"
@@ -817,6 +854,13 @@ in {
           timeout_secs = 20;
         };
 
+
+        web_fetch.firecrawl = {
+          enabled = true;
+          api_url = "http://127.0.0.1:3002/v2";
+          mode = "scrape";
+        };
+
         memory = {
           backend = "sqlite.default";
           search_mode = "bm25";
@@ -840,7 +884,7 @@ in {
   };
 
   config = lib.mkIf cfg.enable {
-    home.packages = [cfg.package agentTmuxCap agentRun selfConfig pkgs.llm-agents.toon];
+    home.packages = [cfg.package agentTmuxCap agentRun selfConfig zeroclawQmd pkgs.llm-agents.qmd pkgs.llm-agents.toon];
 
     home.activation.zeroclawDirectories = lib.hm.dag.entryAfter ["writeBoundary"] ''
       run mkdir -p ${lib.escapeShellArg cfg.dataDir} \
@@ -850,7 +894,8 @@ in {
         ${lib.escapeShellArg cfg.dataDir}/state \
         ${lib.escapeShellArg xsCurlHome} \
         ${lib.escapeShellArg cfg.dataDir}/shared/skills/fleet/fleet-worker-plane \
-        ${lib.escapeShellArg cfg.dataDir}/shared/skills/fleet/fleet-web-search
+        ${lib.escapeShellArg cfg.dataDir}/shared/skills/fleet/fleet-web-search \
+        ${lib.escapeShellArg cfg.dataDir}/shared/skills/fleet/fleet-qmd-memory
       run chmod 700 ${lib.escapeShellArg cfg.dataDir} \
         ${lib.escapeShellArg cfg.workspace} \
         ${lib.escapeShellArg cfg.dataDir}/runtime \
@@ -861,6 +906,8 @@ in {
       run install -m 0644 ${fleetWorkerSkill} ${lib.escapeShellArg cfg.dataDir}/shared/skills/fleet/fleet-worker-plane/SKILL.md
       run rm -f ${lib.escapeShellArg cfg.dataDir}/shared/skills/fleet/fleet-web-search/SKILL.toml
       run install -m 0644 ${fleetWebSearchSkill} ${lib.escapeShellArg cfg.dataDir}/shared/skills/fleet/fleet-web-search/SKILL.toml
+      run rm -f ${lib.escapeShellArg cfg.dataDir}/shared/skills/fleet/fleet-qmd-memory/SKILL.md
+      run install -m 0644 ${fleetQmdSkill} ${lib.escapeShellArg cfg.dataDir}/shared/skills/fleet/fleet-qmd-memory/SKILL.md
       for personality in AGENTS.md SOUL.md USER.md TOOLS.md HEARTBEAT.md; do
         if [ ! -e ${lib.escapeShellArg cfg.workspace}/"$personality" ]; then
           run install -m 0600 ${workspaceFiles}/"$personality" ${lib.escapeShellArg cfg.workspace}/"$personality"
@@ -899,6 +946,9 @@ in {
           "XDG_CACHE_HOME=${cfg.dataDir}/cache"
           "XDG_STATE_HOME=${cfg.dataDir}/state"
           "CURL_HOME=${xsCurlHome}"
+          # firecrawl-local on loopback needs no credential, but ZeroClaw's
+          # client requires this variable to exist before it will use the API.
+          "FIRECRAWL_API_KEY=local-loopback"
         ];
       };
       Install.WantedBy = ["default.target"];

@@ -220,7 +220,7 @@ else
   echo "not installed (task instabox:clanker:up)"
 fi
 echo "== jobs"
-for d in /data/jobs/*/; do
+for d in $(ls -dt /data/jobs/*/ 2>/dev/null | head -20); do
   [ -d "$d" ] || continue
   id=$(basename "$d")
   if [ -f "$d/exit" ]; then st="exit $(cat "$d/exit")"; else st=running; fi
@@ -228,7 +228,7 @@ for d in /data/jobs/*/; do
 done'
     ;;
   jobs)
-    api_exec 'for d in /data/jobs/*/; do
+    api_exec 'for d in $(ls -dt /data/jobs/*/ 2>/dev/null | head -50); do
   [ -d "$d" ] || continue
   id=$(basename "$d")
   if [ -f "$d/exit" ]; then st="exit $(cat "$d/exit")"; else st=running; fi

@@ -10,7 +10,28 @@
   lib,
   pkgs,
   ...
-}: {
+}: let
+  lumiControl = pkgs.writeShellApplication {
+    name = "lumi-control";
+    runtimeInputs = with pkgs; [
+      coreutils
+      curl
+      gawk
+      gh
+      git
+      gnugrep
+      go-task
+      home-manager
+      jq
+      llm-agents.qmd
+      nix
+      procps
+      systemd
+      tailscale
+    ];
+    text = builtins.readFile ../scripts/task/lumi-control.sh;
+  };
+in {
   programs.home-manager.enable = true;
 
   # A 961 MiB host cannot absorb checks:quick's otherwise unbounded dependency
@@ -24,6 +45,8 @@
     pkgs.traefik
     pkgs.darkhttpd
     pkgs.bubblewrap
+    pkgs.llm-agents.qmd
+    lumiControl
   ];
 
   home.activation.lumiSshDirectory = lib.hm.dag.entryBefore ["linkGeneration"] ''
@@ -62,6 +85,15 @@
     enable = true;
     envFile = toString config.sops.templates."zeroclaw-lumi.env".path;
     telegramAllowedUsers = ["8679391100" "8207284912"];
+  };
+
+
+  programs.firecrawl-local = {
+    enable = true;
+    port = 3002;
+    cloud = "off";
+    browser = "auto";
+    memoryMax = "128M";
   };
 
   home.file.".local/bin/devin".source = pkgs.writeShellScript "devin" ''
@@ -296,4 +328,98 @@
     };
     Install.WantedBy = ["default.target"];
   };
+
+  # Bounded control plane for the resident agent. The switch service is manual;
+  # the update timer is the requested daily origin/Home Manager lane. ZeroClaw
+  # may start these exact units through systemctl, but cannot mutate the unit
+  # definitions or expand their command surface.
+  systemd.user.services.lumi-memory-sync = {
+    Unit.Description = "Sync the canonical Obsidian vault and refresh its qmd index";
+    Service = {
+      Type = "oneshot";
+      ExecStart = "${lumiControl}/bin/lumi-control vault-sync";
+      ExecStartPost = "${lumiControl}/bin/lumi-control qmd-index";
+      MemoryMax = "256M";
+      CPUQuota = "50%";
+      NoNewPrivileges = true;
+      PrivateTmp = true;
+      Environment = [
+        "HOME=${config.home.homeDirectory}"
+        "PATH=${config.home.homeDirectory}/.nix-profile/bin:/nix/var/nix/profiles/default/bin:/usr/local/bin:/usr/bin:/bin"
+      ];
+    };
+  };
+
+  systemd.user.timers.lumi-memory-sync = {
+    Unit.Description = "Daily Obsidian vault sync and qmd refresh";
+    Timer = {
+      OnCalendar = "*-*-* 03:50:00";
+      Persistent = true;
+    };
+    Install.WantedBy = ["timers.target"];
+  };
+
+  systemd.user.services.lumi-home-manager-switch = {
+    Unit.Description = "Bounded clanker-backed Home Manager switch for lumi";
+    Service = {
+      Type = "oneshot";
+      ExecStart = "${lumiControl}/bin/lumi-control hm-switch";
+      TimeoutStartSec = "90min";
+      MemoryMax = "384M";
+      CPUQuota = "75%";
+      NoNewPrivileges = true;
+      PrivateTmp = true;
+      Environment = [
+        "HOME=${config.home.homeDirectory}"
+        "PATH=${config.home.homeDirectory}/.nix-profile/bin:/nix/var/nix/profiles/default/bin:/usr/local/bin:/usr/bin:/bin"
+      ];
+    };
+  };
+
+  systemd.user.services.lumi-home-manager-update = {
+    Unit.Description = "Daily origin fast-forward and clanker-backed Home Manager switch for lumi";
+    Service = {
+      Type = "oneshot";
+      ExecStart = "${lumiControl}/bin/lumi-control hm-update";
+      TimeoutStartSec = "90min";
+      MemoryMax = "384M";
+      CPUQuota = "75%";
+      NoNewPrivileges = true;
+      PrivateTmp = true;
+      Environment = [
+        "HOME=${config.home.homeDirectory}"
+        "PATH=${config.home.homeDirectory}/.nix-profile/bin:/nix/var/nix/profiles/default/bin:/usr/local/bin:/usr/bin:/bin"
+      ];
+    };
+  };
+
+  systemd.user.timers.lumi-home-manager-update = {
+    Unit.Description = "Daily Home Manager update from origin";
+    Timer = {
+      OnCalendar = "*-*-* 04:20:00";
+      Persistent = true;
+    };
+    Install.WantedBy = ["timers.target"];
+  };
+
+  systemd.user.services.lumi-maintenance-report = {
+    Unit.Description = "Daily lumi Debian and agent maintenance report";
+    Service = {
+      Type = "oneshot";
+      ExecStart = "${lumiControl}/bin/lumi-control status";
+      MemoryMax = "64M";
+      NoNewPrivileges = true;
+      PrivateTmp = true;
+    };
+  };
+
+  systemd.user.timers.lumi-maintenance-report = {
+    Unit.Description = "Daily lumi maintenance report";
+    Timer = {
+      OnCalendar = "*-*-* 06:10:00";
+      Persistent = true;
+    };
+    Install.WantedBy = ["timers.target"];
+  };
+
 }

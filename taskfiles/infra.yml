@@ -337,6 +337,53 @@ tasks:
         fi
       - task infra:secrets:decrypt:detaskfile-home
 
+  lumi:status:
+    desc: Show lumi host, repo, agent, service, memory and disk status
+    cmds:
+      - bash scripts/task/lumi-control.sh status
+
+  lumi:debian:status:
+    desc: Show lumi Debian, package, tunnel, SSH and maintenance status
+    cmds:
+      - bash scripts/task/lumi-control.sh debian-status
+
+  lumi:debian:update:
+    desc: Apply lumi Debian package updates noninteractively
+    summary: Uses passwordless sudo on lumi with apt's noninteractive config-retention mode. This mutates the Debian base OS; it is an operator/systemd lane, not an agent default.
+    cmds:
+      - bash scripts/task/lumi-control.sh debian-update
+
+  lumi:vault:sync:
+    desc: Clone or fast-forward the canonical Obsidian-Git-Sync vault at ~/vaults/personal
+    cmds:
+      - bash scripts/task/lumi-control.sh vault-sync
+
+  lumi:qmd:index:
+    desc: Refresh lumi's qmd vault collection from ~/vaults/personal
+    cmds:
+      - bash scripts/task/lumi-control.sh qmd-index
+
+  lumi:hm:status:
+    desc: Show lumi Home Manager checkout, generation and activation-package state
+    cmds:
+      - bash scripts/task/lumi-control.sh hm-status
+
+  lumi:hm:switch:
+    desc: Build lumi's Home Manager closure through clanker and switch the current checkout
+    cmds:
+      - bash scripts/task/lumi-control.sh hm-switch
+
+  lumi:hm:update:
+    desc: Fast-forward a clean lumi main checkout from origin and switch Home Manager through clanker
+    cmds:
+      - bash scripts/task/lumi-control.sh hm-update
+
+  lumi:agent:services:
+    desc: Start lumi memory sync once and report agent service/timer state
+    cmds:
+      - systemctl --user start lumi-memory-sync.service
+      - systemctl --user list-units --type=service,timer --no-pager 'zeroclaw*' 'firecrawl*' 'lumi-*'
+
   infra:rebuild:wsl:
     desc: Rebuild WSL host configuration
     summary: No pre-rebuild checks; NOM=1 only for the human TUI.

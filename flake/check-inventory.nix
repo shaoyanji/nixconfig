@@ -158,6 +158,7 @@
     "checks:site:copies" = "leaf";
     "checks:site:deploy" = "leaf";
     "checks:site:headers" = "leaf";
+    "checks:site:headers:test" = "leaf";
     "checks:site:links" = "leaf";
     "checks:site:links:test" = "leaf";
     "checks:site:orphans" = "leaf";

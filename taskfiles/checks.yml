@@ -55,6 +55,7 @@ tasks:
       - task: checks:docs:links:test
       - task: checks:egress:identity
       - task: checks:egress:identity:test
+      - task: checks:site:headers:test
       - task: checks:task-shim:test
       - task: checks:images:ship:test
       - task: checks:images:publish:test
@@ -254,6 +255,19 @@ tasks:
       URL: '{{.URL | default ""}}'
     cmds:
       - bash scripts/task/site-headers-check.sh
+
+  checks:site:headers:test:
+    desc: "Regression fixture for checks:site:headers (the four-hour CV cache)"
+    summary: >
+      The drift the gate was written for, off production: a local stand-in for
+      Pages serves the CV under its four-hour default (`public, max-age=14400`)
+      against a build declaring `max-age=0, must-revalidate`, and the gate must
+      exit 1 naming the policy it found; the same build against a server
+      applying the declared value must exit 0. A `_headers` naming a file the
+      build dropped must exit 2 — an unexpandable rule cannot be a silent pass.
+      BUILD= and URL= only, so no eval and no request leaves localhost.
+    cmds:
+      - bash tests/site-headers/run.sh
 
   checks:site:links:
     desc: "[gate] Build the Nix sites, resolve every internal href/src, prove every shipped CV PDF is linked"

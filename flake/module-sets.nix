@@ -184,8 +184,8 @@ in rec {
     # name. impermanence still bundles its own disko entry.
     disko = diskoSupport;
 
-    # A container/WSL host: home-manager without a shell, and no
-    # modules/global/nixos.nix.
+    # A container/WSL host: home-manager without a shell — global.noDE
+    # instead of the desktop baseline.
     containers = [moduleFiles."global.noDE"] ++ nixosSupport;
 
     demo = [moduleFiles."global.demo"] ++ linuxSupport;
@@ -232,7 +232,7 @@ in rec {
       modules = h.modules or [];
     };
 
-  # The seven chain names as DATA: a chain is exactly its features, in order, and
+  # The six chain names as DATA: a chain is exactly its features, in order, and
   # the docs table is a projection of this rather than a second copy of it
   # (`task docs:build`, [[flake/policies.nix#generated-not-tracked]]). A host
   # never imports a chain by name — `mkHost`/`hostModules` is the only

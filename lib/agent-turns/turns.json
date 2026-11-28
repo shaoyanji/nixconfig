@@ -1,8 +1,96 @@
 {
-  "generated": "2026-11-28T15:40:02Z",
+  "generated": "2026-11-28T15:43:44Z",
   "count": 200,
-  "pin": "46ae3f9b625d7ba05b93982acb995c435a011b7a90e55f33926e75e6aaf7a960",
+  "pin": "87932892e7a89ca81371210a65d098597b9e105e08ed833677dedafb56c993e9",
   "turns": [
+    {
+      "id": "8d2aa032-1812-463e-80d2-94645ed2871d",
+      "ts": "2026-11-28T15:43:39Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:devin-chain-refactor-20261128-1642",
+      "action": "chain-change 1.00: drove agents:1.1 devin — collapse one dead shared-module chain, gate+push",
+      "outcome": "in_progress",
+      "claims": [],
+      "files": [],
+      "base_commit": "915132285d51d4f7d4df9390ced836c23bf04cee",
+      "branch": "main",
+      "frame": "03hbjczrh4yb4yqmn3tifoiog"
+    },
+    {
+      "id": "193d6195-83e0-42ec-b9e1-808a505cb80b",
+      "ts": "2026-11-28T15:43:39Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:freebuff-site-gate-20261128-1642",
+      "action": "gate-change 0.98: drove agents:2.1 freebuff — claim next missing site gate, fail-first drift proof, push",
+      "outcome": "in_progress",
+      "claims": [],
+      "files": [],
+      "base_commit": "915132285d51d4f7d4df9390ced836c23bf04cee",
+      "branch": "main",
+      "frame": "03hbjczpyauoe0nmo3lfn5wm7"
+    },
+    {
+      "id": "1671ed66-c13f-4d06-8514-7ff9b0f293df",
+      "ts": "2026-11-28T15:42:31Z",
+      "source": "freebuff",
+      "subject": "nixconfig:freebuff-site-headers-20261128-1650",
+      "action": "gate: add checks:site:headers for matt — _headers is consumed by Pages, so site:published (bytes) and site:orphans both skip it and the CV cache policy is unverified live",
+      "outcome": "in_progress",
+      "claims": [
+        "lib/site scripts/task"
+      ],
+      "files": [],
+      "base_commit": "915132285d51d4f7d4df9390ced836c23bf04cee",
+      "branch": "main",
+      "frame": "03hbjcrrwklj1wrsa74xagn8w"
+    },
+    {
+      "id": "10677139-cb88-4489-bd61-3aeb69f6afed",
+      "ts": "2026-11-28T15:41:24Z",
+      "source": "devin",
+      "subject": "nixconfig:zeroclaw-web-search-20261128",
+      "action": "landed: lumi ZeroClaw now has bounded keyless FreeSerp web search through fleet_web_search__web_search; service activated and verified | gate: checks:host HOST=lumi PASS",
+      "outcome": "done",
+      "claims": [
+        "modules/user/ai/zeroclaw.nix"
+      ],
+      "files": [
+        "modules/user/ai/zeroclaw.nix"
+      ],
+      "base_commit": "d09623f578a5bf6184a912e3e421026af6700ba5",
+      "branch": "devin/lumi-clanker-codespaces",
+      "frame": "03hbjck0t09bc8ocqh3jm0bbu"
+    },
+    {
+      "id": "b293a00e-7373-4361-8bf4-7be5aec4e10c",
+      "ts": "2026-11-28T15:41:17Z",
+      "source": "devin",
+      "subject": "nixconfig:zeroclaw-web-search-20261128",
+      "action": "landed: lumi ZeroClaw now has bounded keyless FreeSerp web search through fleet_web_search__web_search; service activated and verified | gate: checks:host HOST=lumi PASS",
+      "outcome": "done",
+      "claims": [
+        "modules/user/ai/zeroclaw.nix"
+      ],
+      "files": [
+        "modules/user/ai/zeroclaw.nix"
+      ],
+      "base_commit": "d09623f578a5bf6184a912e3e421026af6700ba5",
+      "branch": "devin/lumi-clanker-codespaces",
+      "frame": "03hbjcjz3hjp7itwgukem4f0f"
+    },
+    {
+      "id": "a34ccb94-69ed-4faa-b7c8-19db5819c2f0",
+      "ts": "2026-11-28T15:40:26Z",
+      "source": "devin",
+      "subject": "nixconfig:devin-chain-audit-20261128-1627",
+      "action": "landed: nushell-plugins-compat overlay proven byte-exact no-op (stock==overlaid store path), global.nixos collapsed into home-manager-shared baseline, module deleted; new checks:nushell:abi gates the version-split drift | gate: netbook eval PASS, chain-features rc=0, abi PASS, modules:validate PASS, nix fmt+lint PASS, verify 188/188; checks:tasks red only on operator's in-flight cv work",
+      "outcome": "done",
+      "claims": [],
+      "files": [],
+      "base_commit": "915132285d51d4f7d4df9390ced836c23bf04cee",
+      "branch": "main",
+      "frame": "03hbjcd61h66f4hxbdgvb6b50"
+    },
     {
       "id": "c6b592c2-434b-4779-8fbb-236f4741562b",
       "ts": "2026-11-28T15:38:23Z",
@@ -2929,93 +3017,6 @@
       "base_commit": "a7d4bc99ad49e317cd53ec832726f58d48fef90f",
       "branch": "main",
       "frame": "03hbfvit58cdzefk3c0cqncn7"
-    },
-    {
-      "id": "9948ba5d-12f8-45c3-b96d-ff9239951088",
-      "ts": "2026-11-28T04:55:33Z",
-      "source": "tmux-pane-steward",
-      "subject": "nixconfig:freebuff-orphaned-live-gate-20261128",
-      "action": "gate-change 1.0/1.0: orphaned-live-files gate on published CV/site; prove+pass, push",
-      "outcome": "in_progress",
-      "claims": [
-        "checks:site"
-      ],
-      "files": [],
-      "base_commit": "a7d4bc99ad49e317cd53ec832726f58d48fef90f",
-      "branch": "main",
-      "frame": "03hbfudzxhvw4d0au8doe112i"
-    },
-    {
-      "id": "fcd87570-68f2-48ce-aa4f-5b00f3a23a26",
-      "ts": "2026-11-28T04:50:48Z",
-      "source": "buffy",
-      "subject": "nixconfig:freebuff-published-gates-20261128",
-      "action": "verify: both published surfaces are build f6f7c5d3, no drift | gate: checks:site:published PASS matt 28/28, checks:site:published:ats PASS ats 15/15, site-links 91 links/6 PDFs + 6 record links, report.json ok:true 6/6, nothing to republish",
-      "outcome": "done",
-      "claims": [],
-      "files": [],
-      "base_commit": "a7d4bc99ad49e317cd53ec832726f58d48fef90f",
-      "branch": "main",
-      "frame": "03hbftgl8gnwmfujo1hdmyh0x"
-    },
-    {
-      "id": "bc80abe3-2379-4049-8106-9e004d5144ba",
-      "ts": "2026-11-28T04:50:47Z",
-      "source": "buffy",
-      "subject": "nixconfig:freebuff-published-gates-20261128",
-      "action": "verify: checks:site:published on matt.bountystash.com and cv-ats-8lh.pages.dev at origin/main f6f7c5d3, byte-compare live, sweep record links",
-      "outcome": "in_progress",
-      "claims": [],
-      "files": [],
-      "base_commit": "a7d4bc99ad49e317cd53ec832726f58d48fef90f",
-      "branch": "main",
-      "frame": "03hbftgj0pqp9nr64p6pl6urs"
-    },
-    {
-      "id": "a979ee31-bf20-470d-9212-4fd5a821f5a8",
-      "ts": "2026-11-28T04:49:31Z",
-      "source": "tmux-pane-steward",
-      "subject": "nixconfig:freebuff-site-publish-20261128-0546",
-      "action": "publish (jev needs_review 0.77/0.6, decisive margin>0.3): verify checks:site:published both surfaces at origin/main tip; fix drift, republish",
-      "outcome": "in_progress",
-      "claims": [
-        "checks:site:published",
-        "modules/sites"
-      ],
-      "files": [],
-      "base_commit": "a7d4bc99ad49e317cd53ec832726f58d48fef90f",
-      "branch": "main",
-      "frame": "03hbft7kx4bpu3s8wjme85pi1"
-    },
-    {
-      "id": "a13e7e5f-21f6-4d77-be46-5a3a09cec55b",
-      "ts": "2026-11-28T04:44:38Z",
-      "source": "tmux-pane-steward",
-      "subject": "nixconfig:freebuff-cv-publish-gate-20261128",
-      "action": "verified: cv-blog-check 6/6 hash-equal + all anchors download-resolve in _site; no drift, no files changed (gate cv-blog-check.sh)",
-      "outcome": "done",
-      "claims": [
-        "scripts/task/cv-blog-check.sh"
-      ],
-      "files": [],
-      "base_commit": "a7d4bc99ad49e317cd53ec832726f58d48fef90f",
-      "branch": "main",
-      "frame": "03hbfs99if39f85tkahkgezr1"
-    },
-    {
-      "id": "82916afd-a125-48c2-a6c0-9fa324019be2",
-      "ts": "2026-11-28T04:44:19Z",
-      "source": "tmux-pane-steward",
-      "subject": "nixconfig:freebuff-cv-publish-gate-20261128",
-      "action": "drove freebuff agents:2.1 cv publish gate (jev duel publish 0.69/0.38); pane working on cv-blog-check.sh",
-      "outcome": "in_progress",
-      "claims": [
-        "scripts/task/cv-blog-check.sh"
-      ],
-      "files": [],
-      "base_commit": "a7d4bc99ad49e317cd53ec832726f58d48fef90f",
-      "branch": "main",
-      "frame": "03hbfs6ywvo92x2ngm8bo1dd9"
     }
   ]
 }

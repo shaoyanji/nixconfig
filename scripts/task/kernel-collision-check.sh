@@ -25,20 +25,42 @@
 #
 #   kernel-collision-check.sh      every nixosConfiguration, live tree
 #   HOSTS="a b" …                  that subset only
-#   REV=<sha> …                    the flake at that commit (fixtures)
+#   ROOT=<dir> …                   evaluate that tree by `path:` (see below)
+#   REV=<sha> …                    the flake at that commit (git+file, fixtures)
 #   PAR=<n> …                      sweep width, default 4
+#
+# ROOT exists because a git fetch can be refused for reasons the gate is not
+# about: at b8d2011 the lock points the `modules/secrets` submodule input at
+# git+ssh, and this host runs no unattended ssh, so `REV=` there died as
+# "cannot resolve" until 2026-11-28 — the fixture now seeds the historic line
+# into a HEAD worktree and evaluates it by path:, which dials nothing.
 #
 # Exit: 0 clean, 1 a kernel collision, 2 cannot tell.
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.." || exit 2
 root=$(pwd -P)
-flake="git+file://$root?submodules=1"
-[ -n "${REV:-}" ] && flake="$flake&rev=$REV"
+flake=""
+if [ -n "${ROOT:-}" ]; then
+  root="$(cd "$ROOT" && pwd -P)" || { echo "kernel-collision: no tree at $ROOT" >&2; exit 2; }
+  flake="path:$root"
+else
+  flake="git+file://$root?submodules=1"
+  [ -n "${REV:-}" ] && flake="$flake&rev=$REV"
+fi
 
 # Warm the flake source once (see header): without it the parallel workers
-# contend on git+file export instead of evaluating.
-nix eval --impure --expr '(builtins.getFlake "'"$flake"'").outPath' >/dev/null 2>&1 ||
-  { echo "kernel-collision: cannot resolve $flake" >&2; exit 2; }
+# contend on git+file export instead of evaluating. A fetch that fails says
+# what stopped it — "cannot resolve" alone sent the reader to the rev, which
+# was present and resolvable, instead of to the submodule input and its ssh URL.
+fetch_err=$(mktemp)
+trap 'rm -f "$fetch_err"' EXIT
+if ! nix eval --impure --expr '(builtins.getFlake "'"$flake"'").outPath' >/dev/null 2>"$fetch_err"; then
+  echo "kernel-collision: cannot resolve $flake" >&2
+  reason=$(grep -E 'error: .' "$fetch_err" | head -n 2)
+  [ -n "$reason" ] || reason=$(grep -vE '^warning:|^$' "$fetch_err" | head -n 2)
+  [ -z "$reason" ] || printf '  %s\n' "$reason" >&2
+  exit 2
+fi
 
 enum='let f = builtins.getFlake "'"$flake"'"; inv = f.inventory.hosts; in
   map (n: { name = n; status = inv.${n}.status or "active"; })
@@ -49,7 +71,7 @@ hosts=$(nix eval --impure --json --expr "$enum" 2>/dev/null | jq -r '.[] | .name
   hosts=$(echo "$hosts" | awk -v want="$HOSTS" 'BEGIN { split(want, w, " "); for (i in w) k[w[i]] = 1 } k[$1]')
 
 tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT
+trap 'rm -rf "$tmp"; rm -f "$fetch_err"' EXIT
 export flake tmp
 
 check_one() {

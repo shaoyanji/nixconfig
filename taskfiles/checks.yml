@@ -94,6 +94,7 @@ tasks:
       - task: checks:repo:agents-ceiling:test
       - task: checks:tests:wired
       - task: checks:tests:wired:test
+      - task: checks:kernel:collision:test
       - task: checks:apps:vendors:test
       - task: checks:cv:letter:test
       - task: checks:cv:working-copy:test
@@ -1139,15 +1140,16 @@ tasks:
       - bash scripts/task/kernel-collision-check.sh
 
   checks:kernel:collision:test:
-    desc: "Regression fixture for checks:kernel:collision (fails on 45dde4c9^, the mkOverride-1500 tree)"
+    desc: "Regression fixture for checks:kernel:collision (the mkOverride-1500 tie, seeded into a HEAD worktree)"
     summary: >
-      Proves the gate refuses a real past tree: `45dde4c9^` carries base-node's
-      `mkOverride 1500`, a tie with the option default that broke every
-      baseline host without its own override. eisen must COLLIDE with both
-      definition files named; minyx stays clean on the same tree because
-      raspberry-pi/3's `mkDefault` wins outright — the gate flags ties, not
-      weaker definitions. Not in `checks:quick`: the old rev's pinned inputs
-      are a cold fetch on a fresh store.
+      Proves the gate refuses a real past tree: `45dde4c9^` carried base-node's
+      `mkOverride 1500`, a tie with the option default that broke every baseline
+      host without its own override. The case seeds that one line into a HEAD
+      worktree and evaluates it by `path:` (`ROOT=`), so eisen must COLLIDE with
+      both definition files named while minyx stays clean — raspberry-pi/3's
+      `mkDefault` wins outright, so the gate flags ties, not weaker definitions.
+      Asking for the commit by `REV=` walked the lock's submodule input to
+      git+ssh and died as "cannot resolve" (2026-11-28). 5 s, in `checks:quick`.
     cmds:
       - bash tests/kernel-collision/run.sh
 

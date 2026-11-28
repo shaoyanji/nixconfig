@@ -7,7 +7,6 @@
 checks:cv:blog:test	builds the blog bundle: about 15 s, and a blog checkout that trails origin makes it environmental
 checks:cv:evidence:test	reads the built CV artifact and the resume corpus: 12 s, and an in-flight resume.json edit turns it red for reasons the sweep did not cause
 checks:drv-equality:test	two host evals: 35 s, a byte-proof instrument rather than a sweep case
-checks:kernel:collision:test	KNOWN RED (2026-11-28): pins a historic rev through git+file:// and cannot resolve it here; fix the pin, then wire it
 checks:sops:key-coverage:test	KNOWN RED (2026-11-28): fails here on the sops key set; wire it once this host holds the keys
 checks:site:orphans:test	enumerates the live Pages site: 49 s and network-bound
 checks:site:path:test	.#sites.delphi-site is aarch64-only, so the fixture exits 2 on this host by design; 43 s

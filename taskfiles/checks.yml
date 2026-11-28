@@ -492,14 +492,14 @@ tasks:
     desc: "[gate] The live Pages deployment applies the headers the build's _headers declares"
     summary: >
       `_headers` is the one file no byte gate can see: Pages consumes it at deploy,
-      so `checks:site:published` skips it and `checks:site:orphans` counts it
-      consumed. A cache-rule edit can be pushed and never deployed while all 28
-      served files stay byte-identical. This resolves one live URL per declared
-      rule (`*` expanded against the build), compares the applied header with the
-      declared one, and requires a `.pdf` to download as `application/pdf`.
-      Measured 2026-11-28: six CVs, `public, max-age=0, must-revalidate`, twelve
-      checks. Vars: HOST=, ATTR=, BUILD=, URL=. Exit 0 applied, 1 not, 2 cannot
-      tell.
+      so `checks:site:published` skips it. A cache-rule edit can be pushed and
+      never deployed while all 28
+      served files stay byte-identical. This resolves every path a rule covers
+      (`*` expands over each built file it matches, so one file passing cannot
+      vouch for the rest), compares the applied header with the declared one, and
+      requires a `.pdf` to download as `application/pdf`. Six CVs, `max-age=0,
+      must-revalidate`, twelve checks. Vars: HOST=, ATTR=, BUILD=, URL=. Exit 0
+      applied, 1 not, 2 cannot tell.
     env:
       HOST: '{{.HOST | default ""}}'
       ATTR: '{{.ATTR | default ""}}'
@@ -509,15 +509,16 @@ tasks:
       - bash scripts/task/site-headers-check.sh
 
   checks:site:headers:test:
-    desc: "Regression fixture for checks:site:headers (the four-hour CV cache)"
+    desc: "Regression fixture for checks:site:headers (the four-hour CV cache, a second CV under one rule)"
     summary: >
       The drift the gate was written for, off production: a local stand-in for
       Pages serves the CV under its four-hour default (`public, max-age=14400`)
-      against a build declaring `max-age=0, must-revalidate`, and the gate must
-      exit 1 naming the policy it found; the same build against a server
-      applying the declared value must exit 0. A `_headers` naming a file the
-      build dropped must exit 2 — an unexpandable rule cannot be a silent pass.
-      BUILD= and URL= only, so no eval and no request leaves localhost.
+      against a build declaring `max-age=0, must-revalidate`, so the gate must
+      exit 1 naming the policy; the same build against a server applying the
+      declared value must exit 0. A `_headers` naming a dropped file must exit 2
+      — an unexpandable rule cannot be a silent pass. The wildcard case:
+      `/cv*.pdf` covers two CVs, only the second downloads as HTML, so sampling
+      one file must not pass. BUILD= and URL= only, no request leaves localhost.
     cmds:
       - bash tests/site-headers/run.sh
 

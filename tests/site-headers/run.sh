@@ -12,6 +12,11 @@
 # cannot resolve a URL for a rule it cannot expand, and guessing would be a
 # silent pass.
 #
+# The wildcard case is the sampling hole: `/cv*.pdf` covers two CVs, the server
+# applies the declared policy to both and serves only `/cv.pdf` as HTML, so a
+# gate that reads a single sampled file reports the rule applied and stays green
+# while the file a reader clicks is not a PDF.
+#
 # Exit: 0 every case behaves, 1 a case regressed, 2 the fixture cannot run.
 set -uo pipefail
 
@@ -102,7 +107,34 @@ else
   fail=1
 fi
 
-# 3. A rule the build cannot expand is "cannot tell", never a pass.
+# 3. One wildcard rule over two CVs: judging one of them is not judging the set.
+# `/cv*.pdf` covers both, the server applies the declared policy to both, and
+# only `/cv.pdf` fails to download as a PDF — the file a reader actually clicks.
+mkdir -p "$tmp/wildcard"
+printf '<!doctype html><title>fixture</title>\n' >"$tmp/wildcard/index.html"
+printf '%%PDF-1.4 fixture\n' >"$tmp/wildcard/cv-de.pdf"
+printf '%%PDF-1.4 fixture\n' >"$tmp/wildcard/cv.pdf"
+cat >"$tmp/wildcard/_headers" <<'EOF'
+/cv*.pdf
+  Cache-Control: public, max-age=0, must-revalidate
+EOF
+port="$(start_server partial)"
+if [ -z "$port" ]; then
+  echo "FAIL wildcard case: the stand-in never bound a port"
+  exit 2
+fi
+out="$(BUILD="$tmp/wildcard" URL="http://127.0.0.1:$port" bash "$gate" 2>&1)"
+rc=$?
+stop_server
+if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q '/cv.pdf content-type'; then
+  echo "ok   a second CV under one wildcard rule that is not a PDF fails"
+else
+  echo "FAIL wildcard case: rc=$rc — expected exit 1 naming /cv.pdf content-type"
+  printf '%s\n' "$out" | tail -6
+  fail=1
+fi
+
+# 4. A rule the build cannot expand is "cannot tell", never a pass.
 mkdir -p "$tmp/dropped"
 cp "$build/index.html" "$tmp/dropped/index.html"
 cat >"$tmp/dropped/_headers" <<'EOF'

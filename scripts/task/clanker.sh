@@ -390,7 +390,9 @@ EOF
     case "$attr" in
       *[!A-Za-z0-9_.#+=?-]*) die "unsafe flake attribute: $attr" ;;
     esac
-    expected_out="$(nix --extra-experimental-features 'nix-command flakes pipe-operators' eval --raw ".#$attr" 2>/dev/null)" ||
+    nix_eval_bin="$(command -v nix || true)"
+    [ -n "$nix_eval_bin" ] || nix_eval_bin=/nix/var/nix/profiles/default/bin/nix
+    expected_out="$("$nix_eval_bin" --extra-experimental-features 'nix-command flakes pipe-operators' eval --raw ".#$attr" 2>/dev/null)" ||
       die "could not evaluate the expected local output path for $attr; refusing an unverified closure import"
     case "$expected_out" in
       /nix/store/?*) ;;

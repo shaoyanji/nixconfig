@@ -159,9 +159,27 @@ build fails if that regresses: `cv-ats-check.sh` reads `pdfinfo` and refuses a P
 whose `Tagged` flag is absent (proved with `--no-pdf-tags`), so dropping the flag
 in a refactor is a defect rather than a silent downgrade.
 
-`cv.typ` also states `hyphenate: false` explicitly, matching `lebenslauf.typ`;
-both justify, so the guard rather than a ragged edge is what keeps a compound
-whole at a line end.
+`cv.typ` also states `hyphenate: false` explicitly, matching `lebenslauf.typ`. That
+stops Typst's own hyphenation, not the break an explicit hyphen already offers:
+`US-East` still broke as `US-` / `East`, and pdftotext's default reading order
+joins the two lines and drops the hyphen, so a parser reads `USEast` and matches
+neither half. All three templates therefore carry the same rule:
+
+```typst
+#show regex("[A-Za-zÄÖÜäöüß]{2,}(?:-[A-Za-zÄÖÜäöüß]{2,})+"): it => box(it)
+```
+
+A box removes the break opportunity; letters only, so a date range or a URL keeps
+its own breaks. Proved on the six shipped CVs rather than argued: `cv-ats-check`
+asserts that every compound the record prints with a hyphen appears whole in the
+extracted text, and it fails `cv.pdf` (`self-hosted`), `cv-de.pdf`
+(`CI-Prüfungen`, `Modell-Endpunkte`) and `cv-software-de.pdf`
+(`Nix-Entwicklungsumgebung`) without the rule, and passes all six with it.
+
+Boxing cost no page. `cv-de.pdf` reflowed its last project onto page 2, where the
+forced `Education` page break — there to give page 2 a section — then pushed that
+section onto a third page. The break is gone and the flow decides, so the six
+budgets stay 2/2/1/1/1/1.
 
 ## The link gate: a CV the site ships is a CV the site links
 
@@ -268,8 +286,12 @@ lines, the contact in the body, the five headings as exact lines in one order
 `Berufserfahrung`, `Projekte`, `Ausbildung`, `Kenntnisse`, `Sprachen`), every work
 title and role, every degree, school, project and skill group the record carries,
 and the record's own `labels` against that vocabulary. Then the lines: no line that
-ends in a hyphen and continues lowercase. Link annotations are permitted because
-the project address is also printed as text; a bare link label is not.
+ends in a hyphen and continues lowercase, and every compound the record spells with
+a hyphen must arrive whole. The compound question is asked of both dialects,
+because the site's six CVs ship through the same read-back: scoping it to the
+packet was a list of the fields each template prints, and the site payload's
+printed fields are spelled there too. Link annotations are permitted because the
+project address is also printed as text; a bare link label is not.
 
 A failure names the property rather than the file:
 

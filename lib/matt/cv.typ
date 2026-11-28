@@ -39,6 +39,13 @@
   hyphenate: false,
 )
 #set par(leading: if compact { 0.45em } else { 0.5em }, justify: true)
+// `hyphenate: false` stops Typst's own hyphenation, not the break an explicit
+// hyphen already offers: `US-East` still becomes `US-` / `East`, and pdftotext's
+// reading order drops that hyphen, so a parser reads the one word `USEast` and
+// matches neither half. A box removes the break opportunity; letters only, so a
+// date range or a URL keeps its own breaks. The packet's two templates carry the
+// same rule.
+#show regex("[A-Za-zÄÖÜäöüß]{2,}(?:-[A-Za-zÄÖÜäöüß]{2,})+"): it => box(it)
 
 #let muted = rgb("#4b5563")
 #let headingInk = rgb("#1f2937")
@@ -160,11 +167,11 @@
 ]
 
 // education ----------------------------------------------------------------
-// The full CV gives page 2 a section: with Education on page 1, page 2 held
-// only Skills and Languages. `weak` avoids a blank page when it already starts there.
-#if not compact [
-  #pagebreak(weak: true)
-]
+// No forced break. It was here to give page 2 a section, and it assumed page 1
+// always held every project — which stopped being true once a compound could not
+// break at its hyphen: the last project moved to page 2 and this break then cost
+// a third page (`cv-de.pdf`). The flow decides instead: page 1 closes on an
+// entry and page 2 opens on the next one, or on Education when page 1 held it.
 #head(labels.at("education", default: "Education"))
 #for e in d.education [
   #entry(e.school, e.degree, e.period, "", inline: inlineDates)

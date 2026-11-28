@@ -338,10 +338,10 @@ for i, line in enumerate(raw[:-1]):
 # reading order this check reads drops the hyphen at a break, arriving at one word
 # no parser matches. So ask the other question: every compound the template prints
 # with a hyphen must arrive whole. Only the fields the template emits are read, or
-# a hyphen in a row it never prints would fail the document. Scoped to the packet's
-# JSON Resume: the site's German PDFs still break these and are not this packet's.
-if resume:
-    def printed_fields(rec):
+# a hyphen in a row it never prints would fail the document. Both dialects are
+# asked it, because both ship through this read-back.
+def printed_fields(rec):
+    if resume:
         basics_ = rec.get("basics") or {}
         for key in ("name", "label", "summary", "email", "phone", "url"):
             yield basics_.get(key, "")
@@ -372,15 +372,44 @@ if resume:
             yield from skill.get("keywords") or []
         for spoken in rec.get("languages") or []:
             yield from (spoken.get("language", ""), spoken.get("fluency", ""))
+        return
 
-    for token in sorted(
-        {hit for text in printed_fields(record) for hit in re.findall(r"[^\W\d_]{2,}(?:-[^\W\d_]{2,})+", text)}
-    ):
-        if token not in flat:
-            fail(
-                f"the record's {token!r} is not in the extracted text — a compound broken "
-                f"at its hyphen arrives glued, and a parser matches neither half"
-            )
+    profile_ = rec.get("profile") or {}
+    for key in ("name", "title", "handle", "bio", "languages", "workAuth"):
+        yield profile_.get(key, "")
+    # The one header field a one-page CV does not print (`cv.typ`).
+    if rec.get("pages", 2) != 1:
+        yield profile_.get("target", "")
+    # The header prints the place, not the "· remote (...)" note, which is the
+    # same substring the parity check above reads.
+    yield (profile_.get("location") or "").split(" · ")[0]
+    yield rec.get("site", "")
+    for address in rec.get("links") or []:
+        yield address
+    for job in rec.get("work") or []:
+        for key in ("title", "role", "period"):
+            yield job.get(key, "")
+        yield from job.get("highlights") or []
+    # The template renders the first six projects and the rest are page material.
+    for project in (rec.get("projects") or [])[:6]:
+        for key in ("name", "period", "summary"):
+            yield project.get(key, "")
+    for study in rec.get("education") or []:
+        for key in ("school", "degree", "period"):
+            yield study.get(key, "")
+    for group in rec.get("stack") or []:
+        yield group.get("category", "")
+        yield from group.get("items") or []
+
+
+for token in sorted(
+    {hit for text in printed_fields(record) for hit in re.findall(r"[^\W\d_]{2,}(?:-[^\W\d_]{2,})+", text)}
+):
+    if token not in flat:
+        fail(
+            f"the record's {token!r} is not in the extracted text — a compound broken "
+            f"at its hyphen arrives glued, and a parser matches neither half"
+        )
 
 doc = os.path.basename(pdf_path)
 dialect = ", jsonresume" if resume else ""

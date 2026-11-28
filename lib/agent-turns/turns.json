@@ -1,8 +1,68 @@
 {
-  "generated": "2026-11-28T15:14:17Z",
+  "generated": "2026-11-28T15:18:09Z",
   "count": 200,
-  "pin": "d51fb4197deff2a700e391cbaab5cb44a771c77d04ec13020ec5d18480d6a9d3",
+  "pin": "030ab188850b75b16e07be5e385599eb1d147744f17019512ca556d91bd6c154",
   "turns": [
+    {
+      "id": "d2441470-08b6-4f18-a881-8a94b60e62c8",
+      "ts": "2026-11-28T15:16:32Z",
+      "source": "devin",
+      "subject": "nixconfig:next-gate-20261128-1616",
+      "action": "claim: next missing gate, fail-first proof",
+      "outcome": "in_progress",
+      "claims": [
+        "flake/policies.nix",
+        "scripts/task"
+      ],
+      "files": [],
+      "base_commit": "c4a38ec0586cc55c0c4df55e1a2db14ef638d474",
+      "branch": "main",
+      "frame": "03hbj7p4ca5q3zww5fmf38lh9"
+    },
+    {
+      "id": "09a53bbf-3d63-47bb-aa2a-9ed62f804cd3",
+      "ts": "2026-11-28T15:16:00Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:next-gate-20261128-1616",
+      "action": "gate-change 1.00/1.00: add next missing gate; prove fail-first; verify",
+      "outcome": "in_progress",
+      "claims": [
+        "flake/policies.nix",
+        "scripts/task"
+      ],
+      "files": [],
+      "base_commit": "c4a38ec0586cc55c0c4df55e1a2db14ef638d474",
+      "branch": "main",
+      "frame": "03hbj7lcs124l9rfktyl2pdf1"
+    },
+    {
+      "id": "fd321bab-dcd7-4a22-af7f-b8896eb02123",
+      "ts": "2026-11-28T15:15:27Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:lumi-maint-doc-20261128-1610",
+      "action": "collision: pane declined stale steward in_progress claim; no files changed",
+      "outcome": "failed: no-op collision, no files changed",
+      "claims": [
+        "docs/maintenance"
+      ],
+      "files": [],
+      "base_commit": "c4a38ec0586cc55c0c4df55e1a2db14ef638d474",
+      "branch": "main",
+      "frame": "03hbj7hgy0khj26b25ceryrhs"
+    },
+    {
+      "id": "3e060a2d-e074-4f12-a0ca-d441c481a0ae",
+      "ts": "2026-11-28T15:14:40Z",
+      "source": "devin",
+      "subject": "nixconfig:hermes-fallback-20261128",
+      "action": "landed: chain rebuilt on completion probes — runcrate/lebrel/explabs/tokenrouter lead (PONG), cantrust removed (402 wall), sail paid terminal, retries=12; infron gate recalibrated for nous+declared lanes; applied frieren+delphi, config check rc=0 both | gate: checks:infron clean, checks:quick green | keys render at next activation; gateways pick up at restart",
+      "outcome": "done",
+      "claims": [],
+      "files": [],
+      "base_commit": "c4a38ec0586cc55c0c4df55e1a2db14ef638d474",
+      "branch": "main",
+      "frame": "03hbj7byoyipwg7pa8iur8jip"
+    },
     {
       "id": "1c387615-777e-4488-a768-75c8992d9a29",
       "ts": "2026-11-28T15:08:56Z",
@@ -2957,61 +3017,6 @@
       "base_commit": "a7d4bc99ad49e317cd53ec832726f58d48fef90f",
       "branch": "main",
       "frame": "03hbfimxh5avnc4ean3qmhm9d"
-    },
-    {
-      "id": "ceb1825d-42b3-49d0-b4fb-1e970233447a",
-      "ts": "2026-11-28T03:51:07Z",
-      "source": "tmux-pane-steward",
-      "subject": "nixconfig:pane-steward-2026-11-28",
-      "action": "delphi: jev note-change .98 -> agy quota-blocked both routes; left idle",
-      "outcome": "blocked: agy quota exhausted on both routes",
-      "claims": [],
-      "files": [],
-      "base_commit": "a7d4bc99ad49e317cd53ec832726f58d48fef90f",
-      "branch": "main",
-      "frame": "03hbfhsupi1pb2i7uu0299u84"
-    },
-    {
-      "id": "0984d6e9-52b2-4b51-aae6-3c98eb5fc197",
-      "ts": "2026-11-28T03:47:13Z",
-      "source": "freebuff",
-      "subject": "nixconfig:freebuff-cv-gate-20261128",
-      "action": "landed: tip 14125f2a stages the checks.yml row 0504a0c7 described but left unstaged — the copies gate is a task, not a checks:quick dep, since the guards now run inside the four readers. | gate: check:verify + checks:tasks PASS",
-      "outcome": "done",
-      "claims": [],
-      "files": [],
-      "base_commit": "14125f2ae4d36cd35435e7a059471466d4da2ae7",
-      "branch": "freebuff-cv-copies-2026-11-28",
-      "frame": "03hbfh1i7pay2o1efrlnrva0n"
-    },
-    {
-      "id": "88ad0d9c-48de-4423-872a-62f1dc87a520",
-      "ts": "2026-11-28T03:46:35Z",
-      "source": "freebuff",
-      "subject": "nixconfig:freebuff-cv-gate-20261128",
-      "action": "landed: checks:site:copies (site-copies-check.sh) fails when /tmp/matt-site or /tmp/cv-ats is not this tree's build (stale store path, hand copy, dangling link; absent is fine), and the four gates that read those copies now refuse them: cv-links-check, cv-ats-check --deployed, cv-blog-check, cv-evidence-check exit 2 naming the rebuild task. A drifted ATS reference stops matt:cv:ats:drift before any fetch. | gate: checks:tasks + checks:site:copies PASS",
-      "outcome": "done",
-      "claims": [],
-      "files": [],
-      "base_commit": "0504a0c70e06618257dcfd38cc0dd8a5e0adc201",
-      "branch": "freebuff-cv-copies-2026-11-28",
-      "frame": "03hbfgx1u2z2mis9fpqtg1wpn"
-    },
-    {
-      "id": "7f864908-b257-4929-9f91-1b3bbbe90dce",
-      "ts": "2026-11-28T03:43:08Z",
-      "source": "tmux-pane-steward",
-      "subject": "nixconfig:pane-steward-delphi-20261128",
-      "action": "done: merge a7d4bc99 on origin/main; checks:host 2208 assertions rc=0",
-      "outcome": "done",
-      "claims": [
-        "hosts/delphi",
-        "flake/host-inventory.nix"
-      ],
-      "files": [],
-      "base_commit": "a7d4bc99ad49e317cd53ec832726f58d48fef90f",
-      "branch": "main",
-      "frame": "03hbfg8rk04s6tqg9h78hpc9y"
     }
   ]
 }

@@ -16,6 +16,13 @@
 # and holds at HEAD, and the probe reads the past record and measures the past
 # skills, so the red is the one that shipped rather than a retyped number.
 #
+# Those cases drive the predicates. The last section drives the GATE: a
+# `git archive HEAD` copy with `ddb19d1c^`'s script put back must make
+# `checks.<system>.policies` exit nonzero and name the rule, and the same copy
+# with the file restored must pass. A predicate that can fail is not a gate
+# that does: the throw, the citation checks and the exit status are the thing
+# CI refuses on, so they get their own red.
+#
 # Exit: 0 every case behaves, 2 the fixture cannot run.
 set -uo pipefail
 
@@ -138,6 +145,46 @@ if [ "${head_bad:-1}" -eq 0 ]; then
 else
   echo "FAIL the tree's budget has ${head_bad} finding(s)"
   jq -r '.budgetHead | to_entries[] | select(.value | length > 0) | "     \(.key): \(.value | join(", "))"' <<<"$out"
+  fail=1
+fi
+
+echo "== the gate"
+# Today's commit, not the working tree: the copy is the committed one, so a
+# neighbour's uncommitted edit cannot be the reason this section goes red.
+system="$(nix eval --impure --raw --expr builtins.currentSystem)"
+tree="$tmp/gate-tree"
+mkdir -p "$tree"
+git archive HEAD | tar -x -C "$tree" 2>/dev/null || {
+  echo "fixture: cannot archive HEAD for the gate tree" >&2
+  exit 2
+}
+# The submodule carries no git archive content; the predicates guard on its
+# presence, so an absent copy is fine and a present one keeps the tree whole.
+mkdir -p "$tree/modules/secrets"
+cp -a "$repo/modules/secrets/." "$tree/modules/secrets/" 2>/dev/null
+gate() {
+  nix build --no-link --builders "" "path:$tree#checks.$system.policies"
+}
+git show ddb19d1c^:scripts/task/alwaysdata.sh >"$tree/scripts/task/alwaysdata.sh" 2>/dev/null || {
+  echo "fixture: cannot read the past script for the gate tree" >&2
+  exit 2
+}
+if gate >"$tmp/gate-red.log" 2>&1; then
+  echo "FAIL the gate passes a tree that carries the past secrets-path violation"
+  fail=1
+elif grep -q '✗ secrets-path-is-resolved-in-one-place' "$tmp/gate-red.log"; then
+  echo "ok   the gate refuses the past violation, by name"
+else
+  echo "FAIL the gate failed for a reason other than the planted violation"
+  grep -E 'error:|✗' "$tmp/gate-red.log" | sed 's/^/     /' | head -10
+  fail=1
+fi
+git show HEAD:scripts/task/alwaysdata.sh >"$tree/scripts/task/alwaysdata.sh"
+if gate >"$tmp/gate-green.log" 2>&1; then
+  echo "ok   the same tree with the file restored passes"
+else
+  echo "FAIL the restored tree still fails the gate — the red was not the violation"
+  grep -E 'error:|✗' "$tmp/gate-green.log" | sed 's/^/     /' | head -10
   fail=1
 fi
 

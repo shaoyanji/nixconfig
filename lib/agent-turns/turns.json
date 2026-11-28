@@ -1,8 +1,29 @@
 {
-  "generated": "2026-11-28T16:47:50Z",
+  "generated": "2026-11-28T16:49:33Z",
   "count": 200,
-  "pin": "7a25d84cdfb920b68c2d952c7ea239e6cd8952bd42c7b594696fab7b0e9b87f2",
+  "pin": "2ed667b8e260e73b5fee64b1b11afb98a6c81ac8bd9e587d4e80eb9b827927d4",
   "turns": [
+    {
+      "id": "8bc7b352-dc9c-44e2-8044-5189007b8fc3",
+      "ts": "2026-11-28T16:48:54Z",
+      "source": "freebuff",
+      "subject": "nixconfig:next-site-gate-1800",
+      "action": "landed: checks:cv:working-copy + :test — the copies a packet is built from (/{resume,lebenslauf}.json) are compared with lib/matt/ minus the PII block. Commit d6e3a0ec on origin/main; checks:tasks and check:verify PASS, fixture 6/6.",
+      "outcome": "done",
+      "claims": [
+        "taskfiles/checks.yml",
+        "flake/check-inventory.nix",
+        "scripts/task"
+      ],
+      "files": [
+        "scripts/task/cv-working-copy-check.sh",
+        "tests/cv-working-copy/taskfiles/checks.yml",
+        "flake/check-inventory.nix"
+      ],
+      "base_commit": "a3ea7d85f07191f40af8ca6e9b9a8b2d043dcbad",
+      "branch": "main",
+      "frame": "03hbjpqo5l5l66ans62ndzeji"
+    },
     {
       "id": "e35a0896-253b-4bd8-8301-01a6e1bc5f49",
       "ts": "2026-11-28T16:47:16Z",
@@ -3085,19 +3106,6 @@
       "base_commit": "c992e7926cc3c5386b98988541c3fb57a6565abd",
       "branch": "main",
       "frame": "03hbgv6wtuczm1ktl961lqaae"
-    },
-    {
-      "id": "ec56f653-62c8-41d4-8464-89253587a804",
-      "ts": "2026-11-28T07:55:22Z",
-      "source": "tmux-pane-steward",
-      "subject": "nixconfig:pane-3-delphi-backoff-20261128",
-      "action": "steward: delphi left idle — agy quota exhausted until ~122h; jev-decide classify needs_review 0.33/0.13 below thresholds; panes 1-2 BUSY, no task routed",
-      "outcome": "done",
-      "claims": [],
-      "files": [],
-      "base_commit": "c992e7926cc3c5386b98988541c3fb57a6565abd",
-      "branch": "main",
-      "frame": "03hbgtiiftfaw4n4naxsh8vj8"
     }
   ]
 }

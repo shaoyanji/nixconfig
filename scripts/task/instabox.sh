@@ -268,7 +268,7 @@ cf_ssh_meta() {
 # No private key or tunnel token enters the repo; sshd stays pubkey-only.
 cf_ssh_setup() {
   local id="$1" machine name guest zone host tunnel_name service
-  local key pub qpub remote_ip tunnels tunnel_id conns cur body zones zone_id records target cfbin fingerprint
+  local key pub keypart qpub qkeypart remote_ip tunnels tunnel_id conns cur body zones zone_id records target cfbin fingerprint
   machine="$(api GET "/v1/machines/$id")"
   name="$(jq -r '.name // empty' <<<"$machine")"
   guest="$(jq -r '.guestUser // "user"' <<<"$machine")"
@@ -297,7 +297,9 @@ cf_ssh_setup() {
   fi
   chmod 600 "$key" "$key.pub" 2>/dev/null || true
   pub="$(awk '{print $1 " " $2 " instabox-cfssh"}' "$key.pub")"
+  keypart="$(awk '{print $1 " " $2}' "$key.pub")"
   qpub="$(shq "$pub")"
+  qkeypart="$(shq "$keypart")"
 
   api_exec_stdout "$id" 'if ! sudo -n sshd -T >/dev/null 2>&1; then echo no-usable-sshd >&2; exit 3; fi
 if command -v systemctl >/dev/null 2>&1 && ! systemctl is-active --quiet ssh 2>/dev/null; then
@@ -305,9 +307,10 @@ if command -v systemctl >/dev/null 2>&1 && ! systemctl is-active --quiet ssh 2>/
 fi
 sudo -n sshd -T 2>/dev/null | grep -qx "pubkeyauthentication yes" || exit 4
 sudo -n sshd -T 2>/dev/null | grep -qx "passwordauthentication no" || exit 5
-sudo -n sshd -T 2>/dev/null | grep -qx "port 22" || exit 6' >/dev/null
+sudo -n sshd -T 2>/dev/null | grep -qx "port 22" || exit 6
+ss -lntH "sport = :22" 2>/dev/null | grep -q . || exit 7' >/dev/null
 
-  api_exec_stdout "$id" "mkdir -p ~/.ssh && chmod 700 ~/.ssh && touch ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys && if ! grep -qxF $qpub ~/.ssh/authorized_keys 2>/dev/null; then echo $qpub >> ~/.ssh/authorized_keys; fi && grep -qxF $qpub ~/.ssh/authorized_keys" >/dev/null
+  api_exec_stdout "$id" "mkdir -p ~/.ssh && chmod 700 ~/.ssh && touch ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys && if ! grep -qF $qkeypart ~/.ssh/authorized_keys 2>/dev/null; then echo $qpub >> ~/.ssh/authorized_keys; fi && grep -qF $qkeypart ~/.ssh/authorized_keys" >/dev/null
 
   remote_ip="$(api_exec_stdout "$id" 'curl -4fsS --max-time 15 https://www.cloudflare.com/cdn-cgi/trace 2>/dev/null | sed -n "s/^ip=//p" | head -1' | tr -d '\r' | awk 'NF' | tail -1)"
   case "$remote_ip" in

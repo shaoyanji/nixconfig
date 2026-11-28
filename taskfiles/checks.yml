@@ -54,6 +54,7 @@ tasks:
       - task: checks:site:copies:test
       - task: checks:site:deploy:test
       - task: checks:site:routing:test
+      - task: checks:site:orphans:ats:test
       - task: checks:cv:downloads:test
       - task: checks:docs:links:test
       - task: checks:egress:identity
@@ -1582,6 +1583,21 @@ tasks:
       DEPLOY: task dev:site:deploy:cv-ats
     cmds:
       - bash scripts/task/site-orphans-check.sh
+
+  checks:site:orphans:ats:test:
+    desc: Fixture for checks:site:orphans:ats — a record and a page the audit build does not make
+    summary: >
+      The ATS task's untested part is its wiring, so the fixture drives the task
+      with `URL=` on the real audit build: `ATTR=sites.cv-ats-site` over a page
+      that links its own `records/*.json`, and a remediation that names the ATS
+      deploy. The orphan seeded is the ATS one — a record renamed out of the
+      build while the surface still serves and links the old name, which is a
+      200 for a path no gate looks at — plus another product's page left behind.
+      A closed port cannot tell, and a tree that is not BASE's build is the
+      cheap refusal. `BASE=HEAD`, so tree/main divergence stays with
+      `checks:site:published`.
+    cmds:
+      - bash tests/site-orphans-ats/run.sh
 
   checks:site:orphans:test:
     desc: Fixture for checks:site:orphans — a leftover page on a real build's surface, and a dead surface

@@ -1,8 +1,43 @@
 {
-  "generated": "2026-11-28T17:47:25Z",
+  "generated": "2026-11-28T17:49:21Z",
   "count": 200,
-  "pin": "e7a1add40e525af938e7859c688e52ca37eeee8b44f40088ce31f4c36103556f",
+  "pin": "2c0c5ddfd0eaa104147985d2c63fbeadc065e94f828b7d5f8278ea88c5b50eaa",
   "turns": [
+    {
+      "id": "bee633d1-b5d1-4abf-9512-ce9fc0c92e09",
+      "ts": "2026-11-28T17:48:22Z",
+      "source": "freebuff",
+      "subject": "nixconfig:site-published-fixture-1855",
+      "action": "landed: checks:site:published:test + the SCHEME/PORT/IP seams the loopback copy needs. Commit 8833034d on origin/main. At the tip: site:published 28/28, fixture 4/4, cv:ats 15/15, check:verify 220 rows, checks:tasks none.",
+      "outcome": "done",
+      "claims": [
+        "scripts/task/site-published-check.sh",
+        "taskfiles/checks.yml",
+        "tests/site-published"
+      ],
+      "files": [
+        "scripts/task/site-published-check.sh",
+        "tests/site-published/run.sh",
+        "taskfiles/checks.yml",
+        "flake/check-inventory.nix"
+      ],
+      "base_commit": "8833034d9321c38a96eee96e44cce27744d751ca",
+      "branch": "gate7",
+      "frame": "03hbk1ct4lsyes6g6yfrbs4ur"
+    },
+    {
+      "id": "ad2e3b86-2666-4012-b122-413a748f4f71",
+      "ts": "2026-11-28T17:47:37Z",
+      "source": "devin",
+      "subject": "nixconfig:steward-note-devin-1842",
+      "action": "landed: byte-proof-turns-pin-falsified-2026-11-28 filed as CLOSED experiment with exit criterion — retire when a byte-proof harness lands verifying inventory.toml/host-inventory/module-sets untouched between evals; nix-index question reopens then. exp-128 body distilled 2091 to 700 bytes to fit the shrink-only blob budget",
+      "outcome": "done",
+      "claims": [],
+      "files": [],
+      "base_commit": "93c2f195ca969d15aa89b99b7fd2f2b11b832e75",
+      "branch": "main",
+      "frame": "03hbk17k0c1fkbtarfqk2j9za"
+    },
     {
       "id": "b0557862-82f9-4bea-bc98-4e483c73f4fe",
       "ts": "2026-11-28T17:44:41Z",
@@ -3158,34 +3193,6 @@
       "base_commit": "00339187d4b72be429b4f1cd86ca2370a6008b00",
       "branch": "main",
       "frame": "03hbhz917zxqucooysd8oill8"
-    },
-    {
-      "id": "765abf50-baf1-4549-984e-314a04db08a5",
-      "ts": "2026-11-28T11:27:50Z",
-      "source": "tmux-pane-steward",
-      "subject": "nixconfig:pane-2-freebuff-next-publish-20261128",
-      "action": "jev publish p=0.99/m=0.98: publish /cv/ static surface, prove site gate, push",
-      "outcome": "in_progress",
-      "claims": [],
-      "files": [],
-      "base_commit": "00339187d4b72be429b4f1cd86ca2370a6008b00",
-      "branch": "main",
-      "frame": "03hbhz0ojhfeolwsaii4vx9vq"
-    },
-    {
-      "id": "7ea7dce3-ff57-4062-bbbc-0b75f5d68ae1",
-      "ts": "2026-11-28T11:27:48Z",
-      "source": "freebuff",
-      "subject": "nixconfig:pane-2-freebuff-publish-20261128",
-      "action": "claim: publish /cv/ surface from this tree — build .#sites.matt-site at 00339187, copy PDFs into the blog checkout, prove checks:site:published + :blog, push",
-      "outcome": "in_progress",
-      "claims": [
-        "lib/matt/cv-*.json"
-      ],
-      "files": [],
-      "base_commit": "00339187d4b72be429b4f1cd86ca2370a6008b00",
-      "branch": "main",
-      "frame": "03hbhz0i58ssm88fiyc74rxt6"
     }
   ]
 }

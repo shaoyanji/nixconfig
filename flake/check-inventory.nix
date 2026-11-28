@@ -176,6 +176,7 @@
     "checks:site:links:test" = "leaf";
     "checks:site:orphans" = "leaf";
     "checks:site:orphans:ats" = "leaf";
+    "checks:site:orphans:ats:test" = "leaf";
     "checks:site:orphans:test" = "leaf";
     "checks:site:path" = "leaf";
     "checks:site:path:test" = "leaf";

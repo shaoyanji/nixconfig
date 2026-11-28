@@ -25,11 +25,12 @@ imports — penguin's kickstart-nixvim is the example.
 |---|---|
 | alarm | `roles.minimal` |
 | clanker | `roles.lean` |
-| kali | `shell.starship` + `roles.minimal` |
+| kali | `roles.minimal` — starship arrives through minimal → user.base → shell |
+| lumi | `roles.lean` `sops` `config.authorized-keys` `user.ai.zeroclaw` |
 | penguin | `shell` `env` `lf` `sops` `scripts` |
 
-An edit to `hmSharedModulesHome` lands on exactly these 4 — aarch64-linux
-(alarm, kali) and x86_64-linux (clanker, penguin). None of them takes
+An edit to `hmSharedModulesHome` lands on exactly these 5 — aarch64-linux
+(alarm, kali) and x86_64-linux (clanker, lumi, penguin). None of them takes
 `roles.home`, so user-role edits do NOT reach them through this chain.
 
 ## Chain B — `roles.home` via `fleet.hmUserModules` / `fleet.hmUserFeatures`
@@ -48,6 +49,15 @@ inventory entry, resolved as `fleet.hmBaseFeatures`/`fleet.hmAiFeatures`
 (embedded, via `home-manager-shared`) or straight into `extraSpecialArgs`
 (containers/demo/standalone).
 
+The shell input list is exact about which niri-flake HM module it needs:
+`inputs.niri.homeModules.config` renders `programs.niri.settings` into
+`niri/config.kdl` and provides `config.lib.niri.actions`. The wider
+`homeModules.niri` wrapper only adds package/keyring/portal configuration
+behind the HM `programs.niri.enable`, which embedded fleet hosts never set —
+the NixOS compositor owns that half. Poseidon's toplevel drv was byte-identical
+across the substitution on 2026-11-28; `checks:niri-flake:chain` owns the
+invariant.
+
 `home-manager-shared` is imported by exactly two global modules:
 
 - `modules/global/nixos.nix` → the `nixos` feature → **11 hosts**
@@ -55,18 +65,25 @@ inventory entry, resolved as `fleet.hmBaseFeatures`/`fleet.hmAiFeatures`
 
 | host | shape | notes |
 |---|---|---|
-| aceofspades, aristotle, diogenes, eisen, poseidon, schneeeule, scratch, stark | feature chain (`base nixos dms`), `hmFeatures` = full 7 | own list |
+| aceofspades, aristotle, diogenes, eisen, poseidon, schneeeule, stark | feature chain (`base nixos dms`), `hmFeatures` = full 7 | own list |
 | ancientace | chain + user override | `EDITOR` mkForce on top of the role |
 | frieren | chain + user overrides | `aria2-user-fallback` off, `hermes-user` on — additive merges |
-| fern | chain + **feature subset** | `hmFeatures` = 6/7 in inventory — drops `desktop` (dwlDesktop owns its compositor); also `antigravity-cli` off per-user |
+| fern | chain + **feature/leaf subsets** | `hmFeatures` = 6/7 in inventory — drops `desktop` (dwlDesktop owns its compositor); `hmAi` subtracts `antigravity-cli` because the APU's broken RDRAND aborts agy; the dead `dms` system feature is subtracted and `fleet.dankShell.enable = false` keeps the HM shell inputs off the fork |
 | cassini | chain (`base macos`) | darwin — `desktop`/`niri` layer self-gates on Linux; eval-level trap documented in roles/home.nix |
+| scratch | chain + **custom HM fork** | `fleet.hmUserModules` is `user.base` + `user.desktop.appimage-menu`, so `roles.home` is not imported; the dead `dms` system feature is subtracted and `fleet.dankShell.enable = false` keeps the HM shell inputs off the dwl fork |
 
-Feature → module map (`roles/home.nix`): `systemd-policy` `shell` `dev`
+Feature → module map (`roles/home.nix`): `systemd-policy` `dev`
 `ai` (selector-daemon; the antigravity-cli leaf itself arrives through
 minimal → user.ai) `browser` (zen + aria2) `media` (multimedia + kitty)
 `desktop` (suite + niri, the latter gated by `dankShell`) `minimal`
-(roles.minimal — the user.base + user.ai floor). Every host above names
-`minimal` first, preserving the old unconditional order.
+(roles.minimal — the user.base + user.ai floor). Every host above that uses
+`roles.home` names `minimal` first, preserving the old unconditional order.
+
+A dwl fork subtracts both halves of the shell chain: `dms` leaves the host's
+system `features` list and `fleet.dankShell.enable = false` removes the niri/DMS
+input modules from `sharedModules`. Fern and scratch were byte-proven on
+2026-11-28: their toplevel drvs were identical before and after that subtraction,
+so forced-off greeter/compositor options were only hiding dead eval weight.
 
 ## Chain C — HM integration without the role
 
@@ -76,7 +93,7 @@ now `hmModules` in each host's inventory entry, resolved per host inside
 
 | hosts | via | `hmModules` |
 |---|---|---|
-| applevalley, ares, deckstation, delphi, guckloch, kellerbench, mtfuji, sledgehammer | `containers` → `global.noDE` | `user.base` + `shell` + `user.ai.skills` — the container floor names its leaves directly; `user.ai` is not imported, so `profiles.ai` has no surface and noDE sets no disable. delphi adds `mail-agent` import + hermes units; guckloch adds `ai.skills`/`antigravity-cli` + an atuin mkForce — additive imports merge on top |
+| applevalley, ares, deckstation, delphi, guckloch, kellerbench, mtfuji, sledgehammer | `containers` → `global.noDE` | `user.base` + `user.ai.skills` — the shell leaf arrives through `user.base`; the missing-field fallback is `roles.minimal` only for the same reason. `user.ai` is not imported, so `profiles.ai` has no surface and noDE sets no disable. delphi adds `mail-agent` import + hermes units; guckloch adds `ai.skills`/`antigravity-cli` + an atuin mkForce — additive imports merge on top |
 | demo | `demo` → `global.demo` | `roles.demo` |
 
 An edit to the `inputs.home-manager` flake pin reaches all of chains A–C plus

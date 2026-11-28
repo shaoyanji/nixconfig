@@ -2,7 +2,12 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-MANIFEST="$SCRIPT_DIR/../../taskfiles/site-manifest.json"
+# The manifest is overridable so a fixture can name targets of its own, and
+# exported because the deploy gate resolves the same target by name from it: one
+# manifest per run, or the gate would judge a different surface than the one
+# about to be delivered.
+MANIFEST="${MANIFEST:-$SCRIPT_DIR/../../taskfiles/site-manifest.json}"
+export MANIFEST
 
 usage() {
   cat <<'USAGE'

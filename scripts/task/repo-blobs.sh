@@ -18,9 +18,10 @@
 #              which pipes git's pre-push lines (local ref, local sha, remote
 #              ref, remote sha) in on stdin.
 #   --history  every blob reachable from any ref. The audit gate. It stays red
-#              on the two legacy blobs above until a rewrite removes them, which
-#              is the point: no push can fix them, and failing every push for
-#              them only teaches --no-verify.
+#              on whatever the tree already ships over MAX — since 2026-11-28
+#              the two wallplates, the year-old pair above no longer being
+#              reachable from any ref — because no push can fix those either,
+#              and failing every push for them only teaches --no-verify.
 #
 # Threshold is 512 KiB, MAX= to change it. Headroom over the largest legitimate
 # file here (AGENTS.nix, ~342 KiB); the wallpaper that started this would have
@@ -41,7 +42,7 @@ ALLOW="${ALLOW:-}"
 # the bytes, nothing raises it. History is the record, not drift, so --history
 # skips AGENTS.nix entirely and leaves the legacy binaries to MAX: only what
 # lands is bounded.
-AGENTS_CEILING="${AGENTS_CEILING:-519700}"
+AGENTS_CEILING="${AGENTS_CEILING:-519529}"
 self="scripts/task/repo-blobs.sh"
 
 mode=""

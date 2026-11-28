@@ -66,9 +66,28 @@ root = sys.argv[1]
 gap_only = sys.argv[2] == "--gap"
 expected = sys.argv[3:]
 HTML = re.compile(r"\.html$", re.I)
-LINK = re.compile(r'(?:href|src)\s*=\s*"([^"]*)"', re.I)
+# Every value form HTML allows — double-quoted, single-quoted, bare — because a
+# value the gate cannot read is a dead target, or a PDF anchor that lost
+# `download`, that it reports as clean. The lookbehind keeps `data-href` from
+# counting as an href.
+ATTR = re.compile(
+    r"""(?<![\w-])(href|src)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'`=<>]+))""",
+    re.I | re.S,
+)
 ANCHOR = re.compile(r"<a\b[^>]*>", re.I)
-ANCHOR_HREF = re.compile(r'\bhref\s*=\s*"([^"]*)"', re.I)
+
+
+def attribute_values(text, names):
+    for name, double, single, bare in ATTR.findall(text):
+        if name.lower() in names:
+            yield double or single or bare
+
+
+def anchor_href(tag):
+    for name, double, single, bare in ATTR.findall(tag):
+        if name.lower() == "href":
+            return double or single or bare
+    return None
 HAS_DOWNLOAD = re.compile(r"(?<![-\w])download(?![\w-])", re.I)
 
 
@@ -106,7 +125,7 @@ for base, _, files in os.walk(root):
         here = "/" + posixpath.dirname(rel)
         with open(path, encoding="utf-8") as fh:
             text = fh.read()
-        for raw in LINK.findall(text):
+        for raw in attribute_values(text, ("href", "src")):
             href = raw.strip()
             if not href or href.startswith(("#", "mailto:", "data:", "tel:", "javascript:")):
                 continue
@@ -138,15 +157,15 @@ for base, _, files in os.walk(root):
         # A PDF anchor must carry `download`: without it Pages serves the file as
         # a document and the click navigates instead of saving.
         for tag in ANCHOR.findall(text):
-            match = ANCHOR_HREF.search(tag)
-            if match is None:
+            raw = anchor_href(tag)
+            if raw is None:
                 continue
-            href = match.group(1).split("#")[0].split("?")[0]
+            href = raw.split("#")[0].split("?")[0]
             if not href.lower().endswith(".pdf"):
                 continue
             pdf_anchors += 1
             if HAS_DOWNLOAD.search(tag) is None:
-                bad_download.append(f"{rel}: {match.group(1)} has no download attribute")
+                bad_download.append(f"{rel}: {raw} has no download attribute")
 
 pdfs = []
 for base, _, files in os.walk(root):

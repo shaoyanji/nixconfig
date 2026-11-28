@@ -12,9 +12,21 @@
 # as it stood in 4e699181, and this gate refuses it. The fixture is the drift,
 # not a synthetic case.
 #
+# The scan runs to the note's own closing line (`indent` taken from the opening
+# line), not to the first `};`: `refs` closes with one, and in the live note the
+# `body` — the only place the address was ever written — comes after it. Until
+# 2026-11-28 the block ended at `refs`, so a note printing 79.215.107.59 in its
+# prose read clean; tests/egress-identity/refs-then-body.nix is that shape.
+#
 # Exempt by rule, because none of them is an identity a scraper presents to a
 # third party: loopback (the render door is 127.0.0.1:3002 on the far side of
 # the lane proxy), RFC1918, and the tailnet CIDR.
+#
+# A rotation record is exempt too, because the HINT below asks for one: the live
+# note says "a lease that moved 79.215.107.59 -> 93.217.87.153 in a day", which
+# is the evidence that the address is not stable rather than a pin on it. Only
+# the `A -> B` pair is removed from the line, so a third address sitting beside
+# a rotation is still caught.
 #
 # Exit 0 = clean, 1 = an address is recorded, 2 = cannot evaluate.
 set -uo pipefail
@@ -25,9 +37,15 @@ path="${1:-AGENTS.nix}"
   exit 2
 }
 
-block="$(awk '/^[[:space:]]+egress-architecture = \{/ { on = 1 }
-             on { print }
-             on && /^[[:space:]]+\};[[:space:]]*$/ { exit }' "$path")"
+block="$(awk '
+  /^[[:space:]]+egress-architecture = \{/ {
+    on = 1
+    match($0, /^[[:space:]]+/)
+    indent = substr($0, 1, RLENGTH)
+  }
+  on { print }
+  on && $0 == indent "};" { exit }
+' "$path")"
 [ -n "$block" ] || {
   echo "egress-identity: no egress-architecture note in $path" >&2
   exit 2
@@ -36,6 +54,9 @@ block="$(awk '/^[[:space:]]+egress-architecture = \{/ { on = 1 }
 found="$(printf '%s\n' "$block" | awk '
   {
     line = $0
+    while (match(line, /[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+[[:space:]]*->[[:space:]]*[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/)) {
+      line = substr(line, 1, RSTART - 1) " " substr(line, RSTART + RLENGTH)
+    }
     while (match(line, /[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/)) {
       ip = substr(line, RSTART, RLENGTH)
       line = substr(line, RSTART + RLENGTH)

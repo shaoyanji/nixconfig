@@ -3,7 +3,6 @@
   self,
   pkgs,
   lib,
-  user,
   ...
 }: {
   imports = [
@@ -46,12 +45,11 @@
 
   # --- Desktop: dwl (profiles.dwlDesktop) ---
   # The profile owns the session end to end: no display manager, getty autologins
-  # tty1, and that login shell execs `programs.dwl`'s wrapper. The chain still
-  # carries the DMS feature, so niri and the DMS greeter are forced off here —
-  # installed but unused is the half-fork the policy exists to stop.
+  # tty1, and that login shell execs `programs.dwl`'s wrapper. The host inventory
+  # subtracts the dead dms feature; this keeps the HM shell inputs on the same
+  # side of the fork instead of evaluating them behind disabled options.
   profiles.dwlDesktop.enable = true;
-  programs.niri.enable = lib.mkForce false;
-  programs.dms-greeter.enable = lib.mkForce false;
+  fleet.dankShell.enable = false;
 
   # `desktop` is the role's niri/DMS home layer and is the one feature the fork
   # drops — declared as `hmFeatures` in flake/host-inventory.nix, not an
@@ -61,12 +59,6 @@
   # to write is gone with the pilot — it existed only for Ryoku's QML side.
   programs.kdeconnect.enable = true;
   services.avahi.enable = lib.mkDefault true;
-
-  # Antigravity CLI (agy) crashes on fern due to Ryzen 3 3250U broken RDRAND
-  # ("RDRAND is not reliable on this platform; disabling"), which causes BoringSSL's
-  # CRNGT self-test to abort. Exclude local agy from the closure; agy-remote is still
-  # available to offload agent sessions to frieren.lan.
-  home-manager.users.${user.name}.programs.antigravity-cli.enable = false;
 
   # Vega 3 iGPU — Mesa/radeonsi; amdgpu drives it (modesetting by DRI3
   # under Wayland). Redistributable firmware covers the APU + laptop

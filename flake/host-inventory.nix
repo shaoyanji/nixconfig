@@ -19,11 +19,12 @@
 let
   user = import moduleFiles."global.user";
 
-  # The container floor, named leaf by leaf: base toolbox + shell + the
-  # skills materialization (the only unconditional piece of user.ai) —
-  # nine `containers` hosts share it. roles.minimal's user.ai wrapper is
-  # skipped, so profiles.ai has no surface to disable.
-  hmContainerFloor = ["user.base" "shell" "user.ai.skills"];
+  # The container floor, named leaf by leaf: base toolbox + the skills
+  # materialization (the only unconditional piece of user.ai). The shell
+  # arrives through user.base's own leaf list, so naming it here would shadow
+  # that subtraction point. Nine `containers` hosts share it. roles.minimal's
+  # user.ai wrapper is skipped, so profiles.ai has no surface to disable.
+  hmContainerFloor = ["user.base" "user.ai.skills"];
 
   # The desktop HM chain — ten `nixos`+`dms` desktops share it; fern and
   # cassini deliberately fork a leaf each. Base and suite stay named so those
@@ -153,11 +154,13 @@ in
       # Back on dwl (2026-11-09). The Ryoku pilot ran 2026-10-31 → 2026-11-09 and is
       # over: on this 15 W Picasso APU the Ryoku session with the DisplayLink manager
       # daemon was intolerable in daily use. The desktop is a fork, not a disable
-      # [[flake/policies.nix#desktop-fork-not-disable]]: globalModulesNixos is the
-      # fleet chain and the session comes from profiles.dwl-desktop, the same profile
-      # netbook and scratch adopt.
-      features = ["base" "nixos" "dms" "disko"];
+      # [[flake/policies.nix#desktop-fork-not-disable]]: the session comes from
+      # profiles.dwl-desktop, so the dead dms chain feature is subtracted here.
+      features = ["base" "nixos" "disko"];
       hmFeatures = hmDesktopBase ++ hmDesktopSuite;
+      # The Ryzen 3 3250U's broken RDRAND makes BoringSSL abort agy. Subtract
+      # the leaf here rather than disabling an option its import owns.
+      hmAi = lib.remove "antigravity-cli" user.hmAiFeatures;
       modules = [
         ../hosts/fern/configuration.nix
         (import ../hosts/fern/disko.nix {device = "/dev/nvme0n1";})
@@ -173,7 +176,7 @@ in
     };
 
     scratch = {
-      features = ["base" "nixos" "dms"];
+      features = ["base" "nixos"];
       modules = [../hosts/scratch/configuration.nix];
     };
 
@@ -283,7 +286,7 @@ in
     kali = {
       features = ["home"];
       modules = [../hosts/kali.nix];
-      hmModules = ["shell.starship" "roles.minimal"];
+      hmModules = ["roles.minimal"];
     };
 
     # The Instabox VM. `kind = "home"` is the honest projection: we own only the

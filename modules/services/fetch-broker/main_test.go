@@ -15,6 +15,14 @@ import (
 
 func testBroker(t *testing.T, usProxy, localProxy string) *broker {
 	t.Helper()
+	// Both proxies are required; a test that does not dial a lane still has to
+	// name one, so a closed loopback port stands in for "unused".
+	if usProxy == "" {
+		usProxy = "http://127.0.0.1:1"
+	}
+	if localProxy == "" {
+		localProxy = "http://127.0.0.1:1"
+	}
 	b, err := newBroker(t.TempDir(), usProxy, localProxy, "http://127.0.0.1:3002", 5*time.Second, 1024)
 	if err != nil {
 		t.Fatal(err)
@@ -38,6 +46,15 @@ func postFetch(t *testing.T, b *broker, payload string) fetchResponse {
 		t.Fatal(err)
 	}
 	return out
+}
+
+func TestEmptyLaneProxyIsRejected(t *testing.T) {
+	if _, err := newBroker(t.TempDir(), "", "http://127.0.0.1:1", "http://127.0.0.1:3002", 5*time.Second, 1024); err == nil {
+		t.Fatal("an empty us proxy was accepted, which would leave by this host's own address")
+	}
+	if _, err := newBroker(t.TempDir(), "http://127.0.0.1:1", "", "http://127.0.0.1:3002", 5*time.Second, 1024); err == nil {
+		t.Fatal("an empty local proxy was accepted")
+	}
 }
 
 func TestBrokerConditionalCacheReturnsZeroUpstreamBytes(t *testing.T) {

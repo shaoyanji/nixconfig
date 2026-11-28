@@ -25,7 +25,6 @@
     # list became data; a host that owns its own floor drops the name.
     minimal = [self.modules."roles.minimal"];
     systemd-policy = [self.modules."systemd-policy"];
-    shell = [self.modules."shell"];
     dev = [self.modules."dev"];
     ai = [self.modules."user.selector-daemon"];
     browser = [self.modules."zen" self.modules."aria2"];

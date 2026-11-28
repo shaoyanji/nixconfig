@@ -729,7 +729,6 @@ in {
     self.modules."services.btrfs-watchdog"
     self.modules."services.uds-static-bridge"
     self.modules."services.ups-simulation-drill"
-    self.modules."services.sqlite-maintenance"
     # paperless-watchdog followed paperless to delphi (hosts/delphi/configuration.nix)
     self.modules."services.kiwix-watchdog"
     self.modules."services.postgres-pgvector-audit"
@@ -1063,9 +1062,6 @@ in {
     minHealthPercent = 60;
     criticalPercent = 5;
   };
-
-  # Declarative SQLite WAL checkpoint & integrity dispatcher (Consolidated into fleetGovernor)
-  services.sqliteMaintenance.enable = false;
 
   # Paperless' ingestion watchdog moved with the service to delphi
   # (hosts/delphi/configuration.nix); there is nothing here left to probe.

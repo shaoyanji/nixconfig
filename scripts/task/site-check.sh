@@ -51,23 +51,49 @@ for path in "$@"; do
   page=$(get "$path")
   status=$(code "$path")
   if [ "$status" = "200" ]; then verdict 0 "$host$path returns 200 (got $status)"; else verdict 1 "$host$path returns 200 (got $status)"; fi
-  # HTML gives attribute order and quote style no meaning, so read the tag's
-  # attributes rather than one anchored spelling of them: a card written
-  # `content=` before `property=`, or single-quoted, is the same card, and the
-  # anchored grep reported both as a page that advertises no og:image at all.
-  og=$(printf '%s' "$page" | python3 -c '
+  # Every advertisement this gate holds a page to is an HTML tag, and HTML gives
+  # attribute order and quote style no meaning: rel=canonical, name=robots,
+  # hreflang and the og:image card were read as anchored substrings, so a tag in
+  # the other order or with single quotes read as missing. One parse answers all
+  # four, and it costs one python per page instead of four shells.
+  facts=$(printf '%s' "$page" | python3 -c '
 import re, sys
 q = "\"" + chr(39)
-tag = re.search("<meta\\b[^>]*(?:property|name)\\s*=\\s*[" + q + "]og:image[" + q + "][^>]*>", sys.stdin.read(), re.I)
-m = tag and re.search("content\\s*=\\s*[" + q + "]([^" + q + "]*)[" + q + "]", tag.group(0), re.I)
-print(m.group(1) if m else "")
+body = sys.stdin.read()
+
+
+def attr(tag, names):
+    for n in names:
+        m = re.search(n + "\\s*=\\s*[" + q + "]([^" + q + "]*)[" + q + "]", tag, re.I)
+        if m:
+            return m.group(1)
+    return ""
+
+
+og = ""
+canonical = indexed = de = 0
+for tag in re.findall("<[a-zA-Z][^>]*>", body):
+    low = tag.lower()
+    if low.startswith("<link"):
+        if "canonical" in attr(tag, ["rel"]).lower().split():
+            canonical = 1
+        if attr(tag, ["hreflang"]).lower() == "de":
+            de = 1
+    elif low.startswith("<meta"):
+        role = attr(tag, ["property", "name"]).lower()
+        if role == "og:image" and not og:
+            og = attr(tag, ["content"])
+        elif role == "robots" and re.search("(?:^|[\\s,;])index(?:$|[\\s,;])", attr(tag, ["content"]).lower()):
+            indexed = 1
+print("\t".join([og, str(canonical), str(indexed), str(de)]))
 ')
-  printf '%s' "$page" | grep -q 'rel="canonical"'
+  IFS=$'\t' read -r og canonical indexed de <<<"$facts"
+  [ "$canonical" = 1 ]
   verdict $? "$host$path has rel=canonical"
   if [ -n "$og" ]; then verdict 0 "$host$path has og:image"; else verdict 1 "$host$path has og:image"; fi
-  printf '%s' "$page" | grep -q 'name="robots" content="index'
+  [ "$indexed" = 1 ]
   verdict $? "$host$path asks to be indexed"
-  printf '%s' "$page" | grep -q 'hreflang="de"'
+  [ "$de" = 1 ]
   verdict $? "$host$path carries hreflang alternates"
 
   if [ -z "$og" ]; then

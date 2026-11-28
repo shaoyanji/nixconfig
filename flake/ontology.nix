@@ -202,6 +202,12 @@
       why = "a fact about a project outside this tree has no node in this graph";
       route = "vault-claims";
     };
+    "historical-fact" = {
+      kind = "external";
+      where = "the archive row in email_archive (by Message-ID) and the promoted zettel in ~/vaults/personal whose `source:` names it";
+      why = "a communication is not a page in this repository: the mailbox holds the record and the zettel is the one distilled copy a person keeps, so no node here can stand for either";
+      route = "email-archive";
+    };
     "model-label" = {
       kind = "external";
       where = "the turn log (xs), with the label and its margin — never a fact";

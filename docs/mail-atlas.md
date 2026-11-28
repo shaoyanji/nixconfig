@@ -76,6 +76,7 @@ registers a defaulted one, and an unregistered parameter is a 404 rather than a
 | `/api/atlas-boxes` | GET | — | every letter and its box, flat — the reconcile's index, not a ranked page |
 | `/api/atlas-box-set` | POST | `messageId`, `box` | set one letter's box from outside a decision |
 | `/api/atlas-senders` | GET | `q`, `lim` | the archive by sender domain: letters, distinct addresses, how many are untagged, oldest and newest — the sources drawer reads it |
+| `/api/atlas-newsletters` | GET | `days`, `lim` | the newsletter batch by tag, with its triage tier and working box — see [`email-archive`](email-archive.md) and the `mail-archive` skill |
 
 **A POST body is camelCase.** NpgsqlRest binds a JSON property to a SQL parameter
 by name, and the response aliases arrive camelCased too: `{"messageId": "<RFC

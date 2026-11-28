@@ -795,7 +795,7 @@ tasks:
         printf '%s' "$rows" | toon_emit jq -r '.[]? | "\(.sentAt[0:16])  \(.tier)  \(.subject[0:70])"'
 
   agents:mail:digest:
-    desc: "The newsletter batch: digest-tier mail from the last DAYS days (TOON; FORMAT=text for a table, LIM=200)"
+    desc: "Digest-tier mail from the last DAYS days — receipts, shipping and store feeds (TOON; FORMAT=text, LIM=200; newsletters are agents:mail:newsletters)"
     vars:
       DAYS: '{{.DAYS | default "7"}}'
       LIM: '{{.LIM | default "200"}}'
@@ -805,6 +805,41 @@ tasks:
         FORMAT="{{.FORMAT}}"; . scripts/task/toon-io.sh
         rows="$(curl -fsS --max-time 20 "${EMAIL_ARCHIVE_API:-https://delphi.cloudforest-kardashev.ts.net:8450}/api/triage-digest?days={{.DAYS}}&lim={{.LIM}}")"
         printf '%s' "$rows" | toon_emit jq -r '.[]? | "\(.sentAt[0:10])  \(.sender[0:40])  \(.subject[0:70])"'
+
+  agents:mail:newsletters:
+    desc: "The newsletter batch by the atlas taxonomy — `newsletter`-tagged mail from the last DAYS days, with its tier and box (TOON; FORMAT=text, LIM=40)"
+    summary: >
+      `tier=digest` is 4312 rows of receipts and store feeds; the `newsletter`
+      tag is 348 messages and about 25 a month (measured 2026-11-28). Promote one
+      with `agents:mail:zettel`.
+    vars:
+      DAYS: '{{.DAYS | default "30"}}'
+      LIM: '{{.LIM | default "40"}}'
+      FORMAT: '{{.FORMAT | default "toon"}}'
+    cmds:
+      - |
+        FORMAT="{{.FORMAT}}"; . scripts/task/toon-io.sh
+        rows="$(bash scripts/task/mail-zettel.sh list --days {{.DAYS}} --lim {{.LIM}})"
+        printf '%s' "$rows" | toon_emit jq -r '.[]? | "\(.sentAt[0:10])  \(.tier)  \(.box)  \(.sender[0:34])  \(.subject[0:64])"'
+
+  agents:mail:zettel:
+    desc: "Promote one newsletter into the vault as a zettel (ID=messageId CLAIM=\"one sentence\"; APPLY=1 writes, default prints the note)"
+    summary: >
+      The claim is required because a zettel without one is a bookmark: the verb
+      writes the frontmatter, the excerpt and the source, and never invents the
+      sentence. A second promote of the same message is refused on the
+      `(m<hash>)` marker in the note title. Closing the mail rides along.
+    vars:
+      ID: '{{.ID | default ""}}'
+      CLAIM: '{{.CLAIM | default ""}}'
+      APPLY: '{{.APPLY | default "0"}}'
+    cmds:
+      - |
+        args=(promote)
+        [ -n "{{.ID}}" ] && args+=(--id "{{.ID}}")
+        [ -n "{{.CLAIM}}" ] && args+=(--claim "{{.CLAIM}}")
+        [ "{{.APPLY}}" = 1 ] && args+=(--apply)
+        bash scripts/task/mail-zettel.sh "${args[@]}"
 
   agents:mail:atlas:
     desc: "The atlas queues: per-letter decisions and the general commands a person wrote in the reader (TOON; FORMAT=text, STATUS=pending, LIM=50)"

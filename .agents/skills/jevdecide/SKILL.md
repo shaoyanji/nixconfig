@@ -94,7 +94,7 @@ reason to start at step 3 — call TypeSafe over HTTP instead:
 
 ```bash
 set -a; . ~/.hermes/.env; set +a                       # TYPESAFE_API_KEY
-jq -n --arg s "$STATE" --argjson q "$QUESTIONS" '{state: $s, questions: $q}' \
+jq -n --arg s "$STATE" --argjson q "$QUESTIONS" '{model:"jev-latest", state: $s, questions: $q}' \
   | curl -fsS --max-time 25 -H 'content-type: application/json' \
       -H "authorization: Bearer $TYPESAFE_API_KEY" --data @- \
       https://api.typesafe.ai/v1/systemone
@@ -106,6 +106,7 @@ Details that bite:
   stamps `X-Decision-Provider` on every answer, so a switch is visible. A
   request-side error (4xx) returns TypeSafe's own response and is not re-asked of
   a weaker model.
+- **The hosted API requires `model`** (`jev-latest` or `jev-preview` from `GET /v1/models`); a body without it is a 422, not a default (measured 2026-11-28).
 - **A first-request 502 is working behaviour.** After idle, Laya's cold start can
   exceed 25 s, so the first decision 502s and the second succeeds. Retry; do not
   lengthen the timeout.

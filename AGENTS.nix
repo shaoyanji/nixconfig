@@ -8660,29 +8660,38 @@
       '';
     };
     gate-inventory-cv-site-2026-11-28 = {
-      title = "CV and site gates: three can fail on purpose, the other nine cannot";
+      title = "CV and site gates: fifteen can fail on purpose, two cannot";
       kind = "reference";
       status = "DELIVERED";
       date = "2026-11-28";
-      summary = "A gate is a gate only once a fixture has proved it red. Three of the twelve CV and site checks have one — site:links, cv:published (byte leg only) and cv:letter (record leg only); the rest, including site:path, which cannot even run on x86_64, have never been seen to fail.";
+      summary = "A gate is a gate only once a fixture has proved it red. Fifteen of the seventeen CV and site checks have one now; site:published:blog and cv:ats do not. site:path is fixtured and exits 2 on x86_64, which is the gate's cannot-tell and not a missing test.";
       refs = {
-        tasks = ["checks:site:links:test" "checks:cv:published" "checks:cv:letter" "checks:site:path"];
+        tasks = ["checks:site:links:test" "checks:site:published:test" "checks:site:path:test" "checks:cv:letter:test" "checks:cv:published" "checks:site:published:blog"];
         docs = ["docs/ci-pipeline.md"];
       };
       body = ''
-        Fail-first, fixture named with the commit that added it:
-          checks:site:links      tests/site-links/run.sh    b6b74414
-          checks:cv:published    tests/cv-downloads/run.sh  96f38bfc — the --bytes leg only;
-                                 the ATS read-back that names a document has no fixture.
-          checks:cv:letter       tests/cv-letter/run.sh     bc3b90d8 — the record leg; the
-                                 packet leg runs only with PACKET=, so CI proves the record.
-        No fixture, so a green that would be green whatever was served:
-          site:copies, site:deploy, site:headers, site:orphans, site:orphans:ats,
-          site:path, site:published, site:published:ats, site:published:blog.
-        site:path is worse than ungated: .#sites.delphi-site exists only for aarch64, so the
-        gate exits 2 on x86_64 and only delphi can answer it. Order to close the gap:
-        site:path (an evaluable attr, then a loopback server serving a wrong X-Site-Path),
-        then site:published over a temp tree, then the CV ATS read-back.
+        17 gates at 2ffc52cf (11 site, 6 cv), 15 fixtured. Fixture dir is under
+        tests/, named with the commit that added it:
+          site:links         site-links          b6b74414
+          site:copies        site-copies         d6af4d2c
+          site:deploy        site-deploy         44dfca4e
+          site:headers       site-headers        ce7df1f0
+          site:orphans       site-orphans        19ec7488
+          site:orphans:ats   site-orphans-ats    f3223367
+          site:path          site-path           f4f50aac
+          site:published     site-published      8833034d
+          site:published:ats site-published-ats 7e8cce84
+          site:routing       site-routing        4c30824a
+          cv:blog            cv-blog             d9d3ee28
+          cv:evidence        cv-evidence         eb32ca88
+          cv:working-copy    cv-working-copy     fb530984
+          cv:published       cv-downloads        96f38bfc — --bytes leg only
+          cv:letter          cv-letter           bc3b90d8 — record leg only
+        No fixture, so green whatever was served: site:published:blog — BUNDLE=
+        stubs the build, but the fetch half has no SCHEME/PORT/IP seam, so a
+        loopback cannot seed its pre-build refusals; cv:ats — nothing yet.
+        site:path is fixtured, not ungated: .#sites.delphi-site is aarch64-only,
+        so the fixture exits 2 here and only delphi sees it pass.
       '';
     };
     push-and-vault-sync-2026-11-28 = {

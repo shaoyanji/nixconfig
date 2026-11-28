@@ -1,8 +1,49 @@
 {
-  "generated": "2026-11-28T18:44:26Z",
+  "generated": "2026-11-28T18:48:48Z",
   "count": 200,
-  "pin": "5c5ebed346ba2a8769b2e8d4b55cf8b1b163d2f01c89329f5dc3d8397dbac291",
+  "pin": "c2756300b7a0221de8c01525607a363fbc2d2719b6c6369d799f9acfc7117085",
   "turns": [
+    {
+      "id": "a1e1e8c7-de25-49e8-9890-1ea7e002c562",
+      "ts": "2026-11-28T18:46:53Z",
+      "source": "freebuff",
+      "subject": "nixconfig:docs-firecrawl-egress",
+      "action": "landed: docs/delphi-runtime.md gains the 8469 fetch-broker mount and docs/frieren-access.md stops saying no traffic routes through frieren — the local lane exits there via 8471 to firecrawl-local:3002 | gate: checks:prose + checks:docs:links PASS",
+      "outcome": "done",
+      "claims": [],
+      "files": [],
+      "base_commit": "de1b3c0d21bbbeae045e0579dd3cf43e878341bd",
+      "branch": "main",
+      "frame": "03hbkcsa3awpattkmyimsm1gz"
+    },
+    {
+      "id": "0fe42b1b-3959-4ace-8802-b58b2f13c016",
+      "ts": "2026-11-28T18:46:42Z",
+      "source": "freebuff",
+      "subject": "nixconfig:steward-note-agents2-1932b",
+      "action": "claim: recount cv/site gates from scripts/task and tests/, correct gate-inventory-cv-site-2026-11-28 with per-fixture commit ids",
+      "outcome": "in_progress",
+      "claims": [
+        "AGENTS.nix"
+      ],
+      "files": [],
+      "base_commit": "cd3e4ddd26297dce753e2aa853049e23bd8bcc53",
+      "branch": "gate/site-published-page",
+      "frame": "03hbkcr3dmfnvzyr6zk1oikzy"
+    },
+    {
+      "id": "74543cc9-0cd4-43b9-85ae-34df10f14bc4",
+      "ts": "2026-11-28T18:46:06Z",
+      "source": "devin",
+      "subject": "nixconfig:steward-chain-ssh4-1928",
+      "action": "landed: pruned noDE fallback shell shadow; roles.minimal already reaches shell through user.base. Controlled dirty-tree byte-proof on guckloch: pre/post toplevel drv identical (/nix/store/8mz1i0r19jwiqsrk7aycmw13qks9lmjs-nixos-system-guckloch-26.11.20261122.619c39f.drv). shell-chain gate+fixture now name the fallback. | gate: checks:host HOST=guckloch PASS; checks:shell:chain(:test) PASS; checks:tasks/check:verify PASS",
+      "outcome": "done",
+      "claims": [],
+      "files": [],
+      "base_commit": "8bc58fd4c9bb39bdf18a0e4e33a9faaed7735bf9",
+      "branch": "HEAD",
+      "frame": "03hbkcmsckmbafoxqoey0tr5r"
+    },
     {
       "id": "762fecc0-dea2-4176-84fb-407be740e7b5",
       "ts": "2026-11-28T18:44:05Z",
@@ -3162,53 +3203,6 @@
       "base_commit": "a2c159e2ead13b829b298b317e48dee70ff08e38",
       "branch": "main",
       "frame": "03hbj8bpmzidu4a4wyny3nh76"
-    },
-    {
-      "id": "57d69dff-75e5-4705-8d61-b22d3813e724",
-      "ts": "2026-11-28T15:18:31Z",
-      "source": "freebuff",
-      "subject": "nixconfig:cv-ats-a11y-20261128-1600",
-      "action": "landed: compound assertion now reads both CV dialects; cv.typ boxes a hyphenated compound so it cannot break at its hyphen. The six CVs had shipped selfhosted, CIPrüfungen, ModellEndpunkte, NixEntwicklungsumgebung; the forced Education page break went too, budgets 2/2/1/1/1/1 | gate: .#sites.matt-site + .#sites.cv-ats-site PASS 6/6, checks:prose + checks:docs:links PASS. Live is one build behind; publish lane owns deploy.",
-      "outcome": "done",
-      "claims": [
-        "cv/a11y lib/matt/cv.typ scripts/task/cv-ats-check.sh docs/cv-ats-compliance.md"
-      ],
-      "files": [],
-      "base_commit": "52b873bded793e1ff437f3d0e1d7e46c45dae204",
-      "branch": "main",
-      "frame": "03hbj82z1wzhvzoqz85oldnww"
-    },
-    {
-      "id": "d2441470-08b6-4f18-a881-8a94b60e62c8",
-      "ts": "2026-11-28T15:16:32Z",
-      "source": "devin",
-      "subject": "nixconfig:next-gate-20261128-1616",
-      "action": "claim: next missing gate, fail-first proof",
-      "outcome": "in_progress",
-      "claims": [
-        "flake/policies.nix",
-        "scripts/task"
-      ],
-      "files": [],
-      "base_commit": "c4a38ec0586cc55c0c4df55e1a2db14ef638d474",
-      "branch": "main",
-      "frame": "03hbj7p4ca5q3zww5fmf38lh9"
-    },
-    {
-      "id": "09a53bbf-3d63-47bb-aa2a-9ed62f804cd3",
-      "ts": "2026-11-28T15:16:00Z",
-      "source": "tmux-pane-steward",
-      "subject": "nixconfig:next-gate-20261128-1616",
-      "action": "gate-change 1.00/1.00: add next missing gate; prove fail-first; verify",
-      "outcome": "in_progress",
-      "claims": [
-        "flake/policies.nix",
-        "scripts/task"
-      ],
-      "files": [],
-      "base_commit": "c4a38ec0586cc55c0c4df55e1a2db14ef638d474",
-      "branch": "main",
-      "frame": "03hbj7lcs124l9rfktyl2pdf1"
     }
   ]
 }

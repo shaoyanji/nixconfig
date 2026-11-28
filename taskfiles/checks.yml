@@ -1722,9 +1722,9 @@ tasks:
       The other inclusion from `checks:site:published`: that proves every file the
       build carries is served, this proves nothing else is. Pages 404s a path it
       does not carry, so a 200 is a file — and a page still linking a CV renamed
-      out of the tree keeps answering long after the build forgot it. The walk
-      starts at `/` and the sitemap and follows every internal href/src; an orphan
-      fails naming its size.
+      out of the tree keeps answering. The walk starts at `/` and the sitemap and
+      follows each reference a page carries — `href`, `src`, each `srcset`
+      candidate; an orphan fails naming its size.
 
       Live, so absent from `checks:quick`. Vars: HOST=, ATTR=, BASE=, TIMEOUT=,
       MAX_PAGES=, URL= (a local surface, to prove the gate fires), DEPLOY=.
@@ -1772,17 +1772,20 @@ tasks:
       - bash tests/site-orphans-ats/run.sh
 
   checks:site:orphans:test:
-    desc: Fixture for checks:site:orphans — a leftover page on a real build's surface, and a dead surface
+    desc: Fixture for checks:site:orphans — a leftover on a real build's surface, and every reference shape
     summary: >
-      No older matt-site build in the store carries a file this build dropped (the
-      set has only grown), so the orphan the gate was written for is seeded the way
-      it happens: this tree's real build served locally, plus one page taken from
-      another real site build and linked from the index. The fixture also proved a
-      hole this gate had — curl prints code 000 for a surface that never answered,
-      which the walk read as a 404 and skipped, so a dead host reported "all 0
-      path(s)". A closed port is now cannot-tell. Evals the build, serves loopback,
-      no build budget. Exit 0 behaves, 1 regressed, 2 cannot run.
+      The first seeds the orphan the gate was written for: no older build carries
+      a file this one dropped, so it serves this tree's real build locally plus a
+      page from another real build linked from the index, and it proved a dead
+      surface once passed (curl's 000 read as a 404). Evals the build, no build
+      budget.
+
+      The second evals nothing: `nix` is stubbed to a fixture build over a
+      Pages-faithful loopback. It carries every reference shape the walk must read
+      — relative at depth two, single quotes, protocol-relative, `srcset` — each
+      with an orphan behind it. Exit 0 behaves, 1 regressed, 2 cannot run.
     cmds:
+      - bash tests/site-orphans-refs/run.sh
       - bash tests/site-orphans/run.sh
 
   checks:flake:transitive:

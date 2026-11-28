@@ -13,7 +13,8 @@
 # Pages answers 404 for a path it does not carry, so a 200 is proof of a file, and
 # `_headers` / `_redirects` never answer at all. Enumeration is the hard part:
 # Pages publishes no listing. This walks the surface the way a reader does — from
-# `/`, following every internal href/src and every `<loc>` in the sitemap — and
+# `/`, following every reference a page carries — href, src, each `srcset`
+# candidate — and every `<loc>` in the sitemap, and
 # holds each 200 to the build's own resolution rules (`x`, `x.html`,
 # `x/index.html`). A file no live page reaches cannot be enumerated over HTTP;
 # that gap is small on purpose, because a Pages deploy replaces the whole asset
@@ -112,7 +113,14 @@ max_pages = int(max_pages)
 if not ip:
     host = urlsplit(base).netloc or host
 
-LINK = re.compile(r'(?:href|src)\s*=\s*"([^"]*)"', re.I)
+# Every reference a page can carry, in the shapes HTML allows it: double- or
+# single-quoted, bare, and `srcset`, which is a list of references with their own
+# descriptors rather than one attribute. A reference the walk cannot read is a
+# file it cannot hold to the build, which is the whole job.
+ATTR = re.compile(
+    r"""(?<![\w-])(href|src|srcset)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'`=<>]+))""",
+    re.I | re.S,
+)
 LOC = re.compile(r"<loc>\s*(.*?)\s*</loc>", re.I | re.S)
 RESOLVE = ["--resolve", "%s:443:%s" % (host, ip)] if ip else []
 
@@ -168,13 +176,34 @@ def get(path):
     return code, (urlsplit(eff).path or "/"), payload
 
 
+def references(text):
+    """The references a document carries: href, src, and each srcset candidate."""
+    for name, double, single, bare in ATTR.findall(text):
+        value = double or single or bare
+        if name.lower() != "srcset":
+            yield value
+            continue
+        # "a.png 1x, b.png 2x" — the candidate is the URL, not its descriptor.
+        for candidate in value.split(","):
+            parts = candidate.split()
+            if parts:
+                yield parts[0]
+
+
 def links(path, payload):
     text = payload.decode("utf-8", "replace")
-    for raw in LINK.findall(text) + LOC.findall(text):
+    for raw in list(references(text)) + LOC.findall(text):
         href = raw.strip()
         if not href or href.startswith(("#", "mailto:", "data:", "tel:", "javascript:")):
             continue
-        if re.match(r"^[a-z][a-z0-9+.-]*://", href, re.I):
+        if href.startswith("//"):
+            # Protocol-relative: no scheme, still this host — the form a page
+            # uses for an asset it will serve over whichever scheme arrived.
+            split = urlsplit("https:" + href)
+            if split.netloc != host:
+                continue
+            href = split.path or "/"
+        elif re.match(r"^[a-z][a-z0-9+.-]*://", href, re.I):
             split = urlsplit(href)
             if split.netloc != host:
                 continue

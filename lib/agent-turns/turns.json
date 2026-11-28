@@ -1,8 +1,38 @@
 {
-  "generated": "2026-11-28T18:38:30Z",
+  "generated": "2026-11-28T18:40:05Z",
   "count": 200,
-  "pin": "b4a221fb75fb89ce93005962acde1734eeb6e9d0799a7b3dbea38bc33706556f",
+  "pin": "b931c5781511cb7a5493116d4869dd31b2e29545ad4a59bcc0da38bb1b957974",
   "turns": [
+    {
+      "id": "e51b2fbe-7b73-4982-ab49-b1c68e562f1b",
+      "ts": "2026-11-28T18:39:35Z",
+      "source": "hermes",
+      "subject": "nixconfig:xs-snapshot-refactor",
+      "action": "QUEUED for next idle Devin pane (pane4 busy). Stop committing agent turns as JSON: make the xs site the source of truth so unrelated commits stop carrying turns.json churn.",
+      "outcome": "in_progress",
+      "claims": [
+        "lib/pins.toml",
+        ".githooks/pre-commit",
+        "lib/agent-turns/turns.json"
+      ],
+      "files": [],
+      "base_commit": "2902b434",
+      "branch": "main",
+      "frame": "03hbkbe8ko58khg4ybhlzndzx"
+    },
+    {
+      "id": "7636783f-af09-4181-a42c-9b9985cbcacb",
+      "ts": "2026-11-28T18:39:43Z",
+      "source": "devin",
+      "subject": "nixconfig:steward-gate-agents1-1928",
+      "action": "landed: checks:profiles:retired — never-enabled profile/global gate, all 3 enablement channels + multi-tree modules; server-hardening the one declared hold; fixture caught dotted-declaration scan gap pre-landing | gate: checks:quick PASS rc=0 + profiles:retired:test PASS + check:verify 232/232",
+      "outcome": "done",
+      "claims": [],
+      "files": [],
+      "base_commit": "7c3eeea34943f85c41e624784671666c43e8a26b",
+      "branch": "main",
+      "frame": "03hbkbdzfcagzsbdponnkymy3"
+    },
     {
       "id": "8921f9f7-ac11-4650-9296-685c00dd977b",
       "ts": "2026-11-28T18:38:17Z",
@@ -3147,36 +3177,6 @@
       "base_commit": "9ef4ca855b586dfd025e1b8c0c488eb8520ed98e",
       "branch": "main",
       "frame": "03hbiyblhn6atug6purlg4odv"
-    },
-    {
-      "id": "75e5e13c-0679-4f9b-99e4-439f5d6edd36",
-      "ts": "2026-11-28T14:27:41Z",
-      "source": "freebuff",
-      "subject": "nixconfig:deploy-matt-css-20261128",
-      "action": "deploy: publish the built matt site so matt.bountystash.com serves the filter-contrast stylesheet (6d762a20/9ef4ca85); verify live bytes",
-      "outcome": "in_progress",
-      "claims": [
-        "lib/matt/style.css"
-      ],
-      "files": [],
-      "base_commit": "9ef4ca855b586dfd025e1b8c0c488eb8520ed98e",
-      "branch": "main",
-      "frame": "03hbiy5kfth8wm9959du05ohr"
-    },
-    {
-      "id": "c9f077bf-4aa4-4d80-8471-c262e13d9166",
-      "ts": "2026-11-28T14:21:17Z",
-      "source": "freebuff",
-      "subject": "nixconfig:cv-site-a11y-20261128-1620",
-      "action": "landed: filter field on matt.bountystash.com — border --rule 1.36:1 -> --muted 5.33:1 light / 6.20:1 dark; placeholder 3.51:1 -> 5.33:1 (opacity .8 dropped) | gate: nix build .#sites.matt-site PASS (site-routing 16 pages, site-links 91 links, 6 PDFs)",
-      "outcome": "done",
-      "claims": [
-        "lib/matt/style.css"
-      ],
-      "files": [],
-      "base_commit": "9ef4ca855b586dfd025e1b8c0c488eb8520ed98e",
-      "branch": "main",
-      "frame": "03hbiwwhgf0gakn4g18po4ako"
     }
   ]
 }

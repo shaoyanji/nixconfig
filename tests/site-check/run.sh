@@ -14,6 +14,10 @@
 # "does not block everything". A parse that is wrong in both directions is the
 # reason this fixture exists.
 #
+# Three more cover what sits around that parse, each a false red on a healthy
+# site: a directive in mixed case, a UTF-8 BOM before the first directive, and a
+# sitemap written on one line instead of one `<loc>` per line.
+#
 # Exit: 0 every case behaves, 1 a case regressed, 2 the fixture cannot run.
 set -uo pipefail
 
@@ -191,6 +195,32 @@ sitemap "$dir" 1
 start_server "$dir"
 run "a sitemap with one URL fails"
 expect "a sitemap with one URL fails" 1 "want at least 2"
+stop_server
+
+# 8. Directive names are case-insensitive in any spelling, not just lower case.
+dir=$(site mixed-case-sitemap)
+robots "$dir" "Allow: /" "SiteMap"
+start_server "$dir"
+run "a mixed-case SiteMap: directive passes"
+expect "a mixed-case SiteMap: directive passes" 0 "0 failed"
+stop_server
+
+# 9. A UTF-8 BOM at the start of robots.txt is common from Windows editors and
+# must not hide the directive on the first line.
+dir=$(site bom-sitemap)
+printf '\xef\xbb\xbfSitemap: %s/sitemap.xml\nUser-agent: *\nAllow: /\n' "$origin" >"$dir/robots.txt"
+start_server "$dir"
+run "a BOM before the first directive passes"
+expect "a BOM before the first directive passes" 0 "0 failed"
+stop_server
+
+# 10. Generators emit the whole sitemap on one line; counting `<loc>` per line
+# reads that as one URL and fails a healthy site.
+dir=$(site one-line-sitemap)
+printf '%s' "<?xml version=\"1.0\" encoding=\"UTF-8\"?><urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\"><url><loc>$origin/a</loc></url><url><loc>$origin/b</loc></url></urlset>" >"$dir/sitemap.xml"
+start_server "$dir"
+run "a sitemap written on one line passes"
+expect "a sitemap written on one line passes" 0 "0 failed"
 stop_server
 
 if [ "$fail" != 0 ]; then

@@ -79,13 +79,17 @@ done
 robots=$(get /robots.txt)
 # An empty body is a failed fetch, not a permissive robots.txt: without this the
 # `Disallow: /` branch below records a pass for a site that answered nothing.
-# CRLF is stripped first because `^Disallow: /$` cannot match a line ending in \r.
+# CRLF is stripped first so a value does not end in \r on a file saved on Windows,
+# and a UTF-8 BOM is stripped because it is invisible on screen but part of the
+# first line's directive name, which would hide a valid `Sitemap:` on line one.
 if [ -n "$robots" ]; then
   verdict 0 "$host/robots.txt answered a body"
 else
   verdict 1 "$host/robots.txt answered a body"
 fi
 robots=${robots//$'\r'/}
+bom=$'\xef\xbb\xbf'
+robots=${robots#"$bom"}
 # Directive names are case-insensitive and the spacing after the colon is not
 # guaranteed: `sitemap:` is valid, and `Disallow:/` blocks every crawler exactly
 # as `Disallow: /` does. Read the file once, normalised — the two anchored greps
@@ -127,7 +131,9 @@ fi
 sitemap=$(get /sitemap.xml)
 printf '%s' "$sitemap" | python3 -c 'import sys, xml.dom.minidom; xml.dom.minidom.parseString(sys.stdin.read())' 2>/dev/null
 verdict $? "$host/sitemap.xml parses as XML"
-locs=$(printf '%s' "$sitemap" | grep -c '<loc>')
+# One `<loc>` per line is a convention, not the format: `grep -c` counts lines,
+# so a generator that writes its sitemap on one line read as a single URL.
+locs=$(printf '%s' "$sitemap" | grep -o '<loc>' | wc -l | tr -d ' ')
 [ "$locs" -ge 2 ]
 verdict $? "$host/sitemap.xml lists $locs URLs (want at least 2)"
 

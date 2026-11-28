@@ -192,16 +192,16 @@ tasks:
       - bash scripts/task/site-copies-check.sh
 
   check:site-check:test:
-    desc: "Fixture for site-check.sh — a lower-case sitemap:, a crawler-blocking Disallow:/, a foreign og:image"
+    desc: "Fixture for site-check.sh — mixed-case and BOM robots spellings, a one-line sitemap, a crawler-blocking Disallow:/, a foreign og:image"
     summary: >
       The published-surface gate is nothing but parses, and it had no fixture: it
       hard-coded https and port 443, so nothing could stand in for the host.
       SCHEME/PORT/IP are the seams, and this serves a fixture site on loopback.
-      The two robots cases are the ones the anchored greps got wrong in opposite
-      directions — `sitemap:` in lower case is valid and failed as missing, while
-      `Disallow:/` without the space blocks every crawler and passed as harmless.
-      Plus a page without rel=canonical, an og:image served from another host, a
-      404 path, and a sitemap listing one URL. No network, no hostname, no eval.
+      Two robots cases are spellings the anchored greps got wrong: lower-case
+      `sitemap:` failed as missing, `Disallow:/` blocks every crawler but passed
+      as harmless. A mixed-case `SiteMap:`, a UTF-8 BOM before the first
+      directive and a one-line sitemap were false reds too. Plus a missing
+      rel=canonical, a foreign og:image, a 404 and a one-URL sitemap.
     cmds:
       - bash tests/site-check/run.sh
 

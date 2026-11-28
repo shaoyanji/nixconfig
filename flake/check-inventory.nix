@@ -30,6 +30,8 @@
     "checks:counts:test" = "leaf";
     "checks:cv:ats" = "leaf";
     "checks:cv:blog" = "leaf";
+    "checks:cv:evidence" = "leaf";
+    "checks:cv:evidence:test" = "leaf";
     "checks:cv:blog:test" = "leaf";
     "checks:cv:downloads:test" = "leaf";
     "checks:cv:letter" = "leaf";

@@ -287,6 +287,36 @@ tasks:
     cmds:
       - bash tests/cv-blog/run.sh
 
+  checks:cv:evidence:
+    desc: "[gate] Every skills claim renders in a CV, names a real artifact, or is dropped"
+    summary: >
+      A skills line is a claim. Four legs over the corpora the PDFs are built
+      from: every stack item appears in a built CV's text, every DevOps keyword in
+      a JSON Resume names a rendered stack item, every provider claim (AWS,
+      Prometheus, Kubernetes…) names an artifact in this tree, and every public
+      packet still matches the stack. Written after 2026-11-27, when resume.cv.json
+      carried a DevOps keyword at Master that nothing rendered and no check read.
+      Called from lane tasks until now. Vars: ARTIFACT=, PACKETS=, ROOT=. Exit 0
+      backed, 1 unbacked claim, 2 cannot tell.
+    env:
+      ARTIFACT: '{{.ARTIFACT | default ""}}'
+      PACKETS: '{{.PACKETS | default ""}}'
+      ROOT: '{{.ROOT | default ""}}'
+    cmds:
+      - bash scripts/task/cv-evidence-check.sh
+
+  checks:cv:evidence:test:
+    desc: Fixture for checks:cv:evidence — a stack item no CV prints, a DevOps keyword the stack lacks
+    summary: >
+      The 2026-11-27 shapes, off a copy of the corpus: a stack item added to the
+      profile that no built PDF prints fails by name, and a DevOps keyword added
+      to resume.cv.json where the stack lacks it fails by name — both the silent
+      class, text in a corpus that no byte comparison sees. A clean copy passes, an
+      absent artifact is cannot-tell. Uses the tree's own build and copies JSON;
+      no build budget, no network.
+    cmds:
+      - bash tests/cv-evidence/run.sh
+
   checks:cv:ats:
     desc: "[gate] The published CV ATS audit is this build, file for file"
     summary: >

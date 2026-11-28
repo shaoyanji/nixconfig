@@ -1,8 +1,31 @@
 {
-  "generated": "2026-11-28T17:32:45Z",
+  "generated": "2026-11-28T17:34:53Z",
   "count": 200,
-  "pin": "448eaf278fc05947320cdef9d92fbe85bcc74a658501b00987018362973e027b",
+  "pin": "ca44cb83329acb412b578c4f8f3071156b110e890afe2bdcd66959bc59d87bb4",
   "turns": [
+    {
+      "id": "9c91412a-3766-48be-bc30-44e0c293798f",
+      "ts": "2026-11-28T17:33:46Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:steward-ssh2-gate-1729",
+      "action": "landed: checks:site:deploy:test — 16 cases over every answer the deploy gate has (another build, hand copy, missing, dangling, unbuilt, eval failure, TARGET refs); mutant gate fails 8. Also intents: declared devin-cli, red on main and refusing any commit that staged turns.json | gate: deploy:test + checks:tasks + checks:intents PASS, pushed 0/0",
+      "outcome": "done",
+      "claims": [
+        "tests/site-deploy",
+        "taskfiles/checks.yml",
+        "flake/check-inventory.nix",
+        "flake/intents.nix"
+      ],
+      "files": [
+        "tests/site-deploy/run.sh",
+        "taskfiles/checks.yml",
+        "flake/check-inventory.nix",
+        "flake/intents.nix"
+      ],
+      "base_commit": "773e21452a149c5f48f5bec005b96695858b768d",
+      "branch": "main",
+      "frame": "03hbjyi5bhb6xtpq0e0j0f2ay"
+    },
     {
       "id": "2cd0e682-43af-476a-9e8a-2075bdd24b36",
       "ts": "2026-11-28T17:29:40Z",
@@ -3144,34 +3167,6 @@
       "base_commit": "10a2712f87f536ab3930fb318e9e7764772db7af",
       "branch": "main",
       "frame": "03hbhnsj39tur4ckdh5rc5wli"
-    },
-    {
-      "id": "38ad9188-0fed-445e-a741-2686700aaf38",
-      "ts": "2026-11-28T10:22:04Z",
-      "source": "devin",
-      "subject": "nixconfig:lumi-clanker-codespaces",
-      "action": "landed: API-first clanker jobs plus overlay-container Nix/devshell/closure offload; gates checks:tasks, checks:nix:shell, checks:nix:lint, checks:host HOST=lumi PASS",
-      "outcome": "done",
-      "claims": [
-        "scripts/task/clanker.sh",
-        "scripts/task/clanker-container.sh",
-        "taskfiles/instabox.yml",
-        ".agents/skills/instabox/SKILL.md",
-        "modules/user/ai/zeroclaw.nix"
-      ],
-      "files": [
-        "scripts/task/clanker.sh",
-        "scripts/task/clanker-container.sh",
-        "scripts/task/instabox.sh",
-        "scripts/task/nix-fmt.sh",
-        "taskfiles/instabox.yml",
-        ".agents/skills/instabox/SKILL.md",
-        "modules/user/ai/zeroclaw.nix",
-        "hosts/lumi.nix"
-      ],
-      "base_commit": "f877e13acd860343f1f8d32de3a7fd24a9a3f642",
-      "branch": "devin/lumi-clanker-codespaces",
-      "frame": "03hbhm69de3ashyk2l62yrv7i"
     }
   ]
 }

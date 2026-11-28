@@ -23,12 +23,31 @@
 # deliberate record, not drift. `.shadow` files are the archive mechanism and
 # exempt by rule.
 #
+# Exit 0 = clean, 1 = dead module(s), 2 = cannot evaluate — and a 2 carries the
+# eval's own words. `2>/dev/null` made every cannot-tell say the same sentence:
+# the gate exited 2 under a parallel sweep in half the runs and passed
+# standalone, and the reason was discarded each time (2026-11-28), so the only
+# way to learn why was to re-run the eval by hand. A gate that cannot judge says
+# what stopped it.
+#
 # Exit 0 = clean, 1 = dead module(s), 2 = cannot evaluate.
 set -uo pipefail
 
 root="$(cd "${1:-.}" && pwd)"
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd "$script_dir/../.." && pwd)"
+
+errfile="$(mktemp)"
+trap 'rm -f "$errfile"' EXIT
+
+# why FILE — the eval's reason, without nix's progress noise. A `warning:` about a
+# dirty git tree is not why anything failed, and two lines of it are enough.
+why() {
+  local reason
+  reason="$(grep -E 'error: .' "$1" 2>/dev/null | head -n 2)"
+  [ -n "$reason" ] || reason="$(grep -vE '^warning:|^$' "$1" 2>/dev/null | head -n 2)"
+  [ -z "$reason" ] || printf '  %s\n' "$reason" >&2
+}
 
 json="$({ nix eval --impure --json --expr "
 let
@@ -39,12 +58,14 @@ in {
   names = map nf.nameOf nf.moduleFiles;
   edges = nf.edges;
   paths = nf.paths;
-}" 2>/dev/null; })" || {
+}" 2>"$errfile"; })" || {
   echo "modules-dead: registry eval failed for $root" >&2
+  why "$errfile"
   exit 2
 }
 [ -n "$json" ] || {
   echo "modules-dead: registry eval empty for $root" >&2
+  why "$errfile"
   exit 2
 }
 

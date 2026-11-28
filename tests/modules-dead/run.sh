@@ -4,6 +4,12 @@
 # worktree; the gate must name every unreachable file and exit 1, not 2.
 # HEAD must stay clean.
 #
+# The cannot-tell case is a case too: a worktree whose `lib/nix-files.nix`
+# throws must exit 2 naming the throw. The gate used to send the eval's stderr
+# to /dev/null, so every 2 said the same sentence — including the intermittent
+# one seen under a parallel sweep (2026-11-28), whose cause was then
+# unrecoverable without re-running the eval by hand.
+#
 # Exit: 0 every case behaves, 1 a case regressed, 2 the fixture cannot run.
 set -uo pipefail
 
@@ -70,6 +76,23 @@ if [ $rc -eq 0 ]; then
 else
   echo "FAIL HEAD: gate refused the live tree"; echo "$out" | tail -6; fail=1
 fi
+
+# A cannot-tell must say why: break the registry the gate imports and the eval's
+# own throw must be the message, not a bare "registry eval failed".
+cp "$tmp/wt/lib/nix-files.nix" "$tmp/nix-files.bak"
+printf '{ ... }: throw "fixture: nix-files registry is broken"\n' >"$tmp/wt/lib/nix-files.nix"
+out=$(bash "$repo/scripts/task/modules-dead-check.sh" "$tmp/wt" 2>&1); rc=$?
+if [ $rc -eq 2 ] && echo "$out" | grep -q 'nix-files registry is broken'; then
+  echo "ok   a failing registry eval exits 2 naming the eval's own reason"
+else
+  echo "FAIL broken registry: rc=$rc — expected exit 2 naming the seeded throw"; echo "$out" | tail -6; fail=1
+fi
+if echo "$out" | grep -q '^warning:'; then
+  echo "FAIL broken registry: nix's progress warning leaked into the reason"; echo "$out" | tail -4; fail=1
+else
+  echo "ok   the reason carries no warning noise"
+fi
+cp "$tmp/nix-files.bak" "$tmp/wt/lib/nix-files.nix"
 
 [ "$fail" = 0 ] && echo "modules-dead:test: all cases pass"
 exit "$fail"

@@ -2643,8 +2643,10 @@ tasks:
       edge walk (lib/nix-files.nix), plus the dynamic channels — inventory
       hmModules strings, leaf-name resolution. Fails on a file no live chain,
       host or library reaches; a dead importer cannot keep a dead service
-      alive. Shadow files are exempt by rule; the declared keeps carry their
-      evidence. No host eval: one flake walk, about a second.
+      alive. Shadow files are exempt by rule; the keeps carry their evidence. A
+      cannot-tell exits 2 printing the eval's own reason, nix's warnings
+      filtered: a 2 under the parallel sweep went unexplained twice while its
+      stderr went to /dev/null. No host eval: one flake walk, about a second.
     cmds:
       - bash scripts/task/modules-dead-check.sh
 
@@ -2653,7 +2655,9 @@ tasks:
     summary: >
       A scratch worktree gains a module nothing imports and a dead service
       hidden behind a dead importer — the gate must exit 1 and name every
-      unreachable file — plus a shadow seed that must pass. HEAD stays clean.
+      unreachable file — plus a shadow seed that must pass and HEAD that stays
+      clean. A worktree whose lib/nix-files.nix throws must exit 2 quoting the
+      seeded throw, with no `warning:` noise in the reason.
     cmds:
       - bash tests/modules-dead/run.sh
 

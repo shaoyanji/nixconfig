@@ -2759,8 +2759,8 @@ tasks:
   checks:zed-mcp:chain:
     desc: "[gate] user.ai does not import zed-mcp without a merge consumer — the dead-import watch"
     summary: >
-      modules/user/ai/zed-mcp.nix renders a Zed context_servers fragment and
-      installs zed-mcp-merge, but the fragment is inert until that merge writes
+      modules/user/ai/zed-mcp.nix rendered a Zed context_servers fragment and
+      installed zed-mcp-merge, but the fragment is inert until that merge writes
       Zed settings.json. No activation, service, keybinding, script or module
       consumed it, so the canonical hmAiFeatures import installed dead HM output.
       If the pilot is revived, its consumer lands with the import. ~0.1 s, no eval.

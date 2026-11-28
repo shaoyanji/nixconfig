@@ -64,12 +64,6 @@
       url = "github:numtide/llm-agents.nix";
       inputs.flake-parts.follows = "flake-parts";
     };
-    # MCP server packages + module framework (Zed context_servers pilot:
-    # github + nixos servers — see modules/user/ai/zed-mcp.nix).
-    mcp-servers-nix = {
-      url = "github:natsukium/mcp-servers-nix";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
     # iets — numtide's Nix client, whose eval cache traces the files an eval
     # reads, so a warm `iets eval` answers a flake attribute in ~25 ms where
     # `nix eval` spends 0.15-1.7 s and never answers from cache. Used by the

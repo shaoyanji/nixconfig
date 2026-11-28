@@ -646,16 +646,17 @@
         |> map (p: lib.removePrefix (toString dir + "/") (toString p)));
   in
     budgetVerdict budget (builtins.listToAttrs (map (pg: {
-      name = pg;
-      value = measuredOf dir pg;
-    }) pages));
+        name = pg;
+        value = measuredOf dir pg;
+      })
+      pages));
   budgetedPages = ["AGENTS.md"] ++ (skillFiles |> map rel);
   budgetMeasured = measuredOf root;
-  budgetHere =
-    budgetVerdict proseBudget (builtins.listToAttrs (map (pg: {
+  budgetHere = budgetVerdict proseBudget (builtins.listToAttrs (map (pg: {
       name = pg;
       value = budgetMeasured pg;
-    }) budgetedPages));
+    })
+    budgetedPages));
   budgetMissing = budgetHere.missing;
   budgetStale = budgetHere.stale;
   budgetDrift = budgetHere.drift;

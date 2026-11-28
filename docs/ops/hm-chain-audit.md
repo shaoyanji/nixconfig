@@ -64,8 +64,9 @@ inert until the merge wrote Zed's `settings.json`, and no activation, service,
 keybinding, script or module ever ran it. On poseidon the nested HM diff was
 exactly the retirement surface and nothing else: `zed-mcp-merge` left
 `home.packages`, `zed/mcp-servers-nix.json` left `xdg.configFile`, and
-`zed-editor` stayed. `checks:zed-mcp:chain` owns the invariant; the module file
-remains as the pilot record under the `checks:modules:dead` keep-list.
+`zed-editor` stayed. The module file was then deleted too: it had no live host
+import, and removing it retired the otherwise-consumerless `mcp-servers-nix`
+flake input. `checks:zed-mcp:chain` owns the no-return invariant.
 
 `home-manager-shared` is imported by exactly two global modules:
 

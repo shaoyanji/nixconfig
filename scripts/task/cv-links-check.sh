@@ -59,7 +59,16 @@ say_fail() { echo "FAIL $*"; fail=$((fail + 1)); }
 echo "cv-links-check: $BASE"
 echo "== headers (a download needs a PDF type; Pages sends no Content-Disposition) =="
 for f in cv.pdf cv-de.pdf cv-energy.pdf cv-energy-de.pdf cv-software.pdf cv-software-de.pdf; do
-  head=$(timeout 30 curl -fsSI "$BASE/$f" | tr -d '\r')
+  # A file the server will not answer for is one FAIL, not the end of the sweep:
+  # `curl -f` exits 22 on a 404 and 28 on a timeout, and a bare assignment under
+  # `set -e` handed that status to the script — the headers after it and the whole
+  # click leg went unread, and `exit 22` was the only verdict anything got.
+  rc=0
+  head=$(timeout 30 curl -fsSI "$BASE/$f" 2>/dev/null | tr -d '\r') || rc=$?
+  if [ "$rc" != 0 ]; then
+    say_fail "$f: no response (curl -f status $rc)"
+    continue
+  fi
   code=$(printf '%s\n' "$head" | awk 'NR==1{print $2}')
   type=$(printf '%s\n' "$head" | awk 'tolower($1)=="content-type:"{print $2}')
   len=$(printf '%s\n' "$head" | awk 'tolower($1)=="content-length:"{print $2}')
@@ -82,7 +91,7 @@ open_page() { # url
 }
 open_page "$BASE" || true
 check() { # page href expected-file
-  local page=$1 href=$2 want=$3 pages hash built
+  local page=$1 href=$2 want=$3 pages hash built rc
   open_page "$BASE$page" || { say_fail "$page: could not open"; return; }
   rm -f "$dir/$want"
   timeout 120 "$AB" download "a.cv[href=\"$href\"]" "$dir/$want" >/dev/null 2>&1 || true
@@ -94,7 +103,15 @@ check() { # page href expected-file
     say_fail "$want: not a PDF ($(file -b "$dir/$want"))"
     return
   fi
-  pages=$(pdfinfo "$dir/$want" | awk '/^Pages/{print $2}')
+  # The same shape one step later: pdfinfo exits 1 on a file that is not a readable
+  # PDF (a truncated download), and the unguarded substitution ended the click leg
+  # there instead of counting the one file it could not read.
+  rc=0
+  pages=$(pdfinfo "$dir/$want" 2>/dev/null | awk '/^Pages/{print $2}') || rc=$?
+  if [ "$rc" != 0 ]; then
+    say_fail "$want: not a readable PDF (pdfinfo status $rc)"
+    return
+  fi
   hash=$(sha256sum "$dir/$want" | cut -d' ' -f1)
   if [ -n "$ARTIFACT" ]; then
     # The guard above proved this path is this tree's build, so a CV it does not

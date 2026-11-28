@@ -4890,36 +4890,18 @@
         tasks = ["images:plan" "images:status" "images:publish" "images:post" "images:gc"];
       };
       body = ''
-        **The queue is a file with a promise.** Each brief carries `every` days and is
+        The queue is a file with a promise: each brief carries `every` days and is
         due when the ledger's last accepted row for that id is older, so the rota
-        refreshes itself and nobody edits a schedule.
+        needs no schedule edit. Nothing publishes that agy has not passed — keep,
+        reroll or reject plus one named defect; a reroll spends one image with that
+        defect, and a failed judge leaves the plate `unjudged`.
 
-        **Nothing publishes that a judge has not passed.** `agy` reads the PNG and
-        answers keep/reroll/reject plus one named defect; a reroll spends one image
-        with that defect, and a failed judge leaves the plate `unjudged`.
-
-        **Four slots, not one.** 01:10, 07:00, 13:20 and 21:20 hold 20/15/10/0 images
-        back for ad-hoc requests and cap the pass at 20/20/20/40; a missed slot is not
-        caught up.
-
-        **Published 2026-11-10.** Fifteen blog banners sit on Cloudinary with the crop
-        in the URL; `images:publish` deploys `index.html` and a tagged manifest, and
-        `images:status` exits 1 when a lane is older than `max_age_days`.
-
-        **The wall prompts were the defect.** `4k, realistic, neumorphism` named no
-        subject and named a UI surface language, so eight character briefs answered
-        with a frosted emblem and the judge kept them. Every brief now names a scene
-        and carries `expect`; `rev: 2` retires the plates the old sentences made.
-
-        **Parked, not re-rolled forever.** Three images without a keep parks a brief for
-        a week (`PARK_AFTER`/`PARK_DAYS`) and `status` counts the set. Eight never-kept
-        briefs used to be due every slot — 16 to 20 plates a slot — while an older wall
-        keep kept `status` green. Each attempt is now its own ledger row with its
-        prompt.
-
-        **Measured 2026-11-10.** Motoko, Guts and 2B rendered from four words; a named
-        subject renders, not the quality tokens, and a name with no scene gave an emblem.
-
+        Four slots (01:10, 07:00, 13:20, 21:20) hold back 20/15/10/0 images and cap
+        the pass at 20/20/20/40; a missed slot is not caught up. Three images without
+        a keep park a brief for a week (`PARK_AFTER`/`PARK_DAYS`), and each attempt is
+        its own ledger row with its prompt. Briefs name a scene and carry `expect`
+        (`rev: 2` retires the old plates); `images:status` exits 1 when a lane is
+        older than `max_age_days`.
       '';
     };
     wall-prompt-family = {
@@ -6398,35 +6380,23 @@
         tasks = ["checks:image-daily" "checks:images:publish:test" "checks:images" "checks:images:ship:test" "images:gate"];
       };
       body = ''
-        The port's end state (verified 2026-11-25): the spend, judge,
-        publish and front-end machinery lives in tools/os/internal/image
-        behind .#cli.image.daily — a symlink onto the `os` umbrella whose
-        argv[0] dispatch selects the image domain — and image-daily-lib.sh
-        resolves the binary via IMAGE_DAILY_BIN, PATH, or a one-off
-        `nix build`. Shell keeps dispatch, env resolution and shims only;
-        cloudinary.sh is deleted with its budget line, the last curl.
+        End state (verified 2026-11-25): spend, judge, publish and front-end live in
+        tools/os/internal/image behind .#cli.image.daily, and image-daily-lib.sh
+        resolves the binary via IMAGE_DAILY_BIN, PATH or a one-off `nix build`. Shell
+        keeps dispatch, env resolution and shims; cloudinary.sh is deleted, the last
+        curl.
 
-        Coverage: the publish fixture is 9 assertions — every gate arm
-        proven on 470c9034^ and strip mutations; 28 unit tests pin the
-        urls.tsv projection, skipReason's burn vocabulary, the ffprobe
-        cache loop and its missing-probe die, deploy_frontend's PAGES
-        gate, both systemd-run vectors (ship-detach, gen-detach), the
-        served poll, cloudinary.go's wire contract against httptest, and
-        genRetry's 401-refresh/429-backoff table plus the gen_once merge
-        contract under a stub cpg (bank=false keeps the session URL).
+        Coverage: a 9-assert publish fixture proves every gate arm on 470c9034^ and
+        strip mutations; 28 unit tests pin urls.tsv, skipReason's burn vocabulary, the
+        ffprobe cache, both systemd-run detach vectors, the served poll and
+        cloudinary.go's wire contract — the test files in refs carry the detail.
 
-        Ported last: image-gen.sh's cpg auth dance and upload_bank —
-        verbs gen, gen-batch, gen-detach; image-gen.sh is a shim over the
-        lib. The bank id derivation (src-relative vs wall/<day>/basename)
-        moved with it.
+        Loose thread: stash@{0} "On main: pre-existing changes" is parked from an
+        aborted concurrent-lane rebase — not mine to pop or drop.
 
-        Loose thread: stash@{0} "On main: pre-existing changes" is parked
-        from an aborted concurrent-lane rebase — not mine to pop or drop.
-
-        Maintenance: the gate greps symbol NAMES — `modelProvider` +
-        `GEMINI_API_KEY` (gen.go), `unjudgedStreak` (plates.go),
-        `shrinkGuard` (briefs.go). A rename fails the gate with a
-        misleading message; keep the names or update the greps in the
+        The gate greps symbol NAMES — `modelProvider` + `GEMINI_API_KEY` (gen.go),
+        `unjudgedStreak` (plates.go), `shrinkGuard` (briefs.go). A rename fails the
+        gate with a misleading message; keep the names or update the greps in the
         same diff.
       '';
     };
@@ -8732,6 +8702,34 @@
         gate exits 2 on x86_64 and only delphi can answer it. Order to close the gap:
         site:path (an evaluable attr, then a loopback server serving a wrong X-Site-Path),
         then site:published over a temp tree, then the CV ATS read-back.
+      '';
+    };
+    push-and-vault-sync-2026-11-28 = {
+      title = "Neither push had failed: measure ahead/behind, and the vault's two remotes are not one target";
+      kind = "decision";
+      status = "ACCEPTED";
+      date = "2026-11-28";
+      summary = "Both sync requests were answered by measurement, not by pushing again: nixconfig main and the vault's origin both sat at 0/0 (89cb086), so a push request starts with rev-list --left-right --count; unmerged origin heads are landings, and the keybase mirror follows origin rather than carrying it.";
+      from = ["shared-worktree-commit-race"];
+      links = ["remote-branch-landing-2026-11-28"];
+      refs = {
+        modules = ["AGENTS.nix" "scripts/task/xs-turn-post.sh"];
+        tasks = ["agents:xs:list" "agents:xs:post"];
+        docs = ["docs/agent-turns.md" "docs/agent-context/HOME-PREAMBLE.md"];
+      };
+      body = ''
+        Measured first: nixconfig `git rev-list --left-right --count
+        main...origin/main` = 0 0 (HEAD 21db0cc7), the vault = 0 0 at 89cb086. No
+        push was lost; the "stale" reading came from the shared checkout.
+
+        A push request is a measurement first: count, push what is ahead, merge a
+        real divergence (`git merge origin/main`, no stash — the tree holds other
+        lanes' edits), never force-push. Unmerged origin heads are landings, not push
+        debt: remote-branch-landing-2026-11-28, merge-cv-plan-2026-11-28.
+
+        Zettels land by `git push origin`; the keybase `private` mirror follows
+        separately (336/38 — divergent, not stale) and never carries because origin
+        did. Narrative to the vault, decisions here.
       '';
     };
   };

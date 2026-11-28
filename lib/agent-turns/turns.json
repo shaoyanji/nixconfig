@@ -1,8 +1,21 @@
 {
-  "generated": "2026-11-28T16:47:03Z",
+  "generated": "2026-11-28T16:47:50Z",
   "count": 200,
-  "pin": "1e7c7ec8e3b5a810e7ae0e8561a586d8b6ae1dea2cf92294eba0b7910688062f",
+  "pin": "7a25d84cdfb920b68c2d952c7ea239e6cd8952bd42c7b594696fab7b0e9b87f2",
   "turns": [
+    {
+      "id": "e35a0896-253b-4bd8-8301-01a6e1bc5f49",
+      "ts": "2026-11-28T16:47:16Z",
+      "source": "freebuff",
+      "subject": "nixconfig:egress-route",
+      "action": "landed: checks:egress:route reads the route's four files (delphi lane endpoints, both proxy binds, frieren's firewall row, the broker's one door); fixture replays bf17a3c6's MagicDNS lanes and exits 1 naming tailnet_domain, 5/5. gate: checks:egress:route PASS",
+      "outcome": "done",
+      "claims": [],
+      "files": [],
+      "base_commit": "c1b9b616bdc0b5b5f65a2e1a409cfcd1e4b545c2",
+      "branch": "main",
+      "frame": "03hbjpf48nao1hmi7n3gdsoy4"
+    },
     {
       "id": "fb325be6-b197-44b4-8c3b-7a5c1375c086",
       "ts": "2026-11-28T16:46:48Z",
@@ -3085,21 +3098,6 @@
       "base_commit": "c992e7926cc3c5386b98988541c3fb57a6565abd",
       "branch": "main",
       "frame": "03hbgtiiftfaw4n4naxsh8vj8"
-    },
-    {
-      "id": "b9e6d45b-eac0-43ab-891e-f4f40249f9e5",
-      "ts": "2026-11-28T07:52:00Z",
-      "source": "freebuff",
-      "subject": "nixconfig:freebuff-hisolutions-note-20261128",
-      "action": "blocked: note hisolutions-packet-polish-2026-11-28 written, agentsNotes.issues [] and ops:notes:show renders, but AGENTS.nix is 521,951 B at HEAD against a 522,000 B shrink-only ceiling and the note adds 3,591 B, so repo-blobs --index demands a 3,542 B trim; not trimming other lanes' note bodies without a call",
-      "outcome": "blocked: AGENTS.nix ceiling needs a 3,542 B trim before the note can be committed",
-      "claims": [
-        "AGENTS.nix"
-      ],
-      "files": [],
-      "base_commit": "c992e7926cc3c5386b98988541c3fb57a6565abd",
-      "branch": "main",
-      "frame": "03hbgsuw152sw76yinky86r5z"
     }
   ]
 }

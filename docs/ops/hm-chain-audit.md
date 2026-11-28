@@ -59,7 +59,7 @@ inventory entry, resolved as `fleet.hmBaseFeatures`/`fleet.hmAiFeatures`
 | aceofspades, aristotle, diogenes, eisen, poseidon, schneeeule, scratch, stark | feature chain (`base nixos dms`), `hmFeatures` = full 7 | own list |
 | ancientace | chain + user override | `EDITOR` mkForce on top of the role |
 | frieren | chain + user overrides | `aria2-user-fallback` off, `hermes-user` on — additive merges |
-| fern | chain + **feature subset** | `hmFeatures` = 6/7 in inventory — drops `desktop` (dwlDesktop owns its compositor); also `antigravity-cli` off per-user |
+| fern | chain + **feature/leaf subsets** | `hmFeatures` = 6/7 in inventory — drops `desktop` (dwlDesktop owns its compositor); `hmAi` subtracts `antigravity-cli` because the APU's broken RDRAND aborts agy |
 | cassini | chain (`base macos`) | darwin — `desktop`/`niri` layer self-gates on Linux; eval-level trap documented in roles/home.nix |
 
 Feature → module map (`roles/home.nix`): `systemd-policy` `dev`

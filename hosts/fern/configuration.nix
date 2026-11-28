@@ -3,7 +3,6 @@
   self,
   pkgs,
   lib,
-  user,
   ...
 }: {
   imports = [
@@ -61,12 +60,6 @@
   # to write is gone with the pilot — it existed only for Ryoku's QML side.
   programs.kdeconnect.enable = true;
   services.avahi.enable = lib.mkDefault true;
-
-  # Antigravity CLI (agy) crashes on fern due to Ryzen 3 3250U broken RDRAND
-  # ("RDRAND is not reliable on this platform; disabling"), which causes BoringSSL's
-  # CRNGT self-test to abort. Exclude local agy from the closure; agy-remote is still
-  # available to offload agent sessions to frieren.lan.
-  home-manager.users.${user.name}.programs.antigravity-cli.enable = false;
 
   # Vega 3 iGPU — Mesa/radeonsi; amdgpu drives it (modesetting by DRI3
   # under Wayland). Redistributable firmware covers the APU + laptop

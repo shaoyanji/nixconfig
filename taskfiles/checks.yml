@@ -2589,19 +2589,18 @@ tasks:
       - bash tests/nixvim-chain/run.sh
 
   checks:antigravity:chain:
-    desc: "[gate] roles.home may not shadow the antigravity-cli HM leaf — the dead-import watch"
+    desc: "[gate] user.ai owns the antigravity-cli HM leaf; fern subtracts it — the dead-import watch"
     summary: >
       user.ai.antigravity-cli is owned by the hmAiFeatures leaf list: the module
-      itself says being imported is the enable decision. roles.home's ai feature
-      re-imported it while every desktop chain already reached it through
-      minimal → user.ai, so the duplicate was dead eval weight and made the leaf
-      impossible to subtract. The leaf owns the import; roles.home carries only
-      selector-daemon. ~0.1 s, no eval.
+      itself says being imported is the enable decision. roles.home may not
+      shadow that import, and fern — whose Ryzen APU cannot run agy — must
+      subtract the leaf through hmAi rather than disabling an option on a dead
+      import. ~0.1 s, no eval.
     cmds:
       - bash scripts/task/antigravity-chain-check.sh
 
   checks:antigravity:chain:test:
-    desc: Fixture for checks:antigravity:chain — seeds the shadowing roles.home import, exit 1 naming it
+    desc: Fixture for checks:antigravity:chain — seeds the shadowing import and fern's dead option disable, exit 1 naming both
     cmds:
       - bash tests/antigravity-chain/run.sh
 

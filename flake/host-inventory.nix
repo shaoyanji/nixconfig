@@ -159,6 +159,9 @@ in
       # netbook and scratch adopt.
       features = ["base" "nixos" "dms" "disko"];
       hmFeatures = hmDesktopBase ++ hmDesktopSuite;
+      # The Ryzen 3 3250U's broken RDRAND makes BoringSSL abort agy. Subtract
+      # the leaf here rather than disabling an option its import owns.
+      hmAi = lib.remove "antigravity-cli" user.hmAiFeatures;
       modules = [
         ../hosts/fern/configuration.nix
         (import ../hosts/fern/disko.nix {device = "/dev/nvme0n1";})

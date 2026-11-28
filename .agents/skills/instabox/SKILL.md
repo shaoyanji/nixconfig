@@ -43,27 +43,25 @@ makes is one HTTP request, and everything is already in the closure (`curl`,
 
 ## SSH without their CLI
 
-The gateway terminates SSH, so a connection is `ssh -p <port> <token>@<host>`
-with a token as the login — no key is placed on the machine and no config block
-is maintained. Mint one with the API:
+Prefer the bootstrapped Cloudflare tunnel path. `ssh-setup clanker` writes a
+cache-local ed25519 key, pins the machine host key fetched through the
+authenticated API, and `ssh`/`run` automatically use that path when its
+`<id>.cfssh.json` exists. Cloudflare is currently public key-only SSH at the
+edge; it does not yet have a Cloudflare Access policy or an automated key
+rotation lane. Treat interactive SSH as operator control, not the ZeroClaw
+agent lane.
 
-```bash
-curl -q -sS -H @<(printf 'X-API-Key: %s
-' "$INSTABOX_API_KEY") \
-  -H 'Content-Type: application/json' \
-  -d '{"name":"fleet-agent","ttlSeconds":604800}' \
-  https://api.instabox.sh/v1/machines/<m_…>/ssh-tokens | jq -r .command
-```
+The gateway fallback mints a seven-day token whose username is the credential.
+The script keeps that token inside a mode-0600 generated ssh config instead of
+`<token>@host` argv. Before first use it scans the gateway host key and refuses
+unless the key matches the API response's `hostKeyFingerprint`; after that it
+uses `StrictHostKeyChecking=yes` with the cache known_hosts. Lumi cannot reach
+the gateway keyscan path at present, so the fallback fails closed here rather
+than weakening verification.
 
-Reference: <https://instabox.sh/docs/api-reference/connections/issue-an-ssh-token-for-a-plain-%60ssh%60-command-without-a-key>.
-The script caches that reply in `~/.cache/nixconfig-instabox/<id>.ssh.json`
-(mode 0600) and re-mints two minutes before expiry, so an ssh costs one API call
-a week rather than one a connection. `DELETE /v1/machines/<id>/ssh-tokens`
-revokes every token of the machine at once.
-
-The gateway's host key is what a first connection asks to confirm; the script
-pins it with `StrictHostKeyChecking=accept-new` into a cache `known_hosts`
-instead of a prompt that would hang an unattended run.
+`token` still prints the raw ssh line for tools that cannot read sops. Treat
+that output as a password. `DELETE /v1/machines/<id>/ssh-tokens` revokes every
+token of the machine at once.
 
 ## Traps that cost a run
 

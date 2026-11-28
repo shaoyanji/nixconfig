@@ -59,16 +59,30 @@ load_key() {
 }
 
 api() {
-  local method="$1" path="$2" body="${3:-}" out
+  local method="$1" path="$2" body="${3:-}" out code
+  local -a extra=()
   load_key
+  [ -z "${API_IDEMPOTENCY_KEY:-}" ] || extra=(-H "Idempotency-Key: $API_IDEMPOTENCY_KEY")
   if [ -n "$body" ]; then
     out="$(curl -q -sS --max-time 90 -X "$method" \
-      -H @<(printf 'X-API-Key: %s\n' "$KEY") -H 'Content-Type: application/json' \
-      --data-binary "$body" "$API$path")" || die "network: $API$path unreachable"
+      "${extra[@]}" -H @<(printf 'X-API-Key: %s\n' "$KEY") -H 'Content-Type: application/json' \
+      --data-binary "$body" -w '\n%{http_code}' "$API$path")" || die "network: $API$path unreachable"
   else
     out="$(curl -q -sS --max-time 90 --retry 2 -X "$method" \
-      -H @<(printf 'X-API-Key: %s\n' "$KEY") "$API$path")" || die "network: $API$path unreachable"
+      "${extra[@]}" -H @<(printf 'X-API-Key: %s\n' "$KEY") \
+      -w '\n%{http_code}' "$API$path")" || die "network: $API$path unreachable"
   fi
+  code="$(printf '%s' "$out" | tail -1)"
+  out="$(printf '%s' "$out" | sed '$d')"
+  case "$code" in
+    2*) ;;
+    *)
+      if jq -e '.error.code' >/dev/null 2>&1 <<<"$out"; then
+        die "$(jq -r '"api " + .error.code + ": " + (.error.message // "")' <<<"$out")"
+      fi
+      die "api http $code from $API$path"
+      ;;
+  esac
   if jq -e '.error.code' >/dev/null 2>&1 <<<"$out"; then
     die "$(jq -r '"api " + .error.code + ": " + (.error.message // "")' <<<"$out")"
   fi
@@ -113,7 +127,7 @@ put_file() {
 
 get_file() {
   local id="$1" remote_path="$2" local_file="$3"
-  local tmp code
+  local tmp code body
   load_key
   mkdir -p "$(dirname "$local_file")"
   tmp="$local_file.tmp.$$"
@@ -129,7 +143,9 @@ get_file() {
       mv "$tmp" "$local_file"
       ;;
     *)
-      file_error download "$code" "$(cat "$tmp" 2>/dev/null || true)"
+      body="$(cat "$tmp" 2>/dev/null || true)"
+      rm -f "$tmp"
+      file_error download "$code" "$body"
       ;;
   esac
 }
@@ -583,6 +599,7 @@ case "$cmd" in
     ;;
   start | stop | suspend | resume | wake)
     id="$(resolve "${1:-}")"
+    API_IDEMPOTENCY_KEY="$(cat /proc/sys/kernel/random/uuid)"
     out="$(api POST "/v1/machines/$id/$cmd" '{}')"
     printf '%s: %s requested (%s)\n' "$cmd" "$id" \
       "$(jq -r '.operationId // .id // "no operation id"' <<<"$out")"

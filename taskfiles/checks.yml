@@ -83,6 +83,8 @@ tasks:
       - task: checks:services:retired
       - task: checks:services:retired:test
       - task: checks:modules:validate:test
+      - task: checks:profiles:retired
+      - task: checks:profiles:retired:test
       - task: checks:nushell:abi:test
       - task: checks:nixvim:chain
       - task: checks:nixvim:chain:test
@@ -2576,6 +2578,23 @@ tasks:
     desc: Fixture for checks:shell:chain — seeds the three shadowing chain imports, exit 1 naming them
     cmds:
       - bash tests/shell-chain/run.sh
+
+  checks:profiles:retired:
+    desc: "[gate] A profile/global module whose enable is never set — the services:retired shape one layer up"
+    summary: >
+      server-hardening sat imported in frieren for years, knob-declared for
+      frieren+delphi, enabled nowhere. Enablement channels are the dotted form,
+      the block form, and mkDefault through another module (desktop-client
+      enables nasMedia); a module is dead only when NOTHING enables any of its
+      option trees. Holds are declared in the script with evidence. Text scan,
+      ~1 s, no eval.
+    cmds:
+      - bash scripts/task/profiles-retired-check.sh
+
+  checks:profiles:retired:test:
+    desc: Fixture for checks:profiles:retired — seeds a never-enabled profile, exit 1 naming it
+    cmds:
+      - bash tests/profiles-retired/run.sh
 
   checks:modules:validate:test:
     desc: Fixture for checks:modules:validate — missing-file knob and corrupt TOML exit nonzero

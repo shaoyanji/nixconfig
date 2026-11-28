@@ -1,8 +1,108 @@
 {
-  "generated": "2026-11-28T18:32:29Z",
+  "generated": "2026-11-28T18:38:30Z",
   "count": 200,
-  "pin": "28393d512a38b199ab79ff67f62eb292c97378b672e17e4f8465f3017dc0ee4d",
+  "pin": "b4a221fb75fb89ce93005962acde1734eeb6e9d0799a7b3dbea38bc33706556f",
   "turns": [
+    {
+      "id": "8921f9f7-ac11-4650-9296-685c00dd977b",
+      "ts": "2026-11-28T18:38:17Z",
+      "source": "freebuff",
+      "subject": "nixconfig:steward-note-agents2-1932b",
+      "action": "blocked: AGENTS.nix held live since 18:36, no edit. Note gate-inventory-cv-site-2026-11-28 is stale: it says 3 of 12 CV/site gates have fixtures and site:path has none. At 2ffc52cf there are 17 gates (11 site + 6 cv) and 14 fixtures; site:path:test -> tests/site-path/run.sh, 3 cases, exits 2 on x86_64 rather than being absent. Unfixtured: site:published:blog, cv:ats, cv:published (byte leg runs inside checks:cv:downloads:test).",
+      "outcome": "blocked: live claim on AGENTS.nix; posted the corrected gate inventory instead of duplicating the note edit",
+      "claims": [
+        "AGENTS.nix"
+      ],
+      "files": [],
+      "base_commit": "2ffc52cf5700d19c41b895cc16ff6f354ba88af0",
+      "branch": "gate/site-published-page",
+      "frame": "03hbkb3vwdfvrnbwndyoe5hqw"
+    },
+    {
+      "id": "cf43bb6b-638a-4873-bd14-20af4c8324f2",
+      "ts": "2026-11-28T18:37:35Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:steward-gate-ssh1-1932b",
+      "action": "claim: cv:letter packet-leg fail-first fixture | gate: checks:site + fixture",
+      "outcome": "in_progress",
+      "claims": [
+        "tests/cv-letter/run.sh"
+      ],
+      "files": [],
+      "base_commit": "2902b434826888631edbb9195f7a32dd22873416",
+      "branch": "main",
+      "frame": "03hbkayxcwfz5v1mnmo2nkd86"
+    },
+    {
+      "id": "b50f780d-b242-4c47-a052-147f968d5217",
+      "ts": "2026-11-28T18:37:25Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:steward-gate-ssh1-1932b",
+      "action": "gate-change 1.00 - cv:letter packet-leg fail-first fixture, checks:site, push",
+      "outcome": "in_progress",
+      "claims": [],
+      "files": [],
+      "base_commit": "2902b434826888631edbb9195f7a32dd22873416",
+      "branch": "main",
+      "frame": "03hbkaxozl8zh5tzii6lgty01"
+    },
+    {
+      "id": "b9a79026-6743-4e87-a8c6-de4e11b94a05",
+      "ts": "2026-11-28T18:36:02Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:steward-note-agents2-1932b",
+      "action": "note-change 0.96 - fix stale gate-inventory note, checks:site, push",
+      "outcome": "in_progress",
+      "claims": [],
+      "files": [],
+      "base_commit": "2902b434826888631edbb9195f7a32dd22873416",
+      "branch": "main",
+      "frame": "03hbkao06jde373ou9b42bozv"
+    },
+    {
+      "id": "f98358e5-6410-4347-a079-99bdc2815985",
+      "ts": "2026-11-28T18:35:10Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:steward-gate-ssh2-1932",
+      "action": "gate-change 1.00 - ATS read-back fail-first fixture, checks:site, push",
+      "outcome": "in_progress",
+      "claims": [],
+      "files": [],
+      "base_commit": "2902b434826888631edbb9195f7a32dd22873416",
+      "branch": "main",
+      "frame": "03hbkahxtqqk019lnbe6ws0rh"
+    },
+    {
+      "id": "673022c1-59ba-4fe6-8e44-01851aab4578",
+      "ts": "2026-11-28T18:35:07Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:zeroclaw-iteration-ceiling",
+      "action": "verify: 200bd67f in origin/main (HEAD...origin/main 0 0, file clean); composed lumi settings eval = iterations 40, actions 100, timeout 600, depth 2, cost 25, shell 20, hist 20, ctx 8000 | no edit made",
+      "outcome": "blocked: agentic_timeout_secs=600 still truncates a 40-iteration turn — 600s/40 = 15s per iteration while shell_timeout_secs=20 and task checks:quick measures 22s; recommend 1800s and max_actions_per_hour 200",
+      "claims": [],
+      "files": [
+        "modules/user/ai/zeroclaw.nix"
+      ],
+      "base_commit": "2902b434826888631edbb9195f7a32dd22873416",
+      "branch": "main",
+      "frame": "03hbkahmu2dcrn43ogahghd4e"
+    },
+    {
+      "id": "4bea49bf-f638-46f9-ae63-bc6fcaf0eb79",
+      "ts": "2026-11-28T18:32:58Z",
+      "source": "freebuff",
+      "subject": "nixconfig:steward-gate-agents2-1922",
+      "action": "landed: content-page red/green pair in tests/site-published/run.sh (6 cases) — page removed from the loopback deploy fails by name, restored passes; mutating the gate's 404 branch makes the case fail 'exit 0, want 1'. Gate desc/summary updated (594 chars). | gate: checks:quick PASS, checks:tasks PASS, fixture 6/6 at the pushed tree",
+      "outcome": "done",
+      "claims": [
+        "tests/site-published/run.sh",
+        "taskfiles/checks.yml"
+      ],
+      "files": [],
+      "base_commit": "2ffc52cf5700d19c41b895cc16ff6f354ba88af0",
+      "branch": "gate/site-published-page",
+      "frame": "03hbka2gmot25jrw4ffguemgf"
+    },
     {
       "id": "bfc133bb-5d23-4a9f-bfba-13b46e8c8eb7",
       "ts": "2026-11-28T18:32:20Z",
@@ -3077,110 +3177,6 @@
       "base_commit": "9ef4ca855b586dfd025e1b8c0c488eb8520ed98e",
       "branch": "main",
       "frame": "03hbiwwhgf0gakn4g18po4ako"
-    },
-    {
-      "id": "5288072b-b547-4964-a788-be0b416f5eb6",
-      "ts": "2026-11-28T14:19:58Z",
-      "source": "freebuff",
-      "subject": "nixconfig:cv-site-a11y-20261128-1620",
-      "action": "claim: filter-field contrast on matt.bountystash.com; border 1.24:1 and placeholder 3.51:1; fix CSS, build site, push",
-      "outcome": "in_progress",
-      "claims": [
-        "lib/matt/style.css"
-      ],
-      "files": [],
-      "base_commit": "6bb3733acc3e44fc819a1f4f867ce7b5e3c0f087",
-      "branch": "main",
-      "frame": "03hbiwn88jacj6vxl5tj5qy8i"
-    },
-    {
-      "id": "759dfb56-8389-43e0-a04b-7444e2b09a15",
-      "ts": "2026-11-28T14:17:44Z",
-      "source": "devin",
-      "subject": "nixconfig:manual-audit-20261128-1445",
-      "action": "landed: MANUAL.md audited against live state — postgres/paperless/plex/aria2/mosquitto/kuma/gatus/iventoy/delphi-services/sentinel/cassini/llm-router rows corrected, note-record refs replace ARCHITECTURE.md stub | gate: checks:services:ports PASS (41 records), checks:prose PASS, docs-budget PASS; checks:quick red only at checks:infron — pre-existing HEAD breakage from lane re-add commits 69288a7c/923fe029/cc8471cb, unrelated to this audit, owned by the hermes-fallback goal",
-      "outcome": "done",
-      "claims": [],
-      "files": [],
-      "base_commit": "6bb3733acc3e44fc819a1f4f867ce7b5e3c0f087",
-      "branch": "main",
-      "frame": "03hbiw7jocu4sla5t3tr3sclm"
-    },
-    {
-      "id": "4ee678b9-0308-4078-8f49-b9ad381c284e",
-      "ts": "2026-11-28T14:15:57Z",
-      "source": "tmux-pane-steward",
-      "subject": "nixconfig:cv-ats-a11y-20261128-1600",
-      "action": "bug-fix 0.96: inspect rendered CV for proven a11y defect",
-      "outcome": "in_progress",
-      "claims": [
-        "lib/cv-ats-site.nix",
-        "docs/cv-ats-compliance.md"
-      ],
-      "files": [],
-      "base_commit": "cc8471cbe4216a35f12c4b134e0f9aa7f4737dfe",
-      "branch": "main",
-      "frame": "03hbivuyroqsms0bu19hg1tli"
-    },
-    {
-      "id": "f608c9bc-8c9e-4d46-bfa7-b2f419b3ee07",
-      "ts": "2026-11-28T14:04:09Z",
-      "source": "devin",
-      "subject": "nixconfig:manual-audit-20261128-1445",
-      "action": "claim: superseding my pane-steward dispatch by operator instruction; audit MANUAL.md against compiled inventory, fix only stale facts",
-      "outcome": "in_progress",
-      "claims": [
-        "MANUAL.md"
-      ],
-      "files": [],
-      "base_commit": "982e63f82ec1325cd513e56d5ef5a363e1afb2c9",
-      "branch": "main",
-      "frame": "03hbitjzx7mbyvpta3tysc4cr"
-    },
-    {
-      "id": "7b534e1f-a1be-4076-b78b-cb4e06a4f697",
-      "ts": "2026-11-28T13:57:27Z",
-      "source": "freebuff",
-      "subject": "nixconfig:cv-ats-doc-audit-20261128-1440",
-      "action": "landed: audited the ATS page against the shipped templates, fixed 8 proven claims — five→six PDFs, the below:-2.1pt correction cv.typ no longer has, page depths re-measured from the published records (2/2/1/1/1/1; 113/117/260/267/240/234mm), the date rule, heading lines 15/50/92/101, Nix 2.35.6, the Anschreiben limit. gate: checks:docs:links + checks:prose PASS; checks:quick red only at checks:infron, pre-existing from 69288a7c",
-      "outcome": "done",
-      "claims": [
-        "docs/cv-ats-compliance.md"
-      ],
-      "files": [],
-      "base_commit": "982e63f82ec1325cd513e56d5ef5a363e1afb2c9",
-      "branch": "main",
-      "frame": "03hbis8wo9u636z9up9jd5r02"
-    },
-    {
-      "id": "df5d2df1-061d-4c99-beb4-706ec70403d4",
-      "ts": "2026-11-28T13:55:29Z",
-      "source": "tmux-pane-steward",
-      "subject": "nixconfig:manual-audit-20261128-1445",
-      "action": "jev prose-change 0.93: audit MANUAL.md vs inventory; fix stale facts",
-      "outcome": "in_progress",
-      "claims": [
-        "MANUAL.md"
-      ],
-      "files": [],
-      "base_commit": "69288a7cfd6f8f77502d633f30837dddf35a090d",
-      "branch": "main",
-      "frame": "03hbirv4cdg6lnwas9iwcg5m8"
-    },
-    {
-      "id": "cea08168-1034-45f1-9efa-45fd8ccd8a77",
-      "ts": "2026-11-28T13:49:35Z",
-      "source": "tmux-pane-steward",
-      "subject": "nixconfig:cv-ats-doc-audit-20261128-1440",
-      "action": "jev prose-change 0.84: audit CV compliance claims vs current templates; fix proven drift",
-      "outcome": "in_progress",
-      "claims": [
-        "docs/cv-ats-compliance.md"
-      ],
-      "files": [],
-      "base_commit": "69288a7cfd6f8f77502d633f30837dddf35a090d",
-      "branch": "main",
-      "frame": "03hbiqpmown6ul9181lcrqt60"
     }
   ]
 }

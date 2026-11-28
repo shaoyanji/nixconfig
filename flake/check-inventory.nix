@@ -219,6 +219,8 @@
     "checks:modules:dead:test" = "leaf";
     "checks:services:retired" = "leaf";
     "checks:modules:validate:test" = "leaf";
+    "checks:profiles:retired" = "leaf";
+    "checks:profiles:retired:test" = "leaf";
     "checks:services:retired:test" = "leaf";
     "checks:json:lint:test" = "leaf";
     "checks:toolcall" = "leaf";

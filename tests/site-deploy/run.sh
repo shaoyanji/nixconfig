@@ -63,6 +63,9 @@ the console bundle missing its index.html is refused
 console data that drifted from the corpus is refused
 a console bundle older than its sources is refused
 a console bundle built after its clean sources passes
+an upload that names no deployment is not a success
+a page still answering 404 is not a live deployment
+a deployment answering every page is live
 site-target deploy refuses a stale surface and delivers nothing
 site-target deploy delivers this tree's build"
 
@@ -93,10 +96,30 @@ chmod +x "$stub/nix"
 # request can leave the machine.
 cat >"$stub/wrangler" <<'EOF'
 #!/usr/bin/env bash
-echo "STUB-UPLOADER $*"
-exit 99
+# Unreached by default: the marker exits 99 so a skipped gate fails the case
+# loudly. STUB_URL turns it into an upload that reports one deployment, which is
+# what the readiness cases below need; STUB_URL=none is an upload that names none.
+case "${STUB_URL:-}" in
+  "") echo "STUB-UPLOADER $*"; exit 99 ;;
+  none) echo "Deployment complete!"; exit 0 ;;
+  *) echo "Deployment complete! $(date -u +%FT%TZ)"; echo "  ${STUB_URL}"; exit 0 ;;
+esac
 EOF
 chmod +x "$stub/wrangler"
+
+# Stands in for the readiness probe: pages-deploy asks curl for `%{http_code}` on
+# every page and the last argument is the URL. STUB_CURL_404 names pages that stay
+# 404, so a half-attached manifest is a case and not a wait.
+cat >"$stub/curl" <<'EOF'
+#!/usr/bin/env bash
+for arg in "$@"; do url=$arg; done
+code=200
+for bad in ${STUB_CURL_404:-}; do
+  case "$url" in *"$bad") code=404 ;; esac
+done
+printf '%s' "$code"
+EOF
+chmod +x "$stub/curl"
 
 printf 'built\n' >"$tmp/tree/index.html"
 cp -a "$tmp/tree/." "$tmp/hand/"
@@ -253,8 +276,11 @@ run_pages() { # name want needle dir manifest [VAR=val ...]
   fi
   # The uploader resolves a binary, reads a token and execs wrangler; none of its
   # output may appear when the gate said no. WRANGLER= points that resolution at a
-  # stub, so a skipped gate fails here instead of reaching Cloudflare.
-  if grep -qi 'wrangler\|STUB-UPLOADER' <<<"$out"; then
+  # stub, so a skipped gate fails here instead of reaching Cloudflare. A case that
+  # sets STUB_URL means to reach it, and is judged by what the readiness half did.
+  local expect_reached=1
+  case " $* " in *" STUB_URL="*) expect_reached=0 ;; esac
+  if [ "$expect_reached" = 1 ] && grep -qi 'wrangler\|STUB-UPLOADER' <<<"$out"; then
     echo "FAIL ${name}: the uploader was reached after the gate refused"
     printf '%s\n' "$out" | sed 's/^/     /'
     fail=1
@@ -382,6 +408,33 @@ run_target "site-target deploy refuses a stale surface and delivers nothing" 1 \
 run_target "site-target deploy delivers this tree's build" 0 \
   "Publishing 'proof'|Serving " \
   "$tmp/link" STUB_BUILT="$tree_real"
+
+# The readiness half of a CV publish: wrangler saying "complete" is not the
+# signal, the deployment's own hostname answering every page the artifact carries
+# is. A page that stays 404 must fail the task, or the run ships a site with a
+# hole in it.
+live_manifest="$tmp/manifest-live.json"
+mkdir -p "$tmp/live/contact/thanks"
+printf 'built\n' >"$tmp/live/index.html"
+printf 'thanks\n' >"$tmp/live/contact/thanks/index.html"
+cat >"$live_manifest" <<EOF
+{"defaultTarget":"proof","targets":{"proof":{"buildCommand":"nix build --builders \"\" .#sites.matt-site","outputPath":"$tmp/live","deployMethod":"pages","deployTarget":"proof"}}}
+EOF
+live_dir="$(readlink -f "$tmp/live")"
+
+run_pages "an upload that names no deployment is not a success" 1 \
+  "no deployment URL" \
+  "$live_dir" "$live_manifest" STUB_BUILT="$live_dir" STUB_URL=none
+
+run_pages "a page still answering 404 is not a live deployment" 1 \
+  "still answers|do not ship this" \
+  "$live_dir" "$live_manifest" STUB_BUILT="$live_dir" \
+  STUB_URL=https://abc123.proof.pages.dev STUB_CURL_404=/contact/thanks/ PAGES_WAIT_SECONDS=1
+
+run_pages "a deployment answering every page is live" 0 \
+  "is live (200 on 2 path(s))" \
+  "$live_dir" "$live_manifest" STUB_BUILT="$live_dir" \
+  STUB_URL=https://abc123.proof.pages.dev PAGES_WAIT_SECONDS=1
 
 for name in "${ran[@]}"; do
   grep -qxF -- "$name" <<<"$expected" || {

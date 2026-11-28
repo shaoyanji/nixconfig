@@ -1,8 +1,40 @@
 {
-  "generated": "2026-11-28T18:28:04Z",
+  "generated": "2026-11-28T18:29:19Z",
   "count": 200,
-  "pin": "acea66425a9bf844d7936066c6563389cc6103151766590b64e75b00cd841509",
+  "pin": "232a18ca9525d81072f11b06e09b6e157d1d3eae64764de853efe7e43897c409",
   "turns": [
+    {
+      "id": "8f618dfc-636d-4e8e-982e-b7425f4b1de4",
+      "ts": "2026-11-28T18:29:00Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:steward-chain-ssh4-1928",
+      "action": "chain-change 0.99 - byte-prove one HM chain before pruning, regression gate, checks:host, push",
+      "outcome": "in_progress",
+      "claims": [
+        "modules/home-manager",
+        "checks:host"
+      ],
+      "files": [],
+      "base_commit": "200bd67f9e310a80b185419b6793efe6259cd2ce",
+      "branch": "main",
+      "frame": "03hbk9almdbcxbrfztpyxqn7m"
+    },
+    {
+      "id": "a1e7bd3c-8f1d-4e2c-bace-9fcb0d2c79ab",
+      "ts": "2026-11-28T18:29:00Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:steward-gate-agents1-1928",
+      "action": "gate-change 1.00 - next missing module gate fail-first, red→green, quick+inventory, push",
+      "outcome": "in_progress",
+      "claims": [
+        "modules",
+        "flake/check-inventory.nix"
+      ],
+      "files": [],
+      "base_commit": "200bd67f9e310a80b185419b6793efe6259cd2ce",
+      "branch": "main",
+      "frame": "03hbk9al2xcv34repuflsxh5u"
+    },
     {
       "id": "69cf6af1-e6df-4a33-a416-5bd27309d536",
       "ts": "2026-11-28T18:27:39Z",
@@ -3145,41 +3177,6 @@
       "base_commit": "64470fddb4987e8e5b2d5d8d33ac50ec8f94f4c0",
       "branch": "main",
       "frame": "03hbikl4787ga5sugqws659co"
-    },
-    {
-      "id": "522629ef-f65a-45e8-92a9-93b902b2c0b2",
-      "ts": "2026-11-28T13:18:01Z",
-      "source": "tmux-pane-steward",
-      "subject": "nixconfig:freebuff-publish-gate",
-      "action": "drove agents:2 freebuff publish lane: CV gate + site byte-compare, deploy on drift (jev publish 0.92)",
-      "outcome": "in_progress",
-      "claims": [
-        "scripts/task/cv-ats-check.sh",
-        "scripts/task/cv-links-check.sh",
-        "scripts/task/cv-evidence-check.sh",
-        "scripts/task/site-published-check.sh",
-        "scripts/task/pages-deploy.sh"
-      ],
-      "files": [],
-      "base_commit": "64470fddb4987e8e5b2d5d8d33ac50ec8f94f4c0",
-      "branch": "main",
-      "frame": "03hbikjjud46vh4qh6tif5tqt"
-    },
-    {
-      "id": "bd69b946-45e2-449f-ae87-cf11030afb67",
-      "ts": "2026-11-28T13:17:02Z",
-      "source": "freebuff",
-      "subject": "nixconfig:freebuff-publish-gate",
-      "action": "claim: publish lane — matt:build, then cv-ats-check (--deployed), cv-links-check, cv-evidence-check, site-published-check at origin/main; publish only on drift",
-      "outcome": "in_progress",
-      "claims": [
-        "sites/matt-site",
-        "taskfiles/checks.yml"
-      ],
-      "files": [],
-      "base_commit": "64470fddb4987e8e5b2d5d8d33ac50ec8f94f4c0",
-      "branch": "main",
-      "frame": "03hbikcog5ldzh8f6qm12tu0a"
     }
   ]
 }

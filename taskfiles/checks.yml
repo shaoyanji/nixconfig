@@ -70,6 +70,7 @@ tasks:
       - task: checks:nushell:abi
       - task: checks:modules:dead
       - task: checks:modules:dead:test
+      - task: checks:nushell:abi:test
       - task: checks:json:lint:test
       - task: checks:toon
       - task: checks:toon:surfaces
@@ -2148,6 +2149,16 @@ tasks:
       from the pinned nixpkgs, builds nothing.
     cmds:
       - bash scripts/task/nushell-abi-check.sh
+
+  checks:nushell:abi:test:
+    desc: Regression fixture for checks:nushell:abi (drifted pin, dead evaluator, live pin)
+    summary: >
+      Proves the ABI watch can fail. A `nix` shim on PATH answers the script's
+      evals with a split pin — nushell ahead of polars — and the unmodified
+      script must exit 1 naming the drifted plugin; a dead evaluator must exit
+      2, never the drift code; the live pin passes unshimmed. No eval, ~1 s.
+    cmds:
+      - bash tests/nushell-abi/run.sh
 
   checks:json:lint:
     desc: Validate that every tracked JSON file parses — the guard for tool-written JSON edits

@@ -168,6 +168,7 @@
     "checks:site:orphans" = "leaf";
     "checks:site:orphans:ats" = "leaf";
     "checks:site:path" = "leaf";
+    "checks:site:path:test" = "leaf";
     "checks:site:published" = "leaf";
     "checks:site:published:ats" = "leaf";
     "checks:site:published:blog" = "leaf";

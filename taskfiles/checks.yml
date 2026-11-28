@@ -1334,6 +1334,19 @@ tasks:
     cmds:
       - bash scripts/task/site-drift.sh
 
+  checks:site:path:test:
+    desc: "Regression fixture for checks:site:path (a stale delphi-site generation)"
+    summary: >
+      The gate was red live on 2026-11-28: the vhost still answered with the
+      previous `delphi-site` generation after the tree moved, and every path was
+      a 200 with nothing else to see. This serves a genuinely earlier
+      `*-delphi-site` store path from this machine on loopback and requires exit
+      1 naming served and tree, then this tree's own outPath for exit 0, then a
+      headerless answer for exit 2. The attr is aarch64 only, so this is not in
+      `checks:quick`: off that host it reports cannot tell, never a pass.
+    cmds:
+      - bash tests/site-path/run.sh
+
   checks:site:published:
     desc: "[gate] The live Pages site is byte for byte the build origin/main makes"
     summary: >

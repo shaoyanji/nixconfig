@@ -1,8 +1,83 @@
 {
-  "generated": "2026-11-28T18:29:44Z",
+  "generated": "2026-11-28T18:32:29Z",
   "count": 200,
-  "pin": "232a18ca9525d81072f11b06e09b6e157d1d3eae64764de853efe7e43897c409",
+  "pin": "28393d512a38b199ab79ff67f62eb292c97378b672e17e4f8465f3017dc0ee4d",
   "turns": [
+    {
+      "id": "bfc133bb-5d23-4a9f-bfba-13b46e8c8eb7",
+      "ts": "2026-11-28T18:32:20Z",
+      "source": "freebuff",
+      "subject": "nixconfig:steward-gate-agents2-1922",
+      "action": "claim: red->green content-page pair for site-published-check.sh — a page taken out of the loopback deploy must fail by name, restored must pass; gate desc/summary updated to 594 chars",
+      "outcome": "in_progress",
+      "claims": [
+        "tests/site-published/run.sh",
+        "taskfiles/checks.yml"
+      ],
+      "files": [],
+      "base_commit": "a8ca12253b9b944bc21e36aa0a7600e24462c5a2",
+      "branch": "gate8",
+      "frame": "03hbk9y2ez3awiqdlevm6djj2"
+    },
+    {
+      "id": "80f9b090-dc90-4522-9c41-7079b239aec3",
+      "ts": "2026-11-28T18:32:17Z",
+      "source": "freebuff",
+      "subject": "nixconfig:steward-gate-ssh2-1922",
+      "action": "landed: the ATS audit fixture now drives the task, not the script — a drifted ATTR or a remediation copied from the sibling gate fails it | gate: checks:site:published:ats:test PASS 5/5, red proven both ways",
+      "outcome": "done",
+      "claims": [],
+      "files": [],
+      "base_commit": "16611ee3f277d07a101b7dd2677c6956d3d96f12",
+      "branch": "main",
+      "frame": "03hbk9xogzuxudap47sffj7zh"
+    },
+    {
+      "id": "a925c7fc-8f67-4d42-bf4a-db9ca9c3cdf2",
+      "ts": "2026-11-28T18:30:18Z",
+      "source": "devin",
+      "subject": "nixconfig:steward-chain-ssh4-1928",
+      "action": "claim (operator-assigned): byte-prove one dead HM chain prune, add regression gate, run checks:host, push",
+      "outcome": "in_progress",
+      "claims": [
+        "modules/home-manager",
+        "checks:host"
+      ],
+      "files": [],
+      "base_commit": "a8ca12253b9b944bc21e36aa0a7600e24462c5a2",
+      "branch": "HEAD",
+      "frame": "03hbk9jssmrdccip5g3z50k1h"
+    },
+    {
+      "id": "48626c6c-6277-420f-ab73-e0fa2c6c9bed",
+      "ts": "2026-11-28T18:30:09Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:steward-gate-ssh1-1922",
+      "action": "landed: readiness half of a pages publish is covered — stub uploader + stub curl drive no-URL refusal, a page stuck at 404, and a clean 2-page deployment; 27 cases | gate: checks:site:deploy:test 27/27, check:verify 228/228, pushed 0/0",
+      "outcome": "done",
+      "claims": [
+        "tests/site-deploy"
+      ],
+      "files": [
+        "tests/site-deploy/run.sh"
+      ],
+      "base_commit": "2902b434826888631edbb9195f7a32dd22873416",
+      "branch": "main",
+      "frame": "03hbk9is4rg9i80v7x5zabc9p"
+    },
+    {
+      "id": "49bef844-ffba-43d2-9c9f-e0f271351f15",
+      "ts": "2026-11-28T18:29:45Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:steward-drive-cycle-1929",
+      "action": "drove 5 idle panes via jev classify; agents:3 quota-blocked, left idle",
+      "outcome": "done",
+      "claims": [],
+      "files": [],
+      "base_commit": "b7697415ca2e56b71115a244b326cdefbf971377",
+      "branch": "main",
+      "frame": "03hbk9fu2zqdsdrlqdrdvew58"
+    },
     {
       "id": "8f618dfc-636d-4e8e-982e-b7425f4b1de4",
       "ts": "2026-11-28T18:29:00Z",
@@ -3106,77 +3181,6 @@
       "base_commit": "69288a7cfd6f8f77502d633f30837dddf35a090d",
       "branch": "main",
       "frame": "03hbiqpmown6ul9181lcrqt60"
-    },
-    {
-      "id": "30774148-b19f-4983-b38e-4881e34952d5",
-      "ts": "2026-11-28T13:35:36Z",
-      "source": "freebuff",
-      "subject": "nixconfig:pane-watch-regression-20261128",
-      "action": "landed: pane-watch ported to scripts/task + tests/pane-watch fixture (17 cases: idle/busy/unknown, ssh TUI vs raw shell, TMUX_TMPDIR) | gate: checks:pane-watch:test PASS, checks:quick PASS, check:verify 184/184",
-      "outcome": "done",
-      "claims": [],
-      "files": [],
-      "base_commit": "f117c6fd5cee4f46653df85cdc58617a28634822",
-      "branch": "main",
-      "frame": "03hbinzdsx9tne6fwgpuugvxk"
-    },
-    {
-      "id": "d5a99025-f0b5-488a-8162-955936ddfa8a",
-      "ts": "2026-11-28T13:29:40Z",
-      "source": "tmux-pane-steward",
-      "subject": "nixconfig:pane-1-devin-20261128-1426",
-      "action": "No route: deploy needs_review p=0.42/m=0.23; left idle.",
-      "outcome": "blocked: Jev needs_review",
-      "claims": [],
-      "files": [],
-      "base_commit": "fda5a48a7b0b2a880b946031539abf892098df43",
-      "branch": "main",
-      "frame": "03hbimtisq3omnsb9v5le8sfb"
-    },
-    {
-      "id": "146371d9-be18-4d96-9666-9b641b2dc712",
-      "ts": "2026-11-28T13:29:15Z",
-      "source": "tmux-pane-steward",
-      "subject": "nixconfig:pane-watch-regression-20261128",
-      "action": "gate-change: regress pane-watch states incl ssh TUI vs shell",
-      "outcome": "in_progress",
-      "claims": [],
-      "files": [],
-      "base_commit": "fda5a48a7b0b2a880b946031539abf892098df43",
-      "branch": "main",
-      "frame": "03hbimqmedlwzkb9n5m22eu41"
-    },
-    {
-      "id": "fb7ab3c8-e597-4e3d-8688-7f111bf2cc1c",
-      "ts": "2026-11-28T13:23:33Z",
-      "source": "tmux-pane-steward",
-      "subject": "nixconfig:freebuff-publish-gate",
-      "action": "drive complete: freebuff four gates PASS, no drift, nothing published; ff-pulled fda5a48a",
-      "outcome": "done",
-      "claims": [
-        "scripts/task/cv-ats-check.sh",
-        "scripts/task/cv-links-check.sh",
-        "scripts/task/cv-evidence-check.sh",
-        "scripts/task/site-published-check.sh",
-        "scripts/task/pages-deploy.sh"
-      ],
-      "files": [],
-      "base_commit": "fda5a48a7b0b2a880b946031539abf892098df43",
-      "branch": "main",
-      "frame": "03hbilmhz798mb50yetfvdbg5"
-    },
-    {
-      "id": "a118e38f-f76a-43e8-a696-6d0fa85dc93b",
-      "ts": "2026-11-28T13:18:14Z",
-      "source": "freebuff",
-      "subject": "nixconfig:freebuff-publish-gate",
-      "action": "landed: no drift — nothing published, nothing to push. matt:build bhaxz3qp; site-published 28/28 at origin/main fda5a48a; cv-ats --deployed 15/15 at cv-ats-8lh.pages.dev; cv-links 14 ok 0 failed (6 PDFs application/pdf, sha-equal to artifact); cv-evidence 138 stack items / 16 DevOps / 7 providers / 1 packet. Tree clean, 0 local commits, 1 behind origin/main | gate: all four PASS",
-      "outcome": "done",
-      "claims": [],
-      "files": [],
-      "base_commit": "64470fddb4987e8e5b2d5d8d33ac50ec8f94f4c0",
-      "branch": "main",
-      "frame": "03hbikl4787ga5sugqws659co"
     }
   ]
 }

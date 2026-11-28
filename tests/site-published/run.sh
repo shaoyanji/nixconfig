@@ -8,9 +8,11 @@
 # another branch all answer 200. The drift it exists for arrived on 2026-11-28,
 # when the published tree trailed the build and only a byte comparison said so.
 #
-# So the fixture serves the real build over loopback and seeds the three answers
-# a host can give: every file matches, one served copy is a byte behind, and a
-# file the build carries is not served at all. The tree must be BASE's build
+# So the fixture serves the real build over loopback and seeds the shapes a host
+# can give: every file matches, one served copy is a byte behind, a file the build
+# carries is not served at all, and a content page that leaves a deploy and comes
+# back — the last as a red/green pair, because a page that is only ever shown
+# missing is a gate nobody has watched pass. The tree must be BASE's build
 # first, so each case runs in a throwaway worktree at HEAD — a dirty checkout
 # cannot pass that check and must not be able to skip it.
 #
@@ -36,6 +38,8 @@ done
 expected="a served copy of the build passes
 one stale byte on the host fails by name
 a file the build carries that is not served fails
+a content page missing from the host fails by name
+the same content page restored passes
 a tree that is not the base build fails before any request"
 
 tmp="$(mktemp -d)"
@@ -131,6 +135,30 @@ chmod u+w "$served/index.html"
 
 rm -f "$served/cv.pdf"
 run "a file the build carries that is not served fails" 1 "answers 404, the build carries it"
+
+# The page that goes missing and comes back. A deploy that drops one content page
+# and serves everything else still answers 200 for the rest of the tree, so the
+# file set is the only thing that names it — this is what a post disappearing from
+# a publish looks like from outside. matt-site carries no `blog/` tree (its content
+# pages live under `brief/` and `work/`), so the page is the first one the build
+# actually carries rather than a name written down here; a build that carries none
+# is a fixture that cannot run. Red first, then the same page restored, so the
+# passing half is watched and not assumed.
+rm -f "$served/cv.pdf"
+cp "$build/cv.pdf" "$served/cv.pdf"
+page=$(cd "$build" && find brief work -type f -name '*.html' 2>/dev/null | sort | sed -n 1p)
+[ -n "$page" ] || {
+  echo "fixture: the build carries no content page under brief/ or work/" >&2
+  exit 2
+}
+kept="$tmp/page.keep"
+cp "$served/$page" "$kept"
+rm -f "$served/$page"
+run "a content page missing from the host fails by name" 1 "/$page answers 404, the build carries it"
+
+cp "$kept" "$served/$page"
+chmod u+w "$served/$page"
+run "the same content page restored passes" 0 "file(s) at 127.0.0.1"
 
 # The tree leg: a checkout whose site inputs changed is not the base build, and
 # the gate has to refuse it before it asks a host anything.

@@ -183,17 +183,17 @@ tasks:
       - bash tests/site-copies/run.sh
 
   checks:cv:published:
-    desc: "[gate] The six live CVs are this build's bytes and still pass the ATS read-back"
+    desc: "[gate] The six live CVs are this build's bytes, each has a record, and each parses"
     summary: >
       `checks:site:published` compares bytes but never reads a CV back, and names
-      "6 of 28 files" rather than the document. This fetches the six PDFs,
-      compares them with `.#sites.matt-site`, then runs `cv-ats-check.sh
-      --record` on the served bytes with the audit's records — headings in order,
-      contact, URLs, tags, no glued compound — so what a reader downloads is
-      proven to parse. No build budget: two `nix eval`s; unbuilt artifacts exit 2
-      (`task matt:build`, `task dev:site:build:cv-ats`). Live, absent from
-      `checks:quick`. Vars: HOST=, BUILD=, RECORDS=. Exit 0 pass, 1 drift or
-      defect, 2 cannot tell.
+      "6 of 28 files" rather than the document. This derives its set from the
+      audit's records and then walks the build: a CV this build publishes with no
+      record fails by name before any read-back, so a new variant cannot ship
+      unaudited. Each CV is fetched, compared with the build, and run through
+      `--record` on the served bytes. Two `nix eval`s; unbuilt artifacts exit 2
+      (`task matt:build`, `task dev:site:build:cv-ats`). Vars: HOST=, BUILD=,
+      RECORDS=. Exit 0 pass, 1 drift or defect or an unrecorded CV, 2 cannot
+      tell.
     env:
       HOST: '{{.HOST | default ""}}'
       BUILD: '{{.BUILD | default ""}}'

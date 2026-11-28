@@ -1,8 +1,78 @@
 {
-  "generated": "2026-11-28T17:28:47Z",
+  "generated": "2026-11-28T17:32:45Z",
   "count": 200,
-  "pin": "d33f68d953dcdd265a46b2554bb4c5e06c37bc7ae442513c585adb46d32d53b5",
+  "pin": "448eaf278fc05947320cdef9d92fbe85bcc74a658501b00987018362973e027b",
   "turns": [
+    {
+      "id": "2cd0e682-43af-476a-9e8a-2075bdd24b36",
+      "ts": "2026-11-28T17:29:40Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:steward-gate-agents2-1827",
+      "action": "gate-change 0.94: CV/site fail-first gate, prove red then green, push",
+      "outcome": "in_progress",
+      "claims": [
+        "taskfiles/checks.yml",
+        "scripts/task",
+        "tests"
+      ],
+      "files": [],
+      "base_commit": "c76cb24afa13f9526a81374e456d830f4ddef016",
+      "branch": "main",
+      "frame": "03hbjxpb8re8jzrdrunv300rb"
+    },
+    {
+      "id": "d87f4f87-e98e-4350-a477-b2a301f64705",
+      "ts": "2026-11-28T17:29:40Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:steward-devin-byteproof-1827",
+      "action": "gate-change 0.89: byte-proof turns.json, prove red then green, push",
+      "outcome": "in_progress",
+      "claims": [
+        "lib/agent-turns/turns.json",
+        "flake/check-inventory.nix"
+      ],
+      "files": [],
+      "base_commit": "c76cb24afa13f9526a81374e456d830f4ddef016",
+      "branch": "main",
+      "frame": "03hbjxp9qzknces8dz27p13vk"
+    },
+    {
+      "id": "aba4b41b-2f75-454e-acc7-0f690602e81a",
+      "ts": "2026-11-28T17:29:29Z",
+      "source": "devin",
+      "subject": "nixconfig:postgres-mail-jev-routing",
+      "action": "landed: sent-mail import, thread-context/jev-candidates endpoints, Postgres-first Jev router + skill | gates: checks:quick PASS, checks:host delphi PASS, checks:mail:jev-route:test PASS",
+      "outcome": "done",
+      "claims": [
+        "modules/services/email-archive.nix",
+        "modules/services/email-archive-import.py",
+        "modules/services/email-archive-endpoints",
+        "scripts/task/email-jev-route.py",
+        "taskfiles/agents.yml",
+        "taskfiles/checks.yml",
+        "tests/email-jev-route",
+        ".agents/skills/jev-mail-routing/SKILL.md",
+        "hosts/delphi/email-archive.nix"
+      ],
+      "files": [
+        ".agents/skills/jev-mail-routing/SKILL.md",
+        "modules/services/email-archive.nix",
+        "modules/services/email-archive-import.py",
+        "modules/services/email-archive-endpoints/thread-context.sql",
+        "modules/services/email-archive-endpoints/jev-candidates.sql",
+        "scripts/task/email-jev-route.py",
+        "taskfiles/agents.yml",
+        "taskfiles/checks.yml",
+        "tests/email-jev-route/run.sh",
+        "tests/email-jev-route/test_email_jev_route.py",
+        "hosts/delphi/email-archive.nix",
+        "flake/check-inventory.nix",
+        "flake/prose-budget.nix"
+      ],
+      "base_commit": "b25779ce423ce9391eb53d43f7eda9c4e9d84f1b",
+      "branch": "main",
+      "frame": "03hbjxo2kb2t0vywsn4wfh1lh"
+    },
     {
       "id": "f6a65d31-c98c-4f50-998b-04f7b394a726",
       "ts": "2026-11-28T17:28:13Z",
@@ -3102,54 +3172,6 @@
       "base_commit": "f877e13acd860343f1f8d32de3a7fd24a9a3f642",
       "branch": "devin/lumi-clanker-codespaces",
       "frame": "03hbhm69de3ashyk2l62yrv7i"
-    },
-    {
-      "id": "e1ddabc8-9428-4878-a683-4278801d7df5",
-      "ts": "2026-11-28T09:30:30Z",
-      "source": "devin",
-      "subject": "nixconfig:lumi-clanker-codespaces",
-      "action": "continue: implement API-first clanker transport and worker-plane carry-forward after confirming origin/main lacks fixes",
-      "outcome": "in_progress",
-      "claims": [
-        "scripts/task/instabox.sh",
-        "scripts/task/clanker.sh",
-        "taskfiles/instabox.yml",
-        "taskfiles/clanker.yml",
-        "modules/user/ai/zeroclaw.nix",
-        "taskfiles/infra.yml"
-      ],
-      "files": [],
-      "base_commit": "a3657451ec2a6d8ce22532da3b389a5abe12da68",
-      "branch": "main",
-      "frame": "03hbhm67pzxrqj5h7sa9jkqvh"
-    },
-    {
-      "id": "5fb7f870-4ccc-4b66-947e-1ef91ce15d20",
-      "ts": "2026-11-28T10:16:30Z",
-      "source": "devin",
-      "subject": "nixconfig:devin-flake-projection-audit-2026-11-28",
-      "action": "claim: audit every projected host configuration, record failures, then file the findings note",
-      "outcome": "in_progress",
-      "claims": [
-        "AGENTS.nix"
-      ],
-      "files": [],
-      "base_commit": "10a2712f87f536ab3930fb318e9e7764772db7af",
-      "branch": "main",
-      "frame": "03hbhl34lyujut2xe017d1q83"
-    },
-    {
-      "id": "32aec13f-ea96-4be8-a06c-9227b579a323",
-      "ts": "2026-11-28T10:14:55Z",
-      "source": "tmux-pane-steward",
-      "subject": "nixconfig:pane-1-devin-idle-20261128",
-      "action": "drove devin flake-change via jev duel p=0.9/m=0.8: verify all hosts project, log AGENTS.nix note",
-      "outcome": "in_progress",
-      "claims": [],
-      "files": [],
-      "base_commit": "10a2712f87f536ab3930fb318e9e7764772db7af",
-      "branch": "main",
-      "frame": "03hbhkrwoe5o1ky7jyo3ca18v"
     }
   ]
 }

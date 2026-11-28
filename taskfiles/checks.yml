@@ -67,6 +67,8 @@ tasks:
       - task: checks:egress:broker:test
       - task: checks:egress:flags
       - task: checks:egress:flags:test
+      - task: checks:docs:egress
+      - task: checks:docs:egress:test
       - task: checks:site:headers:test
       - task: checks:task-shim:test
       - task: checks:images:ship:test
@@ -3496,3 +3498,26 @@ tasks:
       tests dir and no taskfiles each exit 2; the live tree exits 0.
     cmds:
       - bash tests/tests-orphaned/run.sh
+
+  checks:docs:egress:
+    desc: "[gate] The egress pages state the ports and lane hosts the modules compile"
+    summary: >
+      scripts/task/egress-docs-check.sh joins the two pages a reader acts on —
+      docs/frieren-access.md and docs/delphi-runtime.md — to the modules those
+      numbers come from: the `local` proxy port, the render door, the tailnet
+      mount, the loopback port, and which host `us` and `local` leave by.
+      `checks:egress:route` reads config against config, so the prose copy went
+      stale twice with every gate green. Text scan, ~0.2 s. Exit 0 agree, 1 a
+      claim disagrees, 2 cannot evaluate.
+    cmds:
+      - bash scripts/task/egress-docs-check.sh
+
+  checks:docs:egress:test:
+    desc: Fixture for checks:docs:egress — a moved port, a repointed lane, a dropped CONNECT
+    summary: >
+      Seven cases over a copied tree: the live tree exits 0; frieren's proxy
+      moving to 8473, the page naming 8472, delphi repointing `local` at lumi,
+      and the module dropping `ConnectPort 443` each exit 1 naming both sides;
+      a tree with no page and one with no broker module each exit 2.
+    cmds:
+      - bash tests/docs-egress/run.sh

@@ -64,6 +64,8 @@
     "checks:dns:failover" = "leaf";
     "checks:dns:pool" = "leaf";
     "checks:dns:resolver-health" = "leaf";
+    "checks:docs:egress" = "leaf";
+    "checks:docs:egress:test" = "leaf";
     "checks:docs:links" = "leaf";
     "checks:docs:links:test" = "leaf";
     "checks:drv-equality" = "host";

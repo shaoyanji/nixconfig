@@ -15,10 +15,14 @@
 # `lan = true`, and one with `tailnet = false`, each exit 1 naming the row; a
 # portal mount that hardcodes its port exits 1 naming `tailnetPort`; a
 # non-loopback mount upstream exits 1 naming the loopback; `fetchBroker.port`
-# on a firewall list exits 1 calling it a hole. The paths that cannot judge are
-# cases too: a tree with no delphi config, no broker block, or one lane declared
-# exits 2, and a proxy file with no lane config would too. The live tree exits
-# 0.
+# on a firewall list exits 1 calling it a hole; a frieren lane port that moved
+# and a lumi one that moved each exit 1 naming `lane-port` and both numbers,
+# and a lane URL with no port exits 1. One case runs the other way: frieren
+# dropping its explicit port, because the module default is the number delphi
+# dials, exits 0 — the rule reads the effective port, not a literal. The paths
+# that cannot judge are cases too: a tree with no delphi config, no broker
+# block, or one lane declared exits 2, and a proxy file with no lane config
+# would too. The live tree exits 0.
 #
 # Exit: 0 every case behaves, 1 a case regressed, 2 the fixture cannot run.
 set -uo pipefail
@@ -39,7 +43,7 @@ trap 'rm -rf "$tmp"' EXIT
 seed() {
   mkdir -p "$1/hosts/delphi" "$1/hosts/frieren" "$1/modules/services"
   cp "$repo/hosts/delphi/configuration.nix" "$1/hosts/delphi/"
-  cp "$repo/hosts/frieren/firewall-scope.nix" "$1/hosts/frieren/"
+  cp "$repo/hosts/frieren/firewall-scope.nix" "$repo/hosts/frieren/configuration.nix" "$1/hosts/frieren/"
   cp "$repo/hosts/lumi.nix" "$1/hosts/"
   cp "$repo/modules/services/tailnet-forward-proxy.nix" "$1/modules/services/"
 }
@@ -326,6 +330,71 @@ if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'broker-loopback'; then
   echo "ok   the broker port on a firewall list refused, exit 1"
 else
   report "firewall hole: rc=$rc — expected exit 1 naming broker-loopback" "$out"
+fi
+
+# Case 18 — frieren's lane port moved and delphi kept dialling the old one.
+seed "$tmp/portdrift"
+sed -i '/^  services\.tailnetForwardProxy = {/,/^  };/ s/port = 8471;/port = 8472;/' \
+  "$tmp/portdrift/hosts/frieren/configuration.nix"
+if ! sed -n '/^  services\.tailnetForwardProxy = {/,/^  };/p' \
+  "$tmp/portdrift/hosts/frieren/configuration.nix" | grep -q 'port = 8472;'; then
+  echo "fixture: the moved local lane port was not seeded" >&2
+  exit 2
+fi
+out="$(bash "$gate" "$tmp/portdrift" 2>&1)"
+rc=$?
+if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'lane-port.*8472.*8471'; then
+  echo "ok   a local lane port that moved under delphi refused, exit 1"
+else
+  report "moved local port: rc=$rc — expected exit 1 naming lane-port 8472/8471" "$out"
+fi
+
+# Case 19 — lumi's hand-rolled proxy moved its `Port` line.
+seed "$tmp/usport"
+sed -i "s|printf 'Port 8470|printf 'Port 8479|" "$tmp/usport/hosts/lumi.nix"
+if ! grep -q "printf 'Port 8479" "$tmp/usport/hosts/lumi.nix"; then
+  echo "fixture: the moved us lane port was not seeded" >&2
+  exit 2
+fi
+out="$(bash "$gate" "$tmp/usport" 2>&1)"
+rc=$?
+if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'lane-port.*8479.*8470'; then
+  echo "ok   a us lane port that moved under delphi refused, exit 1"
+else
+  report "moved us port: rc=$rc — expected exit 1 naming lane-port 8479/8470" "$out"
+fi
+
+# Case 20 — the other direction: frieren sets no port, so the module default is
+# the number delphi dials. The rule reads the effective port, not a literal.
+seed "$tmp/portdefault"
+sed -i '/^  services\.tailnetForwardProxy = {/,/^  };/ { /^    port = 8471;$/d }' \
+  "$tmp/portdefault/hosts/frieren/configuration.nix"
+if grep -q '^    port = 8471;' "$tmp/portdefault/hosts/frieren/configuration.nix"; then
+  echo "fixture: the explicit lane port was not dropped" >&2
+  exit 2
+fi
+out="$(bash "$gate" "$tmp/portdefault" 2>&1)"
+rc=$?
+if [ "$rc" -eq 0 ]; then
+  echo "ok   a lane port left to the module default accepted, exit 0"
+else
+  report "module default port: rc=$rc — expected exit 0" "$out"
+fi
+
+# Case 21 — a lane URL that names no port at all.
+seed "$tmp/portless"
+sed -i 's|usProxy = "http://${config.fleet.inventory.hosts.lumi.network.tailscale_ip}:8470";|usProxy = "http://${config.fleet.inventory.hosts.lumi.network.tailscale_ip}";|' \
+  "$tmp/portless/hosts/delphi/configuration.nix"
+if grep -q 'tailscale_ip}:8470' "$tmp/portless/hosts/delphi/configuration.nix"; then
+  echo "fixture: the portless lane URL was not seeded" >&2
+  exit 2
+fi
+out="$(bash "$gate" "$tmp/portless" 2>&1)"
+rc=$?
+if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'names no port'; then
+  echo "ok   a lane URL with no port refused, exit 1"
+else
+  report "portless lane: rc=$rc — expected exit 1 naming the port" "$out"
 fi
 
 exit "$fail"

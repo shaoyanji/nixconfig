@@ -577,27 +577,28 @@ tasks:
   checks:egress:route:
     desc: "[gate] a scrape leaves by the lane it named, over the tailnet"
     summary: >
-      Four rules over the route's own files: delphi addresses each lane by
+      Five rules over the route's own files: delphi addresses each lane by
       inventory `tailscale_ip` (never a `*.ts.net` name — MagicDNS is off
       there), both lane proxies bind `tailscale ip -4` and allow only
-      100.64.0.0/10, frieren's lane port is a tailnet-only firewall row, and the
+      100.64.0.0/10, frieren's lane port is a tailnet-only firewall row, the
       broker's loopback port is rendered only into loopback URLs with :8469 as
-      the one door. Fixture: bf17a3c6's MagicDNS wiring, which f18b19fe found
-      refusing. Text scan only, no network, no eval.
+      the one door, and the port delphi dials is the port that lane host binds.
+      Fixture: bf17a3c6's MagicDNS wiring, which f18b19fe found refusing. Text
+      scan only, no network, no eval.
     cmds:
       - bash scripts/task/egress-route-check.sh
 
   checks:egress:route:test:
     desc: "Regression fixture for checks:egress:route (the MagicDNS lane wiring)"
     summary: >
-      Seventeen cases over a copied tree, one per rule and per exit path: the
-      endpoints as bf17a3c6 shipped them, a schemeless endpoint and a literal
-      address instead of `tailscale_ip` each exit 1; a proxy bound 0.0.0.0, a
+      Twenty-one cases over a copied tree: the endpoints as bf17a3c6 shipped
+      them, a schemeless endpoint, a literal address, a proxy bound 0.0.0.0, a
       `Listen` off `tailscale ip -4`, `Allow all`, a `lan = true` row, a
       `tailnet = false` row, a missing lane row, a mount hardcoding its port, a
-      non-loopback upstream, a missing mount and `fetchBroker.port` on a
-      firewall list each exit 1; no delphi config, no broker block and a single
-      declared lane exit 2, each naming its reason; the live tree exits 0.
+      non-loopback upstream, a missing mount, `fetchBroker.port` on a firewall
+      list, a moved frieren port, a moved lumi port and a portless lane URL each
+      exit 1; a frieren relying on the module default and the live tree exit 0;
+      no delphi config, no broker block and one declared lane exit 2.
     cmds:
       - bash tests/egress-route/run.sh
 

@@ -9,7 +9,10 @@
 # lost `download` (including one whose only such word is an attribute spelled
 # `downloads`), a PDF no page links, a required PDF that was not shipped, a dead
 # internal href, and a PDF anchor aimed at a file that does not exist, where the
-# attribute must not excuse the dead target.
+# attribute must not excuse the dead target. A dead link and an anchor that lost
+# `download` are carried again in a single-quoted and a bare value: the gate read
+# double quotes only, so those two assertions were silent for two of HTML's three
+# quoting forms.
 #
 # The `--gap` pre-flight is exercised on both sides too: it passes a site whose
 # anchors lost `download` (which is not its question), and fails on an unlinked
@@ -46,7 +49,10 @@ a gap check passes on a linked site
 a gap check ignores a missing download attribute
 a gap check fails on an unlinked PDF
 a gap check fails on a required PDF not shipped
-a gap check fails on a dead target"
+a gap check fails on a dead target
+a single-quoted dead link fails
+a single-quoted anchor without download fails
+a bare href that resolves nowhere fails"
 
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
@@ -207,6 +213,27 @@ check "a gap check fails on a dead target" index.html \
   '<a class="cv" href="cv-missing.pdf" download>CV</a>' \
   1 "broken" cv.pdf
 mode=""
+
+# A single-quoted value is valid HTML; the gate read double quotes only, so the
+# link was not walked at all and a dead target read as a clean site.
+reset
+check "a single-quoted dead link fails" index.html \
+  "<a href='/work/none/'>case study</a>" \
+  1 "broken"
+
+# Same blind spot on the anchor pass: the one rule that catches a PDF that would
+# navigate instead of download.
+reset
+pdf cv.pdf
+check "a single-quoted anchor without download fails" index.html \
+  "<a href='cv.pdf'>CV</a>" \
+  1 "has no download attribute" cv.pdf
+
+# And the third form HTML allows, an unquoted value.
+reset
+check "a bare href that resolves nowhere fails" index.html \
+  '<a href=work/none/ download>case study</a>' \
+  1 "broken"
 
 for name in "${ran[@]}"; do
   grep -qxF -- "$name" <<<"$expected" || { echo "FAIL unlisted case: ${name}"; fail=1; }

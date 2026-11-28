@@ -90,6 +90,8 @@ tasks:
       - task: checks:profiles:retired
       - task: checks:profiles:retired:test
       - task: checks:repo:blobs:test
+      - task: checks:repo:agents-ceiling
+      - task: checks:repo:agents-ceiling:test
       - task: checks:nushell:abi:test
       - task: checks:nixvim:chain
       - task: checks:nixvim:chain:test
@@ -2760,6 +2762,33 @@ tasks:
     desc: Fixture for checks:repo:blobs — history/index/ALLOW cases plus the designed-red live discrimination
     cmds:
       - bash tests/repo-blobs/run.sh
+
+  checks:repo:agents-ceiling:
+    desc: "[gate] AGENTS.nix fits the shrink-only ceiling repo-blobs.sh holds it to"
+    summary: >
+      The notes file is the one text blob that grows by design, so repo-blobs.sh
+      bounds it below MAX — and only `--index`/`--push` consult that number while
+      `checks:repo:blobs` runs `--history`, which skips AGENTS.nix as the record.
+      A note edit could therefore land over budget with every gate green
+      (measured 2026-11-28: 521,054 bytes, the whole quick sweep silent). This
+      reads the ceiling out of repo-blobs.sh, so one number and no copy, measures
+      the worktree file and prints the trim. Text, no eval, no git state; a holder
+      that lost the line is cannot-tell. Exit 0 fits, 1 over, 2 cannot tell.
+    cmds:
+      - bash scripts/task/agents-ceiling-check.sh
+
+  checks:repo:agents-ceiling:test:
+    desc: "Regression fixture for checks:repo:agents-ceiling (an over-budget note, a lost ceiling)"
+    summary: >
+      Eight cases over seeded trees: the live file fits with headroom named, a
+      short file fits, and a file exactly at the ceiling fits — the rule is
+      `over`, not `at`; one byte over and a 1500-byte overshoot each exit 1
+      naming both numbers and the trim; `AGENTS_CEILING=` moves the line both
+      ways, so the value is read rather than assumed; a tree with no AGENTS.nix
+      and a repo-blobs.sh that lost the AGENTS_CEILING line each exit 2. No
+      eval, no git, ~0.2 s.
+    cmds:
+      - bash tests/agents-ceiling/run.sh
 
   checks:profiles:retired:
     desc: "[gate] A profile/global module whose enable is never set — the services:retired shape one layer up"

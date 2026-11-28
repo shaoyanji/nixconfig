@@ -159,6 +159,8 @@
     "checks:registry:compiled" = "leaf";
     "checks:registry:compiled:test" = "leaf";
     "checks:remotes" = "leaf";
+    "checks:repo:agents-ceiling" = "leaf";
+    "checks:repo:agents-ceiling:test" = "leaf";
     "checks:repo:blobs" = "leaf";
     "checks:repo:hostpaths" = "leaf";
     "checks:repo:hostpaths:test" = "leaf";

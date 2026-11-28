@@ -53,6 +53,8 @@ tasks:
       - task: checks:site:links:test
       - task: checks:cv:downloads:test
       - task: checks:docs:links:test
+      - task: checks:egress:identity
+      - task: checks:egress:identity:test
       - task: checks:task-shim:test
       - task: checks:images:ship:test
       - task: checks:images:publish:test
@@ -270,6 +272,28 @@ tasks:
       no network, no eval.
     cmds:
       - bash tests/docs-links/run.sh
+
+  checks:egress:identity:
+    desc: "[gate] an egress identity is recorded as an AS, never as an address"
+    summary: >
+      Reads the `egress-architecture` note and refuses any public IPv4 in it.
+      The address is a lease: `local` moved 79.215.107.59 -> 93.217.87.153
+      between two readings without the lane changing, so a record that pins an
+      address silently misinforms whoever trusts it next. Loopback, RFC1918 and
+      the tailnet CIDR are exempt — none is an identity a scraper presents.
+      Fixture: the note's own pre-correction text, which must still fail. Text
+      scan only, no network, no eval.
+    cmds:
+      - bash scripts/task/egress-identity-check.sh
+
+  checks:egress:identity:test:
+    desc: "Regression fixture for checks:egress:identity (the note's past text)"
+    summary: >
+      Four cases: the note as it stood at 4e699181 must exit 1 naming
+      79.215.107.59, the corrected AS-only note must exit 0, the live AGENTS.nix
+      must exit 0, and a file without the note must exit 2.
+    cmds:
+      - bash tests/egress-identity/run.sh
 
   checks:task-shim:test:
     desc: Regression fixture for the ~/Taskfile.yml shim (modules/user/task-shim.nix)

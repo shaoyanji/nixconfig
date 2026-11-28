@@ -1,0 +1,26 @@
+{
+  "basics": {
+    "name": "Test Person",
+    "label": "Platform Engineer",
+    "summary": "Two flake-built hosts, an SSH certificate authority and a taskfile as the operator interface — 25 NixOS hosts in the full corpus.",
+    "profiles": []
+  },
+  "work": [
+    {
+      "name": "Example Energy",
+      "position": "Asset Manager",
+      "startDate": "2019-01",
+      "endDate": "2021-06",
+      "highlights": [
+        "Ran the hedging model behind a USD 100M+ solar portfolio."
+      ]
+    }
+  ],
+  "skills": [
+    {
+      "name": "Infrastructure",
+      "level": "Advanced",
+      "keywords": ["NixOS", "Kubernetes", "SOPS"]
+    }
+  ]
+}

@@ -1,8 +1,21 @@
 {
-  "generated": "2026-11-28T16:46:31Z",
+  "generated": "2026-11-28T16:47:03Z",
   "count": 200,
-  "pin": "ba72be94678361c6e7200ce931dd988ecf320d89a70ab9e739e4ab0c817dbf6e",
+  "pin": "1e7c7ec8e3b5a810e7ae0e8561a586d8b6ae1dea2cf92294eba0b7910688062f",
   "turns": [
+    {
+      "id": "fb325be6-b197-44b4-8c3b-7a5c1375c086",
+      "ts": "2026-11-28T16:46:48Z",
+      "source": "devin",
+      "subject": "nixconfig:devin-chain-nixvim-20261128",
+      "action": "landed: dropped consumerless hmShared.nixvim from all three embedded HM chains (nixos baseline, noDE containers, demo) plus the lib/hm-shared.nix binding — programs.nixvim was configured only in hosts/penguin.nix which imports the input directly. Byte-proven inert: ares + fern toplevel drvs identical before/after, one host per chain shape. New gate checks:nixvim:chain with fail-first fixture seeding the pre-collapse shape in a worktree — exit 1 naming the import, HEAD passes",
+      "outcome": "done",
+      "claims": [],
+      "files": [],
+      "base_commit": "0c087f00b6c8798765845f0f04fbe246fc8fcecc",
+      "branch": "main",
+      "frame": "03hbjpbw2glusm1qqkk267v75"
+    },
     {
       "id": "23db4ac1-dfba-4565-86cd-9e115544412d",
       "ts": "2026-11-28T16:46:05Z",
@@ -3087,21 +3100,6 @@
       "base_commit": "c992e7926cc3c5386b98988541c3fb57a6565abd",
       "branch": "main",
       "frame": "03hbgsuw152sw76yinky86r5z"
-    },
-    {
-      "id": "dddee7ec-e375-4e4e-8c83-4d104f182c8f",
-      "ts": "2026-11-28T07:49:15Z",
-      "source": "freebuff",
-      "subject": "nixconfig:freebuff-hisolutions-note-20261128",
-      "action": "claim: AGENTS.nix note on the HiSolutions AG packet — reviewed CV/letter against both corpora, recording the prose debts and the source-of-truth gap",
-      "outcome": "in_progress",
-      "claims": [
-        "AGENTS.nix"
-      ],
-      "files": [],
-      "base_commit": "c992e7926cc3c5386b98988541c3fb57a6565abd",
-      "branch": "main",
-      "frame": "03hbgsbk3rm563lltr5ryqjzg"
     }
   ]
 }

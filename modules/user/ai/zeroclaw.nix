@@ -1616,6 +1616,7 @@ in
         ${lib.escapeShellArg xsCurlHome} \
         ${lib.escapeShellArg cfg.dataDir}/shared/skills/fleet/fleet-worker-plane \
         ${lib.escapeShellArg cfg.dataDir}/shared/skills/fleet/fleet-web-search \
+        ${lib.escapeShellArg cfg.dataDir}/shared/skills/fleet/fleet-host-control \
         ${lib.escapeShellArg cfg.dataDir}/shared/skills/fleet/fleet-qmd-memory
       run chmod 700 ${lib.escapeShellArg cfg.dataDir} \
         ${lib.escapeShellArg cfg.workspace} \

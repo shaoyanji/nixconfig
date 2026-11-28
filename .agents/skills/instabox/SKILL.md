@@ -92,7 +92,7 @@ work that is measured in minutes and has a result to copy back — not state.
 | :--- | :--- |
 | One-time bring-up | `task clanker:up` — single-user Nix at `$HOME/.nix-profile`, `nix.conf` with the fleet substituters, `max-jobs = 4`, `cores = 1`, `sandbox = false` |
 | The toolbox | `task clanker:profile` — sends the tree, builds `.#homeConfigurations.clanker` (`role:lean`: git, gh, go, go-task, ripgrep, jq, yq, tmux, direnv, rsync, shellcheck) and runs the generation's own `activate` |
-| A closure build | `task clanker:nix -- '.#hostChecks.x86_64-linux.fern' --wait` |
+| A closure build | `task clanker:nix -- 'hostChecks.x86_64-linux.fern' --wait` |
 | A closure imported here | `task clanker:closure -- 'homeConfigurations.lumi.activationPackage'` — build remotely, stream `nix-store --export` back, import locally |
 | A Go binary | `task clanker:go -- ./modules/services/turns-dashboard --wait` |
 | Anything in the repo checkout | `task clanker:run -- '<cmd>'`, then `clanker:wait`, `clanker:logs`, `clanker:result` |
@@ -134,10 +134,25 @@ activation can still create tiny profile/generation symlinks, but it must not
 compile the substantial closure. SSH gateway failure does not block either
 path; only `clanker:ssh` and `clanker:forward` still need SSH.
 
-Watch both disks, not just `/data`: the single-user Nix store is `/nix` on the
-small root filesystem, while jobs and home live on `/data`. `task clanker:status`
-prints both. If `/` has less than about 1 GiB free, stop and report the storage
-problem; do not delete `/data/nixroot`, job directories, swapfiles or the Nix
+Watch both disks, not just `/data`: the original single-user Nix store is `/nix`
+on the small root filesystem, while jobs and home live on `/data`. Nix builds
+and devshells run in a pinned Alpine container whose only special capability is
+`SYS_ADMIN` for one overlay mount: clanker's `/nix` is the read-only lower,
+`/data/nix-overlay/upper` receives every new store path and SQLite copy-up, and
+the job's `/tmp` and `/build` are also on `/data`. The container is not a trust
+boundary beyond docker itself — docker access is already root-equivalent on this
+offload box — but it is the storage boundary that keeps the 16 GiB root disk
+from filling. Measured 2026-11-28: the lumi Home Manager activation closure
+built through this path, root stayed at 901 MiB free, `/data/nix-overlay` grew
+to about 2.0 GiB, and lumi imported the six generation paths it was missing.
+The browser shell is the capacity ceiling, not a failure: downloading Chromium
+and its media stack grew the overlay to about 4.5 GiB and left `/data` at
+380 MiB free, after which the reproducible overlay cache was reset and `/data`
+returned to 5.0 GiB free. The Nix task paths therefore refuse to start when
+`/data` has under 2 GiB free (`CLANKER_MIN_FREE_KB` overrides), and
+`task clanker:clean-overlay -- --yes` is the explicit cache reset. `task
+clanker:status` prints both filesystems. Do not delete `/data/nixroot`,
+`/data/nix-offload`, `/data/nix-overlay`, job directories, swapfiles or the Nix
 store as an improvised fix.
 
 ## What is on the box

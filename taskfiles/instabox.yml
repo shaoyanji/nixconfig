@@ -171,11 +171,13 @@ tasks:
     desc: Build one flake attribute on clanker in the background
     summary: >
       `task clanker:nix -- 'hostChecks.x86_64-linux.fern' --wait` (a bare attr;
-      the task adds the `.#`). The tree is
-      sent from the committed tree, including initialized submodule content (so commit first —
-      uncommitted work does not travel), and the build runs detached from the ssh channel. This box has no
-      version of the fleet's cache write keys: a build here warms nothing until
-      `nix copy` is given a destination deliberately.
+      the task adds the `.#`). The tree is sent from the committed tree,
+      including initialized submodule content (so commit first — uncommitted
+      work does not travel), and the build runs detached from the ssh channel in
+      the `/data/nix-overlay` container store rather than clanker's small root
+      filesystem. This box has no version of the fleet's cache write keys: a
+      build here warms nothing until `nix copy` is given a destination
+      deliberately.
     cmds:
       - bash scripts/task/clanker.sh nix {{.CLI_ARGS}}
 
@@ -183,14 +185,24 @@ tasks:
   clanker:closure:
     desc: Build a flake attribute on clanker and import its closure into this store
     summary: >
-      `task clanker:closure -- 'homeConfigurations.lumi.activationPackage'`. The box builds the
-      attribute, exports the runtime closure with `nix-store --export`, compresses
-      it, and this host streams it into `nix-store --import`. This is the heavy-work
-      handoff for lumi: compilation and substitution happen on the 4 vCPU / 8 GiB
-      box, while lumi only materializes the finished store paths. The local user
-      must be a Nix trusted user because export/import carries no cache signatures.
+      `task clanker:closure -- 'homeConfigurations.lumi.activationPackage'`.
+      Clanker builds in `/data/nix-overlay` (not its small root disk), exports
+      the runtime closure, and lumi imports only missing store paths. The local
+      user must be a Nix trusted user because export/import carries no cache
+      signatures.
     cmds:
       - bash scripts/task/clanker.sh closure {{.CLI_ARGS}}
+
+  clanker:clean-overlay:
+    desc: Delete clanker's reproducible /data/nix-overlay build cache
+    summary: >
+      `task clanker:clean-overlay -- --yes`. This is deliberately explicit: it
+      deletes only the overlay upper/work cache created for containerized Nix
+      work, never clanker's host `/nix` store, job directories, `/data/nixroot`,
+      or other pre-existing data. Use it when `/data` pressure makes a fresh
+      overlay cheaper than keeping cached toolchains.
+    cmds:
+      - bash scripts/task/clanker.sh clean-overlay {{.CLI_ARGS}}
 
   clanker:go:
     desc: Build a Go package on clanker and fetch the binary
@@ -204,14 +216,10 @@ tasks:
   clanker:devshell:
     desc: Run a command inside a flake devShell on clanker (no local build)
     summary: >
-      `task clanker:devshell -- ./templates/agent-shell#default 'agent-browser --version'`.
-      The Codespace analogue without an image: the tree travels as `git archive
-      HEAD`, the flake's devShell is the environment, and only the command's output
-      comes back. `--accept-flake-config` is what lets the template's numtide
-      substituter apply, so the ~700 MiB Chromium is a download rather than a
-      compile on a 4-core box. A bare `path` means `#default`; anything with a `#`
-      is used as written. The command runs in a job, so the box keeps going when
-      the ssh channel closes.
+      `task clanker:devshell -- ./templates/agent-shell#default 'agent-browser
+      --version'`. The committed tree and flake shell run in clanker's pinned
+      overlay container, so large toolchains land on `/data`; only output comes
+      back. A bare path means `#default`.
     cmds:
       - bash scripts/task/clanker.sh devshell {{.CLI_ARGS}}
 

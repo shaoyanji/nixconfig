@@ -103,11 +103,14 @@
 
     `clanker:run` is the generic checkout handoff. `clanker:devshell` is the
     Codespaces-shaped environment handoff: the committed tree crosses to the
-    box and the command runs inside the named flake shell. `clanker:closure` is the Nix store handoff: clanker builds the
-    substantial closure and lumi imports finished store paths. Job control and
-    file transfer use the InstaBox HTTP API, so the broken SSH gateway is not
-    on the critical path. `clanker:ssh` and `clanker:forward` are optional
-    interactive conveniences, not prerequisites.
+    box and the command runs inside the named flake shell. `clanker:closure` is
+    the Nix store handoff: clanker builds the substantial closure and lumi
+    imports finished store paths. Nix builds and devshells use clanker's
+    `/data/nix-overlay` container store, so large toolchains do not consume the
+    box's small root filesystem. Job control and file transfer use the InstaBox
+    HTTP API, so the broken SSH gateway is not on the critical path.
+    `clanker:ssh` and `clanker:forward` are optional interactive conveniences,
+    not prerequisites.
 
     Clanker builds the committed tree, including initialized submodule content.
     Commit first or the box builds yesterday. No cache-write credential belongs

@@ -17,6 +17,9 @@ ROOT="$(git -C "$here" rev-parse --show-toplevel 2>/dev/null)" || true
 
 BOX="${CLANKER_NAME:-clanker}"
 JOBS=/data/jobs
+DOCKER_OVERLAY="${CLANKER_DOCKER_OVERLAY:-/data/nix-overlay}"
+DOCKER_IMAGE="${CLANKER_DOCKER_IMAGE:-alpine:3.21@sha256:bc21487101ae47172509130ee1092cc273a831968d64b617776d1f69c81e42ab}"
+CONTAINER_RUNNER=/data/clanker-container.sh
 SOUT="$ROOT/.clanker-out"
 
 die() {
@@ -44,6 +47,7 @@ usage: clanker.sh <command> [args]
   devshell <path[#shell]> [cmd]  send the tree, run a command inside that devShell
   serve <name> <port> <cmd>   run a service in a detached tmux session on the box
   services               which tmux services are up, and on which port
+  clean-overlay --yes      delete the reproducible /data/nix-overlay build cache
   stop-serve <name>      end one service's session
   forward <port> [remote]  foreground loopback forward to a service (no publish)
 EOF
@@ -71,6 +75,30 @@ api_get() {
 
 shq() {
   printf '%q' "$1"
+}
+
+ensure_docker_overlay() {
+  local free_kb min_free_kb
+  min_free_kb="${CLANKER_MIN_FREE_KB:-2097152}"
+  free_kb="$(api_exec "df -Pk /data | awk 'NR==2 {print \$4}'" | tr -d '\r' | awk 'NF' | tail -1)"
+  case "$free_kb" in
+    ''|*[!0-9]*) echo 'clanker: could not measure /data free space' >&2; return 1 ;;
+  esac
+  if [ "$free_kb" -lt "$min_free_kb" ]; then
+    echo "clanker: /data has ${free_kb}KiB free; need at least ${min_free_kb}KiB for overlay work" >&2
+    return 1
+  fi
+  INSTABOX_EXEC_TIMEOUT=120 api_exec "mkdir -p $DOCKER_OVERLAY/upper $DOCKER_OVERLAY/work" >/dev/null &&
+    api_put "$here/clanker-container.sh" "$CONTAINER_RUNNER" 0755
+}
+
+start_container_job() {
+  local id="$1" inner="$2"
+  start_job "$id" "bash $CONTAINER_RUNNER $(shq "$JOBS/$id") $(shq "/data/src/$id") $(shq "$DOCKER_OVERLAY") $(shq "$DOCKER_IMAGE") $(shq "$inner")"
+}
+
+docker_nix_bin() {
+  api_exec 'readlink -f "$HOME/.nix-profile/bin/nix"' | tr -d '\r' | awk 'NF' | tail -1
 }
 
 new_id() {
@@ -153,7 +181,7 @@ if ! command -v nix >/dev/null 2>&1; then
   curl -fsSL https://nixos.org/nix/install -o /tmp/nix-install.sh
   sh /tmp/nix-install.sh --no-daemon >/tmp/nix-install.log 2>&1 || { tail -20 /tmp/nix-install.log; exit 1; }
 fi
-mkdir -p "$HOME/.config/nix" /data/jobs /data/src /data/out
+mkdir -p "$HOME/.config/nix" /data/jobs /data/src /data/out /data/nix-overlay/upper /data/nix-overlay/work
 cat > "$HOME/.config/nix/nix.conf" <<CONF
 experimental-features = nix-command flakes pipe-operators
 substituters = https://shaoyanji.cachix.org https://nix-cache-edge.jisifu.workers.dev https://cache.nixos.org
@@ -176,6 +204,7 @@ echo "== nix"
 if [ -x "$HOME/.nix-profile/bin/nix" ]; then
   "$HOME/.nix-profile/bin/nix" --version
   du -sh /nix 2>/dev/null | sed "s/^/store: /"
+  du -sh /data/nix-overlay 2>/dev/null | sed "s/^/overlay: /" || true
 else
   echo "not installed (task instabox:clanker:up)"
 fi
@@ -243,6 +272,19 @@ done'
     require_id "${1:-}"
     api_exec "pkill -TERM -f '$JOBS/$1/' || true; echo 143 > $JOBS/$1/exit; echo cancelled $1"
     ;;
+  clean-overlay)
+    [ "${1:-}" = "--yes" ] || die "clean-overlay deletes the reproducible build cache; pass --yes"
+    api_exec "set -e
+if docker ps -q | xargs -r docker inspect --format '{{json .Mounts}}' | grep -q '$DOCKER_OVERLAY'; then
+  echo 'a container is using $DOCKER_OVERLAY' >&2
+  exit 1
+fi
+sudo rm -rf '$DOCKER_OVERLAY'
+mkdir -p '$DOCKER_OVERLAY/upper' '$DOCKER_OVERLAY/work'
+chmod 755 '$DOCKER_OVERLAY' '$DOCKER_OVERLAY/upper' '$DOCKER_OVERLAY/work'
+echo 'reset $DOCKER_OVERLAY'
+df -h /data | tail -1"
+    ;;
   run)
     [ "${1:-}" = "--" ] && shift
     [ $# -gt 0 ] || usage
@@ -258,14 +300,38 @@ $*" >/dev/null
   nix)
     attr="${1:-}"
     shift || true
+    attr="${attr#.#}"
     [ -n "$attr" ] || usage
+    case "$attr" in
+      *[!A-Za-z0-9_.#+=?-]*) die "unsafe flake attribute: $attr" ;;
+    esac
     id="$(new_id)"
     push_tree "$id"
-    start_job "$id" "set -euo pipefail
-export PATH=\"\$HOME/.nix-profile/bin:\$PATH\"
-cd /data/src/$id
-nix build -L '.#$attr' --no-link --print-out-paths | tee $JOBS/$id/out.path
-nix path-info -S \"\$(cat $JOBS/$id/out.path)\" | tail -1" >/dev/null
+    ensure_docker_overlay || die "clanker docker overlay is not ready"
+    nixbin="$(docker_nix_bin)"
+    [ -n "$nixbin" ] || die "could not resolve clanker nix binary"
+
+    inner="$(mktemp)"
+    cat >"$inner" <<EOF
+set -eu
+cd /src
+if ! $nixbin --extra-experimental-features 'nix-command flakes pipe-operators' \
+  --option sandbox false \
+  --option build-users-group '' \
+  --option substituters 'https://shaoyanji.cachix.org https://nix-cache-edge.jisifu.workers.dev https://cache.nixos.org' \
+  --option trusted-public-keys 'shaoyanji.cachix.org-1:3XUZGFcaq5bXFKwtCR+POG81Hh6WfTqf50Bmz4VHpj0= delphi.edge-1:SAQXl68hP2k5mhlWOIXCyQXFD1rVelBB22oTKQkFzwk= cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY=' \
+  build -L '.#$attr' --no-link --print-out-paths >/job/out.path 2>/job/build.log; then
+  cat /job/build.log >&2
+  exit 1
+fi
+cat /job/build.log
+cat /job/out.path
+$nixbin --extra-experimental-features 'nix-command flakes' path-info -S "\$(cat /job/out.path)" | tail -1
+EOF
+    api_put "$inner" "$JOBS/$id/inner.sh" 0755
+    rm -f "$inner"
+
+    start_container_job "$id" inner.sh >/dev/null
     printf '%s\n' "$id"
     if [ "${1:-}" = "--wait" ]; then
       rc=0
@@ -276,16 +342,40 @@ nix path-info -S \"\$(cat $JOBS/$id/out.path)\" | tail -1" >/dev/null
     ;;
   closure)
     attr="${1:-}"
+    attr="${attr#.#}"
     [ -n "$attr" ] || usage
+    case "$attr" in
+      *[!A-Za-z0-9_.#+=?-]*) die "unsafe flake attribute: $attr" ;;
+    esac
     id="$(new_id)"
     push_tree "$id"
-    start_job "$id" "set -euo pipefail
-export PATH=\"\$HOME/.nix-profile/bin:\$PATH\"
-cd /data/src/$id
-nix build -L '.#$attr' --no-link --print-out-paths | tee $JOBS/$id/out.path
-out=\"\$(cat $JOBS/$id/out.path)\"
-nix-store -qR \"\$out\" > $JOBS/$id/closure.paths
-printf 'paths: '; wc -l < $JOBS/$id/closure.paths" >/dev/null
+    ensure_docker_overlay || die "clanker docker overlay is not ready"
+    nixbin="$(docker_nix_bin)"
+    [ -n "$nixbin" ] || die "could not resolve clanker nix binary"
+    nixstore="$(dirname "$nixbin")/nix-store"
+
+    inner="$(mktemp)"
+    cat >"$inner" <<EOF
+set -eu
+cd /src
+if ! $nixbin --extra-experimental-features 'nix-command flakes pipe-operators' \
+  --option sandbox false \
+  --option build-users-group '' \
+  --option substituters 'https://shaoyanji.cachix.org https://nix-cache-edge.jisifu.workers.dev https://cache.nixos.org' \
+  --option trusted-public-keys 'shaoyanji.cachix.org-1:3XUZGFcaq5bXFKwtCR+POG81Hh6WfTqf50Bmz4VHpj0= delphi.edge-1:SAQXl68hP2k5mhlWOIXCyQXFD1rVelBB22oTKQkFzwk= cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY=' \
+  build -L '.#$attr' --no-link --print-out-paths >/job/out.path 2>/job/build.log; then
+  cat /job/build.log >&2
+  exit 1
+fi
+cat /job/build.log
+out=\$(cat /job/out.path)
+$nixstore -qR "\$out" >/job/closure.paths
+printf 'paths: '; wc -l </job/closure.paths
+EOF
+    api_put "$inner" "$JOBS/$id/docker-build.sh" 0755
+    rm -f "$inner"
+
+    start_container_job "$id" docker-build.sh >/dev/null
     printf '%s\n' "$id"
     rc=0
     bash "$here/clanker.sh" wait "$id" || rc=$?
@@ -302,7 +392,15 @@ printf 'paths: '; wc -l < $JOBS/$id/closure.paths" >/dev/null
         echo 'closure already present in the local store'
       else
         api_put "$SOUT/$id/missing.paths" "$JOBS/$id/missing.paths"
-        INSTABOX_EXEC_TIMEOUT=600 api_exec "nix-store --export \$(cat $JOBS/$id/missing.paths) | gzip -1 > $JOBS/$id/closure.nar.gz" >/dev/null
+        export_inner="$(mktemp)"
+        cat >"$export_inner" <<EOF
+set -eu
+$nixstore --export \$(cat /job/missing.paths)
+EOF
+        api_put "$export_inner" "$JOBS/$id/docker-export.sh" 0755
+        rm -f "$export_inner"
+        export_cmd="bash $CONTAINER_RUNNER $(shq "$JOBS/$id") $(shq "/data/src/$id") $(shq "$DOCKER_OVERLAY") $(shq "$DOCKER_IMAGE") docker-export.sh"
+        INSTABOX_EXEC_TIMEOUT=600 api_exec "$export_cmd | gzip -1 > $JOBS/$id/closure.nar.gz" >/dev/null
         api_get "$JOBS/$id/closure.nar.gz" "$SOUT/$id/closure.nar.gz"
         gzip -dc "$SOUT/$id/closure.nar.gz" | nix-store --import
         printf 'imported %s missing paths into the local store\n' "$missing_count"
@@ -336,28 +434,52 @@ go version || true" >/dev/null
     fi
     ;;
   devshell)
-    # Codespace-shaped without an image: the tree travels, the flake's devShell is
-    # the environment, and the command runs there. `path#shell` selects a template
-    # or another flake in the tree; no `#` means `.#default`.
+    # Codespace-shaped without an image build: the tree travels, the flake's
+    # devShell is the environment, and the command runs in clanker's overlay
+    # container so a large toolchain lands on /data rather than the root disk.
     flake="${1:-}"
     shift || true
     cmd="${1:-bash -l}"
+    waitflag=0
+    if [ "${2:-}" = "--wait" ]; then
+      waitflag=1
+    elif [ "${1:-}" = "--wait" ]; then
+      cmd="bash -l"
+      waitflag=1
+    fi
     [ -n "$flake" ] || usage
     case "$flake" in
       *'#'*) ;;
       *) flake="$flake#default" ;;
     esac
+    flakeq="$(shq "$flake")"
+    cmdq="$(shq "$cmd")"
     id="$(new_id)"
     push_tree "$id"
-    start_job "$id" "set -euo pipefail
-export PATH=\"\$HOME/.nix-profile/bin:\$PATH\"
-cd /data/src/$id
+    ensure_docker_overlay || die "clanker docker overlay is not ready"
+    nixbin="$(docker_nix_bin)"
+    [ -n "$nixbin" ] || die "could not resolve clanker nix binary"
+
+    inner="$(mktemp)"
+    cat >"$inner" <<EOF
+set -eu
+cd /src
 # bash -c, not -lc: a login shell re-sources /etc/profile and drops the
 # devShell PATH, which turns a working shell into command-not-found (measured
 # 2026-11-06).
-nix develop --accept-flake-config '$flake' --command bash -c '$cmd'" >/dev/null
+$nixbin --extra-experimental-features 'nix-command flakes pipe-operators' \
+  --option sandbox false \
+  --option build-users-group '' \
+  --option substituters 'https://shaoyanji.cachix.org https://nix-cache-edge.jisifu.workers.dev https://cache.nixos.org' \
+  --option trusted-public-keys 'shaoyanji.cachix.org-1:3XUZGFcaq5bXFKwtCR+POG81Hh6WfTqf50Bmz4VHpj0= delphi.edge-1:SAQXl68hP2k5mhlWOIXCyQXFD1rVelBB22oTKQkFzwk= cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY=' \
+  develop --accept-flake-config $flakeq --command bash -c $cmdq
+EOF
+    api_put "$inner" "$JOBS/$id/inner.sh" 0755
+    rm -f "$inner"
+
+    start_container_job "$id" inner.sh >/dev/null
     printf '%s\n' "$id"
-    if [ "${1:-}" = "--wait" ]; then
+    if [ "$waitflag" = 1 ]; then
       rc=0
       bash "$here/clanker.sh" wait "$id" || rc=$?
       bash "$here/clanker.sh" logs "$id" 200

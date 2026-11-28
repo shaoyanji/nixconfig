@@ -1,8 +1,96 @@
 {
-  "generated": "2026-11-28T18:08:11Z",
+  "generated": "2026-11-28T18:16:47Z",
   "count": 200,
-  "pin": "d6c7316806886c37ddae57908a5dedd22f5829c9206d72b5a0eee7b4c3d3bea9",
+  "pin": "8e614e0c1078f7d2838699e01a92c69dc474e97db0b4ab2c7683eae7ae149096",
   "turns": [
+    {
+      "id": "6134c163-af16-41f9-8037-e627ad8ed15c",
+      "ts": "2026-11-28T18:11:46Z",
+      "source": "freebuff",
+      "subject": "nixconfig:steward-publish-ats-1907",
+      "action": "blocked: subject live under tmux-pane-steward since 18:10 (plus 2 duplicates), paths untouched. Claim paths absent from origin/main: no site/, no modules/services/site; surface is lib/cv-ats-site.nix + cv-ats-check.sh --deployed. Live fetch exit 0, 15/15 at cv-ats-8lh, nothing to push. FINDING: that Pages project answers 200+landing page on every unknown path, so the gate's 'answers 404' cannot fire there; drift shows as 'differs'.",
+      "outcome": "blocked: live claim + paths absent",
+      "claims": [],
+      "files": [
+        "lib/cv-ats-site.nix",
+        "scripts/task/cv-ats-check.sh"
+      ],
+      "base_commit": "7e8cce84aaf2e0de56da6145287bee77c58a0ed1",
+      "branch": "gate8",
+      "frame": "03hbk5xcd2tgg7if2xpwki1la"
+    },
+    {
+      "id": "b5f20357-0036-4d0c-a051-2310d3d219b8",
+      "ts": "2026-11-28T18:11:44Z",
+      "source": "freebuff",
+      "subject": "nixconfig:steward-egress-research-1907",
+      "action": "research: firecrawl rides the local residential lane, not bulk or us. One source: fetch-broker/main.go fetchRendered() binds the render door to clients[\"local\"].direct; delphi localProxy = frieren:8471 (configuration.nix:391), renderDoor 127.0.0.1:3002 resolves on frieren loopback where firecrawl-local serves. Live: /v1/fetch lane=local want=render -> upstream_lane=local, rendered=true, 200, 1.27s. No modules/services/firecrawl exists.",
+      "outcome": "done",
+      "claims": [],
+      "files": [],
+      "base_commit": "2184ac0f5f33904bded300743bdc94fd3bbd6d6c",
+      "branch": "main",
+      "frame": "03hbk5x4ryigtys2q5yvyvmpq"
+    },
+    {
+      "id": "98ef1142-5342-479c-8d1b-281256ee7c9f",
+      "ts": "2026-11-28T18:10:28Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:steward-egress-research-1907",
+      "action": "research: name tailnet egress route firecrawl uses, one source",
+      "outcome": "in_progress",
+      "claims": [],
+      "files": [],
+      "base_commit": "adea0a4374d3e656575f3fd1a5c00f40529e79c2",
+      "branch": "main",
+      "frame": "03hbk5o68i3dx9yjr06kwnyad"
+    },
+    {
+      "id": "438ae2ae-d064-49d8-8770-058804b0eeff",
+      "ts": "2026-11-28T18:10:28Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:steward-publish-ats-1907",
+      "action": "publish: cv-ats live-fetch after build, push",
+      "outcome": "in_progress",
+      "claims": [],
+      "files": [],
+      "base_commit": "adea0a4374d3e656575f3fd1a5c00f40529e79c2",
+      "branch": "main",
+      "frame": "03hbk5o5qfcnrzbc9lpue68wk"
+    },
+    {
+      "id": "707a866d-d85c-4140-b013-03df2f571240",
+      "ts": "2026-11-28T18:10:27Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:steward-gate-retired-import-1907",
+      "action": "gate-change: retired-import fail-first gate, red then green, push",
+      "outcome": "in_progress",
+      "claims": [],
+      "files": [],
+      "base_commit": "adea0a4374d3e656575f3fd1a5c00f40529e79c2",
+      "branch": "main",
+      "frame": "03hbk5o54pd7s9i8thj104qj1"
+    },
+    {
+      "id": "616c0b41-2f5b-4a2b-88e8-17dcb5c6cb61",
+      "ts": "2026-11-28T18:09:01Z",
+      "source": "devin",
+      "subject": "nixconfig:steward-gate-ssh4-1856",
+      "action": "landed: checks:modules:dead is now reachability-aware — live roots are flake/hosts/lib/flake.nix, and a dead importer cannot keep a dead service alive. Red proof before the fix: the dead-importer fixture exited 1 but named only services.dead-carrier; after the fix it names services.dead-carrier and services.dead-fixture, then HEAD passes. Gates PASS: checks:modules:dead, checks:modules:dead:test, checks:yaml:lint, checks:tasks, check:verify, shellcheck -S warning.",
+      "outcome": "done",
+      "claims": [
+        "checks:modules:dead",
+        "tests"
+      ],
+      "files": [
+        "scripts/task/modules-dead-check.sh",
+        "tests/modules-dead/run.sh",
+        "taskfiles/checks.yml"
+      ],
+      "base_commit": "68df2f9abe3ae9c51e8d887b002645b00273ee5b",
+      "branch": "HEAD",
+      "frame": "03hbk5e2bnujfflraa195104v"
+    },
     {
       "id": "0f02f93e-d4f1-441f-9613-a99d98a7fb42",
       "ts": "2026-11-28T18:08:04Z",
@@ -3093,112 +3181,6 @@
       "base_commit": "3acc05cfb5f0cfec8808fda86f5ea9d10df26a23",
       "branch": "main",
       "frame": "03hbib25txx8nw3mzl9bhen6y"
-    },
-    {
-      "id": "bebe4678-2200-4459-bf53-c55fda5d2113",
-      "ts": "2026-11-28T12:28:54Z",
-      "source": "tmux-pane-steward",
-      "subject": "nixconfig:freebuff-matt-publish-20261128",
-      "action": "publish matt site surface; gate checks:site:published; push",
-      "outcome": "in_progress",
-      "claims": [
-        ".sites.matt-site"
-      ],
-      "files": [],
-      "base_commit": "3acc05cfb5f0cfec8808fda86f5ea9d10df26a23",
-      "branch": "main",
-      "frame": "03hbiay56lmejnzojxssmymjw"
-    },
-    {
-      "id": "780fc80f-2715-40c1-8cab-9f1140170d7a",
-      "ts": "2026-11-28T12:20:18Z",
-      "source": "image-daily",
-      "subject": "nixconfig:wall-plates",
-      "action": "2026-11-28: 0 plate(s) kept of 0 spent, 0 roster row(s) waiting, 884 asset(s) published",
-      "outcome": "in_progress",
-      "claims": [],
-      "files": [],
-      "base_commit": null,
-      "branch": null,
-      "frame": "03hbi99oub0pcrp5xl3xabp10"
-    },
-    {
-      "id": "ffdde662-2e04-4de9-81ea-5d212aa563a5",
-      "ts": "2026-11-28T12:18:59Z",
-      "source": "freebuff",
-      "subject": "nixconfig:freebuff-publish-matt-20261128",
-      "action": "blocked: tmux-pane-steward already holds an in_progress claim on this subject (12:18, unresolved) on the site wiring, so freebuff did not publish — holding rather than duplicating the deploy",
-      "outcome": "blocked: a live foreign claim owns this subject",
-      "claims": [
-        "modules/user/ai/hermes-persona",
-        "flake.nix",
-        "modules/services/site.nix"
-      ],
-      "files": [],
-      "base_commit": "3acc05cfb5f0cfec8808fda86f5ea9d10df26a23",
-      "branch": "main",
-      "frame": "03hbi90fano3hb5x1cq5ge2wk"
-    },
-    {
-      "id": "2fc9d3b4-fcba-456a-80c4-f34a00a0cdbc",
-      "ts": "2026-11-28T12:18:36Z",
-      "source": "freebuff",
-      "subject": "nixconfig:freebuff-publish-matt-20261128",
-      "action": "claim: publish the matt site surface (.?sites.matt-site -> matt.bountystash.com), then prove it with checks:site:published",
-      "outcome": "in_progress",
-      "claims": [
-        "modules/user/ai/hermes-persona",
-        "flake.nix",
-        "modules/services/site.nix"
-      ],
-      "files": [],
-      "base_commit": "3acc05cfb5f0cfec8808fda86f5ea9d10df26a23",
-      "branch": "main",
-      "frame": "03hbi8xthnax3dcdlhopcamv3"
-    },
-    {
-      "id": "4a2b9a88-b52d-42e1-8942-05c32bc552d3",
-      "ts": "2026-11-28T12:18:20Z",
-      "source": "tmux-pane-steward",
-      "subject": "nixconfig:freebuff-publish-matt-20261128",
-      "action": "publish matt site surface; gate checks:site:published",
-      "outcome": "in_progress",
-      "claims": [
-        "modules/user/ai/hermes-persona",
-        "flake.nix",
-        "modules/services/site.nix"
-      ],
-      "files": [],
-      "base_commit": "3acc05cfb5f0cfec8808fda86f5ea9d10df26a23",
-      "branch": "main",
-      "frame": "03hbi8vwnhe8x2itjlt10w1h0"
-    },
-    {
-      "id": "f77dadfa-4b0d-4514-a2cf-5b433573b022",
-      "ts": "2026-11-28T12:14:15Z",
-      "source": "devin",
-      "subject": "nixconfig:lumi-clanker-agent-browser",
-      "action": "landed: clanker agent-browser batch workflow; proof job 20261128T121103-28f9fb PASS | gates: checks:nix:shell PASS, checks:tasks PASS",
-      "outcome": "done",
-      "claims": [
-        "scripts/task",
-        "taskfiles/instabox.yml",
-        ".agents/skills/agent-browser",
-        ".agents/skills/instabox",
-        "tests/clanker-browser"
-      ],
-      "files": [
-        ".agents/skills/agent-browser/SKILL.md",
-        ".agents/skills/instabox/SKILL.md",
-        "scripts/task/clanker-browser.sh",
-        "scripts/task/clanker-container.sh",
-        "scripts/task/clanker.sh",
-        "taskfiles/instabox.yml",
-        "tests/clanker-browser/session.sh"
-      ],
-      "base_commit": "60b9f2cc0363b51e6c2a9820c8880202d8f9a1ac",
-      "branch": "devin/lumi-clanker-codespaces",
-      "frame": "03hbi86r09jbqnpk3qswvwf3c"
     }
   ]
 }

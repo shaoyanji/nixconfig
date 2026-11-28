@@ -80,6 +80,8 @@ tasks:
       - task: checks:nushell:abi
       - task: checks:modules:dead
       - task: checks:modules:dead:test
+      - task: checks:services:retired
+      - task: checks:services:retired:test
       - task: checks:nushell:abi:test
       - task: checks:nixvim:chain
       - task: checks:nixvim:chain:test
@@ -2570,6 +2572,23 @@ tasks:
     desc: Fixture for checks:shell:chain — seeds the three shadowing chain imports, exit 1 naming them
     cmds:
       - bash tests/shell-chain/run.sh
+
+  checks:services:retired:
+    desc: "[gate] An enable-gated service module nothing enables — the retired-import watch"
+    summary: >
+      sqlite-maintenance sat imported in frieren for a year pinned `enable =
+      false` after its work moved into fleetGovernor: the import exists, so
+      modules:dead cannot see it; what makes it dead is that nothing anywhere
+      sets the enable true. Holds with a documented destination are declared in
+      the script and listed every run; anything else is an undocumented
+      retirement. Text scan, ~1 s, no eval.
+    cmds:
+      - bash scripts/task/retired-import-check.sh
+
+  checks:services:retired:test:
+    desc: Fixture for checks:services:retired — seeds a never-enabled service, exit 1 naming it
+    cmds:
+      - bash tests/services-retired/run.sh
 
   checks:json:lint:
     desc: Validate that every tracked JSON file parses — the guard for tool-written JSON edits

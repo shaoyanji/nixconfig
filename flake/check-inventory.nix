@@ -215,6 +215,8 @@
     "checks:shell:chain:test" = "leaf";
     "checks:modules:dead" = "leaf";
     "checks:modules:dead:test" = "leaf";
+    "checks:services:retired" = "leaf";
+    "checks:services:retired:test" = "leaf";
     "checks:json:lint:test" = "leaf";
     "checks:toolcall" = "leaf";
     "checks:toon" = "leaf";

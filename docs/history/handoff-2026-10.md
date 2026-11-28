@@ -198,7 +198,7 @@
 ### 9. [x] Declarative SQLite WAL Checkpoint & Integrity Maintenance (EXP-030)
 * **Status:** `COMPLETED & VERIFIED` (Switched to Generation 90, Expanded in Gen 91)
 * **Actions Taken:**
-  - Created service module [`modules/services/sqlite-maintenance.nix`](../../modules/services/sqlite-maintenance.nix) (`services.sqliteMaintenance`).
+  - Created service module `modules/services/sqlite-maintenance.nix` (`services.sqliteMaintenance`; pruned 2026-11-28, consolidated into fleetGovernor `sqliteIdleWal`).
   - Wired into [`hosts/frieren/infra-stack.nix`](../../hosts/frieren/infra-stack.nix) running daily at 02:30 CEST (before 03:00 backup window).
   - Configured 9 production SQLite databases (Pi-hole FTL & Gravity, Uptime-Kuma, Scrutiny, Sonarr, Paperless DB & CeleryBeat, SimpleX Agent & Chat).
   - Implemented dynamic UID/GID ownership preservation to guarantee daemon POSIX permissions never drift.

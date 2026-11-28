@@ -15,8 +15,10 @@
 # `lan = true`, and one with `tailnet = false`, each exit 1 naming the row; a
 # portal mount that hardcodes its port exits 1 naming `tailnetPort`; a
 # non-loopback mount upstream exits 1 naming the loopback; `fetchBroker.port`
-# on a firewall list exits 1 calling it a hole; the live tree exits 0; a tree
-# with no broker block exits 2.
+# on a firewall list exits 1 calling it a hole. The paths that cannot judge are
+# cases too: a tree with no delphi config, no broker block, or one lane declared
+# exits 2, and a proxy file with no lane config would too. The live tree exits
+# 0.
 #
 # Exit: 0 every case behaves, 1 a case regressed, 2 the fixture cannot run.
 set -uo pipefail
@@ -46,6 +48,26 @@ report() {
   echo "FAIL $1"
   printf '%s\n' "$2" | tail -6
   fail=1
+}
+
+# drop_block FILE START END — remove a block that opens on the line holding
+# START and closes on the first line whose stripped text is END.
+drop_block() {
+  python3 - "$1" "$2" "$3" <<'PY'
+import sys
+path, start, end = sys.argv[1:4]
+out, on = [], False
+for line in open(path).read().splitlines(True):
+    if not on and start in line:
+        on = True
+        continue
+    if on:
+        if line.strip() == end:
+            on = False
+        continue
+    out.append(line)
+open(path, "w").writelines(out)
+PY
 }
 
 # Case 1 — the past wiring, verbatim from bf17a3c6.
@@ -111,7 +133,7 @@ fi
 mkdir -p "$tmp/empty"
 out="$(bash "$gate" "$tmp/empty" 2>&1)"
 rc=$?
-if [ "$rc" -eq 2 ]; then
+if [ "$rc" -eq 2 ] && printf '%s' "$out" | grep -q 'no such file under'; then
   echo "ok   empty tree cannot evaluate, exit 2"
 else
   report "empty tree: rc=$rc — expected exit 2" "$out"
@@ -197,7 +219,99 @@ else
   report "wildcard upstream: rc=$rc — expected exit 1 naming the loopback" "$out"
 fi
 
-# Case 11 — the broker's loopback port opened in a firewall list.
+# Case 11 — a lane endpoint that is not an http proxy URL at all.
+seed "$tmp/nothttp"
+sed -i 's|usProxy = "http://${config.fleet.inventory.hosts.lumi.network.tailscale_ip}:8470";|usProxy = "100.110.93.14:8470";|' \
+  "$tmp/nothttp/hosts/delphi/configuration.nix"
+if ! grep -q 'usProxy = "100.110.93.14:8470";' "$tmp/nothttp/hosts/delphi/configuration.nix"; then
+  echo "fixture: the schemeless endpoint was not seeded" >&2
+  exit 2
+fi
+out="$(bash "$gate" "$tmp/nothttp" 2>&1)"
+rc=$?
+if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'not an http proxy URL'; then
+  echo "ok   a schemeless lane endpoint refused, exit 1"
+else
+  report "schemeless endpoint: rc=$rc — expected exit 1 naming the URL" "$out"
+fi
+
+# Case 12 — an http endpoint that hardcodes an address instead of the inventory.
+seed "$tmp/literal"
+sed -i 's|usProxy = "http://${config.fleet.inventory.hosts.lumi.network.tailscale_ip}:8470";|usProxy = "http://100.110.93.14:8470";|' \
+  "$tmp/literal/hosts/delphi/configuration.nix"
+if ! grep -q 'usProxy = "http://100.110.93.14:8470";' "$tmp/literal/hosts/delphi/configuration.nix"; then
+  echo "fixture: the literal lane address was not seeded" >&2
+  exit 2
+fi
+out="$(bash "$gate" "$tmp/literal" 2>&1)"
+rc=$?
+if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'not an inventory tailnet IP'; then
+  echo "ok   a lane addressed by literal IP refused, exit 1"
+else
+  report "literal address: rc=$rc — expected exit 1 naming the inventory" "$out"
+fi
+
+# Case 13 — no broker block to read.
+seed "$tmp/nobroker"
+drop_block "$tmp/nobroker/hosts/delphi/configuration.nix" 'services.fetchBroker = {' '};'
+if grep -q 'services.fetchBroker = {' "$tmp/nobroker/hosts/delphi/configuration.nix"; then
+  echo "fixture: the broker block was not dropped" >&2
+  exit 2
+fi
+out="$(bash "$gate" "$tmp/nobroker" 2>&1)"
+rc=$?
+if [ "$rc" -eq 2 ] && printf '%s' "$out" | grep -q 'no services.fetchBroker block'; then
+  echo "ok   no broker block cannot evaluate, exit 2"
+else
+  report "no broker block: rc=$rc — expected exit 2" "$out"
+fi
+
+# Case 14 — one lane declared where the gate wants two.
+seed "$tmp/onelane"
+sed -i '/localProxy = /d' "$tmp/onelane/hosts/delphi/configuration.nix"
+if grep -q 'localProxy = ' "$tmp/onelane/hosts/delphi/configuration.nix"; then
+  echo "fixture: the local lane was not dropped" >&2
+  exit 2
+fi
+out="$(bash "$gate" "$tmp/onelane" 2>&1)"
+rc=$?
+if [ "$rc" -eq 2 ] && printf '%s' "$out" | grep -q 'declares 1 lane endpoint'; then
+  echo "ok   a single declared lane cannot be judged, exit 2"
+else
+  report "one lane: rc=$rc — expected exit 2" "$out"
+fi
+
+# Case 15 — the lane port stops being declared at all.
+seed "$tmp/norow"
+drop_block "$tmp/norow/hosts/frieren/firewall-scope.nix" 'fetch-local-proxy = {' '};'
+if grep -q 'fetch-local-proxy = {' "$tmp/norow/hosts/frieren/firewall-scope.nix"; then
+  echo "fixture: the lane row was not dropped" >&2
+  exit 2
+fi
+out="$(bash "$gate" "$tmp/norow" 2>&1)"
+rc=$?
+if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'no fetch-local-proxy row'; then
+  echo "ok   a lane port with no exposure row refused, exit 1"
+else
+  report "no lane row: rc=$rc — expected exit 1 naming the row" "$out"
+fi
+
+# Case 16 — the door is gone from the portal.
+seed "$tmp/nodoor"
+drop_block "$tmp/nodoor/hosts/delphi/configuration.nix" 'fetch-broker = {' '};'
+if grep -q 'fetch-broker = {' "$tmp/nodoor/hosts/delphi/configuration.nix"; then
+  echo "fixture: the portal mount was not dropped" >&2
+  exit 2
+fi
+out="$(bash "$gate" "$tmp/nodoor" 2>&1)"
+rc=$?
+if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'no fetch-broker portal mount'; then
+  echo "ok   a broker with no portal mount refused, exit 1"
+else
+  report "no door: rc=$rc — expected exit 1 naming the mount" "$out"
+fi
+
+# Case 17 — the broker's loopback port opened in a firewall list.
 seed "$tmp/hole"
 sed -i '/^    allowedTCPPorts = \[$/a\
       config.services.fetchBroker.port' \

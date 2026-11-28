@@ -574,13 +574,14 @@ tasks:
   checks:egress:route:test:
     desc: "Regression fixture for checks:egress:route (the MagicDNS lane wiring)"
     summary: >
-      Eleven cases over a copied tree, one per rule: the endpoints as bf17a3c6
-      shipped them exit 1 naming `tailnet_domain`; a proxy bound 0.0.0.0, an
-      allow list widened past the tailnet, and a `Listen` no longer computed
-      from `tailscale ip -4` each exit 1; a lane row with `lan = true`, and one
-      with `tailnet = false`, each exit 1; a mount hardcoding its port, a
-      non-loopback upstream and `fetchBroker.port` on a firewall list each exit
-      1; the live tree exits 0; a tree with no broker block exits 2.
+      Seventeen cases over a copied tree, one per rule and per exit path: the
+      endpoints as bf17a3c6 shipped them, a schemeless endpoint and a literal
+      address instead of `tailscale_ip` each exit 1; a proxy bound 0.0.0.0, a
+      `Listen` off `tailscale ip -4`, `Allow all`, a `lan = true` row, a
+      `tailnet = false` row, a missing lane row, a mount hardcoding its port, a
+      non-loopback upstream, a missing mount and `fetchBroker.port` on a
+      firewall list each exit 1; no delphi config, no broker block and a single
+      declared lane exit 2, each naming its reason; the live tree exits 0.
     cmds:
       - bash tests/egress-route/run.sh
 

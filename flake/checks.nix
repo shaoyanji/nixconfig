@@ -73,25 +73,67 @@ lib.genAttrs systems.work (
         |> builtins.attrNames
         |> builtins.filter (name: !(hasInjection (moduleSets.hostModules hostInventory.${name})));
 
-      chainFeatureDrift =
-        hostInventory
-        |> builtins.attrNames
-        |> builtins.filter (
-          name: let
-            chain = self.inventory.hosts.${name}.software.module_chain or "";
-            parts = lib.splitString " + " chain;
-            base = builtins.head parts;
-            extra = builtins.tail parts;
-            baseKnown = builtins.hasAttr base moduleSets.chainFeatures || builtins.hasAttr base moduleSets.featureModules;
-            baseFeatures =
-              if builtins.hasAttr base moduleSets.chainFeatures
-              then builtins.getAttr base moduleSets.chainFeatures
-              else [base];
-            unknownExtras = builtins.filter (f: !builtins.hasAttr f moduleSets.featureModules) extra;
-            expected = baseFeatures ++ extra;
-          in
-            baseKnown && (unknownExtras != [] || (hostInventory.${name}.features or []) != expected)
-        );
+      # `task checks:quick` builds this gate; the grammar and its fixture live
+      # in `lib/chain-spec.nix`.
+      chainSpec = import ../lib/chain-spec.nix {inherit lib;};
+      chainSpecFixture = [
+        (chainSpec.parse "globalModulesNixos" == {
+          base = "globalModulesNixos";
+          plus = [];
+          minus = [];
+          error = null;
+        })
+        (chainSpec.parse "globalModulesNixos - dms + disko" == {
+          base = "globalModulesNixos";
+          plus = ["disko"];
+          minus = ["dms"];
+          error = null;
+        })
+        (chainSpec.parse "  globalModulesHome + impermanence " == {
+          base = "globalModulesHome";
+          plus = ["impermanence"];
+          minus = [];
+          error = null;
+        })
+        (chainSpec.parse "Own configuration only (no global chain), fleet nixpkgs" == {
+          base = "Own configuration only (no global chain), fleet nixpkgs";
+          plus = [];
+          minus = [];
+          error = null;
+        })
+        ((chainSpec.parse "globalModulesNixos - dms +").error != null)
+        ((chainSpec.parse "globalModulesNixos - dms disko").error != null)
+        ((chainSpec.parse "globalModulesNixos - DMS").error != null)
+      ];
+      chainFeatureDrift = let
+        drift = name: let
+          chain = self.inventory.hosts.${name}.software.module_chain or "";
+          spec = chainSpec.parse chain;
+          inChain = builtins.hasAttr spec.base moduleSets.chainFeatures;
+          known = inChain || builtins.hasAttr spec.base moduleSets.featureModules;
+          baseFeatures =
+            if inChain
+            then moduleSets.chainFeatures.${spec.base}
+            else [spec.base];
+          unknownAdds = builtins.filter (f: !(builtins.hasAttr f moduleSets.featureModules)) spec.plus;
+          unknownDrops = builtins.filter (f: !(builtins.elem f baseFeatures)) spec.minus;
+          expected = (builtins.filter (f: !(builtins.elem f spec.minus)) baseFeatures) ++ spec.plus;
+          actual = hostInventory.${name}.features or [];
+        in
+          if !known
+          then null
+          else if spec.error != null
+          then "${name}: '${chain}' is not a chain expression — ${spec.error}"
+          else if unknownAdds != []
+          then "${name}: adds ${builtins.toJSON unknownAdds}, which no moduleSets.featureModules key provides"
+          else if unknownDrops != []
+          then "${name}: drops ${builtins.toJSON unknownDrops}, which ${spec.base} never carried — a typo, not a fork"
+          else if actual != expected
+          then "${name}: ${spec.base} resolves to ${builtins.toJSON expected}, the host feature list is ${builtins.toJSON actual}"
+          else null;
+      in
+        lib.optional (!(builtins.all (x: x) chainSpecFixture)) "lib/chain-spec.nix no longer parses the grammar its fixture states"
+        ++ (hostInventory |> builtins.attrNames |> map drift |> builtins.filter (x: x != null));
 
       hostCount = hostInventory |> builtins.attrNames |> builtins.length;
 
@@ -698,10 +740,11 @@ lib.genAttrs systems.work (
           ''
         else
           builtins.throw ''
-            these hosts name a module-chain expression but their features differ
-            (a chain expression may carry only feature names after ` + `;
-            update inventory.toml module_chain, or the host feature list if the
-            inventory is what is correct): ${builtins.toString chainFeatureDrift}
+            a host's module-chain expression and its feature list disagree. The
+            grammar is a chain name, then `+ feature` for an addition and
+            `- feature` for a documented fork (fern and scratch run dwl, not
+            dms, so their string records the subtraction). Fix the host feature
+            list, or the delta the string records: ${builtins.toString chainFeatureDrift}
           '';
 
       # --- every host COMPILES inventory.toml, proven without evaluating one -

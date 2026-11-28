@@ -192,16 +192,16 @@ tasks:
       - bash scripts/task/site-copies-check.sh
 
   check:site-check:test:
-    desc: "Fixture for site-check.sh — mixed-case and BOM robots spellings, a one-line sitemap, a crawler-blocking Disallow:/, a foreign og:image"
+    desc: "Fixture for site-check.sh — robots spellings (case, BOM), a one-line sitemap, og:image order and quoting, a foreign og:image"
     summary: >
       The published-surface gate is nothing but parses, and it had no fixture: it
       hard-coded https and port 443, so nothing could stand in for the host.
       SCHEME/PORT/IP are the seams, and this serves a fixture site on loopback.
-      Two robots cases are spellings the anchored greps got wrong: lower-case
-      `sitemap:` failed as missing, `Disallow:/` blocks every crawler but passed
-      as harmless. A mixed-case `SiteMap:`, a UTF-8 BOM before the first
-      directive and a one-line sitemap were false reds too. Plus a missing
-      rel=canonical, a foreign og:image, a 404 and a one-URL sitemap.
+      The parse cases are spellings the anchored greps got wrong: lower-case
+      `sitemap:`, mixed-case `SiteMap:`, a UTF-8 BOM, a one-line sitemap,
+      `Disallow:/` without a space, and an og:image with `content` before
+      `property` or single quotes. Plus no rel=canonical, a foreign og:image,
+      a 404 and a one-URL sitemap.
     cmds:
       - bash tests/site-check/run.sh
 
@@ -2464,13 +2464,14 @@ tasks:
       - bash scripts/task/nix-comments.sh
 
   checks:nix:comments:test:
-    desc: "Regression fixture for checks:nix:comments (dangling pointer, replayed drift)"
+    desc: "Regression fixture for checks:nix:comments (dangling pointer, replayed drift, stale ceiling)"
     summary: >
       A worktree's check-inventory.nix gains a comment citing `nope:zzz` — a
       pointer to a recipe the task plane never had — and then 18 prose lines,
       the drift 2ca9a316 landed while the gate printed `6513/6495` and exited 0.
-      The census must refuse both, naming the pointer and the breach; HEAD stays
-      clean.
+      The census must refuse both, naming the pointer and the breach. A ceiling
+      three above its count, and a dated one two above its own, must fail as
+      stale: the ratchet only falls. HEAD stays clean.
     cmds:
       - bash tests/nix-comments/run.sh
 

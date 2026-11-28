@@ -859,7 +859,7 @@ tailscale_hostname = "fern"
 ssh_alias = "fern"
 
 [hosts.fern.software]
-module_chain = "globalModulesNixos + disko"
+module_chain = "globalModulesNixos - dms + disko"
 impermanence = false
 key_services = ["dwl session (profiles.dwlDesktop: fleet keybinds, foot, fnott, wmenu, waylock, swayidle)", "KDE Connect phone integration", "Dell D6000 Dock (DisplayLink / EVDI)", "auto-cpufreq (powersave on battery, performance on AC)", "libinput touchpad tuning", "NAS client automount (/Volumes/data from frieren)", "NO Steam (deliberately omitted)"]
 services = [{ name = "dwl" }, { name = "kdeconnect" }, { name = "dell-dock" }, { name = "auto-cpufreq" }, { name = "libinput" }, { name = "nfs-automount" }]
@@ -898,7 +898,7 @@ tailscale = true
 ssh_alias = "scratch"
 
 [hosts.scratch.software]
-module_chain = "globalModulesNixos"
+module_chain = "globalModulesNixos - dms"
 impermanence = false
 key_services = ["dwl Wayland desktop from `profiles.dwlDesktop` (getty autologin on tty1, fleet-menu launcher, no display manager)", "zram 100% swap (zero disk swap)", "tmpfs mounts for /var/log, /tmp, /var/tmp, /var/cache, ~/.cache", "volatile journald (RAM only, core dumps disabled)", "weekly fstrim + noatime"]
 services = [{ name = "dwl" }, { name = "zram" }, { name = "tmpfs" }, { name = "volatile-journald" }, { name = "fstrim" }]

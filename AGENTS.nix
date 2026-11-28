@@ -2754,36 +2754,34 @@
       };
       body = ''
         **Placement.** One door: `fetch-broker` on delphi, loopback 8107, published
-        tailnet-only at :8469 by the servicePortal mount — no firewall port, so a
-        crawl is charged to the tailnet once. Delphi owns it: cheapest bytes, a
-        datacenter address may be spent.
+        tailnet-only at :8469 by the servicePortal mount — no firewall port, so a crawl is
+        charged to the tailnet once. Delphi owns it: cheapest bytes, a datacenter address
+        may be spent.
 
-        **Lanes.** `bulk` is delphi's own NIC with no proxy hop; `us` is lumi's
-        tinyproxy at :8470 (4 clients), `local` is frieren's at :8471 (sixteen).
-        Each binds `tailscale ip -4`, allows only 100.64.0.0/10, a tailnet
-        address that can be retired. MagicDNS is off, so delphi renders both
-        lane addresses into the broker's required proxy flags — no default, so a
-        build without them refuses to start.
+        **Lanes.** `bulk` is delphi's own NIC with no proxy hop; `us` is lumi's tinyproxy
+        at :8470 (4 clients), `local` is frieren's at :8471 (sixteen). Each binds
+        `tailscale ip -4`, allows only 100.64.0.0/10, a tailnet address that can be
+        retired. MagicDNS is off, so delphi renders both lane addresses into the broker's
+        required proxy flags: no default, and a build without them fails to start.
 
-        **Policy.** Identity before bandwidth. `bulk` for sources that answer a
-        datacenter (RSS, sitemaps, HF, GitHub, corpora), `us` for US geography,
-        `local` for sources that trust only a residential IP and for the render door
-        at 127.0.0.1:3002 — a loopback the `local` proxy resolves on frieren, so the
-        page renders from the residential lease; `render` elsewhere is refused.
-        Retry is `us` -> `bulk` only (`fallback: true`); `local` is never retried
-        — a blocklist hit is a fact about the exit.
+        **Policy.** Identity before bandwidth. `bulk` for sources that answer a datacenter
+        (RSS, sitemaps, HF, GitHub, corpora), `us` for US geography, `local` for sources
+        that trust only a residential IP and for the render door at 127.0.0.1:3002 — a
+        loopback the `local` proxy resolves on frieren, so the page renders from the
+        residential lease; `render` elsewhere is refused. Retry is `us` -> `bulk` only
+        (`fallback: true`); `local` is never retried — a blocklist hit is a fact about the
+        exit.
 
-        **Order.** Validator, then lane. `fetchcache` keys by SHA-256 of the
-        normalized URL, stores body, status, headers, ETag, fetched-at per lane,
-        and revalidates with `If-None-Match` — a 304 is the only zero-byte hit, and
-        there is no TTL. The broker consults it before a lane is touched, so a repeat
-        costs no lane bytes and no blocklist budget (`cache: false` bypasses it).
+        **Order.** Validator, then lane. `fetchcache` keys by SHA-256 of the normalized
+        URL, stores body, status, headers, ETag, fetched-at per lane, and revalidates with
+        `If-None-Match` — a 304 is the only zero-byte hit, and there is no TTL. The broker
+        consults it before a lane is touched, so a repeat costs no lane bytes and no
+        blocklist budget (`cache: false` bypasses it).
 
-        **Latency (2026-11-28, :8469, 5 probes, cache off).** p50:
-        `bulk` 138 ms, `us` 194, `local` 159. Lanes are ASes: delphi AS31898
-        Oracle Frankfurt, lumi AS401479 Database Mart KC, frieren AS3320 Telekom
-        Waldkirch — a lease that moved 79.215.107.59 -> 93.217.87.153 in a day.
-        `checks:egress:identity` refuses any public IPv4 here.
+        **Latency (2026-11-28, :8469, 5 probes, cache off).** p50: `bulk` 138 ms, `us`
+        194, `local` 159. Lanes are ASes: delphi AS31898 Oracle Frankfurt, lumi AS401479
+        Database Mart KC, frieren AS3320 Telekom Waldkirch — a residential lease that
+        moved in a day. `checks:egress:identity` refuses any public IPv4 here.
       '';
     };
     exp-120 = {
@@ -4627,31 +4625,7 @@
         ];
       };
       body = ''
-        The laptop was off from 00:19 to 07:53, so the 03:00 handoff and the 05:00
-        audit both missed their slot and both caught up in the same second of boot —
-        `Persistent=true` working as designed. What each did with that second is not.
-
-        **Handoff: a silent failure.** `flock -w 60` exits 1 and prints nothing when it
-        cannot get `/tmp/agent-scheduler.lock`, which the audit had just taken; 61 s in,
-        the unit was "Failed to start". A failed user unit is itself a trigger for the
-        next audit, so the outage became a repair run.
-
-        **Audit: judging a host mid-boot.** At 07:53:47 every frieren Gatus row was UP at
-        10000 ms — its own timeout — fleet sentinel was DOWN, and the dispatch died on
-        `[Errno 111]` to 127.0.0.1:5225 because simplex-chat was not listening yet. The
-        cascade then restarted pihole-ftl, tailscale-cert and fleet-sentinel: units that
-        were still legitimately activating.
-
-        **Fix (c83c5a18).** `modules/services/agent-scheduler.nix` runs jobs through a
-        wrapper that maps flock's conflict code to a logged skip (exit 0) and passes any
-        other status through untouched; the audit runner waits for 600 s of uptime
-        before Step 1. A normal 05:00 run is hours past boot and waits not at all.
-
-        **Measured.** Gate: 120 s uptime waits the exact 2 s delta to 122, 90000 s waits
-        0 ms. Lock: job status 7 → 7, held lock → logged skip, exit 0, job not run (the
-        old form: exit 1, silent). Deployed 09:47 (`9y7m7akh`, runner `fmvr394`, wrapper
-        `ww3hi46`); the live run at 09:48 saw all 11 services NOMINAL, dispatched the 05:00
-        scorecard to #Fleet and took the quiet gate for 0 tokens.
+        Archived: `docs/history/notes-nightly-timer-boot-catchup.md`.
       '';
     };
 
@@ -8464,49 +8438,42 @@
       kind = "reference";
       status = "OPEN";
       date = "2026-11-28";
-      summary = "Lumi's resident ZeroClaw agent uses firecrawl-local on loopback, qmd from the pinned llm-agents package, the canonical ~/vaults/personal main checkout, and systemd-owned units for vault sync plus Home Manager activation/update. Heavy compilation belongs on InstaBox clanker; mutating task lanes start bounded user units through systemctl --wait, and direct lumi-control plus pip/npm/cargo are outside ZeroClaw's allowed command surface. An intermediate corrected generation is activated and timers are loaded; the final lane split still needs one activation, then runtime proof is open until one vault/qmd lane and one clean-main Home Manager lane complete.";
+      summary = "Lumi's ZeroClaw agent uses firecrawl-local on loopback, qmd from the pinned llm-agents package, the ~/vaults/personal checkout, and systemd-owned units for vault sync and Home Manager activation. Compilation stays on clanker; mutating lanes start bounded user units, and direct lumi-control, pip, npm and cargo are outside ZeroClaw's command surface. Timers are loaded; one activation remains.";
       refs = {
         hosts = ["lumi" "clanker"];
         modules = ["hosts/lumi.nix" "modules/user/ai/zeroclaw.nix" "modules/user/ai/firecrawl-local.nix" "scripts/task/lumi-control.sh"];
         tasks = ["lumi:status" "lumi:timers" "lumi:vault:sync" "lumi:qmd:index" "lumi:debian:update" "lumi:hm:switch" "lumi:hm:update" "clanker:closure" "checks:host"];
       };
       body = ''
-        The control-plane shape is deliberate: `scripts/task/lumi-control.sh` is
-        the small implementation verb set, `taskfiles/infra.yml` exposes the
-        discoverable operator surface, and user systemd units own mutation. The
-        Home Manager lane requires a clean checkout because clanker builds
-        `git archive HEAD`; it imports that exact `activationPackage` closure and
-        runs the closure's pinned `activate` script locally, so no local compile
-        or version-mismatched home-manager CLI participates. A legacy nix-env
-        profile is converted once with the already-live generation's home-path
-        before activation because `nix-env -i` would require a forbidden local
-        buildenv realization under `max-jobs = 0`. The update lane is
-        an explicit fast-forward merge of `origin/main`: dirty, ahead, diverged,
-        non-main, or noncanonical-remote checkouts fail closed, and `pull.rebase`
-        is never allowed to reinterpret the lane. GitHub network lanes use
-        `gh auth git-credential`
+        The control-plane shape is deliberate: `scripts/task/lumi-control.sh` is the
+        small implementation verb set, `taskfiles/infra.yml` exposes the discoverable
+        operator surface, and user systemd units own mutation. The Home Manager lane
+        requires a clean checkout because clanker builds `git archive HEAD`; it
+        imports that exact `activationPackage` closure and runs the closure's pinned
+        `activate` locally, so no local compile or version-mismatched home-manager CLI
+        participates. A legacy nix-env profile is converted once with the already-live
+        generation's home-path, because `nix-env -i` would need a forbidden local
+        buildenv realization under `max-jobs = 0`. The update lane is an explicit
+        fast-forward merge of `origin/main`: dirty, ahead, diverged, non-main or
+        noncanonical-remote checkouts fail closed, and `pull.rebase` is never allowed
+        to reinterpret the lane. GitHub network lanes use `gh auth git-credential`
         with terminal prompts disabled.
 
         `~/vaults/personal` is the canonical cloud-host checkout of
-        `shaoyanji/Obsidian-Git-Sync` on `main`; the vault lane verifies that
-        remote and branch before merging. qmd memory queries use
-        `zeroclaw-qmd`, whose binary comes from `pkgs.llm-agents.qmd`, while the
-        systemd-owned memory unit refreshes the shared vault and nixconfig
-        collections in one index. ZeroClaw redirects caches into
-        `~/.zeroclaw/cache`, so lumi bridges exactly `cache/qmd` to
-        `~/.cache/qmd`; both lanes then open the same SQLite database without
-        globalizing the rest of the agent cache. Because qmd opens even search
-        indexes in SQLite WAL mode, ZeroClaw's otherwise read-only home sandbox
-        whitelists only `~/.cache/qmd` for writes; the vault stays read-only.
-        The timers avoid
-        the fleet's 03:00-05:30 quiet window. `devji` linger is an imperative
-        Debian prerequisite and is recorded in inventory because Home Manager
-        cannot declare it. An intermediate corrected generation has been
-        activated once and both maintenance timers are loaded. The final lane
-        split still needs one activation; remaining proof is then end-to-end
-        lane execution: let one vault/qmd lane and one clean-main Home Manager
-        lane complete, then inspect qmd search inside the ZeroClaw sandbox
-        before closing this note.
+        `shaoyanji/Obsidian-Git-Sync` on `main`; the vault lane verifies that remote
+        and branch before merging. qmd memory queries use `zeroclaw-qmd`, whose binary
+        comes from `pkgs.llm-agents.qmd`, while the systemd-owned memory unit
+        refreshes the shared vault and nixconfig collections in one index. ZeroClaw
+        redirects caches into `~/.zeroclaw/cache`, so lumi bridges exactly `cache/qmd`
+        to `~/.cache/qmd`; both lanes then open the same SQLite database without
+        globalizing the rest of the agent cache. Because qmd opens even search indexes
+        in SQLite WAL mode, ZeroClaw's otherwise read-only home sandbox whitelists
+        only `~/.cache/qmd` for writes; the vault stays read-only. The timers avoid
+        the fleet's 03:00-05:30 quiet window. `devji` linger is an imperative Debian
+        prerequisite recorded in inventory because Home Manager cannot declare it.
+        Both maintenance timers are loaded; one activation remains, then proof is one
+        vault/qmd lane and one clean-main Home Manager lane completing, with qmd
+        search answering in the ZeroClaw sandbox.
       '';
     };
     zeroclaw-hermes-chain-truth = {

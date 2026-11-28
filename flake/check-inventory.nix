@@ -163,6 +163,7 @@
     "checks:registry:compiled" = "leaf";
     "checks:registry:compiled:test" = "leaf";
     "checks:remotes" = "leaf";
+    "checks:notes" = "leaf";
     "checks:repo:agents-ceiling" = "leaf";
     "checks:repo:agents-ceiling:test" = "leaf";
     "checks:tests:orphaned" = "leaf";

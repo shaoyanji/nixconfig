@@ -125,6 +125,7 @@ tasks:
       - task: checks:zed-mcp:chain:test
       - task: checks:repo:agents-ceiling
       - task: checks:repo:agents-ceiling:test
+      - task: checks:notes
       - task: checks:site:published:blog:test
       - task: checks:tests:orphaned
       - task: checks:tests:orphaned:test
@@ -3521,3 +3522,17 @@ tasks:
       a tree with no page and one with no broker module each exit 2.
     cmds:
       - bash tests/docs-egress/run.sh
+
+  checks:notes:
+    desc: "[gate] AGENTS.nix answers to the note schema in the sweep, not only in a flake check"
+    summary: >
+      scripts/task/agents-notes-check.sh evals `.#agentsNotes.issues` — the same
+      validation `checks.<system>.agents-notes-schema` throws on — and prints
+      every issue instead of the first: body over 30 lines, summary over 400
+      chars, bad kind/status/priority, a ref that does not resolve. That flake
+      check needs a build, so nothing in the sweep ran it: three violations sat
+      live while `checks:quick` was green. The caps stay in lib/agents-notes.nix;
+      this restates none of them. One eval, ~0.3 s. Exit 0 clean, 1 issues, 2
+      cannot evaluate.
+    cmds:
+      - bash scripts/task/agents-notes-check.sh

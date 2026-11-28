@@ -2765,7 +2765,12 @@
           "hosts/delphi/configuration.nix"
           "hosts/lumi.nix"
         ];
-        tasks = ["checks:ports" "checks:host"];
+        tasks = [
+          "checks:egress:identity"
+          "checks:egress:route"
+          "checks:egress:lanes"
+          "checks:egress:broker"
+        ];
         docs = ["docs/media-relay.md"];
       };
       body = ''
@@ -2777,8 +2782,9 @@
         **Lanes.** `bulk` is delphi's own NIC with no proxy hop; `us` is lumi's
         tinyproxy at :8470 (4 clients), `local` is frieren's at :8471 (sixteen).
         Each binds `tailscale ip -4`, allows only 100.64.0.0/10, a tailnet
-        address that can be retired. MagicDNS is off, so the broker resolves them
-        from `inventory.toml`, asserted by delphi.
+        address that can be retired. MagicDNS is off, so delphi renders both
+        lane addresses into the broker's required proxy flags — no default, so a
+        build without them refuses to start.
 
         **Policy.** Identity before bandwidth. `bulk` for sources that answer a
         datacenter (RSS, sitemaps, HF, GitHub, corpora), `us` for US geography,
@@ -8627,18 +8633,18 @@
       '';
     };
     gate-inventory-cv-site-2026-11-28 = {
-      title = "CV and site gates: fifteen can fail on purpose, two cannot";
+      title = "CV and site gates: all seventeen can fail on purpose";
       kind = "reference";
       status = "DELIVERED";
       date = "2026-11-28";
-      summary = "A gate is a gate only once a fixture has proved it red. Fifteen of the seventeen CV and site checks have one now; site:published:blog and cv:ats do not. site:path is fixtured and exits 2 on x86_64, which is the gate's cannot-tell and not a missing test.";
+      summary = "A gate is a gate only once a fixture has proved it red. All seventeen CV and site checks have one now, site:published:blog and cv:ats included; site:path exits 2 on x86_64 — cannot-tell, not a missing test.";
       refs = {
         tasks = ["checks:site:links:test" "checks:site:published:test" "checks:site:path:test" "checks:cv:letter:test" "checks:cv:published" "checks:site:published:blog"];
         docs = ["docs/ci-pipeline.md"];
       };
       body = ''
-        17 gates at 2ffc52cf (11 site, 6 cv), 15 fixtured. Fixture dir is under
-        tests/, named with the commit that added it:
+        17 gates at 2ffc52cf (11 site, 6 cv), all fixtured now. Fixture dir is
+        under tests/, named with the commit that added it:
           site:links         site-links          b6b74414
           site:copies        site-copies         d6af4d2c
           site:deploy        site-deploy         44dfca4e
@@ -8652,13 +8658,12 @@
           cv:blog            cv-blog             d9d3ee28
           cv:evidence        cv-evidence         eb32ca88
           cv:working-copy    cv-working-copy     fb530984
-          cv:published       cv-downloads        96f38bfc — --bytes leg only
-          cv:letter          cv-letter           bc3b90d8 — record leg only
-        No fixture, so green whatever was served: site:published:blog — BUNDLE=
-        stubs the build, but the fetch half has no SCHEME/PORT/IP seam, so a
-        loopback cannot seed its pre-build refusals; cv:ats — nothing yet.
-        site:path is fixtured, not ungated: .#sites.delphi-site is aarch64-only,
-        so the fixture exits 2 here and only delphi sees it pass.
+          cv:published       cv-downloads        96f38bfc
+          cv:letter          cv-letter           bc3b90d8
+          cv:ats             cv-ats              0374e056
+          site:published:blog site-published-blog 9b41293a
+        The two the first count called unfixturable closed — a stand-in blog
+        repo for the publish half, stubbed pdftotext/pdfinfo for the read-back.
       '';
     };
     push-and-vault-sync-2026-11-28 = {

@@ -480,11 +480,12 @@ tasks:
       `_headers` is the one file no byte gate can see: Pages consumes it at deploy,
       so `checks:site:published` skips it and `checks:site:orphans` counts it
       consumed. A cache-rule edit can be pushed and never deployed while all 28
-      served files stay byte-identical, and every CV downloads under yesterday's
-      policy indefinitely. This resolves one live URL per declared rule (`*`
-      expanded against the build), compares the applied header with the declared
-      one, and requires a `.pdf` to download as `application/pdf`. Vars: HOST=,
-      ATTR=, BUILD=, URL= (a local proof). Exit 0 applied, 1 not, 2 cannot tell.
+      served files stay byte-identical. This resolves one live URL per declared
+      rule (`*` expanded against the build), compares the applied header with the
+      declared one, and requires a `.pdf` to download as `application/pdf`.
+      Measured 2026-11-28: six CVs, `public, max-age=0, must-revalidate`, twelve
+      checks. Vars: HOST=, ATTR=, BUILD=, URL=. Exit 0 applied, 1 not, 2 cannot
+      tell.
     env:
       HOST: '{{.HOST | default ""}}'
       ATTR: '{{.ATTR | default ""}}'

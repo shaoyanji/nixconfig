@@ -145,6 +145,7 @@ The port map — every tailnet mount and its loopback upstream, compiled in
 | 8466 | Inventory site (fleet/personal assets, warranties, serials, value and FTS5 search) | `inventory-site.service` | `127.0.0.1:8103` |
 | 8467 | Clanker runner (InstaBox VM state, wake/exec, Nix and agent-browser jobs with FTS5 history) | `clanker-runner.service` | `127.0.0.1:8104` |
 | 8468 | Link vault (bookmark/research archive, extraction, collections, read states and FTS5 search) | `link-vault.service` | `127.0.0.1:8106` |
+| 8469 | Fetch broker (lane-aware fetches: `bulk` on delphi, `us` via lumi, `local` via frieren; `want: render` posts to firecrawl-local through the `local` proxy) | `fetch-broker.service` | `127.0.0.1:8107` |
 
 8462 is the board's loopback vhost, not a mount — `tailscale serve` and nginx
 both bind, so a mount and its upstream never share a number. Mounts are a

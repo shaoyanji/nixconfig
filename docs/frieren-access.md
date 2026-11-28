@@ -3,7 +3,8 @@
 How to reach the services on `frieren` (NAS / core services host) from each network
 context. Source of truth for the wiring: `hosts/frieren/reverse-proxy.nix` (nginx
 vhosts), `hosts/frieren/dns.nix` (FTL DNS + tailscale), `hosts/frieren/configuration.nix`
-(firewall), `modules/profiles/desktop-client.nix` (client-side accept flags).
+(firewall), `modules/profiles/desktop-client.nix` (client-side accept flags),
+`modules/services/tailnet-forward-proxy.nix` (the 8471 egress proxy).
 
 ## Host facts
 
@@ -13,7 +14,7 @@ vhosts), `hosts/frieren/dns.nix` (FTL DNS + tailscale), `hosts/frieren/configura
 | Tailnet address | `100.97.61.65` |
 | MagicDNS name | `frieren.cloudforest-kardashev.ts.net` |
 | Subnet router | advertises `192.168.3.0/24` (approved; `tailscale set --advertise-routes` at boot via `extraSetFlags`) |
-| Exit node | **None** — internet traffic never routes through frieren |
+| Exit node | **None** — no default route through this host; another host's traffic leaves through it only on the fetch broker's `local` lane, via the proxy on 8471 |
 | No-exposure policy | No port forwards, no DDNS, no tunnels — the box is unreachable from the public internet by design |
 
 ## Network contexts
@@ -59,6 +60,7 @@ route on hosts that are physically on the LAN — their native path wins.
 | AriaNg | 6801 | LAN + tailnet |
 | Fleet monitors (gatus) | 8181 | delphi, tailnet only (no equivalent port here since 2026-11-04) |
 | Scrutiny | 8124 | LAN + tailnet |
+| Fetch lane proxy (`local` egress) | 8471 | tailnet only (`Allow 100.64.0.0/10`); tinyproxy with `CONNECT` held to 443; the broker's render door arrives as a plain-HTTP request for `http://127.0.0.1:3002`, which this proxy resolves to firecrawl-local |
 | SMB / NFS | 445, 139 / 2049 | NFS on both; SMB LAN only (the roaming mount is NFS) |
 
 Link-local discovery and provisioning stay on the wire and open no mesh hole:
@@ -71,6 +73,7 @@ only too: the roaming mount is NFS, and `profiles.nas-client` falls back to
 
 | Service | Port | Access |
 |---------|------|--------|
+| firecrawl-local (hermes web extract) | 3002 | the fetch broker's render door: reached as `http://127.0.0.1:3002` through the 8471 proxy, so the rendered page leaves from the residential address |
 | Pi-hole admin (FTL webserver) | 8080 | `https://pihole.frieren.lan/admin` (nginx vhost, also a card on the portal); off-LAN via `ssh -L 8080:localhost:8080 frieren` then `http://localhost:8080/admin` |
 
 DNS itself is reachable by design: UDP/TCP 53 is open on `enp1s0` (LAN) and

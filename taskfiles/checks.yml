@@ -192,16 +192,16 @@ tasks:
       - bash scripts/task/site-copies-check.sh
 
   check:site-check:test:
-    desc: "Fixture for site-check.sh — robots spellings (case, BOM), a one-line sitemap, og:image order and quoting, a foreign og:image"
+    desc: "Fixture for site-check.sh — tag spellings (quotes, order), robots case and BOM, a one-line sitemap, a foreign og:image"
     summary: >
       The published-surface gate is nothing but parses, and it had no fixture: it
       hard-coded https and port 443, so nothing could stand in for the host.
       SCHEME/PORT/IP are the seams, and this serves a fixture site on loopback.
       The parse cases are spellings the anchored greps got wrong: lower-case
       `sitemap:`, mixed-case `SiteMap:`, a UTF-8 BOM, a one-line sitemap,
-      `Disallow:/` without a space, and an og:image with `content` before
-      `property` or single quotes. Plus no rel=canonical, a foreign og:image,
-      a 404 and a one-URL sitemap.
+      `Disallow:/` without a space, and the page tags for canonical, robots,
+      hreflang and og:image written single-quoted or reordered. Plus no
+      rel=canonical, a foreign og:image, a 404 and a one-URL sitemap.
     cmds:
       - bash tests/site-check/run.sh
 

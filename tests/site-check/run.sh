@@ -16,9 +16,10 @@
 #
 # Three more cover what sits around that parse, each a false red on a healthy
 # site: a directive in mixed case, a UTF-8 BOM before the first directive, and a
-# sitemap written on one line instead of one `<loc>` per line. The last two are
-# the og:image tag itself: HTML gives attribute order and quote style no meaning,
-# and the gate read both spellings as a page that advertises no card.
+# sitemap written on one line instead of one `<loc>` per line. The last five are
+# the advertisement tags themselves — the og:image card, rel=canonical,
+# name=robots and hreflang: HTML gives attribute order and quote style no
+# meaning, and the gate read the other spelling as a page that has none.
 #
 # Exit: 0 every case behaves, 1 a case regressed, 2 the fixture cannot run.
 set -uo pipefail
@@ -261,6 +262,61 @@ PY
 start_server "$dir"
 run "a single-quoted og:image passes"
 expect "a single-quoted og:image passes" 0 "0 failed"
+stop_server
+
+# 13. `rel=canonical` in single quotes is the same link; the gate asked for the
+# double-quoted spelling of it.
+dir=$(site single-quoted-canonical)
+python3 - "$dir/index.html" "$origin/" <<'PY'
+import sys
+path, url = sys.argv[1:3]
+with open(path, encoding="utf-8") as fh:
+    body = fh.read()
+old = '<link rel="canonical" href="%s">' % url
+new = "<link rel='canonical' href='%s'>" % url
+assert old in body, "page helper changed shape"
+with open(path, "w", encoding="utf-8") as fh:
+    fh.write(body.replace(old, new))
+PY
+start_server "$dir"
+run "a single-quoted rel=canonical passes"
+expect "a single-quoted rel=canonical passes" 0 "0 failed"
+stop_server
+
+# 14. `name=robots` with `content` written first asks for the same indexing.
+dir=$(site content-first-robots)
+python3 - "$dir/index.html" <<'PY'
+import sys
+path = sys.argv[1]
+with open(path, encoding="utf-8") as fh:
+    body = fh.read()
+old = '<meta name="robots" content="index, follow">'
+new = '<meta content="index, follow" name="robots">'
+assert old in body, "page helper changed shape"
+with open(path, "w", encoding="utf-8") as fh:
+    fh.write(body.replace(old, new))
+PY
+start_server "$dir"
+run "a content-first name=robots tag passes"
+expect "a content-first name=robots tag passes" 0 "0 failed"
+stop_server
+
+# 15. `hreflang` single-quoted is the same alternate.
+dir=$(site single-quoted-hreflang)
+python3 - "$dir/index.html" "$origin/" <<'PY'
+import sys
+path, url = sys.argv[1:3]
+with open(path, encoding="utf-8") as fh:
+    body = fh.read()
+old = '<link rel="alternate" hreflang="de" href="%sde/">' % url
+new = "<link rel=\"alternate\" hreflang='de' href='%sde/'>" % url
+assert old in body, "page helper changed shape"
+with open(path, "w", encoding="utf-8") as fh:
+    fh.write(body.replace(old, new))
+PY
+start_server "$dir"
+run "a single-quoted hreflang passes"
+expect "a single-quoted hreflang passes" 0 "0 failed"
 stop_server
 
 if [ "$fail" != 0 ]; then

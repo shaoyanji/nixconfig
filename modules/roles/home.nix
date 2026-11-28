@@ -27,10 +27,7 @@
     systemd-policy = [self.modules."systemd-policy"];
     shell = [self.modules."shell"];
     dev = [self.modules."dev"];
-    ai = [
-      self.modules."user.ai.antigravity-cli"
-      self.modules."user.selector-daemon"
-    ];
+    ai = [self.modules."user.selector-daemon"];
     browser = [self.modules."zen" self.modules."aria2"];
     media = [
       self.modules."user.desktop.multimedia"

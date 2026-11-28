@@ -81,6 +81,8 @@ tasks:
       - task: checks:nushell:abi:test
       - task: checks:nixvim:chain
       - task: checks:nixvim:chain:test
+      - task: checks:antigravity:chain
+      - task: checks:antigravity:chain:test
       - task: checks:json:lint:test
       - task: checks:toon
       - task: checks:toon:surfaces
@@ -2449,6 +2451,23 @@ tasks:
     desc: Fixture for checks:nixvim:chain — seeds the pre-collapse chain shape, exit 1 naming the import
     cmds:
       - bash tests/nixvim-chain/run.sh
+
+  checks:antigravity:chain:
+    desc: "[gate] roles.home may not shadow the antigravity-cli HM leaf — the dead-import watch"
+    summary: >
+      user.ai.antigravity-cli is owned by the hmAiFeatures leaf list: the module
+      itself says being imported is the enable decision. roles.home's ai feature
+      re-imported it while every desktop chain already reached it through
+      minimal → user.ai, so the duplicate was dead eval weight and made the leaf
+      impossible to subtract. The leaf owns the import; roles.home carries only
+      selector-daemon. ~0.1 s, no eval.
+    cmds:
+      - bash scripts/task/antigravity-chain-check.sh
+
+  checks:antigravity:chain:test:
+    desc: Fixture for checks:antigravity:chain — seeds the shadowing roles.home import, exit 1 naming it
+    cmds:
+      - bash tests/antigravity-chain/run.sh
 
   checks:json:lint:
     desc: Validate that every tracked JSON file parses — the guard for tool-written JSON edits

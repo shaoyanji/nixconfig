@@ -58,14 +58,17 @@ a target that publishes elsewhere is named, not passed
 an unknown target cannot tell
 a surface no target builds is skipped, and all-skipped is not a pass
 a stale build never reaches the uploader
-a gate that cannot tell also stops the uploader"
+a gate that cannot tell also stops the uploader
+the console bundle missing its index.html is refused
+console data that drifted from the corpus is refused
+a console bundle older than its sources is refused
+a console bundle built after its clean sources passes"
 
 tmp="$(mktemp -d)"
 cleanup() { rm -rf "$tmp"; }
 trap cleanup EXIT
 
 script="$repo/scripts/task"
-
 stub="$tmp/bin"
 log="$tmp/nix.log"
 mkdir -p "$stub" "$tmp/tree" "$tmp/hand" "$tmp/hand-diff" "$tmp/outside" \
@@ -264,6 +267,50 @@ run_pages "a stale build never reaches the uploader" 1 \
 run_pages "a gate that cannot tell also stops the uploader" 1 \
   "refusing to upload|build the surface first" \
   "$tmp/hand-diff" "$flake_manifest" STUB_BUILT="$tree_real" STUB_RC=1
+
+# The console is built in its own checkout, so the gate proves that checkout's
+# bundle against its own sources and this repo's corpus. A fake checkout is all it
+# looks at: a build script, a .git, a dist/ and a data/ copy of lib/bountystash.
+make_console() { # root
+  local root=$1
+  mkdir -p "$root/scripts" "$root/src" "$root/data" "$root/dist"
+  printf '// proof build\n' >"$root/scripts/build.js"
+  printf 'proof source\n' >"$root/src/app.js"
+  printf '{"name":"proof"}\n' >"$root/package.json"
+  cp "$repo/lib/bountystash/portfolio.json" "$repo/lib/bountystash/portfolio.de.json" "$root/data/"
+  git -C "$root" init -q 2>/dev/null
+  git -C "$root" -c user.email=proof@example.invalid -c user.name=proof add -A
+  git -C "$root" -c user.email=proof@example.invalid -c user.name=proof commit -qm "console bundle"
+  # The bundle is the newest thing in the checkout, so "older than its sources"
+  # means what it says and not just the order these files were written in.
+  sleep 1
+  printf 'built\n' >"$root/dist/index.html"
+}
+console_clean="$tmp/console-clean"
+make_console "$console_clean"
+
+cp -a "$console_clean" "$tmp/console-nobundle"
+rm -f "$tmp/console-nobundle/dist/index.html"
+run "the console bundle missing its index.html is refused" 1 \
+  "never built|fix: task bountystash:build" \
+  SURFACES="$tmp/console-nobundle/dist=-"
+
+cp -a "$console_clean" "$tmp/console-drift"
+printf '{"drift":true}\n' >"$tmp/console-drift/data/portfolio.json"
+run "console data that drifted from the corpus is refused" 1 \
+  "data is not this repo's corpus|differs from lib/bountystash/portfolio.json" \
+  SURFACES="$tmp/console-drift/dist=-"
+
+cp -a "$console_clean" "$tmp/console-older"
+touch -d '1 hour ago' "$tmp/console-older/dist/index.html"
+printf 'edited\n' >>"$tmp/console-older/src/app.js"
+run "a console bundle older than its sources is refused" 1 \
+  "predates its sources|fix: task bountystash:build" \
+  SURFACES="$tmp/console-older/dist=-"
+
+run "a console bundle built after its clean sources passes" 0 \
+  "is the console checkout's build (pages deploy)" \
+  SURFACES="$tmp/console-clean/dist=-"
 
 for name in "${ran[@]}"; do
   grep -qxF -- "$name" <<<"$expected" || {

@@ -1,8 +1,21 @@
 {
-  "generated": "2026-11-28T18:06:31Z",
+  "generated": "2026-11-28T18:07:38Z",
   "count": 200,
-  "pin": "cc1bb8bdc710ff64e6830b2f5428ca8a2c8fbf43498eeff39bf22f38cdcd1e99",
+  "pin": "3ddc603024ef68299d05ce32fc7c63a5f04be06ef5e64e8ee4d7b12781f307af",
   "turns": [
+    {
+      "id": "75187622-61b6-4eff-b51a-4174e597e326",
+      "ts": "2026-11-28T18:06:57Z",
+      "source": "devin",
+      "subject": "nixconfig:steward-chain-devin-1856",
+      "action": "landed: pruned services/sqlite-maintenance — frieren pinned enable=false with the consolidation note when WAL checkpointing moved into fleetGovernor's sqliteIdleWal rule; nothing else references it. Operational byte-proof: systemd.units keyspace identical (80343881ac5c) across removal — full-drv equality is unattainable for module removal because closures embed registry metadata by design, a correction to the byte-proof standard. Gate: frieren eval rc=0 2333 assertions",
+      "outcome": "done",
+      "claims": [],
+      "files": [],
+      "base_commit": "324918cbcec6a50617e54f5941f965492da742e5",
+      "branch": "main",
+      "frame": "03hbk4zine9rr9htw4lmn9rix"
+    },
     {
       "id": "a86b1537-6a42-4661-a3af-66d95686ae99",
       "ts": "2026-11-28T18:05:14Z",
@@ -3185,19 +3198,6 @@
       "base_commit": "3acc05cfb5f0cfec8808fda86f5ea9d10df26a23",
       "branch": "main",
       "frame": "03hbi82br8f1j0l1me47alppl"
-    },
-    {
-      "id": "8d574eaa-1a7a-43eb-8f9e-4a4488a294e5",
-      "ts": "2026-11-28T12:12:43Z",
-      "source": "freebuff",
-      "subject": "nixconfig:freebuff-matt-surface-20261128",
-      "action": "landed: no drift on matt.bountystash.com — this tree builds .#sites.matt-site bhaxz3qp (same outPath as origin/main 3acc05cf); checks:site:published 28/28 files byte-equal live, checks:site:orphans 24/24 no extra paths, so republish would upload identical bytes and was skipped; no tree change, main == origin/main (0 ahead/behind), nothing pushed | gate: checks:site:published + :orphans PASS",
-      "outcome": "done",
-      "claims": [],
-      "files": [],
-      "base_commit": "3acc05cfb5f0cfec8808fda86f5ea9d10df26a23",
-      "branch": "main",
-      "frame": "03hbi7semanuodbyca596drha"
     }
   ]
 }

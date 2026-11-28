@@ -72,6 +72,43 @@ in {
     force = true;
   };
 
+  # ZeroClaw deliberately redirects XDG_CACHE_HOME into ~/.zeroclaw/cache, while
+  # the systemd memory lane indexes the shared ~/.cache/qmd database. Bridge
+  # exactly that one cache directory so both lanes open the same SQLite file
+  # without making the agent's whole cache namespace global. A pre-bridge
+  # private qmd directory is derived cache, but preserve it when it is the only
+  # copy: move it into the shared location rather than making the small host
+  # reindex. Refuse only the ambiguous case where both caches are nonempty.
+  home.activation.lumiQmdSharedCache = lib.hm.dag.entryAfter ["zeroclawDirectories"] ''
+    qmd_target=${lib.escapeShellArg "${config.xdg.cacheHome}/qmd"}
+    qmd_link=${lib.escapeShellArg "${config.programs.zeroclaw-user.dataDir}/cache/qmd"}
+    run mkdir -p "$qmd_target"
+    if [ -L "$qmd_link" ]; then
+      actual=$(readlink "$qmd_link")
+      if [ "$actual" != "$qmd_target" ]; then
+        echo "lumi: $qmd_link points at $actual, not $qmd_target" >&2
+        exit 1
+      fi
+    elif [ -d "$qmd_link" ]; then
+      if [ -z "$(ls -A "$qmd_link")" ]; then
+        run rmdir "$qmd_link"
+      elif [ -z "$(ls -A "$qmd_target")" ]; then
+        run rmdir "$qmd_target"
+        run mv "$qmd_link" "$qmd_target"
+      else
+        echo "lumi: both $qmd_link and $qmd_target are nonempty; refusing to merge qmd caches" >&2
+        exit 1
+      fi
+    elif [ -e "$qmd_link" ]; then
+      echo "lumi: $qmd_link exists and is not a directory or symlink" >&2
+      exit 1
+    fi
+    run chmod 700 "$qmd_target"
+    if [ ! -e "$qmd_link" ]; then
+      run ln -s "$qmd_target" "$qmd_link"
+    fi
+  '';
+
   # No lumi-specific Telegram bot exists in the secrets plane. Reuse the
   # otherwise unused Morrow bot for the first incarnation; rotate this secret name
   # when a purpose-built @lumi bot is created.

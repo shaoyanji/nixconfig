@@ -7,7 +7,7 @@
 }: let
   cfg = config.programs.zeroclaw-user;
   tomlFormat = pkgs.formats.toml {};
-  configTemplate = tomlFormat.generate "zeroclaw-config.toml" cfg.settings;
+  configTemplate = tomlFormat.generate "zeroclaw-config.toml" (lib.recursiveUpdate baseSettings cfg.settings);
   tmuxSocket = "${cfg.dataDir}/runtime/agent-tmux.sock";
   xsCurlHome = "${cfg.dataDir}/curl-home";
   fleetWorkerSkill = pkgs.writeText "fleet-worker-plane-SKILL.md" ''
@@ -312,6 +312,258 @@
     "custom.apisfree"
     "custom.sail"
   ];
+  # Intrinsic daemon defaults. `settings` is only the host/operator override
+  # layer: a TOML option value is not a recursive merge primitive, so putting
+  # these defaults inside the option default lets one nested override replace
+  # the entire config and renders a 484-byte no-provider/no-channel ghost.
+  baseSettings = {
+        schema_version = 4;
+
+        providers.models = {
+          custom.runcrate = {
+            uri = "https://api.runcrate.ai/v1";
+            model = "deepseek-ai/DeepSeek-V4.1-Flash";
+            timeout_secs = 180;
+            context_window = 1048576;
+            native_tools = true;
+            fallback = lib.drop 1 providerOrder;
+          };
+          custom.lebrel = {
+            uri = "https://attested.lebrel.ai/v1";
+            model = "lebrel/deepseek-v4.1-flash-uncensored";
+            timeout_secs = 180;
+            context_window = 1048576;
+            native_tools = true;
+          };
+          custom.explabs = {
+            uri = "https://api.experientiallabs.ai/v1";
+            model = "gpt-6-luna";
+            timeout_secs = 180;
+            context_window = 1050000;
+            native_tools = true;
+          };
+          custom.tokenrouter = {
+            uri = "https://api.tokenrouter.com/v1";
+            model = "deepseek/deepseek-v4.1-flash-1017-free";
+            timeout_secs = 180;
+            context_window = 1048576;
+            native_tools = true;
+          };
+          custom.nvidia = {
+            uri = "https://integrate.api.nvidia.com/v1";
+            model = "nvidia/nemotron-3.5-super-vl-120b-a12b";
+            timeout_secs = 180;
+            context_window = 1048576;
+            native_tools = true;
+          };
+          custom.openrouter = {
+            uri = "https://openrouter.ai/api/v1";
+            model = "baidu/ernie-5.5-flash-preview:free";
+            timeout_secs = 180;
+            context_window = 1024000;
+            native_tools = true;
+          };
+          custom.crow = {
+            uri = "https://crowllm.com/v1";
+            model = "nemotron-3-ultra-550b-a55b-uncensored:free";
+            fallback_models = [
+              "crow-roleplay:free"
+              "laguna-xs-2.1-uncensored:free"
+            ];
+            timeout_secs = 180;
+            context_window = 262144;
+            native_tools = true;
+          };
+          custom.infron = {
+            uri = "https://llm.onerouter.pro/v1";
+            model = "qwen/qwen3.8-27b:free";
+            timeout_secs = 180;
+            context_window = 256000;
+            native_tools = true;
+          };
+          custom.apisfree = {
+            uri = "https://api.apisfreellm.com/v1";
+            model = "free-ai";
+            api_key = "free";
+            timeout_secs = 180;
+            context_window = 32768;
+            native_tools = true;
+          };
+          custom.sail = {
+            uri = "https://api.sailresearch.com/v1";
+            model = "deepseek-ai/DeepSeek-V4.1-Flash-1017";
+            timeout_secs = 180;
+            context_window = 1048576;
+            native_tools = true;
+          };
+        };
+
+        gateway = {
+          host = "127.0.0.1";
+          port = 42617;
+          require_pairing = true;
+          allow_public_bind = false;
+          allow_remote_admin = false;
+          allow_self_upgrade = false;
+          check_updates = false;
+          trust_forwarded_headers = false;
+        };
+
+        heartbeat = {
+          enabled = false;
+          agent = "primary";
+          interval_minutes = 60;
+          adaptive = false;
+          task_timeout_secs = 120;
+        };
+
+        agents.primary = {
+          model_provider = "custom.runcrate";
+          runtime_profile = "lumi";
+          risk_profile = "supervised";
+          channels = ["telegram.home"];
+          skill_bundles = ["fleet"];
+          workspace = {
+            path = cfg.workspace;
+            unrestricted_filesystem = false;
+          };
+        };
+
+        runtime_profiles.lumi = {
+          agentic = true;
+          compact_context = true;
+          prompt_injection_mode = "compact";
+          strict_tool_parsing = false;
+          max_tool_iterations = 8;
+          max_actions_per_hour = 100;
+          max_cost_per_day_cents = 25;
+          shell_timeout_secs = 20;
+          max_delegation_depth = 1;
+          delegation_timeout_secs = 60;
+          agentic_timeout_secs = 120;
+          max_history_messages = 20;
+          max_context_tokens = 32768;
+          parallel_tools = false;
+          deferred_builtin_tools = true;
+          max_system_prompt_chars = 16000;
+          max_tool_result_chars = 4000;
+          keep_tool_context_turns = 1;
+          memory_recall_limit = 3;
+        };
+
+        risk_profiles.supervised = {
+          level = "supervised";
+          workspace_only = true;
+          require_approval_for_medium_risk = true;
+          block_high_risk_commands = true;
+          allowed_roots = [cfg.repoDir];
+          shell_env_passthrough = ["XDG_CACHE_HOME" "XDG_STATE_HOME" "CURL_HOME"];
+          auto_approve = [
+            "file_read"
+            "file_write"
+            "file_edit"
+            "memory_recall"
+            "memory_store"
+            "web_search_tool"
+            "web_fetch"
+            "calculator"
+            "glob_search"
+            "content_search"
+            "image_info"
+            "weather"
+            "tool_search"
+            "browser_open"
+            "fleet_web_search__web_search"
+          ];
+          allowed_commands = [
+            "zeroclaw-agent-run"
+            "zeroclaw-agent-tmux-cap"
+            "zeroclaw-self-config"
+            "zeroclaw-qmd"
+            "lumi-control"
+            "qmd"
+            "gh"
+            "git"
+            "nix"
+            "tmux"
+            "task"
+            "systemd-run"
+            "systemctl"
+            "journalctl"
+            "curl"
+            "wget"
+            "jq"
+            "yq"
+            "toon"
+            "ls"
+            "cat"
+            "grep"
+            "find"
+            "echo"
+            "pwd"
+            "wc"
+            "head"
+            "tail"
+            "date"
+            "df"
+            "du"
+            "uname"
+            "uptime"
+            "hostname"
+            "free"
+            "python"
+            "python3"
+            "pip"
+            "node"
+            "npm"
+            "cargo"
+            "mkdir"
+            "cp"
+            "mv"
+            "touch"
+            "sed"
+            "awk"
+            "tar"
+            "install"
+            "timeout"
+          ];
+        };
+
+        skill_bundles.fleet = {};
+
+        web_search = {
+          enabled = true;
+          search_provider = "tavily";
+          max_results = 5;
+          timeout_secs = 20;
+        };
+
+
+        web_fetch.firecrawl = {
+          enabled = true;
+          api_url = "http://127.0.0.1:3002/v2";
+          mode = "scrape";
+        };
+
+        memory = {
+          backend = "sqlite.default";
+          search_mode = "bm25";
+        };
+
+        storage.sqlite.default = {
+          open_timeout_secs = 30;
+        };
+
+        channels.telegram.home = {
+          enabled = true;
+        };
+
+        peer_groups.telegram_home = {
+          channel = "telegram.home";
+          external_peers = cfg.telegramAllowedUsers;
+        };
+  };
+
   agentTmuxCap = pkgs.writeShellScriptBin "zeroclaw-agent-tmux-cap" ''
     set -eu
 
@@ -655,253 +907,7 @@ in {
 
     settings = lib.mkOption {
       inherit (tomlFormat) type;
-      default = {
-        schema_version = 4;
-
-        providers.models = {
-          custom.runcrate = {
-            uri = "https://api.runcrate.ai/v1";
-            model = "deepseek-ai/DeepSeek-V4.1-Flash";
-            timeout_secs = 180;
-            context_window = 1048576;
-            native_tools = true;
-            fallback = lib.drop 1 providerOrder;
-          };
-          custom.lebrel = {
-            uri = "https://attested.lebrel.ai/v1";
-            model = "lebrel/deepseek-v4.1-flash-uncensored";
-            timeout_secs = 180;
-            context_window = 1048576;
-            native_tools = true;
-          };
-          custom.explabs = {
-            uri = "https://api.experientiallabs.ai/v1";
-            model = "gpt-6-luna";
-            timeout_secs = 180;
-            context_window = 1050000;
-            native_tools = true;
-          };
-          custom.tokenrouter = {
-            uri = "https://api.tokenrouter.com/v1";
-            model = "deepseek/deepseek-v4.1-flash-1017-free";
-            timeout_secs = 180;
-            context_window = 1048576;
-            native_tools = true;
-          };
-          custom.nvidia = {
-            uri = "https://integrate.api.nvidia.com/v1";
-            model = "nvidia/nemotron-3.5-super-vl-120b-a12b";
-            timeout_secs = 180;
-            context_window = 1048576;
-            native_tools = true;
-          };
-          custom.openrouter = {
-            uri = "https://openrouter.ai/api/v1";
-            model = "baidu/ernie-5.5-flash-preview:free";
-            timeout_secs = 180;
-            context_window = 1024000;
-            native_tools = true;
-          };
-          custom.crow = {
-            uri = "https://crowllm.com/v1";
-            model = "nemotron-3-ultra-550b-a55b-uncensored:free";
-            fallback_models = [
-              "crow-roleplay:free"
-              "laguna-xs-2.1-uncensored:free"
-            ];
-            timeout_secs = 180;
-            context_window = 262144;
-            native_tools = true;
-          };
-          custom.infron = {
-            uri = "https://llm.onerouter.pro/v1";
-            model = "qwen/qwen3.8-27b:free";
-            timeout_secs = 180;
-            context_window = 256000;
-            native_tools = true;
-          };
-          custom.apisfree = {
-            uri = "https://api.apisfreellm.com/v1";
-            model = "free-ai";
-            api_key = "free";
-            timeout_secs = 180;
-            context_window = 32768;
-            native_tools = true;
-          };
-          custom.sail = {
-            uri = "https://api.sailresearch.com/v1";
-            model = "deepseek-ai/DeepSeek-V4.1-Flash-1017";
-            timeout_secs = 180;
-            context_window = 1048576;
-            native_tools = true;
-          };
-        };
-
-        gateway = {
-          host = "127.0.0.1";
-          port = 42617;
-          require_pairing = true;
-          allow_public_bind = false;
-          allow_remote_admin = false;
-          allow_self_upgrade = false;
-          check_updates = false;
-          trust_forwarded_headers = false;
-        };
-
-        heartbeat = {
-          enabled = false;
-          agent = "primary";
-          interval_minutes = 60;
-          adaptive = false;
-          task_timeout_secs = 120;
-        };
-
-        agents.primary = {
-          model_provider = "custom.runcrate";
-          runtime_profile = "lumi";
-          risk_profile = "supervised";
-          channels = ["telegram.home"];
-          skill_bundles = ["fleet"];
-          workspace = {
-            path = cfg.workspace;
-            unrestricted_filesystem = false;
-          };
-        };
-
-        runtime_profiles.lumi = {
-          agentic = true;
-          compact_context = true;
-          prompt_injection_mode = "compact";
-          strict_tool_parsing = false;
-          max_tool_iterations = 8;
-          max_actions_per_hour = 100;
-          max_cost_per_day_cents = 25;
-          shell_timeout_secs = 20;
-          max_delegation_depth = 1;
-          delegation_timeout_secs = 60;
-          agentic_timeout_secs = 120;
-          max_history_messages = 20;
-          max_context_tokens = 32768;
-          parallel_tools = false;
-          deferred_builtin_tools = true;
-          max_system_prompt_chars = 16000;
-          max_tool_result_chars = 4000;
-          keep_tool_context_turns = 1;
-          memory_recall_limit = 3;
-        };
-
-        risk_profiles.supervised = {
-          level = "supervised";
-          workspace_only = true;
-          require_approval_for_medium_risk = true;
-          block_high_risk_commands = true;
-          allowed_roots = [cfg.repoDir];
-          shell_env_passthrough = ["XDG_CACHE_HOME" "XDG_STATE_HOME" "CURL_HOME"];
-          auto_approve = [
-            "file_read"
-            "file_write"
-            "file_edit"
-            "memory_recall"
-            "memory_store"
-            "web_search_tool"
-            "web_fetch"
-            "calculator"
-            "glob_search"
-            "content_search"
-            "image_info"
-            "weather"
-            "tool_search"
-            "browser_open"
-            "fleet_web_search__web_search"
-          ];
-          allowed_commands = [
-            "zeroclaw-agent-run"
-            "zeroclaw-agent-tmux-cap"
-            "zeroclaw-self-config"
-            "zeroclaw-qmd"
-            "lumi-control"
-            "qmd"
-            "gh"
-            "git"
-            "nix"
-            "tmux"
-            "task"
-            "systemd-run"
-            "systemctl"
-            "journalctl"
-            "curl"
-            "wget"
-            "jq"
-            "yq"
-            "toon"
-            "ls"
-            "cat"
-            "grep"
-            "find"
-            "echo"
-            "pwd"
-            "wc"
-            "head"
-            "tail"
-            "date"
-            "df"
-            "du"
-            "uname"
-            "uptime"
-            "hostname"
-            "free"
-            "python"
-            "python3"
-            "pip"
-            "node"
-            "npm"
-            "cargo"
-            "mkdir"
-            "cp"
-            "mv"
-            "touch"
-            "sed"
-            "awk"
-            "tar"
-            "install"
-            "timeout"
-          ];
-        };
-
-        skill_bundles.fleet = {};
-
-        web_search = {
-          enabled = true;
-          search_provider = "tavily";
-          max_results = 5;
-          timeout_secs = 20;
-        };
-
-
-        web_fetch.firecrawl = {
-          enabled = true;
-          api_url = "http://127.0.0.1:3002/v2";
-          mode = "scrape";
-        };
-
-        memory = {
-          backend = "sqlite.default";
-          search_mode = "bm25";
-        };
-
-        storage.sqlite.default = {
-          open_timeout_secs = 30;
-        };
-
-        channels.telegram.home = {
-          enabled = true;
-        };
-
-        peer_groups.telegram_home = {
-          channel = "telegram.home";
-          external_peers = cfg.telegramAllowedUsers;
-        };
-      };
+      default = {};
       description = "ZeroClaw config.toml as a Nix attrset. Secrets arrive through schema-mirror environment overrides.";
     };
   };

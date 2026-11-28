@@ -24,7 +24,7 @@ usage: lumi-control.sh <command>
   debian-status          Debian/package/security/tunnel maintenance facts
   debian-update          apt update plus noninteractive upgrade (operator/systemd lane)
   vault-sync             clone or fast-forward the canonical Obsidian-Git-Sync vault
-  qmd-index              refresh the qmd vault collection after vault-sync
+  qmd-index              refresh the qmd vault and nixconfig collections after vault-sync
   hm-status              Home Manager checkout/profile state
   hm-switch              clanker-warm, bounded home-manager activation for the current clean checkout
   hm-update              fetch origin/main, fast-forward a clean main checkout, then hm-switch
@@ -170,7 +170,10 @@ cmd_qmd_index() {
   # qmd-docs-index.sh derives REPO with `git rev-parse`; systemd's default
   # working directory is $HOME, which is not a git checkout. Pin the working
   # directory instead of depending on however the command was invoked.
-  (cd "$REPO" && bash "$QMD_INDEX" ensure vault)
+  # The agent's memory instructions name both `vault` and `nixconfig`. `all`
+  # registers both in one qmd update; the optional blog collection is skipped
+  # with a warning on this cloud host because that checkout is absent.
+  (cd "$REPO" && bash "$QMD_INDEX" ensure all)
 }
 
 hm_assert_clean_tree() {
@@ -213,6 +216,14 @@ cmd_hm_switch() {
   if [ ! -x "$activation/activate" ]; then
     echo "lumi-control: clanker completed but $activation is not present in the local store" >&2
     exit 1
+  fi
+  # Legacy nix-env profiles cannot activate under max-jobs = 0: `nix-env -i`
+  # always realizes a builtin buildenv user-environment locally. Modern
+  # `nix profile` installs the already-realized home-path as profile metadata,
+  # so convert once by adding this generation's home-path before activation.
+  # The add is idempotent and uses no remote build or local compilation.
+  if [ ! -e "$HOME/.nix-profile/manifest.json" ]; then
+    nix profile add "$activation/home-path"
   fi
   # Activate the exact activationPackage closure clanker built. This avoids a
   # second, potentially version-mismatched home-manager CLI build path and keeps

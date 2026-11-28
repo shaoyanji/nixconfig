@@ -8736,10 +8736,14 @@
         `shaoyanji/Obsidian-Git-Sync` on `main`; the vault lane verifies that
         remote and branch before merging. qmd memory queries use
         `zeroclaw-qmd`, whose binary comes from `pkgs.llm-agents.qmd`, while the
-        systemd-owned memory unit refreshes the shared index. Because qmd opens
-        even search indexes in SQLite WAL mode, ZeroClaw's otherwise read-only
-        home sandbox whitelists only `~/.cache/qmd` for writes; the vault stays
-        read-only. The timers avoid
+        systemd-owned memory unit refreshes the shared vault and nixconfig
+        collections in one index. ZeroClaw redirects caches into
+        `~/.zeroclaw/cache`, so lumi bridges exactly `cache/qmd` to
+        `~/.cache/qmd`; both lanes then open the same SQLite database without
+        globalizing the rest of the agent cache. Because qmd opens even search
+        indexes in SQLite WAL mode, ZeroClaw's otherwise read-only home sandbox
+        whitelists only `~/.cache/qmd` for writes; the vault stays read-only.
+        The timers avoid
         the fleet's 03:00-05:30 quiet window. `devji` linger is an imperative
         Debian prerequisite and is recorded in inventory because Home Manager
         cannot declare it. Remaining proof: activate once, inspect

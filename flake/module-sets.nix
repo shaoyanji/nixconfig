@@ -159,7 +159,8 @@ in rec {
     microvm = [inputs.microvm.nixosModules.microvm];
 
     # The NixOS kernel of a desktop or VM host, over the shared support list.
-    nixos = [moduleFiles."global.nixos"] ++ nixosSupport;
+    # the desktop baseline; nushell ABI drift is checks:nushell:abi
+    nixos = [moduleFiles."global.home-manager-shared"] ++ nixosSupport;
 
     # Dux shell: the compositor, greeter and Quickshell session every desktop
     # host runs. Imported as a unit — a host that owns its own shell would be a

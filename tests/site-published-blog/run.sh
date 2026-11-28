@@ -15,6 +15,13 @@
 # directory of its own on purpose — a mutation applied to the build reference too
 # would move both sides and prove nothing.
 #
+# The drift legs are not the whole gate: a checkout ahead of origin/main, an
+# `ls-remote` that answers nothing, no checkout, a build that fails, no A record
+# and a host that never answers are the refusals that make its verdict exact, and
+# each is stood up here too. The blog carries a `_headers` file the served copy
+# omits, because Pages reads that file at deploy and never serves it — the pass
+# case would fail if the gate stopped skipping it.
+#
 # Costs no build budget and no network: four fixture files, no eval.
 # Exit 0 every case behaves, 2 the fixture cannot run.
 set -uo pipefail
@@ -38,7 +45,13 @@ expected="a served copy of the build passes
 one stale byte on the host fails by name
 a file the build carries that is not served fails
 a checkout with uncommitted changes fails before any request
-the same file restored passes"
+the same file restored passes
+a checkout that is not origin/main fails before any request
+no checkout cannot tell
+an origin/main that does not answer cannot tell
+a build that fails cannot tell
+no A record cannot tell
+a host that does not answer cannot tell"
 
 tmp="$(mktemp -d)"
 pid=""
@@ -59,6 +72,8 @@ printf '<html><body>home</body></html>\n' >"$blog/index.html"
 printf '<html><body>post</body></html>\n' >"$blog/posts/hello/index.html"
 printf 'body { margin: 0 }\n' >"$blog/assets/app.css"
 printf '<rss><feed><updated>2026-11-28T00:00:00Z</updated></feed></rss>\n' >"$blog/feed.xml"
+# Read by Pages at deploy, never served: the served copy below leaves it out.
+printf 'Cache-Control: max-age=600\n' >"$blog/_headers"
 git -C "$blog" add -A
 git -C "$blog" -c user.email=fixture@example.invalid -c user.name=fixture \
   commit -qm "the blog this fixture publishes"
@@ -88,6 +103,7 @@ chmod +x "$tmp/bundle"
 served="$tmp/served"
 mkdir -p "$served"
 tar -C "$blog" --exclude=./.git -cf - . | tar -C "$served" -xf -
+rm -f "$served/_headers"
 
 port=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()')
 (cd "$served" && exec python3 -m http.server "$port" --bind 127.0.0.1 >/dev/null 2>&1) &
@@ -108,13 +124,12 @@ done
 failed=0
 cases=0
 ran=()
-run() { # name want_rc needle
+run() { # name want_rc needle [ENV=VALUE...] — the last assignments win
   local name="$1" want="$2" needle="$3" out rc
   cases=$((cases + 1))
   ran+=("$name")
-  out=$(BLOG_REPO="$blog" BUNDLE="$tmp/bundle" HOST=127.0.0.1 IP=127.0.0.1 \
-    SCHEME=http PORT="$port" TIMEOUT=10 \
-    bash "$gate" 2>&1)
+  out=$(env BLOG_REPO="$blog" BUNDLE="$tmp/bundle" HOST=127.0.0.1 IP=127.0.0.1 \
+    SCHEME=http PORT="$port" TIMEOUT=10 "${@:4}" bash "$gate" 2>&1)
   rc=$?
   if [ "$rc" != "$want" ]; then
     echo "FAIL ${name}: exit ${rc}, want ${want}"
@@ -156,6 +171,54 @@ run "a checkout with uncommitted changes fails before any request" 1 "has uncomm
 rm -f "$blog/notes-without-a-commit"
 
 run "the same file restored passes" 0 "4/4 file(s) at 127.0.0.1 match the build of"
+
+# A checkout ahead of origin/main: a clean tree whose commit is not published.
+# Pages builds the branch, so any answer from the host is about a commit this
+# checkout is not.
+ahead="$tmp/ahead"
+git clone -q "$tmp/origin.git" "$ahead" 2>/dev/null
+git -C "$ahead" checkout -q main 2>/dev/null || true
+git -C "$ahead" -c user.email=fixture@example.invalid -c user.name=fixture \
+  commit -q --allow-empty -m "not pushed"
+run "a checkout that is not origin/main fails before any request" 1 \
+  "the blog checkout is not origin/main" BLOG_REPO="$ahead"
+
+run "no checkout cannot tell" 2 "no git checkout at" BLOG_REPO="$tmp/does-not-exist"
+
+# A remote that answers and has no main: `ls-remote` prints nothing, and an empty
+# answer is "cannot tell", never "in sync".
+git clone -q --bare "$tmp/origin.git" "$tmp/bare2.git" 2>/dev/null
+git -C "$tmp/bare2.git" update-ref -d refs/heads/main
+git clone -q "$tmp/origin.git" "$tmp/noanswer" 2>/dev/null
+git -C "$tmp/noanswer" checkout -q main 2>/dev/null || true
+git -C "$tmp/noanswer" remote set-url origin "$tmp/bare2.git"
+run "an origin/main that does not answer cannot tell" 2 \
+  "origin/main did not answer from" BLOG_REPO="$tmp/noanswer"
+
+# The build itself: a bundler that answers the probe and then fails the build is
+# the shape of a broken checkout, and the gate must not read it as drift.
+cat >"$tmp/bundle-fails" <<'EOS'
+#!/usr/bin/env bash
+for arg in "$@"; do [ "$arg" = "-d" ] && exit 1; done
+exit 0
+EOS
+chmod +x "$tmp/bundle-fails"
+run "a build that fails cannot tell" 2 "could not build the blog" BUNDLE="$tmp/bundle-fails"
+
+# No A record: the resolver answers nothing, so there is no host to ask. The
+# gate takes IP from the environment when it is set, which is the seam the
+# loopback cases use; this case leaves it unset and puts a silent `dig` first.
+mkdir -p "$tmp/no-dig"
+cat >"$tmp/no-dig/dig" <<'EOS'
+#!/usr/bin/env bash
+exit 0
+EOS
+chmod +x "$tmp/no-dig/dig"
+run "no A record cannot tell" 2 "returns no A record for" IP= "PATH=$tmp/no-dig:$PATH"
+
+# A host that accepts no connection: the root fetch is the first request, and it
+# has to be a cannot-tell rather than a tree that diverges.
+run "a host that does not answer cannot tell" 2 "did not answer" PORT=1
 
 for name in "${ran[@]}"; do
   grep -qxF -- "$name" <<<"$expected" || {

@@ -1665,16 +1665,16 @@ tasks:
       - bash scripts/task/blog-published-check.sh
 
   checks:site:published:blog:test:
-    desc: Fixture for checks:site:published:blog — a stale page, a missing asset, a dirty checkout
+    desc: Fixture for checks:site:published:blog — a stale page, a dirty checkout, six cannot-tells
     summary: >
-      No Pages deploy can be made to drift on demand, so none of the blog gate's
-      three legs had been watched fail. This stands in the whole environment: a
-      temp blog repo whose origin is a local bare remote, a bundler stub that
-      answers the `exec jekyll -v` blog-build.sh validates with before it builds,
-      and a loopback server over a copy kept separate from the build. A served
-      copy passes; one stale byte, an asset the build carries and a dirty
-      checkout each fail by name; the restored copy passes again. No network, no
-      build budget, no eval.
+      No Pages deploy can drift on demand, so none of the blog gate's legs had
+      been watched fail. The whole environment stands in: a temp blog repo whose
+      origin is a local bare remote, a bundler stub answering the `exec jekyll -v`
+      probe, and a loopback server over a copy kept separate from the build. A
+      served copy passes and its `_headers` is never served; a stale byte, a
+      missing asset and a dirty checkout fail by name; a checkout ahead of
+      origin/main, no checkout, an empty `ls-remote`, a failed build, no A record
+      and a dead host are refusals too. No network, no eval.
     cmds:
       - bash tests/site-published-blog/run.sh
 

@@ -124,6 +124,40 @@ in
     concurrency: 1
   '';
 
+  home.activation.lumiSystemDocumentationBackup = lib.hm.dag.entryBefore [ "linkGeneration" ] ''
+    if [ -e "$HOME/SYSTEM.md" ] && [ ! -L "$HOME/SYSTEM.md" ]; then
+      backup="$HOME/SYSTEM.md.pre-nix-$(date +%Y%m%d%H%M%S)"
+      $DRY_RUN_CMD mv "$HOME/SYSTEM.md" "$backup"
+    fi
+  '';
+
+  home.file."SYSTEM.md".text = ''
+    # lumi system contract
+
+    lumi is a one-vCPU Debian 12 VPS with about 961 MiB RAM. It is an autonomous worker node, not a build host. Nix compilation and browser-heavy work belong on clanker; local mutation belongs in the fixed task/systemd lanes below.
+
+    ## Control plane
+
+    - `task lumi:status` — host, repo, agent, endpoint and memory state.
+    - `task lumi:debian:status` — Debian packages, security state, tunnels, sudo/gh preflight and failed system units.
+    - `task lumi:hm:status` — Home Manager checkout and generation state.
+    - `task lumi:hm:switch` — clanker-build and activate the current clean checkout.
+    - `task lumi:hm:update` — fast-forward origin/main, clanker-build and activate; the daily timer runs this lane.
+    - `task lumi:hm:gc` — manual bounded generation/store retention after checking rollback needs.
+    - `task lumi:vault:sync` and `task lumi:qmd:index` — canonical vault plus qmd memory refresh.
+    - `task lumi:maintenance:report` — combined agent and Debian report.
+
+    ## Resident agent boundary
+
+    ZeroClaw is the resident Telegram agent. Its writable state is `~/.zeroclaw`; the canonical nixconfig checkout is read-only inspection context. Durable mutation goes through fixed systemd or clanker lanes, never direct shell improvisation. `zeroclaw-self-config` owns whitelisted runtime settings. `zeroclaw-qmd` is the read/query memory lane and shares the user qmd cache. Scraping uses firecrawl-local first and clanker browser offload for JavaScript pages. Cloudinary, blog and zettel helpers operate only on workspace artifacts; publication requires explicit operator approval.
+
+    ## Maintenance invariants
+
+    Keep `max-jobs = 0`; do not compile locally. Keep the checkout on clean `main`. Treat service liveness as insufficient proof: verify endpoints and actual tool artifacts. The vault remote is `shaoyanji/Obsidian-Git-Sync`, branch `main`. Home Manager generations are rollback state; do not collect them while a rollback may still be needed.
+
+    This file is Home Manager-managed. Operational state is measured through the task control plane rather than hand-editing this document.
+  '';
+
   home.packages = [
     pkgs.traefik
     pkgs.darkhttpd

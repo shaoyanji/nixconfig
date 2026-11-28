@@ -3502,7 +3502,7 @@
       summary = "scratch ran dwl on top of base-desktop-environment with niri force-disabled: the session changed and everything it opened did not. Enforced by [[flake/policies.nix#desktop-fork-not-disable]]; port the mechanism a binding needs, not just the chord.";
       refs = {
         hosts = ["scratch"];
-        modules = ["hosts/scratch/configuration.nix" "modules/global/nixos.nix" "modules/config/dwl/config.h"];
+        modules = ["hosts/scratch/configuration.nix" "modules/config/dwl/config.h"];
         tasks = ["checks:policies"];
         docs = ["flake/policies.nix"];
       };

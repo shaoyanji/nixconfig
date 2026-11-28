@@ -1,8 +1,24 @@
 {
-  "generated": "2026-11-28T16:49:33Z",
+  "generated": "2026-11-28T16:50:40Z",
   "count": 200,
-  "pin": "2ed667b8e260e73b5fee64b1b11afb98a6c81ac8bd9e587d4e80eb9b827927d4",
+  "pin": "a3e48eee8974e099d4661e5d50439d48fb0fc481f4e263dfd2c7a0e6af0308b1",
   "turns": [
+    {
+      "id": "e12a703f-5065-4840-bb27-487732733e3b",
+      "ts": "2026-11-28T16:50:24Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:steward-gate-ssh2-20261128-1750",
+      "action": "gate-change 0.99/0.98 (selected): drove ssh-hosts:2.1 delphi — next CV/site fail-first gate",
+      "outcome": "in_progress",
+      "claims": [
+        "checks:cv-*",
+        "checks:site:*"
+      ],
+      "files": [],
+      "base_commit": "75d0ac2049825368f56da0419e5b4ddb1cbe92a2",
+      "branch": "main",
+      "frame": "03hbjq15d1p3lwcza850ype6x"
+    },
     {
       "id": "8bc7b352-dc9c-44e2-8044-5189007b8fc3",
       "ts": "2026-11-28T16:48:54Z",
@@ -3091,21 +3107,6 @@
       "base_commit": "c992e7926cc3c5386b98988541c3fb57a6565abd",
       "branch": "main",
       "frame": "03hbgveopxtwzzhbb4mtrpqtz"
-    },
-    {
-      "id": "e05ec225-e7b4-4575-b0d0-c44da7cbe850",
-      "ts": "2026-11-28T08:03:57Z",
-      "source": "tmux-pane-steward",
-      "subject": "nixconfig:pane-2-freebuff-agents-nix-trim-20261128",
-      "action": "note-change: trim AGENTS.nix to unblock HiSolutions note commit",
-      "outcome": "in_progress",
-      "claims": [
-        "AGENTS.nix"
-      ],
-      "files": [],
-      "base_commit": "c992e7926cc3c5386b98988541c3fb57a6565abd",
-      "branch": "main",
-      "frame": "03hbgv6wtuczm1ktl961lqaae"
     }
   ]
 }

@@ -21,11 +21,15 @@
       git
       gnugrep
       go-task
+      gnutar
+      gzip
       home-manager
       jq
       llm-agents.qmd
       nix
+      openssh
       procps
+      sops
       systemd
       tailscale
     ];
@@ -409,7 +413,11 @@ in {
   );
 
   systemd.user.services.lumi-memory-sync = {
-    Unit.Description = "Sync the canonical Obsidian vault and refresh its qmd index";
+    Unit = {
+      Description = "Sync the canonical Obsidian vault and refresh its qmd index";
+      Wants = ["sops-nix.service"];
+      After = ["sops-nix.service"];
+    };
     Service = {
       Type = "oneshot";
       ExecStart = "${lumiControl}/bin/lumi-control vault-sync";
@@ -440,7 +448,11 @@ in {
   };
 
   systemd.user.services.lumi-home-manager-switch = {
-    Unit.Description = "Bounded clanker-backed Home Manager switch for lumi";
+    Unit = {
+      Description = "Bounded clanker-backed Home Manager activation for lumi";
+      Wants = ["sops-nix.service"];
+      After = ["sops-nix.service"];
+    };
     Service = {
       Type = "oneshot";
       ExecStart = "${lumiControl}/bin/lumi-control hm-switch";
@@ -458,7 +470,11 @@ in {
   };
 
   systemd.user.services.lumi-home-manager-update = {
-    Unit.Description = "Daily origin fast-forward and clanker-backed Home Manager switch for lumi";
+    Unit = {
+      Description = "Daily origin fast-forward and clanker-backed Home Manager activation for lumi";
+      Wants = ["sops-nix.service"];
+      After = ["sops-nix.service"];
+    };
     Service = {
       Type = "oneshot";
       ExecStart = "${lumiControl}/bin/lumi-control hm-update";

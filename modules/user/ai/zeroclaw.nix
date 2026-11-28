@@ -367,7 +367,38 @@ let
     }
   ];
   zeroclawQmd = pkgs.writeShellScriptBin "zeroclaw-qmd" ''
+    set -eu
     export XDG_CACHE_HOME=${config.xdg.cacheHome}
+    [ "$#" -ge 1 ] || {
+      echo "usage: zeroclaw-qmd query|search|vsearch|get|multi-get|ls|status|collection list|collection show|collection metadata|context list|skills list|skills get|skills path|skill show" >&2
+      exit 2
+    }
+    verb="$1"
+    case "$verb" in
+      query | search | vsearch | get | multi-get | ls | status) ;;
+      collection)
+        case "''${2:-}" in
+          list | show | metadata) ;;
+          *) echo "zeroclaw-qmd: collection mutation is owned by lumi-memory-sync.service" >&2; exit 2 ;;
+        esac
+        ;;
+      context)
+        [ "''${2:-}" = list ] || { echo "zeroclaw-qmd: context mutation is outside the read/query lane" >&2; exit 2; }
+        ;;
+      skills)
+        case "''${2:-}" in
+          list | get | path) ;;
+          *) echo "zeroclaw-qmd: only read-only skills inspection is allowed" >&2; exit 2 ;;
+        esac
+        ;;
+      skill)
+        [ "''${2:-}" = show ] || { echo "zeroclaw-qmd: skill installation is outside the agent lane" >&2; exit 2; }
+        ;;
+      *)
+        echo "zeroclaw-qmd: '$verb' is outside the read/query lane" >&2
+        exit 2
+        ;;
+    esac
     exec ${pkgs.llm-agents.qmd}/bin/qmd "$@"
   '';
   imageDaily = self.legacyPackages.${pkgs.stdenv.hostPlatform.system}.cli.image.daily;
@@ -1527,6 +1558,7 @@ PY
       -p MemoryMax="$memory" \
       -p CPUQuota=${cfg.workerTmux.cpuQuota} \
       -p PrivateTmp=true \
+      -p PrivateUsers=true \
       -p ProtectSystem=strict \
       -p ProtectHome=read-only \
       -p ReadWritePaths=${lib.escapeShellArg cfg.workspace} \
@@ -1871,6 +1903,7 @@ in
         MemoryMax = cfg.memoryMax;
         NoNewPrivileges = true;
         PrivateTmp = true;
+        PrivateUsers = true;
         ProtectSystem = "strict";
         ProtectHome = "read-only";
         ReadWritePaths = "${cfg.dataDir}";
@@ -1907,6 +1940,7 @@ in
         CPUQuota = cfg.workerTmux.cpuQuota;
         NoNewPrivileges = true;
         PrivateTmp = true;
+        PrivateUsers = true;
         ProtectSystem = "strict";
         ProtectHome = "read-only";
         ReadWritePaths = "${cfg.dataDir}";

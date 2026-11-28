@@ -382,6 +382,18 @@ tasks:
     cmds:
       - systemctl --user start --wait lumi-home-manager-update.service
 
+  lumi:hm:gc:
+    desc: Expire Home Manager generations older than 7 days and collect unreachable Nix store paths on lumi
+    summary: Manual bounded store-maintenance lane. It deletes expired user generations after the retention window; inspect `lumi:hm:status` first when a rollback may still be needed.
+    cmds:
+      - bash scripts/task/lumi-control.sh hm-gc
+
+  lumi:maintenance:report:
+    desc: Run lumi's combined agent and Debian maintenance report once
+    cmds:
+      - systemctl --user start --wait lumi-maintenance-report.service
+      - journalctl --user -u lumi-maintenance-report.service -n 120 --no-pager
+
   lumi:agent:services:
     desc: Start lumi memory sync once and report agent service/timer state
     cmds:

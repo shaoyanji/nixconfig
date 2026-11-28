@@ -486,6 +486,9 @@ in
       Type = "oneshot";
       ExecStart = "${lumiControl}/bin/lumi-control vault-sync";
       WorkingDirectory = config.home.homeDirectory;
+      TimeoutStartSec = "10min";
+      Restart = "on-failure";
+      RestartSec = "2min";
       MemoryMax = "192M";
       CPUQuota = "50%";
       NoNewPrivileges = true;
@@ -511,6 +514,9 @@ in
       Type = "oneshot";
       ExecStart = "${lumiControl}/bin/lumi-control qmd-index";
       WorkingDirectory = config.home.homeDirectory;
+      TimeoutStartSec = "15min";
+      Restart = "on-failure";
+      RestartSec = "2min";
       MemoryMax = "256M";
       CPUQuota = "50%";
       NoNewPrivileges = true;
@@ -550,6 +556,7 @@ in
       CPUQuota = "50%";
       NoNewPrivileges = true;
       PrivateTmp = true;
+      PrivateUsers = true;
       ProtectSystem = "strict";
       ProtectHome = "read-only";
       ReadWritePaths = lib.concatStringsSep " " [
@@ -581,6 +588,7 @@ in
       CPUQuota = "50%";
       NoNewPrivileges = true;
       PrivateTmp = true;
+      PrivateUsers = true;
       ProtectSystem = "strict";
       ProtectHome = "read-only";
       ReadWritePaths = lib.concatStringsSep " " [
@@ -681,8 +689,9 @@ in
     Unit.Description = "Daily lumi Debian and agent maintenance report";
     Service = {
       Type = "oneshot";
-      ExecStart = "${lumiControl}/bin/lumi-control status";
+      ExecStart = "${lumiControl}/bin/lumi-control maintenance-report";
       WorkingDirectory = config.home.homeDirectory;
+      TimeoutStartSec = "5min";
       MemoryMax = "128M";
       NoNewPrivileges = true;
       PrivateTmp = true;

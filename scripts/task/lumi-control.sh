@@ -29,6 +29,8 @@ usage: lumi-control.sh <command>
   hm-status              Home Manager checkout/profile state
   hm-switch              clanker-warm, bounded home-manager activation for the current clean checkout
   hm-update              fetch origin/main, fast-forward a clean main checkout, then hm-switch
+  hm-gc                  expire Home Manager generations older than 7 days, then collect unreachable store paths
+  maintenance-report     combined agent and Debian maintenance report
   firecrawl-health       query the loopback firecrawl-local health endpoint
   zeroclaw-health        query the loopback ZeroClaw gateway health endpoint
 USAGE
@@ -97,11 +99,26 @@ cmd_status() {
   if command -v qmd >/dev/null 2>&1; then qmd status 2>/dev/null | sed -n '1,12p' || true; else echo 'qmd not on PATH'; fi
 }
 
+cmd_maintenance_report() {
+  cmd_status
+  echo
+  cmd_debian_status
+}
+
+cmd_hm_gc() {
+  # Bounded retention: keep the last week of generations for rollback, then
+  # collect only store paths no longer reachable from any user/system GC root.
+  home-manager expire-generations -- '-7 days'
+  nix-collect-garbage
+}
+
 cmd_debian_status() {
   echo '== debian =='
   # shellcheck source=/dev/null
   . /etc/os-release 2>/dev/null && print_kv os "$PRETTY_NAME"
   print_kv user_linger "$(loginctl show-user "$USER" -p Linger --value 2>/dev/null || echo unknown)"
+  if sudo -n true 2>/dev/null; then print_kv passwordless_sudo ok; else print_kv passwordless_sudo missing; fi
+  if gh auth status >/dev/null 2>&1; then print_kv gh_credential_broker ok; else print_kv gh_credential_broker missing; fi
   host_facts
   echo '== system services =='
   for unit in ssh tailscaled cloudflared-lumi unattended-upgrades nix-daemon; do
@@ -266,6 +283,8 @@ case "${1:-}" in
   hm-status) cmd_hm_status ;;
   hm-switch) cmd_hm_switch ;;
   hm-update) cmd_hm_update ;;
+  hm-gc) cmd_hm_gc ;;
+  maintenance-report) cmd_maintenance_report ;;
   firecrawl-health) firecrawl_health ;;
   zeroclaw-health) zeroclaw_health ;;
   *) usage ;;

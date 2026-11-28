@@ -18,10 +18,11 @@
 #
 # Those cases drive the predicates. The last section drives the GATE: a
 # `git archive HEAD` copy with `ddb19d1c^`'s script put back must make
-# `checks.<system>.policies` exit nonzero and name the rule, and the same copy
-# with the file restored must pass. A predicate that can fail is not a gate
-# that does: the throw, the citation checks and the exit status are the thing
-# CI refuses on, so they get their own red.
+# `checks.<system>.policies` exit nonzero and name the rule; a citation to an id
+# the corpus lacks and a rule stripped of its only citation must each fail by
+# name too; and the restored tree must pass. A predicate that can fail is not a
+# gate that does: the throw, the citation checks and the exit status are what CI
+# refuses on, so each gets its own red.
 #
 # Exit: 0 every case behaves, 2 the fixture cannot run.
 set -uo pipefail
@@ -165,28 +166,56 @@ cp -a "$repo/modules/secrets/." "$tree/modules/secrets/" 2>/dev/null
 gate() {
   nix build --no-link --builders "" "path:$tree#checks.$system.policies"
 }
+# Both assertions are required: the headline alone would pass on any throw, and
+# the id alone would pass if the message stopped naming the fault.
+gate_red() { # label headline subject log
+  local label="$1" head="$2" subj="$3" log="$4"
+  if gate >"$log" 2>&1; then
+    echo "FAIL the gate passes ${label}"
+    fail=1
+  elif grep -qF -- "$head" "$log" && grep -qF -- "$subj" "$log"; then
+    echo "ok   the gate refuses ${label}"
+  else
+    echo "FAIL the gate failed for a reason other than ${label}"
+    grep -E 'error:|✗|->' "$log" | sed 's/^/     /' | head -8
+    fail=1
+  fi
+}
+gate_green() { # label log
+  if gate >"$2" 2>&1; then
+    echo "ok   $1"
+  else
+    echo "FAIL $1"
+    grep -E 'error:|✗|->' "$2" | sed 's/^/     /' | head -8
+    fail=1
+  fi
+}
+restore() { git -C "$repo" show "HEAD:$1" >"$tree/$1"; }
+
 git show ddb19d1c^:scripts/task/alwaysdata.sh >"$tree/scripts/task/alwaysdata.sh" 2>/dev/null || {
   echo "fixture: cannot read the past script for the gate tree" >&2
   exit 2
 }
-if gate >"$tmp/gate-red.log" 2>&1; then
-  echo "FAIL the gate passes a tree that carries the past secrets-path violation"
-  fail=1
-elif grep -q '✗ secrets-path-is-resolved-in-one-place' "$tmp/gate-red.log"; then
-  echo "ok   the gate refuses the past violation, by name"
-else
-  echo "FAIL the gate failed for a reason other than the planted violation"
-  grep -E 'error:|✗' "$tmp/gate-red.log" | sed 's/^/     /' | head -10
-  fail=1
-fi
-git show HEAD:scripts/task/alwaysdata.sh >"$tree/scripts/task/alwaysdata.sh"
-if gate >"$tmp/gate-green.log" 2>&1; then
-  echo "ok   the same tree with the file restored passes"
-else
-  echo "FAIL the restored tree still fails the gate — the red was not the violation"
-  grep -E 'error:|✗' "$tmp/gate-green.log" | sed 's/^/     /' | head -10
-  fail=1
-fi
+gate_red "a tree carrying the past secrets-path violation" \
+  "policy violated:" "✗ secrets-path-is-resolved-in-one-place" "$tmp/gate-red.log"
+restore scripts/task/alwaysdata.sh
+gate_green "the same tree with the file restored passes" "$tmp/gate-green.log"
+
+# A citation to an id the corpus does not have: Obsidian greys it out and the
+# graph drops the edge, so the rule becomes unreachable without anyone noticing.
+printf '\n[[flake/policies.nix#no-such-rule]]\n' >>"$tree/docs/ci-pipeline.md"
+gate_red "a doc citing a policy that does not exist" \
+  "a doc cites a policy that does not exist:" "no-such-rule" "$tmp/gate-dangling.log"
+restore docs/ci-pipeline.md
+
+# The other direction: a rule the gate enforces that no document cites. Its only
+# citation is this line, so removing it is the whole mistake.
+grep -Fv '[[flake/policies.nix#negative-cache-disabled]]' "$tree/docs/nix-patterns.md" >"$tmp/nix-patterns.md"
+cat "$tmp/nix-patterns.md" >"$tree/docs/nix-patterns.md"
+gate_red "a policy no document cites" \
+  "a policy is enforced but no document cites it (invisible gate):" "negative-cache-disabled" "$tmp/gate-uncited.log"
+restore docs/nix-patterns.md
+gate_green "the tree passes again once both citations are back" "$tmp/gate-final.log"
 
 echo "== resolver message"
 err="$(NIXCONFIG_ROOT="$tmp" bash -c '. "$1/scripts/task/lib/paths.sh"; secret_get "[\"k\"]"' _ "$repo" 2>&1 >/dev/null)"

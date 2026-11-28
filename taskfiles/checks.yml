@@ -743,15 +743,16 @@ tasks:
       - nix build --no-link --builders "" .?submodules=1#checks.{{.SYSTEM}}.policies
 
   checks:policies:fixtures:
-    desc: Regression fixture for checks:policies (the predicates, then the gate on a past violation)
+    desc: Regression fixture for checks:policies (the predicates, then the gate's throws)
     summary: >
       Proves the predicates fail on inputs checked out of history, not retyped:
       `4831b449^` declares the substituter keys and never repeats them on the
       build command, `ddb19d1c^` decrypts without the resolver, and `eddcd110`
       recorded agent-browser at 187 against a page carrying 201 (instabox
-      167/200). Then the gate itself: a `git archive HEAD` copy carrying that
-      same past script must exit nonzero naming the rule and pass once the file
-      is restored. Two flake evals, ~30 s, no network.
+      167/200). Then the gate itself, on a `git archive HEAD` copy: the planted
+      past script, a citation to a missing id, and a rule stripped of its only
+      citation each exit nonzero naming the fault, and the restored tree
+      passes. Five flake evals, ~65 s, no network.
     cmds:
       - bash tests/policies/run.sh
 

@@ -1522,6 +1522,17 @@ tasks:
     cmds:
       - bash tests/site-published/run.sh
 
+  checks:site:published:ats:test:
+    desc: Fixture for checks:site:published:ats — a stale record byte and a record the host does not serve
+    summary: >
+      The audit is published by hand, so its records are the file set most likely
+      to be another build: the page rebuilds and the record does not. This serves a
+      loopback copy of the real audit and seeds a record one newline behind and a
+      record deleted from the host, each failing by name against the build. Same
+      seams as the sibling fixture, no production request, no build budget.
+    cmds:
+      - bash tests/site-published-ats/run.sh
+
   checks:site:published:ats:
     desc: "[gate] The live cv-ats audit is byte for byte the build origin/main makes"
     summary: >

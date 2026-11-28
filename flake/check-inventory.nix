@@ -56,6 +56,8 @@
     "checks:drv-equality:test" = "leaf";
     "checks:edge" = "leaf";
     "checks:edge:resident" = "leaf";
+    "checks:egress:identity" = "leaf";
+    "checks:egress:identity:test" = "leaf";
     "checks:email:bodies" = "leaf";
     "checks:entry" = "leaf";
     "checks:flake" = "leaf";

@@ -183,6 +183,7 @@
     "checks:site:path:test" = "leaf";
     "checks:site:published" = "leaf";
     "checks:site:published:ats" = "leaf";
+    "checks:site:published:ats:test" = "leaf";
     "checks:site:published:test" = "leaf";
     "checks:site:published:blog" = "leaf";
     "checks:skills:mirror" = "leaf";
@@ -210,6 +211,8 @@
     "checks:nixvim:chain:test" = "leaf";
     "checks:antigravity:chain" = "leaf";
     "checks:antigravity:chain:test" = "leaf";
+    "checks:shell:chain" = "leaf";
+    "checks:shell:chain:test" = "leaf";
     "checks:modules:dead" = "leaf";
     "checks:modules:dead:test" = "leaf";
     "checks:json:lint:test" = "leaf";

@@ -1,8 +1,21 @@
 {
-  "generated": "2026-11-28T17:49:21Z",
+  "generated": "2026-11-28T17:51:12Z",
   "count": 200,
-  "pin": "2c0c5ddfd0eaa104147985d2c63fbeadc065e94f828b7d5f8278ea88c5b50eaa",
+  "pin": "23410685d841f52b60558e1d0039e0ddce5ef25fd79b326c10dae43e298484c9",
   "turns": [
+    {
+      "id": "009c9159-530d-4e80-8373-441981d75344",
+      "ts": "2026-11-28T17:50:07Z",
+      "source": "freebuff",
+      "subject": "nixconfig:steward-publish-ssh2-1844",
+      "action": "landed as driver (freebuff): built the missing cv-ats surface (.#sites.cv-ats-site), pushed 07e64be0->merge 209a8004, deployed cv-ats to c6084461.cv-ats-8lh.pages.dev. checks:site:deploy 3/3 this tree's build; checks:cv:published 6/6 byte-identical + read-back; checks:site:published 28/28. cv-ats live: robots.txt + records/cv-de.json byte-match, index 4474B. delphi-site still stale (needs host switch) | gate: checks:cv:published PASS",
+      "outcome": "done",
+      "claims": [],
+      "files": [],
+      "base_commit": "209a80048ae8ea7e87c64b4b98cbd067e39881a7",
+      "branch": "main",
+      "frame": "03hbk1p559jtzxe9mmes81whp"
+    },
     {
       "id": "bee633d1-b5d1-4abf-9512-ce9fc0c92e09",
       "ts": "2026-11-28T17:48:22Z",
@@ -3180,19 +3193,6 @@
       "base_commit": "00339187d4b72be429b4f1cd86ca2370a6008b00",
       "branch": "main",
       "frame": "03hbhzbj1d67f0bk96m5m3b81"
-    },
-    {
-      "id": "99d2ebaf-30f2-4a30-82bc-1d4d0423e7b9",
-      "ts": "2026-11-28T11:29:01Z",
-      "source": "freebuff",
-      "subject": "nixconfig:pane-2-freebuff-publish-20261128",
-      "action": "landed: /cv/ surface is already this tree's build — .#sites.matt-site bhaxz3qp at 00339187, six CV PDFs sha256-equal to the blog assets/files (copy was a no-op), blog stayed c629d10; no tree change, so nothing to push (both repos clean, HEAD == origin/main). Gates PASS: checks:site:published 28/28, agents:cv:publish-check 6/6 CVs + blog-published 117/117.",
-      "outcome": "done",
-      "claims": [],
-      "files": [],
-      "base_commit": "00339187d4b72be429b4f1cd86ca2370a6008b00",
-      "branch": "main",
-      "frame": "03hbhz917zxqucooysd8oill8"
     }
   ]
 }

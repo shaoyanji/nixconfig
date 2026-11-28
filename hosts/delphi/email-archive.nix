@@ -29,6 +29,10 @@
       enable = true;
       limit = 200;
     };
+    sentImporter = {
+      enable = true;
+      limit = 200;
+    };
     # Triage runs after the import. The VIP list is sops
     # (`email-archive.vip-senders`); a new classifier name re-judges the archive,
     # and the newest verdict per message is the one every read uses.

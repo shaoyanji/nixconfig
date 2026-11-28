@@ -1,0 +1,10 @@
+{
+  "messageId": "inbound-1",
+  "threadId": "thread-1",
+  "sender": "Recruiter <recruiter@example.com>",
+  "subject": "Re: Platform engineer application",
+  "sentAt": "2026-11-20T10:00:00Z",
+  "tier": "review",
+  "owner": "human",
+  "bodyPlain": "Could you send over your availability?"
+}

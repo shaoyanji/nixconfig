@@ -129,23 +129,28 @@
 
   # Every option crosses as an argv entry, so no prose from a value can become
   # shell. `--dry-run` and friends still reach the script through "$@".
-  importer = pkgs.writeShellApplication {
-    name = "email-archive-import";
-    runtimeInputs = [pkgs.python3 pkgs.himalaya pkgs.coreutils html2markdown];
-    text = ''
-      exec ${pkgs.python3}/bin/python3 ${./email-archive-import.py} \
-        --api ${lib.escapeShellArg "http://127.0.0.1:${toString cfg.port}"} \
-        --himalaya-config ${lib.escapeShellArg cfg.importer.himalayaConfig} \
-        --account ${lib.escapeShellArg cfg.importer.account} \
-        --mailbox ${lib.escapeShellArg cfg.importer.mailbox} \
-        --attachments ${lib.escapeShellArg attachmentsDir} \
-        --html2markdown ${html2markdown}/bin/html2markdown \
-        --limit ${toString cfg.importer.limit} \
-        --max-pages ${toString cfg.importer.maxPages} \
-        --page-size ${toString cfg.importer.pageSize} \
-        "$@"
-    '';
-  };
+  mkImporter = name: mailbox: label: limit:
+    pkgs.writeShellApplication {
+      inherit name;
+      runtimeInputs = [pkgs.python3 pkgs.himalaya pkgs.coreutils html2markdown];
+      text = ''
+        exec ${pkgs.python3}/bin/python3 ${./email-archive-import.py} \
+          --api ${lib.escapeShellArg "http://127.0.0.1:${toString cfg.port}"} \
+          --himalaya-config ${lib.escapeShellArg cfg.importer.himalayaConfig} \
+          --account ${lib.escapeShellArg cfg.importer.account} \
+          --mailbox ${lib.escapeShellArg mailbox} \
+          --label ${lib.escapeShellArg label} \
+          --attachments ${lib.escapeShellArg attachmentsDir} \
+          --html2markdown ${html2markdown}/bin/html2markdown \
+          --limit ${toString limit} \
+          --max-pages ${toString cfg.importer.maxPages} \
+          --page-size ${toString cfg.importer.pageSize} \
+          "$@"
+      '';
+    };
+
+  importer = mkImporter "email-archive-import" cfg.importer.mailbox cfg.importer.label cfg.importer.limit;
+  sentImporter = mkImporter "email-archive-import-sent" cfg.sentImporter.mailbox cfg.sentImporter.label cfg.sentImporter.limit;
 
   # Triage writes verdicts, never mail: it reads what the importer stored and
   # posts one row per message to /api/triage-upsert. docs/email-archive.md.
@@ -300,6 +305,27 @@
       };
     };
 
+    sentImporter = mkTimerJob {
+      description = "Import sent mail into the email archive";
+      timerDescription = "Hourly sent-mail import";
+      onCalendar = cfg.sentImporter.schedule;
+      randomizedDelaySec = "15m";
+      after = ["npgsqlrest.service" "network-online.target"];
+      wants = ["network-online.target"];
+      serviceConfig = {
+        ExecStart = "${sentImporter}/bin/email-archive-import-sent";
+        TimeoutStartSec = "45min";
+        StateDirectory = "email-archive-import-sent";
+        Environment = "HOME=/var/lib/email-archive-import-sent";
+        User = "root";
+        NoNewPrivileges = true;
+        PrivateTmp = true;
+        ProtectSystem = "strict";
+        ProtectHome = "read-only";
+        ReadWritePaths = [attachmentsDir];
+      };
+    };
+
     triage = mkTimerJob {
       description = "Classify archived mail into tiers and owners";
       timerDescription = "Hourly mail triage";
@@ -390,6 +416,12 @@ in {
         '';
       };
 
+      label = lib.mkOption {
+        type = lib.types.str;
+        default = "";
+        description = "Archive label written for imported rows; empty falls back to the mailbox name at runtime.";
+      };
+
       limit = lib.mkOption {
         type = lib.types.ints.positive;
         default = 100;
@@ -432,6 +464,34 @@ in {
           carries the account password as a command, which is why the unit runs
           as root rather than as the archive service user.
         '';
+      };
+    };
+
+    sentImporter = {
+      enable = lib.mkEnableOption "the sent-mail importer";
+
+      mailbox = lib.mkOption {
+        type = lib.types.str;
+        default = "[Gmail]/Sent Mail";
+        description = "IMAP mailbox holding sent mail.";
+      };
+
+      label = lib.mkOption {
+        type = lib.types.str;
+        default = "sent";
+        description = "Archive label written for sent rows.";
+      };
+
+      limit = lib.mkOption {
+        type = lib.types.ints.positive;
+        default = 100;
+        description = "New sent messages one run imports.";
+      };
+
+      schedule = lib.mkOption {
+        type = lib.types.str;
+        default = "hourly";
+        description = "OnCalendar expression for the sent-mail import timer.";
       };
     };
 
@@ -787,6 +847,9 @@ in {
 
     # Classification is a read of what the importer already stored, so it runs
     # after it and never gates it: a mailbox with no verdicts is still searchable.
+    systemd.services.email-archive-import-sent = lib.mkIf cfg.sentImporter.enable archiveJobs.sentImporter.service;
+    systemd.timers.email-archive-import-sent = lib.mkIf cfg.sentImporter.enable archiveJobs.sentImporter.timer;
+
     systemd.services.email-archive-triage = lib.mkIf cfg.triage.enable archiveJobs.triage.service;
     systemd.timers.email-archive-triage = lib.mkIf cfg.triage.enable archiveJobs.triage.timer;
   };

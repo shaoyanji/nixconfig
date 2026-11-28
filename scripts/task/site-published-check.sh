@@ -36,6 +36,12 @@ BASE=${BASE:-origin/main}
 TIMEOUT=${TIMEOUT:-25}
 EVAL_TIMEOUT=${EVAL_TIMEOUT:-180}
 DEPLOY=${DEPLOY:-task matt:deploy:prod}
+# A deploy says none of these; the fixture serves a copy on loopback and has to:
+# the scheme, the port and the pinned address are the three things a real host
+# implies.
+SCHEME=${SCHEME:-https}
+PORT=${PORT:-}
+IP=${IP:-}
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
@@ -77,8 +83,13 @@ echo "ok   ${ATTR} is the same build here and at ${BASE} $(git rev-parse --short
 # tell" and not a divergence — and this gate never compiles to find out.
 [ -d "$main_out" ] || fail "$main_out is not built here — build ${ATTR} first (a gate spends no build budget)"
 
-ip=$(dig +short @1.1.1.1 "$HOST" | grep -E '^[0-9]' | sed -n 1p)
-[ -n "$ip" ] || fail "1.1.1.1 returns no A record for $HOST"
+if [ -n "$IP" ]; then
+  ip=$IP
+else
+  ip=$(dig +short @1.1.1.1 "$HOST" | grep -E '^[0-9]' | sed -n 1p)
+  [ -n "$ip" ] || fail "1.1.1.1 returns no A record for $HOST"
+fi
+base="$SCHEME://$HOST${PORT:+:$PORT}"
 
 ok=0
 bad=0
@@ -92,18 +103,18 @@ while IFS= read -r rel; do
     */index.html) url="/${rel%/index.html}/" ;;
     *) url="/$rel" ;;
   esac
-  code=$(curl -sSL --max-time "$TIMEOUT" --resolve "$HOST:443:$ip" \
-    -o "$tmp/body" -w '%{http_code}' "https://$HOST$url")
+  code=$(curl -sSL --max-time "$TIMEOUT" --resolve "$HOST:${PORT:-443}:$ip" \
+    -o "$tmp/body" -w '%{http_code}' "$base$url")
   if [ "$code" != 200 ]; then
-    printf 'FAIL %s%s answers %s, the build carries it\n' "$HOST" "$url" "$code"
+    printf 'FAIL %s%s answers %s, the build carries it\n' "$base" "$url" "$code"
     bad=$((bad + 1))
     continue
   fi
   if cmp -s "$tmp/body" "$main_out/$rel"; then
-    printf 'ok   %s%s\n' "$HOST" "$url"
+    printf 'ok   %s%s\n' "$base" "$url"
     ok=$((ok + 1))
   else
-    printf 'FAIL %s%s differs  live %s %sB  build %s %sB\n' "$HOST" "$url" \
+    printf 'FAIL %s%s differs  live %s %sB  build %s %sB\n' "$base" "$url" \
       "$(sha256sum <"$tmp/body" | cut -c1-12)" "$(wc -c <"$tmp/body")" \
       "$(sha256sum <"$main_out/$rel" | cut -c1-12)" "$(wc -c <"$main_out/$rel")"
     bad=$((bad + 1))

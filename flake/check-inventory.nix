@@ -105,6 +105,7 @@
     "checks:kernel:collision:test" = "leaf";
     "checks:kiwix:watchdog" = "leaf";
     "checks:mail-atlas" = "leaf";
+    "checks:mail:jev-route:test" = "leaf";
     "checks:mail-atlas:site" = "leaf";
     "checks:media-relay" = "leaf";
     "checks:modules:edges" = "leaf";
@@ -182,6 +183,7 @@
     "checks:site:path:test" = "leaf";
     "checks:site:published" = "leaf";
     "checks:site:published:ats" = "leaf";
+    "checks:site:published:test" = "leaf";
     "checks:site:published:blog" = "leaf";
     "checks:skills:mirror" = "leaf";
     "checks:skills:mirror:test" = "leaf";

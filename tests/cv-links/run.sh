@@ -8,7 +8,8 @@
 # gate shells out to — `curl` for the headers, `agent-browser` for the clicks,
 # `pdfinfo` for the page count — and drives each refusal:
 #
-#   a wrong Content-Type, a click that saves nothing, a click that saves HTML,
+#   a wrong Content-Type, a header the server does not answer for at all, a click
+#   that saves nothing, a click that saves HTML, a saved file pdfinfo cannot read,
 #   a page that never opens, the 2026-11-21 stall the gate's retry exists for
 #   (measured: the first `open` of a session times out, the next call works, and a
 #   gate without the retry reported a failure that was not one), and a
@@ -121,8 +122,16 @@ fi
 exit 0
 EOF
 
+# A saved file that is not a readable PDF: pdfinfo exits non-zero and prints
+# nothing, which is what a truncated download looks like. PDFINFO_FAIL names the
+# one file it rejects, so the case can assert that the rest of the sweep still
+# reached a verdict.
 cat >"$stub/pdfinfo" <<'EOF'
 #!/usr/bin/env bash
+if [ -n "${PDFINFO_FAIL:-}" ] && [ "${1##*/}" = "$PDFINFO_FAIL" ]; then
+  echo "pdfinfo: syntax error in dict" >&2
+  exit 1
+fi
 printf 'Pages:          2\n'
 EOF
 # `site-copies-check.sh` runs `nix eval --raw .#sites.matt-site.outPath`; the
@@ -153,6 +162,8 @@ EXPECTED=(
   "a header that is not a PDF type is refused"
   "a click that saves nothing is refused"
   "a click that saves a page, not a PDF, is refused"
+  "a header the server refuses is one FAIL, not the end of the sweep"
+  "a PDF pdfinfo cannot read is one FAIL, not the end of the sweep"
   "a first open that stalls is retried, not reported"
   "a page that never opens is refused"
   "a garbage-collected out-link refuses before any request"
@@ -213,6 +224,32 @@ expect "a click that saves nothing is refused" 1 "nothing saved"
 reset_state
 run_gate "a click that saves a page, not a PDF, is refused" DOWNLOAD_HTML=1
 expect "a click that saves a page, not a PDF, is refused" 1 "not a PDF"
+
+# `curl -fsSI` exits non-zero when the server answers 404 or not at all, and a
+# bare command substitution under `set -e` took that status out of the script:
+# the five headers after this file and the whole click leg went unread, and the
+# only sign of it was exit 22 with no FAIL line. One absent file costs one FAIL.
+rm -f "$heads/cv-software-de.pdf"
+reset_state
+run_gate "a header the server refuses is one FAIL, not the end of the sweep"
+expect "a header the server refuses is one FAIL, not the end of the sweep" 1 \
+  "cv-software-de.pdf: no response (curl -f status 22)"
+if ! grep -qF -- "13 ok, 1 failed" "$work/out"; then
+  fail "a header the server refuses is one FAIL, not the end of the sweep" \
+    "the sweep stopped early or the clicks were skipped"
+fi
+printf 'HTTP/1.1 200 OK\r\nContent-Type: application/pdf\r\nContent-Length: 20000\r\n' >"$heads/cv-software-de.pdf"
+
+# The same shape one step later: `pdfinfo` on a file that is not a readable PDF
+# exits 1, and `pages=$(...)` ended the run there instead of counting a FAIL.
+reset_state
+run_gate "a PDF pdfinfo cannot read is one FAIL, not the end of the sweep" PDFINFO_FAIL=cv-energy-de.pdf
+expect "a PDF pdfinfo cannot read is one FAIL, not the end of the sweep" 1 \
+  "cv-energy-de.pdf: not a readable PDF (pdfinfo status 1)"
+if ! grep -qF -- "13 ok, 1 failed" "$work/out"; then
+  fail "a PDF pdfinfo cannot read is one FAIL, not the end of the sweep" \
+    "the click leg stopped early"
+fi
 
 # The 2026-11-21 stall: the first open of the page fails, the retry works, and the
 # gate must not call that a broken link.

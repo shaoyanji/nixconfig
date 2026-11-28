@@ -39,7 +39,7 @@
     ".agents/skills/hermes-pane-context-restore/SKILL.md" = 79;
     ".agents/skills/image-generate/SKILL.md" = 58;
     ".agents/skills/infra/SKILL.md" = 61;
-    ".agents/skills/instabox/SKILL.md" = 169;
+    ".agents/skills/instabox/SKILL.md" = 167;
     ".agents/skills/iventoy/SKILL.md" = 110;
     ".agents/skills/job-scout-lane/SKILL.md" = 84;
     ".agents/skills/jobsearch-pipeline/SKILL.md" = 81;

@@ -1038,28 +1038,7 @@
         tasks = ["ytcast"];
       };
       body = ''
-        **The TV.** Philips 65OLED759/12 at 192.168.3.26, Titan OS: jointSPACE 1925, `_philipstv_s_rpc._tcp` 1926,
-        secure-mqtt 8883 — no Cast receiver, no DIAL, nothing on 8008/8009, and SSDP M-SEARCH gets zero replies,
-        so discovery tools conclude there is no renderer. Port **49152** is the way in.
-
-        **Any local file, via DLNA.** `curl http://192.168.3.26:49152/description.xml` returns MediaRenderer:1
-        (DMR-1.50) with AVTransport at `/avt_control`. Verified 2026-11-11: browse Jellyfin's ContentDirectory
-        (library `arr`), take the item's `res` URL, SOAP SetAVTransportURI + Play — transport PLAYING, dur=1:38:40.
-        Serving from frieren on a new port fails: the firewall drops it, the set retries to STOPPED.
-
-        **Casting.** `ytcast -pair <code>` redeems the TV code through the lounge pairing API and caches a screen
-        id; playback is cloud-relayed via bind, port 8009 never touched.
-
-        **What wedges it.** A live stream (2026-11-11, jfKfPfyJRdk): the app dropped to ambient mode and answered
-        nothing afterwards — even VOD vanished with exit 0, because Lounge accepts what the TV never hears.
-        Recovery needs a physical key press: `/6/input/key`, `/6/powerstate`, `/6/pair/request` all return 403,
-        and the Steam Link's cecmanager has no CLI and is not running.
-
-        **Rule.** VOD only, one cast at a time, opening the YouTube app is the last step — a cast is queued, not
-        raised (Bloomberg TV stayed on screen; the video played when the app was opened by hand). Stopping the DMR
-        restores the previous input, which is what makes `media:stop` bring the channel back. The `ytcast` task
-        allows only not_live/was_live and refuses what it cannot classify — the first guard failed open on
-        jfKfPfyJRdk, where yt-dlp errors instead of reporting is_live. Pair again when a cast goes silent.
+        Moved to `docs/history/notes-ytcast-oled759-live-stream-wedge.md` (2026-11-28): the OLED759 discovery traps, the LiveStream wedge and the VOD-only rule (the procedure is the philips-tv-cast skill).
       '';
     };
     resolver-independence = {
@@ -3195,36 +3174,7 @@
         docs = [".agents/SCHEMA.md" ".agents/skills/correct/SKILL.md"];
       };
       body = ''
-        **Finding.** Slop here is not ugly code. It is knowledge with two homes and
-        no enforcement: a fact typed into prose while the compiler that knows it sits
-        unused, a rule that fails only if a human reads it, a check that cannot return
-        non-zero.
-
-        Measured 2026-10-20 (the numbers drift; the command is the durable part):
-
-        - Hand-typed counts: `task-plane` claimed 373 tasks across 17 shards (430 / 18);
-          `.agents/README.md` claimed 43 skills (45); `AGENTS.md` claimed ~25 hosts (34).
-        - 17 `checks:decision:*` tasks wrap `ensemble.py`, which had no `sys.exit`.
-        - 39 checkout-path occurrences in 15 tracked files, on a fleet of 34.
-        - 91 broken doc links (88 absolute `file:///`); 5,220 comment lines in 236 `.nix`
-          files (17%), 66 banner rules, 86 dated narratives outside the turn log.
-
-        **Landed.** `checks:repo:paths` fails on a hardcoded checkout path and runs in
-        `checks:quick`; the paths it named now resolve from `git rev-parse`, `../..`, or
-        `Path(__file__)`. The pstack method skills (`correct`, `no-comments`, `unslop`,
-        `prove-it-works`) are installed under `.agents/skills/`.
-
-        Every `checks:decision:*` task accepts `--fail-on-alert` and exits 1 on a
-        non-nominal status, category, safety flag or error; proved on
-        `checks:decision:smart` and the `sops-rekey`/`disk-smart`/`vuln-proposer` simulate
-        paths. Tasks probe the flag before using the installed binary, so a stale closure
-        falls back to the repo source.
-
-        **Delivered.** `checks:docs:links` (in `checks:quick`) gates absolute and broken
-        links; `checks:counts` holds registry counts to the compiled source, fixture proven.
-
-        **Exit.** Met for the count and link gates; `refs.tasks` names both. The
-        `no-comments` and `unslop` passes stay open work on their own notes.
+        Moved to `docs/history/notes-sloppiness-audit-2026-10.md` (2026-11-28): the Oct 2026 slop census, the gates it landed and its exit evidence.
       '';
     };
     experiments-policy = {
@@ -4658,34 +4608,7 @@
         docs = [".agents/skills/frieren-offload/SKILL.md"];
       };
       body = ''
-        Tier 3 logged the same WARN line as a tier that was never needed, so nothing
-        showed it had never made a model call.
-
-        **Wrong form.** Both host cascades ran `hermes -q "$prompt" --oneshot`; the
-        top-level parser has no `-q`, so hermes exited 2 ("is not a `hermes` command")
-        before any call. Measured on 0.22.5, trivial prompt, frieren: old form exit 2
-        in 0.0 s; `hermes chat -q … --oneshot` exit 0 in 30.3 s; `… -Q --run-budget
-        600` exit 0 in 21.4 s. Fixed Tier 3 ran end to end in 33.4 s.
-
-        **Deployed 2026-11-06.** frieren `infra:rebuild:nixos` (08:34, runner
-        `j3v4h1…` line 87) and delphi `nixos-rebuild switch --refresh --flake
-        github:shaoyanji/nixconfig#delphi` (08:23, runner `51gy7r…` line 78). Live
-        Tier 3 on delphi: exit 0 in 20 s, produced `TIER3_LIVE_OK`. delphi's deploy
-        ran that command by hand because `activate-host.sh` gates on the *toplevel*
-        being in a substituter and nothing caches a cloud host's own toplevel.
-
-        **Two more bugs surfaced on the way.** `hermes-env-sync` could not create
-        `~/.hermes/.env` from scratch — `grep -oE … file` exits 1 on no match and
-        `pipefail` made that the whole diff's status — which failed home-manager
-        activation on delphi (`4/NOPERMISSION`); `92b200e6` fixes that plus a swapped
-        `comm` (added and dropped printed the same list) and two `NR == FNR` guards.
-        The triage counters had the same shape (`grep … | wc -l || echo 0`, `||`
-        binding to `wc`), now `( … || true) | wc -l`.
-
-        **Gate.** `task checks:hermes` fails any top-level call site using a flag
-        `hermes --help` does not publish (it caught both hosts before the fix), the
-        gateway's `needs_attention`, rendered-env KEY NAMES against `.env`, and
-        `hermes doctor` on the persona config — 5 s, no model call, no ssh.
+        Moved to `docs/history/notes-hermes-tier3-never-ran.md` (2026-11-28): the -q/--oneshot parser bug, the two activation bugs and the deploy record.
       '';
     };
 
@@ -5286,36 +5209,7 @@
         tasks = ["checks:drv-equality" "checks:host" "checks:quick"];
       };
       body = ''
-        Blast radius (ops:kg:blast + host-inventory join — the kg sees static
-        self.modules."x" references but not the dynamic hmModules resolution, so
-        roles.lean/roles.demo show 0 importers while clanker/demo consume them):
-
-        - roles.home → 12 embedded hosts via the fleet.hmUserModules default:
-          poseidon, eisen, frieren, stark, fern, schneeeule, scratch, aristotle,
-          diogenes, aceofspades, ancientace, cassini.
-        - roles.minimal → those 12 via roles/home's hardcoded import, plus
-          hmModules on mtfuji, kellerbench, deckstation, delphi, applevalley,
-          ares, guckloch, sledgehammer (containers), alarm, kali — 22 hosts.
-        - user.base (scripts, lf, env, shell, sops, helix, lynx) and user.ai
-          (aichat, antigravity-cli, skills, freebuff-remote, mainframe-remotes,
-          zed-mcp) → the same 22 through minimal. Containers pay the import
-          surface then gate it off (noDE: profiles.ai.enable=false).
-        - roles.lean (clanker) and roles.demo (demo): already per-host.
-
-        Plan, consistent with list-per-host / map-shared:
-        1. `minimal` becomes a named entry in roles/home's features map; every
-           embedded host's hmFeatures gains it (drv-identical) so the base+ai
-           floor is droppable per host.
-        2. roles.minimal's list becomes the same map shape (hmMinimalFeatures),
-           or dissolves into the 10 consumers' hmModules (penguin's pattern).
-        3. user.base / user.ai lists become per-host data (hmBaseFeatures /
-           hmAiFeatures) so a container's AI-off is data, not option disables.
-
-        Landed: minimal is a named feature; user.base/user.ai take
-        hmBaseFeatures/hmAiFeatures args via extraSpecialArgs in all four
-        chains. Containers then dropped user.ai entirely — hmModules names
-        user.base + shell + user.ai.skills, and noDE's profiles.ai enable
-        went with the surface it gated. 30/30 drv-identical both times.
+        Moved to `docs/history/notes-hm-leaf-chain-split.md` (2026-11-28): the per-host HM feature lists, its blast radius and the 30/30 drv-identical proof.
       '';
     };
     desktop-facts-one-module = {
@@ -8275,35 +8169,7 @@
         docs = ["docs/agent-turns.md" "docs/selector-daemon-predesign.md"];
       };
       body = ''
-        The gap `agent-lane-plane` measured: xs subjects are coordination
-        labels, not intents — jev-decide selected 0/15 on them because nothing
-        declared what an intent is. The spec makes the request side first-class
-        data: an intent is `subject` + `kind` + `claims` + `gate` (resolved
-        against the task list — an intent cannot promise a gate that does not
-        exist); a capability is `provides` + `claims` radius + evidence `floor`
-        + `via`; `admit` composes them. The canonical refusal is
-        tmux-pane-steward admitting a chain-change — "route, do not execute"
-        is now a predicate, not a paragraph.
-
-        Options weighed: **A. quotient-class intent dedup — ADOPTED.** `classOf`
-        keys an intent canonically (kind + sorted claims); two dispatches
-        spelling the same work share a class — the duplicate-dispatch class
-        this lane answered five times in one session, and the lib's first
-        production consumer. Exact-match only: the class advises ("have I sent
-        this"), never refuses. **B. Zeckendorf epoch ordering — DEFERRED:**
-        `kg-zeck-cache` ran it and failed Kelly (589 ms vs 562 ms miss, 761 ms
-        vs 35 ms hit) — a numbering in search of a table; revive only if a real
-        epoch sequence appears (flake.lock update epochs). **C. Cassini
-        identity as ledger checksum — DEFERRED, rides with B:** the three-window
-        identity is meaningful only on a Fibonacci-partitioned table, and the
-        turn ledger is not one; if B's table lands, C is its free integrity
-        check.
-
-        Fleet fit: delphi holds the ledger (`lib/agent-turns/turns.json` is its
-        committed snapshot), frieren runs the gate, eisen is untouched —
-        routing stays jev-decide's; this spec classifies what it routes TO.
-        `checks:intents` gates the schema; `checks:ontology` proves the two new
-        entity types and `serves`. 60 intent + 6 capability nodes project.
+        Moved to `docs/history/notes-intent-capability-spec.md` (2026-11-28): the intent/capability plane spec, its costed lanes and the admit invariants.
       '';
     };
     wallpaper-nixconfig-dark-publish-blocked = {

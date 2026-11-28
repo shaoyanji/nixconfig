@@ -12,7 +12,8 @@
 #   - a CV the build carries and the checkout never copied: refused, naming the
 #     direction nobody notices (a new variant that is simply invisible);
 #   - an anchor without `download`: refused, because GitHub Pages navigates to a
-#     PDF inline instead of downloading it;
+#     PDF inline instead of downloading it — including when the word is only in a
+#     title, and not when a `>` inside another value hid the attribute;
 #   - no checkout on this host: cannot tell.
 #
 # Exit: 0 every case behaves, 1 a case regressed, 2 the fixture cannot run.
@@ -56,6 +57,8 @@ EXPECTED=(
   "an anchor without download is refused"
   "a single-quoted anchor with download passes"
   "a single-quoted anchor without download is refused"
+  "a title that mentions download is refused"
+  "a download attribute past a > in a value passes"
   "no checkout is cannot-tell"
 )
 
@@ -182,6 +185,44 @@ if [ "$code" != 1 ]; then
   fail "a single-quoted anchor without download is refused" "exit $code, expected 1"
 elif ! grep -qF 'no anchor carrying download' "$work/out"; then
   fail "a single-quoted anchor without download is refused" "the anchor is not named"
+fi
+
+# `download` is an attribute name, not a word in a tag. A title that says
+# "Download the CV" satisfied the grep, so an anchor that navigates instead of
+# downloading passed the one leg that exists to catch it.
+surface "$work/title"
+python3 - "$work/title/_site/index.html" <<'PY'
+import sys
+
+path = sys.argv[1]
+with open(path, encoding="utf-8") as fh:
+    body = fh.read()
+with open(path, "w", encoding="utf-8") as fh:
+    fh.write(body.replace(' download>', ' title="Download the CV">'))
+PY
+run "a title that mentions download is refused" "$work/title" "$work/title/_site"
+if [ "$code" != 1 ]; then
+  fail "a title that mentions download is refused" "exit $code, expected 1"
+elif ! grep -qF 'no anchor carrying download' "$work/out"; then
+  fail "a title that mentions download is refused" "the anchor is not named"
+fi
+
+# A quoted value may hold `>`, and the tag reader stopped at the first one: the
+# rest of the tag, including a real `download`, was never read, so a correct
+# anchor was refused for the wrong reason.
+surface "$work/angle"
+python3 - "$work/angle/_site/index.html" <<'PY'
+import sys
+
+path = sys.argv[1]
+with open(path, encoding="utf-8") as fh:
+    body = fh.read()
+with open(path, "w", encoding="utf-8") as fh:
+    fh.write(body.replace(' download>', ' title="CV > more" download>'))
+PY
+run "a download attribute past a > in a value passes" "$work/angle" "$work/angle/_site"
+if [ "$code" != 0 ]; then
+  fail "a download attribute past a > in a value passes" "exit $code, expected 0"
 fi
 
 run "no checkout is cannot-tell" "$work/no-such-checkout" ""

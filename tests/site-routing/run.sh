@@ -43,6 +43,9 @@ a German twin that disagrees with its record fails
 a record that names no CV fails
 an index pointing at a tailored CV fails
 an anchor with no href fails
+a single-quoted CV anchor counts
+a class list still names the CV anchor
+a second anchor in single quotes is not invisible
 the attr resolving to a real build passes
 a build this tree does not have cannot tell
 an attr that does not evaluate cannot tell
@@ -191,6 +194,30 @@ run_dir "an index pointing at a tailored CV fails" 1 \
 run_dir "an anchor with no href fails" 1 \
   "the CV anchor carries no href" \
   "sub art/work/platform.html '<a class=\"cv\" href=\"../cv-software.pdf\">' '<a class=\"cv\">'"
+
+# The judge matched `class="cv"` and `href="..."` as literal text, so the other
+# two quoting forms HTML allows made an anchor invisible. A page with one visible
+# and one single-quoted anchor counted one and passed while it shipped two CVs —
+# the exact defect the two-anchor rule exists for — and a page whose only anchor
+# was single-quoted or carried a class list was refused as having none.
+printf '%s\n' "<html><body><a class='cv' href='../cv-software.pdf'>CV</a></body></html>" \
+  >"$tmp/alt-single.html"
+printf '%s\n' "<html><body><a class='cv btn' href='../cv-software.pdf'>CV</a></body></html>" \
+  >"$tmp/alt-class.html"
+printf '%s\n' "<html><body><a class=\"cv\" href=\"../cv-software.pdf\">CV</a><a class='cv' href='../cv-platform.pdf'>x</a></body></html>" \
+  >"$tmp/alt-two.html"
+
+run_dir "a single-quoted CV anchor counts" 0 \
+  "6 pages offer the CV their record names" \
+  "cp \"$tmp/alt-single.html\" art/work/platform.html"
+
+run_dir "a class list still names the CV anchor" 0 \
+  "6 pages offer the CV their record names" \
+  "cp \"$tmp/alt-class.html\" art/work/platform.html"
+
+run_dir "a second anchor in single quotes is not invisible" 1 \
+  "2 CV anchors (want exactly one)" \
+  "cp \"$tmp/alt-two.html\" art/work/platform.html"
 
 run_env "the attr resolving to a real build passes" 0 \
   "6 pages offer the CV their record names" \

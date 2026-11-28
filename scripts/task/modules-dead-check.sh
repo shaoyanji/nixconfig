@@ -126,6 +126,7 @@ keeps = {
     'services.gokrazy': 'module output is the spec scripts/task/gok.sh renders',
     'user.ai.dsh-launcher': 'retired leaf slot — modules/user/ai/default.nix',
     'user.ai.reasonix': 'retired leaf slot — modules/user/ai/default.nix',
+    'user.ai.zed-mcp': 'retired pilot — no activation or config consumer merges its fragment',
     'scripts.dsh-remote': 'dsh retired fleet-wide 2026-11-21, record kept',
     'user.edge-caller': 'needle3 experiment service, disabled by default',
 }

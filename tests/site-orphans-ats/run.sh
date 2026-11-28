@@ -44,11 +44,13 @@ ats=$( cd "$repo" && nix eval --raw .#sites.cv-ats-site.outPath 2>"$work/eval.er
   echo "fixture: $ats is not built — run task dev:site:build:cv-ats (a fixture spends no build budget)" >&2
   exit 2
 }
-foreign=$( cd "$repo" && nix eval --raw .#sites.matt-site.outPath 2>/dev/null ) || foreign=""
-[ -n "$foreign" ] && [ -f "$foreign/index.html" ] || {
-  echo "fixture: no second built site to take a leftover page from" >&2
-  exit 2
-}
+# The leftover page is another product's: what the case needs is a path the ATS
+# build does not make, so the bytes are written here. Reading a second site's
+# store path made the case depend on what this host had realised, and a sweep
+# step that exits 2 on host state is a false red.
+foreign="$work/foreign"
+mkdir -p "$foreign"
+printf '<!doctype html>\n<title>another product</title>\n<p>legacy</p>\n' >"$foreign/index.html"
 
 EXPECTED=(
   "the ATS build's own surface passes"

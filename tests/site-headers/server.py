@@ -11,6 +11,10 @@ as HTML: under a wildcard rule the gate used to read a single sampled file, so a
 build whose second CV downloads as a page was green. `/cv-de.pdf` is that sample
 — lexicographically first — and `/cv.pdf` is the file a reader clicks.
 
+MODE=prefix applies `max-age=6000` where the build declares `max-age=600`: the
+declared value is a substring of the live one, so a text match called the drift
+applied.
+
 Binds :0 and prints the chosen port, so two cases never collide on a port.
 """
 import os
@@ -23,6 +27,10 @@ CACHE = {
     "stale": "public, max-age=14400",
     "current": "public, max-age=0, must-revalidate",
     "partial": "public, max-age=0, must-revalidate",
+    # A policy a substring check reads as the declared one: `max-age=600` is a
+    # prefix of this, and matching text instead of directives made the longer
+    # cache look like the shorter one.
+    "prefix": "public, max-age=6000",
 }[MODE]
 
 

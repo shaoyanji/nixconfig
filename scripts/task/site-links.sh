@@ -13,7 +13,8 @@
 # stylesheet href built from the locale's depth instead of the page's depth is
 # therefore silent: the page returns 200 and renders unstyled, and no status check
 # sees it. This walks the artifact instead — resolve each root-relative or
-# relative href/src the way the server will, and fail on one that lands nowhere.
+# relative href/src the way the server will, percent escapes decoded, and fail on
+# one that lands nowhere.
 #
 # The second rule is orphans. A PDF the site ships but no page links is reachable
 # only by guessing its filename — the tailored CVs sat in every build unlinked
@@ -61,6 +62,7 @@ import os
 import posixpath
 import re
 import sys
+import urllib.parse
 
 root = sys.argv[1]
 gap_only = sys.argv[2] == "--gap"
@@ -134,7 +136,12 @@ for base, _, files in os.walk(root):
             # and relative paths are ours.
             if re.match(r"^[a-z][a-z0-9+.-]*://", href, re.I) or href.startswith("//"):
                 continue
-            bare = href.split("#")[0].split("?")[0]
+            # Split the fragment and query off the *encoded* value, then decode:
+            # the host asks the filesystem for `cv de.pdf` when the page says
+            # `cv%20de.pdf`, and resolving the escape literally reported a live
+            # link broken and recorded a linked name no file has, so the orphan
+            # rule could not see the PDF it was pointing at.
+            bare = urllib.parse.unquote(href.split("#")[0].split("?")[0])
             if bare == "":
                 continue
             target = bare if bare.startswith("/") else posixpath.join(here, bare)

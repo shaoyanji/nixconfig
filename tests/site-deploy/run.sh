@@ -69,7 +69,9 @@ an upload that names no deployment is not a success
 a page still answering 404 is not a live deployment
 a deployment answering every page is live
 site-target deploy refuses a stale surface and delivers nothing
-site-target deploy delivers this tree's build"
+site-target deploy delivers this tree's build
+a directory nested inside a surface is refused, naming the surface
+a sibling sharing the surface's name is not nested"
 
 tmp="$(mktemp -d)"
 cleanup() { rm -rf "$tmp"; }
@@ -449,6 +451,26 @@ run_pages "a deployment answering every page is live" 0 \
   "is live (200 on 2 path(s))" \
   "$live_dir" "$live_manifest" STUB_BUILT="$live_dir" \
   STUB_URL=https://abc123.proof.pages.dev PAGES_WAIT_SECONDS=1
+
+# A directory *inside* a gated surface resolves to no ref by exact path, which
+# used to fall through to "not gated" and publish: a stale `brief/` subtree left
+# the machine with exit 0 while the gate's own surface sat beside it. Nested is
+# not the same as a name that merely shares a prefix, so both sides are seeded.
+mkdir -p "$tmp/surface/part" "$tmp/surface-extra"
+printf 'built\n' >"$tmp/surface/index.html"
+printf 'page\n' >"$tmp/surface/part/page.html"
+printf 'other\n' >"$tmp/surface-extra/index.html"
+nested_manifest="$tmp/manifest-nested.json"
+cat >"$nested_manifest" <<EOF
+{"defaultTarget":"proof","targets":{"proof":{"buildCommand":"nix build --builders \"\" .#sites.matt-site","outputPath":"$tmp/surface","deployMethod":"pages","deployTarget":"proof"}}}
+EOF
+run "a directory nested inside a surface is refused, naming the surface" 1 \
+  "is inside the proof surface|"$tmp"/surface|publish the surface root" \
+  MANIFEST="$nested_manifest" DIR="$tmp/surface/part" STUB_BUILT="$tree_real"
+
+run "a sibling sharing the surface's name is not nested" 0 \
+  "not gated" \
+  MANIFEST="$nested_manifest" DIR="$tmp/surface-extra" STUB_BUILT="$tree_real"
 
 for name in "${ran[@]}"; do
   grep -qxF -- "$name" <<<"$expected" || {

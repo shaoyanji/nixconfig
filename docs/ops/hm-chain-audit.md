@@ -58,6 +58,15 @@ the NixOS compositor owns that half. Poseidon's toplevel drv was byte-identical
 across the substitution on 2026-11-28; `checks:niri-flake:chain` owns the
 invariant.
 
+The `user.ai` leaf list no longer carries `zed-mcp`. That pilot rendered
+`zed/mcp-servers-nix.json` and installed `zed-mcp-merge`, but the fragment was
+inert until the merge wrote Zed's `settings.json`, and no activation, service,
+keybinding, script or module ever ran it. On poseidon the nested HM diff was
+exactly the retirement surface and nothing else: `zed-mcp-merge` left
+`home.packages`, `zed/mcp-servers-nix.json` left `xdg.configFile`, and
+`zed-editor` stayed. `checks:zed-mcp:chain` owns the invariant; the module file
+remains as the pilot record under the `checks:modules:dead` keep-list.
+
 `home-manager-shared` is imported by exactly two global modules:
 
 - `modules/global/nixos.nix` → the `nixos` feature → **11 hosts**

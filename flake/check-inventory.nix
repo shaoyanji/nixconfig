@@ -64,6 +64,8 @@
     "checks:dns:failover" = "leaf";
     "checks:dns:pool" = "leaf";
     "checks:dns:resolver-health" = "leaf";
+    "checks:docs:egress" = "leaf";
+    "checks:docs:egress:test" = "leaf";
     "checks:docs:links" = "leaf";
     "checks:docs:links:test" = "leaf";
     "checks:drv-equality" = "host";
@@ -163,6 +165,8 @@
     "checks:remotes" = "leaf";
     "checks:repo:agents-ceiling" = "leaf";
     "checks:repo:agents-ceiling:test" = "leaf";
+    "checks:tests:orphaned" = "leaf";
+    "checks:tests:orphaned:test" = "leaf";
     "checks:tests:wired" = "leaf";
     "checks:tests:wired:test" = "leaf";
     "checks:repo:blobs" = "leaf";
@@ -224,6 +228,8 @@
     "checks:nushell:abi:test" = "leaf";
     "checks:nixvim:chain" = "leaf";
     "checks:nixvim:chain:test" = "leaf";
+    "checks:zed-mcp:chain" = "leaf";
+    "checks:zed-mcp:chain:test" = "leaf";
     "checks:niri-flake:chain" = "leaf";
     "checks:niri-flake:chain:test" = "leaf";
     "checks:antigravity:chain" = "leaf";

@@ -107,6 +107,25 @@ ref_for_dir() {
     while IFS= read -r cmd; do ref_for_command "$cmd"; done | sed -n 1p
 }
 
+# A directory *inside* a surface resolves to no ref by exact path, and that used
+# to fall through as "not gated": a stale `brief/` subtree left the machine with
+# exit 0 while the gate's own surface sat one level up. Nested is a path
+# boundary, not a string prefix — `/tmp/surface-extra` is not inside
+# `/tmp/surface` — and the longest containing outputPath wins, so a console
+# `dist/` inside its checkout is judged as the console and not as whatever else
+# happens to sit above it. Prints `TARGET<TAB>OUTPUTPATH` or nothing.
+nested_for_dir() {
+  [ -f "$MANIFEST" ] || return 0
+  jq -r --arg dir "$(abs_path "${1%/}")" --arg pfx "$repo/" '
+    .targets
+    | to_entries[]
+    | (.value.outputPath // "" | sub("/+$"; "")) as $o
+    | (if $o == "" then "" elif $o | startswith("/") then $o else $pfx + $o end) as $full
+    | select($full != "" and ($dir | startswith($full + "/")))
+    | "\(.key)\t\($full)"' "$MANIFEST" 2>/dev/null |
+    awk -F'\t' '{ print length($2) "\t" $0 }' | sort -rn | cut -f2- | sed -n 1p
+}
+
 # A manifest path is written the way its build command uses it: `/tmp/matt-site`,
 # or `result` beside the flake. Both resolve against the repo, because this script
 # always runs from there.
@@ -254,6 +273,13 @@ if [ -n "$TARGET" ]; then
   work+=("$(abs_path "${dir:-$out}")=${ref:--}")
 elif [ -n "$DIR" ]; then
   ref=$(ref_for_dir "$DIR" || true)
+  if [ -z "$ref" ] && nested=$(nested_for_dir "$DIR") && [ -n "$nested" ]; then
+    parent=${nested%%$'\t'*}
+    parent_path=${nested#*$'\t'}
+    echo "FAIL $(abs_path "$DIR") is inside the ${parent} surface (${parent_path}) — a subdirectory is not the build this tree makes"
+    echo "     fix: publish the surface root, not a piece of it"
+    exit 1
+  fi
   work+=("$(abs_path "$DIR")=${ref:--}")
 else
   for pair in $SURFACES; do

@@ -51,22 +51,26 @@ else
   echo "$out" | tail -4; fail=1
 fi
 
-# 4. the live tree is designed-red in --history. Bisected 2026-11-28 the set it
-# names is exactly the two plates the tree ships: no skyline or STL object is
-# reachable from any ref in this clone and the clone is not shallow, so the
-# year-old blobs the gate's header describes are no longer history here. The
-# honest live assertion is discrimination — those two paths, nothing new.
+# 4. the live tree is designed-red in --history. The two shipped plates are
+# constant; whether the year-old skyline/STL pair is also reachable depends on
+# which archive refs this clone carries, because --history audits every ref.
+# Both shapes are the same legacy record. The honest live assertion is
+# discrimination — the plates must be present, every extra row must be one of
+# those two known legacy paths, and anything else is new drift.
 plates="wallpapers/nixconfig-dark.png wallpapers/nordic-fjord-blue-hour.png"
+legacy="$plates shaoyanji-2025-github-skyline.stl modules/global/wallpaper.jpg"
 out=$(cd "$repo" && bash scripts/task/repo-blobs.sh --history 2>&1); rc=$?
 overs=$(printf '%s' "$out" | grep -c 'OVER')
 new_drift=0
+plates_seen=0
 for p in $(printf '%s' "$out" | grep 'OVER' | awk '{print $3}'); do
-  case " $plates " in *" $p "*) : ;; *) new_drift=1 ;; esac
+  case " $legacy " in *" $p "*) : ;; *) new_drift=1 ;; esac
+  case " $plates " in *" $p "*) plates_seen=$((plates_seen + 1)) ;; esac
 done
-if [ $rc -eq 1 ] && [ "$overs" -eq 2 ] && [ "$new_drift" -eq 0 ]; then
-  echo "ok   live tree --history names exactly the two shipped plates, no new drift"
+if [ $rc -eq 1 ] && [ "$plates_seen" -eq 2 ] && [ "$overs" -ge 2 ] && [ "$overs" -le 4 ] && [ "$new_drift" -eq 0 ]; then
+  echo "ok   live tree --history names the shipped plates and only known legacy extras, no new drift"
 else
-  echo "FAIL live tree: rc=$rc overs=$overs new_drift=$new_drift — expected rc=1 naming only the two plates" >&2
+  echo "FAIL live tree: rc=$rc overs=$overs plates_seen=$plates_seen new_drift=$new_drift — expected rc=1, both plates, no unknown blobs" >&2
   printf '%s' "$out" | grep 'OVER' | head -6; fail=1
 fi
 

@@ -1,4 +1,4 @@
-# zed-mcp — Zed editor MCP integration pilot (github + nixos servers).
+# zed-mcp — retired consumerless Zed MCP pilot; evidence: docs/ops/hm-chain-audit.md.
 {
   inputs,
   pkgs,

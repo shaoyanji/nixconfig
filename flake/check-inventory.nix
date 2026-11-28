@@ -161,6 +161,8 @@
     "checks:remotes" = "leaf";
     "checks:repo:agents-ceiling" = "leaf";
     "checks:repo:agents-ceiling:test" = "leaf";
+    "checks:tests:wired" = "leaf";
+    "checks:tests:wired:test" = "leaf";
     "checks:repo:blobs" = "leaf";
     "checks:repo:hostpaths" = "leaf";
     "checks:repo:hostpaths:test" = "leaf";

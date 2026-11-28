@@ -92,6 +92,17 @@ tasks:
       - task: checks:repo:blobs:test
       - task: checks:repo:agents-ceiling
       - task: checks:repo:agents-ceiling:test
+      - task: checks:tests:wired
+      - task: checks:tests:wired:test
+      - task: checks:apps:vendors:test
+      - task: checks:cv:letter:test
+      - task: checks:cv:working-copy:test
+      - task: checks:cv:published:test
+      - task: checks:cv:ats:deployed:test
+      - task: checks:dms:chain:test
+      - task: checks:mail:jev-route:test
+      - task: checks:site:published:blog:test
+      - task: checks:toon:test
       - task: checks:nushell:abi:test
       - task: checks:nixvim:chain
       - task: checks:nixvim:chain:test
@@ -2781,6 +2792,30 @@ tasks:
       that lost the line is cannot-tell. Exit 0 fits, 1 over, 2 cannot tell.
     cmds:
       - bash scripts/task/agents-ceiling-check.sh
+
+  checks:tests:wired:
+    desc: "[gate] Every :test task runs from a suite, or is declared manual with a reason"
+    summary: >
+      A `checks:*:test` nothing depends on is worse than an absent one: the gate
+      it fixtures reads as covered while its cases rot. Eighteen were unwired on
+      2026-11-28, two of them red, with nothing saying so. Wired means some other
+      task depends on it; a fixture that cannot be a sweep case is declared in
+      scripts/task/tests-manual.tsv with its reason, and that file is checked both
+      ways (no ghost rows, no empty reasons, no row for a wired task). Text scan,
+      ~0.2 s. Exit 0 wired or declared, 1 drift, 2 no taskfiles.
+    cmds:
+      - bash scripts/task/tests-wired-check.sh
+
+  checks:tests:wired:test:
+    desc: "Regression fixture for checks:tests:wired (an orphan fixture, a drifting manual row)"
+    summary: >
+      Seven cases over seeded shards: an unwired `:test` exits 1 naming it; the
+      same tree with that name in tests-manual.tsv exits 0; a row naming no task,
+      a row with an empty reason and a row for a task that is also wired each
+      exit 1; a tree with no taskfiles exits 2; the live tree exits 0. Text only,
+      no eval, no git.
+    cmds:
+      - bash tests/tests-wired/run.sh
 
   checks:repo:agents-ceiling:test:
     desc: "Regression fixture for checks:repo:agents-ceiling (an over-budget note, a lost ceiling)"

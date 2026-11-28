@@ -10,11 +10,12 @@
 # policy indefinitely — the drift exists, and both gates are green.
 #
 # This asks the live server the only question left: what does it actually apply?
-# The rules come from the build's `_headers`, one live URL is resolved per rule
-# (`*` expanded against the built files, so a rule naming nothing is a "cannot
-# tell" rather than a silent pass), and each declared header must be present with
-# the declared value. A PDF is additionally required to download as
-# `application/pdf`: the CV a recruiter saves is that file.
+# The rules come from the build's `_headers`, every path a rule covers is resolved
+# live (`*` expanded over every built file it matches, so a rule naming nothing is
+# a "cannot tell" rather than a silent pass and one file passing cannot vouch for
+# the rest), and each declared header must be present with the declared value. A
+# PDF is additionally required to download as `application/pdf`: the CV a
+# recruiter saves is that file.
 #
 # The custom domain, not the project name: `matt`'s Pages host is
 # `matt.bountystash.com`. `URL=` points the same gate at a local server, which is
@@ -104,23 +105,26 @@ for pattern, headers in rules.items():
     if not headers:
         continue
     if "*" not in pattern:
-        target = pattern
         rel = "index.html" if pattern == "/" else pattern.lstrip("/")
         if rel not in paths:
             sys.exit(f"site-headers: _headers names {pattern!r} and the build does not carry it")
+        targets = [pattern]
     else:
-        target = next(
-            (
-                "/" + rel
-                for rel in paths
-                if fnmatch.fnmatch("/" + rel, pattern)
-            ),
-            None,
-        )
-        if target is None:
+        # Every file the rule covers, not one sample of them: `/cv*.pdf` over six
+        # CVs that judged a single file would let the other five download as HTML
+        # and still report the policy applied, which is the failure the
+        # content-type leg exists to catch. `_headers` itself is skipped — Pages
+        # consumes it at deploy and never serves it, so it cannot witness anything.
+        targets = [
+            "/" + rel
+            for rel in paths
+            if rel != "_headers" and fnmatch.fnmatch("/" + rel, pattern)
+        ]
+        if not targets:
             sys.exit(f"site-headers: _headers names {pattern!r} and no built file matches it")
-    for name, value in headers:
-        print(f"{target}\t{name}\t{value}")
+    for target in targets:
+        for name, value in headers:
+            print(f"{target}\t{name}\t{value}")
 PY
 ) || exit 2
 

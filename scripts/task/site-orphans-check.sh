@@ -20,6 +20,14 @@
 # that gap is small on purpose, because a Pages deploy replaces the whole asset
 # set, so an orphan is reachable by construction once a page names it.
 #
+# Two things used to stop the walk short of the tree. The document sniff read
+# only the first kilobyte, so a page whose `<html` or `<!doctype` sat behind a
+# build banner was fetched and never parsed, and every reference it carried was
+# invisible. And the page cap counted every fetched path, so a surface's assets
+# spent the budget its pages needed — the wall arrived before the walk did. The
+# sniff now reads the whole body and the cap counts documents parsed, with a
+# wider ceiling bounding the fetches; both ceilings are still a "cannot tell".
+#
 # The references are `checks:site:published`'s: this tree's `.#ATTR.outPath`
 # against the same attr at BASE, so a pass is main's build and not a copy of it.
 # No build budget is spent — an unbuilt tree is "cannot tell", never a failure.
@@ -121,7 +129,11 @@ ATTR = re.compile(
     r"""(?<![\w-])(href|src|srcset)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'`=<>]+))""",
     re.I | re.S,
 )
-LOC = re.compile(r"<loc>\s*(.*?)\s*</loc>", re.I | re.S)
+LOC = re.compile(r"<loc[^>]*>\s*(.*?)\s*</loc>", re.I | re.S)
+# What makes a response a document to walk rather than a file to count. `<loc`
+# lets one sitemap index another; `<rss`/`<feed` are a feed's own links. Anywhere
+# in the body, because a document's first kilobyte is not a promise about it.
+DOCUMENT = (b"<html", b"<!doctype", b"<urlset", b"<rss", b"<feed", b"<loc")
 RESOLVE = ["--resolve", "%s:443:%s" % (host, ip)] if ip else []
 
 # Paths Pages consumes at deploy time and never serves. A 200 for one of these
@@ -245,18 +257,22 @@ if "sitemap.xml" in files:
 seen = set()
 answered = {}
 unreachable = []
+documents = 0
+fetches = 0
+fetch_cap = max_pages * 20
 
 while queue:
     path = queue.pop(0)
     if path in seen:
         continue
-    if len(seen) >= max_pages:
+    if fetches >= fetch_cap:
         print(
-            "site-orphans: the walk hit its cap of %d page(s) — raise MAX_PAGES, "
-            "this gate cannot tell" % max_pages,
+            "site-orphans: the walk fetched %d path(s) against a page budget of "
+            "%d — raise MAX_PAGES, this gate cannot tell" % (fetches, max_pages),
             file=sys.stderr,
         )
         sys.exit(2)
+    fetches += 1
     seen.add(path)
     code, effective, payload = get(path)
     if code is None:
@@ -267,8 +283,19 @@ while queue:
         # artifact for that and this gate would only repeat it.
         continue
     answered[effective] = len(payload)
-    head = payload[:1024].lower()
-    if b"<html" in head or b"<!doctype" in head or b"<urlset" in head:
+    body_lower = payload.lower()
+    if any(marker in body_lower for marker in DOCUMENT):
+        # The cap counts documents, not the assets they name: a site's stylesheets
+        # and PDFs are most of its paths, and letting them spend the page budget
+        # stopped the walk at the wall before the tree was walked.
+        documents += 1
+        if documents > max_pages:
+            print(
+                "site-orphans: the walk hit its cap of %d page(s) — raise MAX_PAGES, "
+                "this gate cannot tell" % max_pages,
+                file=sys.stderr,
+            )
+            sys.exit(2)
         for target in links(effective, payload):
             if target not in seen:
                 queue.append(target)

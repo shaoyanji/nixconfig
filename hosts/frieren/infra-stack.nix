@@ -741,15 +741,11 @@ in {
   ];
 
   # --- monitors as code (HC-6) ---
-  # The checks are declarative on delphi since 2026-11-04 (`services.fleetMonitors`
-  # in hosts/delphi/configuration.nix); this host's gatus, its vhost and its
-  # uptime-kuma are gone, and what remains here is the alert sink (see the
-  # `services.fleetMonitors` block below).
-  # Staging is a waiting room, not a home: everything downloaded lands in
-  # /srv/data/downloads and is sorted into the taxonomy by scripts/task/
-  # sort-downloads.sh (also `task data:sort`). The timer keeps it from becoming
-  # a second, undeclared media tree; an item it cannot classify leaves the unit
-  # failed rather than being guessed into arr/ or isos/.
+  # Checks are declarative on delphi since 2026-11-04 (`services.fleetMonitors`
+  # in hosts/delphi/configuration.nix); what remains here is the alert sink.
+  # Staging is a waiting room: downloads land in /srv/data/downloads and
+  # scripts/task/sort-downloads.sh sorts them, an unclassifiable item leaving the
+  # unit failed rather than guessed into arr/ or isos/ (docs/storage-taxonomy.md).
   services.downloadsSort = {
     enable = true;
     interval = "hourly";
@@ -841,19 +837,9 @@ in {
   services.influxdb2.settings.http-bind-address = "127.0.0.1:8086";
 
   # --- Vaultwarden: offloaded to delphi 2026-11-02 ----------------------------
-  # The vault now runs on delphi (hosts/delphi/vaultwarden.nix) behind this
-  # host's `vault.frieren.lan` vhost. Kept as a note rather than an option: the
-  # module is one block to restore, `DOMAIN` is the identity URL clients are
-  # handed (https, or mobile refuses it), and the live data arrives from
-  # /srv/backup/offload/vaultwarden.
-  #
-  #   services.vaultwarden = {
-  #     enable = true;
-  #     config = { ROCKET_ADDRESS = "127.0.0.1"; ROCKET_PORT = 8222;
-  #                DOMAIN = "https://vault.frieren.lan";
-  #                SIGNUPS_ALLOWED = true; };
-  #     backupDir = "/srv/backup/vaultwarden";
-  #   };
+  # Runs on delphi (hosts/delphi/vaultwarden.nix) behind this host's
+  # `vault.frieren.lan` vhost; live data arrives from /srv/backup/offload/vaultwarden.
+  # The restore block is one module in that file — .agents/deploy/hosts/delphi.md.
 
   # --- PostgreSQL daily pg_dump for Immich & Paperless ---
   systemd.tmpfiles.rules = [

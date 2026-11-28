@@ -72,6 +72,8 @@
     "checks:edge:resident" = "leaf";
     "checks:egress:broker" = "leaf";
     "checks:egress:broker:test" = "leaf";
+    "checks:egress:flags" = "leaf";
+    "checks:egress:flags:test" = "leaf";
     "checks:egress:identity" = "leaf";
     "checks:egress:identity:test" = "leaf";
     "checks:egress:lanes" = "leaf";
@@ -161,6 +163,8 @@
     "checks:remotes" = "leaf";
     "checks:repo:agents-ceiling" = "leaf";
     "checks:repo:agents-ceiling:test" = "leaf";
+    "checks:tests:wired" = "leaf";
+    "checks:tests:wired:test" = "leaf";
     "checks:repo:blobs" = "leaf";
     "checks:repo:hostpaths" = "leaf";
     "checks:repo:hostpaths:test" = "leaf";
@@ -251,6 +255,7 @@
     "checks:units" = "host";
     "checks:ups:drill" = "leaf";
     "checks:wrangler" = "leaf";
+    "checks:wrangler:test" = "leaf";
     "checks:yaml:lint" = "leaf";
     "checks:yaml:lint:test" = "leaf";
   };

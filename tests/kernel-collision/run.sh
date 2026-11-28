@@ -12,6 +12,13 @@
 # (1000) wins outright, no tie — so the pair proves the gate flags only the
 # collision, not a weaker definition.
 #
+# The tree is seeded, not fetched. Asking for that commit by `REV=` made nix
+# follow the lock's `modules/secrets` submodule input to git+ssh, and this host
+# runs no unattended ssh, so the case died as "cannot resolve" while the rev
+# itself was present and resolvable (2026-11-28). A worktree of HEAD with the
+# one line restored carries the same collision and dials nothing; `ROOT=`
+# evaluates it by `path:`.
+#
 # Exit: 0 every case behaves, 2 the fixture cannot run.
 set -uo pipefail
 
@@ -25,14 +32,31 @@ command -v nix >/dev/null || { echo "fixture: no nix" >&2; exit 2; }
 
 PRE=b8d201144ab35c52f29fd90f9f912fbeab45960c # 45dde4c9^, mkOverride 1500
 fail=0
+tmp=$(mktemp -d)
+trap 'git -C "$repo" worktree remove --force "$tmp/wt" 2>/dev/null; rm -rf "$tmp"' EXIT
 
-# 1. The pre-fix tree: eisen must collide, minyx must not.
-out=$(REV=$PRE HOSTS="eisen minyx" bash "$gate" 2>&1); rc=$?
+# 1. The pre-fix tree: eisen must collide, minyx must not. HEAD's worktree with
+# the historic line back, plus the submodule content a path eval needs — git
+# worktrees carry gitlinks, so the two checked-out submodules are copied in.
+git -C "$repo" worktree add --detach "$tmp/wt" HEAD >/dev/null 2>&1 ||
+  { echo "fixture: cannot add a worktree" >&2; exit 2; }
+for sub in modules/secrets projects/neocities-dragoncourt; do
+  [ -d "$repo/$sub" ] || continue
+  mkdir -p "$tmp/wt/$(dirname "$sub")"
+  cp -a "$repo/$sub" "$tmp/wt/$sub"
+done
+sed -i 's/lib\.mkOverride 1200 pkgs\.linuxPackages_latest/lib.mkOverride 1500 pkgs.linuxPackages_latest/' \
+  "$tmp/wt/modules/profiles/base-node.nix"
+grep -q 'mkOverride 1500' "$tmp/wt/modules/profiles/base-node.nix" || {
+  echo "fixture: the historic mkOverride 1500 was not seeded" >&2
+  exit 2
+}
+out=$(ROOT="$tmp/wt" PAR=1 HOSTS="eisen minyx" bash "$gate" 2>&1); rc=$?
 if [ $rc -eq 1 ] && echo "$out" | grep -q 'COLLIDE eisen' &&
    echo "$out" | grep -q 'base-node.nix' && ! echo "$out" | grep -q 'COLLIDE minyx'; then
-  echo "ok   $PRE: eisen COLLIDE (base-node vs option default), minyx clean"
+  echo "ok   seeded $PRE tree: eisen COLLIDE (base-node vs option default), minyx clean"
 else
-  echo "FAIL $PRE: rc=$rc — expected eisen-only collision"; echo "$out" | tail -8
+  echo "FAIL seeded tree: rc=$rc — expected eisen-only collision"; echo "$out" | tail -8
   fail=1
 fi
 

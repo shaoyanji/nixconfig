@@ -734,15 +734,11 @@ in {
   services.gokArtifacts.enable = true;
 
   # --- Webserver --------------------------------------------------------------
-  # TLS comes from ACME on the public name; the :80 IP vhost stays as an edge
-  # probe independent of DNS. OCI's security list must also allow 80/443
-  # (console change, not declarable here — see .agents/deploy/hosts/delphi.md).
-  #
-  # The tailnet entry point is `tailscale serve` on 8443, not a second nginx
-  # vhost: nginx binds 0.0.0.0:443, so tailscaled cannot take 443 on the tailnet
-  # address (measured 2026-10-21: "bind: address already in use"), and serve
-  # brings its own managed certificate for the MagicDNS name instead of another
-  # ACME line. This vhost keeps only the public landing page and /healthz.
+  # ACME on the public name; :80 stays an edge probe independent of DNS, and
+  # OCI's security list needs 80/443 (console, not declarable — trap:
+  # .agents/deploy/hosts/delphi.md). The tailnet entry is `tailscale serve` on
+  # 8443 because nginx owns 0.0.0.0:443 ("bind: address already in use",
+  # 2026-10-21). This vhost keeps the landing page and /healthz.
   # The served artifact, exposed where every other host build output lives, so
   # `.#delphi-site` can be THIS value instead of a host-free lookalike.
   system.build.delphiSite = delphiSite;
@@ -1047,14 +1043,10 @@ in {
   };
 
   # --- Radicale: calendar and contacts without a third-party token -----------
-  # vdirsyncer, khal and DAVx5 already speak CalDAV, so this replaces the Google
-  # OAuth round trip rather than competing with it. `owner_only` keeps every
-  # principal inside its own collections; the htpasswd file is rendered at start
-  # from a sops value, so no password hash lives in the store either.
-  #
-  # The client end is `accounts.calendar.accounts.radicale` in
-  # `modules/calendar.nix`, and the phone is DAVx5 at the tailnet origin. A
-  # server nobody subscribes to is the failure this pair is written against.
+  # vdirsyncer, khal and DAVx5 speak CalDAV, so this replaces the Google OAuth
+  # round trip; `owner_only` scopes each principal and the htpasswd comes from
+  # sops. Client end: `modules/calendar.nix` and DAVx5 at the tailnet origin —
+  # a server nobody subscribes to is the failure this pair is written against.
   sops.secrets."radicale/password" = {
     sopsFile = ../../modules/secrets.yaml;
     mode = "0400";
@@ -1249,20 +1241,11 @@ in {
   };
 
   # --- Shelter for the services that moved off the NAS ------------------------
-  # Paperless, Vaultwarden and Anki now run here; frieren keeps the copy that
-  # makes a switch-back cheap. Three declarations, one per guarantee: mirror the
-  # state nightly (a consistent SQLite snapshot, never rsync'd bytes), keep
-  # pulling the scanner's drop folder that stayed on the NAS share, and record
-  # what a cutover has to stop and what proves it worked.
-  #
-  # The push lands in frieren's restic window on purpose: 03:10 is after the
-  # agent-turn export (03:05) and before the 03:28 BurgerNAS and 03:30 local
-  # snapshots, so the same nightly chain that protects the NAS protects these.
-  # `docs/service-offload.md` is the procedure; the note is `open-frieren-offload`.
-  # The ingestion probe followed its service: it asserts the four paperless units
-  # are active and that nothing has sat unconsumed past the stall threshold. It
-  # matters more here than it did on frieren, because the drop folder is now
-  # reached over the bridge (`ingest`) rather than being local.
+  # Paperless, Vaultwarden and Anki run here; frieren keeps the switch-back copy.
+  # The push lands at 03:10, inside that host's restic window, so one nightly
+  # chain protects both. Procedure: docs/service-offload.md; story:
+  # `open-frieren-offload`. The ingestion probe asserts four paperless units are
+  # active and nothing sat past the stall threshold over the `ingest` bridge.
   services.paperlessWatchdog = {
     enable = true;
     consumeDir = "/var/lib/paperless/consume";

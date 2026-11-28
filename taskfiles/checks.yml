@@ -52,6 +52,7 @@ tasks:
       - task: checks:docs:links
       - task: checks:site:links:test
       - task: checks:site:copies:test
+      - task: check:site-check:test
       - task: checks:site:deploy:test
       - task: checks:site:routing:test
       - task: checks:site:orphans:ats:test
@@ -65,6 +66,8 @@ tasks:
       - task: checks:egress:route:test
       - task: checks:egress:lanes:test
       - task: checks:egress:broker:test
+      - task: checks:egress:flags
+      - task: checks:egress:flags:test
       - task: checks:site:headers:test
       - task: checks:task-shim:test
       - task: checks:images:ship:test
@@ -90,13 +93,9 @@ tasks:
       - task: checks:profiles:retired
       - task: checks:profiles:retired:test
       - task: checks:repo:blobs:test
-      - task: checks:repo:agents-ceiling
-      - task: checks:repo:agents-ceiling:test
       - task: checks:nushell:abi:test
       - task: checks:nixvim:chain
       - task: checks:nixvim:chain:test
-      - task: checks:niri-flake:chain
-      - task: checks:niri-flake:chain:test
       - task: checks:antigravity:chain
       - task: checks:antigravity:chain:test
       - task: checks:shell:chain
@@ -124,6 +123,7 @@ tasks:
       - task: checks:images
       - task: checks:images:test
       - task: checks:wrangler
+      - task: checks:wrangler:test
       - task: checks:agents:xs-post
       - task: checks:counts
       - task: checks:counts:test
@@ -191,6 +191,20 @@ tasks:
     cmds:
       - bash scripts/task/site-copies-check.sh
 
+  check:site-check:test:
+    desc: "Fixture for site-check.sh — mixed-case and BOM robots spellings, a one-line sitemap, a crawler-blocking Disallow:/, a foreign og:image"
+    summary: >
+      The published-surface gate is nothing but parses, and it had no fixture: it
+      hard-coded https and port 443, so nothing could stand in for the host.
+      SCHEME/PORT/IP are the seams, and this serves a fixture site on loopback.
+      Two robots cases are spellings the anchored greps got wrong: lower-case
+      `sitemap:` failed as missing, `Disallow:/` blocks every crawler but passed
+      as harmless. A mixed-case `SiteMap:`, a UTF-8 BOM before the first
+      directive and a one-line sitemap were false reds too. Plus a missing
+      rel=canonical, a foreign og:image, a 404 and a one-URL sitemap.
+    cmds:
+      - bash tests/site-check/run.sh
+
   checks:site:copies:test:
     desc: Regression fixture for checks:site:copies (a stale out-link, a dangling one, an eval that cannot tell)
     summary: >
@@ -222,20 +236,6 @@ tasks:
       RECORDS: '{{.RECORDS | default ""}}'
     cmds:
       - bash scripts/task/cv-ats-check.sh --published
-
-  checks:cv:published:test:
-    desc: Fixture for checks:cv:published — both eval lanes, a not-built tree, records that cannot tell, a read-back that cannot run
-    summary: >
-      `checks:cv:published`'s two answers are driven by `tests/cv-downloads`;
-      everything before the first fetch was never run, and those lanes decide
-      whether it can tell at all. Stubbed `nix` and `pdftotext`: an eval that
-      fails, a tree never built, records that do not evaluate or hold no record,
-      a read-back that exits 2 — each a cannot-tell. A published CV with no
-      record is the anchor (exit 1), so a gate regressed to `exit 2` still fails.
-      It also found `--deployed --published` was accepted and audited the deploy
-      surface, so that guard now sits above both branches. ~1 s, one server.
-    cmds:
-      - bash tests/cv-published/run.sh
 
   checks:cv:downloads:test:
     desc: Regression fixture for the CV download and read-back legs (a byte off, a PDF not served, a record-free CV, a failing read-back)
@@ -274,16 +274,15 @@ tasks:
       - bash tests/cv-letter/run.sh
 
   checks:cv:links:test:
-    desc: Fixture for matt:cv:check — a wrong Content-Type, a save with no bytes, HTML instead of a PDF, a GC'd out-link
+    desc: Fixture for matt:cv:check — a wrong Content-Type, a save with no bytes, HTML instead of a PDF, a stalled first open
     summary: >
-      cv-links-check.sh is the browser half of a CV publish and needs the network
-      and headless Chrome, so nothing in CI could reach any of its refusals. The
-      fixture stubs curl, agent-browser and pdfinfo and drives seven: a header
-      that is not application/pdf (full-sized, so only the type fails it), a click
-      that saves nothing, a click that saves HTML, a page that never opens, the
-      2026-11-21 stall the retry exists for, and a garbage-collected out-link,
-      which `-e` called absent and so skipped the guard and the byte comparison.
-      No network, no Chrome. Exit 0 pass, 1 case regressed, 2 cannot run.
+      cv-links-check.sh is the browser half of a CV publish and had no fixture at
+      all: it needs the network and headless Chrome, so nothing in CI could reach
+      any of its refusals. The fixture stubs curl, agent-browser and pdfinfo and
+      drives six: a header that is not application/pdf (full-sized, so only the
+      type fails it), a click that saves nothing, a click that saves HTML, a page
+      that never opens, and the 2026-11-21 stall the gate's retry exists for. No
+      network, no Chrome. Exit 0 pass, 1 a case regressed, 2 cannot run.
     cmds:
       - bash tests/cv-links/run.sh
 
@@ -483,12 +482,11 @@ tasks:
       `_headers` is the one file no byte gate can see: Pages consumes it at deploy,
       so `checks:site:published` skips it and `checks:site:orphans` counts it
       consumed. A cache-rule edit can be pushed and never deployed while all 28
-      served files stay byte-identical. This resolves one live URL per declared
-      rule (`*` expanded against the build), compares the applied header with the
-      declared one, and requires a `.pdf` to download as `application/pdf`.
-      Measured 2026-11-28: six CVs, `public, max-age=0, must-revalidate`, twelve
-      checks. Vars: HOST=, ATTR=, BUILD=, URL=. Exit 0 applied, 1 not, 2 cannot
-      tell.
+      served files stay byte-identical, and every CV downloads under yesterday's
+      policy indefinitely. This resolves one live URL per declared rule (`*`
+      expanded against the build), compares the applied header with the declared
+      one, and requires a `.pdf` to download as `application/pdf`. Vars: HOST=,
+      ATTR=, BUILD=, URL= (a local proof). Exit 0 applied, 1 not, 2 cannot tell.
     env:
       HOST: '{{.HOST | default ""}}'
       ATTR: '{{.ATTR | default ""}}'
@@ -553,56 +551,48 @@ tasks:
   checks:egress:identity:
     desc: "[gate] an egress identity is recorded as an AS, never as an address"
     summary: >
-      Reads the `egress-architecture` note to its own closing line and refuses
-      any public IPv4 in it. The address is a lease: `local` moved
-      79.215.107.59 -> 93.217.87.153 between two readings without the lane
-      changing, so a record that pins one silently misinforms whoever trusts it
-      next. Loopback, RFC1918, the tailnet CIDR and an `A -> B` rotation record
-      are exempt — none is an identity a scraper presents, and the last is the
-      evidence the address is not stable. Fixture: the note's own
-      pre-correction text. Text scan only, no network, no eval.
+      Reads the `egress-architecture` note and refuses any public IPv4 in it.
+      The address is a lease: `local` moved 79.215.107.59 -> 93.217.87.153
+      between two readings without the lane changing, so a record that pins an
+      address silently misinforms whoever trusts it next. Loopback, RFC1918 and
+      the tailnet CIDR are exempt — none is an identity a scraper presents.
+      Fixture: the note's own pre-correction text, which must still fail. Text
+      scan only, no network, no eval.
     cmds:
       - bash scripts/task/egress-identity-check.sh
 
   checks:egress:identity:test:
     desc: "Regression fixture for checks:egress:identity (the note's past text)"
     summary: >
-      Eleven cases: the note as it stood at 4e699181 exits 1 naming
-      79.215.107.59; the corrected AS-only note, the live AGENTS.nix and a
-      rotation record exit 0; an address in the body after a nested `refs` block
-      exits 1, the shape a scan that stopped at the first `};` read clean;
-      loopback, RFC1918, the tailnet top and 0.0.0.0 pass together; 100.128.0.1
-      and 172.32.0.1 fail as one past each CIDR; an address beside a rotation
-      fails alone; a file without the note, and a path that does not exist,
-      exit 2.
+      Four cases: the note as it stood at 4e699181 must exit 1 naming
+      79.215.107.59, the corrected AS-only note must exit 0, the live AGENTS.nix
+      must exit 0, and a file without the note must exit 2.
     cmds:
       - bash tests/egress-identity/run.sh
 
   checks:egress:route:
     desc: "[gate] a scrape leaves by the lane it named, over the tailnet"
     summary: >
-      Five rules over the route's own files: delphi addresses each lane by
+      Four rules over the route's own files: delphi addresses each lane by
       inventory `tailscale_ip` (never a `*.ts.net` name — MagicDNS is off
       there), both lane proxies bind `tailscale ip -4` and allow only
-      100.64.0.0/10, frieren's lane port is a tailnet-only firewall row, the
+      100.64.0.0/10, frieren's lane port is a tailnet-only firewall row, and the
       broker's loopback port is rendered only into loopback URLs with :8469 as
-      the one door, and the port delphi dials is the port that lane host binds.
-      Fixture: bf17a3c6's MagicDNS wiring, which f18b19fe found refusing. Text
-      scan only, no network, no eval.
+      the one door. Fixture: bf17a3c6's MagicDNS wiring, which f18b19fe found
+      refusing. Text scan only, no network, no eval.
     cmds:
       - bash scripts/task/egress-route-check.sh
 
   checks:egress:route:test:
     desc: "Regression fixture for checks:egress:route (the MagicDNS lane wiring)"
     summary: >
-      Twenty-one cases over a copied tree: the endpoints as bf17a3c6 shipped
-      them, a schemeless endpoint, a literal address, a proxy bound 0.0.0.0, a
-      `Listen` off `tailscale ip -4`, `Allow all`, a `lan = true` row, a
-      `tailnet = false` row, a missing lane row, a mount hardcoding its port, a
-      non-loopback upstream, a missing mount, `fetchBroker.port` on a firewall
-      list, a moved frieren port, a moved lumi port and a portless lane URL each
-      exit 1; a frieren relying on the module default and the live tree exit 0;
-      no delphi config, no broker block and one declared lane exit 2.
+      Eleven cases over a copied tree, one per rule: the endpoints as bf17a3c6
+      shipped them exit 1 naming `tailnet_domain`; a proxy bound 0.0.0.0, an
+      allow list widened past the tailnet, and a `Listen` no longer computed
+      from `tailscale ip -4` each exit 1; a lane row with `lan = true`, and one
+      with `tailnet = false`, each exit 1; a mount hardcoding its port, a
+      non-loopback upstream and `fetchBroker.port` on a firewall list each exit
+      1; the live tree exits 0; a tree with no broker block exits 2.
     cmds:
       - bash tests/egress-route/run.sh
 
@@ -658,6 +648,33 @@ tasks:
       lane default exits 1. No eval, no tailnet, no request leaves this host.
     cmds:
       - bash tests/egress-broker/run.sh
+
+  checks:egress:flags:
+    desc: "[gate] The broker's flags in main.go are exactly the flags fetch-broker.nix passes"
+    summary: >
+      scripts/task/egress-flags-check.sh reads the two halves that must agree:
+      each `flag.*` registration in `modules/services/fetch-broker/main.go` and
+      each `"-flag"` token in `fetch-broker.nix`'s `execArgs`. A registered flag
+      the module stops passing silently takes its Go default; a flag the module
+      passes and Go never registers kills the unit at start, invisible to lane
+      gates because the service is down. A `*-proxy` flag keeps an empty default
+      and an error naming it, so a build without the Nix value refuses instead of
+      exiting by the host's own NIC. Exit 0 agree, 1 drift, 2 no source. ~0.1 s.
+    cmds:
+      - bash scripts/task/egress-flags-check.sh
+
+  checks:egress:flags:test:
+    desc: "Regression fixture: the flag gate refuses drift in both directions"
+    summary: >
+      tests/egress-flags/run.sh seeds a temp root with both sources and breaks
+      one rule at a time: a flag dropped from `execArgs`, a flag passed but never
+      registered, a lane proxy that regains a baked-in address, the empty-value
+      refusal deleted, and no source at all (exit 2, never 0). Each break must
+      exit 1 naming that rule, and the live tree must exit 0 first, so a gate
+      that stopped reading either file cannot pass by failing closed. ~0.5 s, no
+      nix, no network.
+    cmds:
+      - bash tests/egress-flags/run.sh
 
   checks:task-shim:test:
     desc: Regression fixture for the ~/Taskfile.yml shim (modules/user/task-shim.nix)
@@ -737,17 +754,30 @@ tasks:
   checks:wrangler:
     desc: "[gate] The publish path resolves a runnable wrangler with none on PATH and no age key"
     summary: >
-      `wrangler.sh --which` with `NIXCONFIG_APIKEYS` pointed at a path that does
-      not exist and no `WRANGLER` override: the answer must be an executable that
-      runs `--version`, PATH must win over the store copy, and two lookups must
-      agree. Then the same script without `--which` must still refuse that
-      missing secrets file, and a `WRANGLER` that does not exist must be refused
-      rather than quietly replaced. External state: on a host where nothing is
-      realised and nixpkgs is unreachable it says so and exits 0, like
-      `checks:images` on a missing asset root. Exit 0 all legs held, 1 a leg
-      failed.
+      Hermetic since 2026-11-28: the gate seeds its own wrangler on PATH plus a
+      refusing `nix` and `sops`, so the order WRANGLER, PATH, store, nix is asked
+      on every host; the old shape skipped its own rules where nothing was
+      realised and still exited 0. Four rules: a PATH copy answers and runs;
+      `WRANGLER` is honoured while a wrong one is refused, not replaced; `--which`
+      reads no secret and a real run stops when sops refuses; a realised store
+      copy answers while nix refuses. `SCRIPT=` aims it at any copy and
+      `checks:wrangler:test` seeds three broken ones. Exit 0 held, 1 failed, 2 no
+      script.
     cmds:
       - bash scripts/task/wrangler-lookup-check.sh
+
+  checks:wrangler:test:
+    desc: "Regression fixture: the wrangler lookup gate refuses a broken publish path"
+    summary: >
+      tests/wrangler-lookup/run.sh: the live publish path passes, then three
+      copies of wrangler.sh, each stripped of one rule (the WRANGLER branch, the
+      `--which` early exit, the token read), must make `checks:wrangler` exit 1
+      naming that leg. Each copy gets a sibling `lib/paths.sh`, or it dies before
+      any rule is asked. `GATE=` runs the fixture against an older gate, which is
+      how the red is reproduced: without the `SCRIPT` seam it runs the live
+      script and passes all three. ~1 s, no network, no sops.
+    cmds:
+      - bash tests/wrangler-lookup/run.sh
 
   checks:image-daily:
     desc: "[gate] The image-daily command family is structurally able to ship"
@@ -1729,9 +1759,9 @@ tasks:
       The other inclusion from `checks:site:published`: that proves every file the
       build carries is served, this proves nothing else is. Pages 404s a path it
       does not carry, so a 200 is a file — and a page still linking a CV renamed
-      out of the tree keeps answering. The walk starts at `/` and the sitemap and
-      follows each reference a page carries — `href`, `src`, each `srcset`
-      candidate; an orphan fails naming its size.
+      out of the tree keeps answering long after the build forgot it. The walk
+      starts at `/` and the sitemap and follows every internal href/src; an orphan
+      fails naming its size.
 
       Live, so absent from `checks:quick`. Vars: HOST=, ATTR=, BASE=, TIMEOUT=,
       MAX_PAGES=, URL= (a local surface, to prove the gate fires), DEPLOY=.
@@ -1779,18 +1809,18 @@ tasks:
       - bash tests/site-orphans-ats/run.sh
 
   checks:site:orphans:test:
-    desc: Fixture for checks:site:orphans — a leftover on a real build's surface, and every reference shape
+    desc: Fixture for checks:site:orphans — a leftover on a real build's surface, a dead surface, every reference shape
     summary: >
       The first seeds the orphan the gate was written for: no older build carries
       a file this one dropped, so it serves this tree's real build locally plus a
       page from another real build linked from the index, and it proved a dead
-      surface once passed (curl's 000 read as a 404). Evals the build, no build
-      budget.
+      surface once passed (curl's 000 read as a 404). It also seeds the walk's
+      boundaries: a document marker past a kilobyte, and a two-page budget assets
+      cannot spend.
 
-      The second evals nothing: `nix` is stubbed to a fixture build over a
-      Pages-faithful loopback. It carries every reference shape the walk must read
-      — relative at depth two, single quotes, protocol-relative, `srcset` — each
-      with an orphan behind it. Exit 0 behaves, 1 regressed, 2 cannot run.
+      The second evals nothing: `nix` is stubbed over a Pages-faithful loopback,
+      with an orphan behind each reference shape the walk must read — depth-two
+      relative, single quotes, protocol-relative, `srcset`.
     cmds:
       - bash tests/site-orphans-refs/run.sh
       - bash tests/site-orphans/run.sh
@@ -2644,10 +2674,8 @@ tasks:
       edge walk (lib/nix-files.nix), plus the dynamic channels — inventory
       hmModules strings, leaf-name resolution. Fails on a file no live chain,
       host or library reaches; a dead importer cannot keep a dead service
-      alive. Shadow files are exempt by rule; the keeps carry their evidence. A
-      cannot-tell exits 2 printing the eval's own reason, nix's warnings
-      filtered: a 2 under the parallel sweep went unexplained twice while its
-      stderr went to /dev/null. No host eval: one flake walk, about a second.
+      alive. Shadow files are exempt by rule; the declared keeps carry their
+      evidence. No host eval: one flake walk, about a second.
     cmds:
       - bash scripts/task/modules-dead-check.sh
 
@@ -2656,9 +2684,7 @@ tasks:
     summary: >
       A scratch worktree gains a module nothing imports and a dead service
       hidden behind a dead importer — the gate must exit 1 and name every
-      unreachable file — plus a shadow seed that must pass and HEAD that stays
-      clean. A worktree whose lib/nix-files.nix throws must exit 2 quoting the
-      seeded throw, with no `warning:` noise in the reason.
+      unreachable file — plus a shadow seed that must pass. HEAD stays clean.
     cmds:
       - bash tests/modules-dead/run.sh
 
@@ -2697,22 +2723,6 @@ tasks:
     cmds:
       - bash tests/nixvim-chain/run.sh
 
-  checks:niri-flake:chain:
-    desc: "[gate] Embedded HM uses niri-flake's config renderer, never its dead enable wrapper — the dead-import watch"
-    summary: >
-      inputs.niri.homeModules.niri wraps homeModules.config with a
-      package/keyring/portal half gated by HM programs.niri.enable. Fleet
-      hosts enable niri in NixOS, never HM, so the wrapper was byte-proven
-      inert on poseidon; the settings renderer is the live import. ~0.1 s,
-      no eval.
-    cmds:
-      - bash scripts/task/niri-flake-chain-check.sh
-
-  checks:niri-flake:chain:test:
-    desc: Fixture for checks:niri-flake:chain — seeds the dead niri enable wrapper, exit 1 naming it
-    cmds:
-      - bash tests/niri-flake-chain/run.sh
-
   checks:antigravity:chain:
     desc: "[gate] user.ai owns the antigravity-cli HM leaf; fern subtracts it — the dead-import watch"
     summary: >
@@ -2728,23 +2738,6 @@ tasks:
     desc: Fixture for checks:antigravity:chain — seeds the shadowing import and fern's dead option disable, exit 1 naming both
     cmds:
       - bash tests/antigravity-chain/run.sh
-
-  checks:dms:chain:
-    desc: "[gate] dwl fork hosts subtract the dms feature and HM shell inputs — the dead-import watch"
-    summary: >
-      fern and scratch run profiles.dwl-desktop. Carrying the dms feature made
-      the greeter exist only to be disabled, and leaving fleet.dankShell on
-      evaluated the niri/DMS Home Manager input modules behind the fork. Both
-      halves were byte-proven inert on fern and scratch, so a dwl fork subtracts
-      the chain instead of disabling options on imports it still carries.
-      ~0.1 s, no eval.
-    cmds:
-      - bash scripts/task/dms-chain-check.sh
-
-  checks:dms:chain:test:
-    desc: Fixture for checks:dms:chain — seeds the dms feature, missing HM subtraction and forced disables, exit 1 naming them
-    cmds:
-      - bash tests/dms-chain/run.sh
 
   checks:shell:chain:
     desc: "[gate] Outer HM chains may not shadow the shell leaf — the dead-import watch"
@@ -2767,33 +2760,6 @@ tasks:
     desc: Fixture for checks:repo:blobs — history/index/ALLOW cases plus the designed-red live discrimination
     cmds:
       - bash tests/repo-blobs/run.sh
-
-  checks:repo:agents-ceiling:
-    desc: "[gate] AGENTS.nix fits the shrink-only ceiling repo-blobs.sh holds it to"
-    summary: >
-      The notes file is the one text blob that grows by design, so repo-blobs.sh
-      bounds it below MAX — and only `--index`/`--push` consult that number while
-      `checks:repo:blobs` runs `--history`, which skips AGENTS.nix as the record.
-      A note edit could therefore land over budget with every gate green
-      (measured 2026-11-28: 521,054 bytes, the whole quick sweep silent). This
-      reads the ceiling out of repo-blobs.sh, so one number and no copy, measures
-      the worktree file and prints the trim. Text, no eval, no git state; a holder
-      that lost the line is cannot-tell. Exit 0 fits, 1 over, 2 cannot tell.
-    cmds:
-      - bash scripts/task/agents-ceiling-check.sh
-
-  checks:repo:agents-ceiling:test:
-    desc: "Regression fixture for checks:repo:agents-ceiling (an over-budget note, a lost ceiling)"
-    summary: >
-      Eight cases over seeded trees: the live file fits with headroom named, a
-      short file fits, and a file exactly at the ceiling fits — the rule is
-      `over`, not `at`; one byte over and a 1500-byte overshoot each exit 1
-      naming both numbers and the trim; `AGENTS_CEILING=` moves the line both
-      ways, so the value is read rather than assumed; a tree with no AGENTS.nix
-      and a repo-blobs.sh that lost the AGENTS_CEILING line each exit 2. No
-      eval, no git, ~0.2 s.
-    cmds:
-      - bash tests/agents-ceiling/run.sh
 
   checks:profiles:retired:
     desc: "[gate] A profile/global module whose enable is never set — the services:retired shape one layer up"

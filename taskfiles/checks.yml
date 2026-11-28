@@ -1835,18 +1835,18 @@ tasks:
       - bash tests/site-orphans-ats/run.sh
 
   checks:site:orphans:test:
-    desc: Fixture for checks:site:orphans — a leftover on a real build's surface, a dead surface, every reference shape
+    desc: Fixture for checks:site:orphans — a leftover on a real build's surface, a dead surface, an escaped link, every reference shape
     summary: >
-      The first seeds the orphan the gate was written for: no older build carries
-      a file this one dropped, so it serves this tree's real build locally plus a
-      page from another real build linked from the index, and it proved a dead
-      surface once passed (curl's 000 read as a 404). It also seeds the walk's
-      boundaries: a document marker past a kilobyte, and a two-page budget assets
-      cannot spend.
+      The first serves this tree's real build plus a page from another real build
+      linked from the index — the orphan the gate was written for — and it proved
+      a dead surface once passed (curl's 000 read as a 404). Edges are seeded too:
+      a marker past a kilobyte, a two-page budget assets cannot spend, and a link
+      that percent-escapes a character it need not — the build's own file,
+      reported as an orphan.
 
       The second evals nothing: `nix` is stubbed over a Pages-faithful loopback,
-      with an orphan behind each reference shape the walk must read — depth-two
-      relative, single quotes, protocol-relative, `srcset`.
+      an orphan behind each reference shape the walk reads — depth-two relative,
+      single quotes, protocol-relative, `srcset`.
     cmds:
       - bash tests/site-orphans-refs/run.sh
       - bash tests/site-orphans/run.sh

@@ -51,6 +51,7 @@ fi
 
 EXPECTED=(
   "the build's own surface passes"
+  "a percent-escaped link names the build's own file"
   "a leftover page on the surface is an orphan"
   "the orphan is named in the failure"
   "an unreachable surface is cannot-tell"
@@ -135,6 +136,34 @@ start_server "$work/clean"
 run "the build's own surface passes" "http://127.0.0.1:$port"
 if [ "$code" != 0 ]; then
   fail "the build's own surface passes" "exit $code, expected 0"
+fi
+stop_server
+
+# A reference may percent-escape a character it did not have to (`%63` is `c`),
+# which the browser, the server and Pages all read as the plain byte. The walk
+# compared the URL it fetched against the build's filenames verbatim, so the
+# escape became a 200 the build does not make — a correct surface reported as an
+# orphan, with a redeploy printed as the fix.
+pdf=$(cd "$site" && find . -maxdepth 1 -type f -name '*.pdf' | sort | sed -n 1p)
+pdf=${pdf#./}
+[ -n "$pdf" ] || {
+  echo "fixture: the build carries no top-level PDF to escape" >&2
+  exit 2
+}
+escaped_name=$(python3 - "$pdf" <<'PY'
+import sys
+
+name = sys.argv[1]
+print("%%%02X%s" % (ord(name[0]), name[1:]))
+PY
+)
+surface escaped
+link_into "$work/escaped/index.html" "<a href=\"/$escaped_name\">cv</a>"
+start_server "$work/escaped"
+run "a percent-escaped link names the build's own file" "http://127.0.0.1:$port"
+if [ "$code" != 0 ]; then
+  fail "a percent-escaped link names the build's own file" \
+    "exit $code, expected 0 (a link escape is not an orphan)"
 fi
 stop_server
 

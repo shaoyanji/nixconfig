@@ -111,7 +111,7 @@ import posixpath
 import re
 import subprocess
 import sys
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 base, ip, host, artifact, timeout, max_pages, deploy, body = sys.argv[1:9]
 max_pages = int(max_pages)
@@ -154,7 +154,11 @@ files = served_paths()
 
 
 def in_build(path):
-    p = path.lstrip("/")
+    # The build carries filenames; the walk holds URLs. `%63v.pdf` and `cv.pdf` are
+    # one file to the browser, the server and Pages, so the comparison decodes:
+    # compared verbatim, an escaped spelling of a file the build makes was a 200
+    # the build does not — a correct surface reported as an orphan.
+    p = unquote(path).lstrip("/")
     if p in CONSUMED:
         return True
     if p == "":

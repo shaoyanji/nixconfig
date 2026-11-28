@@ -14,23 +14,19 @@ metadata:
 # agents-notes — author the trying, then promote the code
 
 `AGENTS.nix` is where a design idea lives **before and after** the code exists.
-The failure this skill prevents is the expensive one: an idea is written as
-prose, "graduates" by being copied into a second markdown file, and the code
-that was supposed to embody it never lands. A note is not a diary entry — it is
-a claim with a pointer and an exit.
+The failure this prevents: an idea is written as prose, "graduates" into a second
+markdown file, and the code that should embody it never lands. A note is a claim
+with a pointer and an exit.
 
 ## The contract
 
-Every note is exactly three things:
+Every note is exactly three things: **a claim** (`summary`, one outcome, ≤400
+chars), **a pointer** (`refs` into the real tree — `hosts` / `modules` / `tasks` /
+`docs` — validated at eval time, or a verbose body if nothing exists yet), and
+**an exit** (the command or artifact that will make the note untrue).
 
-1. **A claim** — `summary`, one outcome, ≤400 chars.
-2. **A pointer** — `refs` into the real tree (`hosts` / `modules` / `tasks` /
-   `docs`), validated at eval time, or a verbose body if nothing exists yet.
-3. **An exit** — the command or artifact that will make the note untrue.
-
-If you cannot name the file that will change or the task that will prove it,
-you do not have a note yet; you have a conversation. Keep it out of the tree
-until the first artifact is nameable.
+If you cannot name the file that will change or the task that will prove it, you
+have a conversation, not a note; keep it out of the tree until an artifact exists.
 
 | Rule | Enforced by |
 | :--- | :--- |
@@ -46,9 +42,9 @@ until the first artifact is nameable.
 
 ## Start here when the task is novel
 
-Before writing a note, ask the record whether the thing already exists — the
-experiments are a design record, not a graveyard, and the cost of asking is about
-a second (`nix eval` of the compiled index, then jq; no host eval).
+Before writing a note, ask whether the thing already exists — the experiments are
+a design record, not a graveyard, and asking costs a second (`nix eval` of the
+compiled index, then jq; no host eval).
 
 ```bash
 task ops:notes:near Q="backups have never been restored"      # ranked, with lineage + refs
@@ -57,20 +53,15 @@ task ops:notes:task TASK=checks:build:route                   # why this task ex
 task ops:notes CLAIM=decision EVIDENCE=asserted               # the decisions, and only their assertions
 ```
 
-Every note carries the claim kind its authored `kind` maps to
-(`.#epistemics.noteClaims`) with `asserted` evidence, because a note is one
-person's record and `DELIVERED` is a status, not a proof. `CLAIM=` and
-`EVIDENCE=` filter on that classification; the header of each note page prints
-it, and an unmapped `kind` fails `agents-notes-schema` rather than vanishing
-from the claim table.
+Every note carries the claim kind its `kind` maps to (`.#epistemics.noteClaims`)
+with `asserted` evidence: a note is one person's record, and `DELIVERED` is a
+status, not a proof. `CLAIM=`/`EVIDENCE=` filter on that classification, and an
+unmapped `kind` fails `agents-notes-schema` rather than vanishing from the table.
 
-`near` takes an intent, not keywords: stopwords are dropped and id/title/
-summary/refs weigh more than a body hit, so "builds are too slow on the laptop"
-returns the build-routing experiment rather than every note containing "slow".
-Each hit prints `match n/total` — an honest confidence, not a ranking to obey.
+`near` takes an intent, not keywords: stopwords dropped, id/title/summary/refs
+outweigh a body hit, and each hit prints `match n/total`, a confidence not a ranking.
 
-Read the answer by **status**, because that is the difference between a solved
-area and an open one:
+Read the answer by **status**, the difference between a solved area and an open one:
 
 | Hit | What it means | What to do |
 | :--- | :--- | :--- |
@@ -80,8 +71,7 @@ area and an open one:
 | `PROPOSED`, leaf (no refs) | an idea owing a commit | promote it or `REJECTED` it with the reason; do not add a second leaf beside it |
 | `REJECTED` | tried and killed | read the number that killed it before proposing the same thing |
 
-An empty answer is a real answer: nothing in the record is near this intent, so
-the first artifact you name becomes the note.
+An empty answer is a real answer: name the first artifact, and that becomes the note.
 
 ## Pick the kind by what can make it untrue
 
@@ -94,14 +84,14 @@ the first artifact you name becomes the note.
 | the queue's own rules / a closed cycle | `handoff` | `DELIVERED` | n/a — it is the record |
 | standing policy, architecture shape | `reference` | `DELIVERED` | n/a — link the contract |
 
-`BLOCKED` names the blocker (hardware, a UI action, another note id). `REJECTED`
-keeps the number that killed it. `SUPERSEDED` links the replacement. A deleted
-note is indistinguishable from an oversight, so never delete one to make room.
+`BLOCKED` names its blocker (hardware, a UI action, another note id), `REJECTED`
+keeps the number that killed it, `SUPERSEDED` links the replacement. A deleted note
+is indistinguishable from an oversight: never delete one to make room.
 
 ## Templates
 
-Copy these into the `notes` attrset in `AGENTS.nix`. The `refs` block is the
-part that turns an idea into something a future agent can find from the code.
+Copy these into the `notes` attrset in `AGENTS.nix`; `refs` is what lets a future
+agent find the note from the code.
 
 ### Experiment that will land in code
 
@@ -112,7 +102,7 @@ part that turns an idea into something a future agent can find from the code.
       status = "PROPOSED";
       date = "2026-10-19";
       summary = "Hypothesis, and the measurement that would settle it.";
-      from = ["exp-107"];                           # optional: the note this grew out of
+      from = ["exp-107"];                           # optional: what it grew out of
       refs = {
         hosts = ["frieren"];                        # inventory names only
         modules = ["modules/services/thing.nix"];   # where the trying lives (must exist)
@@ -122,36 +112,28 @@ part that turns an idea into something a future agent can find from the code.
       body = ''
         Hypothesis: …
         Measurement: `…` — record … .
-        Exit: `checks:thing` is green; if it is not, set REJECTED with the number that killed it.
+        Exit: `checks:thing` green; else REJECTED with the number that killed it.
       '';
     };
 ```
 
-> The `modules` entry is the promotion target. If the file does not exist yet,
-> point at the file you will **modify** (a host module, `flake/checks.nix`), or
-> write a leaf instead — never invent a path, the gate will reject it.
+> `modules` is the promotion target: point at the file you will **modify**, or
+> write a leaf — never invent a path, the gate rejects it.
 
 ### Leaf experiment and open todo
 
-Same attrset, no `refs`: a `body` stating intent, constraints, what was already
-rejected and the first artifact, plus `priority` (P0–P6) for `kind = "open"`.
-A leaf is a debt of one commit: the moment the artifact exists, add `refs` and
-cut the body to ≤30 lines.
+Same attrset, no `refs`: a `body` stating intent, constraints, what was rejected
+and the first artifact, plus `priority` (P0–P6) for `kind = "open"`. A leaf is a
+debt of one commit: when the artifact exists, add `refs` and cut the body to ≤30
+lines. A leaf surviving two cycles is rot — promote it or `REJECTED` it. An open
+todo is one outcome; two exits are two notes with a `links` edge, and state is
+`status`, never `- [x]`.
 
-A leaf that survives two cycles is rot: promote it or mark it `REJECTED` with
-the reason. An open todo is one outcome — two exits is two notes with a `links`
-edge, and state is `status`, never `- [x]`, or the same item has two truths.
-
-### Handoff and proposal
-
-`kind = "handoff"` is queue **state**, not daily findings: queue rules, the
-closed-cycle record, and the rule that `~/HANDOFF.md` is live host state written
-by `agy-nightly-*`, never promoted by copying it into a note. It takes the same
-shape, one line per landed change, each naming the module that carries it.
-
-A `proposal` is an experiment that was accepted: same fields plus `priority`, and
-a `body` that states the option surface and the exit criterion. Promotion is an
-edit to that note, not a new document.
+`kind = "handoff"` is queue **state**: queue rules, the closed-cycle record, and
+the rule that `~/HANDOFF.md` is live host state written by `agy-nightly-*`, never
+promoted into a note. One line per landed change, naming the module. A `proposal`
+is an accepted experiment: same fields plus `priority`, a `body` stating the
+option surface and exit criterion; promotion edits that note, not a new document.
 
 ## Promotion ladder
 
@@ -162,12 +144,12 @@ leaf experiment (no refs, verbose intent)
   → IN FLIGHT (+ refs.modules = what landed so far)    ← partial, be specific
   → DELIVERED (+ refs.modules = the landed module, refs.tasks = the gate)
   → one xs turn, note stays as the design record
-  → someone writes a note with from = [this]           ← provenance, not a tombstone
+  → someone writes a note with from = [this]           ← provenance
 ```
 
-That last rung is the one that gets skipped, and skipping it is why a delivered
-note is unreadable six months later: the module says *what* landed, only the
-edge says *what it was an answer to*. Two fields, both new → old:
+That last rung gets skipped, and skipping it is why a delivered note is unreadable
+six months later: the module says *what* landed, only the edge says *what it
+answered*. Two fields, both new → old:
 
 - `from` — this note exists because of that one (grew out of, closes, inspired
   by). Transitive: ancestry is a chain, and `ops:notes:lineage` prints it.
@@ -175,53 +157,43 @@ edge says *what it was an answer to*. Two fields, both new → old:
   to be `SUPERSEDED`, and `replacedBy` is derived on the target. Never delete
   the replaced record: the rejection reason is the expensive part.
 
-`links` stays for "same thread" with no order claimed. If you are unsure which
-of the three you have, you have `links`.
+`links` stays for "same thread" with no order claimed; unsure which you have, use
+`links`.
 
 The rung between "idea" and "delivered" is where slop forms. Two rules keep it
-code:
-
-1. **The note moves, the code appears.** A status change without a new
-   `refs.modules` entry usually means nothing landed. Say what is missing in
-   `body` instead of writing prose that sounds finished.
-2. **The gate is named at authoring time.** `refs.tasks` must include the
-   `checks:*` task that will prove the exit. If no such task exists, the first
-   promotion step is creating it — a note whose exit cannot be executed is a
-   wish.
+code: **the note moves, the code appears** (a status change without a new
+`refs.modules` entry usually means nothing landed — say what is missing, not prose
+that sounds finished), and **the gate is named at authoring time** (`refs.tasks`
+must carry the `checks:*` task that proves the exit; if none exists, creating it
+is the first step).
 
 ## Anti-slop rules
 
-- **Never graduate a note into a new markdown file.** `ARCHITECTURE.md`,
-  `TODO.md`, `HANDOFF.md`, `EXPERIMENTS.md` are one-line stubs on purpose;
-  `ops:docs:budget` fails if content creeps back. Delivered means
-  `refs.modules` + one xs turn.
-- **Do not paste measurements.** Keep the command that reproduces the number,
-  not a table that goes stale.
-- **`summary` sells the decision, not the topic.** It is what `ops:notes`
-  prints; "Investigate X" tells the next agent nothing.
+- **Never graduate a note into a markdown file.** `ARCHITECTURE.md`, `TODO.md`,
+  `HANDOFF.md`, `EXPERIMENTS.md` are stubs on purpose; `ops:docs:budget` fails if
+  content creeps back. Delivered means `refs.modules` + one xs turn.
+- **Do not paste measurements** — keep the command that reproduces the number.
+- **`summary` sells the decision, not the topic**; "Investigate X" says nothing.
 - **Related notes use ids**, never titles — a rename must not orphan the edge.
-- **Update `date` when status changes.** It is the only recency signal.
+- **Update `date` when status changes**: the only recency signal.
 
 ## Verify before you commit
 
 ```bash
 task ops:notes:show ID=<id>                        # the note as the compiler sees it
-nix eval --json .#agentsNotes.issues | toon -e               # [] = clean (0.2 s, no host eval)
-nix build --builders "" .#checks.x86_64-linux.agents-notes-schema   # the gate
-task ops:notes:lineage ID=<id>                     # from / supersedes / descendants / replacedBy
+nix eval --json .#agentsNotes.issues | toon -e     # [] = clean (0.2 s, no host eval)
 ```
+`checks.x86_64-linux.agents-notes-schema` is the build gate; `task
+ops:notes:lineage ID=<id>` prints from / supersedes / descendants / replacedBy.
 
-All four reverse indexes (`:host`, `:module`, `:task`, `:doc`) are compiled from
-the same `refs` block, so there is nothing to keep in sync by hand: `:module`
-answers which notes touch a file, `:task` why a task exists, `:doc` why a
-contract looks like this.
+All four reverse indexes (`:host`, `:module`, `:task`, `:doc`) compile from the
+same `refs` block, so there is nothing to sync by hand: `:module` names the notes
+that touch a file, `:task` why a task exists, `:doc` why a contract looks so.
 
-**Common trap:** a skill or runbook path stored under `refs.docs` is not found by
-`ops:notes:module` — that task reads `refs.modules`. Keep the classification
-honest: `refs.modules` is code you could edit; `refs.docs` is the contract that
-explains it.
-
-Then check the surfaces actually updated: `task docs:build` and `task docs:site`.
+**Common trap:** a skill or runbook path under `refs.docs` is not found by
+`ops:notes:module`, which reads `refs.modules` — keep the classification honest:
+`refs.modules` is code you could edit, `refs.docs` the contract that explains it.
+Then check the surfaces: `task docs:build` and `task docs:site`.
 
 ## Where it renders
 
@@ -235,7 +207,6 @@ Then check the surfaces actually updated: `task docs:build` and `task docs:site`
 ## Related
 
 `knowledge-base` (where knowledge lives), `task-plane` (which task, and when not
-to add one), `checks` (what each gate proves). Contract: `.agents/SCHEMA.md`
-§2 and §5.
+to add one), `checks` (what each gate proves). Contract: `.agents/SCHEMA.md` §2.
 
 Truth: `lib/agents-notes.nix` — the schema the gate runs; this page is the procedure.

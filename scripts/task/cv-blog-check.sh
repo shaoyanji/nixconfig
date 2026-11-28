@@ -91,7 +91,10 @@ ATTR = re.compile(
     r"""(?<![\w-])(href|src)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'`=<>]+))""",
     re.I | re.S,
 )
-ANCHOR = re.compile(r"<a\b[^>]*>", re.I)
+# A quoted value may hold `>` (`title="CV > more"`), so the first `>` in a tag is
+# not the end of it: a pattern that stopped there never read the attributes after
+# it, and a real `download` was reported missing.
+ANCHOR = re.compile(r"""<a\b(?:"[^"]*"|'[^']*'|[^>"'])*>""", re.I)
 
 
 def attribute_values(text, names):
@@ -106,6 +109,17 @@ def anchor_href(tag):
             return double or single or bare
     return None
 HAS_DOWNLOAD = re.compile(r"(?<![-_\w])download(?![\w-])", re.I)
+
+
+def has_download(tag):
+    """The attribute itself, not the word anywhere in the tag.
+
+    `title="Download the CV"` carries no `download`, and a grep over the raw tag
+    matched it, so an anchor that navigates passed the leg that exists to catch
+    exactly that. Attribute values are removed before the name is matched.
+    """
+    outside = re.sub(r"""("[^"]*"|'[^']*')""", '""', tag)
+    return HAS_DOWNLOAD.search(outside) is not None
 
 
 def digest(path):
@@ -184,7 +198,7 @@ for base, _, names in os.walk(site):
                 continue
             if not href.lower().split("#")[0].split("?")[0].endswith(".pdf"):
                 continue
-            anchors.append((rel, href, HAS_DOWNLOAD.search(tag) is not None))
+            anchors.append((rel, href, has_download(tag)))
 
 for name in published:
     target = "/assets/files/" + name

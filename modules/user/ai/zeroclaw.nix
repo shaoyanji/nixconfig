@@ -124,6 +124,7 @@ let
     zeroclaw-scrape browser-start https://example.com
     zeroclaw-cloudinary-upload ${cfg.workspace}/scrapes/example.png
     zeroclaw-zettel "Title" "One sentence claim." "Existing Note" "MOC - Topic"
+    zeroclaw-blog-draft my-slug "Post title" ${cfg.workspace}/post-body.md
     zeroclaw-blog-publish my-slug
     ```
 
@@ -297,7 +298,7 @@ let
         - `zeroclaw-cloudinary-upload FILE [PUBLIC_ID]` only for artifacts inside the workspace.
         - `zeroclaw-zettel TITLE CLAIM LINK1 LINK2 [BODYFILE|-] [TAGCSV] [MOC]` writes a validated zettel packet into the workspace spool; it never writes the personal vault directly. The systemd-owned staging/publish lanes are the only vault mutation path.
         - `zeroclaw-mataroa-publish SLUG TITLE BODYFILE` publishes through delphi's Mataroa console without giving lumi the bearer token; use `--draft` when publication was not explicitly approved.
-        - `zeroclaw-blog-publish SLUG [--force]` prepares the Jekyll blog lane; add `--publish` only when the operator explicitly approved publication in the current turn.
+        - `zeroclaw-blog-draft SLUG TITLE BODYFILE [--force]` authors a bounded Jekyll draft from a workspace artifact; `zeroclaw-blog-publish SLUG [--force]` prepares that draft in the workspace clone, and `--publish` is allowed only when the operator explicitly approved publication in the current turn.
 
         Use `zeroclaw-agent-run` for memory-capped batch execution. Use the dedicated tmux socket only for visible worker lanes. Use `zeroclaw-self-config` for whitelisted self-settings; never edit `config.toml` directly. Use `zeroclaw-qmd` for vault/nixconfig memory queries; never invoke raw `qmd`, which would use the daemon-private cache split-brain. Use `zeroclaw-lumi-unit start lumi-home-manager-switch.service` for a bounded Home Manager switch; never invoke home-manager directly.
       '';
@@ -314,7 +315,6 @@ let
     exec ${pkgs.llm-agents.qmd}/bin/qmd "$@"
   '';
   imageDaily = self.legacyPackages.${pkgs.stdenv.hostPlatform.system}.cli.image.daily;
-  zettelPython = pkgs.python3.withPackages (ps: [ ps.pyyaml ]);
   lumiUnit = pkgs.writeShellScriptBin "zeroclaw-lumi-unit" ''
     set -eu
     export XDG_RUNTIME_DIR="''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
@@ -763,6 +763,81 @@ let
     '';
   };
 
+  blogDraft = pkgs.writeShellApplication {
+    name = "zeroclaw-blog-draft";
+    runtimeInputs = with pkgs; [
+      bash
+      coreutils
+      jq
+    ];
+    text = ''
+      set -eu
+      [ "$#" -ge 3 ] || {
+        echo "usage: zeroclaw-blog-draft SLUG TITLE BODYFILE [--force]" >&2
+        exit 2
+      }
+      slug="''${1%.md}"
+      title="$2"
+      bodyarg="$3"
+      force="''${4:-}"
+      case "$slug" in
+        "" | */* | *[!A-Za-z0-9._-]*)
+          echo "zeroclaw-blog-draft: unsafe slug" >&2
+          exit 2
+          ;;
+      esac
+      [ -n "$title" ] || {
+        echo "zeroclaw-blog-draft: title must be non-empty" >&2
+        exit 2
+      }
+      [ "$force" = "" ] || [ "$force" = "--force" ] || {
+        echo "zeroclaw-blog-draft: fourth argument must be --force" >&2
+        exit 2
+      }
+      workspace=$(realpath -m ${lib.escapeShellArg cfg.workspace})
+      bodyfile=$(realpath -m "$bodyarg")
+      case "$bodyfile" in
+        "$workspace"/*) ;;
+        *)
+          echo "zeroclaw-blog-draft: body file must be a workspace artifact" >&2
+          exit 2
+          ;;
+      esac
+      [ -f "$bodyfile" ] || {
+        echo "zeroclaw-blog-draft: body file missing" >&2
+        exit 2
+      }
+      size=$(stat -c %s "$bodyfile")
+      [ "$size" -le 262144 ] || {
+        echo "zeroclaw-blog-draft: body exceeds the 256 KiB bounded lane" >&2
+        exit 2
+      }
+      ideas="$workspace/blog-drafts/ideas"
+      target="$ideas/$slug.md"
+      mkdir -p "$ideas"
+      if [ -e "$target" ] && [ "$force" != "--force" ]; then
+        echo "zeroclaw-blog-draft: draft exists; pass --force to replace it" >&2
+        exit 2
+      fi
+      yaml_title=$(jq -nc --arg title "$title" '$title')
+      tmp="$target.tmp.$$"
+      {
+        printf -- '%s\n' '---'
+        printf 'title: %s\n' "$yaml_title"
+        printf '%s\n' 'type: idea' 'schema_version: 2'
+        printf 'created: %s\n' "$(date +%F)"
+        printf '%s\n' 'tags: [zeroclaw]' '---'
+        printf '\n'
+        cat "$bodyfile"
+        printf '\n'
+      } >"$tmp"
+      chmod 600 "$tmp"
+      mv -f "$tmp" "$target"
+      jq -nc --arg artifact "$target" --arg slug "$slug" \
+        '{ok:true,kind:"blog-draft",artifact:$artifact,slug:$slug,next:"zeroclaw-blog-publish " + $slug}'
+    '';
+  };
+
   blogPublish = pkgs.writeShellApplication {
     name = "zeroclaw-blog-publish";
     runtimeInputs = with pkgs; [
@@ -800,10 +875,28 @@ let
           exit 2
           ;;
       esac
-      blog="$HOME/.zeroclaw/workspace/blog-shaoyanji.is-a.dev"
+      export GIT_TERMINAL_PROMPT=0
+      export GH_PROMPT_DISABLED=1
+      workspace=$(realpath -m ${lib.escapeShellArg cfg.workspace})
+      blog="$workspace/blog-shaoyanji.is-a.dev"
       if [ ! -d "$blog/.git" ]; then
+        if [ -e "$blog" ]; then
+          if [ -d "$blog" ] && [ -z "$(ls -A "$blog" 2>/dev/null)" ]; then
+            rmdir "$blog"
+          else
+            echo "zeroclaw-blog-publish: $blog exists but is not a git checkout" >&2
+            exit 1
+          fi
+        fi
         mkdir -p "$(dirname "$blog")"
-        gh repo clone shaoyanji/shaoyanji.is-a.dev "$blog"
+        git -c credential.helper= -c 'credential.helper=!gh auth git-credential' \
+          clone --depth 1 https://github.com/shaoyanji/shaoyanji.is-a.dev.git "$blog"
+      fi
+      git -C "$blog" remote set-url origin https://github.com/shaoyanji/shaoyanji.is-a.dev.git
+      git -C "$blog" config credential.helper '!gh auth git-credential'
+      ideas="$workspace/blog-drafts/ideas"
+      if [ -f "$ideas/$slug.md" ]; then
+        export BLOG_IDEAS_DIR="$ideas"
       fi
       export BLOG_REPO="$blog"
       export_args=("$slug")
@@ -1176,6 +1269,7 @@ let
         "zeroclaw-scrape"
         "zeroclaw-cloudinary-upload"
         "zeroclaw-mataroa-publish"
+        "zeroclaw-blog-draft"
         "zeroclaw-blog-publish"
         "zeroclaw-zettel"
         "zeroclaw-lumi-unit"
@@ -1235,7 +1329,10 @@ let
 
     http_request = {
       enabled = true;
-      allowed_domains = [ "*" ];
+      allowed_domains = [
+        "127.0.0.1"
+        "localhost"
+      ];
       allowed_private_hosts = [
         "127.0.0.1"
         "localhost"
@@ -1626,6 +1723,7 @@ in
       scrapeTool
       cloudinaryUpload
       mataroaPublish
+      blogDraft
       blogPublish
       zettelAuthor
       pkgs.llm-agents.qmd

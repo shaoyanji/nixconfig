@@ -21,6 +21,7 @@
 # Usage: blog-export.sh SLUG [--force]
 #   BLOG_REPO   checkout to write into (default ~/Documents/shaoyanji.is-a.dev)
 #   BLOG_AUTHOR post author (default: the blog's own default, `matt`)
+#   BLOG_IDEAS_DIR draft directory (default: this repo's ideas/)
 #
 # Exit: 0 = written; 1 = source draft missing or malformed; 2 = usage, no blog
 # checkout, or the target post already exists.
@@ -29,6 +30,7 @@ set -euo pipefail
 REPO="$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)"
 BLOG_REPO="${BLOG_REPO:-$HOME/Documents/shaoyanji.is-a.dev}"
 BLOG_AUTHOR="${BLOG_AUTHOR:-matt}"
+IDEAS_DIR="${BLOG_IDEAS_DIR:-$REPO/ideas}"
 
 usage() { sed -n '2,24p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
@@ -48,10 +50,16 @@ while [ "$#" -gt 0 ]; do
 done
 [ -n "$SLUG" ] || { usage >&2; exit 2; }
 
-src="$REPO/ideas/${SLUG}.md"
+src="$IDEAS_DIR/${SLUG}.md"
 [ -f "$src" ] || {
-  echo "blog-export: no draft at ideas/${SLUG}.md" >&2
-  ls "$REPO/ideas" 2>/dev/null | sed 's/\.md$//' | sed 's/^/  /' >&2 || true
+  echo "blog-export: no draft at $IDEAS_DIR/${SLUG}.md" >&2
+  if [ -d "$IDEAS_DIR" ]; then
+    for draft in "$IDEAS_DIR"/*.md; do
+      [ -e "$draft" ] || continue
+      draft="${draft##*/}"
+      printf '  %s\n' "${draft%.md}" >&2
+    done
+  fi
   exit 1
 }
 

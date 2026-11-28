@@ -335,15 +335,33 @@ $*" >/dev/null
     cat >"$inner" <<EOF
 set -eu
 cd /src
-if ! $nixbin --extra-experimental-features 'nix-command flakes pipe-operators' \
-  --option sandbox false \
-  --option build-users-group '' \
-  --option substituters 'https://shaoyanji.cachix.org https://nix-cache-edge.jisifu.workers.dev https://cache.nixos.org' \
-  --option trusted-public-keys 'shaoyanji.cachix.org-1:3XUZGFcaq5bXFKwtCR+POG81Hh6WfTqf50Bmz4VHpj0= delphi.edge-1:SAQXl68hP2k5mhlWOIXCyQXFD1rVelBB22oTKQkFzwk= cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY=' \
-  build -L '.#$attr' --no-link --print-out-paths >/job/out.path 2>/job/build.log; then
+attempt=1
+rc=1
+while [ "$attempt" -le 8 ]; do
+  # Unsandboxed single-user Nix uses /homeless-shelter as a sentinel HOME.
+  # Some builders create it; in this disposable container root it is safe to
+  # remove between retries, and completed store paths remain reusable.
+  rm -rf /homeless-shelter
+  if $nixbin --extra-experimental-features 'nix-command flakes pipe-operators' \
+    --option sandbox false \
+    --option build-users-group '' \
+    --option max-jobs 1 \
+    --option cores 1 \
+    --option substituters 'https://shaoyanji.cachix.org https://nix-cache-edge.jisifu.workers.dev https://cache.nixos.org' \
+    --option trusted-public-keys 'shaoyanji.cachix.org-1:3XUZGFcaq5bXFKwtCR+POG81Hh6WfTqf50Bmz4VHpj0= delphi.edge-1:SAQXl68hP2k5mhlWOIXCyQXFD1rVelBB22oTKQkFzwk= cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY=' \
+    build -L '.#$attr' --no-link --print-out-paths >/job/out.path 2>/job/build.log; then
+    rc=0
+    break
+  fi
+  rc=$?
+  if grep -q 'homeless-shelter' /job/build.log && [ "$attempt" -lt 8 ]; then
+    attempt=$((attempt + 1))
+    continue
+  fi
   cat /job/build.log >&2
-  exit 1
-fi
+  exit "$rc"
+done
+[ "$rc" -eq 0 ] || { cat /job/build.log >&2; exit "$rc"; }
 cat /job/build.log
 cat /job/out.path
 $nixbin --extra-experimental-features 'nix-command flakes' path-info -S "\$(cat /job/out.path)" | tail -1

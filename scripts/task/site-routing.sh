@@ -43,8 +43,25 @@ for path in record_paths:
         records.append(json.load(fh))
 cases_en, cases_de, briefs_en, briefs_de = records
 
-ANCHOR = re.compile(r'<a\b[^>]*\bclass="cv"[^>]*>', re.I)
-HREF = re.compile(r'\bhref="([^"]*)"', re.I)
+# Every quoting form HTML allows, and `class` read as the token list it is: the
+# literal `class="cv"` matched only one spelling, so a single-quoted anchor was
+# invisible — one visible plus one single-quoted made a two-CV page count one and
+# pass — and `class="cv btn"` was refused as carrying no CV anchor at all.
+TAG = re.compile(r"<a\b[^>]*>", re.I | re.S)
+ATTR = re.compile(
+    r"""(?<![\w-])(class|href)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'`=<>]+))""", re.I
+)
+
+
+def tag_attrs(tag):
+    found = {}
+    for name, double, single, bare in ATTR.findall(tag):
+        found.setdefault(name.lower(), double or single or bare)
+    return found
+
+
+def cv_anchors(text):
+    return [tag for tag in TAG.findall(text) if "cv" in tag_attrs(tag).get("class", "").split()]
 
 bad = []
 ok = 0
@@ -65,15 +82,15 @@ def check(page, expected):
         return
     with open(path, encoding="utf-8") as fh:
         text = fh.read()
-    anchors = ANCHOR.findall(text)
+    anchors = cv_anchors(text)
     if len(anchors) != 1:
         bad.append(f"{page}: {len(anchors)} CV anchors (want exactly one)")
         return
-    href = HREF.search(anchors[0])
+    href = tag_attrs(anchors[0]).get("href")
     if href is None:
         bad.append(f"{page}: the CV anchor carries no href")
         return
-    target = href.group(1).split("#")[0].split("?")[0]
+    target = href.split("#")[0].split("?")[0]
     if target == "":
         bad.append(f"{page}: the CV anchor points at the page itself")
         return

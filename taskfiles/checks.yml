@@ -486,16 +486,16 @@ tasks:
       - bash scripts/task/site-routing-check.sh
 
   checks:site:routing:test:
-    desc: Fixture for checks:site:routing — a stale href, a dropped page, an unshipped CV, a disagreeing twin
+    desc: Fixture for checks:site:routing — a stale href, a dropped page, an unshipped CV, a disagreeing twin, an anchor's quoting form
     summary: >
       The routing defect is the one the link gate cannot see, so the fixture
-      seeds it rather than a missing file: a page whose anchor resolves to
-      another subject's CV. Also two anchors on one page, a page the build
-      dropped, a CV the record names but the build omits, a German twin that
-      disagrees, a record with no `cv`, an index pointing at a tailored CV, and
-      an anchor with no href. The attr branch runs against a stub `nix`: a real
-      build passes, an unbuilt one and a failed eval cannot tell, and so do a
-      missing record directory and a DIR that is not a directory.
+      seeds that rather than a missing file: an anchor resolving to another
+      subject's CV. Also two anchors on a page, a dropped page, a CV the record
+      names but the build omits, a disagreeing German twin, a record with no
+      `cv`, an index on a tailored CV, an anchor with no href. An anchor counts
+      in any quoting form and any class list, so one single-quoted link cannot
+      hide a second. The attr branch uses a stub `nix`: a real build passes;
+      unbuilt, failed eval, missing records, a non-directory DIR cannot tell.
     cmds:
       - bash tests/site-routing/run.sh
 

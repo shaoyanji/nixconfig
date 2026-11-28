@@ -12,8 +12,10 @@
 #     (`git+file://<repo>?rev=<sha>`). A tree that is not BASE's build fails
 #     before any request, so a pass proves main and not just a copy.
 #   * What BASE builds against what HOST serves, file for file: Pages' `.html`
-#     -> trailing-slash 308 is followed, and `_headers` is skipped because
-#     Pages consumes it rather than serving it.
+#     -> trailing-slash 308 is followed, and the three deploy-time files
+#     (`_headers`, `_redirects`, `_routes.json`) are skipped because Pages
+#     consumes them rather than serving them — the orphan walk skips the same
+#     three, and asking for one is a divergence no redeploy can clear.
 #
 # The DNS pin is `site-check.sh`'s: this fleet's local resolver keeps a cached
 # NXDOMAIN for a hostname added to Cloudflare the same day, which makes a
@@ -22,10 +24,15 @@
 # Usage: site-published-check.sh
 #   HOST=matt.bountystash.com ATTR=sites.matt-site BASE=origin/main
 #
+# BUILD= compares a directory other than the build this tree evaluates — the
+# fixture's seeded copy, or a read-back of a copy that is not in the store. The
+# default is the build, and the tree leg above has already proved it is BASE's.
+#
 # EXIT
 #   0  every file the build carries is served, byte for byte
 #   1  divergence: this tree is not BASE's build, or a served file differs
-#   2  cannot tell: no A record, no build here, an eval failed, no answer in time
+#   2  cannot tell: no A record, no build here, an eval failed, no answer in
+#      time, a request that never answered, or a build that carries nothing
 set -uo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/../.." || exit 2
@@ -81,6 +88,9 @@ echo "ok   ${ATTR} is the same build here and at ${BASE} $(git rev-parse --short
 
 # The eval resolves a path without building it, so an unbuilt tree is a "cannot
 # tell" and not a divergence — and this gate never compiles to find out.
+BUILD=${BUILD:-}
+[ -n "$BUILD" ] && main_out=$BUILD
+
 [ -d "$main_out" ] || fail "$main_out is not built here — build ${ATTR} first (a gate spends no build budget)"
 
 if [ -n "$IP" ]; then
@@ -93,10 +103,14 @@ base="$SCHEME://$HOST${PORT:+:$PORT}"
 
 ok=0
 bad=0
+unknown=0
 total=0
 while IFS= read -r rel; do
-  # Pages reads `_headers` at deploy time and never serves it.
-  [ "$rel" = "_headers" ] && continue
+  # Pages reads these at deploy time and never serves them. `_headers` was the
+  # only one skipped here while the orphan walk already knew all three, so a
+  # build that grew a `_redirects` failed as a missing page and the printed fix
+  # (redeploy) could not clear it.
+  case $rel in _headers | _redirects | _routes.json) continue ;; esac
   total=$((total + 1))
   case $rel in
     index.html) url=/ ;;
@@ -105,6 +119,15 @@ while IFS= read -r rel; do
   esac
   code=$(curl -sSL --max-time "$TIMEOUT" --resolve "$HOST:${PORT:-443}:$ip" \
     -o "$tmp/body" -w '%{http_code}' "$base$url")
+  curl_rc=$?
+  # No answer is not evidence the host is behind: a closed port, a timeout or a
+  # TLS failure used to land in the divergence count and the gate printed
+  # "redeploy it" at a tree that was never read.
+  if [ "$curl_rc" -ne 0 ] || [ -z "$code" ] || [ "$code" = 000 ]; then
+    printf 'UNKNOWN %s%s  no answer (curl %s) — cannot tell\n' "$base" "$url" "$curl_rc"
+    unknown=$((unknown + 1))
+    continue
+  fi
   if [ "$code" != 200 ]; then
     printf 'FAIL %s%s answers %s, the build carries it\n' "$base" "$url" "$code"
     bad=$((bad + 1))
@@ -125,6 +148,17 @@ if [ "$bad" -ne 0 ]; then
   echo "site-published: $bad of $total file(s) at $HOST differ from $main_out" >&2
   echo "site-published: the published tree is not ${BASE} — redeploy it: ${DEPLOY}" >&2
   exit 1
+fi
+
+if [ "$unknown" -ne 0 ]; then
+  echo "site-published: $unknown of $total file(s) at $HOST never answered — cannot tell, retry: ${DEPLOY}" >&2
+  exit 2
+fi
+
+# A walk that compared no file proved nothing, and 0/0 used to print as a pass.
+if [ "$total" -eq 0 ]; then
+  echo "site-published: ${main_out} carries no servable file — nothing was compared, cannot tell" >&2
+  exit 2
 fi
 
 echo "site-published: $ok/$total file(s) at $HOST match $main_out"

@@ -40,6 +40,9 @@ one stale byte on the host fails by name
 a file the build carries that is not served fails
 a content page missing from the host fails by name
 the same content page restored passes
+a redirects file the host consumes is not asked for
+a build that serves nothing cannot tell
+a request that never answers cannot tell
 a tree that is not the base build fails before any request"
 
 tmp="$(mktemp -d)"
@@ -101,12 +104,14 @@ done
 fail=0
 cases=0
 ran=()
-run() { # name want_rc needle
-  local name="$1" want="$2" needle="$3" out rc
+run() { # name want_rc needle [build] [port]
+  local name="$1" want="$2" needle="$3" build_override="${4:-}" port_override="${5:-$port}" out rc
+  local -a build_env=()
+  [ -n "$build_override" ] && build_env=(BUILD="$build_override")
   cases=$((cases + 1))
   ran+=("$name")
-  out=$(cd "$worktree" && HOST=127.0.0.1 SCHEME=http PORT="$port" IP=127.0.0.1 \
-    BASE="$(git -C "$repo" rev-parse --short "$base_sha")" TIMEOUT=10 \
+  out=$(cd "$worktree" && env HOST=127.0.0.1 SCHEME=http PORT="$port_override" IP=127.0.0.1 \
+    BASE="$(git -C "$repo" rev-parse --short "$base_sha")" TIMEOUT=10 "${build_env[@]}" \
     bash "$worktree/scripts/task/site-published-check.sh" 2>&1)
   rc=$?
   if [ "$rc" != "$want" ]; then
@@ -159,6 +164,27 @@ run "a content page missing from the host fails by name" 1 "/$page answers 404, 
 cp "$kept" "$served/$page"
 chmod u+w "$served/$page"
 run "the same content page restored passes" 0 "file(s) at 127.0.0.1"
+
+# Pages consumes `_redirects` (and `_routes.json`) at deploy time exactly as it
+# consumes `_headers`, so a build that carries one is never served it. A gate
+# that asks anyway reports a divergence no redeploy can clear — the orphan walk
+# already skips all three. Seeded into a copy of the build, because a store path
+# is read-only and the real site carries only `_headers` today.
+seeded="$tmp/seeded"
+cp -R "$build" "$seeded"
+chmod -R u+w "$seeded"
+printf '/old / 301\n' >"$seeded/_redirects"
+run "a redirects file the host consumes is not asked for" 0 "file(s) at 127.0.0.1" "$seeded"
+
+# A comparison that walked no file proves nothing: 0/0 is not a pass.
+empty="$tmp/empty"
+mkdir -p "$empty"
+run "a build that serves nothing cannot tell" 2 "no servable file" "$empty"
+
+# A request that never answered is not evidence the host is behind: a closed
+# port must land in "cannot tell", never in "redeploy it".
+closed=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()')
+run "a request that never answers cannot tell" 2 "never answered" "" "$closed"
 
 # The tree leg: a checkout whose site inputs changed is not the base build, and
 # the gate has to refuse it before it asks a host anything.

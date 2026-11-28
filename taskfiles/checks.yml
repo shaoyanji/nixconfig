@@ -1680,16 +1680,16 @@ tasks:
       - bash scripts/task/site-published-check.sh
 
   checks:site:published:test:
-    desc: Fixture for checks:site:published — a stale byte, an unserved file, a content page missing then restored, a tree that is not the base
+    desc: Fixture for checks:site:published — a stale byte, an unserved file, a page restored, a consumed file, an empty build, a dead port
     summary: >
-      The gate was written for a deploy that answers 200 either way, and the drift
-      showed up on 2026-11-28 as a published tree a build behind. The fixture
-      serves the real build over loopback — the scheme, port and address are the
-      three things a real host implies — and seeds a stale byte, an unserved file,
-      and a content page taken out of the deploy and put back as a red/green pair,
-      so the passing half is watched and not assumed. Cases run from a throwaway
-      worktree at HEAD, so the tree leg refuses a dirty checkout rather than
-      skipping it. No build budget.
+      The gate exists for a deploy that answers 200 either way; the drift showed
+      up on 2026-11-28 as a published tree a build behind. The fixture serves the
+      real build over loopback and seeds a stale byte, an unserved file, and a
+      content page taken out and put back as a red/green pair. Three verdicts the
+      gate had wrong: `_redirects` is consumed like `_headers` and must not be
+      asked for, an empty build must not print 0/0, and a closed port is
+      cannot-tell rather than "redeploy it". Cases run from a worktree at HEAD,
+      so the tree leg refuses a dirty checkout. No build budget.
     cmds:
       - bash tests/site-published/run.sh
 

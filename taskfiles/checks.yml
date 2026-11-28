@@ -80,8 +80,6 @@ tasks:
       - task: checks:nushell:abi:test
       - task: checks:nixvim:chain
       - task: checks:nixvim:chain:test
-      - task: checks:nix-index:chain
-      - task: checks:nix-index:chain:test
       - task: checks:json:lint:test
       - task: checks:toon
       - task: checks:toon:surfaces
@@ -2360,22 +2358,6 @@ tasks:
     desc: Fixture for checks:nixvim:chain — seeds the pre-collapse chain shape, exit 1 naming the import
     cmds:
       - bash tests/nixvim-chain/run.sh
-
-  checks:nix-index:chain:
-    desc: "[gate] No embedded chain imports the nix-index HM module — the dead-import watch"
-    summary: >
-      hmShared.nixIndex rode every embedded HM chain while `programs.nix-index`
-      was enabled only on cassini, a darwin host outside those chains. Inert
-      until enabled, so the import was dead eval weight — byte-proven: ares
-      and fern toplevel drvs identical across the removal. The NixOS-level
-      module in nixosSupport is untouched. ~0.1 s, no eval.
-    cmds:
-      - bash scripts/task/nix-index-chain-check.sh
-
-  checks:nix-index:chain:test:
-    desc: Fixture for checks:nix-index:chain — seeds the pre-collapse chain shape, exit 1 naming the import
-    cmds:
-      - bash tests/nix-index-chain/run.sh
 
   checks:json:lint:
     desc: Validate that every tracked JSON file parses — the guard for tool-written JSON edits

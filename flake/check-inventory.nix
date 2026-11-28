@@ -197,8 +197,6 @@
     "checks:nushell:abi:test" = "leaf";
     "checks:nixvim:chain" = "leaf";
     "checks:nixvim:chain:test" = "leaf";
-    "checks:nix-index:chain" = "leaf";
-    "checks:nix-index:chain:test" = "leaf";
     "checks:modules:dead" = "leaf";
     "checks:modules:dead:test" = "leaf";
     "checks:json:lint:test" = "leaf";

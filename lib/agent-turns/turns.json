@@ -1,8 +1,25 @@
 {
-  "generated": "2026-11-28T16:59:59Z",
+  "generated": "2026-11-28T17:01:19Z",
   "count": 200,
-  "pin": "0b5a7b7727dcbbfcf62ce64863fc003b9fc2b9b08c12aae3e29d611fbaed7e02",
+  "pin": "678d199410647b157ef992843a3418704acc4bd500b26a004a929a3bcd4f7edf",
   "turns": [
+    {
+      "id": "c119cc9b-3a2d-4784-b176-e0016352af13",
+      "ts": "2026-11-28T17:00:55Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:steward-gate-ssh1-1753",
+      "action": "landed: checks:site:copies:test — tests/site-copies/run.sh seeds all 8 answers (current, stale naming both trees + rebuild task, stale ATS, dangling, absent, failed eval, malformed pair, 1-of-2 aggregate) with nix stubbed on PATH, so the comparison is the subject. Mutant gate (exit 1 -> 0) fails the fixture; 8/8 green from a clean worktree at 35f7cce5. Gate: pre-push graph (902 tasks, parity exact) + pins fresh",
+      "outcome": "done",
+      "claims": [
+        "tests/site-copies",
+        "taskfiles/checks.yml",
+        "flake/check-inventory.nix"
+      ],
+      "files": [],
+      "base_commit": "35f7cce52c0120b67f442bd0fde119f2c7a1d814",
+      "branch": "main",
+      "frame": "03hbjs358qmby1gfwlnkuyvqv"
+    },
     {
       "id": "934a7150-34e0-405c-a3df-a6ad55a9f6f2",
       "ts": "2026-11-28T16:59:39Z",
@@ -3097,21 +3114,6 @@
       "base_commit": "a3657451ec2a6d8ce22532da3b389a5abe12da68",
       "branch": "main",
       "frame": "03hbh1y0rwiev9nliqvu0uurv"
-    },
-    {
-      "id": "64b64d69-4c81-4371-9c70-98c170075e6d",
-      "ts": "2026-11-28T08:35:16Z",
-      "source": "freebuff-next",
-      "subject": "nixconfig:pane-2-freebuff-next-20261128",
-      "action": "claim: review staged modules/secrets edit, run sops gate, commit to main",
-      "outcome": "in_progress",
-      "claims": [
-        "modules/secrets"
-      ],
-      "files": [],
-      "base_commit": "a3657451ec2a6d8ce22532da3b389a5abe12da68",
-      "branch": "main",
-      "frame": "03hbh1b8bq2qpwowmne95kgxa"
     }
   ]
 }

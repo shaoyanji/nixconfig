@@ -2046,20 +2046,14 @@ in
         ${lib.escapeShellArg cfg.dataDir}/cache \
         ${lib.escapeShellArg cfg.dataDir}/state \
         ${lib.escapeShellArg xsCurlHome}
-      run rm -f ${lib.escapeShellArg cfg.dataDir}/shared/skills/fleet/fleet-worker-plane/SKILL.md
-      run install -m 0644 ${fleetWorkerSkill} ${lib.escapeShellArg cfg.dataDir}/shared/skills/fleet/fleet-worker-plane/SKILL.md
-      run rm -f ${lib.escapeShellArg cfg.dataDir}/shared/skills/fleet/fleet-web-search/SKILL.toml
-      run install -m 0644 ${fleetWebSearchSkill} ${lib.escapeShellArg cfg.dataDir}/shared/skills/fleet/fleet-web-search/SKILL.toml
-      run rm -f ${lib.escapeShellArg cfg.dataDir}/shared/skills/fleet/fleet-host-control/SKILL.toml
-      run install -m 0644 ${fleetHostControlSkill} ${lib.escapeShellArg cfg.dataDir}/shared/skills/fleet/fleet-host-control/SKILL.toml
-      run rm -f ${lib.escapeShellArg cfg.dataDir}/shared/skills/fleet/fleet-qmd-memory/SKILL.md
-      run install -m 0644 ${fleetQmdSkill} ${lib.escapeShellArg cfg.dataDir}/shared/skills/fleet/fleet-qmd-memory/SKILL.md
+      run ln -sfn ${fleetWorkerSkill} ${lib.escapeShellArg cfg.dataDir}/shared/skills/fleet/fleet-worker-plane/SKILL.md
+      run ln -sfn ${fleetWebSearchSkill} ${lib.escapeShellArg cfg.dataDir}/shared/skills/fleet/fleet-web-search/SKILL.toml
+      run ln -sfn ${fleetHostControlSkill} ${lib.escapeShellArg cfg.dataDir}/shared/skills/fleet/fleet-host-control/SKILL.toml
+      run ln -sfn ${fleetQmdSkill} ${lib.escapeShellArg cfg.dataDir}/shared/skills/fleet/fleet-qmd-memory/SKILL.md
       for personality in AGENTS.md SOUL.md USER.md TOOLS.md HEARTBEAT.md; do
-        run rm -f ${lib.escapeShellArg cfg.workspace}/"$personality"
-        run install -m 0600 ${workspaceFiles}/"$personality" ${lib.escapeShellArg cfg.workspace}/"$personality"
+        run ln -sfn ${workspaceFiles}/"$personality" ${lib.escapeShellArg cfg.workspace}/"$personality"
       done
-      run rm -f ${lib.escapeShellArg xsCurlHome}/.curlrc
-      run install -m 0600 ${xsCurlrc} ${lib.escapeShellArg xsCurlHome}/.curlrc
+      run ln -sfn ${xsCurlrc} ${lib.escapeShellArg xsCurlHome}/.curlrc
     '';
 
     systemd.user.services.zeroclaw = {

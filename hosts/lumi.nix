@@ -127,6 +127,8 @@ in
     pkgs.traefik
     pkgs.darkhttpd
     pkgs.bubblewrap
+    pkgs.deadnix
+    pkgs.statix
     pkgs.llm-agents.qmd
     lumiControl
     zettelLane

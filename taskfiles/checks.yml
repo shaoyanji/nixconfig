@@ -51,6 +51,7 @@ tasks:
       - task: checks:repo:hostpaths:test
       - task: checks:docs:links
       - task: checks:site:links:test
+      - task: checks:cv:downloads:test
       - task: checks:docs:links:test
       - task: checks:task-shim:test
       - task: checks:images:ship:test
@@ -177,6 +178,19 @@ tasks:
       RECORDS: '{{.RECORDS | default ""}}'
     cmds:
       - bash scripts/task/cv-ats-check.sh --published
+
+  checks:cv:downloads:test:
+    desc: Regression fixture for the CV download gate (six match, one byte off, a PDF not served, no PDFs at all)
+    summary: >
+      `checks:cv:published` compares the six served PDFs with the build before it
+      reads them back; this proves that comparison fails on drift, because on
+      2026-11-28 the blog served a build behind the artifact and every CV gate was
+      green. The fixture serves a temp tree on loopback — so a 404 is a 404 — and
+      changes one byte, removes one file, then empties the build. No build budget
+      and no real network: the leg hashes bytes, and the read-back that needs a
+      tagged PDF is the gate, not this. Coverage asserted both ways. ~0.5 s.
+    cmds:
+      - bash tests/cv-downloads/run.sh
 
   checks:site:deploy:
     desc: "[gate] A surface a deploy would publish is this tree's build, or the console's current bundle"

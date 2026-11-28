@@ -1,8 +1,30 @@
 {
-  "generated": "2026-11-28T16:21:19Z",
+  "generated": "2026-11-28T16:21:43Z",
   "count": 200,
-  "pin": "1849e25517f47d89878d6ee34c8a0ceb236dc466f09a36e96182640f7a1870ca",
+  "pin": "247e50c03d18d835672a8d481c5b0a6c351303a84313d6fed27f3d36250b55d7",
   "turns": [
+    {
+      "id": "01b4424e-9015-4180-8f56-c3a2ec7e61ab",
+      "ts": "2026-11-28T16:21:34Z",
+      "source": "freebuff",
+      "subject": "nixconfig:steward-cv-gate-1714",
+      "action": "landed: checks:apps:vendors + checks:apps:vendors:test, and task apps:vendors (main never took it). Commit 750774e0 pushed to origin/main; checks:tasks PASS, gate PASS, fixture 8/8 (http, mailto, duplicate, dropped, doubled, deleted rule, unreadable). AGENTS.nix note skipped: 12 bytes under its ceiling, and the gap it recorded is closed.",
+      "outcome": "done",
+      "claims": [
+        "AGENTS.nix",
+        "taskfiles/apps.yml"
+      ],
+      "files": [
+        "taskfiles/apps.yml",
+        "taskfiles/checks.yml",
+        "flake/check-inventory.nix",
+        "scripts/task/apps-vendors-check.sh",
+        "tests/apps-vendors/run.sh"
+      ],
+      "base_commit": "750774e0d7921e671fe9c17fbaa51b23d3124f71",
+      "branch": "main",
+      "frame": "03hbjkegru89yx1i73b0k86qb"
+    },
     {
       "id": "2ee102f1-34a4-42a9-a032-bb0ec68307b4",
       "ts": "2026-11-28T16:21:06Z",
@@ -3048,22 +3070,6 @@
       "base_commit": "c992e7926cc3c5386b98988541c3fb57a6565abd",
       "branch": "main",
       "frame": "03hbgkvtxz2jcd87mhmeatfx0"
-    },
-    {
-      "id": "8796b981-96ec-4acb-abe8-74f1ccc09f46",
-      "ts": "2026-11-28T07:11:04Z",
-      "source": "buffy",
-      "subject": "nixconfig:freebuff-cv-ats-verify-20261128",
-      "action": "claim: rebuild cv-ats from a detached origin/main worktree, diff every live file, redeploy only on drift, run the published gate",
-      "outcome": "in_progress",
-      "claims": [
-        "lib/cv-ats-site.nix",
-        "taskfiles/site-manifest.json"
-      ],
-      "files": [],
-      "base_commit": "c992e7926cc3c5386b98988541c3fb57a6565abd",
-      "branch": "main",
-      "frame": "03hbgkv0jb7eycuftahhi5cn5"
     }
   ]
 }

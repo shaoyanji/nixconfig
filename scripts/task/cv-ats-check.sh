@@ -44,8 +44,14 @@
 # as the record, and `checks:site:published` reports "6 of 28 files" rather than
 # the document — so this names the CV that drifted.
 #
+# `--bytes` asks only the download question: every PDF the build carries, fetched
+# from the host and compared byte for byte, each failure named by file. It is the
+# leg `--published` runs before its read-back, exposed so `tests/cv-downloads/run.sh`
+# can prove it fails on drift without a tagged PDF and a record behind it.
+#
 # Usage: cv-ats-check.sh --record RECORD.json [--application APP.json] PDF
 #        cv-ats-check.sh --deployed [URL]
+#        cv-ats-check.sh --bytes [URL]
 #        cv-ats-check.sh --published [URL]
 # Exit: 0 parity holds, 1 a property is missing, 2 bad usage, no pdftotext, no
 #       artifact, or no host recorded for the target.
@@ -56,6 +62,7 @@ application=""
 pdf=""
 deployed=0
 published=0
+bytes=0
 url=""
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -69,6 +76,16 @@ while [ "$#" -gt 0 ]; do
       ;;
     --deployed)
       deployed=1
+      shift
+      case "${1:-}" in
+        http://* | https://*)
+          url=$1
+          shift
+          ;;
+      esac
+      ;;
+    --bytes)
+      bytes=1
       shift
       case "${1:-}" in
         http://* | https://*)
@@ -97,6 +114,102 @@ while [ "$#" -gt 0 ]; do
       ;;
   esac
 done
+
+# The download leg, shared by --bytes and --published so the fixture tests the
+# comparison the gate ships: fetch what the host serves for one PDF and compare it
+# with the build's copy. Prints the failure, leaves the hashes in dl_built/dl_live.
+compare_download() { # BUILD PDF WORKDIR -> 0 match, 1 drift
+  local build=$1 pdf=$2 work=$3 live built
+  # Cache-busted: a stale edge copy of a matching file would otherwise read as
+  # drift in the other direction.
+  if ! curl -fsSL --max-time 30 -o "$work/$pdf" "$host/$pdf?cb=$(date +%s)" 2>/dev/null; then
+    printf 'FAIL %s is not served at %s/%s\n' "$pdf" "$host" "$pdf"
+    return 1
+  fi
+  if [ ! -f "$build/$pdf" ]; then
+    printf 'FAIL %s is published, and the build carries no such PDF\n' "$pdf"
+    return 1
+  fi
+  live=$(sha256sum "$work/$pdf" | cut -d' ' -f1)
+  built=$(sha256sum "$build/$pdf" | cut -d' ' -f1)
+  if [ "$built" != "$live" ]; then
+    printf 'FAIL %s differs  live %s %sB  build %s %sB\n' "$pdf" \
+      "${live:0:12}" "$(wc -c <"$work/$pdf")" "${built:0:12}" "$(wc -c <"$build/$pdf")"
+    return 1
+  fi
+  dl_live=$live
+  dl_built=$built
+  return 0
+}
+
+if [ "$bytes" = 1 ]; then
+  # The six CVs a reader downloads, by name, and nothing else. `--published`
+  # derives its set from the audit's records and then reads each PDF back; this
+  # asks only whether the served bytes are the build's, which is the one property
+  # the fixture can drive with two files and a local server.
+  if [ "$deployed" = 1 ] || [ "$published" = 1 ] || [ -n "$record" ]; then
+    echo "cv-ats-check: --bytes is the download leg alone; do not combine it with a surface or a record" >&2
+    exit 2
+  fi
+  command -v curl >/dev/null 2>&1 || {
+    echo "cv-ats-check: curl missing" >&2
+    exit 2
+  }
+  build=${BUILD:-}
+  if [ -z "$build" ]; then
+    command -v nix >/dev/null 2>&1 || {
+      echo "cv-ats-check: nix missing (BUILD names no build)" >&2
+      exit 2
+    }
+    build=$(nix eval --raw .#sites.matt-site.outPath 2>/dev/null) || build=""
+    [ -n "$build" ] || {
+      echo "cv-ats-check: .#sites.matt-site.outPath does not evaluate here — cannot tell" >&2
+      exit 2
+    }
+  fi
+  [ -d "$build" ] || {
+    echo "cv-ats-check: $build is not built here — build .#sites.matt-site at the commit under test (task matt:build) first" >&2
+    exit 2
+  }
+  host=${url:-${URL:-${HOST:-}}}
+  if [ -z "$host" ]; then
+    command -v jq >/dev/null 2>&1 || {
+      echo "cv-ats-check: jq missing (it reads the target's host from the manifest)" >&2
+      exit 2
+    }
+    manifest=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/taskfiles/site-manifest.json
+    name=$(jq -r '.targets["matt"].deployHostname // empty' "$manifest" 2>/dev/null)
+    host=https://${name:-matt.bountystash.com}
+  fi
+  host=${host%/}
+
+  work=$(mktemp -d)
+  trap 'rm -rf "$work"' EXIT
+  same=0
+  drift=0
+  while IFS= read -r file; do
+    pdf=${file##*/}
+    if compare_download "$build" "$pdf" "$work"; then
+      printf 'ok   %s %sB sha %s\n' "$pdf" "$(wc -c <"$build/$pdf")" "${dl_built:0:12}"
+      same=$((same + 1))
+    else
+      drift=$((drift + 1))
+    fi
+  done < <(find -L "$build" -maxdepth 1 -type f -name '*.pdf' | sort)
+
+  [ $((same + drift)) -gt 0 ] || {
+    echo "cv-ats-check: $build carries no PDF — cannot tell which CVs to fetch" >&2
+    exit 2
+  }
+  echo
+  if [ "$drift" -ne 0 ]; then
+    printf 'cv-ats-check: %s of %s CV(s) at %s are not %s\n' \
+      "$drift" "$((same + drift))" "$host" "$build"
+    exit 1
+  fi
+  printf 'cv-ats-check: %s CV(s) at %s are %s byte for byte\n' "$same" "$host" "$build"
+  exit 0
+fi
 
 if [ "$deployed" = 1 ]; then
   artifact=${ARTIFACT:-/tmp/cv-ats}
@@ -207,7 +320,7 @@ if [ "$published" = 1 ]; then
     exit 2
   }
 
-  host=${url:-${HOST:-}}
+  host=${url:-${URL:-${HOST:-}}}
   if [ -z "$host" ]; then
     manifest=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/taskfiles/site-manifest.json
     name=$(jq -r '.targets["matt"].deployHostname // empty' "$manifest" 2>/dev/null)
@@ -226,26 +339,11 @@ if [ "$published" = 1 ]; then
     name=${name%.json}
     pdf=$name.pdf
     seen=$((seen + 1))
-    # Cache-busted: a stale edge copy of a matching file would read as drift in
-    # the other direction.
-    if ! curl -fsSL --max-time 30 -o "$work/$pdf" "$host/$pdf?cb=$(date +%s)" 2>/dev/null; then
-      printf 'FAIL %s is not served at %s/%s\n' "$pdf" "$host" "$pdf"
+    if ! compare_download "$build" "$pdf" "$work"; then
       drift=$((drift + 1))
       continue
     fi
-    if [ ! -f "$build/$pdf" ]; then
-      printf 'FAIL %s is published, and the build carries no such PDF\n' "$pdf"
-      drift=$((drift + 1))
-      continue
-    fi
-    live=$(sha256sum "$work/$pdf" | cut -d' ' -f1)
-    built=$(sha256sum "$build/$pdf" | cut -d' ' -f1)
-    if [ "$built" != "$live" ]; then
-      printf 'FAIL %s differs  live %s %sB  build %s %sB\n' "$pdf" \
-        "${live:0:12}" "$(wc -c <"$work/$pdf")" "${built:0:12}" "$(wc -c <"$build/$pdf")"
-      drift=$((drift + 1))
-      continue
-    fi
+    built=$dl_built
     rc=0
     out=$(bash "${BASH_SOURCE[0]}" --record "$rec" "$work/$pdf" 2>&1) || rc=$?
     case $rc in

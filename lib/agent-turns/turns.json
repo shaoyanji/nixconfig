@@ -1,8 +1,78 @@
 {
-  "generated": "2026-11-28T17:16:25Z",
+  "generated": "2026-11-28T17:28:47Z",
   "count": 200,
-  "pin": "6b89864af0db2504ff96688b732e2427d55cb700ee61656d7a2fb9b045007184",
+  "pin": "d33f68d953dcdd265a46b2554bb4c5e06c37bc7ae442513c585adb46d32d53b5",
   "turns": [
+    {
+      "id": "f6a65d31-c98c-4f50-998b-04f7b394a726",
+      "ts": "2026-11-28T17:28:13Z",
+      "source": "hermes",
+      "subject": "nixconfig:orchestration-skill-audit",
+      "action": "Audit of tmux orchestration state-capture failures. Added structured all-session helpers (agents:pane:state, agents:pane:poll) in taskfiles/agents.yml; corrected three orchestration skills to use them instead of ANSI capture-pane and single-session queries; bumped prose budgets. Root cause: pane 4 was wrongly called gone because I queried only the agents session — it is alive at ssh-hosts:4.",
+      "outcome": "in_progress",
+      "claims": [
+        "taskfiles/agents.yml",
+        "flake/prose-budget.nix",
+        ".agents/skills/tmux-pane-steward/SKILL.md",
+        ".agents/skills/subagent-orchestration/SKILL.md"
+      ],
+      "files": [
+        "taskfiles/agents.yml",
+        "flake/prose-budget.nix",
+        ".agents/skills/tmux-pane-steward/SKILL.md",
+        ".agents/skills/subagent-orchestration/SKILL.md"
+      ],
+      "base_commit": "cb7b77847781025e425e4be7ef617457553aecf1",
+      "branch": "main",
+      "frame": "03hbjxhjnrl5og6k6olld69s9"
+    },
+    {
+      "id": "e278314f-6836-41da-b2fe-89281fce2ada",
+      "ts": "2026-11-28T17:26:31Z",
+      "source": "devin",
+      "subject": "nixconfig:steward-devin-byteproof-1813",
+      "action": "failed with the answer: red never fires — churning turns.json does NOT move the ares drv, so turns.json is not closure-embedded (imported at flake level for projections/intents only). The nix-index instability was misattributed: inventory.toml mtime 17:56 sat inside the measurement window — the contamination was parallel inventory edits, not xs chatter. Byte-proofs need a quiescent tree, not a pin. Harness+fixture reverted, nothing committed",
+      "outcome": "failed: premise falsified — contamination was inventory.toml, not turns.json",
+      "claims": [],
+      "files": [],
+      "base_commit": "cb7b77847781025e425e4be7ef617457553aecf1",
+      "branch": "main",
+      "frame": "03hbjx49cuucibhq14xa9pwcr"
+    },
+    {
+      "id": "044417e8-08da-453b-9f3a-042dd1540e01",
+      "ts": "2026-11-28T17:22:26Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:agents3-quota-block",
+      "action": "agents:3.1 delphi/agy hard quota-blocked: every task returns Individual quota reached, resets ~117h. Account route (Gemini 3.8 Flash) already active. No redrive until reset.",
+      "outcome": "blocked: agy subscription quota, resets ~117h",
+      "claims": [],
+      "files": [],
+      "base_commit": "cb7b77847781025e425e4be7ef617457553aecf1",
+      "branch": "main",
+      "frame": "03hbjwahlwq89dtzd6c0fiwck"
+    },
+    {
+      "id": "646625f3-3ef4-479a-9619-9e79d6d21fc8",
+      "ts": "2026-11-28T17:21:42Z",
+      "source": "freebuff",
+      "subject": "nixconfig:cv-record-set-1816",
+      "action": "landed: checks:cv:published now asks the ATS set of the build, not only the records; fixture gained a seventh-PDF case. Commit 983cbd4b on origin/main. checks:cv:published 6/6 + records, checks:cv:ats 15/15, checks:cv:blog 6, checks:site:published 28/28 at pristine origin/main, fixture 5/5, checks:tasks none.",
+      "outcome": "done",
+      "claims": [
+        "taskfiles/checks.yml",
+        "scripts/task/cv-ats-check.sh",
+        "tests/cv-downloads/run.sh"
+      ],
+      "files": [
+        "scripts/task/cv-ats-check.sh",
+        "tests/cv-downloads/run.sh",
+        "taskfiles/checks.yml"
+      ],
+      "base_commit": "983cbd4b6884a7e76ffdfa6c9143922016b290ed",
+      "branch": "gate5",
+      "frame": "03hbjw5cf7qygjubo7jwuhh7e"
+    },
     {
       "id": "28c81108-0d37-4580-a112-cccc104d8b8b",
       "ts": "2026-11-28T17:16:02Z",
@@ -3080,69 +3150,6 @@
       "base_commit": "10a2712f87f536ab3930fb318e9e7764772db7af",
       "branch": "main",
       "frame": "03hbhkrwoe5o1ky7jyo3ca18v"
-    },
-    {
-      "id": "93f8133b-b649-4ba1-9f45-e086bfe39a4e",
-      "ts": "2026-11-28T10:03:31Z",
-      "source": "tmux-pane-steward",
-      "subject": "nixconfig:pane-3-delphi-idle-20261128",
-      "action": "agy quota exhausted ~120h — delphi left idle, back off",
-      "outcome": "blocked: agy quota exhausted ~120h — delphi left idle, back off",
-      "claims": [],
-      "files": [],
-      "base_commit": "10a2712f87f536ab3930fb318e9e7764772db7af",
-      "branch": "main",
-      "frame": "03hbhijreh4y97fg72rpwwl0a"
-    },
-    {
-      "id": "8dad9918-fa62-4778-8b12-773a58518084",
-      "ts": "2026-11-28T10:02:46Z",
-      "source": "tmux-pane-steward",
-      "subject": "nixconfig:pane-1-devin-idle-20261128",
-      "action": "jev task-change 0.54/0.22 below 0.8 — devin left idle, not driven",
-      "outcome": "done",
-      "claims": [],
-      "files": [],
-      "base_commit": "10a2712f87f536ab3930fb318e9e7764772db7af",
-      "branch": "main",
-      "frame": "03hbhiei6habjstcf8i97zqe2"
-    },
-    {
-      "id": "53e622b9-04b9-4c32-a73a-949d974f2c1b",
-      "ts": "2026-11-28T09:49:10Z",
-      "source": "devin",
-      "subject": "nixconfig:devin-next-gate-2026-11-27",
-      "action": "landed: eval-time sops coverage assertion plus regression fixture | gate: checks:sops:key-coverage:test PASS; checks:host HOST=lumi MODE=eval PASS; checks:hosts HOSTS=\"demo scratch cassini\" MODE=eval PASS; check:verify PASS | commit 10a2712f",
-      "outcome": "done",
-      "claims": [
-        "checks/"
-      ],
-      "files": [
-        "modules/global/sops-key-coverage.nix",
-        "tests/sops-key-coverage/run.sh",
-        "flake/module-sets.nix",
-        "lib/hm-shared.nix",
-        "modules/global/home-manager-shared.nix",
-        "modules/global/noDE.nix",
-        "taskfiles/checks.yml",
-        "flake/check-inventory.nix"
-      ],
-      "base_commit": "10a2712f87f536ab3930fb318e9e7764772db7af",
-      "branch": "main",
-      "frame": "03hbhfquc0ugfktqcotuc4ic9"
-    },
-    {
-      "id": "4572b9b7-535f-44bc-bbbf-ee666a481285",
-      "ts": "2026-11-28T09:44:03Z",
-      "source": "tmux-pane-steward",
-      "subject": "nixconfig:pane-3-delphi-idle-20261128",
-      "action": "drove delphi site-gate via load-buffer+paste-buffer+Enter; agy quota exhausted ~120h, task not accepted, pane back to idle",
-      "outcome": "blocked: agy quota exhausted ~120h",
-      "claims": [],
-      "files": [],
-      "base_commit": "eb1a24d3d953277272f41587487444a8be2ae531",
-      "branch": "main",
-      "frame": "03hbheqwc6pw68yrdxeaqk649"
     }
   ]
 }

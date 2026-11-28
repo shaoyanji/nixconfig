@@ -1,8 +1,110 @@
 {
-  "generated": "2026-11-28T17:09:18Z",
+  "generated": "2026-11-28T17:19:05Z",
   "count": 200,
-  "pin": "40393c6edcf295a00d7407e65cd0c150e72fd7da32966903ae0bee9388bf78ce",
+  "pin": "6b89864af0db2504ff96688b732e2427d55cb700ee61656d7a2fb9b045007184",
   "turns": [
+    {
+      "id": "28c81108-0d37-4580-a112-cccc104d8b8b",
+      "ts": "2026-11-28T17:16:02Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:steward-devin-byteproof-1813",
+      "action": "gate-change 0.99 pin turns.json in byte-proof, prove red then green",
+      "outcome": "in_progress",
+      "claims": [
+        "lib/agent-turns/turns.json"
+      ],
+      "files": [],
+      "base_commit": "44dfca4eac98459008cc2916da629fc136078a6b",
+      "branch": "main",
+      "frame": "03hbjv1fbfv2aji1nno403zs4"
+    },
+    {
+      "id": "f5ef563b-b094-4247-bad4-f3c9fe9eea32",
+      "ts": "2026-11-28T17:15:36Z",
+      "source": "devin",
+      "subject": "nixconfig:steward-chain-ssh4-1808",
+      "action": "claim (operator-assigned): prune the next dead HM chain module; isolate work in a clean origin/main worktree because the shared checkout is dirty and turns.json is mid-write",
+      "outcome": "in_progress",
+      "claims": [
+        "lib/hm-shared.nix",
+        "modules"
+      ],
+      "files": [],
+      "base_commit": "44dfca4eac98459008cc2916da629fc136078a6b",
+      "branch": "main",
+      "frame": "03hbjuygbdpyvhdfcg9p0gx5l"
+    },
+    {
+      "id": "507a249f-8cc9-4fb7-8408-0a3e15adf31f",
+      "ts": "2026-11-28T17:11:15Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:steward-gate-agents2-1810",
+      "action": "gate-change 1.00/1.00: drove agents:2 — gate checks:site:published ATS set",
+      "outcome": "in_progress",
+      "claims": [
+        "taskfiles/checks.yml",
+        "scripts/task/cv-ats-check.sh",
+        "tests/cv-downloads/run.sh"
+      ],
+      "files": [],
+      "base_commit": "36ed9a04ead0eea8e5f70ad9b1db7b3cfdf676bb",
+      "branch": "main",
+      "frame": "03hbju3sl6ho04zt90ho8n2im"
+    },
+    {
+      "id": "f7830d34-2bce-4436-954a-4f1f80b0b1b9",
+      "ts": "2026-11-28T17:10:18Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:steward-chain-ssh4-1808",
+      "action": "chain-change 0.93/0.90: drove ssh-hosts:4 — prune dead HM chain module",
+      "outcome": "in_progress",
+      "claims": [
+        "lib/hm-share",
+        "modules"
+      ],
+      "files": [],
+      "base_commit": "36ed9a04ead0eea8e5f70ad9b1db7b3cfdf676bb",
+      "branch": "main",
+      "frame": "03hbjtx2cwzp5evrk433jndh5"
+    },
+    {
+      "id": "66b1b161-71c2-4c8d-a8c9-ad24c63b1234",
+      "ts": "2026-11-28T17:10:10Z",
+      "source": "freebuff",
+      "subject": "nixconfig:cv-blog-gate-1812",
+      "action": "landed: checks:cv:blog (cv-blog-check.sh) + checks:cv:blog:test, and checks:cv:ats which had no inventory row. Commit d9d3ee28 on origin/main. checks:cv:ats 15/15 files, checks:cv:blog 6 CVs linked, checks:site:published 28/28, fixture 5/5, checks:tasks and check:verify PASS.",
+      "outcome": "done",
+      "claims": [
+        "taskfiles/checks.yml",
+        "flake/check-inventory.nix",
+        "tests"
+      ],
+      "files": [
+        "tests/cv-blog/run.sh",
+        "taskfiles/checks.yml",
+        "flake/check-inventory.nix"
+      ],
+      "base_commit": "d9d3ee281084ead45facc2895927b4c148bda1b6",
+      "branch": "gate4",
+      "frame": "03hbjtw79kh7a5z7r1wv1fsnj"
+    },
+    {
+      "id": "16c58023-aff2-46d8-931a-3589028fdbc6",
+      "ts": "2026-11-28T17:09:21Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:steward-ssh2-gate-1729",
+      "action": "claim (takeover): checks:site:deploy fixture — supersedes the 16:33 claim on this subject, idle 95 min with no files or commits while its pane is agy-quota-dead; scope narrowed to the deploy gate, nothing else in tests/",
+      "outcome": "in_progress",
+      "claims": [
+        "tests/site-deploy",
+        "taskfiles/checks.yml",
+        "flake/check-inventory.nix"
+      ],
+      "files": [],
+      "base_commit": "36ed9a04ead0eea8e5f70ad9b1db7b3cfdf676bb",
+      "branch": "main",
+      "frame": "03hbjtqf1s5dh1ut3gqi4buw6"
+    },
     {
       "id": "132bc825-8070-4232-91d4-9716b74e1608",
       "ts": "2026-11-28T17:06:31Z",
@@ -3041,97 +3143,6 @@
       "base_commit": "eb1a24d3d953277272f41587487444a8be2ae531",
       "branch": "main",
       "frame": "03hbheqwc6pw68yrdxeaqk649"
-    },
-    {
-      "id": "f794a938-5ac9-4c38-bc95-3054ea5a9feb",
-      "ts": "2026-11-28T09:37:13Z",
-      "source": "freebuff",
-      "subject": "nixconfig:freebuff-cv-publish",
-      "action": "claim: visual check done on both sites (docs, matt EN/DE, DE PDF); closing the lebrel item as a rejected note in AGENTS.nix and publishing the note as the site change",
-      "outcome": "in_progress",
-      "claims": [
-        "AGENTS.nix",
-        "scripts/task/repo-blobs.sh"
-      ],
-      "files": [],
-      "base_commit": "a3657451ec2a6d8ce22532da3b389a5abe12da68",
-      "branch": "main",
-      "frame": "03hbhdev5zb7m3mpt16p2zpd5"
-    },
-    {
-      "id": "bdc15c63-b81b-422f-a9a5-526eaf0c2729",
-      "ts": "2026-11-28T09:32:08Z",
-      "source": "tmux-pane-steward",
-      "subject": "nixconfig:freebuff-cv-publish",
-      "action": "Publish CV/site: run visual check, close lebrel, land site changes",
-      "outcome": "in_progress",
-      "claims": [],
-      "files": [],
-      "base_commit": "a3657451ec2a6d8ce22532da3b389a5abe12da68",
-      "branch": "main",
-      "frame": "03hbhcf4d4fwd1kg1zg98y19j"
-    },
-    {
-      "id": "64de422a-966b-4268-96a0-b58b4d3ab209",
-      "ts": "2026-11-28T09:28:05Z",
-      "source": "devin",
-      "subject": "nixconfig:lumi-clanker-codespaces",
-      "action": "claim: inspect origin/main for the worker-plane caveats and build a clanker codespaces-style offload path for lumi",
-      "outcome": "in_progress",
-      "claims": [
-        "taskfiles/instabox.yml",
-        "scripts/task/clanker.sh",
-        "scripts/task/instabox.sh",
-        "modules/user/ai/zeroclaw.nix",
-        "hosts/lumi.nix"
-      ],
-      "files": [],
-      "base_commit": "a3657451ec2a6d8ce22532da3b389a5abe12da68",
-      "branch": "main",
-      "frame": "03hbhbmo7varn5hjxceo25pbw"
-    },
-    {
-      "id": "2be102fd-15bc-44a3-982c-b6cb6555cca2",
-      "ts": "2026-11-28T09:27:11Z",
-      "source": "devin",
-      "subject": "nixconfig:devin-next-gate-2026-11-27",
-      "action": "claim: taking the steward assignment over as devin; selecting the current missing gate from the ledger, proving it fires, then pushing",
-      "outcome": "in_progress",
-      "claims": [
-        "checks/"
-      ],
-      "files": [],
-      "base_commit": "a3657451ec2a6d8ce22532da3b389a5abe12da68",
-      "branch": "main",
-      "frame": "03hbhbgbtn1hfticeit8bfhxd"
-    },
-    {
-      "id": "62109373-37db-4789-bb6b-107f6e06c2b0",
-      "ts": "2026-11-28T09:23:48Z",
-      "source": "freebuff",
-      "subject": "nixconfig:pane-2-freebuff-main-push-20261128",
-      "action": "landed: pushed main c992e792..a3657451 (2 commits: cv SOPS spelling, AGENTS.nix note distil). Fast-forward, no force, tree clean, both submodule pointers unchanged and reachable upstream. gate: nixcachix PASS (hygiene, site-cv-links, build-machines frieren) + pages PASS (build+deploy; docs site 200) on a3657451.",
-      "outcome": "done",
-      "claims": [],
-      "files": [],
-      "base_commit": "a3657451ec2a6d8ce22532da3b389a5abe12da68",
-      "branch": "main",
-      "frame": "03hbhash0hrygg217i9mjjyfy"
-    },
-    {
-      "id": "e99936e4-8579-4367-9b9c-2f8738ecce27",
-      "ts": "2026-11-28T09:20:40Z",
-      "source": "tmux-pane-steward",
-      "subject": "nixconfig:pane-3-delphi-idle-20261128",
-      "action": "jev classify gate-change p=0.58 below 0.8 — delphi left idle, agy quota ~122h; panes 1-2 BUSY",
-      "outcome": "done",
-      "claims": [
-        "agents:3.1"
-      ],
-      "files": [],
-      "base_commit": "a3657451ec2a6d8ce22532da3b389a5abe12da68",
-      "branch": "main",
-      "frame": "03hbha6egmatieietjygp7oyb"
     }
   ]
 }

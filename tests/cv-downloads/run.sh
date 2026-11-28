@@ -38,6 +38,7 @@ done
 expected="six matching PDFs pass
 one changed byte fails by name
 a PDF the host does not serve fails
+a build CV with no record fails by name
 a build with no PDFs cannot tell"
 
 tmp="$(mktemp -d)"
@@ -109,6 +110,34 @@ cp "$build/cv-energy.pdf" "$served/cv-energy.pdf"
 rm -f "$served/cv-software.pdf"
 run "a PDF the host does not serve fails" 1 "cv-software.pdf is not served"
 cp "$build/cv-software.pdf" "$served/cv-software.pdf"
+
+# The set leg: `--published` derives its CVs from the records, so a document the
+# build publishes with no record is never fetched or read back. That is how a new
+# variant ships unaudited — the failure is silence, not drift.
+recs="$tmp/records"
+mkdir -p "$recs"
+for f in $six; do
+  printf '{}\n' >"$recs/${f%.pdf}.json"
+done
+printf '%%PDF-1.7\nfixture extra\n' >"$build/cv-extra.pdf"
+cp "$build/cv-extra.pdf" "$served/cv-extra.pdf"
+name="a build CV with no record fails by name"
+cases=$((cases + 1))
+ran+=("$name")
+out="$(BUILD="$build" RECORDS="$recs" URL="$base" bash "$gate" --published 2>&1)"
+rc=$?
+if [ "$rc" != 1 ]; then
+  echo "FAIL ${name}: exit ${rc}, want 1"
+  printf '%s\n' "$out" | sed 's/^/     /'
+  fail=1
+elif ! grep -qF -- 'cv-extra.pdf is published by this build and has no record' <<<"$out"; then
+  echo "FAIL ${name}: the unrecorded CV is not named"
+  printf '%s\n' "$out" | sed 's/^/     /'
+  fail=1
+else
+  echo "ok   ${name} (exit ${rc})"
+fi
+rm -f "$build/cv-extra.pdf" "$served/cv-extra.pdf"
 
 empty="$tmp/empty"
 mkdir -p "$empty"

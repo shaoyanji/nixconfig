@@ -328,6 +328,25 @@ if [ "$published" = 1 ]; then
   fi
   host=${host%/}
 
+  # The set is the records, so the direction that fails silently is the build's:
+  # a CV this build publishes with no record is never fetched, never read back,
+  # and the audit still reports six of six — the shape a new variant has the day
+  # it ships, before its record lands. Asked before the loop, which can only see
+  # what a record names, and a missing record is a defect in its own right.
+  unrecorded=0
+  while IFS= read -r doc; do
+    pdf=${doc##*/}
+    [ -f "$records/${pdf%.pdf}.json" ] && continue
+    printf 'FAIL %s is published by this build and has no record in %s — the audit would skip it\n' \
+      "$pdf" "$records"
+    unrecorded=$((unrecorded + 1))
+  done < <(find -L "$build" -maxdepth 1 -type f -name '*.pdf' | sort)
+  if [ "$unrecorded" -ne 0 ]; then
+    printf 'cv-ats-check: %s CV(s) this build publishes are in no record — every published CV needs one\n' \
+      "$unrecorded"
+    exit 1
+  fi
+
   work=$(mktemp -d)
   trap 'rm -rf "$work"' EXIT
   ok=0
@@ -372,7 +391,8 @@ if [ "$published" = 1 ]; then
       "$((drift + defect))" "$seen" "$host" "$build"
     exit 1
   fi
-  printf 'cv-ats-check: %s CV(s) at %s are %s byte for byte and pass the read-back\n' "$ok" "$host" "$build"
+  printf 'cv-ats-check: %s CV(s) at %s are %s byte for byte, pass the read-back, and every one has a record\n' \
+    "$ok" "$host" "$build"
   exit 0
 fi
 

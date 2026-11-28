@@ -12,7 +12,9 @@
 #   a page that never opens, the 2026-11-21 stall the gate's retry exists for
 #   (measured: the first `open` of a session times out, the next call works, and a
 #   gate without the retry reported a failure that was not one), and a
-#   garbage-collected out-link, which `-e` follows to nothing and calls absent.
+#   garbage-collected out-link, which `-e` follows to nothing and calls absent, a
+#   CV the build no longer carries but the site still serves, and an artifact path
+#   that is not there at all — the last two skipped the comparison and passed.
 #
 # Every case before the last one runs with `ARTIFACT=` empty, so the reference
 # half of the gate had no fixture at all; the GC case is what proves it is read.
@@ -123,12 +125,28 @@ cat >"$stub/pdfinfo" <<'EOF'
 #!/usr/bin/env bash
 printf 'Pages:          2\n'
 EOF
-chmod +x "$stub/curl" "$stub/agent-browser" "$stub/pdfinfo"
+# `site-copies-check.sh` runs `nix eval --raw .#sites.matt-site.outPath`; the
+# fixture decides what this tree built, as tests/site-copies does, so the ARTIFACT
+# cases can name a reference the gate accepts as this build's.
+cat >"$stub/nix" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "${STUB_BUILT:?}"
+EOF
+chmod +x "$stub/curl" "$stub/agent-browser" "$stub/pdfinfo" "$stub/nix"
 
 # The six CV files the gate asks for headers on, all good unless a case changes one.
 for f in cv.pdf cv-de.pdf cv-energy.pdf cv-energy-de.pdf cv-software.pdf cv-software-de.pdf; do
   printf 'HTTP/1.1 200 OK\r\nContent-Type: application/pdf\r\nContent-Length: 20000\r\n' >"$heads/$f"
 done
+
+# An artifact this tree built, carrying five of the six CVs and the exact bytes the
+# download stub saves, so only the absent file can fail the byte comparison.
+artifact="$work/artifact"
+mkdir -p "$artifact"
+for f in cv.pdf cv-de.pdf cv-energy.pdf cv-energy-de.pdf cv-software.pdf; do
+  printf '%%PDF-1.7\nfixture bytes\n' >"$artifact/$f"
+done
+artifact=$(readlink -f "$artifact")
 
 EXPECTED=(
   "a clean site passes every header and every click"
@@ -138,6 +156,8 @@ EXPECTED=(
   "a first open that stalls is retried, not reported"
   "a page that never opens is refused"
   "a garbage-collected out-link refuses before any request"
+  "a CV this build does not carry is refused"
+  "an artifact that is not there cannot tell"
 )
 
 ran=()
@@ -151,7 +171,7 @@ run_gate() {
   ran+=("$case")
   code=0
   env "PATH=$stub:$PATH" "AGENT_BROWSER=$stub/agent-browser" "ARTIFACT=" \
-    "CURL_DIR=$heads" "STUB_STATE=$state" "$@" bash "$gate" "$base" \
+    "CURL_DIR=$heads" "STUB_STATE=$state" "STUB_BUILT=${STUB_BUILT:-}" "$@" bash "$gate" "$base" \
     >"$work/out" 2>"$work/err" || code=$?
 }
 
@@ -217,6 +237,21 @@ expect "a garbage-collected out-link refuses before any request" 2 "is not this 
 if grep -qF -- "== headers" "$work/out"; then
   fail "a garbage-collected out-link refuses before any request" "reached the header sweep"
 fi
+
+# The artifact guard proves the copy is this tree's build; it says nothing about
+# which CVs that build makes. A CV the site still serves and this build no longer
+# carries has no artifact to hash against, and the gate used to report it as ok —
+# a retired CV kept alive by the deployment, green in every local gate.
+reset_state
+run_gate "a CV this build does not carry is refused" "ARTIFACT=$artifact" "STUB_BUILT=$artifact"
+expect "a CV this build does not carry is refused" 1 "cv-software-de.pdf: $artifact carries no such file"
+
+# A non-empty ARTIFACT is the caller asking for a comparison; a path that is not
+# there cannot answer it, and skipping the comparison silently is how this gate
+# went green against no reference at all.
+reset_state
+run_gate "an artifact that is not there cannot tell" "ARTIFACT=$work/no-such-artifact"
+expect "an artifact that is not there cannot tell" 2 "cannot tell"
 
 for case in "${EXPECTED[@]}"; do
   seen=0

@@ -14,7 +14,9 @@
 #   ARTIFACT= (set, empty)    skip that comparison. What CI needs: the published
 #                             site is deployed by hand, so it trails the tree and
 #                             a hash mismatch would mean "a deploy behind", not
-#                             "a broken link".
+#                             "a broken link". A non-empty artifact must exist and
+#                             must carry each CV: one it does not carry is a CV the
+#                             build retired while the site still serves it.
 set -euo pipefail
 
 BASE="${1:-${BASE:-https://matt.bountystash.com}}"
@@ -32,7 +34,15 @@ command -v pdfinfo >/dev/null 2>&1 || { echo "cv-links-check: pdfinfo (poppler) 
 # resolves to nothing, and `-e` alone follows it and calls the copy absent — which
 # skips this guard and the hash comparison below, so the gate would go green with
 # no reference read at all. A present-but-broken copy is `cannot tell`.
-if [ -n "$ARTIFACT" ] && { [ -L "$ARTIFACT" ] || [ -e "$ARTIFACT" ]; }; then
+if [ -n "$ARTIFACT" ]; then
+  # A non-empty ARTIFACT is a comparison the caller asked for. A path that is not
+  # there at all — a typo, or a store path deleted outright rather than collected —
+  # used to fall through this guard and skip every comparison below, which is a
+  # green gate against no reference at all.
+  if [ ! -L "$ARTIFACT" ] && [ ! -e "$ARTIFACT" ]; then
+    echo "cv-links-check: ARTIFACT=$ARTIFACT is not there — cannot tell (unset it, or set it empty, to skip the comparison)" >&2
+    exit 2
+  fi
   COPIES="$ARTIFACT=.#sites.matt-site" bash "$(dirname "${BASH_SOURCE[0]}")/site-copies-check.sh" || {
     echo "cv-links-check: $ARTIFACT is not this tree's build — run task matt:build" >&2
     exit 2
@@ -86,7 +96,14 @@ check() { # page href expected-file
   fi
   pages=$(pdfinfo "$dir/$want" | awk '/^Pages/{print $2}')
   hash=$(sha256sum "$dir/$want" | cut -d' ' -f1)
-  if [ -f "$ARTIFACT/$want" ]; then
+  if [ -n "$ARTIFACT" ]; then
+    # The guard above proved this path is this tree's build, so a CV it does not
+    # carry is one the build retired while the site still serves it. Reading that
+    # as "no comparison to make" is how a retired CV stays green in every gate.
+    if [ ! -f "$ARTIFACT/$want" ]; then
+      say_fail "$want: $ARTIFACT carries no such file — this build does not make that CV"
+      return
+    fi
     built=$(sha256sum "$ARTIFACT/$want" | cut -d' ' -f1)
     if [ "$hash" != "$built" ]; then
       say_fail "$want: live bytes differ from $ARTIFACT/$want"

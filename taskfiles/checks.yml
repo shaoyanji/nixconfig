@@ -274,15 +274,16 @@ tasks:
       - bash tests/cv-letter/run.sh
 
   checks:cv:links:test:
-    desc: Fixture for matt:cv:check — a wrong Content-Type, a save with no bytes, HTML instead of a PDF, a stalled first open
+    desc: Fixture for matt:cv:check — a wrong Content-Type, a save with no bytes, HTML instead of a PDF, an artifact missing a CV
     summary: >
       cv-links-check.sh is the browser half of a CV publish and had no fixture at
       all: it needs the network and headless Chrome, so nothing in CI could reach
-      any of its refusals. The fixture stubs curl, agent-browser and pdfinfo and
-      drives six: a header that is not application/pdf (full-sized, so only the
-      type fails it), a click that saves nothing, a click that saves HTML, a page
-      that never opens, and the 2026-11-21 stall the gate's retry exists for. No
-      network, no Chrome. Exit 0 pass, 1 a case regressed, 2 cannot run.
+      any of its refusals. The fixture stubs curl, agent-browser, pdfinfo and nix,
+      and drives nine: a header that is not application/pdf (full-sized, so only
+      the type fails it), a save with no bytes, HTML instead of a PDF, a page that
+      never opens, the 2026-11-21 stall, a GC'd out-link, a CV the build no longer
+      carries, and an artifact that is not there — the last two skipped the
+      comparison and passed.
     cmds:
       - bash tests/cv-links/run.sh
 

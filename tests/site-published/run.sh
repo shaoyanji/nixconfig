@@ -40,6 +40,7 @@ one stale byte on the host fails by name
 a file the build carries that is not served fails
 a content page missing from the host fails by name
 the same content page restored passes
+a build file whose name needs encoding is requested encoded
 a redirects file the host consumes is not asked for
 a build that serves nothing cannot tell
 a request that never answers cannot tell
@@ -164,6 +165,21 @@ run "a content page missing from the host fails by name" 1 "/$page answers 404, 
 cp "$kept" "$served/$page"
 chmod u+w "$served/$page"
 run "the same content page restored passes" 0 "file(s) at 127.0.0.1"
+
+# A build filename is not a URL path: a space, an umlaut or a percent sign in it is
+# a byte a request line cannot carry raw. Pages serves such a file perfectly, and
+# the walk used to ask for `/cv Müller 100%.pdf`, which curl refuses to send — so a
+# published tree read as one that never answered. Seeded into a copy of the build,
+# because a store path is read-only and today's site carries no such name, and
+# served from the same loopback copy on the same port.
+enc="$tmp/encoded"
+cp -R "$build" "$enc"
+chmod -R u+w "$enc"
+enc_name="cv Müller 100%.pdf"
+printf 'Bewerbung — one byte a raw URL cannot carry\n' >"$enc/$enc_name"
+cp "$enc/$enc_name" "$served/$enc_name"
+run "a build file whose name needs encoding is requested encoded" 0 "file(s) at 127.0.0.1" "$enc"
+rm -f "$served/$enc_name"
 
 # Pages consumes `_redirects` (and `_routes.json`) at deploy time exactly as it
 # consumes `_headers`, so a build that carries one is never served it. A gate

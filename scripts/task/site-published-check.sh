@@ -101,6 +101,14 @@ else
 fi
 base="$SCHEME://$HOST${PORT:+:$PORT}"
 
+# A build filename is not a URL path: a space, an umlaut or a percent sign in it
+# is a byte a request line cannot carry raw, so the walk asked for a malformed URL
+# and reported a published tree as unreachable. Percent-encode per segment,
+# leaving `/` as the separator it is.
+url_enc() {
+  python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe="/"))' "$1"
+}
+
 ok=0
 bad=0
 unknown=0
@@ -114,8 +122,8 @@ while IFS= read -r rel; do
   total=$((total + 1))
   case $rel in
     index.html) url=/ ;;
-    */index.html) url="/${rel%/index.html}/" ;;
-    *) url="/$rel" ;;
+    */index.html) url="/$(url_enc "${rel%/index.html}")/" ;;
+    *) url="/$(url_enc "$rel")" ;;
   esac
   code=$(curl -sSL --max-time "$TIMEOUT" --resolve "$HOST:${PORT:-443}:$ip" \
     -o "$tmp/body" -w '%{http_code}' "$base$url")

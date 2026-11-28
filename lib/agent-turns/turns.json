@@ -1,8 +1,38 @@
 {
-  "generated": "2026-11-28T16:27:26Z",
+  "generated": "2026-11-28T16:33:43Z",
   "count": 200,
-  "pin": "79882ff5b631bfd47b80a70d04902243fc4be255e8851174d1a1602ddf2ee866",
+  "pin": "457341db4a300199c0ab48ec9047f16fd17df11c4a9b6b63460d4f1d0fb8bb1b",
   "turns": [
+    {
+      "id": "951eea24-20a1-4a0f-ade1-04b0d32023ab",
+      "ts": "2026-11-28T16:33:33Z",
+      "source": "tmux-pane-steward",
+      "subject": "nixconfig:steward-ssh2-gate-1729",
+      "action": "gate-change 0.88/0.76: ssh-hosts:2.1 delphi — next CV/site fail-first gate",
+      "outcome": "in_progress",
+      "claims": [
+        "taskfiles/checks.yml",
+        "scripts/task",
+        "tests"
+      ],
+      "files": [],
+      "base_commit": "729c30cd377647d01408bd8b4a6d8b1724fe73e8",
+      "branch": "main",
+      "frame": "03hbjmqnzznvzslmygbe3d8j1"
+    },
+    {
+      "id": "69ef891e-262b-48a7-9f48-eba3fcd5f9d1",
+      "ts": "2026-11-28T16:32:25Z",
+      "source": "devin",
+      "subject": "nixconfig:steward-devin-chain-1719",
+      "action": "landed: collapsed modules/profiles/impermanence-greeter.nix — restated programs.dms-greeter exactly as modules/global/dms.nix sets it through the dms feature; a module that cannot change any configuration is dead weight. Dead-gate keeps shrink 6 to 5; blast radius schneeeule eval 2135 assertions rc=0, ares 1986 rc=0; comment ceiling ratcheted 6495 to 6494",
+      "outcome": "done",
+      "claims": [],
+      "files": [],
+      "base_commit": "729c30cd377647d01408bd8b4a6d8b1724fe73e8",
+      "branch": "main",
+      "frame": "03hbjmiq6p8n3sbs5x6q9s0dl"
+    },
     {
       "id": "a8033bc0-d282-43bb-abba-4d2d1690d846",
       "ts": "2026-11-28T16:27:17Z",
@@ -3049,32 +3079,6 @@
       "base_commit": "c992e7926cc3c5386b98988541c3fb57a6565abd",
       "branch": "main",
       "frame": "03hbgmxbv61peextln5tucj8j"
-    },
-    {
-      "id": "ed9a56f0-7e5d-4cab-8389-1e132e0e7895",
-      "ts": "2026-11-28T07:21:11Z",
-      "source": "buffy",
-      "subject": "nixconfig:freebuff-cv-publish-check-20261128",
-      "action": "landed: agents:cv:publish-check rc=0 — 6 published CVs match .#sites.matt-site (bhaxz3qp) byte-for-byte, 6/6 live sha256 equal on shaoyanji.is-a.dev/assets/files. 14 download anchors in _site (cv 6 CV + 2 packet, cv-ryoku 6 CV), 8 distinct hrefs, 0 unresolved. No tree change, nothing pushed.",
-      "outcome": "done",
-      "claims": [],
-      "files": [],
-      "base_commit": "c992e7926cc3c5386b98988541c3fb57a6565abd",
-      "branch": "main",
-      "frame": "03hbgmu835w55tvj7kyilcby9"
-    },
-    {
-      "id": "96aebd39-6e85-4835-9b7d-e8c0508d0498",
-      "ts": "2026-11-28T07:14:09Z",
-      "source": "buffy",
-      "subject": "nixconfig:freebuff-cv-ats-verify-20261128",
-      "action": "landed(rerun): origin/main c992e792 rebuilt .#sites.cv-ats-site -> r83jw9cm, same store path as local. Live 9 documents + report.json + 6 logs = 15/15 cmp-identical, 0 drift, no redeploy. Gates PASS: checks:site:published:ats 15/15, :orphans:ats 7/7. Nothing to push: HEAD == origin/main == c992e792 (only pre-existing M modules/secrets).",
-      "outcome": "done",
-      "claims": [],
-      "files": [],
-      "base_commit": "c992e7926cc3c5386b98988541c3fb57a6565abd",
-      "branch": "main",
-      "frame": "03hbglgoi9nubye400beq2p1s"
     }
   ]
 }

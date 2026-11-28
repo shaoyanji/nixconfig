@@ -55,6 +55,7 @@ let
       just
       mdq
       openssh
+      uv
       zettelPython
     ];
     text = builtins.readFile ../scripts/task/lumi-zettel-lane.sh;

@@ -17,7 +17,10 @@
 #
 # The JSON Resume dialect is driven too, because the packet ships through the same
 # read-back with `--application` supplying the language, and a section with no data
-# must not be demanded. Coverage is asserted both ways, as in tests/cv-links.
+# must not be demanded. Its section set is computed from the record rather than
+# fixed, so the direction that had no case is the other one: a section the record
+# declares and the PDF never heads must be refused. Coverage is asserted both
+# ways, as in tests/cv-links.
 #
 # Exit: 0 every case behaves, 1 a case regressed, 2 the fixture cannot run.
 set -uo pipefail
@@ -76,6 +79,7 @@ EXPECTED=(
   "a compound that arrives glued is refused"
   "a compound that arrives whole passes"
   "a clean JSON Resume reads back with --application"
+  "a JSON Resume lacking a declared section is refused"
   "a JSON Resume with no language cannot tell"
   "a record the run cannot read cannot tell"
   "a PDF the run cannot read cannot tell"
@@ -124,6 +128,7 @@ resume_record() { # FILE
 "location":{"city":"Berlin"}},
 "work":[{"name":"Gate Lane","position":"Senior Engineer","highlights":["Built the fixture."]}],
 "projects":[{"name":"Fixture Project","entity":"Fixture Org","highlights":["Shipped."]}],
+"education":[{"institution":"Fixture University","studyType":"MSc","area":"Computer Science"}],
 "skills":[{"name":"Nix","keywords":["NixOS"]}],
 "languages":[{"language":"German","fluency":"Native"}]}
 EOF
@@ -140,6 +145,10 @@ Senior Engineer
 Gate Lane
 Projects
 Fixture Project
+Education
+Fixture University
+MSc
+Computer Science
 Skills
 Nix
 Languages
@@ -182,7 +191,7 @@ site_record "$work/cv.json" "Projects"
 site_text "$texts/cv.txt"
 # The gate only asks that each PDF exists; what it extracts is the stub's answer.
 for name in cv house missing-doc order-doc footer-doc dropped-doc nocontact-doc untagged \
-  hyphen-doc glued-doc whole-doc resume; do
+  hyphen-doc glued-doc whole-doc resume nohead-doc; do
   : >"$docs/$name.pdf"
 done
 read_back "a clean site payload reads back" --record "$work/cv.json" "$docs/cv.pdf"
@@ -264,7 +273,17 @@ printf '{"language":"en"}\n' >"$work/application.json"
 read_back "a clean JSON Resume reads back with --application" \
   --record "$work/resume.json" --application "$work/application.json" "$docs/resume.pdf"
 expect "a clean JSON Resume reads back with --application" 0 \
-  "1 work entries" "matches the record"
+  "1 work entries" "Experience, Projects, Education, Skills, Languages" "matches the record"
+
+# The packet builds its section list from the record, so a CV that prints the rows
+# of a section and not its heading is the defect only this dialect can have: the
+# site payload always carries all five labels. Every row stays in the text, so the
+# heading is the one thing that can fail this case.
+grep -v '^Education$' "$texts/resume.txt" >"$texts/nohead-doc.txt"
+read_back "a JSON Resume lacking a declared section is refused" \
+  --record "$work/resume.json" --application "$work/application.json" "$docs/nohead-doc.pdf"
+expect "a JSON Resume lacking a declared section is refused" 1 \
+  "heading 'Education' is not a line of the extracted text"
 
 # A JSON Resume carries no language, so without --application the dialect cannot
 # tell whether the headings are the ones an ATS knows.

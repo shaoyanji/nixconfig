@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Regression fixture for `task checks:shell:chain` — seed the pre-collapse
-# chain shape, where the desktop feature map and container floor re-imported
-# the leaf-owned shell module. The gate must name the shadowing imports and
+# chain shape, where the desktop feature map, container floor and noDE
+# fallback re-imported the leaf-owned shell module. The gate must name the shadowing imports and
 # exit 1; HEAD must stay clean.
 #
 # Exit: 0 every case behaves, 1 a case regressed, 2 the fixture cannot run.
@@ -24,6 +24,7 @@ mkdir -p "$tmp/wt/scripts/task" "$tmp/wt/modules/roles" "$tmp/wt/modules/global"
 cp "$repo/scripts/task/shell-chain-check.sh" "$tmp/wt/scripts/task/"
 cp "$repo/modules/roles/home.nix" "$tmp/wt/modules/roles/home.nix"
 cp "$repo/modules/global/user.nix" "$tmp/wt/modules/global/user.nix"
+cp "$repo/modules/global/noDE.nix" "$tmp/wt/modules/global/noDE.nix"
 cp "$repo/flake/host-inventory.nix" "$tmp/wt/flake/host-inventory.nix"
 
 fail=0
@@ -51,6 +52,12 @@ s = p.read_text()
 anchor = '  hmContainerFloor = ["user.base" "user.ai.skills"];\n'
 assert anchor in s, 'hmContainerFloor shape changed — reseed the fixture'
 p.write_text(s.replace(anchor, '  hmContainerFloor = ["user.base" "shell" "user.ai.skills"];\n', 1))
+
+p = root / "modules/global/noDE.nix"
+s = p.read_text()
+anchor = 'hmModules = hostField "hmModules" ["roles.minimal"];'
+assert anchor in s, 'noDE fallback shape changed — reseed the fixture'
+p.write_text(s.replace(anchor, 'hmModules = hostField "hmModules" ["roles.minimal" "shell"];', 1))
 SEED
 then
   echo "fixture: seeding failed" >&2
@@ -61,10 +68,11 @@ out=$(cd "$tmp/wt" && bash scripts/task/shell-chain-check.sh 2>&1); rc=$?
 if [ $rc -eq 1 ] &&
   echo "$out" | grep -q 'roles/home.nix' &&
   echo "$out" | grep -q 'hmContainerFloor' &&
-  echo "$out" | grep -q 'hmDesktopSuite'; then
-  echo "ok   seeded old tree refused, all three shadows named, exit 1"
+  echo "$out" | grep -q 'hmDesktopSuite' &&
+  echo "$out" | grep -q 'noDE.nix'; then
+  echo "ok   seeded old tree refused, all four shadows named, exit 1"
 else
-  echo "FAIL seeded tree: rc=$rc — expected exit 1 naming roles/home, hmContainerFloor and hmDesktopSuite"; echo "$out" | tail -6; fail=1
+  echo "FAIL seeded tree: rc=$rc — expected exit 1 naming roles/home, hmContainerFloor, hmDesktopSuite and noDE"; echo "$out" | tail -6; fail=1
 fi
 
 out=$(bash "$repo/scripts/task/shell-chain-check.sh" 2>&1); rc=$?

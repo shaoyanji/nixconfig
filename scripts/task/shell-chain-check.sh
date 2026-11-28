@@ -2,9 +2,10 @@
 # checks:shell:chain — user.base owns the shell HM leaf.
 #
 # Why (2026-11-28): `user.base`'s leaf list already imports the shell module,
-# while the desktop role feature map and the container floor imported the same
-# module a second time. The module system deduped that double import, so the
-# chain entries were dead weight; worse, a host could not subtract the shell
+# while the desktop role feature map, the container floor and the noDE
+# missing-field fallback imported the same module a second time. The module
+# system deduped that double import, so the chain entries were dead weight;
+# worse, a host could not subtract the shell
 # leaf through `hmBaseFeatures` because the outer chains re-imported it. The
 # leaf owns the import; outer chains compose roles and leaves, not the same
 # leaf again.
@@ -27,11 +28,13 @@ base_path = root / "modules/user/base.nix"
 role_path = root / "modules/roles/home.nix"
 inv_path = root / "flake/host-inventory.nix"
 user_path = root / "modules/global/user.nix"
+node_path = root / "modules/global/noDE.nix"
 
 base = base_path.read_text()
 role = role_path.read_text()
 inv = inv_path.read_text()
 user = user_path.read_text()
+node = node_path.read_text()
 
 if 'shell = [self.modules."shell"];' not in base:
     print("shell-chain: cannot tell — user.base no longer owns the shell leaf", file=sys.stderr)
@@ -53,13 +56,17 @@ def list_body(text, name):
 
 container, container_lineno = list_body(inv, "hmContainerFloor")
 suite, suite_lineno = list_body(user, "hmDesktopSuite")
-if container is None or suite is None:
-    print("shell-chain: cannot tell — hmContainerFloor or hmDesktopSuite is missing", file=sys.stderr)
+fallback_match = re.search(r'hostField "hmModules" \[([^]]+)\]', node)
+if container is None or suite is None or fallback_match is None:
+    print("shell-chain: cannot tell — hmContainerFloor, hmDesktopSuite or the noDE fallback is missing", file=sys.stderr)
     sys.exit(2)
 if '"shell"' in container:
     problems.append(f"flake/host-inventory.nix:{container_lineno}: hmContainerFloor names the shell leaf behind user.base")
 if '"shell"' in suite:
     problems.append(f"modules/global/user.nix:{suite_lineno}: hmDesktopSuite names the shell leaf behind user.base")
+if '"roles.minimal"' in fallback_match.group(1) and '"shell"' in fallback_match.group(1):
+    fallback_lineno = node[: fallback_match.start()].count("\n") + 1
+    problems.append(f"modules/global/noDE.nix:{fallback_lineno}: noDE fallback names the shell leaf behind roles.minimal")
 
 if problems:
     for problem in problems:

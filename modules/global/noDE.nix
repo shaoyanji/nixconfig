@@ -16,7 +16,7 @@
   # One predicate behind both fields (lib/hm-shared.nix): the host's own value
   # when its inventory entry names it, the fallback when it does not.
   hostField = hmShared.forHost hostInventory hostName;
-  hmModules = hostField "hmModules" ["roles.minimal" "shell"];
+  hmModules = hostField "hmModules" ["roles.minimal"];
   # The per-host leaf list inside user.base: containers' hmModules name it
   # directly, and `hmBase` data rides extraSpecialArgs because `imports`
   # may not read `config`. user.ai is not imported on containers at all —

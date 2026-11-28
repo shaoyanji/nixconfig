@@ -1,0 +1,19 @@
+{
+  "basics": {
+    "name": "Test Person",
+    "label": "Platform Engineer",
+    "summary": "Zwei flake-gebaute Hosts, eine SSH-Zertifizierungsstelle und eine Taskfile als Bedienoberfläche.",
+    "profiles": []
+  },
+  "work": [
+    {
+      "name": "Beispiel Energie",
+      "position": "Asset Manager",
+      "startDate": "2019-01",
+      "endDate": "2021-06",
+      "highlights": [
+        "Verantwortete das Hedging-Modell hinter einem Solarportfolio von über 100 Mio. USD."
+      ]
+    }
+  ]
+}

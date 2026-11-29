@@ -170,11 +170,29 @@ fi
 post() { # post <body-file>: prints the http code; non-zero means no answer
   resolve_args=()
   [ -z "${XS_TURNS_RESOLVE:-}" ] || resolve_args=(--resolve "$XS_TURNS_RESOLVE")
-  curl -sS --max-time 15 "${resolve_args[@]}" \
+  out=$(curl -sS --max-time 15 "${resolve_args[@]}" \
     -H "Authorization: Bearer $token" \
     -H 'Content-Type: application/json' \
     -X POST --data-binary "@$1" \
-    -o "$resp" -w '%{http_code}' "$URL/v1/events"
+    -o "$resp" -w '%{http_code}' "$URL/v1/events") && { printf '%s' "$out"; return 0; }
+  rc=$?
+  # A host whose system resolver cannot see the tailnet (measured on lumi
+  # 2026-11-29: resolv.conf is 8.8.8.8, accept-dns off) queues every turn
+  # forever, and 100.100.100.100 answers MagicDNS regardless of resolv.conf —
+  # resolve there and retry once, pinned with --resolve. An explicit
+  # XS_TURNS_RESOLVE override already did this, so it wins and this never runs.
+  [ "$rc" -eq 6 ] && [ -z "${XS_TURNS_RESOLVE:-}" ] || return "$rc"
+  host=$(printf '%s' "$URL" | sed -n 's|^https\?://\([^/:?]*\).*|\1|p')
+  port=$(printf '%s' "$URL" | sed -n 's|^https\?://[^/:?]*:\([0-9]*\).*|\1|p')
+  [ -n "$host" ] || return "$rc"
+  ip=$(nslookup "$host" 100.100.100.100 2>/dev/null |
+    awk '/^Address: / && $2 !~ /#/ {print $2; exit}')
+  [ -n "$ip" ] || return "$rc"
+  out=$(curl -sS --max-time 15 --resolve "$host:${port:-443}:$ip" \
+    -H "Authorization: Bearer $token" \
+    -H 'Content-Type: application/json' \
+    -X POST --data-binary "@$1" \
+    -o "$resp" -w '%{http_code}' "$URL/v1/events") && printf '%s' "$out"
 }
 
 queue_depth() { # lines pending, 0 when the file is absent or empty

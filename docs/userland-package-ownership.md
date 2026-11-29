@@ -5,13 +5,13 @@ owns. The path is the module that owns the property; hosts are consumers.
 
 ## Owners
 
-- `modules/shell/base.nix` — `bash` (plus `.bash_aliases`, Wayland/X11 socket
-  autodetect, the secret-cache loader) and `tmux`. One leaf, consumed by
-  `shell/default.nix`, `user/base/default.nix` and `roles/demo.nix`.
-- `modules/shell/default.nix` — `shell/base.nix` plus zoxide, direnv, fzf,
-  ripgrep, jq, fd, bat, eza, starship and nushell.
-- `modules/user/base/default.nix` — general CLI/runtime utilities, and the
-  `shell/base.nix` import that makes a shell exist at all.
+- `modules/shell/default.nix` — the shell in one file: `bash` (plus
+  `.bash_aliases`, Wayland/X11 socket autodetect, the secret-cache loader),
+  `tmux`, and zoxide, direnv, fzf, ripgrep, jq, fd, bat, eza, starship and
+  nushell. `shell/base.nix` was a second name for the bash+tmux half; it is
+  retired.
+- `modules/user/base.nix` — general CLI/runtime utilities, and the `shell`
+  leaf import that makes a shell exist at all.
 - `modules/user/ai/default.nix` — aichat, antigravity-cli, skills,
   freebuff-remote and mainframe-remotes; tier-gated by `profiles.ai.tier`.
 - `modules/env.nix` — git/env workflow (lazygit).

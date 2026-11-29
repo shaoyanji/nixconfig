@@ -74,9 +74,9 @@ Deleting it removed only the unused launcher entries and icon; the `dsh` CLI
 remains a frieren system tool. `checks:modules:dead` owns the no-return rule;
 the remote client half stays a no-op shadow archive.
 
-`home-manager-shared` is imported by exactly two global modules:
+`home-manager-shared` arrives from exactly two places:
 
-- `modules/global/nixos.nix` → the `nixos` feature → **11 hosts**
+- the `nixos` feature in `flake/module-sets.nix` → **11 hosts**
 - `modules/global/macos.nix` → the `macos` feature → **1 host**
 
 | host | shape | notes |

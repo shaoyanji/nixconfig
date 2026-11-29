@@ -11,6 +11,7 @@
     self.modules."profiles.steam"
     self.modules."profiles.base-desktop-environment"
     self.modules."profiles.base-node"
+    self.modules."profiles.dns-client"
   ];
 
   # --- Desktop (eisen-style): niri compositor + DankMaterialShell greeter ---
@@ -29,6 +30,8 @@
   services.displayManager.defaultSession = "steam";
 
   ssh.ca.enableClient = false;
+
+  profiles.dnsClient.enable = true;
 
   # --- Steam under gamescope ---
   # steam.nix enables programs.steam.gamescopeSession, so greetd/DMS can

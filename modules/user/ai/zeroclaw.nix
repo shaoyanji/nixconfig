@@ -206,7 +206,7 @@
     description = "Bounded fixed lumi host inspection and maintenance controls. Mutating controls start systemd-owned lanes; they never edit units, packages, or Home Manager directly."
     version = "0.1.0"
     prompts = ["""
-    Use `fleet_host_control__system_stats` for machine memory, load, disk, pressure and fixed service state. Use status aliases for fixed unit state. Mutating start aliases only queue the exact systemd-owned lane; inspect the corresponding status afterward. Never improvise broad shell commands when a fixed alias exists.
+    Use `fleet_host_control__system_stats` for machine memory, load, disk, pressure and fixed service state. Use status, journal, and nixconfig git aliases for fixed read-only inspection. Mutating start aliases only queue the exact systemd-owned lane; inspect the corresponding status afterward. Never improvise broad shell commands when a fixed alias exists.
     """]
 
     [[tools]]
@@ -224,6 +224,70 @@
     command = ""
     target = "shell"
     locked_args = { command = "${lumiUnit}/bin/zeroclaw-lumi-unit status lumi-memory-sync.service" }
+
+    [[tools]]
+    name = "vault_sync_status"
+    description = "Read-only fixed status for lumi-vault-sync.service."
+    kind = "builtin"
+    command = ""
+    target = "shell"
+    locked_args = { command = "${lumiUnit}/bin/zeroclaw-lumi-unit status lumi-vault-sync.service" }
+
+    [[tools]]
+    name = "zeroclaw_status"
+    description = "Read-only fixed status for zeroclaw.service."
+    kind = "builtin"
+    command = ""
+    target = "shell"
+    locked_args = { command = "${lumiUnit}/bin/zeroclaw-lumi-unit status zeroclaw.service" }
+
+    [[tools]]
+    name = "firecrawl_status"
+    description = "Read-only fixed status for firecrawl-local.service."
+    kind = "builtin"
+    command = ""
+    target = "shell"
+    locked_args = { command = "${lumiUnit}/bin/zeroclaw-lumi-unit status firecrawl-local.service" }
+
+    [[tools]]
+    name = "zeroclaw_logs"
+    description = "Read-only recent zeroclaw.service journal lines."
+    kind = "builtin"
+    command = ""
+    target = "shell"
+    locked_args = { command = "journalctl --user -u zeroclaw.service -n 80 --no-pager" }
+
+    [[tools]]
+    name = "memory_sync_logs"
+    description = "Read-only recent lumi-memory-sync.service journal lines."
+    kind = "builtin"
+    command = ""
+    target = "shell"
+    locked_args = { command = "journalctl --user -u lumi-memory-sync.service -n 80 --no-pager" }
+
+    [[tools]]
+    name = "nixconfig_git_status"
+    description = "Read-only branch and working-tree status for the canonical nixconfig checkout."
+    kind = "builtin"
+    command = ""
+    target = "shell"
+    locked_args = { command = "git -C ${cfg.repoDir} status --short --branch" }
+
+    [[tools]]
+    name = "nixconfig_git_log"
+    description = "Read-only five newest commits in the canonical nixconfig checkout."
+    kind = "builtin"
+    command = ""
+    target = "shell"
+    locked_args = { command = "git -C ${cfg.repoDir} log -5 --oneline" }
+
+    [[tools]]
+    name = "nixconfig_git_diff_stat"
+    description = "Read-only unstaged diffstat for the canonical nixconfig checkout."
+    kind = "builtin"
+    command = ""
+    target = "shell"
+    locked_args = { command = "git -C ${cfg.repoDir} diff --stat" }
 
     [[tools]]
     name = "home_manager_switch_start"
@@ -1380,12 +1444,19 @@
         "content_search"
         "image_info"
         "weather"
-        "git_operations"
         "tool_search"
         "browser_open"
         "fleet_web_search__web_search"
         "fleet_host_control__system_stats"
         "fleet_host_control__memory_sync_status"
+        "fleet_host_control__vault_sync_status"
+        "fleet_host_control__zeroclaw_status"
+        "fleet_host_control__firecrawl_status"
+        "fleet_host_control__zeroclaw_logs"
+        "fleet_host_control__memory_sync_logs"
+        "fleet_host_control__nixconfig_git_status"
+        "fleet_host_control__nixconfig_git_log"
+        "fleet_host_control__nixconfig_git_diff_stat"
         "fleet_host_control__home_manager_switch_status"
         "fleet_host_control__home_manager_update_status"
         "fleet_host_control__zettel_stage_status"

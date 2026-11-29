@@ -7,8 +7,13 @@ set -euo pipefail
 
 REPO="${NIXCONFIG_REPO:-$HOME/Documents/nixconfig}"
 REPO_REMOTE="https://github.com/shaoyanji/nixconfig"
-VAULT_DIR="$HOME/vaults/personal"
-VAULT_REMOTE="https://github.com/shaoyanji/Obsidian-Git-Sync.git"
+# One remote, named once: the clone below and the drift check that accepts an
+# existing checkout's origin compare against this same value, so a checkout whose
+# origin moved is refused instead of matching a second, hand-copied constant. The
+# overrides exist for tests/lumi-vault-sync, which cannot reach GitHub; an
+# operator setting them is deliberately pointing the lane at another vault.
+VAULT_DIR="${LUMI_VAULT_DIR:-$HOME/vaults/personal}"
+VAULT_REMOTE="${LUMI_VAULT_REMOTE:-https://github.com/shaoyanji/Obsidian-Git-Sync.git}"
 QMD_INDEX="$REPO/scripts/task/qmd-docs-index.sh"
 
 # systemd lanes must fail closed rather than wait forever on a credential or
@@ -158,7 +163,7 @@ cmd_vault_sync() {
   else
     remote=$(git -C "$VAULT_DIR" remote get-url origin 2>/dev/null || true)
     case "$remote" in
-      https://github.com/shaoyanji/Obsidian-Git-Sync|https://github.com/shaoyanji/Obsidian-Git-Sync.git) ;;
+      "${VAULT_REMOTE%.git}" | "${VAULT_REMOTE%.git}.git") ;;
       *)
         echo "lumi-control: $VAULT_DIR origin is '$remote', not the canonical Obsidian-Git-Sync remote" >&2
         exit 1

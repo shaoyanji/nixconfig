@@ -157,6 +157,7 @@
     "checks:prose:test" = "leaf";
     "checks:push-guard" = "leaf";
     "checks:push-guard:callers" = "leaf";
+    "checks:lumi-vault-sync" = "leaf";
     "checks:qmd:docs" = "leaf";
     "checks:qmd:vault" = "leaf";
     "checks:quick" = "leaf";

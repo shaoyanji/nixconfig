@@ -130,6 +130,7 @@ tasks:
       - task: checks:repo:agents-ceiling:test
       - task: checks:push-guard
       - task: checks:push-guard:callers
+      - task: checks:lumi-vault-sync
       - task: checks:notes
       - task: checks:site:published:blog:test
       - task: checks:tests:orphaned
@@ -3527,6 +3528,19 @@ tasks:
       Exit 0 all named, 1 bypass or stale row, 2 cannot tell.
     cmds:
       - bash scripts/task/push-callers-check.sh
+
+  checks:lumi-vault-sync:
+    desc: "[gate] The vault lane fast-forwards or refuses — never rebases, never leaves a refusal silent"
+    summary: >
+      lumi-control vault-sync runs from a timer, so its two failures are quiet: a
+      local commit gets rebased onto origin (lean roles set pull.rebase), or a
+      refusal never fires and the checkout drifts. Eight cases pin the rule against
+      a local bare origin with a stub gh: a missing checkout clones, a behind one
+      fast-forwards with no merge commit, and a local commit, a diverged main, a
+      dirty tree, a non-main branch, a foreign origin and a non-git directory each
+      exit 1 with HEAD unmoved. Local git, no network, ~2 s.
+    cmds:
+      - bash tests/lumi-vault-sync/run.sh
 
   checks:tests:wired:
     desc: "[gate] Every :test task runs from a suite, or is declared manual with a reason"

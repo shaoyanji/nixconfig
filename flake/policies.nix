@@ -1,6 +1,5 @@
 # flake/policies.nix — the rules the docs state, as predicates over the tree.
-# Cite one as [[flake/policies.nix#id]] instead of restating it; `checks.policies`
-# proves every `holds` and that every citation and id exists, in both directions.
+# Cite one as [[flake/policies.nix#id]] instead of restating it: flake/policies.nix#rules-are-cited-not-restated
 {
   lib,
   nixComments ? null,
@@ -98,10 +97,7 @@
     in
       (t |> hasInfix "systemd.")
       && (extractorNames |> lib.any (n: hasInfix n t)));
-  # A library's bytes are pulled by a LAUNCH and by nothing else: no timer, no
-  # login, no path unit watching for a fresh drop. A stale cache is flushed on
-  # the next launch — that is cheap and user-initiated; warming ahead of it is a
-  # LAN-wide congestion event nobody asked for.
+  # flake/policies.nix#library-content-is-not-scheduled
   libraryPathWatchers =
     unitHosts
     |> builtins.filter (p: let
@@ -140,9 +136,7 @@
     then []
     else starts |> map (i: lines |> lib.sublist i (endOf i - i) |> lib.concatStringsSep "\n");
 
-  # Modules that declare systemd units are exactly the ones a hostname list may
-  # not gate: a host file naming itself is that host's config, a shared module
-  # naming hosts is a capability nobody declared.
+  # flake/policies.nix#systemd-units-are-capability-gated
   unitModules =
     nixUnder "modules"
     |> builtins.filter (
@@ -150,10 +144,7 @@
         (p |> read |> hasInfix "systemd.services")
         || (p |> read |> hasInfix "systemd.user.services")
     );
-  # Every module, not only the ones that declare units: a package list or a tier
-  # chosen by name is the same undeclared capability as a unit gated by name, and
-  # it rots the moment a host is renamed, added or repurposed. Host files under
-  # hosts/ are that host's own config and may say its name; a shared module may not.
+  # Every module, not only unit declarations: flake/policies.nix#capabilities-are-traits-not-names
   hostnameGateLine = l:
     (l |> builtins.match ".*builtins\\.elem hostName.*" |> (m: m != null))
     || (l |> builtins.match ".*lib\\.elem hostName.*" |> (m: m != null))
@@ -249,9 +240,7 @@
   anyMatchingLine = p: re: p |> builtins.readFile |> lib.splitString "\n" |> lib.any (l: l |> builtins.match re |> (m: m != null));
 
   # --- secrets: encrypted per VALUE, not per file ---------------------------
-  # Counting one `ENC[` per file passes a file whose other keys were pasted in
-  # plaintext. Position matters: everything before the `sops:` block is data,
-  # everything after it is the metadata sops itself must read.
+  # Position is the rule: flake/policies.nix#secrets-are-encrypted
   indexOf = pred: xs: let
     go = i: rest:
       if rest == []
@@ -307,11 +296,11 @@
     );
 
   # --- exposure: the general gates that retire the rotation chore -------------
-  # A secret rarely leaks by being pasted. It *moves*: into the second copy of a
-  # file, into a tracked source file, into a store path at eval time, or onto a
-  # terminal by a comparison that prints. Each of those is a predicate over the
-  # tree, so the answer to a leak is a gate rather than one more paragraph and one
-  # more rotation.
+  # A secret MOVES; each move has a gate:
+  # credentials: flake/policies.nix#credentials-never-land-in-a-tracked-file
+  # eval decrypt: flake/policies.nix#secrets-are-not-decrypted-at-eval
+  # printing diff: flake/policies.nix#decrypted-documents-are-compared-not-printed
+  # unregistered file: flake/policies.nix#secrets-files-are-registered
   secretsMirror = "modules/secrets.yaml";
   secretsSubmodule = "modules/secrets/secrets.yaml";
   secretsDir = "modules/secrets";
@@ -324,8 +313,7 @@
     "modules/secrets/pii.yaml"
     "modules/secrets/secrets.yaml"
   ];
-  # The registry is only real if it is complete: an encrypted file nobody lists is
-  # also a file `plaintextValues` never reads.
+  # Completeness is the rule: flake/policies.nix#secrets-files-are-registered
   encryptedInSecretsDir =
     if root + "/${secretsDir}" |> builtins.pathExists
     then
@@ -341,17 +329,12 @@
   # are here are scanned, the ones that are not are reported by the registry gate
   # the moment they appear.
   presentSopsFiles = sopsFiles |> builtins.filter (f: root + "/${f}" |> builtins.pathExists);
-  # A bare tree (CI, nixbuild, a clone without `--recurse-submodules`) has no
-  # secrets submodule at all, so a library read of it works on the machine that
-  # has the checkout and nowhere else. Match the directory with its slash: the
-  # tracked mirror `modules/secrets.yaml` is a different file.
+  # A bare tree has no submodule, so a library read works on one machine only.
+  # Match the directory with its slash: `modules/secrets.yaml` is the mirror.
   secretsReads = nixUnder "lib" |> builtins.filter (p: p |> read |> hasInfix "modules/secrets/");
 
   # --- one spelling for where a secrets file lives ---------------------------
-  # 27 scripts each carried their own copy of the path, and with it their own
-  # answer to "canonical or mirror?" — so a writer and a reader in the same repo
-  # could disagree about which file was authoritative, which is how an edit lands
-  # in a copy that builds never read.
+  # flake/policies.nix#secrets-path-is-resolved-in-one-place
   secretsPathHelper = "scripts/task/lib/paths.sh";
   # Naming the path IS these files' job: the drift gate compares the two copies,
   # and the openwrt wrapper resolves one in a store context where the submodule
@@ -380,11 +363,8 @@
     if root + "/scripts" |> builtins.pathExists
     then walk "scripts"
     else [];
-  # A comment naming the path is documentation, so only the code before `#`
-  # counts — the same reading the eval-decrypt gate uses. Python has no such
-  # convention for a docstring or a `help=` string, so there only a real spelling
-  # counts: a path literal (the quote sits immediately before it, so prose that
-  # merely mentions the file does not match) or an `os.path.join` that names it.
+  # Only the code before `#` counts, as in the eval-decrypt gate. Python has no
+  # comment convention, so there only a quoted literal or an `os.path.join` counts.
   spellsSecretsPath = p:
     if lib.hasSuffix ".py" p
     then
@@ -399,11 +379,8 @@
         || (code |> builtins.match ".*modules/secrets/[A-Za-z0-9_.-]+\\.yaml.*" |> (m: m != null)));
   secretsPathOffenders =
     scriptFiles |> builtins.filter (p: !(secretsPathExempt |> builtins.elem p) && spellsSecretsPath p);
-  # The task plane has its own spelling — `{{.SECRETS}}`, fed from the same helper —
-  # so a task bypasses it when it runs sops on a secrets file named any other way.
-  # A `desc:` or a comment that mentions the file is not a command: only the text
-  # before `#` that also invokes sops counts, which is why the summaries here do not
-  # trip it.
+  # The task plane spells it `{{.SECRETS}}`, fed from the same helper: only code
+  # before `#` that invokes sops counts, so a `desc:` cannot trip the gate.
   taskfilePlane = ["Taskfile.yml"] ++ taskfiles |> builtins.filter (p: root + "/${p}" |> builtins.pathExists);
   spellsSecretsInTask = p:
     anyLine p (l: let
@@ -416,10 +393,8 @@
         || (code |> builtins.match ".*modules/secrets/[A-Za-z0-9_.-]+\\.yaml.*" |> (m: m != null))
       ));
   taskfileOffenders = taskfilePlane |> builtins.filter spellsSecretsInTask;
-  # The positive half: a reader sources the resolver and takes the location from
-  # it — `secret_get` for one value, `secret_file`/`apikeys_file`/`pii_file` when
-  # it needs the document. A script can avoid the literal and still open a file of
-  # its own, so the spelling check alone was never the rule.
+  # The positive half — source the resolver, take the location from it:
+  # flake/policies.nix#secrets-path-is-resolved-in-one-place
   secretsAccessors = ["secret_get" "secret_file" "apikeys_file" "pii_file" "secrets_dir"];
   readsSecrets = text:
     anyLineOf text (l: let
@@ -433,10 +408,8 @@
     in
       (code |> builtins.match "[[:space:]]*(\\.|source)[[:space:]]+.*paths\\.sh.*" |> (m: m != null))
       || (code |> hasInfix "PATHS_HELPER"));
-  # These receive a file instead of resolving one: the drift gate compares the two
-  # copies by name, the openwrt wrapper runs where the submodule can be absent, the
-  # decrypt and edit helpers take the path the task plane already expanded, and the
-  # media relay takes its plane from the unit that bakes it.
+  # These receive a file instead of resolving one: `secretsPathExempt` above, the
+  # decrypt/edit helpers (the task plane expands the path), and the media relay.
   secretsReaderExempt =
     secretsPathExempt
     ++ [
@@ -477,25 +450,21 @@
     )
     "the key set is repeated on a command that does not build the quoted attribute";
   plaintextSecrets = presentSopsFiles |> lib.concatMap (f: f |> plaintextValues |> map (l: "${f}: ${l}"));
-  # The mirror is a `cp` of the submodule (`task infra:secrets:sync`), so identity
-  # is the invariant. A value written to one copy only decrypts on the machine that
-  # wrote it and is absent everywhere after the next sync.
+  # `task infra:secrets:sync` copies it; identity is the invariant.
+  # flake/policies.nix#secrets-mirror-is-a-copy
   mirrorDrift =
     (root + "/${secretsMirror}" |> builtins.pathExists)
     && (root + "/${secretsSubmodule}" |> builtins.pathExists)
     && read secretsMirror != read secretsSubmodule;
 
-  # Positions of matching lines. Report the FILE AND LINE, never the line: a gate
-  # failure is printed into a terminal, a CI log or a transcript, so quoting what
-  # it found would re-publish the thing it is protecting.
+  # Positions only: a gate failure is printed into a transcript.
   hitsWhere = p: pred: let
     lines = p |> read |> lib.splitString "\n";
     idx = lib.range 0 ((lines |> builtins.length) - 1) |> builtins.filter (i: pred (builtins.elemAt lines i));
   in
     idx |> map (i: "${p}:${toString (i + 1)}");
 
-  # Shapes the issuers reserve. A value cannot be matched, so match the prefix:
-  # the same test a scanner runs, over every tracked text file.
+  # Prefixes cannot be values: flake/policies.nix#credentials-never-land-in-a-tracked-file
   textSuffixes = [".md" ".nix" ".sh" ".yml" ".yaml" ".toml" ".json"];
   credentialShapes = [
     "ghp_[A-Za-z0-9]{30,}"
@@ -508,9 +477,8 @@
     "nvapi-[A-Za-z0-9_-]{20,}"
     "gsk_[A-Za-z0-9]{30,}"
   ];
-  # Every tracked text file. `.git` is not in a flake source and `node_modules` is
-  # ignored, but both are skipped explicitly so a dirty tree cannot make the walk
-  # read a vendored tree.
+  # Every tracked text file; `.git` and `node_modules` are skipped explicitly, so a
+  # dirty tree cannot make the walk read a vendored tree.
   textFiles = let
     walk = d: let
       entries = root + "/${d}" |> builtins.readDir;
@@ -541,8 +509,7 @@
       p: hitsWhere p (l: credentialShapes |> lib.any (s: l |> builtins.match ".*${s}.*" |> (m: m != null)))
     );
 
-  # Decryption during evaluation writes the plaintext into /nix/store: world
-  # readable, and it survives every rotation of the credential itself.
+  # /nix/store is world-readable: flake/policies.nix#secrets-are-not-decrypted-at-eval
   # The registry itself is excepted: stating this rule means naming the idiom.
   nixSources =
     nixUnder "modules"
@@ -552,8 +519,7 @@
     |> builtins.filter (
       p: p != "flake/policies.nix"
     );
-  # A trailing comment that mentions the idiom is not the idiom; netbook's `sops #
-  # \`sops -d\` …` line is prose about a root-only path, not an eval-time decrypt.
+  # A trailing comment that mentions the idiom is not the idiom.
   codePart = l: l |> lib.splitString "#" |> builtins.head;
   decryptAtEval =
     nixSources
@@ -561,9 +527,7 @@
       p: hitsWhere p (l: l |> codePart |> hasInfix "sops -d")
     );
 
-  # `diff` over two decrypted documents prints both copies the moment they
-  # disagree — which is exactly when someone is reading. `cmp -s` answers the same
-  # question and prints nothing.
+  # `cmp -s` answers the question and prints nothing: flake/policies.nix#decrypted-documents-are-compared-not-printed
   printedDiff =
     shellScripts
     ++ taskfiles
@@ -577,10 +541,7 @@
     );
 
   # --- user access: one source of keys, no host-local key literals ----------
-  # Not "no keys at all" — `config.ssh.authorizedKeys.keys` is the fleet's
-  # break-glass list and every flake-managed host renders it. The rule is that
-  # nobody *else* pastes a key: CA-signed certs are the access path, and a
-  # second literal is how `authorized_keys` management creeps back.
+  # The break-glass list is the one exception: flake/policies.nix#ca-only-user-access
   keySourceFiles = [
     "modules/config/authorized-keys.nix"
     "modules/ssh-ca.nix"
@@ -601,16 +562,13 @@
         && anyMatchingLine p ".*(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp256) AAAA.*"
     );
 
-  # The agent-facing prose surfaces: the manual and every skill are read into
-  # context on each turn, so their size is a cost, not an aesthetic. Shrink-only:
-  # a cleanup lowers the number here in the same commit, and nothing may raise it.
+  # Agent-facing prose is a cost, not an aesthetic: flake/policies.nix#agent-prose-budget
   lineCount = p: (p |> builtins.readFile |> lib.splitString "\n" |> builtins.length) - 1;
   agentsLines = lineCount (root + "/AGENTS.md");
   skillFiles = treeFiles |> builtins.filter (p: p |> toString |> lib.hasSuffix "/SKILL.md");
   # Frontmatter is compiled metadata, not prose: `lib/skills.nix` turns it into the
-  # one-line index an agent carries (`name` + `description`), so 647 of the 5927
-  # raw SKILL.md lines were budgeted as context they never occupy. What a skill
-  # costs is the body loaded when it is opened, and that is what is counted.
+  # one-line index an agent carries (`name` + `description`), so what a skill costs
+  # is the body loaded when it is opened, and that is what is counted.
   frontmatterLines = p: let
     lines = p |> builtins.readFile |> lib.splitString "\n";
   in
@@ -620,8 +578,7 @@
   skillLines = skillFiles |> builtins.foldl' (acc: p: acc + lineCount p - frontmatterLines p) 0;
 
   # The prose budget as data (flake/prose-budget.nix): one measured body count per
-  # page, and a written reason above `argueAbove`. Comparing the record to the tree
-  # is what makes growth an edit someone reviews instead of a slide.
+  # page and, over `argueAbove`, the reason it earns the lines.
   proseBudget = import ./prose-budget.nix {inherit lib;};
   measuredOf = base: page:
     if lib.hasSuffix "/SKILL.md" page
@@ -668,19 +625,14 @@
   # productionShell/filesUnder/shUnder/goModUnder went with the predicates
   # that consumed them (the ledger data file was deleted in the same change).
 
-  # The documents, not the skills: `skills-cite-truth` already requires a skill to
-  # point at machine truth, and this is the prose half of the same rule. The list
-  # comes from `filesWithSuffix` and the root documents rather than the whole tree
-  # walk: this rule needs the documents, and forcing every tracked file into it was
-  # the recursion.
+  # The documents, not the skills — the prose half of the skill rule:
+  # flake/policies.nix#rules-are-cited-not-restated
   ruleDocs = ["AGENTS.md" "MANUAL.md" "README.md"] ++ filesWithSuffix "docs" ".md";
   namesPolicyFile = p: p |> read |> hasInfix "flake/policies.nix";
   citesPolicyId = p: p |> read |> hasInfix "[[flake/policies.nix#";
   uncitedRuleMentions = ruleDocs |> builtins.filter (p: namesPolicyFile p && !(citesPolicyId p));
 
-  # Truth, as a skill may cite it: a backticked repo path that RESOLVES, or a
-  # policy citation. Prose that describes a mechanism without naming the file
-  # that implements it is a second source of truth nobody can diff.
+  # Truth, as a skill may cite it: flake/policies.nix#skills-cite-truth
   repoRefPrefixes = ["modules/" "hosts/" "flake/" "lib/" "taskfiles/" "scripts/"];
   citedPaths = p:
     p
@@ -701,17 +653,14 @@
   skillName = p: baseNameOf (dirOf (toString p));
   skillsWithoutTruth = skillFiles |> builtins.filter (p: !(citesTruth p)) |> map skillName;
 
-  # A skill may name an option; it may not define one. A pasted `*.enable =`
-  # block is the module's value typed a second time, with no type check and no
-  # assertion behind it.
+  # A skill may name an option, never define one: flake/policies.nix#services-live-in-modules
   definesService = p:
     p
     |> builtins.readFile
     |> lib.splitString "\n"
     |> lib.any (l: l |> builtins.match "[[:space:]]+[A-Za-z][A-Za-z0-9.-]*\\.enable = (true|false);" |> (m: m != null));
   skillsDefiningServices = skillFiles |> builtins.filter definesService |> map skillName;
-  # Supervision is a record, not a feeling: one JSON line per judged candidate,
-  # and the automation label is gated on its verdicts (see `automation-is-earned`).
+  # Supervision is a record, not a feeling: flake/policies.nix#automation-is-earned
   ledger = ".agents/supervision.jsonl";
   ledgerLines =
     if root + "/${ledger}" |> builtins.pathExists
@@ -729,11 +678,8 @@
     then []
     else [(xs |> builtins.head)] ++ (xs |> builtins.tail |> takeWhile pred);
 
-  # A compositor swap inside `base-desktop-environment` is two configs fighting:
-  # niri/DMS are force-disabled while the profile that installed them, and their
-  # whole userland (zen, nautilus, portals, gnome-keyring), stays in the closure.
-  # 2026-10-22: scratch ran exactly that shape for days — dwl on screen, fleet
-  # desktop underneath. A host that disables a compositor has to fork the profile.
+  # flake/policies.nix#desktop-fork-not-disable
+  # 2026-10-22: scratch ran exactly that shape for days — dwl on screen, fleet desktop underneath.
   hostConfigs =
     root
     + "/hosts"

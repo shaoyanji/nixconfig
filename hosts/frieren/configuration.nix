@@ -17,9 +17,8 @@
     done
   '';
   # --ff-only into every checkout under the data volume; rules in .agents/deploy/hosts/frieren.md.
-  # Discovery is a scan, not a list: a checkout added under the volume is covered
-  # without editing this file. Arguments override the scan, which is how the
-  # behaviour is proven against scratch clones.
+  # Discovery is a scan, not a list: a checkout added under the volume is covered without editing
+  # this file. Arguments override the scan — how the behaviour is proven against scratch clones.
   checkoutFf = pkgs.writeShellScript "checkout-ff" ''
     set -u
     export PATH="${lib.makeBinPath [pkgs.git pkgs.openssh]}:$PATH"
@@ -79,13 +78,11 @@
     lib.filterAttrs (_: host: host.managed && host.kind == "nixos" && host.status == "active") self.inventory.hosts
   );
 
-  # Fleet cache warmer: builds every NixOS host's toplevel from the pushed
-  # flake so harmonia serves the closures to the whole LAN at wire speed.
-  # Uses the same github: source as system.autoUpgrade (eval works without
-  # the secrets submodule because modules/secrets.yaml is tracked in the
-  # main repo). Pins the current generation of each host under
-  # /nix/var/nix/gcroots/fleet/$h to prevent nix.gc from sweeping Harmonia paths.
-  # flake.lock refreshes stay manual: task infra:warm:cache UPDATE=1.
+  # Fleet cache warmer: builds every NixOS host's toplevel from the pushed flake so harmonia
+  # serves the closures to the LAN at wire speed. Same github: source as system.autoUpgrade (eval
+  # works without the secrets submodule — modules/secrets.yaml is tracked in the main repo). Pins
+  # each host's current generation under /nix/var/nix/gcroots/fleet/$h so nix.gc cannot sweep
+  # Harmonia paths. flake.lock refreshes stay manual: task infra:warm:cache UPDATE=1.
   fleetWarmCache = pkgs.writeShellScript "fleet-warm-cache" ''
     set -u
     fail=0
@@ -148,19 +145,17 @@ in {
     self.modules."profiles.hermes"
     self.modules."profiles.server-hardening"
     self.modules."profiles.laptop"
-    # desktop-client is infrastructure, not the desktop: it owns avahi/resolved/
-    # tailscale/fuse and the NAS mounts. The graphical stack lives in desktop.nix,
-    # which only the `desktop` specialisation imports. base-node and
-    # desktop-client are therefore load-bearing here, not chain duplicates;
-    # profiles.boot was the one true duplicate — base-node already carries it
-    # (chain-split 2026-11-24).
+    # desktop-client is infrastructure, not the desktop: it owns avahi/resolved/tailscale/fuse
+    # and the NAS mounts. The graphical stack lives in desktop.nix, imported only by the `desktop`
+    # specialisation. base-node and desktop-client are load-bearing here, not chain duplicates;
+    # profiles.boot was the one true duplicate — base-node already carries it (chain-split 2026-11-24).
     self.modules."profiles.desktop-client"
     ./dns.nix
     ./media-stack.nix
     ./transmission.nix
-    # ./paperless.nix — offloaded to delphi 2026-11-02; the module is kept in the
-    # tree so a switch-back is one import plus the shelter copy. See
-    # `open-frieren-offload` in AGENTS.nix and docs/service-offload.md.
+    # ./paperless.nix — offloaded to delphi 2026-11-02; the module stays in the tree so a
+    # switch-back is one import plus the shelter copy. See `open-frieren-offload` in AGENTS.nix
+    # and docs/service-offload.md.
     ./tools.nix
     ./networking.nix
     ./firewall-scope.nix
@@ -183,10 +178,9 @@ in {
     self.modules."profiles.nixbuild-client"
   ];
 
-  # Frieren signs SSH user certificates like the workstations (aristotle,
-  # poseidon): the CA private key is already deployed via sops-nix
-  # (modules/sops.nix → ~/.ssh/user_ca_key), so enable the client-cert
-  # config + rotate-ssh-cert helper here too.
+  # Frieren signs SSH user certificates like the workstations (aristotle, poseidon): the CA
+  # private key is already deployed via sops-nix (modules/sops.nix → ~/.ssh/user_ca_key), so the
+  # client-cert config + rotate-ssh-cert helper enable here too.
   ssh.ca.enableClient = true;
 
   # Overlay retired — the pihole-ftl fix landed upstream (Story: note
@@ -202,9 +196,9 @@ in {
     memoryMax = "64M";
   };
 
-  # Closed loop: 15-minute observation ledger + health endpoint. gatus watches
-  # /sentinel/status.json; `task ops:health` is the operator gate; the ledger is
-  # the episodic memory agents read. See modules/services/fleet-sentinel.nix.
+  # Closed loop: 15-minute observation ledger + health endpoint. gatus watches /sentinel/status.json;
+  # `task ops:health` is the operator gate; the ledger is the episodic memory agents read.
+  # See modules/services/fleet-sentinel.nix.
   services.fleetSentinel = {
     enable = true;
     # A prefill's own % is not evidence — it serves its new chunks first; the
@@ -219,8 +213,7 @@ in {
     watchUnits = [
       {unit = "nixos-upgrade.service";}
       {unit = "fleet-warm-cache.service";}
-      # Nightly classification drift: a failed run degrades this sentinel, so
-      # config that would fail its own gate is reported before the 04:00 deploy.
+      # Nightly classification drift: a failed run degrades this sentinel, so config that would fail its own gate is reported before the 04:00 deploy.
       {unit = "fleet-classification-gate.service";}
       {unit = "kg-ontology-check.service";}
       {unit = "restic-backups-frieren-local.service";}
@@ -236,18 +229,15 @@ in {
 
   sops.secrets."agent-turns-token" = {};
 
-  # Nightly drift gate: evaluates the pushed flake's host configs (the same ref
-  # autoUpgrade installs) one host per process, so a broken assertion or a
-  # misclassified unit is in the sentinel before it is deployed.
+  # Nightly drift gate: evaluates the pushed flake's host configs (the same ref autoUpgrade
+  # installs) one host per process, so a broken assertion or misclassified unit is in the sentinel before deployment.
   services.fleetClassificationGate.enable = true;
 
-  # Tailnet task control plane (modules/services/task-web.nix): loopback on
-  # 8490, published via the mount in hosts/frieren/reverse-proxy.nix.
+  # Tailnet task control plane (modules/services/task-web.nix): loopback on 8490, published via the mount in hosts/frieren/reverse-proxy.nix.
   services.taskWeb.enable = true;
 
-  # Offload the weekly fleet cache-warm builds (and any local builds) to
-  # nixbuild.net. Key: sops `nixbuild_ssh_key` → /root/.ssh/nixbuild
-  # (see modules/profiles/nixbuild-client.nix).
+  # Offload the weekly fleet cache-warm builds (and any local builds) to nixbuild.net.
+  # Key: sops `nixbuild_ssh_key` → /root/.ssh/nixbuild (see modules/profiles/nixbuild-client.nix).
   profiles.nixbuild-client.enable = true;
 
   # Degrades to the nixpkgs default when an LTS attr leaves the tree — a
@@ -262,9 +252,8 @@ in {
       ]
     };
 
-  # server-heavy-io-sensitive tier (Fact: inventory.toml): spinning /dev/sda —
-  # no full-store batch traversal.
-  # 1. Disable full-store batch traversal to prevent mechanical head thrashing.
+  # server-heavy-io-sensitive tier (Fact: inventory.toml): spinning /dev/sda — no full-store
+  # batch traversal, which would thrash the mechanical head.
   nix.optimise.automatic = lib.mkForce false;
 
   # 2. Strict cgroup v2 I/O safety guardrails in case nix-optimise is manually triggered.

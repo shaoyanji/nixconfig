@@ -8,46 +8,38 @@
   nginxPkgs,
   ...
 }: let
-  # LAN wildcard TLS: private CA (modules/config/tls/frieren-lan-ca.pem,
-  # trusted fleet-wide via security.pki) signs *.frieren.lan; the leaf key is
-  # sops-rendered at /run/secrets/tls-frieren-wildcard-key. Bitwarden clients
-  # refuse plain HTTP, so vault (and HA) must be served over TLS.
-  # Direct path (NO toString): the store snapshot must keep its string
-  # context so the pem lands in the system closure — with toString the
-  # referenced file can be absent at activation time and nginx fails with
+  # LAN wildcard TLS: private CA (modules/config/tls/frieren-lan-ca.pem, trusted fleet-wide via
+  # security.pki) signs *.frieren.lan; the leaf key is sops-rendered at /run/secrets/tls-frieren-wildcard-key.
+  # Bitwarden clients refuse plain HTTP, so vault (and HA) must be served over TLS.
+  # Direct path (NO toString): the store snapshot must keep its string context so the pem lands in
+  # the system closure — with toString the file can be absent at activation and nginx fails with
   # "cannot load certificate".
   tlsCertificate = ../../modules/config/tls/frieren-lan-wildcard.pem;
   tlsCertificateKey = "/run/secrets/tls-frieren-wildcard-key";
 
-  # The tailnet FQDN needs its own certificate: a browser pointed at
-  # `frieren.<tailnet>.ts.net` rejects the `*.frieren.lan` wildcard (name
-  # mismatch), which is why the tailnet URL looked unreachable while the LAN one
-  # worked. `tailscale cert` issues a publicly trusted one; the renewal unit below
-  # refreshes it before the 90-day expiry, and the key stays group-readable for
-  # the nginx user.
+  # The tailnet FQDN needs its own certificate: a browser pointed at `frieren.<tailnet>.ts.net`
+  # rejects the `*.frieren.lan` wildcard (name mismatch) — why the tailnet URL looked unreachable
+  # while the LAN one worked. `tailscale cert` issues a publicly trusted one; the renewal unit below
+  # refreshes before the 90-day expiry, the key group-readable for nginx.
   tailnetName = "frieren.cloudforest-kardashev.ts.net";
   tailnetCertDir = "/var/lib/tailscale-certs";
   tailnetCertificate = "${tailnetCertDir}/${tailnetName}.crt";
   tailnetCertificateKey = "${tailnetCertDir}/${tailnetName}.key";
 
-  # Served from a MUTABLE path: a store path in this closure means a markdown
-  # edit forces a frieren rebuild. `task dev:site:deploy` renames the symlink;
-  # the build stays Nix, only delivery is transient.
+  # Served from a MUTABLE path: a store path in this closure means a markdown edit forces a frieren
+  # rebuild. `task dev:site:deploy` renames the symlink; the build stays Nix, only delivery is transient.
   docsRoot = "/var/lib/fleet-docs-site/current";
 
-  # The cache policy for compiled static trees, shared with the UDS bridge
-  # (modules/config/nginx-static-cache.nix) so the two servers cannot disagree.
+  # The cache policy for compiled static trees, shared with the UDS bridge (modules/config/nginx-static-cache.nix) so the two servers cannot disagree.
   staticCache = import ../../modules/config/nginx-static-cache.nix;
 
-  # FTL's admin UI binds loopback only (hosts/frieren/dns.nix). Read the address
-  # back from that declaration instead of repeating the port here, so the bind
-  # and this proxy cannot drift apart.
+  # FTL's admin UI binds loopback only (hosts/frieren/dns.nix). The address reads back from that
+  # declaration instead of repeating the port here, so bind and proxy cannot drift apart.
   piholeUi = "http://${lib.head (lib.splitString "," config.services.pihole-web.ports)}";
 
-  # TLS vhost boilerplate as a pipe: `spec |> mkTlsVhost` — the spec carries
-  # only what differs (locations, aliases, a custom listen); the wildcard cert
-  # pair and addSSL come from here. A spec's `listen` overrides the LAN pair
-  # (ha, whose :80 listener the service-exposure registry contributes).
+  # TLS vhost boilerplate as a pipe: `spec |> mkTlsVhost` — the spec carries only what differs
+  # (locations, aliases, a custom listen); the wildcard cert pair and addSSL come from here.
+  # A spec's `listen` overrides the LAN pair (ha, whose :80 listener the service-exposure registry contributes).
   lanTlsListen = [
     {
       addr = "0.0.0.0";
@@ -68,12 +60,10 @@
     }
     // spec;
 
-  # The page is COMPILED from the service registry in `config`, not written
-  # here: a hand-kept list outlives the services it names (this file still
-  # advertised `pdf.frieren.lan` after Stirling moved to delphi). The
-  # registry lives at the bottom of this file; the asserts in
-  # `modules/services/service-portal.nix` fail the build when a card has no
-  # owner.
+  # The page is COMPILED from the service registry in `config`, not written here: a hand-kept list
+  # outlives the services it names (this file still advertised `pdf.frieren.lan` after Stirling
+  # moved to delphi). The registry lives at the bottom of this file; the asserts in
+  # modules/services/service-portal.nix fail the build when a card has no owner.
   landingPage = config.services.servicePortal.pages.lan;
   tailscaleCertFrierenJob = systemdJobs.mkTimerJob {} {
     description = "Issue/renew the Tailscale TLS certificate for ${tailnetName}";
@@ -105,14 +95,12 @@
 in {
   imports = [self.modules."services.service-portal"];
 
-  # The publish path is a symlink, so the directory must exist before nginx
-  # reads it; `d` leaves an existing symlink alone.
+  # The publish path is a symlink, so the directory must exist before nginx reads it; `d` leaves an existing symlink alone.
   systemd.tmpfiles.rules = [
     "d /var/lib/fleet-docs-site 0775 root users -"
   ];
 
-  # EXP-024: serve the same compiled site the vhost serves, over a UNIX socket.
-  # The bridge takes the site as a value, so one eval instantiates it once.
+  # EXP-024: serve the same compiled site the vhost serves, over a UNIX socket. The bridge takes the site as a value, so one eval instantiates it once.
   services.udsStaticBridge = {
     enable = true;
     socketPath = "/run/uds-docs/docs.sock";
@@ -120,11 +108,10 @@ in {
   };
 
   # --- Service portal: the page, from the registry ----------------------------
-  # One entry per card. Keys under `exposed` services (immich, paperless, …) are
-  # the `profiles.serviceExposure` keys, so the address and badge come from the
-  # same place the firewall and vhost do; the rest name a vhost this file
-  # serves. A key that matches neither is a card nothing serves, and
-  # `modules/services/service-portal.nix` asserts that at eval.
+  # One entry per card. Keys under `exposed` services (immich, paperless, …) are the
+  # `profiles.serviceExposure` keys, so address and badge come from the same place the firewall and
+  # vhost do; the rest name a vhost this file serves. A key matching neither is a card nothing
+  # serves, and modules/services/service-portal.nix asserts that at eval.
   services.servicePortal = {
     enable = true;
     title = "frieren";

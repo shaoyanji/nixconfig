@@ -14,9 +14,8 @@
   # The backup whose repository the restore drill below verifies.
   resticBackup = config.services.restic.backups.frieren-local;
 
-  # `restic check` validates repository structure/consistency; the sampled
-  # restore proves the data actually comes back. Fails loudly (non-zero exit)
-  # so a broken repo cannot pass silently. Used by restic-drill.service below.
+  # `restic check` validates repository structure/consistency; the sampled restore proves the
+  # data actually comes back. Fails loudly so a broken repo cannot pass silently. Used by restic-drill.service below.
   resticDrill = pkgs.writeShellScript "restic-drill" ''
     set -euo pipefail
     export RESTIC_REPOSITORY=${lib.escapeShellArg (toString resticBackup.repository)}
@@ -33,15 +32,13 @@
     scratch=$(${pkgs.coreutils}/bin/mktemp -d /srv/backup/.restic-drill.XXXXXX)
     trap '${pkgs.coreutils}/bin/rm -rf "$scratch"' EXIT
     "$restic" restore "$latest" --target "$scratch" --include /srv/private/home-assistant
-    # Assert real restored content: configuration.yaml is an absolute symlink
-    # into /etc, so `test -f` would resolve the LIVE file and prove nothing.
+    # Assert real restored content: configuration.yaml is an absolute symlink into /etc, so `test -f` would resolve the LIVE file and prove nothing.
     test -d "$scratch/srv/private/home-assistant"
     test -n "$(${pkgs.findutils}/bin/find "$scratch/srv/private/home-assistant" -type f -print -quit)"
     echo "restic drill OK: restored a sample from snapshot $latest"
   '';
 
-  # Ledger projection; see scripts/task/turns-fuse.sh. Runs as the checkout owner
-  # (flake eval as root fails on libgit2 ownership), dropping to postgres for psql only.
+  # Ledger projection; see scripts/task/turns-fuse.sh. Runs as the checkout owner (flake eval as root fails on libgit2 ownership), dropping to postgres for psql only.
   turnsFuse = pkgs.writeShellScript "turns-fuse" ''
     set -euo pipefail
     cd ${lib.escapeShellArg "${user.home}/Documents/nixconfig"}
@@ -72,9 +69,7 @@
       import uuid
       import websockets
 
-      # delphi's gatus answers here since frieren's own was retired on
-      # 2026-11-04 (Story: note frieren-ops-history); loopback on this host
-      # now has no monitor UI behind it.
+      # delphi's gatus answers here since frieren's own was retired 2026-11-04 (Story: note frieren-ops-history); loopback now has no monitor UI behind it.
       endpoint = "http://100.123.145.53:8181/api/v1/endpoints/statuses"
       try:
           req = urllib.request.Request(endpoint, headers={"User-Agent": "FleetGatusReporter/1.0"})
@@ -223,11 +218,10 @@
     run_agent_cascade() {
       local prompt="$1" hermes_env
 
-      # Tier 1 is the OAuth account route: a nightly audit is many requests and
-      # the key's free tier is ~20 a day, so one 429 there ended the job. The
-      # fallback tiers read their keys from these files — agy reads
-      # GEMINI_API_KEY only under modelProvider=gemini, which this no longer
-      # sets. Rendered LAST, so the sops-owned file wins over ~/.hermes/.env.
+      # Tier 1 is the OAuth account route: a nightly audit is many requests and the key's free
+      # tier is ~20/day, so one 429 there ended the job. Fallback tiers read keys from these files —
+      # agy reads GEMINI_API_KEY only under modelProvider=gemini, which this no longer sets.
+      # Rendered LAST, so the sops-owned file wins over ~/.hermes/.env.
       for hermes_env in "${user.home}/.hermes/.env" "${user.home}/.config/hermes/hermes.env"; do
         if [ -f "$hermes_env" ]; then
           set -a
@@ -256,8 +250,7 @@
         echo "=== [$(date)] WARN: freebuff-headless failed. Attempting Tier 3 fallback... ===" >&2
       fi
 
-      # Tier 3 is `hermes chat -q … --oneshot -Q`, not top-level `hermes -q`. Why:
-      # .agents/deploy/hosts/frieren.md §"Agent scheduler".
+      # Tier 3 is `hermes chat -q … --oneshot -Q`, not top-level `hermes -q` — .agents/deploy/hosts/frieren.md §"Agent scheduler".
       if command -v hermes >/dev/null 2>&1 || [ -x "/run/current-system/sw/bin/hermes" ]; then
         echo "=== [$(date)] Agent Cascade: Attempting Tier 3 (hermes) ==="
         local hermes_bin
@@ -270,9 +263,8 @@
         echo "=== [$(date)] WARN: hermes failed. ===" >&2
       fi
 
-      # Tier 4 was Crush. Retired 2026-11-06: its free credits are exhausted, so a
-      # call there burned a turn and failed. Three tiers is the cascade now — do not
-      # add Crush back without a paid quota (see `.agents/skills/crush`).
+      # Tier 4 was Crush. Retired 2026-11-06: free credits exhausted, so a call there burned a turn
+      # and failed. Three tiers is the cascade — do not add Crush back without a paid quota (see `.agents/skills/crush`).
       echo "=== [$(date)] ERROR: All agent execution tiers in cascade failed. ===" >&2
       return 1
     }
@@ -288,9 +280,8 @@
       exit 0
     fi
 
-    # The outcome of an audit is state, not prose: the unit writes its record
-    # to /var/lib/agy-system (not $HOME — the sentinel runs ProtectHome), and
-    # SYSTEM.md keeps its one human/agent owner. Why:
+    # The outcome of an audit is state, not prose: the unit writes its record to /var/lib/agy-system
+    # (not $HOME — the sentinel runs ProtectHome), and SYSTEM.md keeps its one human/agent owner —
     # .agents/deploy/hosts/frieren.md §"Agent scheduler".
     STATE_DIR="''${AGY_STATE_DIR:-/var/lib/agy-system}"
     if ! mkdir -p "$STATE_DIR" 2>/dev/null; then
@@ -305,8 +296,7 @@
       fi
     }
 
-    # A Persistent timer fires seconds into boot, so the audit waits for the host to
-    # settle. Why: .agents/deploy/hosts/frieren.md §"Agent scheduler".
+    # A Persistent timer fires seconds into boot, so the audit waits for the host to settle — .agents/deploy/hosts/frieren.md §"Agent scheduler".
     SETTLE_SECS=''${AGY_BOOT_SETTLE_SECS:-600}
     UPTIME_FILE=''${AGY_UPTIME_FILE:-/proc/uptime}
     UPTIME_SECS=$(cut -d. -f1 "$UPTIME_FILE")
@@ -329,10 +319,9 @@
     FAILED_SYS=$( (systemctl --failed --no-pager --plain --quiet | grep -v "0 loaded" || true) | wc -l)
     FAILED_USER=$( (systemctl --user --failed --no-pager --plain --quiet | grep -v "0 loaded" || true) | wc -l)
 
-    # Read the backup and upgrade failures BEFORE reset-failed. A reset sets the
-    # unit's Result back to success, so a count taken afterwards reads 0 and the
-    # quiet path calls a lost backup clean — measured 2026-11-26: burgernas died
-    # at 04:20 with exit 130 and the same audit reported "backups clean".
+    # Read backup and upgrade failures BEFORE reset-failed. A reset sets the unit's Result back to
+    # success, so a count taken afterwards reads 0 and the quiet path calls a lost backup clean —
+    # measured 2026-11-26: burgernas died 04:20 exit 130 and the same audit reported "backups clean".
     BACKUP_FAILS=$( (systemctl is-failed postgresqlBackup-immich.service restic-backups-frieren-local.service restic-backups-frieren-burgernas.service backup-vaultwarden.service 2>/dev/null | grep failed || true) | wc -l)
     UPGRADE_FAILED=0
     if systemctl is-failed nixos-upgrade.service >/dev/null 2>&1; then
@@ -360,8 +349,7 @@
 
     # --- STEP 2: System One Decision Triage (Julia-1 & Laya) ---
     echo "=== [$(date)] Step 2: Running System One Decision Triage (Julia-1) ==="
-    # TOON on disk, one decode, structural count. A grep here reported 0 on any
-    # reformatting, which reads as "no TIER 1 repairs" and decides nothing else.
+    # TOON on disk, one decode, structural count. A grep here reported 0 on any reformatting, which reads as "no TIER 1 repairs" and decides nothing.
     TRIAGE_TOON="/tmp/systemone-system-triage.toon"
     TIER1_COUNT=0
     if command -v systemone-decision >/dev/null 2>&1; then
@@ -426,9 +414,8 @@
     fi
   '';
 
-  # Four daytime slots clear of the 03:00-05:30 window, each an even share of
-  # the day's remaining allowance (25/hour burst); a missed slot is not caught
-  # up. Design: .agents/deploy/hosts/frieren.md §"Agent scheduler" + note
+  # Four daytime slots clear of the 03:00-05:30 window, each an even share of the day's remaining
+  # allowance (25/hour burst); a missed slot is not caught up. Design: .agents/deploy/hosts/frieren.md §"Agent scheduler" + note
   # image-daily-queue. Tools are prepended to PATH: cpg still lives in the user
   # profile, agy no longer does — the judge needs it from the closure or every
   # slot fails its verdict step.
@@ -770,15 +757,13 @@ in {
     # leaves ~18 GB of the 118.5 GB tier for transcode/thumb scratch.
     maxSize = "100g";
     # Why: docs/steam-cache.md §"Steering, and the shape that broke matchmaking" —
-    # `content` names only the download CDNs, so `cm-*` resolves publicly by
-    # construction; a zone record caught the connection manager and broke
-    # matchmaking (2026-10-28).
+    # `content` names only the download CDNs, so `cm-*` resolves publicly by construction;
+    # a zone record caught the connection manager and broke matchmaking.
     dnsSteer = "content";
     dnsSteerDomains = ["cache9-fra1.steamcontent.com"];
     prefill = {
-      # Armed 2026-10-28. The pin a fill needs lives in the unit itself
-      # (`BindReadOnlyPaths` over the four resolver files, in this unit's mount
-      # namespace only), so this window no longer needs the zone-wide
+      # The pin a fill needs lives in the unit itself (`BindReadOnlyPaths` over
+      # the four resolver files, in this unit's mount namespace only), so this window no longer needs the zone-wide
       # `address=` override that broke Dota matchmaking — LAN DNS is untouched
       # before, during and after a run. A run that finds everything current
       # costs a login and ~76 KB; only changed depots move.

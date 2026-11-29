@@ -158,7 +158,7 @@ the egress lanes are only ever `bulk`, `us`, `local`, and they exist only on
 | `checks:egress:identity` | the note records AS names, no public address | no |
 | `checks:egress:route` | lanes are tailnet IPs, proxies bind the tailnet address, one door | no |
 | `checks:egress:flags` | `execArgs` and `main.go` agree; lane flags have no default | no |
-| `checks:docs:egress` | the prose states the compiled ports and lane hosts | no |
+| `checks:docs:egress` | this page and the two port tables state the compiled ports, lane hosts and client counts | no |
 | `checks:egress:lanes` | both proxies answer a `CONNECT`, with a bulk control | yes |
 | `checks:egress:broker` | the door serves and a named lane arrives through it | yes |
 

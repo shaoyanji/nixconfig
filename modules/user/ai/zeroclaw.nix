@@ -95,9 +95,10 @@
     current schema set, call `tool_search` first and then invoke the named
     tool. They are the approved network tools; shell `curl`/`wget` is only for
     a narrow API or file-transfer case those tools cannot express, and it is
-    not a way around approval policy. When the user has explicitly asked for a
-    bounded shell command, pass the shell tool's boolean `approved` argument
-    as true instead of omitting it and repeatedly hitting the same denial.
+    not a way around approval policy. Raw `shell` is not model-callable. When
+    no fixed read-only alias expresses the command, use
+    `fleet_host_control__approved_shell`; the operator sees the full command in
+    the approval decision.
     Tavily is the primary search lane
     because the shared sops env carries `TAVILY_API_KEY`; the FreeSerp skill
     is only the keyless last resort. DuckDuckGo rate-limits this shared NAT
@@ -114,8 +115,8 @@
 
     ## Resident worker capabilities
 
-    Use the bounded helper commands instead of ad hoc package installation or
-    unrestricted shell pipelines:
+    Use the bounded helper commands through `fleet_host_control__approved_shell`
+    instead of ad hoc package installation or unrestricted shell pipelines:
 
     ```sh
     zeroclaw-system-stats
@@ -206,7 +207,7 @@
     description = "Bounded fixed lumi host inspection and maintenance controls. Mutating controls start systemd-owned lanes; they never edit units, packages, or Home Manager directly."
     version = "0.1.0"
     prompts = ["""
-    Use `fleet_host_control__system_stats` for machine memory, load, disk, pressure and fixed service state. Use status, journal, and nixconfig git aliases for fixed read-only inspection. Mutating start aliases only queue the exact systemd-owned lane; inspect the corresponding status afterward. Never improvise broad shell commands when a fixed alias exists.
+    Use `fleet_host_control__system_stats` for machine memory, load, disk, pressure and fixed service state. Use status, journal, and nixconfig git aliases for fixed read-only inspection. Raw `shell` is not model-callable. Use `fleet_host_control__approved_shell` only when no fixed alias covers the command; it requires operator approval and remains constrained by the executable allowlist and risk policy. Mutating start aliases only queue the exact systemd-owned lane; inspect the corresponding status afterward.
     """]
 
     [[tools]]
@@ -290,6 +291,14 @@
     locked_args = { command = "git -C ${cfg.repoDir} diff --stat" }
 
     [[tools]]
+    name = "approved_shell"
+    description = "Run a bounded shell command only after operator approval. Use only when no fixed read-only alias covers the inspection; the full command is part of the approval decision."
+    kind = "shell"
+    command = "{{command}}"
+    args = { command = "Complete bounded shell command using approved executables" }
+    timeout_secs = 60
+
+    [[tools]]
     name = "home_manager_switch_start"
     description = "Start the bounded clanker-backed Home Manager switch lane without waiting. Requires operator approval."
     kind = "builtin"
@@ -364,7 +373,7 @@
 
     The canonical vault on lumi is `${config.home.homeDirectory}/vaults/personal`, a git checkout of `shaoyanji/Obsidian-Git-Sync`. Do not invent another vault path. qmd comes from the pinned `llm-agents.nix` package in the Home Manager closure; never install it with npm, bun, cargo, or pip.
 
-    Query memory read-only through the MCP tools: `qmd__query` for search, `qmd__get` for one document, `qmd__multi_get` for bounded batch retrieval, `qmd__status` for index health, and `qmd__metadata` for metadata discovery. Their schemas are deferred; call `tool_search` first when they are not visible. On lumi prefer typed `lex` searches with `rerank = false`; vector expansion and reranking are too expensive for this host. The shell wrapper remains the approval-gated fallback:
+    Query memory read-only through the MCP tools: `qmd__query` for search, `qmd__get` for one document, `qmd__multi_get` for bounded batch retrieval, `qmd__status` for index health, and `qmd__metadata` for metadata discovery. Their schemas are deferred; call `tool_search` first when they are not visible. On lumi prefer typed `lex` searches with `rerank = false`; vector expansion and reranking are too expensive for this host. The shell wrapper remains the approval-gated fallback through `fleet_host_control__approved_shell`:
 
     ```sh
     zeroclaw-qmd search "<query>" -c vault
@@ -408,7 +417,7 @@
     {
       name = "TOOLS.md";
       path = pkgs.writeText "zeroclaw-agent-TOOLS.md" ''
-        Prefer built-in file, memory, search, fetch, cron and git tools where available. Built-in tools may be deferred; if one is not visible, call `tool_search` first and then use the exact registered name. Use `web_search_tool` first for public web search; `fleet_web_search__web_search` is the keyless fallback. Use `web_fetch` for known URLs; it falls back to firecrawl-local when a plain fetch is insufficient. For crawl/map/browser orchestration, prefer the bounded helpers below rather than improvising raw shell pipelines:
+        Prefer built-in file, memory, search, fetch, cron and git tools where available. Built-in tools may be deferred; if one is not visible, call `tool_search` first and then use the exact registered name. Use `web_search_tool` first for public web search; `fleet_web_search__web_search` is the keyless fallback. Use `web_fetch` for known URLs; it falls back to firecrawl-local when a plain fetch is insufficient. Raw `shell` is not model-callable. Fixed `fleet_host_control__*_status`, `*_logs`, and `nixconfig_git_*` aliases are the ungated inspection lane; `fleet_host_control__approved_shell` is the approval-gated lane for the bounded helper commands below when no fixed alias exists. For crawl/map/browser orchestration, prefer the bounded helpers below rather than improvising approved-shell pipelines:
 
         - `fleet_host_control__system_stats` (or `zeroclaw-system-stats`) for machine memory, load, disk, pressure and service state as JSON.
         - `zeroclaw-scrape scrape URL` for one direct firecrawl-local extraction; `map URL` for link discovery; `crawl-start`, `crawl-status`, `crawl-fetch` for bounded asynchronous crawls.
@@ -420,7 +429,7 @@
         - `zeroclaw-mataroa-publish SLUG TITLE BODYFILE` saves a draft through delphi's Mataroa console by default; pass `--publish` only when publication was explicitly approved in the current turn.
         - `zeroclaw-blog-draft SLUG TITLE BODYFILE [--force]` authors a bounded Jekyll draft from a workspace artifact; `zeroclaw-blog-publish SLUG [--force]` prepares that draft in the workspace clone, and `--publish` is allowed only when the operator explicitly approved publication in the current turn.
 
-        Use `zeroclaw-agent-run` for memory-capped batch execution, especially browser-start/browser-fetch, Cloudinary uploads and blog operations that can exceed the 20-second shell timeout. Use the dedicated tmux socket only for visible worker lanes. Use `zeroclaw-self-config` for whitelisted self-settings; never edit `config.toml` directly. Use `qmd__query`, `qmd__get`, `qmd__multi_get`, `qmd__status`, and `qmd__metadata` for vault/nixconfig memory; call `tool_search` first when their schemas are deferred. Never invoke raw `qmd` through shell, which would use the daemon-private cache split-brain; `zeroclaw-qmd` is only the approval-gated fallback. The canonical nixconfig checkout is read-only inspection context inside the daemon; mutations belong in fixed systemd or clanker lanes. Use `fleet_host_control__home_manager_switch_start` or `home_manager_update_start` for bounded Home Manager work and the matching status alias afterward; never invoke home-manager directly.
+        Use `zeroclaw-agent-run` inside `fleet_host_control__approved_shell` for memory-capped batch execution, especially browser-start/browser-fetch, Cloudinary uploads and blog operations that can exceed the 20-second shell timeout. Use the dedicated tmux socket only for visible worker lanes. Use `zeroclaw-self-config` for whitelisted self-settings; never edit `config.toml` directly. Use `qmd__query`, `qmd__get`, `qmd__multi_get`, `qmd__status`, and `qmd__metadata` for vault/nixconfig memory; call `tool_search` first when their schemas are deferred. Never invoke raw `qmd` through approved shell, which would use the daemon-private cache split-brain; `zeroclaw-qmd` is only the approval-gated fallback. The canonical nixconfig checkout is read-only inspection context inside the daemon; mutations belong in fixed systemd or clanker lanes. Use `fleet_host_control__home_manager_switch_start` or `home_manager_update_start` for bounded Home Manager work and the matching status alias afterward; never invoke home-manager directly.
       '';
     }
     {

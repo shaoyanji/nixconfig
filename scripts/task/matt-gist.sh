@@ -8,7 +8,7 @@
 # into `lib/matt/resume.json` and everything else checks that copy.
 #
 #   matt-gist.sh pull        fetch the gists into the cache
-#   matt-gist.sh sync        copy the projection of the canonical resume into the repo
+#   matt-gist.sh sync        reconcile: canonical -> repo, or a direct projection edit -> canonical
 #   matt-gist.sh sync-de     write the German corpus to $CONFIG/lebenslauf.json
 #   matt-gist.sh drift       repo copy vs canonical, then role/project coverage (default)
 #   matt-gist.sh push        what the gists would say; PUSH_APPLY=1 writes them
@@ -109,12 +109,74 @@ sync() {
     echo "no resume: $base is absent and the cache is empty (run pull)" >&2
     return 1
   }
-  jq -S "$project_jq" "$src" >"$vendored.tmp" || {
+  proj=$(mktemp)
+  jq -S "$project_jq" "$src" >"$proj" || {
     echo "not JSON: $src" >&2
-    rm -f "$vendored.tmp"
+    rm -f "$proj"
     return 1
   }
-  mv "$vendored.tmp" "$vendored"
+  cur=""
+  [ -s "$vendored" ] && cur=$(jq -S . "$vendored" 2>/dev/null)
+
+  if [ -n "$cur" ] && [ "$cur" = "$(cat "$proj")" ]; then
+    printf 'resume: vendored projection already matches %s\n' "$src"
+    rm -f "$proj"
+    return 0
+  fi
+
+  headv=$(git -C "$repo" show HEAD:lib/matt/resume.json 2>/dev/null | jq -S . 2>/dev/null)
+  if [ -z "$cur" ] || [ "$cur" = "$headv" ]; then
+    # The projection is untouched since the last sync, so the canonical moved:
+    # forward-sync, the direction this task always had.
+    cp "$proj" "$vendored.tmp"
+    mv "$vendored.tmp" "$vendored"
+    rm -f "$proj"
+    printf 'synced %s -> lib/matt/resume.json (%s roles, %s projects, contact block stripped)\n' \
+      "$src" "$(jq '.work | length' "$vendored")" "$(jq '.projects | length' "$vendored")"
+    return 0
+  fi
+  rm -f "$proj"
+
+  # The vendored projection carries a direct edit the canonical lacks — the
+  # recurring fight where the pin reverted a deliberate upstream edit (the
+  # 66da7de9 summary line, reverted twice on 2026-11-29). The strip is lossy
+  # only in the five contact fields, so the edit can travel upstream instead:
+  # merge those fields back from the canonical and write it. The projection of
+  # the new canonical is then exactly the edited vendored file, and the edit
+  # survives every future sync. A botched write restores the backup and fails.
+  jq -e 'type == "object" and (.work | type == "array")' "$vendored" >/dev/null 2>&1 || {
+    echo "sync: $vendored is edited but not a JSON Resume document; refusing to carry it upstream" >&2
+    return 1
+  }
+  cp "$src" "$src.sync-backup"
+  if jq --slurpfile c <(jq -c . "$src") '
+    .basics = ((.basics // {}) + ({
+      email: $c[0].basics.email, phone: $c[0].basics.phone,
+      location: $c[0].basics.location, image: $c[0].basics.image,
+      signature: $c[0].basics.signature
+    } | with_entries(select(.value != null))))
+  ' "$vendored" >"$src.sync-tmp" && jq -e . "$src.sync-tmp" >/dev/null 2>&1; then
+    mv "$src.sync-tmp" "$src"
+  else
+    rm -f "$src.sync-tmp"
+    echo "sync: could not merge the contact block back; canonical left untouched" >&2
+    return 1
+  fi
+  # Round-trip proof: the projection of the canonical just written must be the
+  # edited vendored file byte for byte. Anything else means the merge lied.
+  proof=$(mktemp)
+  jq -S "$project_jq" "$src" >"$proof"
+  if [ "$(cat "$proof")" != "$cur" ]; then
+    rm -f "$proof"
+    cp "$src.sync-backup" "$src"
+    echo "sync: round-trip mismatch — backup restored, vendored edit NOT carried upstream" >&2
+    return 1
+  fi
+  rm -f "$proof"
+  printf 'projection edit carried upstream into %s (backup at %s.sync-backup); the edit now survives the pin\n' \
+    "$src" "$src"
+  [ "$src" != "$base" ] &&
+    echo "sync: note — canonical here is the gist cache, not $base; apply the edit to the gist or it reverts on the next host without a base file" >&2
   printf 'synced %s -> lib/matt/resume.json (%s roles, %s projects, contact block stripped)\n' \
     "$src" "$(jq '.work | length' "$vendored")" "$(jq '.projects | length' "$vendored")"
 }

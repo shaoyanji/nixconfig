@@ -261,8 +261,10 @@ tasks:
     cmds:
       - bash scripts/task/matt-gist.sh pull
 
-  # The resume is the fact and the page is the prose: this copies the canonical
-  # JSON Resume (the appflow base file) into the repo so the build stays pure.
+  # The resume is the fact and the page is the prose: this reconciles the
+  # canonical JSON Resume (the appflow base file) with the repo projection —
+  # canonical moves forward, a direct projection edit travels upstream into
+  # the canonical file instead of being reverted — so the build stays pure.
   matt:gist:sync:
     desc: Copy the canonical resume into lib/matt/resume.json (the page's source of truth)
     cmds:

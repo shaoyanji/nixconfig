@@ -745,14 +745,12 @@ tasks:
   checks:policies:fixtures:
     desc: Regression fixture for checks:policies (the predicates, then the gate's throws)
     summary: >
-      Proves the predicates fail on inputs checked out of history, not retyped:
-      `4831b449^` declares the substituter keys and never repeats them on the
-      build command, `ddb19d1c^` decrypts without the resolver, and `eddcd110`
-      recorded agent-browser at 187 against a page carrying 201 (instabox
-      167/200). Then the gate itself, on a `git archive HEAD` copy: the planted
-      past script, a citation to a missing id, and a rule stripped of its only
-      citation each exit nonzero naming the fault, and the restored tree
-      passes. Five flake evals, ~65 s, no network.
+      Proves the predicates fail on inputs checked out of history: `4831b449^`
+      declares substituter keys without repeating them, `ddb19d1c^` decrypts
+      without the resolver, and `eddcd110` records agent-browser at 187 against
+      201 (instabox 167/200). The gate itself must refuse the planted script, a
+      dangling citation, an uncited rule and a wrong prose-budget count, naming
+      each fault, then pass when restored. Six gate invocations, no network.
     cmds:
       - bash tests/policies/run.sh
 

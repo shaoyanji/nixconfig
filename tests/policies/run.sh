@@ -19,10 +19,11 @@
 # Those cases drive the predicates. The last section drives the GATE: a
 # `git archive HEAD` copy with `ddb19d1c^`'s script put back must make
 # `checks.<system>.policies` exit nonzero and name the rule; a citation to an id
-# the corpus lacks and a rule stripped of its only citation must each fail by
-# name too; and the restored tree must pass. A predicate that can fail is not a
-# gate that does: the throw, the citation checks and the exit status are what CI
-# refuses on, so each gets its own red.
+# the corpus lacks, a rule stripped of its only citation, and one wrong line
+# count in `flake/prose-budget.nix` must each fail by name; and the restored
+# tree must pass. A predicate that can fail is not a gate that does: the throw,
+# the citation checks and the exit status are what CI refuses on, so each gets
+# its own red.
 #
 # Exit: 0 every case behaves, 2 the fixture cannot run.
 set -uo pipefail
@@ -215,7 +216,28 @@ cat "$tmp/nix-patterns.md" >"$tree/docs/nix-patterns.md"
 gate_red "a policy no document cites" \
   "a policy is enforced but no document cites it (invisible gate):" "negative-cache-disabled" "$tmp/gate-uncited.log"
 restore docs/nix-patterns.md
-gate_green "the tree passes again once both citations are back" "$tmp/gate-final.log"
+
+# The prose-budget probe above proves the measurement; this proves the gate
+# refuses when that measurement and the record disagree. One count is enough:
+# the drift detail must name the page, not merely lower a total.
+if ! python3 - "$tree/flake/prose-budget.nix" <<'PYSEED'
+import re
+import sys
+path = sys.argv[1]
+s = open(path).read()
+s, n = re.subn(r'("\.agents/skills/agent-browser/SKILL\.md" = )\d+;', r'\g<1>0;', s, count=1)
+if n != 1:
+    raise SystemExit('fixture: agent-browser budget anchor missing')
+open(path, 'w').write(s)
+PYSEED
+then
+  echo "fixture: cannot seed the prose-budget drift" >&2
+  exit 2
+fi
+gate_red "a tree whose prose budget disagrees with agent-browser" \
+  "✗ agent-prose-budget" ".agents/skills/agent-browser/SKILL.md" "$tmp/gate-budget-red.log"
+restore flake/prose-budget.nix
+gate_green "the tree passes again once the citations and budget are back" "$tmp/gate-final.log"
 
 echo "== resolver message"
 err="$(NIXCONFIG_ROOT="$tmp" bash -c '. "$1/scripts/task/lib/paths.sh"; secret_get "[\"k\"]"' _ "$repo" 2>&1 >/dev/null)"

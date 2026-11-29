@@ -189,14 +189,17 @@ is_quiet() {
 }
 
 # A download job's own companion files: the checksums a payload is verified
-# against and the log the job writes. They are never the payload, and a model
-# asked to place one answers "documents" or "software" at random. The same list
+# against, its readme, and the log the job writes. They are never the payload,
+# and a model asked to place one answers "documents" or "software" at random.
+# The same list
 # decides what `payload_of` may pick inside a directory — `fetch.log` was a
 # 189 KiB job log judged as the item of `minimax-h3-image/`, which kept the
 # timer failing for a directory whose payload had already moved.
 is_sidecar() {
-  case "$1" in
-    *SUMS | *.sha256 | *.sha512 | *.md5 | *.log) return 0 ;;
+  local base
+  base="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')"
+  case "$base" in
+    readme | readme.* | *sums | *.sha256 | *.sha512 | *.md5 | *.log) return 0 ;;
   esac
   return 1
 }

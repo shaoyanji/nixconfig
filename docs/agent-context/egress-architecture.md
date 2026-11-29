@@ -1,12 +1,12 @@
-# Tailnet egress — scraping endpoints
+# Tailnet egress for scraping endpoints
 
 Where a scrape leaves the fleet from, which exit is charged for it, and what
 proves the wiring. The decision record is the `egress-architecture` note in
 `AGENTS.nix` (`task ops:notes show ID=egress-architecture`); this page is the
 procedure for an agent standing at a scraping endpoint.
 
-The rule the whole design follows: **trust and geography belong to the exit, not
-to the caller.** A source that bans datacenter ranges is reached from the
+The design follows one rule: **trust and geography belong to the exit, not to
+the caller.** A source that bans datacenter ranges is reached from the
 residential lease; a source that geo-filters is reached from the US; everything
 else goes out of delphi. A scraper that picks its own exit reintroduces the
 blocklist hit the design exists to prevent.
@@ -21,7 +21,7 @@ is the only way in, so a crawl is charged to the tailnet once and there is no
 public vhost to find.
 
 ```bash
-# from a tailnet host, certificate by SNI — the bare IP fails the handshake
+# from a tailnet host; the certificate comes from SNI, so a bare IP fails
 curl -s https://delphi.<tailnet-domain>:8469/healthz        # {"ok":true}
 curl -s https://delphi.<tailnet-domain>:8469/               # service, fetch, lanes
 ```
@@ -51,9 +51,9 @@ forward proxies on other hosts, each bound to that host's tailnet address.
 
 | Lane | Host | Proxy | AS / why | Clients |
 | :--- | :--- | :--- | :--- | ---: |
-| `bulk` | delphi | none | AS31898 Oracle Frankfurt — cheapest bytes, may be spent | — |
-| `us` | lumi | `:8470` | AS401479 Database Mart KC — US geography | 4 |
-| `local` | frieren | `:8471` | AS3320 Deutsche Telekom Waldkirch — residential trust | 16 |
+| `bulk` | delphi | none | AS31898 Oracle Frankfurt, cheapest bytes, may be spent | — |
+| `us` | lumi | `:8470` | AS401479 Database Mart KC, US geography | 4 |
+| `local` | frieren | `:8471` | AS3320 Deutsche Telekom Waldkirch, residential trust | 16 |
 
 Both proxies are configured identically in shape: `Listen` the address
 `tailscale ip -4` reports (retried for up to 30 s while tailscaled comes up),
@@ -80,23 +80,23 @@ localProxy = "http://${config.fleet.inventory.hosts.frieren.network.tailscale_ip
 `-us-proxy` and `-local-proxy` have **no default**. `newBroker` refuses to start
 when either is empty ("a lane with no proxy leaves by this host's own address"),
 and `main.go` carries no address for either flag, so a build that loses the Nix
-values fails loudly instead of quietly scraping from delphi.
+values exits nonzero instead of scraping from delphi.
 
 ## Order: validator, then lane
 
 `fetchcache` (shared by the broker and three services) keys by SHA-256 of the
-normalized URL and stores body, status, headers, ETag and fetched-at, **per
-lane** — `cacheDir/<lane>`, so a `bulk` hit never satisfies a `local` request.
-Revalidation is `If-None-Match`; a `304` is the only zero-byte hit, and there is
-no TTL. The broker consults it before a lane is touched, so a repeat costs no
-lane bytes and no blocklist budget. `cache: false` bypasses it — use that when
-measuring a lane, not when scraping routinely.
+normalized URL and stores body, status, headers, ETag and fetched-at under
+`cacheDir/<lane>`, one cache per lane, so a `bulk` hit never satisfies a `local`
+request. Revalidation is `If-None-Match`; a `304` is the only zero-byte hit, and
+there is no TTL. The broker consults it before a lane is touched, so a repeat
+costs no lane bytes and no blocklist budget. `cache: false` bypasses it; use
+that when measuring a lane, not when scraping routinely.
 
 ## Policy and retry
 
 | Source answers a datacenter? | Lane |
 | :--- | :--- |
-| yes — RSS, sitemaps, Hugging Face, GitHub, corpora | `bulk` |
+| yes: RSS, sitemaps, Hugging Face, GitHub, corpora | `bulk` |
 | geo-filtered to the US | `us` |
 | residential IP only, or `want: render` | `local` |
 
@@ -107,10 +107,10 @@ success. `local` is **never** retried: a blocklist hit is a fact about the exit,
 and retrying it from delphi is how an IP gets burned twice.
 
 `want: render` is refused with `400` on any lane but `local`. On `local` the
-broker POSTs to the render door — `http://127.0.0.1:3002` by default
-(`services.fetchBroker.renderDoor`), tried as `/v2/scrape` then `/scrape` — and
-the request travels through frieren's proxy, which resolves that loopback on
-frieren, so firecrawl-local renders the page from the residential lease. Render
+broker POSTs to the render door, `http://127.0.0.1:3002` by default
+(`services.fetchBroker.renderDoor`), tried as `/v2/scrape` then `/scrape`. That
+request travels through frieren's proxy, which resolves the loopback on frieren,
+so firecrawl-local renders the page from the residential lease. Render
 anywhere else and the page leaves from the wrong address while looking fine.
 
 ## Who actually scrapes, and the gap
@@ -142,14 +142,14 @@ the egress lanes are only ever `bulk`, `us`, `local`, and they exist only on
 
 1. Name the lane in policy first. A new exit is a new proxy host, a new
    `*-proxy` flag with an empty default and a refusal that names it, and a line
-   in `execArgs` — never an address compiled into `main.go`.
+   in `execArgs`. Never an address compiled into `main.go`.
 2. Keep the lane port off every firewall list except a tailnet row
    (`lan = false`, `tailnet = true`), and bind the proxy to `tailscale ip -4`.
 3. Address lanes by inventory `tailscale_ip`. A `*.ts.net` name resolves nowhere
    on delphi.
-4. If prose changes, update the two pages a reader acts on — this one and the
-   port rows in [`../delphi-runtime.md`](../delphi-runtime.md) — in the same
-   commit; `checks:docs:egress` joins them to the modules.
+4. If prose changes, update the two pages a reader acts on in the same commit:
+   this one and the port rows in [`../delphi-runtime.md`](../delphi-runtime.md).
+   `checks:docs:egress` joins them to the modules.
 
 ## What proves it
 
@@ -166,7 +166,7 @@ the egress lanes are only ever `bulk`, `us`, `local`, and they exist only on
 (`:lanes:test`, `:broker:test`); the live probes run on their own because they
 need the tailnet.
 
-Read an exit code as well as a message. **`2` means cannot tell** — no
+Read an exit code as well as a message. **`2` means cannot tell**: there is no
 `inventory.toml`, or the bulk control could not reach the probe URL, so a lane's
 failure says nothing about the lane. `1` means the claim is wrong, and the
 message names both numbers. A lane that refuses in ~13 ms is a proxy that was

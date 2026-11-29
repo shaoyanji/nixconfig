@@ -11,15 +11,20 @@
 # `git push` where a command can start — line start, `;`, `&`, `|`, `(`, or a
 # YAML `- ` list marker — in scripts/task/*.sh (except the three files that own
 # the push: git-push.sh, push-guard.sh, and this one) or in taskfiles/*.yml. A
-# message string that merely says "git push failed" is prose, not a bypass. Each
-# file that still pushes directly needs a row:
+# message string that merely says "git push failed" is prose, not a bypass.
+#
+# A file may keep its own `git push` when it wraps the guard around it: a
+# non-comment mention of push-guard.sh plus a `--post` call in the same file is
+# guarded inline, and [checks:push-guard] already fixtures those bytes. Anything
+# else needs a row:
 #
 #   <path>	<count>	<why it still pushes directly>
 #
-# Three shapes fail, and they are different mistakes: occurrences with no row
-# (a new bypass), a count that no longer matches its row (a change nobody
-# ratcheted), and a row whose occurrences are gone (stale permission). The list
-# only shrinks — routing a caller means deleting its row in the same commit.
+# Three shapes fail, and they are different mistakes: an unguarded occurrence
+# with no row (a new bypass), a count that no longer matches its row (a change
+# nobody ratcheted), and a row whose occurrences are gone (stale permission).
+# The list only shrinks — routing a caller means deleting its row in the same
+# commit.
 #
 # EXIT 0 every direct push is named; 1 a bypass or a stale row; 2 cannot tell.
 # ==============================================================================
@@ -61,9 +66,21 @@ files="$(printf '%s' "$found" | awk -F'\t' 'NF' | wc -l | tr -d ' ')"
 fail=0
 status=0
 
+# The guard wrapped around this file's own push? A non-comment mention of it and
+# a --post call, both present, is the shape the fixture already proves.
+guarded_inline() {
+  grep -vE '^[[:space:]]*#' "$1" | grep -q 'push-guard\.sh' || return 1
+  grep -vE '^[[:space:]]*#' "$1" | grep -q -- '--post' || return 1
+  return 0
+}
+
 # A row per file, or a failure per file.
 while IFS=$'\t' read -r path n; do
   [ -n "$path" ] || continue
+  if guarded_inline "$path"; then
+    echo "ok   $path: $n direct push(es), guarded inline (pre and post)"
+    continue
+  fi
   row="$(awk -F'\t' -v P="$path" '$1 == P { print $2 "\t" $3; exit }' "$allow")"
   if [ -z "$row" ]; then
     echo "FAIL $path: $n direct push(es), no row in ${allow#"$repo"/}"
@@ -98,6 +115,6 @@ fi
 if [ "$total" -eq 0 ]; then
   echo "push callers: every push in scripts/task and taskfiles goes through the guard"
 else
-  echo "push callers: $total direct push(es) in $files file(s), every one named in ${allow#"$repo"/}"
+  echo "push callers: $total direct push(es) in $files file(s), each guarded inline or named in ${allow#"$repo"/}"
 fi
 exit "$status"

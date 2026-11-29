@@ -18,13 +18,14 @@
 #                 cross-checked: everything `doc X` returns must list `doc:X`
 #                 back. That reverse check is what catches a one-sided rename —
 #                 each direction is a separate code path.
-#   3. surface  — the nine task names still exist in `task --list-all --json`, and
-#                 a typo still fails with `error: "no_such_node"`.
+#   3. surface  — the nine task names still exist in `task --list-all --json`,
+#                 the check-inventory rows are the graph's checks task surface,
+#                 and a typo still fails with `error: "no_such_node"`.
 #
-# Cost: one `nix eval` (~1 s warm; it reads the projection and never builds — no
-# remote build budget is spent) plus ~30 jq/script calls. KG_QUERY is the
-# fixture's query-surface seam and stays unset in production. Exit 0 = clean,
-# 1 = drift.
+# Cost: two `nix eval`s (~1 s warm; they read the projection and inventory and
+# never build — no remote build budget is spent) plus ~30 jq/script calls.
+# KG_QUERY, KG_TASKS_JSON and KG_CHECK_INVENTORY are fixture seams and stay unset
+# in production. Exit 0 = clean, 1 = drift.
 set -euo pipefail
 
 # GIT_DIR is exported by commit hooks but GIT_WORK_TREE is not; under that
@@ -487,8 +488,22 @@ echo "== surface =="
 # when the script still works.
 # `--dir` matters: called from anywhere but the repo root, go-task finds no
 # Taskfile and the surface check fails for a reason that has nothing to do with
-# the graph (caught by running the drift tests from /tmp).
-if task --dir "$REPO" --list-all --json >"$work/tasks.json" 2>/dev/null; then
+# the graph (caught by running the drift tests from /tmp). KG_TASKS_JSON is the
+# fixture-only copy of that answer.
+tasks_json_ready=0
+if [ -n "${KG_TASKS_JSON:-}" ]; then
+  if jq -e '.tasks | type == "array"' "$KG_TASKS_JSON" >/dev/null 2>&1; then
+    cp "$KG_TASKS_JSON" "$work/tasks.json"
+    tasks_json_ready=1
+  else
+    bad "could not read KG_TASKS_JSON as a task list"
+  fi
+elif task --dir "$REPO" --list-all --json >"$work/tasks.json" 2>/dev/null; then
+  tasks_json_ready=1
+else
+  bad "could not read \`task --list-all --json\`"
+fi
+if [ "$tasks_json_ready" = 1 ]; then
   for t in host skill doc tag module comention stats blast task; do
     if jq -e --arg n "ops:kg:$t" '.tasks | map(.name) | index($n)' "$work/tasks.json" >/dev/null 2>&1; then
       ok "task ops:kg:$t exists"
@@ -520,8 +535,42 @@ if task --dir "$REPO" --list-all --json >"$work/tasks.json" 2>/dev/null; then
   else
     bad "alias map disagrees with go-task: $(diff "$work/alias-want.txt" "$work/alias-got.txt" 2>&1 | head -4 | tr '\n' ' ')"
   fi
+fi
+
+# The check inventory is independent of the taskfiles. That independence is what
+# catches the 2026-11 orphan-merge shape: the merge dropped task definitions,
+# so the graph and go-task agreed with each other, while the inventory rows for
+# those gates were still there. Compare canonical tasks only; aliases are a second
+# spelling of a row, not inventory rows of their own. KG_CHECK_INVENTORY is the
+# fixture-only TSV copy of `.#checkInventory.tsv`.
+inventory_ready=0
+if [ -n "${KG_CHECK_INVENTORY:-}" ]; then
+  if [ -s "$KG_CHECK_INVENTORY" ]; then
+    cp "$KG_CHECK_INVENTORY" "$work/check-inventory.tsv"
+    inventory_ready=1
+  else
+    bad "could not read KG_CHECK_INVENTORY"
+  fi
+elif (cd "$REPO" && nix eval --raw .#checkInventory.tsv) >"$work/check-inventory.tsv" 2>/dev/null; then
+  inventory_ready=1
 else
-  bad "could not read \`task --list-all --json\`"
+  bad "could not read .#checkInventory.tsv"
+fi
+if [ "$inventory_ready" = 1 ]; then
+  awk -F '\t' 'NF >= 2 { print $2 }' "$work/check-inventory.tsv" | sort -u >"$work/inventory-checks.txt"
+  jq -r '.nodes[]
+    | select(.type == "task" and ((.aliasOf // "") == ""))
+    | .id | sub("^task:"; "")
+    | select(startswith("checks:"))' "$G" | sort -u >"$work/graph-checks.txt"
+  if diff -q "$work/inventory-checks.txt" "$work/graph-checks.txt" >/dev/null; then
+    ok "check inventory rows are the graph checks task surface ($(wc -l <"$work/graph-checks.txt" | tr -d ' ') rows)"
+  else
+    bad "check inventory rows disagree with graph checks task nodes:"
+    missing_nodes="$(comm -23 "$work/inventory-checks.txt" "$work/graph-checks.txt" | tr '\n' ' ')"
+    extra_nodes="$(comm -13 "$work/inventory-checks.txt" "$work/graph-checks.txt" | tr '\n' ' ')"
+    [ -z "$missing_nodes" ] || printf '      inventory rows with no graph task node: %s\n' "$missing_nodes"
+    [ -z "$extra_nodes" ] || printf '      graph checks tasks with no inventory row: %s\n' "$extra_nodes"
+  fi
 fi
 
 # A typo must fail, and it must fail in JSON when JSON was requested. Exit status

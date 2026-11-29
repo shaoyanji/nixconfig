@@ -11,7 +11,9 @@
 # reverse mention, malformed task rows, or the two blast input-contract
 # failures (a bare target answering empty and an unknown target dying as 141),
 # and a stats field that stopped counting prints a number the layer it
-# describes contradicts.
+# describes contradicts. The last drift replays the 2026-11 orphan merge: the
+# taskfiles and graph agree because both lost the same gates, while the
+# independent check inventory still names their rows.
 #
 # Exit: 0 every case behaves, 1 a case regressed, 2 the fixture cannot run.
 set -uo pipefail
@@ -26,6 +28,15 @@ trap 'rm -rf "$tmp"' EXIT
 . "$repo/scripts/task/lib/kg-graph.sh"
 G="$(kg_graph_path)" || { echo "fixture: graph resolve failed" >&2; exit 2; }
 [ -s "$G" ] || { echo "fixture: no graph at $G" >&2; exit 2; }
+
+# Resolve the inventory once as well. Exporting the gate's fixture seam keeps
+# every mutation below on the same independent witness and avoids paying one
+# flake eval per case; the orphan-merge case overrides it with the parent TSV.
+if ! (cd "$repo" && nix eval --raw .#checkInventory.tsv) >"$tmp/live-check-inventory.tsv" 2>/dev/null; then
+  echo "fixture: check-inventory resolve failed" >&2
+  exit 2
+fi
+export KG_CHECK_INVENTORY="$tmp/live-check-inventory.tsv"
 
 fail=0
 
@@ -173,7 +184,72 @@ else
   echo "FAIL task/blast surface: rc=$rc missing=${missing:-none}"; echo "$out" | tail -12; fail=1
 fi
 
-# 8. The real graph passes.
+# 8. The orphan-merge regression behind 62da7c29: the parent tree still had
+# inventory rows for gates whose task definitions the merge dropped. The graph
+# and go-task agreed there because both read the same broken task surface, so
+# only the independent inventory can refuse it. Replay that exact shape: remove
+# the same seven canonical tasks from both the graph and go-task's answer, but
+# keep the parent's inventory rows.
+past='62da7c29^'
+if ! git -C "$repo" show "$past:flake/check-inventory.nix" >"$tmp/past-check-inventory.nix" 2>/dev/null; then
+  echo "fixture: cannot read $past check inventory" >&2
+  exit 2
+fi
+sed -n 's/^ *"\(checks:[^"]*\)" = "\([^"]*\)";.*/\1 \2/p' \
+  "$tmp/past-check-inventory.nix" >"$tmp/past-inventory-pairs.txt"
+while read -r name kind; do
+  printf '%s\t%s\n' "$kind" "$name"
+done <"$tmp/past-inventory-pairs.txt" >"$tmp/past-check-inventory.tsv"
+cut -d' ' -f1 "$tmp/past-inventory-pairs.txt" | sort -u >"$tmp/past-inventory-names.txt"
+if ! git -C "$repo" show "$past:taskfiles/checks.yml" 2>/dev/null |
+  sed -n 's/^  \(checks:.*\):$/\1/p' | sort -u >"$tmp/past-task-names.txt"; then
+  echo "fixture: cannot read $past task surface" >&2
+  exit 2
+fi
+comm -23 "$tmp/past-inventory-names.txt" "$tmp/past-task-names.txt" >"$tmp/past-dropped-tasks.txt"
+if [ "$(wc -l <"$tmp/past-dropped-tasks.txt" | tr -d ' ')" != 7 ] ||
+  ! grep -qx 'checks:repo:agents-ceiling' "$tmp/past-dropped-tasks.txt"; then
+  echo "fixture: $past no longer replays the orphan-merge drop" >&2
+  exit 2
+fi
+if ! task --dir "$repo" --list-all --json >"$tmp/live-tasks.json" 2>/dev/null; then
+  echo "fixture: cannot read the live task surface" >&2
+  exit 2
+fi
+drop_json="$(jq -R . "$tmp/past-dropped-tasks.txt" | jq -s 'map(select(length > 0))')"
+if ! jq --argjson drop "$drop_json" '
+  ($drop | map("task:" + .)) as $dropids
+  | .nodes |= map(select(.id as $id | ($dropids | index($id)) == null))
+  | .edges |= map(select(.from as $f | .to as $t
+      | (($dropids | index($f)) == null and ($dropids | index($t)) == null)))
+  | .stats.tasks = ([.nodes[] | select(.type == "task")] | length)
+  | .stats.edges = (.edges | length)
+  | .stats.recordedEdges = ([.edges[] | select(has("evidence"))] | length)
+' "$G" >"$tmp/orphan-merge-graph.json" ||
+  ! jq --argjson drop "$drop_json" \
+    '.tasks |= map(select(.name as $n | ($drop | index($n)) == null))' \
+    "$tmp/live-tasks.json" >"$tmp/orphan-merge-tasks.json"; then
+  echo "fixture: could not build the orphan-merge surface" >&2
+  exit 2
+fi
+out=$(KG_GRAPH="$tmp/orphan-merge-graph.json" \
+  KG_TASKS_JSON="$tmp/orphan-merge-tasks.json" \
+  KG_CHECK_INVENTORY="$tmp/past-check-inventory.tsv" \
+  bash "$repo/scripts/task/kg-check.sh" 2>&1); rc=$?
+missing=""
+while read -r dropped; do
+  grep -qF -- "$dropped" <<<"$out" || missing="${missing}${missing:+, }${dropped}"
+done <"$tmp/past-dropped-tasks.txt"
+if [ $rc -eq 1 ] &&
+  grep -q 'check inventory rows disagree with graph checks task nodes' <<<"$out" &&
+  ! grep -q 'task nodes disagree with go-task' <<<"$out" &&
+  [ -z "$missing" ]; then
+  echo "ok   orphan-merge task surface refused, inventory rows named"
+else
+  echo "FAIL orphan-merge task surface: rc=$rc missing=${missing:-none}"; echo "$out" | tail -14; fail=1
+fi
+
+# 9. The real graph passes.
 if KG_GRAPH="$G" bash "$repo/scripts/task/kg-check.sh" >/dev/null 2>&1; then
   echo "ok   HEAD passes"
 else

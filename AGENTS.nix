@@ -8647,31 +8647,16 @@
         docs = ["docs/agent-turns.md" "docs/ops/hm-chain-audit.md"];
       };
       body = ''
-        Measurements, not chain folklore:
-
-        - nix-index is not inert. xs frame 03hbk2h75lp637afkhq59zn14
-          (`nixconfig:steward-chain-devin-1851`, `base_commit` a750222c) reports
-          ares `svk5ijqh-to-lv5b4d8a` and fern `rz90hlrv-to-07pl72pf` with the
-          quiescence inputs constant. The unenabled Home Manager import still
-          links the prebuilt database input into evaluation closure. No prune
-          commit exists; the files were reverted.
-        - fern's subtraction is byte-neutral at commit e14d97e2
-          (e14d97e25ebf8ca838411ff43262f5b413ff24b0). The controlled dirty-tree
-          comparison kept base, dirtyRevision and unrelated dirty files equal;
-          pre/post toplevel drv was
-          `/nix/store/d0xvgzw8ghdh9rwb1z3sq9j9v8w20vx6-nixos-system-fern-26.11.20261122.619c39f.drv`.
-          xs frame 03hbki3mplt5ivkplhneuv7ph records the landing. The noDE proof
-          at 8bc58fd4 used the same controlled method on guckloch.
-        - delphi's red fixture never fires. xs frame 03hbjzw74j1n8y0aq6juw5e19
-          (`nixconfig:steward-devin-byteproof-1827`, `base_commit` 773e2145)
-          measured the xs-services host toplevel drv byte-identical across
-          turns.json churn; frame 03hbjx49cuucibhq14xa9pwcr measured the same on
-          ares (`base_commit` cb7b7784). The fixture cannot red because services
-          read the projection at runtime, not eval time.
-
-        Rules: compare only trees with identical quiescence inputs and dirty
-        state; a dead import is provable by subtraction when the drv is
-        byte-identical; a gate fixture must red on a file evaluation reads.
+        Detail, frames and drv hashes live in docs/ops/hm-chain-audit.md
+        and xs steward-devin-byteproof-1813, -1827 and steward-chain-devin-1851;
+        the numbers below are the rules only.
+        nix-index's unenabled Home Manager import is not inert: ares and fern
+        moved drv with the quiescence inputs constant, so no prune landed.
+        fern's antigravity subtraction was byte-neutral at e14d97e2; delphi's
+        turns.json fixture cannot red because services read the projection at
+        runtime, not eval time. A dead import is provable by subtraction when
+        the toplevel drv is byte-identical; a fixture must red on a file
+        evaluation reads.
       '';
     };
     lumi-worker-audit-open-2026-11-28 = {
@@ -8722,11 +8707,10 @@
         docs = ["docs/agent-turns.md"];
       };
       body = ''
-        Not spellings to absorb: `prose-change` and `host-change` are router labels
-        in a field that wants tense, `?` is an ACTION with no verb head, `failed`
-        puts the outcome where `OUTCOME` already has it, the rest are prose
-        openings. The table stays closed at 15 verbs; the source side gates, and
-        `checks:intents:test` proves both halves.
+        `prose-change` and `host-change` are router labels, `?` is an ACTION with
+        no verb head, `failed` puts the outcome where OUTCOME already has it.
+        The table stays closed at 15 verbs; `checks:intents:test` proves both
+        halves.
       '';
     };
     intents-witness-is-a-frozen-snapshot = {
@@ -8743,20 +8727,38 @@
         docs = ["docs/agent-turns.md"];
       };
       body = ''
-        Measured at 69ec968b: `task checks:intents` rc=0 on a 5-lane snapshot
-        while the live window had added buffy, image-daily and ssh1. The split
-        was vocabulary, not schema: a subject carries the `sshN` pane slot and
-        the pane copies it into SOURCE, while capabilities key on lane identity.
-
-        Closed by a refresh, not a declaration: the live window now reads
-        buffy, devin, devji, hermes, image-daily and tmux-pane-steward, all
-        declared, and the four ssh1 turns have fallen out of it. Refreshed to
-        200 turns, pin ada2f8ad, generated 2026-11-29T09:13Z: zero failures,
-        zero undeclared sources, pin ok.
-
-        Still standing: the witness is manual. Until the next refresh a new
-        lane is invisible, and `generated` is the only age signal — no gate
-        reads it. docs/agent-turns.md names this at the snapshot section.
+        The snapshot gap was vocabulary, not schema: a subject carries the
+        pane slot and the pane copies it into SOURCE while capabilities key on
+        lane identity. Refreshed to 200 turns (pin ada2f8ad): zero failures,
+        zero undeclared sources. Still standing: the witness is manual, so a
+        lane new since the refresh is green by absence, and no gate reads
+        `generated`. docs/agent-turns.md names both.
+      '';
+    };
+    module-deadness-needs-import-closure = {
+      title = "A registry row is not a host: the registry-vs-feature diff calls 149 of 176 files dead";
+      kind = "open";
+      status = "OPEN";
+      priority = "P2";
+      date = "2026-11-29";
+      summary = "No module file is proven dead. Diffing .#modules against moduleSets.hostModules for all 32 registered hosts marks 149 of 176 rows dead, and one is live: frieren names services.fleet-sentinel in its own config, which no composed list contains.";
+      from = ["hm-dead-chain-measurements-2026-11-28"];
+      refs = {
+        hosts = ["frieren"];
+        modules = ["flake/module-sets.nix" "flake/host-inventory.nix" "hosts/frieren/configuration.nix" "modules/services/fleet-sentinel.nix" "flake/devshells.nix"];
+        tasks = ["checks:host" "checks:drv-equality"];
+        docs = ["docs/nix-patterns.md"];
+      };
+      body = ''
+        The 2026-11-29 sweep ran checks:host over all 20 configs (rc=0 at
+        ae05835a), then asked what no host reaches.
+        A row is a name; hostModules is a TOP-LEVEL list, so a live
+        file misses it three ways: a host names its feature in its own config
+        (frieren: services.fleet-sentinel), a chain module imports a sibling, or
+        flake/devshells.nix reads it. 149 is the blind spot, not a prune list;
+        the proof stays drv subtraction under equal quiescence.
+        Exit: a gate walking imports to a fixpoint per host config, diffed
+        against `builtins.attrNames .#modules`, red on an unreached row.
       '';
     };
   };

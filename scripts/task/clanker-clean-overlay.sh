@@ -39,9 +39,22 @@ for overlay in "$@"; do
       echo "clanker-clean-overlay: overlay is busy: $overlay" >&2
       exit 1
     fi
-    if docker ps -q | xargs -r docker inspect --format '{{json .Mounts}}' | grep -Fq -- "$overlay"; then
-      echo "clanker-clean-overlay: a container is using $overlay" >&2
+    # A docker that cannot answer used to read as "no container mounts this",
+    # and the reset then deleted a live container's upper dir. Ask, and treat
+    # anything other than a clean no as a refusal.
+    if ! running="$(docker ps -q)"; then
+      echo "clanker-clean-overlay: docker could not list containers; refusing to reset $overlay" >&2
       exit 1
+    fi
+    if [ -n "$running" ]; then
+      if ! mounts="$(xargs -r docker inspect --format '{{json .Mounts}}' <<<"$running")"; then
+        echo "clanker-clean-overlay: docker inspect failed; refusing to reset $overlay" >&2
+        exit 1
+      fi
+      if grep -Fq -- "$overlay" <<<"$mounts"; then
+        echo "clanker-clean-overlay: a container is using $overlay" >&2
+        exit 1
+      fi
     fi
     if ! rm -rf -- "$overlay" 2>/dev/null; then
       if ! sudo -n rm -rf -- "$overlay" 2>/dev/null; then

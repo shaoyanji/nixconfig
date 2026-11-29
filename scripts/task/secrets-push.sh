@@ -8,13 +8,13 @@
 # task exits 0 on the send's status, and the mirror in the superproject looks
 # updated. This wraps push-guard.sh around the send so the remote sha decides.
 #
-# USAGE  secrets-push.sh <secrets_dir> [branch]   # branch defaults to master
+# USAGE  secrets-push.sh <dir> [branch]   # the submodule checkout; branch defaults to master
 # EXIT 0 the remote holds HEAD; 1 refused (guard or send); 2 cannot tell.
 # ==============================================================================
 set -euo pipefail
 
 if [ "$#" -lt 1 ] || [ "$#" -gt 2 ]; then
-  echo "usage: $0 <secrets_dir> [branch]" >&2
+  echo "usage: $0 <dir> [branch]" >&2
   exit 2
 fi
 

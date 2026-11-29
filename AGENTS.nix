@@ -8521,7 +8521,7 @@
       kind = "decision";
       status = "ACCEPTED";
       date = "2026-11-28";
-      summary = "Both sync requests were answered by measurement, not by pushing again: nixconfig main and the vault's origin both sat at 0/0 (89cb086), so a push request starts with rev-list --left-right --count; unmerged origin heads are landings, and the keybase mirror follows origin rather than carrying it.";
+      summary = "Both sync requests were answered by measurement, not another push: main and the vault's origin both sat 0/0 (89cb086); unmerged origin heads are landings, and the keybase mirror follows origin. A count of the tracking ref is no proof of the remote — push-guard-refuses-stale-push-2026-11-29 asks ls-remote.";
       from = ["shared-worktree-commit-race"];
       links = ["remote-branch-landing-2026-11-28"];
       refs = {
@@ -8530,16 +8530,22 @@
         docs = ["docs/agent-turns.md" "docs/agent-context/HOME-PREAMBLE.md"];
       };
       body = ''
-        Measured first: nixconfig `git rev-list --left-right --count main...origin/main`
-        = 0 0 (HEAD 21db0cc7), the vault = 0 0 at 89cb086. No push was lost; the
-        "stale" reading came from the shared checkout. A push request is a
-        measurement first: count, push what is ahead, merge a real divergence
-        (`git merge origin/main`, no stash — the tree holds other lanes' edits),
-        never force-push. Unmerged origin heads are landings, not push debt:
-        remote-branch-landing-2026-11-28, merge-cv-plan-2026-11-28. Zettels land by
-        `git push origin`; keybase `private` follows (divergent, not stale) per
-        obsidian-vault-sync-lanes-2026-11-29.
+        No push was lost; the "stale" reading came from the shared checkout.
+        Never force-push; unmerged origin heads are landings
+        (remote-branch-landing-2026-11-28, merge-cv-plan-2026-11-28).
       '';
+    };
+    push-guard-refuses-stale-push-2026-11-29 = {
+      title = "The server proves a push, not the tracking ref";
+      kind = "reference";
+      status = "DELIVERED";
+      date = "2026-11-29";
+      summary = "A clean tree and a fetched ref are not the remote: two turns filed done on a refused push. push-guard.sh asks ls-remote before the send and the remote sha after; git-push.sh calls both, quick green at 0e9b28c0.";
+      from = ["push-and-vault-sync-2026-11-28"];
+      refs = {
+        modules = ["scripts/task/push-guard.sh" "scripts/task/git-push.sh"];
+        tasks = ["checks:quick"];
+      };
     };
     obsidian-vault-sync-lanes-2026-11-29 = {
       title = "The vault is one repo on origin/main; server lanes fast-forward or refuse, never merge";
@@ -8568,9 +8574,8 @@
         ];
       };
       body = ''
-        Decision: nothing clones over a non-empty notes directory and no reader
-        resolves a divergence by force or merge: server lanes are ff-only, moto
-        rebases (the phone can carry local commits), keybase `private` follows origin.
+        Nothing clones over a non-empty notes directory; moto rebases because the
+        phone carries local commits, keybase `private` follows origin.
       '';
     };
     byte-proof-turns-pin-falsified-2026-11-28 = {

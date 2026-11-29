@@ -42,7 +42,7 @@ fi
 
 fail=0
 out=$(cd "$tmp/wt" && bash scripts/task/clanker-browser-hygiene-check.sh 2>&1); rc=$?
-if [ $rc -eq 1 ] && echo "$out" | grep -q 'ephemeral browser tmpfs'; then
+if [ $rc -eq 1 ] && grep -q 'ephemeral browser tmpfs' <<<"$out" ; then
   echo "ok   seeded canonical tmpfs regression refused, exit 1"
 else
   echo "FAIL canonical seed: rc=$rc — expected exit 1 naming the missing browser tmpfs containment"; echo "$out" | tail -8; fail=1
@@ -64,7 +64,7 @@ then
 fi
 
 out=$(cd "$tmp/wt" && bash scripts/task/clanker-browser-hygiene-check.sh 2>&1); rc=$?
-if [ $rc -eq 1 ] && echo "$out" | grep -q 'close does not remove'; then
+if [ $rc -eq 1 ] && grep -q 'close does not remove' <<<"$out" ; then
   echo "ok   seeded missing close cleanup refused, exit 1"
 else
   echo "FAIL adapter seed: rc=$rc — expected exit 1 naming the missing close cleanup"; echo "$out" | tail -8; fail=1
@@ -86,7 +86,7 @@ then
 fi
 
 out=$(cd "$tmp/wt" && bash scripts/task/clanker-browser-hygiene-check.sh 2>&1); rc=$?
-if [ $rc -eq 1 ] && echo "$out" | grep -q 'preserves unfetched'; then
+if [ $rc -eq 1 ] && grep -q 'preserves unfetched' <<<"$out" ; then
   echo "ok   seeded unfetched-output cleanup regression refused, exit 1"
 else
   echo "FAIL janitor seed: rc=$rc — expected exit 1 naming the unfetched-output invariant"; echo "$out" | tail -8; fail=1

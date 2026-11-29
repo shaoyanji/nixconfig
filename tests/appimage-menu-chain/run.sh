@@ -45,7 +45,7 @@ open(path, 'w').write(s)
 SEED
 
 out=$(cd "$tmp/wt" && bash scripts/task/appimage-menu-chain-check.sh 2>&1); rc=$?
-if [ $rc -eq 1 ] && echo "$out" | grep -q 're-imports user.desktop.appimage-menu'; then
+if [ $rc -eq 1 ] && grep -q 're-imports user.desktop.appimage-menu' <<<"$out" ; then
   echo "ok   seeded HM import refused, exit 1"
 else
   echo "FAIL import seed: rc=$rc — expected exit 1 naming the re-imported wrapper"; echo "$out" | tail -8; fail=1
@@ -59,7 +59,7 @@ cat > "$tmp/wt/modules/user/desktop/appimage-menu.nix" <<'SEED'
 SEED
 
 out=$(cd "$tmp/wt" && bash scripts/task/appimage-menu-chain-check.sh 2>&1); rc=$?
-if [ $rc -eq 1 ] && echo "$out" | grep -q 'appimage-menu.nix returned'; then
+if [ $rc -eq 1 ] && grep -q 'appimage-menu.nix returned' <<<"$out" ; then
   echo "ok   seeded wrapper file refused, exit 1"
 else
   echo "FAIL wrapper seed: rc=$rc — expected exit 1 naming the returned wrapper"; echo "$out" | tail -8; fail=1
@@ -78,7 +78,7 @@ open(path, 'w').write(s)
 SEED
 
 out=$(cd "$tmp/wt" && bash scripts/task/appimage-menu-chain-check.sh 2>&1); rc=$?
-if [ $rc -eq 2 ] && echo "$out" | grep -q 'no longer owns'; then
+if [ $rc -eq 2 ] && grep -q 'no longer owns' <<<"$out" ; then
   echo "ok   moved system owner cannot be judged, exit 2"
 else
   echo "FAIL owner seed: rc=$rc — expected exit 2 naming the moved system owner"; echo "$out" | tail -8; fail=1

@@ -26,7 +26,8 @@
 # `git archive HEAD` copy with `ddb19d1c^`'s script put back must make
 # `checks.<system>.policies` exit nonzero and name the rule; a root markdown
 # file outside the living/pointer list, one application-material file replayed
-# from the tree `b5f50fac` deleted, a citation to an id the corpus lacks, a
+# from the tree `b5f50fac` deleted, the retired generated-site directory, a
+# citation to an id the corpus lacks, a
 # rule stripped of its only citation, one wrong line count in
 # `flake/prose-budget.nix`, an override naming no policy and a class table that
 # disagrees with the gates must each fail by name; and the restored tree must
@@ -282,6 +283,15 @@ gate_red "a tree carrying the past submissions violation" \
   "$tmp/gate-submissions.log"
 rm "$tree/submissions/actian-director-platform/job-description.txt"
 rmdir "$tree/submissions/actian-director-platform" "$tree/submissions"
+
+# docs-site was the retired generated-renderer tree: generated output is a
+# store artifact, never a tracked directory whose copy can drift.
+mkdir -p "$tree/docs-site"
+printf '%s\n' 'generated residue' >"$tree/docs-site/index.html"
+gate_red "a tree carrying the retired generated-site directory" \
+  "✗ generated-not-tracked" "docs-site" "$tmp/gate-generated.log"
+rm "$tree/docs-site/index.html"
+rmdir "$tree/docs-site"
 
 # A citation to an id the corpus does not have: Obsidian greys it out and the
 # graph drops the edge, so the rule becomes unreachable without anyone noticing.

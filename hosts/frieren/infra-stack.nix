@@ -762,29 +762,18 @@ in {
     dnsSteer = "content";
     dnsSteerDomains = ["cache9-fra1.steamcontent.com"];
     prefill = {
-      # The pin a fill needs lives in the unit itself (`BindReadOnlyPaths` over
-      # the four resolver files, in this unit's mount namespace only), so this window no longer needs the zone-wide
-      # `address=` override that broke Dota matchmaking — LAN DNS is untouched
-      # before, during and after a run. A run that finds everything current
-      # costs a login and ~76 KB; only changed depots move.
+      # The pin a fill needs lives in the unit itself (`BindReadOnlyPaths` over the four
+      # resolver files, in this unit's mount namespace only), so this window no longer
+      # needs the zone-wide `address=` override that broke Dota matchmaking — LAN DNS is
+      # untouched before, during and after a run.
       enable = true;
       calendar = "02:00";
-      # Above one cold app, not just the nightly delta. A full set on this line is
-      # 33 GiB at the 2.7-5 MB/s it gets from Valve — 2 to 3.4 h — so a 3h cap
-      # truncates a genuinely cold fill every night without ever finishing it.
-      # Steady state is deltas and costs minutes; the ceiling is only reachable
-      # when that much is stored nowhere. 02:00 + 6h still ends before 08:00.
+      # Above one cold app, not just the nightly delta: a 3h cap would truncate a first
+      # fill every night. 02:00 + 6h still ends before 08:00; numbers in docs/steam-cache.md.
       maxRuntime = "6h";
-      # Both platforms, because this LAN has both. One invocation covers each
-      # (`--os linux windows`, 13 depots). The 33.72 GiB it prints is the manifest
-      # size of the selection, not the transfer: measured 2026-10-29, adding
-      # windows to a cached linux set moved 7.7 GB (cache 45 -> 53 GB) in ~46 min,
-      # because the content chunks are shared and only the platform depots differ.
-      # The percentage is chunk count over the whole set with new chunks served
-      # first, so it crawls through the bytes that matter and then finishes the
-      # cached rest fast — that same run went on to walk all 33.72 GiB in 8:29 at
-      # 569 Mbit/s off this cache. Both sets are now stored.
-      # Home: docs/steam-cache.md §"The percentage is not a clock".
+      # Both platforms, because this LAN has both: one invocation covers each
+      # (`--os linux windows`, 13 depots), and both sets are now stored. Measurements
+      # and the percentage-vs-clock story: docs/steam-cache.md §"The percentage is not a clock".
       oses = [
         "linux"
         "windows"

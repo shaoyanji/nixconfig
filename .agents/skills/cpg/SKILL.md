@@ -41,7 +41,7 @@ keeps a live session warm and cannot resurrect a dead one. A 401 or `Sign in to
 continue` is `cpg refresh` once, retry once; only a failed refresh needs
 `chatplayground-go login`.
 
-## Re-auth when the session is dead (measured 2026-11-29, headless frieren)
+## Re-auth when the session is dead (measured 2026-11-29, frieren then delphi)
 
 A dead session means clerk answers 401 to the touch, the mint and `cpg usage` —
 the keepalive cannot resurrect it, and neither can `cpg refresh`. `chatplayground-go
@@ -51,27 +51,27 @@ the harvest below is what the login does anyway. The account password is in sops
 
 1. `nix shell nixpkgs#chromium` is unnecessary — `agent-browser` (full AI tier)
    is enough. `agent-browser open https://web.chatplayground.ai`.
-2. Sign in with the email (`jisifu@gmail.com`) and the sops password. If the
-   password ever fails, the reset lane needs no credential at all: `Forgot
-   password?` → clerk emails a six-digit code whose subject IS the code →
-   `himalaya envelope list -a jisifu -s 2` reads it within seconds → set a new
-   password (24 random chars), store it back with
-   `sops set modules/secrets/apikeys.yaml '["CHATPLAYGROUND"]' '{"PASSWORD": "…"}'`.
+2. Sign in with the email (`jisifu@gmail.com`) and the sops password. If it ever
+   fails, the reset lane needs no credential: `Forgot password?` → clerk emails
+   a six-digit code whose subject IS the code → `himalaya envelope list -a
+   jisifu -s 2` reads it → set a new password (24 random chars) and store it
+   with `sops set …apikeys.yaml '["CHATPLAYGROUND"]' '{"PASSWORD": "…"}'`.
 3. Signed in, harvest the durable cookie. `__client` is not on the page domain —
    `agent-browser open https://clerk.chatplayground.ai/v1/client`, then
    `agent-browser cookies get`: take `__client` (518 chars) and `__client_uat`.
    The session id is the `sid` claim of the `__session` JWT (or the
-   `clerk_active_context` cookie on the page domain, `sess_…`).
-4. Prove the mint before writing anything: POST
-   `https://clerk.chatplayground.ai/v1/client/sessions/<sid>/tokens` with body
-   `{}` and header `Cookie: __client=<cc>; __client_uat=<uat>` — a 200 with a
-   `jwt` field means the session is real. The `__session` browser cookie alone
-   does NOT mint: it is itself the 60 s token and expires mid-harvest (measured).
-5. Write `~/.chatplayground/auth.json` (0600):
-   `{sessionId, clientCookie, sessionCookie: <jwt>, token: <jwt>,
-   updatedAt: <ms epoch>, user: {sub}}`. `cpg status --json` must read
-   `authenticated: true` and `cpg usage --json` must answer the counters; a
-   status-true with usage-401 is a harvested cookie that does not mint.
+   `clerk_active_context` cookie on the page domain, `sess_…`). That cookie
+   carries a trailing colon: strip it, or the mint below answers 404.
+4. Prove the mint: POST `…/v1/client/sessions/<sid>/tokens`, body `{}`, header
+   `Cookie: __client=<cc>; __client_uat=<uat>` — 200 with a `jwt` means the
+   session is real; a 404 is the trailing colon, not a dead session. The
+   `__session` browser cookie alone does NOT mint: it is itself the 60 s token
+   and expires mid-harvest (measured).
+5. Write `~/.chatplayground/auth.json` (0600): `{sessionId, clientCookie,
+   sessionCookie: <jwt>, token: <jwt>, updatedAt: <ms epoch>, user: {sub}}`.
+   `cpg status --json` must read `authenticated: true` and `cpg usage --json`
+   must answer the counters; status-true with usage-401 is not yet a verdict —
+   one `cpg refresh` settles it (delphi's mint was 200 while usage waited).
 6. `agent-browser close`. Delete every scratch file that touched the cookie or
    password; none of them belongs in /tmp longer than the harvest.
 

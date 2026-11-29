@@ -22,7 +22,7 @@
     ".agents/skills/codespace/SKILL.md" = 99;
     ".agents/skills/confirm-before-destructive/SKILL.md" = 45;
     ".agents/skills/correct/SKILL.md" = 48;
-    ".agents/skills/cpg/SKILL.md" = 196;
+    ".agents/skills/cpg/SKILL.md" = 234;
     ".agents/skills/cpg-image-publish/SKILL.md" = 121;
     ".agents/skills/crush/SKILL.md" = 15;
     ".agents/skills/data/SKILL.md" = 39;
@@ -91,6 +91,7 @@
     "modules/user/ai/skills/wsl-browser-controller/SKILL.md" = 74;
   };
   notes = {
+    ".agents/skills/cpg/SKILL.md" = "four lanes over one client, one auth story, two budgets and one shared failure table, plus the headless re-auth measured end to end — a page read before spending a cpg budget";
     ".agents/skills/tmux-pane-steward/SKILL.md" = "the steward's decision table, recovery order, the literal `continue` nudge against a pane that already holds its objective, and the per-pane backoff ladder — one page an on-call pane actually re-reads mid-incident";
   };
 in {

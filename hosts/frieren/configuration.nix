@@ -78,11 +78,9 @@
     lib.filterAttrs (_: host: host.managed && host.kind == "nixos" && host.status == "active") self.inventory.hosts
   );
 
-  # Fleet cache warmer: builds every NixOS host's toplevel from the pushed flake so harmonia
-  # serves the closures to the LAN at wire speed. Same github: source as system.autoUpgrade (eval
-  # works without the secrets submodule — modules/secrets.yaml is tracked in the main repo). Pins
-  # each host's current generation under /nix/var/nix/gcroots/fleet/$h so nix.gc cannot sweep
-  # Harmonia paths. flake.lock refreshes stay manual: task infra:warm:cache UPDATE=1.
+  # Warms the LAN cache (modules/services/harmonia.nix), same `github:` source as the
+  # 04:00 upgrade; pins each generation under /nix/var/nix/gcroots/fleet/$h against
+  # nix.gc. flake.lock refreshes stay manual: task infra:warm:cache UPDATE=1.
   fleetWarmCache = pkgs.writeShellScript "fleet-warm-cache" ''
     set -u
     fail=0
@@ -269,23 +267,8 @@ in {
   systemd.services.fleet-warm-cache = fleetWarmCacheJob.service;
   systemd.timers.fleet-warm-cache = fleetWarmCacheJob.timer;
 
-  # --- Daily self-upgrade (04:00) ---
-  # Canonical system.autoUpgrade module (no hand-rolled timer/script). Runs
-  # as root via nixos-upgrade.service — equivalent to
-  # `sudo nixos-rebuild boot --flake github:shaoyanji/nixconfig#frieren`.
-  # allowReboot gives the smart boot-vs-switch behaviour:
-  #   1. always `nixos-rebuild boot` first (stages the new generation, no
-  #      live activation)
-  #   2. if the new generation's kernel/initrd/kernel-modules differ from the
-  #      booted system → reboot into it (`shutdown -r +1`) — only reached
-  #      when the boot command exited 0
-  #   3. otherwise the kernel is unchanged → plain `nixos-rebuild switch`
-  #      activates the config live, no reboot needed
-  # The `github:` ref fetches the public repo tarball; modules/secrets.yaml is
-  # a tracked file in the main repo, so eval works without the private
-  # modules/secrets submodule. Persistent timer: if the NAS is off at 04:00,
-  # the upgrade runs on next boot. Reboots are allowed any time (no
-  # rebootWindow) — a 04:00 NAS reboot is acceptable.
+  # --- Daily self-upgrade (04:00) --- .agents/deploy/hosts/frieren.md
+  # `github:` eval needs no submodule: modules/secrets.yaml is tracked.
   system.autoUpgrade = {
     enable = true;
     flake = "github:shaoyanji/nixconfig#frieren";

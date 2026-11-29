@@ -64,6 +64,11 @@
         REASONS+=("unit-status-unobservable")
       fi
 
+      # A dbus answer that never arrives must not cost the run: six starts
+      # timed out in two days when one query blocked (measured 2026-11-29),
+      # and a collector that cannot finish reports nothing at all.
+      sctl() { timeout 10 systemctl "$@"; }
+
       while IFS= read -r line; do
         [ -n "$line" ] || continue
         # Column 1, not 2: `--plain --no-legend` prints `UNIT LOAD ACTIVE SUB
@@ -83,7 +88,7 @@
           *" $unit "*) continue ;;
         esac
         FAILED_UNITS+=("$unit")
-      done < <(systemctl list-units --state=failed --no-legend --plain --no-pager 2>/dev/null || true)
+      done < <(sctl list-units --state=failed --no-legend --plain --no-pager 2>/dev/null || true)
 
       ${lib.optionalString cfg.collectUserUnits ''
         # The loop above runs in the SYSTEM manager, so it cannot see
@@ -104,7 +109,7 @@
               *" user@$who:$uunit "*) continue ;;
             esac
             FAILED_UNITS+=("user@$who:$uunit")
-          done < <(systemctl --user -M "$who@.host" list-units --state=failed --no-legend --plain --no-pager 2>/dev/null || true)
+          done < <(sctl --user -M "$who@.host" list-units --state=failed --no-legend --plain --no-pager 2>/dev/null || true)
         done < <(loginctl list-users --no-legend 2>/dev/null | awk '{print $2}' || true)
       ''}
 
@@ -121,9 +126,9 @@
           printf 'unobservable'
           return
         fi
-        if ! systemctl cat "$u" >/dev/null 2>&1; then
+        if ! sctl cat "$u" >/dev/null 2>&1; then
           local load_state
-          if load_state="$(systemctl show "$u" -p LoadState --value 2>/dev/null)" && [ "$load_state" = "not-found" ]; then
+          if load_state="$(sctl show "$u" -p LoadState --value 2>/dev/null)" && [ "$load_state" = "not-found" ]; then
             printf 'absent'
           else
             printf 'unknown'
@@ -131,7 +136,7 @@
           return
         fi
         local result
-        if result="$(systemctl show -p Result --value "$u" 2>/dev/null)" && [ -n "$result" ]; then
+        if result="$(sctl show -p Result --value "$u" 2>/dev/null)" && [ -n "$result" ]; then
           printf '%s' "$result"
         else
           printf 'unknown'

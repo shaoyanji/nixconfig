@@ -34,7 +34,6 @@ in
         sharedModules =
           [
             hmShared.hmUser
-            hmShared.nixIndex
           ]
           ++ hmShared.dankShell
           ++ [

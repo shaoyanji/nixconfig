@@ -300,7 +300,7 @@
 
     The canonical vault on lumi is `${config.home.homeDirectory}/vaults/personal`, a git checkout of `shaoyanji/Obsidian-Git-Sync`. Do not invent another vault path. qmd comes from the pinned `llm-agents.nix` package in the Home Manager closure; never install it with npm, bun, cargo, or pip.
 
-    Query memory read-only through the wrapper:
+    Query memory read-only through the MCP tools: `qmd__query` for search, `qmd__get` for one document, `qmd__multi_get` for bounded batch retrieval, `qmd__status` for index health, and `qmd__metadata` for metadata discovery. Their schemas are deferred; call `tool_search` first when they are not visible. On lumi prefer typed `lex` searches with `rerank = false`; vector expansion and reranking are too expensive for this host. The shell wrapper remains the approval-gated fallback:
 
     ```sh
     zeroclaw-qmd search "<query>" -c vault
@@ -356,7 +356,7 @@
         - `zeroclaw-mataroa-publish SLUG TITLE BODYFILE` saves a draft through delphi's Mataroa console by default; pass `--publish` only when publication was explicitly approved in the current turn.
         - `zeroclaw-blog-draft SLUG TITLE BODYFILE [--force]` authors a bounded Jekyll draft from a workspace artifact; `zeroclaw-blog-publish SLUG [--force]` prepares that draft in the workspace clone, and `--publish` is allowed only when the operator explicitly approved publication in the current turn.
 
-        Use `zeroclaw-agent-run` for memory-capped batch execution, especially browser-start/browser-fetch, Cloudinary uploads and blog operations that can exceed the 20-second shell timeout. Use the dedicated tmux socket only for visible worker lanes. Use `zeroclaw-self-config` for whitelisted self-settings; never edit `config.toml` directly. Use `zeroclaw-qmd` for vault/nixconfig memory queries; never invoke raw `qmd`, which would use the daemon-private cache split-brain. The canonical nixconfig checkout is read-only inspection context inside the daemon; mutations belong in fixed systemd or clanker lanes. Use `fleet_host_control__home_manager_switch_start` or `home_manager_update_start` for bounded Home Manager work and the matching status alias afterward; never invoke home-manager directly.
+        Use `zeroclaw-agent-run` for memory-capped batch execution, especially browser-start/browser-fetch, Cloudinary uploads and blog operations that can exceed the 20-second shell timeout. Use the dedicated tmux socket only for visible worker lanes. Use `zeroclaw-self-config` for whitelisted self-settings; never edit `config.toml` directly. Use `qmd__query`, `qmd__get`, `qmd__multi_get`, `qmd__status`, and `qmd__metadata` for vault/nixconfig memory; call `tool_search` first when their schemas are deferred. Never invoke raw `qmd` through shell, which would use the daemon-private cache split-brain; `zeroclaw-qmd` is only the approval-gated fallback. The canonical nixconfig checkout is read-only inspection context inside the daemon; mutations belong in fixed systemd or clanker lanes. Use `fleet_host_control__home_manager_switch_start` or `home_manager_update_start` for bounded Home Manager work and the matching status alias afterward; never invoke home-manager directly.
       '';
     }
     {
@@ -1319,6 +1319,7 @@
       risk_profile = "supervised";
       channels = ["telegram.home"];
       skill_bundles = ["fleet"];
+      mcp_bundles = ["qmd_memory"];
       workspace = {
         path = cfg.workspace;
         unrestricted_filesystem = false;
@@ -1385,6 +1386,15 @@
         "fleet_web_search__web_search"
         "fleet_host_control__system_stats"
         "fleet_host_control__memory_sync_status"
+        "fleet_host_control__home_manager_switch_status"
+        "fleet_host_control__home_manager_update_status"
+        "fleet_host_control__zettel_stage_status"
+        "fleet_host_control__zettel_publish_status"
+        "qmd__query"
+        "qmd__get"
+        "qmd__multi_get"
+        "qmd__status"
+        "qmd__metadata"
       ];
       allowed_commands = [
         "zeroclaw-agent-run"
@@ -1440,6 +1450,28 @@
     };
 
     skill_bundles.fleet = {};
+
+    mcp = {
+      enabled = true;
+      deferred_loading = true;
+      servers = [
+        {
+          name = "qmd";
+          transport = "stdio";
+          command = "${pkgs.llm-agents.qmd}/bin/qmd";
+          args = ["mcp"];
+          env = {
+            XDG_CACHE_HOME = config.xdg.cacheHome;
+          };
+          tool_timeout_secs = 30;
+        }
+      ];
+    };
+
+    mcp_bundles.qmd_memory = {
+      servers = ["qmd"];
+      exclude = [];
+    };
 
     web_search = {
       enabled = true;
@@ -2059,12 +2091,17 @@ in {
         ${lib.escapeShellArg cfg.dataDir}/cache \
         ${lib.escapeShellArg cfg.dataDir}/state \
         ${lib.escapeShellArg xsCurlHome}
-      run ln -sfn ${fleetWorkerSkill} ${lib.escapeShellArg cfg.dataDir}/shared/skills/fleet/fleet-worker-plane/SKILL.md
-      run ln -sfn ${fleetWebSearchSkill} ${lib.escapeShellArg cfg.dataDir}/shared/skills/fleet/fleet-web-search/SKILL.toml
-      run ln -sfn ${fleetHostControlSkill} ${lib.escapeShellArg cfg.dataDir}/shared/skills/fleet/fleet-host-control/SKILL.toml
-      run ln -sfn ${fleetQmdSkill} ${lib.escapeShellArg cfg.dataDir}/shared/skills/fleet/fleet-qmd-memory/SKILL.md
+      run cp --remove-destination ${fleetWorkerSkill} ${lib.escapeShellArg cfg.dataDir}/shared/skills/fleet/fleet-worker-plane/SKILL.md
+      run cp --remove-destination ${fleetWebSearchSkill} ${lib.escapeShellArg cfg.dataDir}/shared/skills/fleet/fleet-web-search/SKILL.toml
+      run cp --remove-destination ${fleetHostControlSkill} ${lib.escapeShellArg cfg.dataDir}/shared/skills/fleet/fleet-host-control/SKILL.toml
+      run cp --remove-destination ${fleetQmdSkill} ${lib.escapeShellArg cfg.dataDir}/shared/skills/fleet/fleet-qmd-memory/SKILL.md
+      run chmod 600 ${lib.escapeShellArg cfg.dataDir}/shared/skills/fleet/fleet-worker-plane/SKILL.md
+      run chmod 600 ${lib.escapeShellArg cfg.dataDir}/shared/skills/fleet/fleet-web-search/SKILL.toml
+      run chmod 600 ${lib.escapeShellArg cfg.dataDir}/shared/skills/fleet/fleet-host-control/SKILL.toml
+      run chmod 600 ${lib.escapeShellArg cfg.dataDir}/shared/skills/fleet/fleet-qmd-memory/SKILL.md
       for personality in AGENTS.md SOUL.md USER.md TOOLS.md HEARTBEAT.md; do
-        run ln -sfn ${workspaceFiles}/"$personality" ${lib.escapeShellArg cfg.workspace}/"$personality"
+        run cp --remove-destination ${workspaceFiles}/"$personality" ${lib.escapeShellArg cfg.workspace}/"$personality"
+        run chmod 600 ${lib.escapeShellArg cfg.workspace}/"$personality"
       done
       run ln -sfn ${xsCurlrc} ${lib.escapeShellArg xsCurlHome}/.curlrc
     '';

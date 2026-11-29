@@ -5059,8 +5059,8 @@
       kind = "open";
       status = "OPEN";
       priority = "P2";
-      date = "2026-11-26";
-      summary = "Delphi keeps a clean, never-fetched clone of an October history that no unit builds from; the running generation comes from an archived flake source, so a rebuild there would run last month's config. Decide: delete it, or re-point it at the authoritative remote.";
+      date = "2026-11-29";
+      summary = "Two trees on delphi are older than the branch they should follow: a root clone of an October history no unit builds from, and a checkout that tracks origin/main while the activated generation was built dozens of commits back. Decide: delete the clone, and deploy the checkout.";
       refs = {
         hosts = ["delphi"];
         modules = ["hosts/delphi/infra-stack.nix"];
@@ -5068,25 +5068,25 @@
         docs = [".agents/deploy/hosts/delphi.md"];
       };
       body = ''
-        Measured 2026-11-26 with `sudo git -C /root/Documents/nixconfig log -1`:
-        `main` at e1216fa2 (2026-10-26), clean, no FETCH_HEAD, `modules/secrets`
-        uninitialised. The subject exists here as 57679c54, so the host holds a
-        different history rather than an older copy — it cannot fast-forward to
-        what runs. No systemd unit, `/etc/nixos` file or keeper path names it.
+        Root clone, measured 2026-11-26 with `sudo git -C
+        /root/Documents/nixconfig log -1`: `main` at e1216fa2 (2026-10-26),
+        clean, no FETCH_HEAD, `modules/secrets` uninitialised. The subject exists
+        here as 57679c54, so the host holds a different history, not an older
+        copy — it cannot fast-forward. No unit or `/etc/nixos` file names it. A
+        `nixos-rebuild --flake` against it rebuilds October; delphi switches from
+        an archived source (`nix flake archive`, `/nix/store/<src>#delphi`).
 
-        Inert but not harmless: it is the only git tree on a host people ssh
-        into, and a `nixos-rebuild --flake` against it rebuilds October. Delphi
-        switches from an archived source (`nix flake archive`, then
-        `/nix/store/<src>#delphi`), which the runbook now says.
+        Working checkout, measured 2026-11-29 with `nixos-rebuild
+        list-generations`: generation 332, built 16:43 from 0c5278ae, while
+        `~/Documents/nixconfig` reads 0 0 against origin/main. The count that
+        matters is `git rev-list --count <gen-sha>..HEAD` (33 that night), so a
+        rebase lane cannot fail this note by finding the tree current, and a
+        green `checks:host` proves it evaluates, never that it is running:
+        f0a527ff reached origin and not the host.
 
-        The other half: local `main` holds the commits delphi runs and
-        `git branch -r --contains` names no remote for them, while `origin/main`
-        is a different commit. Until one is pushed, the deployed tree exists in a
-        single working copy.
-
-        Exit: `ssh delphi 'sudo rm -rf /root/Documents/nixconfig'` — or the tree
-        tracks the authoritative remote and fast-forwards; re-measure either way
-        before trusting a rebuild from it.
+        Exit: `ssh delphi 'sudo rm -rf /root/Documents/nixconfig'` for the clone;
+        `task infra:deploy:host:delphi` for the gap. Record the generation, then
+        DELIVERED.
       '';
     };
 

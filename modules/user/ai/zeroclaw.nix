@@ -1434,6 +1434,7 @@
         (lib.dirOf tmuxSocket)
         "${cfg.dataDir}/cache"
         "${cfg.dataDir}/curl-home"
+        "${cfg.dataDir}/data/state"
         "${cfg.dataDir}/shared"
         "${cfg.dataDir}/state"
       ];

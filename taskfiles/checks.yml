@@ -1238,14 +1238,11 @@ tasks:
   checks:intents:test:
     desc: "Fixture for checks:intents — seeded reports refuse, live admit proves the three verdict classes"
     summary: >
-      Proves the gate refuses what the schema declares broken — a seeded
-      report with an undeclared xs source, one with an admit-verdict miss,
-      and one whose ok=true contradicts its failure rows all fail and name
-      the failure — and proves the verdict classes live:
-      devin admits an in-radius chain-change, tmux-pane-steward is refused
-      with "route, do not execute", freebuff is refused out of radius, an
-      undeclared capability refuses. classOf is shown to ignore subject and
-      claim order while a different kind is a different class.
+      Seeded reports fail and name the failure: an undeclared xs source, an
+      admit-verdict miss, and ok=true contradicting its rows. A worktree then
+      makes devin provide ghost-kind; the schema must fail naming that
+      undeclared provide, never an anonymous eval error. The live verdict
+      classes, route tiers, classOf quotienting and verb audit also hold.
     cmds:
       - bash tests/intents/run.sh
 

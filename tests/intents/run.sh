@@ -14,6 +14,8 @@
 #                  data cannot produce one
 #   route          .#intents.route answers kind -> {place,tier,io,gate,cmd} —
 #                  experiment proves clanker, a lane without clanker is refused
+#   schema red     a capability providing an undeclared kind must be the named
+#                  capKindMisses failure, never an anonymous eval error
 #
 # classOf: two dispatches with the same kind over the same claims share one
 # quotient class — subject does not participate; kind does.
@@ -24,10 +26,11 @@
 # true prose undeclared.
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.." || exit 2
+repo="$(pwd)"
 
 gate=scripts/task/intents-check.sh
 tmp="$(mktemp -d)"
-trap 'rm -rf "$tmp"' EXIT
+trap 'git -C "$repo" worktree remove --force "$tmp/wt" 2>/dev/null; rm -rf "$tmp"' EXIT
 fail=0
 
 # --- 1. the current tree passes ----------------------------------------------
@@ -104,7 +107,40 @@ else
   fail=1
 fi
 
-# --- 3. the verdict classes, through the live spec ----------------------------
+# --- 3. a schema regression must be the named invariant, not an eval error ---
+# The report cases above prove the shell judgment. This seeds the schema itself:
+# devin provides a kind nobody declared. capKindMisses is the invariant that
+# must say so; an anonymous Nix eval error is the failure mode being refused.
+git -C "$repo" worktree add --detach "$tmp/wt" HEAD >/dev/null 2>&1 || {
+  echo "fixture: cannot add worktree" >&2
+  exit 2
+}
+cp "$repo/flake/intents.nix" "$tmp/wt/flake/intents.nix"
+cp "$repo/scripts/task/intents-check.sh" "$tmp/wt/scripts/task/intents-check.sh"
+if ! python3 - "$tmp/wt/flake/intents.nix" <<'PYSEED'
+import sys
+path = sys.argv[1]
+s = open(path).read()
+old = 'provides = ["chain-change" "gate-change" "flake-change" "note-change" "experiment"];'
+new = 'provides = ["chain-change" "gate-change" "flake-change" "note-change" "experiment" "ghost-kind"];'
+if old not in s:
+    raise SystemExit('fixture: devin provides anchor missing')
+open(path, 'w').write(s.replace(old, new, 1))
+PYSEED
+then
+  echo "fixture: cannot seed the undeclared kind" >&2
+  exit 2
+fi
+out=$(cd "$tmp/wt" && bash scripts/task/intents-check.sh 2>&1); rc=$?
+if [ $rc -eq 1 ] && grep -q "devin provides undeclared 'ghost-kind'" <<<"$out"; then
+  echo "ok   schema-level undeclared kind fails by name"
+else
+  echo "FAIL schema-level undeclared kind: rc=$rc — expected capKindMisses named, not an anonymous eval error"
+  echo "$out" | tail -8
+  fail=1
+fi
+
+# --- 4. the verdict classes, through the live spec ----------------------------
 verdicts="$(nix eval --json .#intents --apply 'i: {
   admitted = i.admit { intent = { subject = "t"; kind = "chain-change"; claims = ["modules/"]; gate = "checks:drv-equality"; }; capability = "devin"; };
   kindRefused = i.admit { intent = { subject = "t"; kind = "chain-change"; claims = ["modules/"]; gate = "checks:drv-equality"; }; capability = "tmux-pane-steward"; };
@@ -130,7 +166,7 @@ check "$verdicts" "freebuff refused out-of-radius claim"       '.radiusRefused.o
 check "$verdicts" "radius refusal names the claim"             '.radiusRefused.why | test("outside")' 'true'
 check "$verdicts" "undeclared capability refused"              '.undeclared.ok'       'false'
 
-# --- 4. the route — kind -> place, tier, gate, command --------------------------
+# --- 5. the route — kind -> place, tier, gate, command --------------------------
 routes="$(nix eval --json .#intents --apply 'i: {
   exp = i.route.experiment;
   expAdmit = i.admit { intent = { subject = "t"; kind = "experiment"; claims = ["modules/"]; gate = "clanker:jobs"; }; capability = "devin"; };
@@ -147,7 +183,7 @@ check "$routes" "a lane without clanker reach is refused"        '.expRefused.ok
 check "$routes" "flake-change stays eval"                        '.flakeChange.place' 'eval'
 check "$routes" "drive stays delphi"                             '.drive.place'  'delphi'
 
-# --- 5. classOf — the dedup key -----------------------------------------------
+# --- 6. classOf — the dedup key -----------------------------------------------
 classes="$(nix eval --json .#intents --apply 'i: let
   a = i.classOf { subject = "s-1"; kind = "chain-change"; claims = ["modules/" "hosts/"]; gate = "g"; };
   b = i.classOf { subject = "s-2"; kind = "chain-change"; claims = ["hosts/" "modules/"]; gate = "g"; };
@@ -158,7 +194,7 @@ check "$classes" "same kind+claims share a class (subject, claim order ignored)"
 check "$classes" "a different kind is a different class"                         '.a == .c' 'false'
 check "$classes" "the class is a quotient hash (a number)"                       '.a | type == "number"' 'true'
 
-# --- 6. verb audit — a controlled corpus, not the rolling snapshot ---------------
+# --- 7. verb audit — a controlled corpus, not the rolling snapshot ---------------
 # The committed snapshot is a rolling 200-turn window the pre-commit hook
 # re-pins on nearly every commit, so an assertion pinned to one turn's
 # wording rots the next time the window moves — exactly how "jev" and

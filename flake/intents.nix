@@ -408,7 +408,7 @@
       capabilityIds
       |> lib.concatMap (c:
         capabilities.${c}.provides
-        |> builtins.filter (p: !(builtins.elem kinds.${p}.place (capabilities.${c}.place or [])))
+        |> builtins.filter (p: builtins.hasAttr p kinds && !(builtins.elem kinds.${p}.place (capabilities.${c}.place or [])))
         |> map (p: "${c} provides ${p} but cannot reach place '${kinds.${p}.place}'"));
     samples = [
       {

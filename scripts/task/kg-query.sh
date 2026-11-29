@@ -128,7 +128,7 @@ check_exists() {
         | .nodes[]
         | select((.label // "") | ascii_downcase | startswith($p))
         | .id' "$GRAPH" 2>/dev/null
-    } | awk '!seen[$0]++' | head -5
+    } | awk '!seen[$0]++ && ++n <= 5'
   )"
 
   if [ "$JSON" = 1 ]; then
@@ -209,6 +209,13 @@ case "$PATTERN" in
     # module:); a bare name is not guessed, because "who depends on qmd" and
     # "who depends on the qmd doc" are different graphs.
     require_name blast
+    case "$NAME" in
+      host:* | skill:* | doc:* | tag:* | module:*) ;;
+      *)
+        echo "kg-query: blast needs a prefixed id (host:|skill:|doc:|tag:|module:)" >&2
+        exit 2
+        ;;
+    esac
     ID="$(node_id blast "$NAME")"
     BLAST=1
     ;;
@@ -231,7 +238,7 @@ case "$PATTERN" in
     exit 0
     ;;
   *)
-    echo "kg-query: unknown pattern '$PATTERN' (host|skill|doc|tag|module|comention|task|stats)" >&2
+    echo "kg-query: unknown pattern '$PATTERN' (host|skill|doc|tag|module|comention|task|stats|blast)" >&2
     exit 2
     ;;
 esac

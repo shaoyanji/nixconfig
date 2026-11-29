@@ -5,11 +5,13 @@
 # KG_GRAPH=<file> makes it skip nix and judge a mutated copy — the drift path
 # the gate itself provides. Each mutation is a real drift class the gate
 # exists to refuse: a one-sided rename leaves an edge pointing at no node, a
-#   projection that stopped reading files returns a nearly-empty graph, an
-#   inverted serves edge still resolves while pointing intent -> capability,
-#   a broken query surface cannot hide an object-shaped wrong type or a
-#   missing reverse mention, and a stats field that stopped counting prints a
-#   number the layer it describes contradicts.
+# projection that stopped reading files returns a nearly-empty graph, an
+# inverted serves edge still resolves while pointing intent -> capability,
+# a broken query surface cannot hide an object-shaped wrong type, a missing
+# reverse mention, malformed task rows, or the two blast input-contract
+# failures (a bare target answering empty and an unknown target dying as 141),
+# and a stats field that stopped counting prints a number the layer it
+# describes contradicts.
 #
 # Exit: 0 every case behaves, 1 a case regressed, 2 the fixture cannot run.
 set -uo pipefail
@@ -121,7 +123,57 @@ else
   echo "FAIL collapsed stats field: rc=$rc"; echo "$out" | tail -6; fail=1
 fi
 
-# 7. The real graph passes.
+# 7. The task and blast surfaces answer in shapes rows() cannot see. One broken
+# query surface carries all four regressions, so one gate invocation must name
+# each failure: a task row that is not a route row, a positive blast envelope
+# whose count disagrees with its entities, a bare blast target accepted as an
+# empty answer, and the unknown-target suggestion path dying as 141.
+cat >"$tmp/broken-task-blast-query.sh" <<EOF
+#!/usr/bin/env bash
+if [ "\$1" = task ]; then
+  out="\$(bash "$repo/scripts/task/kg-query.sh" "\$@" 2>/dev/null)"; qrc=\$?
+  if [ \$qrc -ne 0 ]; then
+    printf '%s\n' "\$out"
+    exit \$qrc
+  fi
+  jq -c '.results = ["task:not-a-route-row"] | .count = 1' <<<"\$out"
+elif [ "\$1" = blast ]; then
+  case "\$2" in
+    host:kg-check-no-such-node)
+      exit 141
+      ;;
+    *:*)
+      out="\$(bash "$repo/scripts/task/kg-query.sh" "\$@" 2>/dev/null)"; qrc=\$?
+      if [ \$qrc -ne 0 ]; then
+        printf '%s\n' "\$out"
+        exit \$qrc
+      fi
+      jq -c '.impacted_count = 0' <<<"\$out"
+      ;;
+    *)
+      printf '%s\n' '{"target":"","impacted_count":0,"impacted_entities":[],"backend":"jq"}'
+      ;;
+  esac
+else
+  exec bash "$repo/scripts/task/kg-query.sh" "\$@"
+fi
+EOF
+out=$(KG_GRAPH="$G" KG_QUERY="$tmp/broken-task-blast-query.sh" bash "$repo/scripts/task/kg-check.sh" 2>&1); rc=$?
+missing=""
+for needle in \
+  'task result rows' \
+  'blast result shape' \
+  'bare blast target did not fail' \
+  'blast typo exits 141 (expected 2)'; do
+  grep -qF -- "$needle" <<<"$out" || missing="${missing}${missing:+, }${needle}"
+done
+if [ $rc -eq 1 ] && [ -z "$missing" ]; then
+  echo "ok   task/blast surface regressions refused, checks named"
+else
+  echo "FAIL task/blast surface: rc=$rc missing=${missing:-none}"; echo "$out" | tail -12; fail=1
+fi
+
+# 8. The real graph passes.
 if KG_GRAPH="$G" bash "$repo/scripts/task/kg-check.sh" >/dev/null 2>&1; then
   echo "ok   HEAD passes"
 else

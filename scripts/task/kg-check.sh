@@ -13,12 +13,12 @@
 #   1. schema   — required fields, unique ids, endpoints resolve, edge shapes
 #                 (mentions: doc|skill -> host|skill; tagged: skill -> tag;
 #                 references: doc -> doc; cites: doc|skill -> policy).
-#   2. patterns — each of the six returns rows for an anchor DERIVED from the
-#                 graph, result ids are the expected node types, and the answer is
+#   2. patterns — each query returns rows for an anchor DERIVED from the graph,
+#                 result ids or rows are the expected shape, and the answer is
 #                 cross-checked: everything `doc X` returns must list `doc:X`
 #                 back. That reverse check is what catches a one-sided rename —
 #                 each direction is a separate code path.
-#   3. surface  — the six task names still exist in `task --list-all --json`, and
+#   3. surface  — the nine task names still exist in `task --list-all --json`, and
 #                 a typo still fails with `error: "no_such_node"`.
 #
 # Cost: one `nix eval` (~1 s warm; it reads the projection and never builds — no
@@ -341,6 +341,8 @@ seed_tag="$(jq -r '[.edges[] | select(.type == "tagged") | .to]
   | group_by(.) | sort_by(-length) | last | .[0] // "" | sub("^tag:"; "")' "$G")"
 seed_module="$(jq -r '[.edges[] | select(.type == "imports") | .to]
   | group_by(.) | sort_by(-length) | last | .[0] // "" | sub("^module:"; "")' "$G")"
+seed_task="$(jq -r '[.edges[] | select(.type == "routes") | .to]
+  | group_by(.) | sort_by(-length) | last | .[0] // "" | sub("^task:"; "")' "$G")"
 
 rows "host frieren (inventory anchor)" host frieren
 HOST_JSON="$LAST"
@@ -393,6 +395,47 @@ if [ -n "$seed_host" ]; then
 else
   bad "comention: no host is mentioned by any document"
   CO_JSON=""
+fi
+
+# `task` is not a node-id answer: each row is a router label, a tab, then the
+# doc or skill whose row routes to the task. Checking only that it answers
+# leaves the row shape free to drift into another id list.
+if [ -n "$seed_task" ]; then
+  rows "task $seed_task (derived anchor)" task "$seed_task"
+  TASK_JSON="$LAST"
+  if [ -n "$TASK_JSON" ] && jq -e \
+    '[.results[]
+      | select(type != "string" or (split("\t") as $r
+          | (($r | length) != 2 or $r[0] == "" or (($r[1] | test("^(doc|skill):")) | not))))]
+     | length == 0' <<<"$TASK_JSON" >/dev/null 2>&1; then
+    ok "task result rows"
+  else
+    bad "task result rows"
+  fi
+else
+  bad "task: no routes edge in the graph (cannot derive an anchor)"
+fi
+
+# `blast` has its own JSON envelope, so rows() cannot judge it. The count must
+# be non-zero and agree with the entity list; a silent empty closure is the
+# failure this surface exists to make impossible.
+if [ -n "$seed_host" ]; then
+  if BLAST_JSON="$(ask blast "host:$seed_host")"; then
+    blast_count="$(jq -r '.impacted_count // 0' <<<"$BLAST_JSON" 2>/dev/null)"
+    if jq -e --arg target "host:$seed_host" \
+      '.target == $target
+       and (.impacted_count | type == "number" and . > 0)
+       and (.impacted_entities | type == "array")
+       and .impacted_count == (.impacted_entities | length)
+       and ([.impacted_entities[] | select((.id // "") == "")] | length == 0)' \
+      <<<"$BLAST_JSON" >/dev/null 2>&1; then
+      ok "blast host $seed_host ($blast_count impacted)"
+    else
+      bad "blast result shape"
+    fi
+  else
+    bad "blast host $seed_host (query failed)"
+  fi
 fi
 
 # The reverse check: each direction is a separate jq program, so a rename on one
@@ -503,6 +546,37 @@ else
     ok "typo suggests near matches"
   else
     bad "typo returned no suggestions (labels missing?)"
+  fi
+fi
+
+# Blast is deliberately prefix-only. A bare target used to exit 0 with an empty
+# target, and an unknown target could die in the suggestion pipeline as 141;
+# both read as transport failure rather than the input contract they violate.
+bare_blast="${seed_host:-frieren}"
+if out="$(ask blast "$bare_blast")"; then
+  bad "bare blast target did not fail"
+else
+  rc=$?
+  if [ "$rc" = 2 ]; then
+    ok "bare blast exits 2"
+  else
+    bad "bare blast exits $rc (expected 2)"
+  fi
+fi
+
+if out="$(ask blast host:kg-check-no-such-node)"; then
+  bad "blast typo did not fail"
+else
+  rc=$?
+  if [ "$rc" = 2 ]; then
+    ok "blast typo exits 2"
+  else
+    bad "blast typo exits $rc (expected 2)"
+  fi
+  if jq -e '.error == "no_such_node"' <<<"$out" >/dev/null 2>&1; then
+    ok "blast typo payload carries error:no_such_node"
+  else
+    bad "blast typo payload has no error field"
   fi
 fi
 

@@ -1140,16 +1140,18 @@ tasks:
       - bash scripts/task/xs-turn-post-test.sh
 
   checks:kg:
-    desc: "[gate] Knowledge-graph schema and all six query patterns still agree"
+    desc: "[gate] Knowledge-graph schema and all nine query patterns still agree"
     summary: >
       The schema gate under the graph query surface (scripts/task/kg-check.sh):
       required fields, unique ids, endpoints and edge shapes; each pattern returns
-      rows of the right types and agrees in reverse, catching a one-sided rename;
-      the six `ops:kg:*` tasks exist, and a typo still reports `no_such_node`.
+      rows of the right shape and agrees in reverse. Task rows stay route rows,
+      blast's envelope and prefix-only input contract hold, the nine `ops:kg:*`
+      tasks exist, and a typo reports `no_such_node`.
 
-      Cost: one `nix eval` plus ~30 jq calls. On a no-build host the resolver first
+      Cost: one `nix eval` plus ~30 jq calls. On a no-build host the resolver
       materialises the bounded task-list witness through checks-compile.sh.
-      KG_GRAPH= uses a mutated JSON copy and skips nix. Exit 0 = clean, 1 = drift.
+      `KG_GRAPH=` uses a mutated JSON copy and skips nix. Exit 0 = clean,
+      1 = drift.
     cmds:
       - bash scripts/task/kg-check.sh
 
@@ -1640,14 +1642,13 @@ tasks:
   checks:kg:test:
     desc: "Regression fixture for checks:kg (mutated graph via KG_GRAPH)"
     summary: >
-      kg-check.sh's own resolver accepts KG_GRAPH=<file> and judges that copy
-      instead of evaluating — the fixture mutates the real compiled graph into
-      drift classes the gate exists for: a one-sided rename leaves an edge
-      endpoint no node carries, a stopped projection trips the non-trivial
-      floor, an inverted serves edge still resolves while pointing
-      intent -> capability, and a broken query surface cannot hide an
-      object-shaped wrong type or a missing reverse mention. Each must
-      refuse, check named; the real graph stays clean.
+      kg-check.sh's resolver accepts KG_GRAPH=<file> and judges that copy
+      instead of evaluating. The fixture mutates the real graph into drift
+      classes the gate exists for: a dangling endpoint, a stopped projection,
+      an inverted serves edge, and a broken query surface carrying a wrong
+      object type, missing reverse mention, malformed task rows, blast count
+      drift, an accepted bare blast target, or an unknown blast target dying
+      as 141. Each must refuse, check named; the real graph stays clean.
     cmds:
       - bash tests/kg/run.sh
 

@@ -8,13 +8,11 @@
   inherit (nixpkgs) lib;
 
   # --- assembly primitives ---------------------------------------------------
-  # These four were separate files (systems/pkgs-for/host-projection + one file
-  # per host kind), each a dozen lines with exactly one consumer: this file.
-  # A file whose whole body is wiring between one node and another is not a
-  # module, it is a hop — and a hop is what makes a grep lie about what exists.
-  # Systems, overlays and the package set live in flake/systems.nix because
-  # `flake.nix` needs them too: flake-parts' `systems` option drives `perSystem`,
-  # which is where the dev shells are now built.
+  # These four were separate files (systems/pkgs-for/host-projection + one per host kind), each a
+  # dozen lines with exactly one consumer: this file. A file whose whole body is wiring between one
+  # node and another is not a module, it is a hop — and a hop is what makes a grep lie about what
+  # exists. Systems, overlays and the package set live in flake/systems.nix because `flake.nix` needs
+  # them too: flake-parts' `systems` option drives `perSystem`, where the dev shells are now built.
   systemsCtl = import ./systems.nix {inherit nixpkgs;};
   inherit (systemsCtl) systems pkgsFor;
 
@@ -159,10 +157,9 @@
   };
   # nixFilesCtl / nixRegistry are bound above the chains: `flake/nix-registry.nix`
   # is the walk's naming layer, shared with the knowledge graph.
-  # The CLI table is compiled once and projected into `legacyPackages.<system>.cli`
-  # only: a flake app must be a leaf and the tree is two levels deep, so an
-  # `apps.cli` projection made `nix run .#cli.<family>.<tool>` fail rather than
-  # fall through. `meta.mainProgram` carries the executable instead.
+  # The CLI table is compiled once and projected into `legacyPackages.<system>.cli` only: a flake
+  # app must be a leaf and the tree is two levels deep, so an `apps.cli` projection made
+  # `nix run .#cli.<family>.<tool>` fail rather than fall through. `meta.mainProgram` carries the executable.
   cliFor = system:
     import ./cli.nix {
       inherit lib inputs system;
@@ -219,28 +216,25 @@ in {
   # that adopted or deferred it. `nix eval --json .#philosophy | toon -e`.
   philosophy = import ./philosophy.nix {};
 
-  # The rules as data, looked up by id — the output IS the attrset, so an id with
-  # a dash needs quotes: `nix eval .#policies."<id>".holds`, and the id list is
-  # `nix eval --json .#policies --apply builtins.attrNames`. The derived
-  # queries (citedIds, danglingCitations, uncitedPolicies, unenforcedHardRules)
-  # stay inside `flake/checks.nix`, which is their only consumer — exporting
-  # them here was four root outputs nothing read.
+  # The rules as data, looked up by id — the output IS the attrset, so an id with a dash needs
+  # quotes: `nix eval .#policies."<id>".holds`, and the id list is `nix eval --json .#policies
+  # --apply builtins.attrNames`. The derived queries (citedIds, danglingCitations, uncitedPolicies,
+  # unenforcedHardRules) stay inside `flake/checks.nix`, their only consumer — exporting them here
+  # was four root outputs nothing read.
   inherit (policiesCtl) policies;
 
-  # Per-host evaluation gate, one host per attribute so a run costs one host's
-  # worth of evaluator heap instead of the whole fleet's. Not part of `checks`
-  # because `nix flake check` forces every attribute of that output in a single
-  # process. Drive it with `task checks:host:HOST=` (one) or `task checks:hosts`
-  # (sequential sweep); CI runs the affected hosts.
+  # Per-host evaluation gate, one host per attribute so a run costs one host's evaluator heap
+  # instead of the whole fleet's. Not part of `checks` because `nix flake check` forces every
+  # attribute of that output in a single process. Drive it with `task checks:host:HOST=` (one) or
+  # `task checks:hosts` (sequential sweep); CI runs the affected hosts.
   hostChecks = import ./host-checks.nix {
     inherit lib systems pkgsFor self hostInventory;
   };
 
-  # Every microVM guest's runner, addressable as an attribute instead of a
-  # `./result-*` symlink in the checkout: `nix build .#microvmRunners.<name>`
-  # prints the store path, and `nix eval --raw` gives it without building anything
-  # else. Membership is the inventory (`category = "microvm"`), so a new guest is
-  # reachable the moment it is registered — nothing here names it.
+  # Every microVM guest's runner, addressable as an attribute instead of a `./result-*` symlink in
+  # the checkout: `nix build .#microvmRunners.<name>` prints the store path, and `nix eval --raw`
+  # gives it without building. Membership is the inventory (`category = "microvm"`), so a new guest
+  # is reachable the moment it is registered — nothing here names it.
   microvmRunners =
     inventory.hosts
     |> lib.filterAttrs (_: host: host.category == "microvm")
@@ -256,12 +250,10 @@ in {
   #                                    and operators, not the nightly.
   inherit (fleetCtl) fleetChecks fleetHostChecks;
 
-  # Per-host RUNTIME gate: boot the host's real module graph in a VM and fail
-  # unless stage-1 reaches stage-2 (`task checks:boot HOST=<host>`). Separate
-  # output for the same reason as `hostChecks` — one boot test is one full host
-  # evaluation plus a QEMU run, and `nix flake check` forces every attribute of
-  # `checks` in a single process. See flake/boot-checks.nix for what it does and
-  # does not prove.
+  # Per-host RUNTIME gate: boot the host's real module graph in a VM and fail unless stage-1
+  # reaches stage-2 (`task checks:boot HOST=<host>`). Separate output for the same reason as
+  # `hostChecks` — one boot test is one full host evaluation plus a QEMU run, and `nix flake check`
+  # forces every attribute of `checks` in one process. See flake/boot-checks.nix for the proof shape.
   hostBootChecks = import ./boot-checks.nix {
     inherit lib inputs systems pkgsFor self hostInventory moduleSets;
   };
@@ -303,11 +295,10 @@ in {
 
   homeConfigurations = project "home" (name: host:
     inputs.home-manager.lib.homeManagerConfiguration {
-      # `fleetHost` is the attrs key, which is the inventory name — the same key
-      # `.#homeAgents` uses, so `~/AGENTS.md` resolves for every standalone host.
-      # `hostInventory` rides extraSpecialArgs (not _module.args): only an
-      # externally provided arg may drive `imports` — _module.args resolves
-      # through `config`, which is the imports-position recursion trap.
+      # `fleetHost` is the attrs key, which is the inventory name — the same key `.#homeAgents` uses,
+      # so `~/AGENTS.md` resolves for every standalone host. `hostInventory` rides extraSpecialArgs
+      # (not _module.args): only an externally provided arg may drive `imports` — _module.args
+      # resolves through `config`, which is the imports-position recursion trap.
       extraSpecialArgs =
         (host.extraSpecialArgs or {})
         // {
@@ -319,18 +310,15 @@ in {
           hmBaseFeatures = host.hmBase or (import self.modules."global.user").hmBaseFeatures;
           hmAiFeatures = host.hmAi or (import self.modules."global.user").hmAiFeatures;
         };
-      # Standalone HM hosts build their own pkgs; none needs an overlay, so the
-      # package set is the one `legacyPackages` already is.
+      # Standalone HM hosts build their own pkgs; none needs an overlay, so the package set is the one `legacyPackages` already is.
       pkgs = nixpkgs.legacyPackages.${host.system};
       modules = moduleSets.hostModules host;
     });
 
-  # The generated markdown tree, the skills bundle and the two JSON documents
-  # are per-system packages on both Linux architectures: they are bash plus
-  # writeText over already-compiled values, so `nix build .#artifacts.docs`
-  # works wherever the repo is checked out instead of asking an aarch64 host for
-  # a foreign x86_64 attribute. The rendered site is `.#sites.fleet-docs-site`
-  # (lib/aki-site.nix).
+  # The generated markdown tree, the skills bundle and the two JSON documents are per-system
+  # packages on both Linux architectures: they are bash plus writeText over already-compiled values,
+  # so `nix build .#artifacts.docs` works wherever the repo is checked out instead of asking an
+  # aarch64 host for a foreign x86_64 attribute. The rendered site is `.#sites.fleet-docs-site` (lib/aki-site.nix).
 
   # Fast, cached entry point: `nix eval .#inventory.hosts.<host>.role` reads the
   # compiled registry WITHOUT evaluating a single host configuration.

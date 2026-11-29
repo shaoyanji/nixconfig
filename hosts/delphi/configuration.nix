@@ -665,10 +665,10 @@ in {
           "[BODY].remote_count > 0"
         ];
       }
-      # Two of frieren's checks no probe can carry: the Steam cache binds loopback only (`/__health`
-      # on 127.0.0.1:8081, no exposure, no vhost), and the resolver check names 10.99.0.53 — the failover
-      # address THIS host also serves, so a probe from here only proves delphi to itself. Both stay
-      # host-local; the sentinel ledger (`[BODY].state`, above) reports the NAS's own pressure.
+      # Two of frieren's checks no probe can carry: the Steam cache binds loopback only (`/__health` on
+      # 127.0.0.1:8081, no exposure, no vhost), and the resolver check names 10.99.0.53 — the failover address
+      # THIS host also serves, so a probe from here only proves delphi to itself. Both stay host-local;
+      # the sentinel ledger (`[BODY].state`, above) reports the NAS's own pressure.
     ];
   };
 
@@ -698,13 +698,11 @@ in {
   services.gokArtifacts.enable = true;
 
   # --- Webserver --------------------------------------------------------------
-  # ACME on the public name; :80 stays an edge probe independent of DNS, and
-  # OCI's security list needs 80/443 (console, not declarable — trap:
-  # .agents/deploy/hosts/delphi.md). The tailnet entry is `tailscale serve` on
-  # 8443 because nginx owns 0.0.0.0:443 ("bind: address already in use",
-  # 2026-10-21). This vhost keeps the landing page and /healthz.
-  # The served artifact, exposed where every other host build output lives, so
-  # `.#delphi-site` can be THIS value instead of a host-free lookalike.
+  # ACME on the public name; :80 stays an edge probe independent of DNS, and OCI's security list
+  # needs 80/443 (console, not declarable — trap: .agents/deploy/hosts/delphi.md). The tailnet entry
+  # is `tailscale serve` on 8443 because nginx owns 0.0.0.0:443 ("bind: address already in use", 2026-10-21).
+  # This vhost keeps the landing page and /healthz.
+  # The served artifact, exposed where every other host build output lives, so `.#delphi-site` can be THIS value instead of a host-free lookalike.
   system.build.delphiSite = delphiSite;
 
   services.nginx = {
@@ -798,12 +796,10 @@ in {
                 # and the gate reads the same header the mesh client would.
                 extraConfig = tailnetOnly + siteHeader;
               };
-              # Taildrop's landing pad (hosts/delphi/gok-artifacts.nix), read by
-              # `task infra:gok:deploy` and by a runner proving its artifact
-              # arrived. Tailnet vhost only, deliberately: the appliance image has
-              # the wifi PSK, the tailscale auth key and the update password baked
-              # into it, so the mesh ACL is the whole authorization boundary and
-              # there is no public counterpart.
+              # Taildrop's landing pad (hosts/delphi/gok-artifacts.nix), read by `task infra:gok:deploy`
+              # and by a runner proving its artifact arrived. Tailnet vhost only, deliberately: the appliance
+              # image has the wifi PSK, tailscale auth key and update password baked in, so the mesh ACL
+              # is the whole authorization boundary and there is no public counterpart.
               "/gok/" = {
                 alias = "${config.services.gokArtifacts.directory}/";
                 extraConfig =
@@ -1436,10 +1432,9 @@ in {
           requires = ["agent-turns-shim.service"];
           hideCard = true;
         };
-        # The blog as files: the ledger, the editor, and a publish that is a
-        # deployment rather than the only copy. Same shape as the zettel mount —
-        # the port is the module's, because the origin a write is checked against
-        # is `https://<tailnetHost>:<port>`.
+        # The blog as files: the ledger, the editor, and a publish that is a deployment rather than
+        # the only copy. Same shape as the zettel mount — the port is the module's, because the origin
+        # a write is checked against is `https://<tailnetHost>:<port>`.
         mataroa = {
           port = config.services.mataroaConsole.tailnetPort;
           upstream = "http://127.0.0.1:${toString config.services.mataroaConsole.port}";
@@ -1447,11 +1442,10 @@ in {
           description = "Posts as markdown files; publish and unpublish against mataroa.blog.";
           requires = ["mataroa-console.service"];
         };
-        # The pipeline, from the archive: stage counts, a search over company,
-        # role and next action, and the record behind a click. The vhost proxies
-        # five GET reads plus the two POST write routes (application-update,
-        # application-upsert) so agents can write records through the tailnet
-        # mount — no auth on any of it.
+        # The pipeline, from the archive: stage counts, a search over company, role and next action,
+        # and the record behind a click. The vhost proxies five GET reads plus the two POST write routes
+        # (application-update, application-upsert) so agents can write records through the tailnet mount —
+        # no auth on any of it.
         appflow = {
           # The tailnet port is not the vhost's: `tailscale serve` and nginx both
           # bind, and sharing a number puts them on the same socket.
@@ -1612,11 +1606,10 @@ in {
   # The gateway units follow `enable` (set by profiles.hermes); the persona is this host's declaration.
   home-manager.users.${user.name} = {
     imports = [self.modules."services.mail-agent"];
-    # `programs.edgeCaller` is NOT enabled here, and the reason is arithmetic, not taste:
-    # flake/daemons.nix scores it ev = -1.1 s (p=0.5, save=-1.0, cost=1.2), and
-    # [[flake/policies.nix#daemon-clears-kelly]] refuses a resident helper whose best case is a loss.
-    # Activated here 2026-11-02, switched off the same day; the module stays for the pipeline path
-    # (agents:call:batch). `nix eval --json .#daemons.daemons` prints the numbers.
+    # `programs.edgeCaller` is NOT enabled here, and the reason is arithmetic, not taste: flake/daemons.nix
+    # scores it ev = -1.1 s (p=0.5, save=-1.0, cost=1.2), and [[flake/policies.nix#daemon-clears-kelly]]
+    # refuses a resident helper whose best case is a loss. Activated here 2026-11-02, switched off the
+    # same day. `nix eval --json .#daemons.daemons` prints the numbers.
     programs.hermes-user = {
       persona = true;
     };
@@ -1641,10 +1634,10 @@ in {
     programs.gh.settings.git_protocol = lib.mkForce "https";
   };
 
-  # User lingering: without it the per-user systemd manager only exists while devji has a session,
-  # so hermes-gateway (a --user unit) would stop at logout and never start at boot. Set by hand on
-  # frieren (`loginctl enable-linger`); declaring it is what makes a headless agent host actually run
-  # its agent. Scoped deliberately — the fleet has no blanket linger policy, and desktops need none.
+  # User lingering: without it the per-user systemd manager only exists while devji has a session, so
+  # hermes-gateway (a --user unit) would stop at logout and never start at boot. Declaring it is what
+  # makes a headless agent host actually run its agent. Scoped deliberately — the fleet has no blanket
+  # linger policy, and desktops need none.
   users.users.${user.name}.linger = true;
 
   # Public door on the one port OCI's edge admits besides ssh/http (Fact: inventory.toml — ingress is 22/80/443 only). Every login runs the hop; no shell, no guest credential handed out.

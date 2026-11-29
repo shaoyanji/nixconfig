@@ -66,12 +66,11 @@
 
   # `systemd.services.<name> = …` blocks: from a declaration line to the next one,
   # so a `Restart` cannot borrow a neighbouring unit's classification.
-  # A unit's attrset extent: from its declaration through the first following
-  # non-comment line indented no deeper than the declaration itself. Indentation,
-  # not "next declaration", because a partial override
-  # (`systemd.services.<n>.serviceConfig = …`) and a block with no sibling after it
-  # both otherwise swallow unrelated lines and report a `Restart` that belongs to
-  # another unit — a false positive, which is worse than no gate.
+  # A unit's attrset extent: from its declaration through the first following non-comment line
+  # indented no deeper than the declaration itself. Indentation, not "next declaration", because a
+  # partial override (`systemd.services.<n>.serviceConfig = …`) and a block with no sibling after it
+  # both otherwise swallow unrelated lines and report a `Restart` belonging to another unit — a
+  # false positive, which is worse than no gate.
   # --- library reads: the gate behind #library-content-is-not-scheduled ------
   # A library on a network mount is metadata to anything automatic. Deleting the
   # offender is not the gate; this predicate is.
@@ -1106,14 +1105,12 @@
     ci-builds-config-and-gate = {
       rule = "CI builds each affected host's closure from the tree that host will evaluate (the bare git tree, which is the same source path as its `github:` tarball) and the module-system gate from `?submodules=1`.";
       proof = ".github/workflows/nixcachix.yml";
-      # Build from `.#`, not `.?submodules=1#`: submodule contents make a second
-      # tree, and a host's `github:` ref cannot even take the parameter
-      # ("contains unknown parameter 'submodules'"). Measured 2026-11-02: frieren
-      # rebuilt 34 derivations on a commit CI had already built.
-      # The quoted attribute is what carries the tree choice; the flags in front
-      # of it are not part of the rule. Matching the whole command turned a
-      # `--option trusted-public-keys "$keys"` prefix into a policy violation
-      # (2026-11-17) while the build still used the bare tree.
+      # Build from `.#`, not `.?submodules=1#`: submodule contents make a second tree, and a host's
+      # `github:` ref cannot even take the parameter ("contains unknown parameter 'submodules'").
+      # Measured 2026-11-02: frieren rebuilt 34 derivations on a commit CI had already built. The
+      # quoted attribute is what carries the tree choice; the flags in front are not part of the rule.
+      # Matching the whole command turned a `--option trusted-public-keys "$keys"` prefix into a
+      # policy violation (2026-11-17) while the build still used the bare tree.
       holds =
         has ".github/workflows/nixcachix.yml" "\".#\${attr}\""
         && has ".github/workflows/nixcachix.yml" "?submodules=1#hostChecks."
@@ -1504,9 +1501,8 @@ in {
   # `checks.policies` prints this table, so "which gate proves a trust failure"
   # is an output rather than a recollection. A class with no gate fails the
   # build: that is the prose-only case `correct` calls the last resort.
-  # One binding, not four: a plain attrset is not recursive, so a sibling cannot
-  # refer to another (`undefined variable` at eval), and `policyIds` is derived
-  # here from `policies` rather than borrowed from the set this lives in.
+  # One binding, not four: a plain attrset is not recursive, so a sibling cannot refer to another
+  # (`undefined variable` at eval), and `policyIds` is derived here from `policies` rather than borrowed.
   errorClasses = let
     gates = {
       "trust" = ["ci-substituter-keys"];

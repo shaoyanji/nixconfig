@@ -183,14 +183,11 @@
 
   # Interactive knowledge-graph canvas (Gap D, canvas half).
   #
-  # Aki transitions replace #detail-pane.innerHTML, so this file owns its own
-  # lifecycle: it initialises whenever a slice introduces #kg-canvas and leaves
-  # everything else to the runtime. It is a plain .js file (lib/site/kg.js) so it
-  # can be syntax-checked and reviewed as JavaScript; every fact it displays
-  # comes from data/kg-graph.json at runtime.
-  #
-  # Interaction contract: a click on ANY node performs an Aki transition to that
-  # node's static slice (data/kg/<type>-<hash>.json). Hover inspects without
+  # Aki transitions replace #detail-pane.innerHTML, so this file owns its lifecycle: it initialises
+  # whenever a slice introduces #kg-canvas and leaves everything else to the runtime. It is a plain
+  # .js file (lib/site/kg.js) so it can be syntax-checked as JavaScript; every fact it displays comes
+  # from data/kg-graph.json at runtime. Interaction contract: a click on ANY node performs an Aki
+  # transition to that node's static slice (data/kg/<type>-<hash>.json). Hover inspects without
   # navigating; pan/zoom never navigate (Story: note aki-site-design).
   kgJs = builtins.readFile ./site/kg.js;
 
@@ -219,10 +216,9 @@
   # The overview body is a single expression because it is rendered twice —
   # the no-JS document and the `data/overview.json` transition (two copies is
   # how the old page drifted; Story: note aki-site-design). Templates are real
-  # .html files with `{{name}}` holes: `render` substitutes every hole in ONE
-  # pass — replaceStrings never rescans a replacement, so `{{` inside a value
-  # cannot cascade — and it refuses a page that still has a hole, so a renamed
-  # value fails the build instead of shipping literal braces.
+  # .html files with `{{name}}` holes: `render` substitutes every hole in ONE pass — replaceStrings
+  # never rescans a replacement, so `{{` inside a value cannot cascade — and it refuses a page that
+  # still has a hole, so a renamed value fails the build instead of shipping literal braces.
   render = file: values: let
     text = file |> builtins.readFile;
     names = values |> builtins.attrNames;

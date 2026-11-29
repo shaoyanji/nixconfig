@@ -13,15 +13,12 @@
   ];
 
   # --- tailnet failover peer for 10.99.0.53 ---------------------------------
-  # delphi was built to be the second member of this group; without frieren
-  # advertising the same /32 the address is served by delphi alone, so losing
-  # delphi loses tailnet DNS. Both nodes bind 10.99.0.53 on lo (the shared
-  # module) and advertise it; Tailscale treats the two advertisements as a
-  # failover set and moves the route to the survivor (~15 s).
-  #
-  # pihole-ftl already listens on 0.0.0.0:53, so nothing else has to change for
-  # it to answer on the bound address — verified before adding this. The module
-  # also advertises the /32; only the LAN route is declared here.
+  # delphi was built as the second member of this group; without frieren advertising the same /32
+  # the address is served by delphi alone, so losing delphi loses tailnet DNS. Both nodes bind
+  # 10.99.0.53 on lo (the shared module) and advertise it; Tailscale treats the two advertisements
+  # as a failover set and moves the route to the survivor (~15 s). pihole-ftl already listens on
+  # 0.0.0.0:53, so nothing else has to change for it to answer on the bound address. The module
+  # advertises the /32; only the LAN route is declared here.
   # Home: docs/dns-failover.md §"Current state" and §"The tailnet layer".
   profiles.tailnetDnsAddress = {
     enable = true;
@@ -29,22 +26,16 @@
   };
 
   # --- primary resolver role (HC-3) -----------------------------------------
-  # The reusable resolver core — unbound + pihole-ftl's filtering config + the
-  # wildcard zone + the LAN firewall hole — lives in
-  # modules/net/dns/failover.nix. frieren is the fleet PRIMARY; host policy
-  # (extra address= records, the tailscale interface line, PXE proxyDHCP,
-  # blocklists, the web UI) stays here and is fed in.
-  #
-  # Failover is VRRP: minyx (hosts/minyx/dns.nix) is the second member, MASTER
-  # here at 200 and BACKUP there at 1, so it can only take the address when this
-  # resolver stops answering the zone. Both halves must be deployed together —
-  # the 2026-10-27 outage was one half live on an address nobody had reserved.
-  #
-  # `192.168.3.50` is a static-block address (below the DHCP pool), not this
-  # host's `.25` and not minyx's `.9`: a VIP that duplicates an address already
-  # on the wire is a duplicate address, not redundancy. Unicast peers, because
-  # multicast VRRP splits brain on this LAN. Preconditions and the test:
-  # docs/dns-failover.md.
+  # The reusable resolver core — unbound + pihole-ftl's filtering config + the wildcard zone + the
+  # LAN firewall hole — lives in modules/net/dns/failover.nix. frieren is the fleet PRIMARY; host
+  # policy (extra address= records, the tailscale interface line, PXE proxyDHCP, blocklists, the web
+  # UI) stays here and is fed in. Failover is VRRP: minyx (hosts/minyx/dns.nix) is the second member,
+  # MASTER here at 200 and BACKUP there at 1, so it can only take the address when this resolver
+  # stops answering the zone. Both halves must deploy together — the 2026-10-27 outage was one half
+  # live on an address nobody had reserved. `192.168.3.50` is a static-block address (below the DHCP
+  # pool), not this host's `.25` and not minyx's `.9`: a VIP duplicating an address already on the
+  # wire is a duplicate, not redundancy. Unicast peers, because multicast VRRP splits brain on this
+  # LAN. Preconditions and the test: docs/dns-failover.md.
   profiles.dnsFailover = {
     enable = true;
     role = "primary";
@@ -141,13 +132,11 @@
     Domains = ["~frieren.lan"];
   };
 
-  # Point the host resolver at FTL instead of the router:
-  # /etc/resolv.conf -> systemd-resolved (uplink mode, stub off) -> FTL (127.0.0.1:53)
-  # -> unbound (127.0.0.1#5335). NetworkManager used to inject the router
-  # (192.168.3.1) from DHCP as resolved's per-link upstream, which leaked into
-  # /etc/resolv.conf; dns="none" stops NM managing DNS and the global upstream
-  # below routes resolved (and thus the host) through the local filtering stack.
-  # mkForce: nixpkgs' resolved module defaults this to "systemd-resolved".
+  # Point the host resolver at FTL instead of the router: /etc/resolv.conf -> systemd-resolved
+  # (uplink mode, stub off) -> FTL (127.0.0.1:53) -> unbound (127.0.0.1#5335). NetworkManager used to
+  # inject the router (192.168.3.1) from DHCP as resolved's per-link upstream, which leaked into
+  # /etc/resolv.conf; dns="none" stops NM managing DNS and the global upstream below routes resolved
+  # through the local filtering stack. mkForce: nixpkgs' resolved module defaults "systemd-resolved".
   networking.networkmanager.dns = lib.mkForce "none";
   networking.nameservers = [
     "127.0.0.1"
@@ -164,12 +153,11 @@
       StartLimitIntervalSec = 0;
     };
     serviceConfig.Restart = lib.mkDefault "always";
-    # Measured 2026-10-28: 13 threads × glibc's 64 MiB per-arena heap = 2.1 GB of
-    # address space in 12 heaps, 934 MB of it swapped out, for a resolver whose
-    # live set is ~840 MB (2.6 M queries FTL imports into memory at startup —
-    # `database.DBimport = false` and `maxDBdays = 1` are both ignored by 6.7.1,
-    # tested via a bind-mounted config). Two arenas put the peak at 1.10 GB and
-    # swap at zero; MemoryHigh is the guard against a future FTL outgrowing it.
+    # Measured 2026-10-28: 13 threads × glibc's 64 MiB per-arena heap = 2.1 GB of address space in
+    # 12 heaps, 934 MB of it swapped out, for a resolver whose live set is ~840 MB (2.6 M queries FTL
+    # imports at startup — `database.DBimport = false` and `maxDBdays = 1` are both ignored by 6.7.1,
+    # tested via bind-mounted config). Two arenas put the peak at 1.10 GB and swap at zero;
+    # MemoryHigh is the guard against a future FTL outgrowing it.
     environment.MALLOC_ARENA_MAX = "2";
     serviceConfig.MemoryHigh = "1200M";
   };
@@ -247,12 +235,11 @@
     ];
   };
 
-  # Pi-hole admin UI. The bind stays loopback (HC-7); the LAN reaches it through
-  # the `pihole.frieren.lan` vhost in reverse-proxy.nix, which is also the portal
-  # card. FTL's `webserver.port` accepts an interface prefix, which is how the
-  # bind is narrowed without a second listener. The UI itself cannot be turned
-  # off while `lists` is non-empty: nixpkgs loads those blocklists through the
-  # web API and asserts on `webserver.port = ""` plus lists.
+  # Pi-hole admin UI. The bind stays loopback (HC-7); the LAN reaches it through the
+  # `pihole.frieren.lan` vhost in reverse-proxy.nix, which is also the portal card. FTL's
+  # `webserver.port` accepts an interface prefix — how the bind is narrowed without a second
+  # listener. The UI cannot be turned off while `lists` is non-empty: nixpkgs loads those blocklists
+  # through the web API and asserts on `webserver.port = ""` plus lists.
   services.pihole-web = {
     enable = true;
     ports = ["127.0.0.1:8080"];

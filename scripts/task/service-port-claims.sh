@@ -59,7 +59,7 @@ while IFS=$'\t' read -r host name port; do
     continue
   fi
   # Boundaries matter: :8443 must not satisfy a record saying 443.
-  if ! printf '%s' "$text" | grep -Eq "(^|[^0-9])${port}([^0-9]|$)"; then
+  if ! grep -Eq "(^|[^0-9])${port}([^0-9]|$)" <<<"$text" ; then
     echo "FAIL $host/$name: record claims :${port}; prose does not state it"
     fail=1
   fi

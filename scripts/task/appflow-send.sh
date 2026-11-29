@@ -57,7 +57,7 @@ done
 
 row=$(FORMAT=json "$db" get "$id" | jq -c '.record // .')
 [ "$row" != "null" ] || die "no application $id in the archive"
-field() { jq -r --arg k "$1" '.[$k] // "" | tostring' <<<"$row"; }
+field() { jq -r --arg k "$1" '.[$k] // "" | tostring' <<<"$row" ; }
 
 stage=$(field stage)
 [ "$stage" = prep ] || die "$id sits at '$stage', not at prep — nothing staged to send"

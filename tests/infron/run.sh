@@ -28,7 +28,7 @@ fail=0
 # 1. An undeclared `-free` id (the tokenrouter mistake's exact shape) refuses.
 sed -i 's/qwen\/qwen3.8-27b:free/deepseek\/deepseek-v4.2-flash-1017-free/g' "$persona"
 out=$(cd "$tmp/wt" && bash scripts/task/infron-check.sh 2>&1); rc=$?
-if [ $rc -eq 1 ] && echo "$out" | grep -q 'deepseek/deepseek-v4.2-flash-1017-free'; then
+if [ $rc -eq 1 ] && grep -q 'deepseek/deepseek-v4.2-flash-1017-free' <<<"$out" ; then
   echo "ok   undeclared -free id refused, id named"
 else
   echo "FAIL undeclared id: rc=$rc — expected refusal naming the id"; echo "$out" | tail -6; fail=1
@@ -38,7 +38,7 @@ fi
 git -C "$tmp/wt" checkout -- modules/user/ai/hermes-persona/config.yaml
 sed -i 's/qwen\/qwen3.8-27b:free/deepseek\/deepseek-v4.1-flash/g' "$persona"
 out=$(cd "$tmp/wt" && bash scripts/task/infron-check.sh 2>&1); rc=$?
-if [ $rc -eq 1 ] && echo "$out" | grep -q 'deepseek/deepseek-v4.1-flash'; then
+if [ $rc -eq 1 ] && grep -q 'deepseek/deepseek-v4.1-flash' <<<"$out" ; then
   echo "ok   marker-less id refused, id named"
 else
   echo "FAIL marker-less id: rc=$rc — expected refusal naming the id"; echo "$out" | tail -6; fail=1
@@ -62,7 +62,7 @@ s = s.replace("fallback_providers:\n", "fallback_providers:\n" + lane, 1)
 open(p, "w").write(s)
 EOF
 out=$(cd "$tmp/wt" && bash scripts/task/infron-check.sh 2>&1); rc=$?
-if [ $rc -eq 1 ] && echo "$out" | grep -q 'deepseek-v4.1-flash-uncensored-fast'; then
+if [ $rc -eq 1 ] && grep -q 'deepseek-v4.1-flash-uncensored-fast' <<<"$out" ; then
   echo "ok   re-added xpl lane refused, id named"
 else
   echo "FAIL xpl lane: rc=$rc — expected refusal naming the lane"; echo "$out" | tail -6; fail=1
@@ -82,7 +82,7 @@ s = s.replace("fallback_providers:\n", "fallback_providers:\n" + lane, 1)
 open(p, "w").write(s)
 EOF
 out=$(cd "$tmp/wt" && bash scripts/task/infron-check.sh 2>&1); rc=$?
-if [ $rc -eq 1 ] && echo "$out" | grep -q 'ollama-cloud'; then
+if [ $rc -eq 1 ] && grep -q 'ollama-cloud' <<<"$out" ; then
   echo "ok   re-added ollama-cloud lane refused, provider named"
 else
   echo "FAIL ollama-cloud lane: rc=$rc — expected refusal naming the provider"; echo "$out" | tail -6; fail=1

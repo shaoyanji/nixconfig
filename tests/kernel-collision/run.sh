@@ -52,8 +52,8 @@ grep -q 'mkOverride 1500' "$tmp/wt/modules/profiles/base-node.nix" || {
   exit 2
 }
 out=$(ROOT="$tmp/wt" PAR=1 HOSTS="eisen minyx" bash "$gate" 2>&1); rc=$?
-if [ $rc -eq 1 ] && echo "$out" | grep -q 'COLLIDE eisen' &&
-   echo "$out" | grep -q 'base-node.nix' && ! echo "$out" | grep -q 'COLLIDE minyx'; then
+if [ $rc -eq 1 ] && grep -q 'COLLIDE eisen' <<<"$out" &&
+   grep -q 'base-node.nix' <<<"$out" && ! grep -q 'COLLIDE minyx' <<<"$out" ; then
   echo "ok   seeded $PRE tree: eisen COLLIDE (base-node vs option default), minyx clean"
 else
   echo "FAIL seeded tree: rc=$rc — expected eisen-only collision"; echo "$out" | tail -8

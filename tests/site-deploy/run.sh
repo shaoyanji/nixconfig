@@ -284,7 +284,7 @@ run_pages() { # name want needle dir manifest [VAR=val ...]
   # sets STUB_URL means to reach it, and is judged by what the readiness half did.
   local expect_reached=1
   case " $* " in *" STUB_URL="*) expect_reached=0 ;; esac
-  if [ "$expect_reached" = 1 ] && grep -qi 'wrangler\|STUB-UPLOADER' <<<"$out"; then
+  if [ "$expect_reached" = 1 ] && grep -qi 'wrangler\|STUB-UPLOADER' <<<"$out" ; then
     echo "FAIL ${name}: the uploader was reached after the gate refused"
     printf '%s\n' "$out" | sed 's/^/     /'
     fail=1
@@ -480,7 +480,7 @@ for name in "${ran[@]}"; do
 done
 while IFS= read -r name; do
   [ -n "$name" ] || continue
-  printf '%s\n' "${ran[@]}" | grep -qxF -- "$name" || {
+  grep -qxF -- "$name" <<<"$(printf '%s\n' "${ran[@]}")" || {
     echo "FAIL case never ran: ${name}"
     fail=1
   }

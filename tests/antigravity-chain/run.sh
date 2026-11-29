@@ -77,9 +77,9 @@ fi
 
 out=$(cd "$tmp/wt" && bash scripts/task/antigravity-chain-check.sh 2>&1); rc=$?
 if [ $rc -eq 1 ] &&
-  echo "$out" | grep -q 'user\.ai\.antigravity-cli' &&
-  echo "$out" | grep -q 'hmAi' &&
-  echo "$out" | grep -q 'programs\.antigravity-cli\.enable'; then
+  grep -q 'user\.ai\.antigravity-cli' <<<"$out" &&
+  grep -q 'hmAi' <<<"$out" &&
+  grep -q 'programs\.antigravity-cli\.enable' <<<"$out" ; then
   echo "ok   seeded old tree refused, shadow and fern disable named, exit 1"
 else
   echo "FAIL seeded tree: rc=$rc — expected exit 1 naming the shadow, hmAi and fern disable"; echo "$out" | tail -6; fail=1

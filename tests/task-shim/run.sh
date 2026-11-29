@@ -33,7 +33,7 @@ check() { # name want_rc needle
     echo "FAIL $name: want rc=$want got rc=$rc" >&2
     echo "$out" | head -5 >&2
     fail=1
-  elif [ -n "$needle" ] && ! grep -q "$needle" <<<"$out"; then
+  elif [ -n "$needle" ] && ! grep -q "$needle" <<<"$out" ; then
     echo "FAIL $name: rc=$rc but output lacks '$needle'" >&2
     fail=1
   else

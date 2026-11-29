@@ -24,7 +24,7 @@ fail=0
 python3 -c "open('$tmp/repo/big.bin','w').write('x' * 2048)"
 git add big.bin; git commit -qm big
 out=$(MAX=1024 bash scripts/task/repo-blobs.sh --history 2>&1); rc=$?
-if [ $rc -eq 1 ] && echo "$out" | grep -q 'big.bin'; then
+if [ $rc -eq 1 ] && grep -q 'big.bin' <<<"$out" ; then
   echo "ok   committed over-MAX blob refused by --history, named, exit 1"
 else
   echo "FAIL history seed: rc=$rc — expected exit 1 naming big.bin" >&2
@@ -35,7 +35,7 @@ fi
 git reset -q HEAD^
 git add big.bin
 out=$(MAX=1024 bash scripts/task/repo-blobs.sh --index 2>&1); rc=$?
-if [ $rc -eq 1 ] && echo "$out" | grep -q 'big.bin'; then
+if [ $rc -eq 1 ] && grep -q 'big.bin' <<<"$out" ; then
   echo "ok   staged over-MAX blob refused by --index, named, exit 1"
 else
   echo "FAIL index seed: rc=$rc — expected exit 1 naming big.bin" >&2
@@ -44,7 +44,7 @@ fi
 
 # 3. the same path inside ALLOW passes — the exception channel is real
 out=$(MAX=1024 ALLOW='big.bin' bash scripts/task/repo-blobs.sh --index 2>&1); rc=$?
-if [ $rc -eq 0 ] && echo "$out" | grep -q 'allowed'; then
+if [ $rc -eq 0 ] && grep -q 'allowed' <<<"$out" ; then
   echo "ok   ALLOW glob admits a deliberate exception, printed, exit 0"
 else
   echo "FAIL ALLOW case: rc=$rc — expected exit 0 with an allowed line" >&2

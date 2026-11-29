@@ -394,14 +394,14 @@ case "$mode" in
     fi
     case "$mode" in
       schema)
-        if ! yq -e '(.fields | type) == "!!seq" and (.fields | length) > 0 and (.open_questions | type) == "!!seq"' >/dev/null 2>&1 <<<"$cleaned"; then
+        if ! yq -e '(.fields | type) == "!!seq" and (.fields | length) > 0 and (.open_questions | type) == "!!seq"' >/dev/null 2>&1 <<<"$cleaned" ; then
           printf 'cpg-review: %s answered YAML, but not the schema shape (fields[] non-empty, open_questions[])\n' "$answered" >&2
           printf '%s\n' "$cleaned" | head -20 >&2
           exit 1
         fi
         ;;
       adversary)
-        if ! yq -e '(.verdict | type) == "!!str" and (.because | type) == "!!str" and (.next_probe | type) == "!!str"' >/dev/null 2>&1 <<<"$cleaned"; then
+        if ! yq -e '(.verdict | type) == "!!str" and (.because | type) == "!!str" and (.next_probe | type) == "!!str"' >/dev/null 2>&1 <<<"$cleaned" ; then
           printf 'cpg-review: %s answered YAML, but not the verdict shape (verdict, because, next_probe)\n' "$answered" >&2
           printf '%s\n' "$cleaned" | head -20 >&2
           exit 1

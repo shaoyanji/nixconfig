@@ -121,7 +121,7 @@ run() { # name want_rc needle [build] [port]
     fail=1
     return
   fi
-  if [ -n "$needle" ] && ! grep -qF -- "$needle" <<<"$out"; then
+  if [ -n "$needle" ] && ! grep -qF -- "$needle" <<<"$out" ; then
     echo "FAIL ${name}: output lacks '${needle}'"
     printf '%s\n' "$out" | sed 's/^/     /'
     fail=1
@@ -220,7 +220,7 @@ if [ "$rc" != 1 ]; then
   echo "FAIL ${name}: exit ${rc}, want 1 (an edited site input is not the base build)"
   printf '%s\n' "$out" | sed 's/^/     /'
   fail=1
-elif ! grep -qF -- "is not what" <<<"$out"; then
+elif ! grep -qF -- "is not what" <<<"$out" ; then
   echo "FAIL ${name}: the tree leg did not fire"
   printf '%s\n' "$out" | sed 's/^/     /'
   fail=1
@@ -236,7 +236,7 @@ for name in "${ran[@]}"; do
 done
 while IFS= read -r name; do
   [ -n "$name" ] || continue
-  printf '%s\n' "${ran[@]}" | grep -qxF -- "$name" || {
+  grep -qxF -- "$name" <<<"$(printf '%s\n' "${ran[@]}")" || {
     echo "FAIL case never ran: ${name}"
     fail=1
   }

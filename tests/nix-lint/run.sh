@@ -26,7 +26,7 @@ fail=0
 # 1. An unused lambda formal must fail, file named.
 printf '{ unusedFormal }:\n{ a = 1; }\n' >"$tmp/wt/flake/fixture-dead-formal.nix"
 out=$(cd "$tmp/wt" && bash scripts/task/nix-fmt.sh --check --all --tools deadnix 2>&1); rc=$?
-if [ $rc -eq 1 ] && echo "$out" | grep -q 'fixture-dead-formal'; then
+if [ $rc -eq 1 ] && grep -q 'fixture-dead-formal' <<<"$out" ; then
   echo "ok   dead formal refused, file named"
 else
   echo "FAIL seeded tree: rc=$rc — expected a deadnix refusal"; echo "$out" | tail -6; fail=1

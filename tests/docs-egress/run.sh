@@ -59,7 +59,7 @@ if ! sed -n '/^  services\.tailnetForwardProxy = {/,/^  };/p' "$tmp/laneport/hos
 fi
 out="$(bash "$gate" "$tmp/laneport" 2>&1)"
 rc=$?
-if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'lane-port.*:8471.*:8473'; then
+if [ "$rc" -eq 1 ] && grep -q 'lane-port.*:8471.*:8473' <<<"$out" ; then
   echo "ok   a moved lane port refused, both numbers named, exit 1"
 else
   report "lane port: rc=$rc — expected exit 1 naming 8471 and 8473" "$out"
@@ -74,7 +74,7 @@ if ! grep -q '(`local` egress) | 8472 |' "$tmp/pageport/docs/frieren-access.md";
 fi
 out="$(bash "$gate" "$tmp/pageport" 2>&1)"
 rc=$?
-if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'lane-port.*:8472.*:8471'; then
+if [ "$rc" -eq 1 ] && grep -q 'lane-port.*:8472.*:8471' <<<"$out" ; then
   echo "ok   a page that names the old port refused, exit 1"
 else
   report "page port: rc=$rc — expected exit 1 naming 8472 and 8471" "$out"
@@ -90,7 +90,7 @@ if ! grep -q 'localProxy = "http://${config.fleet.inventory.hosts.lumi' "$tmp/la
 fi
 out="$(bash "$gate" "$tmp/lanehost" 2>&1)"
 rc=$?
-if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'lane-host.*frieren.*lumi'; then
+if [ "$rc" -eq 1 ] && grep -q 'lane-host.*frieren.*lumi' <<<"$out" ; then
   echo "ok   a lane that moved host refused, both hosts named, exit 1"
 else
   report "lane host: rc=$rc — expected exit 1 naming frieren and lumi" "$out"
@@ -105,7 +105,7 @@ if grep -q 'ConnectPort 443' "$tmp/connect/modules/services/tailnet-forward-prox
 fi
 out="$(bash "$gate" "$tmp/connect" 2>&1)"
 rc=$?
-if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'lane-allow.*CONNECT'; then
+if [ "$rc" -eq 1 ] && grep -q 'lane-allow.*CONNECT' <<<"$out" ; then
   echo "ok   a page claiming a CONNECT rule the module lost refused, exit 1"
 else
   report "connect rule: rc=$rc — expected exit 1 naming the CONNECT claim" "$out"
@@ -116,7 +116,7 @@ seed "$tmp/nodoc"
 rm "$tmp/nodoc/docs/frieren-access.md"
 out="$(bash "$gate" "$tmp/nodoc" 2>&1)"
 rc=$?
-if [ "$rc" -eq 2 ] && printf '%s' "$out" | grep -q 'no such file'; then
+if [ "$rc" -eq 2 ] && grep -q 'no such file' <<<"$out" ; then
   echo "ok   a tree with no page cannot tell, exit 2"
 else
   report "no page: rc=$rc — expected exit 2" "$out"
@@ -126,7 +126,7 @@ seed "$tmp/nobroker"
 rm "$tmp/nobroker/modules/services/fetch-broker.nix"
 out="$(bash "$gate" "$tmp/nobroker" 2>&1)"
 rc=$?
-if [ "$rc" -eq 2 ] && printf '%s' "$out" | grep -q 'no such file'; then
+if [ "$rc" -eq 2 ] && grep -q 'no such file' <<<"$out" ; then
   echo "ok   a tree with no broker module cannot tell, exit 2"
 else
   report "no broker: rc=$rc — expected exit 2" "$out"

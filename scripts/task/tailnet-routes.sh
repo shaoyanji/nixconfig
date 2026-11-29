@@ -57,7 +57,7 @@ token="$(tailnet_token)" || exit 2
 auth="Authorization: Bearer $token"
 
 devices="$(curl -sS -m 20 -H "$auth" "$api/tailnet/-/devices?fields=all")"
-if ! jq -e '.devices' >/dev/null 2>&1 <<<"$devices"; then
+if ! jq -e '.devices' >/dev/null 2>&1 <<<"$devices" ; then
   echo "tailnet-routes.sh: could not read the device list (scope too narrow, or not a tailnet API token?)" >&2
   echo "$devices" | head -3 >&2
   exit 2

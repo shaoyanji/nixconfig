@@ -74,7 +74,7 @@ DENY=(
 refused_reason() { # command -> prints why, returns 0 when refused
   local cmd="$1" p
   for p in "${DENY[@]}"; do
-    if printf '%s' "$cmd" | grep -Eqi -- "$p"; then
+    if grep -Eqi -- "$p" <<<"$cmd" ; then
       printf 'matches the deny list (%s)' "$p"
       return 0
     fi
@@ -275,7 +275,7 @@ while [ "$turn" -lt "$steps" ]; do
   if [ -z "$action" ]; then
     shape_error="the reply is not parseable YAML"
   elif ! yq -e '(.run | type) == "!!str" and (.run | length) > 0 and (.thought | type) == "!!str" and (.expect | type) == "!!str" and (.stop | tag) != "!!null"' \
-    >/dev/null 2>&1 <<<"$action"; then
+    >/dev/null 2>&1 <<<"$action" ; then
     shape_error="the YAML does not have thought/run/expect/stop"
   fi
 

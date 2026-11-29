@@ -26,7 +26,7 @@ fail=0
 # 1. A seeded gate-row tell must fail, file:line named.
 echo 'We delve into the details.' >>"$tmp/wt/MANUAL.md"
 out=$(cd "$tmp/wt" && bash scripts/task/prose-tells.sh 2>&1); rc=$?
-if [ $rc -eq 1 ] && echo "$out" | grep -q 'MANUAL.md'; then
+if [ $rc -eq 1 ] && grep -q 'MANUAL.md' <<<"$out" ; then
   echo "ok   seeded tell refused, file named"
 else
   echo "FAIL seeded tree: rc=$rc — expected a tell refusal"; echo "$out" | tail -6; fail=1

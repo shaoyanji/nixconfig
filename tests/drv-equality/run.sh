@@ -45,7 +45,7 @@ fail=0
 
 # 1. A HOSTS typo is empty input, not a green zero-host sweep.
 out=$(cd "$repo" && HOSTS=ghost FORCE=1 python3 scripts/task/drv-equality.py projection 2>&1); rc=$?
-if [ $rc -eq 2 ] && echo "$out" | grep -q 'no configuration matches HOSTS'; then
+if [ $rc -eq 2 ] && grep -q 'no configuration matches HOSTS' <<<"$out" ; then
   echo "ok   empty HOSTS match refused"
 else
   echo "FAIL empty HOSTS: rc=$rc — expected refusal"; echo "$out" | tail -8
@@ -66,8 +66,8 @@ path.write_text(text.replace(needle, replacement))
 PY
   { echo "fixture: cannot seed the false assertion" >&2; exit 2; }
 out=$(cd "$tmp/wt" && HOSTS=alarm FORCE=1 python3 scripts/task/drv-equality.py projection 2>&1); rc=$?
-if [ $rc -eq 1 ] && echo "$out" | grep -q 'BROKEN alarm' &&
-   echo "$out" | grep -q 'drv-equality projection fixture failure'; then
+if [ $rc -eq 1 ] && grep -q 'BROKEN alarm' <<<"$out" &&
+   grep -q 'drv-equality projection fixture failure' <<<"$out" ; then
   echo "ok   seeded false assertion refused, host named"
 else
   echo "FAIL seeded tree: rc=$rc — expected a projection refusal"; echo "$out" | tail -12

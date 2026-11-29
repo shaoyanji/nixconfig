@@ -44,7 +44,7 @@ cmd_gate() {
     [ -f "$dir/image-daily-$tok.sh" ] || { say "gate FAIL: dispatch names '$tok' but image-daily-$tok.sh is missing"; fail=1; }
   done
   for tok in $files; do
-    printf '%s\n' "$subs" | grep -qx "$tok" || { say "gate FAIL: image-daily-$tok.sh exists but is not in the dispatch list"; fail=1; }
+    grep -qx "$tok" <<<"$subs" || { say "gate FAIL: image-daily-$tok.sh exists but is not in the dispatch list"; fail=1; }
   done
 
   # Judge resilience: the account route exhausts for days at a time, so the

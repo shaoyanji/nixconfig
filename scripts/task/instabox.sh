@@ -77,13 +77,13 @@ api() {
   case "$code" in
     2*) ;;
     *)
-      if jq -e '.error.code' >/dev/null 2>&1 <<<"$out"; then
+      if jq -e '.error.code' >/dev/null 2>&1 <<<"$out" ; then
         die "$(jq -r '"api " + .error.code + ": " + (.error.message // "")' <<<"$out")"
       fi
       die "api http $code from $API$path"
       ;;
   esac
-  if jq -e '.error.code' >/dev/null 2>&1 <<<"$out"; then
+  if jq -e '.error.code' >/dev/null 2>&1 <<<"$out" ; then
     die "$(jq -r '"api " + .error.code + ": " + (.error.message // "")' <<<"$out")"
   fi
   printf '%s' "$out"
@@ -252,7 +252,7 @@ cf_api() {
       "https://api.cloudflare.com/client/v4$path")" ||
       die "network: cloudflare API unreachable"
   fi
-  if ! jq -e '.success == true' >/dev/null 2>&1 <<<"$out"; then
+  if ! jq -e '.success == true' >/dev/null 2>&1 <<<"$out" ; then
     die "cloudflare api: $(jq -r '.errors[0].message // .error // "request failed"' <<<"$out" 2>/dev/null || printf 'request failed')"
   fi
   printf '%s' "$out"
@@ -374,9 +374,9 @@ pgrep -x cloudflared >/dev/null 2>&1 || exit 9' >/dev/null
   [ -n "$zone_id" ] || die "Cloudflare zone not found: $zone"
   records="$(cf_api GET "/zones/$zone_id/dns_records?name=$(uri_encode "$host")")"
   target="$tunnel_id.cfargotunnel.com"
-  if jq -e --arg target "$target" '[.result[]? | select(.type == "CNAME" and .content == $target)] | length > 0' >/dev/null <<<"$records"; then
+  if jq -e --arg target "$target" '[.result[]? | select(.type == "CNAME" and .content == $target)] | length > 0' >/dev/null <<<"$records" ; then
     :
-  elif jq -e '.result | length == 0' >/dev/null <<<"$records"; then
+  elif jq -e '.result | length == 0' >/dev/null <<<"$records" ; then
     cf_api POST "/zones/$zone_id/dns_records" \
       "$(jq -nc --arg name "$host" --arg content "$target" '{type:"CNAME",name:$name,content:$content,proxied:true,ttl:1}')" >/dev/null
   else

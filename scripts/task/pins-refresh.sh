@@ -85,7 +85,7 @@ check_hashes() {
       *gist.githubusercontent.com*) : ;;
       *) continue ;;
       esac
-      if ! grep -qxF -- "$key" <<<"$known"; then
+      if ! grep -qxF -- "$key" <<<"$known" ; then
         printf 'UNHASHED %-18s %s\n' "$key" "$reg" >&2
         rc=1
       fi

@@ -145,7 +145,7 @@ if [ "$rc" != 1 ]; then
   echo "FAIL ${name}: exit ${rc}, want 1"
   printf '%s\n' "$out" | sed 's/^/     /'
   fail=1
-elif ! grep -qF -- 'cv-extra.pdf is published by this build and has no record' <<<"$out"; then
+elif ! grep -qF -- 'cv-extra.pdf is published by this build and has no record' <<<"$out" ; then
   echo "FAIL ${name}: the unrecorded CV is not named"
   printf '%s\n' "$out" | sed 's/^/     /'
   fail=1
@@ -234,7 +234,7 @@ for name in "${ran[@]}"; do
 done
 while IFS= read -r name; do
   [ -n "$name" ] || continue
-  printf '%s\n' "${ran[@]}" | grep -qxF -- "$name" || {
+  grep -qxF -- "$name" <<<"$(printf '%s\n' "${ran[@]}")" || {
     echo "FAIL case never ran: ${name}"
     fail=1
   }

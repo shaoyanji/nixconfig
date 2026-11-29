@@ -241,13 +241,13 @@ fi
 ran_set="$(printf '%s\n' "${ran[@]}")"
 expected_set="$(printf '%s\n' "${EXPECTED[@]}")"
 for c in "${EXPECTED[@]}"; do
-  if ! grep -qxF -- "$c" <<<"$ran_set"; then
+  if ! grep -qxF -- "$c" <<<"$ran_set" ; then
     echo "FAIL coverage: expected case did not run: ${c}" >&2
     fail=1
   fi
 done
 for c in "${ran[@]}"; do
-  if ! grep -qxF -- "$c" <<<"$expected_set"; then
+  if ! grep -qxF -- "$c" <<<"$expected_set" ; then
     echo "FAIL coverage: case is not declared in EXPECTED: ${c}" >&2
     fail=1
   fi

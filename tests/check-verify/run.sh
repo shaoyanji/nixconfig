@@ -29,7 +29,7 @@ grep -v '"checks:repo:paths" = ' "$tmp/wt/flake/check-inventory.nix" >"$tmp/wt/i
 grep -q '"checks:repo:paths" = ' "$tmp/wt/flake/check-inventory.nix" &&
   { echo "fixture: row removal did not take" >&2; exit 2; }
 out=$(cd "$tmp/wt" && bash scripts/task/check.sh verify 2>&1); rc=$?
-if [ $rc -eq 1 ] && echo "$out" | grep -q 'repo:paths'; then
+if [ $rc -eq 1 ] && grep -q 'repo:paths' <<<"$out" ; then
   echo "ok   missing row refused, orphaned task named"
 else
   echo "FAIL seeded tree: rc=$rc — expected a verify refusal"; echo "$out" | tail -6; fail=1

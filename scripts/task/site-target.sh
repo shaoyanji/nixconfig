@@ -72,7 +72,7 @@ run_build() {
     exit 1
   fi
   echo "Building target '$target' with: $build_command"
-  bash -lc "$build_command"
+  bash -c "$build_command"
 }
 
 # The preview server, resolved from this flake rather than the host's PATH: one

@@ -233,7 +233,7 @@ while IFS= read -r name; do
 done < <(printf '%s\n' "${ran[@]}" | sort -u)
 while IFS= read -r name; do
   [ -n "$name" ] || continue
-  printf '%s\n' "${ran[@]}" | grep -qxF -- "$name" || bad "case never ran: $name"
+  grep -qxF -- "$name" <<<"$(printf '%s\n' "${ran[@]}")" || bad "case never ran: $name"
 done <<<"$expected"
 
 echo "pane-watch fixture: ${cases} cases"

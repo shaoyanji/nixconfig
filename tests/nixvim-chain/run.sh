@@ -38,7 +38,7 @@ open(p, 'w').write(s)
 SEED
 
 out=$(cd "$tmp/wt" && bash scripts/task/nixvim-chain-check.sh 2>&1); rc=$?
-if [ $rc -eq 1 ] && echo "$out" | grep -q 'hmShared.nixvim'; then
+if [ $rc -eq 1 ] && grep -q 'hmShared.nixvim' <<<"$out" ; then
   echo "ok   seeded old tree refused, import named, exit 1"
 else
   echo "FAIL seeded tree: rc=$rc — expected exit 1 naming hmShared.nixvim"; echo "$out" | tail -4; fail=1

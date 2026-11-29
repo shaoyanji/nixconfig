@@ -30,7 +30,7 @@ fail=0
 yq -i 'del(.sops.age[0])' "$tmp/wt/modules/secrets.yaml" ||
   { echo "fixture: cannot edit sops metadata" >&2; exit 2; }
 out=$(cd "$tmp/wt" && bash scripts/task/sops-drift-check.sh --repo-only 2>&1); rc=$?
-if [ $rc -eq 1 ] && echo "$out" | grep -q 'secrets.yaml'; then
+if [ $rc -eq 1 ] && grep -q 'secrets.yaml' <<<"$out" ; then
   echo "ok   dropped recipient refused, file named"
 else
   echo "FAIL seeded tree: rc=$rc — expected a drift refusal"; echo "$out" | tail -6; fail=1

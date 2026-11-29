@@ -12,11 +12,13 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 MODULES_FILE="${REPO_ROOT}/modules.toml"
 INVENTORY_FILE="${REPO_ROOT}/inventory.toml"
 
-if ! command -v gum >/dev/null 2>&1; then
-  echo "Error: 'gum' is required for the interactive modules menu." >&2
-  echo "Ensure gum is installed or run within devShell." >&2
-  exit 1
-fi
+require_gum() {
+  if ! command -v gum >/dev/null 2>&1; then
+    echo "Error: 'gum' is required for the interactive modules menu." >&2
+    echo "Ensure gum is installed or run within devShell." >&2
+    exit 1
+  fi
+}
 
 if ! command -v yq >/dev/null 2>&1; then
   echo "Error: 'yq' (mikefarah/yq) is required for modules manipulation." >&2
@@ -227,9 +229,9 @@ validate_registry() {
   done < <(yq -r '.knobs | to_entries | .[] | [.key, .value.path] | @tsv' "$MODULES_FILE")
 
   if [ "$errors" -eq 0 ]; then
-    gum style --foreground 42 "✓ All $(yq '.knobs | length' "$MODULES_FILE") knobs validated successfully with existing module paths!"
+    echo "✓ All $(yq '.knobs | length' "$MODULES_FILE") knobs validated successfully with existing module paths!"
   else
-    gum style --foreground 196 "✗ Found ${errors} validation errors in modules.toml."
+    echo "✗ Found ${errors} validation errors in modules.toml."
     return 1
   fi
 }
@@ -308,5 +310,6 @@ if [ "${1:-}" = "sync" ]; then
 elif [ "${1:-}" = "validate" ]; then
   validate_registry
 else
+  require_gum
   main_menu
 fi

@@ -86,7 +86,7 @@ if ! grep -q 'tailnet_domain' "$tmp/past/hosts/delphi/configuration.nix"; then
 fi
 out="$(bash "$gate" "$tmp/past" 2>&1)"
 rc=$?
-if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'tailnet_domain'; then
+if [ "$rc" -eq 1 ] && grep -q 'tailnet_domain' <<<"$out" ; then
   echo "ok   past MagicDNS lanes refused, name named, exit 1"
 else
   report "past wiring: rc=$rc — expected exit 1 naming tailnet_domain" "$out"
@@ -102,7 +102,7 @@ if ! grep -q "Listen 0.0.0.0" "$tmp/open/modules/services/tailnet-forward-proxy.
 fi
 out="$(bash "$gate" "$tmp/open" 2>&1)"
 rc=$?
-if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'lane-bind'; then
+if [ "$rc" -eq 1 ] && grep -q 'lane-bind' <<<"$out" ; then
   echo "ok   lane bound 0.0.0.0 refused, bind named, exit 1"
 else
   report "open bind: rc=$rc — expected exit 1 naming lane-bind" "$out"
@@ -118,7 +118,7 @@ if ! sed -n '/fetch-local-proxy = {/,/};/p' "$tmp/lan/hosts/frieren/firewall-sco
 fi
 out="$(bash "$gate" "$tmp/lan" 2>&1)"
 rc=$?
-if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'lan = false'; then
+if [ "$rc" -eq 1 ] && grep -q 'lan = false' <<<"$out" ; then
   echo "ok   lane port on the LAN refused, exit 1"
 else
   report "lan row: rc=$rc — expected exit 1" "$out"
@@ -137,7 +137,7 @@ fi
 mkdir -p "$tmp/empty"
 out="$(bash "$gate" "$tmp/empty" 2>&1)"
 rc=$?
-if [ "$rc" -eq 2 ] && printf '%s' "$out" | grep -q 'no such file under'; then
+if [ "$rc" -eq 2 ] && grep -q 'no such file under' <<<"$out" ; then
   echo "ok   empty tree cannot evaluate, exit 2"
 else
   report "empty tree: rc=$rc — expected exit 2" "$out"
@@ -153,7 +153,7 @@ if ! grep -q 'Allow all' "$tmp/allow/modules/services/tailnet-forward-proxy.nix"
 fi
 out="$(bash "$gate" "$tmp/allow" 2>&1)"
 rc=$?
-if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'beyond the tailnet'; then
+if [ "$rc" -eq 1 ] && grep -q 'beyond the tailnet' <<<"$out" ; then
   echo "ok   lane opened beyond the tailnet refused, exit 1"
 else
   report "widened allow: rc=$rc — expected exit 1 naming the allow list" "$out"
@@ -169,7 +169,7 @@ if ! grep -q "Listen 10.0.0.5" "$tmp/bind/modules/services/tailnet-forward-proxy
 fi
 out="$(bash "$gate" "$tmp/bind" 2>&1)"
 rc=$?
-if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'lane-bind'; then
+if [ "$rc" -eq 1 ] && grep -q 'lane-bind' <<<"$out" ; then
   echo "ok   a bind not taken from \`tailscale ip -4\` refused, exit 1"
 else
   report "literal bind: rc=$rc — expected exit 1 naming lane-bind" "$out"
@@ -185,7 +185,7 @@ if ! sed -n '/fetch-local-proxy = {/,/};/p' "$tmp/notailnet/hosts/frieren/firewa
 fi
 out="$(bash "$gate" "$tmp/notailnet" 2>&1)"
 rc=$?
-if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'tailnet = true'; then
+if [ "$rc" -eq 1 ] && grep -q 'tailnet = true' <<<"$out" ; then
   echo "ok   lane row off the tailnet refused, exit 1"
 else
   report "tailnet row: rc=$rc — expected exit 1 naming tailnet = true" "$out"
@@ -201,7 +201,7 @@ if ! grep -q 'port = 8469;' "$tmp/hardport/hosts/delphi/configuration.nix"; then
 fi
 out="$(bash "$gate" "$tmp/hardport" 2>&1)"
 rc=$?
-if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'broker-door'; then
+if [ "$rc" -eq 1 ] && grep -q 'broker-door' <<<"$out" ; then
   echo "ok   a mount that hardcodes its port refused, exit 1"
 else
   report "hardcoded port: rc=$rc — expected exit 1 naming broker-door" "$out"
@@ -217,7 +217,7 @@ if ! grep -q 'upstream = "http://0.0.0.0' "$tmp/upstream/hosts/delphi/configurat
 fi
 out="$(bash "$gate" "$tmp/upstream" 2>&1)"
 rc=$?
-if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q "mount's upstream is not the loopback port"; then
+if [ "$rc" -eq 1 ] && grep -q "mount's upstream is not the loopback port" <<<"$out" ; then
   echo "ok   a non-loopback mount upstream refused, exit 1"
 else
   report "wildcard upstream: rc=$rc — expected exit 1 naming the loopback" "$out"
@@ -233,7 +233,7 @@ if ! grep -q 'usProxy = "100.110.93.14:8470";' "$tmp/nothttp/hosts/delphi/config
 fi
 out="$(bash "$gate" "$tmp/nothttp" 2>&1)"
 rc=$?
-if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'not an http proxy URL'; then
+if [ "$rc" -eq 1 ] && grep -q 'not an http proxy URL' <<<"$out" ; then
   echo "ok   a schemeless lane endpoint refused, exit 1"
 else
   report "schemeless endpoint: rc=$rc — expected exit 1 naming the URL" "$out"
@@ -249,7 +249,7 @@ if ! grep -q 'usProxy = "http://100.110.93.14:8470";' "$tmp/literal/hosts/delphi
 fi
 out="$(bash "$gate" "$tmp/literal" 2>&1)"
 rc=$?
-if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'not an inventory tailnet IP'; then
+if [ "$rc" -eq 1 ] && grep -q 'not an inventory tailnet IP' <<<"$out" ; then
   echo "ok   a lane addressed by literal IP refused, exit 1"
 else
   report "literal address: rc=$rc — expected exit 1 naming the inventory" "$out"
@@ -264,7 +264,7 @@ if grep -q 'services.fetchBroker = {' "$tmp/nobroker/hosts/delphi/configuration.
 fi
 out="$(bash "$gate" "$tmp/nobroker" 2>&1)"
 rc=$?
-if [ "$rc" -eq 2 ] && printf '%s' "$out" | grep -q 'no services.fetchBroker block'; then
+if [ "$rc" -eq 2 ] && grep -q 'no services.fetchBroker block' <<<"$out" ; then
   echo "ok   no broker block cannot evaluate, exit 2"
 else
   report "no broker block: rc=$rc — expected exit 2" "$out"
@@ -279,7 +279,7 @@ if grep -q 'localProxy = ' "$tmp/onelane/hosts/delphi/configuration.nix"; then
 fi
 out="$(bash "$gate" "$tmp/onelane" 2>&1)"
 rc=$?
-if [ "$rc" -eq 2 ] && printf '%s' "$out" | grep -q 'declares 1 lane endpoint'; then
+if [ "$rc" -eq 2 ] && grep -q 'declares 1 lane endpoint' <<<"$out" ; then
   echo "ok   a single declared lane cannot be judged, exit 2"
 else
   report "one lane: rc=$rc — expected exit 2" "$out"
@@ -294,7 +294,7 @@ if grep -q 'fetch-local-proxy = {' "$tmp/norow/hosts/frieren/firewall-scope.nix"
 fi
 out="$(bash "$gate" "$tmp/norow" 2>&1)"
 rc=$?
-if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'no fetch-local-proxy row'; then
+if [ "$rc" -eq 1 ] && grep -q 'no fetch-local-proxy row' <<<"$out" ; then
   echo "ok   a lane port with no exposure row refused, exit 1"
 else
   report "no lane row: rc=$rc — expected exit 1 naming the row" "$out"
@@ -309,7 +309,7 @@ if grep -q 'fetch-broker = {' "$tmp/nodoor/hosts/delphi/configuration.nix"; then
 fi
 out="$(bash "$gate" "$tmp/nodoor" 2>&1)"
 rc=$?
-if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'no fetch-broker portal mount'; then
+if [ "$rc" -eq 1 ] && grep -q 'no fetch-broker portal mount' <<<"$out" ; then
   echo "ok   a broker with no portal mount refused, exit 1"
 else
   report "no door: rc=$rc — expected exit 1 naming the mount" "$out"
@@ -326,7 +326,7 @@ if ! grep -A2 'allowedTCPPorts' "$tmp/hole/hosts/delphi/configuration.nix" | gre
 fi
 out="$(bash "$gate" "$tmp/hole" 2>&1)"
 rc=$?
-if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'broker-loopback'; then
+if [ "$rc" -eq 1 ] && grep -q 'broker-loopback' <<<"$out" ; then
   echo "ok   the broker port on a firewall list refused, exit 1"
 else
   report "firewall hole: rc=$rc — expected exit 1 naming broker-loopback" "$out"
@@ -343,7 +343,7 @@ if ! sed -n '/^  services\.tailnetForwardProxy = {/,/^  };/p' \
 fi
 out="$(bash "$gate" "$tmp/portdrift" 2>&1)"
 rc=$?
-if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'lane-port.*8472.*8471'; then
+if [ "$rc" -eq 1 ] && grep -q 'lane-port.*8472.*8471' <<<"$out" ; then
   echo "ok   a local lane port that moved under delphi refused, exit 1"
 else
   report "moved local port: rc=$rc — expected exit 1 naming lane-port 8472/8471" "$out"
@@ -358,7 +358,7 @@ if ! grep -q "printf 'Port 8479" "$tmp/usport/hosts/lumi.nix"; then
 fi
 out="$(bash "$gate" "$tmp/usport" 2>&1)"
 rc=$?
-if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'lane-port.*8479.*8470'; then
+if [ "$rc" -eq 1 ] && grep -q 'lane-port.*8479.*8470' <<<"$out" ; then
   echo "ok   a us lane port that moved under delphi refused, exit 1"
 else
   report "moved us port: rc=$rc — expected exit 1 naming lane-port 8479/8470" "$out"
@@ -391,7 +391,7 @@ if grep -q 'tailscale_ip}:8470' "$tmp/portless/hosts/delphi/configuration.nix"; 
 fi
 out="$(bash "$gate" "$tmp/portless" 2>&1)"
 rc=$?
-if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'names no port'; then
+if [ "$rc" -eq 1 ] && grep -q 'names no port' <<<"$out" ; then
   echo "ok   a lane URL with no port refused, exit 1"
 else
   report "portless lane: rc=$rc — expected exit 1 naming the port" "$out"

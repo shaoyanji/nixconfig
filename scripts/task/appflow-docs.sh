@@ -178,7 +178,7 @@ case "$mode" in
         # A foreign-key miss means the file names an application that has no
         # row. The file is stale, the import is not broken: warn, skip, and
         # keep the remaining descriptions flowing.
-        if printf '%s' "$body" | grep -q '23503\|foreign key constraint'; then
+        if grep -q '23503\|foreign key constraint' <<<"$body" ; then
           echo "orphaned $id: no application row, skipped ($jd_dir/$id.txt)" >&2
           orphaned=$((orphaned + 1))
           continue

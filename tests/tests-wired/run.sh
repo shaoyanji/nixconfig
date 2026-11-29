@@ -70,7 +70,7 @@ report() {
 seed "$tmp/orphan"
 out="$(bash "$gate" "$tmp/orphan" 2>&1)"
 rc=$?
-if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'checks:orphan:test'; then
+if [ "$rc" -eq 1 ] && grep -q 'checks:orphan:test' <<<"$out" ; then
   echo "ok   an unwired :test refused, named, exit 1"
 else
   report "orphan: rc=$rc — expected exit 1 naming checks:orphan:test" "$out"
@@ -93,7 +93,7 @@ printf 'checks:ghost:test\tlong gone\n' >"$tmp/ghost/scripts/task/tests-manual.t
 printf 'checks:orphan:test\tnot a sweep case\n' >>"$tmp/ghost/scripts/task/tests-manual.tsv"
 out="$(bash "$gate" "$tmp/ghost" 2>&1)"
 rc=$?
-if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'checks:ghost:test names no task'; then
+if [ "$rc" -eq 1 ] && grep -q 'checks:ghost:test names no task' <<<"$out" ; then
   echo "ok   a manual row naming no task refused, exit 1"
 else
   report "ghost row: rc=$rc — expected exit 1 naming checks:ghost:test" "$out"
@@ -104,7 +104,7 @@ seed "$tmp/noreason"
 printf 'checks:orphan:test\t\n' >"$tmp/noreason/scripts/task/tests-manual.tsv"
 out="$(bash "$gate" "$tmp/noreason" 2>&1)"
 rc=$?
-if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'with no reason'; then
+if [ "$rc" -eq 1 ] && grep -q 'with no reason' <<<"$out" ; then
   echo "ok   a row with an empty reason refused, exit 1"
 else
   report "no reason: rc=$rc — expected exit 1" "$out"
@@ -116,7 +116,7 @@ printf 'checks:wired:test\tsuperseded\nchecks:orphan:test\tnot a sweep case\n' \
   >"$tmp/stale/scripts/task/tests-manual.tsv"
 out="$(bash "$gate" "$tmp/stale" 2>&1)"
 rc=$?
-if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'also wired'; then
+if [ "$rc" -eq 1 ] && grep -q 'also wired' <<<"$out" ; then
   echo "ok   a stale manual row refused, exit 1"
 else
   report "stale row: rc=$rc — expected exit 1 naming the wired row" "$out"
@@ -126,7 +126,7 @@ fi
 mkdir -p "$tmp/empty"
 out="$(bash "$gate" "$tmp/empty" 2>&1)"
 rc=$?
-if [ "$rc" -eq 2 ] && printf '%s' "$out" | grep -q 'no taskfiles'; then
+if [ "$rc" -eq 2 ] && grep -q 'no taskfiles' <<<"$out" ; then
   echo "ok   a tree with no taskfiles cannot tell, exit 2"
 else
   report "empty tree: rc=$rc — expected exit 2" "$out"

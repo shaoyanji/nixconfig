@@ -134,7 +134,7 @@ deploy)
   # A create on an existing bucket is success; anything else (R2 not enabled on
   # the account, a token without R2:Edit) must stop the run, not be swallowed.
   if ! out="$(wrangler r2 bucket create "$BUCKET" 2>&1)"; then
-    if grep -q 'already exists\|already owned' <<<"$out"; then
+    if grep -q 'already exists\|already owned' <<<"$out" ; then
       echo "nixcache: bucket $BUCKET already exists"
     else
       printf '%s\n' "$out" >&2
@@ -413,7 +413,7 @@ PY
 
   # One host eval: the policy is only real if it lands in the setting.
   eff="$(nix eval --json '.?submodules=1#nixosConfigurations.delphi.config.nix.settings.substituters' 2>/dev/null || echo '[]')"
-  if grep -qF "$edge_url" <<<"$eff"; then
+  if grep -qF "$edge_url" <<<"$eff" ; then
     echo "wiring: delphi's nix.settings.substituters carries the edge (host eval)"
   else
     echo "wiring: delphi's nix.settings.substituters does NOT carry the edge" >&2

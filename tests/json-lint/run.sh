@@ -40,7 +40,7 @@ s = open(p).read().rstrip()
 open(p, 'w').write(s[:-1] + ',}')
 SEED
 out=$(cd "$tmp/wt" && json_scan "$tmp/wt" 2>&1); rc=$?
-if [ $rc -eq 1 ] && echo "$out" | grep -q 'turns.json'; then
+if [ $rc -eq 1 ] && grep -q 'turns.json' <<<"$out" ; then
   echo "ok   malformed json refused, file named"
 else
   echo "FAIL seeded tree: rc=$rc — expected a parse refusal"; echo "$out" | tail -6; fail=1

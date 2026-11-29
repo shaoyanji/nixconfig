@@ -52,7 +52,7 @@ report() {
 seed "$tmp/basic"
 out="$(bash "$gate" "$tmp/basic" 2>&1)"
 rc=$?
-if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'tests/two/run.sh'; then
+if [ "$rc" -eq 1 ] && grep -q 'tests/two/run.sh' <<<"$out" ; then
   echo "ok   a fixture no task names refused, path named, exit 1"
 else
   report "unwired fixture: rc=$rc — expected exit 1 naming tests/two/run.sh" "$out"
@@ -81,8 +81,8 @@ tasks:
 YAML
 out="$(bash "$gate" "$tmp/blocks-gone" 2>&1)"
 rc=$?
-if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'tests/one/run.sh' &&
-  printf '%s' "$out" | grep -q 'tests/two/run.sh'; then
+if [ "$rc" -eq 1 ] && grep -q 'tests/one/run.sh' <<<"$out" &&
+  grep -q 'tests/two/run.sh' <<<"$out" ; then
   echo "ok   a deleted task block leaves both fixtures named, exit 1"
 else
   report "block deleted: rc=$rc — expected exit 1 naming both fixtures" "$out"
@@ -108,7 +108,7 @@ seed "$tmp/commented"
 printf '# TODO: bash tests/two/run.sh was dropped with its task\n' >>"$tmp/commented/taskfiles/checks.yml"
 out="$(bash "$gate" "$tmp/commented" 2>&1)"
 rc=$?
-if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'tests/two/run.sh'; then
+if [ "$rc" -eq 1 ] && grep -q 'tests/two/run.sh' <<<"$out" ; then
   echo "ok   a comment is not a runner, exit 1"
 else
   report "comment only: rc=$rc — expected exit 1 naming the fixture" "$out"
@@ -118,7 +118,7 @@ fi
 mkdir -p "$tmp/notests"
 out="$(bash "$gate" "$tmp/notests" 2>&1)"
 rc=$?
-if [ "$rc" -eq 2 ] && printf '%s' "$out" | grep -q 'no tests/'; then
+if [ "$rc" -eq 2 ] && grep -q 'no tests/' <<<"$out" ; then
   echo "ok   a tree with no tests dir cannot tell, exit 2"
 else
   report "no tests dir: rc=$rc — expected exit 2" "$out"
@@ -128,7 +128,7 @@ mkdir -p "$tmp/notaskfiles/tests/one"
 printf '#!/usr/bin/env bash\ntrue\n' >"$tmp/notaskfiles/tests/one/run.sh"
 out="$(bash "$gate" "$tmp/notaskfiles" 2>&1)"
 rc=$?
-if [ "$rc" -eq 2 ] && printf '%s' "$out" | grep -q 'no taskfiles/'; then
+if [ "$rc" -eq 2 ] && grep -q 'no taskfiles/' <<<"$out" ; then
   echo "ok   a tree with no taskfiles cannot tell, exit 2"
 else
   report "no taskfiles: rc=$rc — expected exit 2" "$out"

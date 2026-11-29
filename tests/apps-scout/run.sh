@@ -130,7 +130,7 @@ fi
 case="a url that is not http(s) is refused"
 for bad in "jobs/123" "mailto:jobs@example.com" "example.com/jobs/7"; do
   run "$case" --family platform "${lead[@]}" --url "$bad"
-  if [ "$code" != 2 ] || ! printf '%s' "$err" | grep -q "absolute http(s)"; then
+  if [ "$code" != 2 ] || ! grep -q "absolute http(s)" <<<"$err" ; then
     fail "$case" "url $bad gave exit $code, stderr $(printf '%s' "$err" | head -c 120)"
   fi
 done
@@ -151,19 +151,19 @@ done
 
 case="a sweep that is not a cycle is refused"
 run "$case" --family platform "${lead[@]}" --sweep 25s
-if [ "$code" != 2 ] || ! printf '%s' "$err" | grep -q "must look like"; then
+if [ "$code" != 2 ] || ! grep -q "must look like" <<<"$err" ; then
   fail "$case" "exit $code, stderr $(printf '%s' "$err" | head -c 120)"
 fi
 
 case="an unknown family is refused"
 run "$case" --family data "${lead[@]}"
-if [ "$code" != 2 ] || ! printf '%s' "$err" | grep -q "is not devops, sre, platform or infrastructure"; then
+if [ "$code" != 2 ] || ! grep -q "is not devops, sre, platform or infrastructure" <<<"$err" ; then
   fail "$case" "exit $code, stderr $(printf '%s' "$err" | head -c 120)"
 fi
 
 case="a missing summary is refused"
 run "$case" --family platform --company "Weflow" --role "Senior Platform Engineer"
-if [ "$code" != 2 ] || ! printf '%s' "$err" | grep -q -- "--summary is required"; then
+if [ "$code" != 2 ] || ! grep -q -- "--summary is required" <<<"$err" ; then
   fail "$case" "exit $code, stderr $(printf '%s' "$err" | head -c 120)"
 fi
 

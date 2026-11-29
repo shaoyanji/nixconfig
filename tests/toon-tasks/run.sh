@@ -32,7 +32,7 @@ cat >>"$tmp/wt/taskfiles/checks.yml" <<'YML'
       - nix eval --json .#inventory.hosts | toon -e
 YML
 out=$(cd "$tmp/wt" && bash scripts/task/toon-tasks.sh 2>&1); rc=$?
-if [ $rc -eq 1 ] && echo "$out" | grep -q 'checks.yml'; then
+if [ $rc -eq 1 ] && grep -q 'checks.yml' <<<"$out" ; then
   echo "ok   bare toon -e cmd refused, file named"
 else
   echo "FAIL seeded tree: rc=$rc — expected a refusal"; echo "$out" | tail -6; fail=1
@@ -50,7 +50,7 @@ cat >>"$tmp/wt/taskfiles/checks.yml" <<'YML'
         esac
 YML
 out=$(cd "$tmp/wt" && bash scripts/task/toon-tasks.sh 2>&1); rc=$?
-if [ $rc -eq 1 ] && echo "$out" | grep -q 'hand-cases\|FORMAT'; then
+if [ $rc -eq 1 ] && grep -q 'hand-cases\|FORMAT' <<<"$out" ; then
   echo "ok   hand-cased FORMAT refused"
 else
   echo "FAIL case tree: rc=$rc — expected a refusal"; echo "$out" | tail -6; fail=1

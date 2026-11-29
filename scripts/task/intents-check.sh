@@ -18,9 +18,16 @@ else
   # A pure eval cannot see `builtins.currentSystem`, so flake/outputs.nix takes
   # the x86_64 work system for task-list.json, and an aarch64 host with no
   # builder has nothing to build it with. Same fallback as lib/kg-graph.sh.
-  if ! report="$(nix eval --json .#intents.gateReport 2>/dev/null)"; then
-    report="$(nix eval --impure --json .#intents.gateReport)"
+  err=$(mktemp)
+  if ! report="$(nix eval --json .#intents.gateReport 2>"$err")"; then
+    if ! report="$(nix eval --impure --json .#intents.gateReport 2>"$err")" &&
+      grep -q 'task-list.json.drv\|local builds are disabled' "$err"; then
+      echo "intents: materialising the bounded task-list witness, then retrying the eval" >&2
+      bash scripts/task/checks-compile.sh task-list >/dev/null
+      report="$(nix eval --impure --json .#intents.gateReport 2>"$err")"
+    fi
   fi
+  rm -f "$err"
 fi
 
 ok="$(jq -r '.ok' <<<"$report")"

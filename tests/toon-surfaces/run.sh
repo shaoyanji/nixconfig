@@ -31,7 +31,7 @@ Ask the compiler:
     nix eval --json .#inventory.hosts
 MD
 out=$(cd "$repo" && bash "$gate" "$tmp/bare.md" 2>&1); rc=$?
-if [ $rc -eq 1 ] && echo "$out" | grep -q 'bare.md'; then
+if [ $rc -eq 1 ] && grep -q 'bare.md' <<<"$out" ; then
   echo "ok   bare --json refused, file named"
 else
   echo "FAIL bare file: rc=$rc — expected a refusal"; echo "$out" | tail -6; fail=1

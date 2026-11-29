@@ -267,7 +267,7 @@ if bash "$REPO/tools/selector/build.sh" "$model_dir" >"$model_dir/build.log" 2>&
     echo "stage 1          : p $s1_p is below the 0.3 floor"
     stage1_status=1
   fi
-  if grep -q 'ANSWERED' <<<"$s1_wrong"; then
+  if grep -q 'ANSWERED' <<<"$s1_wrong" ; then
     stage1_status=1
   fi
 else

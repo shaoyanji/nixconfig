@@ -84,7 +84,7 @@ run() { # name want_rc needle COPIES STUB_BUILT [STUB_RC]
     fail=1
     return
   fi
-  if [ -n "$needle" ] && ! grep -qF -- "$needle" <<<"$out"; then
+  if [ -n "$needle" ] && ! grep -qF -- "$needle" <<<"$out" ; then
     echo "FAIL ${name}: output lacks '${needle}'"
     printf '%s\n' "$out" | sed 's/^/     /'
     fail=1
@@ -127,7 +127,7 @@ for name in "${ran[@]}"; do
 done
 while IFS= read -r name; do
   [ -n "$name" ] || continue
-  printf '%s\n' "${ran[@]}" | grep -qxF -- "$name" || {
+  grep -qxF -- "$name" <<<"$(printf '%s\n' "${ran[@]}")" || {
     echo "FAIL case never ran: ${name}"
     fail=1
   }

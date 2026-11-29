@@ -19,16 +19,18 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd "$here/../.." && pwd)"
 command -v git >/dev/null && command -v nix >/dev/null ||
   { echo "fixture: need git and nix" >&2; exit 2; }
-sys=$(nix eval --impure --raw --expr builtins.currentSystem) ||
-  { echo "fixture: no currentSystem" >&2; exit 2; }
 
 tmp="$(mktemp -d)"
 trap 'git -C "$repo" worktree remove --force "$tmp/wt" 2>/dev/null; rm -rf "$tmp"' EXIT
 
 git -C "$repo" worktree add --detach "$tmp/wt" HEAD >/dev/null 2>&1 ||
   { echo "fixture: cannot add worktree" >&2; exit 2; }
+mkdir -p "$tmp/wt/scripts/task"
+cp "$repo/scripts/task/checks-compile.sh" "$tmp/wt/scripts/task/"
+cp "$repo/flake/checks.nix" "$tmp/wt/flake/checks.nix"
+cp "$repo/flake/outputs.nix" "$tmp/wt/flake/outputs.nix"
 
-build() { (cd "$tmp/wt" && nix build --no-link --builders "" ".#checks.${sys}.$1" 2>&1); }
+build() { (cd "$tmp/wt" && SUBMODULES=0 bash scripts/task/checks-compile.sh "$1" 2>&1); }
 
 fail=0
 
@@ -38,7 +40,7 @@ fail=0
 awk '/^\[knobs\.ai\]/{b=1} /^\[knobs\./ && !/knobs\.ai/{b=0} b && /^path = /{sub(/noDE\.nix/, "noDE-fixture-missing.nix")} {print}' \
   "$tmp/wt/modules.toml" >"$tmp/mt" && mv "$tmp/mt" "$tmp/wt/modules.toml"
 out=$(build knobs); rc=$?
-if [ $rc -ne 0 ] && echo "$out" | grep -q 'paths that do not exist' && echo "$out" | grep -q 'ai'; then
+if [ $rc -ne 0 ] && grep -q 'paths that do not exist' <<<"$out" && grep -q 'ai' <<<"$out" ; then
   echo "ok   missing knob path refused, id named"
 else
   echo "FAIL seeded knob path: rc=$rc — expected a missing-path refusal"; echo "$out" | tail -6; fail=1
@@ -48,7 +50,7 @@ fi
 awk '/^\[hosts\.frieren\]/{b=1} /^\[hosts\./ && !/frieren/{b=0} b && /^managed = true/{$0="managed = \"yes\""} {print}' \
   "$tmp/wt/inventory.toml" >"$tmp/inv" && mv "$tmp/inv" "$tmp/wt/inventory.toml"
 out=$(build registry-schema); rc=$?
-if [ $rc -ne 0 ] && echo "$out" | grep -q 'frieren: managed must be a boolean'; then
+if [ $rc -ne 0 ] && grep -q 'frieren: managed must be a boolean' <<<"$out" ; then
   echo "ok   non-boolean managed refused, host named"
 else
   echo "FAIL seeded managed: rc=$rc — expected a schema refusal naming frieren"; echo "$out" | tail -6; fail=1
@@ -57,14 +59,14 @@ fi
 # 3. Site JS that does not parse must refuse site-assets, the file named.
 printf '\nthis is not (javascript\n' >>"$tmp/wt/lib/site/aki.js"
 out=$(build site-assets); rc=$?
-if [ $rc -ne 0 ] && echo "$out" | grep -q 'aki.js'; then
+if [ $rc -ne 0 ] && grep -q 'aki.js' <<<"$out" ; then
   echo "ok   broken site asset refused, file named"
 else
   echo "FAIL seeded syntax: rc=$rc — expected a node --check refusal"; echo "$out" | tail -6; fail=1
 fi
 
 # 4. The current tree builds all three drvs.
-if (cd "$repo" && nix build --no-link --builders "" ".#checks.${sys}.knobs" ".#checks.${sys}.registry-schema" ".#checks.${sys}.site-assets" >/dev/null 2>&1); then
+if (cd "$repo" && bash scripts/task/checks-compile.sh knobs registry-schema site-assets >/dev/null 2>&1); then
   echo "ok   HEAD passes"
 else
   echo "FAIL HEAD: gate refused the live tree"; fail=1

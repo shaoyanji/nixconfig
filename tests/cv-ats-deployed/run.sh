@@ -185,7 +185,7 @@ for name in "${ran[@]}"; do
 done
 while IFS= read -r name; do
   [ -n "$name" ] || continue
-  printf '%s\n' "${ran[@]}" | grep -qxF -- "$name" || {
+  grep -qxF -- "$name" <<<"$(printf '%s\n' "${ran[@]}")" || {
     echo "FAIL case never ran: ${name}"
     fail=1
   }

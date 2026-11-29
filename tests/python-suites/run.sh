@@ -49,14 +49,14 @@ PY
 fail=0
 
 out=$(SUITES_ROOT="$work/root" bash "$runner" 2>&1); rc=$?
-if [ $rc -eq 1 ] && echo "$out" | grep -q 'bad'; then
+if [ $rc -eq 1 ] && grep -q 'bad' <<<"$out" ; then
   echo "ok   a failing suite is refused and named"
 else
   echo "FAIL seeded root: rc=$rc — expected exit 1 naming bad"; echo "$out" | tail -8; fail=1
 fi
 
 out=$(SUITES_ROOT="$work/clean" bash "$runner" 2>&1); rc=$?
-if [ $rc -eq 0 ] && echo "$out" | grep -q '1 suite'; then
+if [ $rc -eq 0 ] && grep -q '1 suite' <<<"$out" ; then
   echo "ok   a passing root is reported with its count"
 else
   echo "FAIL clean root: rc=$rc — expected exit 0"; echo "$out" | tail -8; fail=1

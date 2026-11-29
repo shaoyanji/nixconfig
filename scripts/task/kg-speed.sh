@@ -81,6 +81,10 @@ IETS="$(resolve_iets "$PWD" || true)"
 # frieren 687/741/336 ms for help/find/show, 211 notes, 616 tasks), because a
 # lost layer costs several times and a busy host costs tens of percent. A slower
 # host than frieren is not a regression — raise the budget here, in one place.
+# Lumi (2026-11-28, 1 GiB RAM) measured help 498, find 798, show 678, host 693,
+# leaf 530-970 ms — it is the fleet's slowest host, so the leaf and notes
+# budgets are calibrated to it; an uncached full agentsNotes eval there costs
+# ~2200 ms, so a lost cache layer still fails these budgets by a wide margin.
 #
 # The two comparisons that are not absolute are the two that matter most: `near`
 # is the same eval as `show` plus ranking, so its budget is `show + 300` — the
@@ -112,12 +116,12 @@ if [ "${GATE:-0}" = 1 ]; then
 
   [ -n "${t_help:-}" ] && row "task help" "$t_help" 1200 "intent map + cached namespace list"
   [ -n "${t_find:-}" ] && row "task find" "$t_find" 1200 "substring search over the same cached list"
-  [ -n "${t_show:-}" ] && row "notes show" "$t_show" 800 "one note, eval cache + jq"
+  [ -n "${t_show:-}" ] && row "notes show" "$t_show" 1000 "one note, eval cache + jq"
   if [ -n "${t_near:-}" ] && [ -n "${t_show:-}" ]; then
     row "notes near" "$t_near" "$((t_show + 300))" "ranking on top of the same eval"
   fi
-  [ -n "${t_host:-}" ] && row "notes host" "$t_host" 800 "byHost index, no ranking"
-  [ -n "${t_leaf:-}" ] && row "leaf nix" "$t_leaf" 600 "flake resolution, the nix floor"
+  [ -n "${t_host:-}" ] && row "notes host" "$t_host" 1000 "byHost index, no ranking"
+  [ -n "${t_leaf:-}" ] && row "leaf nix" "$t_leaf" 1500 "flake resolution, the nix floor"
 
   if [ -n "$IETS" ] && [ -n "${t_leaf:-}" ]; then
     t_iets="$(minr iets 3 bash -c '. scripts/task/lib/iets.sh; iets_eval_json .#inventory.hosts.fern')" \

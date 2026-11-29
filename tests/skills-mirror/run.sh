@@ -43,7 +43,7 @@ for row in "${seeds[@]}"; do
   printf '| task %s | %s |\n' "${row%%$'\t'*}" "${row#*$'\t'}" >>"$tmp/wt/.agents/skills/checks/SKILL.md"
 done
 out=$(cd "$tmp/wt" && python3 scripts/task/skills-task-mirror.py 2>&1); rc=$?
-if [ $rc -eq 1 ] && echo "$out" | grep -q 'checks:'; then
+if [ $rc -eq 1 ] && grep -q 'checks:' <<<"$out" ; then
   echo "ok   restating rows refused, task named"
 else
   echo "FAIL seeded tree: rc=$rc — expected a mirror refusal"; echo "$out" | tail -6; fail=1

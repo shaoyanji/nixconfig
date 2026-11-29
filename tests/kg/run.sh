@@ -26,7 +26,7 @@ fail=0
 # 1. A one-sided rename — an edge endpoint no node carries.
 jq '(.edges[0].to) = "ghost:renamed-away"' "$G" >"$tmp/renamed.json"
 out=$(KG_GRAPH="$tmp/renamed.json" bash "$repo/scripts/task/kg-check.sh" 2>&1); rc=$?
-if [ $rc -eq 1 ] && echo "$out" | grep -q 'edge endpoints resolve'; then
+if [ $rc -eq 1 ] && grep -q 'edge endpoints resolve' <<<"$out" ; then
   echo "ok   dangling endpoint refused, check named"
 else
   echo "FAIL dangling endpoint: rc=$rc"; echo "$out" | tail -6; fail=1
@@ -35,7 +35,7 @@ fi
 # 2. A projection that silently stopped reading files — the floor fires.
 jq '.nodes = [] | .edges = []' "$G" >"$tmp/empty.json"
 out=$(KG_GRAPH="$tmp/empty.json" bash "$repo/scripts/task/kg-check.sh" 2>&1); rc=$?
-if [ $rc -eq 1 ] && echo "$out" | grep -q 'non-trivial'; then
+if [ $rc -eq 1 ] && grep -q 'non-trivial' <<<"$out" ; then
   echo "ok   empty projection refused, floor named"
 else
   echo "FAIL empty projection: rc=$rc"; echo "$out" | tail -6; fail=1

@@ -93,7 +93,7 @@ run_case() {
     printf 'FAIL %s: exit %s, expected %s\n' "$case" "$code" "$want" >&2
     printf '  output: %s\n' "$(printf '%s' "$out" | tail -3 | tr '\n' ' ')" >&2
     failed=1
-  elif [ -n "$needle" ] && ! printf '%s' "$out" | grep -q "$needle"; then
+  elif [ -n "$needle" ] && ! grep -q "$needle" <<<"$out" ; then
     printf 'FAIL %s: output never said %s\n' "$case" "$needle" >&2
     printf '  output: %s\n' "$(printf '%s' "$out" | tail -3 | tr '\n' ' ')" >&2
     failed=1

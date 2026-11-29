@@ -111,13 +111,13 @@ check() {
   local n=0 bad=0 line class
   while IFS= read -r line; do
     n=$((n + 1))
-    if ! jq -e . >/dev/null 2>&1 <<<"$line"; then
+    if ! jq -e . >/dev/null 2>&1 <<<"$line" ; then
       printf 'bad-line %s: not JSON\n' "$n" >&2
       bad=$((bad + 1))
       continue
     fi
     class=$(jq -r '.class // ""' <<<"$line")
-    if ! grep -qx "$class" <<<"$declared"; then
+    if ! grep -qx "$class" <<<"$declared" ; then
       printf 'bad-line %s: class "%s" is not declared in %s\n' "$n" "$class" "$DOC" >&2
       bad=$((bad + 1))
       continue

@@ -83,8 +83,8 @@ dead="http://127.0.0.1:$(closed_port)"
 out="$(US_PROXY="$dead" LOCAL_PROXY="$good" PROBE_URL="$good/probe" TIMEOUT=5 bash "$gate" 2>&1)"
 rc=$?
 stop_lane
-if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'OVER us' &&
-  ! printf '%s' "$out" | grep -q 'OVER local'; then
+if [ "$rc" -eq 1 ] && grep -q 'OVER us' <<<"$out" &&
+  ! grep -q 'OVER local' <<<"$out" ; then
   echo "ok   closed us lane refused, local lane still counted as serving, exit 1"
 else
   report "refusing lane: rc=$rc — expected exit 1 naming us and not local" "$out"
@@ -109,8 +109,8 @@ unreachable="http://127.0.0.1:$(closed_port)/"
 out="$(US_PROXY="$good" LOCAL_PROXY="$good" PROBE_URL="$unreachable" TIMEOUT=3 bash "$gate" 2>&1)"
 rc=$?
 stop_lane
-if [ "$rc" -eq 2 ] && printf '%s' "$out" | grep -q 'cannot tell' &&
-  ! printf '%s' "$out" | grep -q 'OVER '; then
+if [ "$rc" -eq 2 ] && grep -q 'cannot tell' <<<"$out" &&
+  ! grep -q 'OVER ' <<<"$out" ; then
   echo "ok   dead control exits 2 without blaming a lane"
 else
   report "no-route control: rc=$rc — expected exit 2 and no OVER line" "$out"

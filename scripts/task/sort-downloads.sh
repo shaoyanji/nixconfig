@@ -377,7 +377,7 @@ video_target() {
   name="$(printf '%s' "$name" | sed -E 's/[[:space:]]*[Pp][Aa][Rr][Tt][[:space:]]*[0-9]+//; s/[[:space:]]*[Pp][Tt][[:space:]]*[0-9]+//; s/[[:space:]]*[Cc][Dd][[:space:]]*[0-9]+//')"
   name="$(squeeze "$name")"
   # A title with no letters is a hashed filename, not a name.
-  printf '%s' "$name" | grep -q '[[:alpha:]]' || return 1
+  grep -q '[[:alpha:]]' <<<"$name" || return 1
   if [ -n "$year" ]; then quality=ok; else quality=guess; fi
   base="$name"
   [ -n "$year" ] && base="$name ($year)"
@@ -407,7 +407,7 @@ video_set() {
   name=$(title_before_year "$raw" "$year" | tr '._' '  ')
   name=$(squeeze "$name")
   [ -n "$year" ] || name=$(squeeze "$(strip_tags "$name")")
-  printf '%s' "$name" | grep -q '[[:alpha:]]' || return 1
+  grep -q '[[:alpha:]]' <<<"$name" || return 1
   base=$name
   [ -n "$year" ] && base="$name ($year)"
   if [ -n "$year" ]; then quality=ok; else quality=guess; fi

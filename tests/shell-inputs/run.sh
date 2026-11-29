@@ -30,7 +30,7 @@ fail=0
 
 # 1. The past tree must fail — awk judged missing from xs-notify's inputs.
 out=$(python3 "$tmp/wt/scripts/task/shell-inputs.py" 2>&1); rc=$?
-if [ $rc -eq 1 ] && echo "$out" | grep -q 'xs-notify'; then
+if [ $rc -eq 1 ] && grep -q 'xs-notify' <<<"$out" ; then
   echo "ok   0e46552e refused, xs-notify named"
 else
   echo "FAIL 0e46552e: rc=$rc — expected an awk violation"; echo "$out" | tail -6; fail=1

@@ -48,7 +48,7 @@ else
   exit 1
 fi
 [ -S "$SELECTOR_SOCKET" ] && ok "socket exists at $SELECTOR_SOCKET" || bad "no socket at $SELECTOR_SOCKET"
-if stats="$("$SIDE" status 2>/dev/null)" && jq -e '.pid > 0 and .model_bytes > 0' >/dev/null 2>&1 <<<"$stats"; then
+if stats="$("$SIDE" status 2>/dev/null)" && jq -e '.pid > 0 and .model_bytes > 0' >/dev/null 2>&1 <<<"$stats" ; then
   ok "status reports the loaded model ($(jq -r '.model_bytes' <<<"$stats") B, $(jq -r '.load_ms' <<<"$stats") ms to load)"
 else
   bad "status did not report a loaded model: ${stats:-no output}"
@@ -62,7 +62,7 @@ fi
 # `ask` is the client the reader uses by hand; the request body is built by jq, so
 # a question carrying a quote must survive the wire unchanged.
 if out="$("$SIDE" ask 'which notes reference the “selector” predesign?' 2>&1)"; then
-  if jq -e 'has("registry") or .refused == true' >/dev/null 2>&1 <<<"$out"; then
+  if jq -e 'has("registry") or .refused == true' >/dev/null 2>&1 <<<"$out" ; then
     ok "ask survives a quoted question"
   else
     bad "ask returned neither an object nor a refusal: $out"

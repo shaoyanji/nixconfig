@@ -46,7 +46,7 @@ fail=0
 out=$(cd "$tmp/wt" && bash scripts/task/nix-fmt.sh --check --all --tools alejandra 2>&1); rc=$?
 missing=""
 for f in hosts/aceofspades/configuration.nix hosts/cassini/configuration.nix hosts/alarm.nix; do
-  echo "$out" | grep -q "$f" || missing="$missing $f"
+  grep -q "$f" <<<"$out" || missing="$missing $f"
 done
 if [ $rc -eq 1 ] && [ -z "$missing" ]; then
   echo "ok   NixOS, darwin and home host files refused, all named"

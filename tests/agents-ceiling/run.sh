@@ -60,7 +60,7 @@ report() {
 # Case 1 — the live tree.
 out="$(bash "$gate" "$repo" 2>&1)"
 rc=$?
-if [ "$rc" -eq 0 ] && printf '%s' "$out" | grep -q 'to spare'; then
+if [ "$rc" -eq 0 ] && grep -q 'to spare' <<<"$out" ; then
   echo "ok   live tree fits, headroom printed, exit 0"
 else
   report "live tree: rc=$rc — expected exit 0" "$out"
@@ -80,7 +80,7 @@ fi
 seed "$tmp/at" "$ceiling"
 out="$(bash "$gate" "$tmp/at" 2>&1)"
 rc=$?
-if [ "$rc" -eq 0 ] && printf '%s' "$out" | grep -q '0 to spare'; then
+if [ "$rc" -eq 0 ] && grep -q '0 to spare' <<<"$out" ; then
   echo "ok   a file exactly at the ceiling fits, exit 0"
 else
   report "at the ceiling: rc=$rc — expected exit 0 with 0 to spare" "$out"
@@ -90,7 +90,7 @@ fi
 seed "$tmp/over1" "$((ceiling + 1))"
 out="$(bash "$gate" "$tmp/over1" 2>&1)"
 rc=$?
-if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q "ceiling $ceiling (trim 1)"; then
+if [ "$rc" -eq 1 ] && grep -q "ceiling $ceiling (trim 1)" <<<"$out" ; then
   echo "ok   one byte over refused, exit 1"
 else
   report "one over: rc=$rc — expected exit 1 naming trim 1" "$out"
@@ -100,8 +100,8 @@ fi
 seed "$tmp/over2" "$((ceiling + 1500))"
 out="$(bash "$gate" "$tmp/over2" 2>&1)"
 rc=$?
-if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'agents-ceiling' &&
-  printf '%s' "$out" | grep -q 'trim 1500'; then
+if [ "$rc" -eq 1 ] && grep -q 'agents-ceiling' <<<"$out" &&
+  grep -q 'trim 1500' <<<"$out" ; then
   echo "ok   a 1500-byte overshoot refused, exit 1 naming the trim"
 else
   report "1500 over: rc=$rc — expected exit 1 naming agents-ceiling and trim 1500" "$out"
@@ -118,7 +118,7 @@ else
 fi
 out="$(AGENTS_CEILING=999 bash "$gate" "$tmp/env" 2>&1)"
 rc=$?
-if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'ceiling 999 (trim 1)'; then
+if [ "$rc" -eq 1 ] && grep -q 'ceiling 999 (trim 1)' <<<"$out" ; then
   echo "ok   an overridden ceiling refuses one byte over, exit 1"
 else
   report "override over: rc=$rc — expected exit 1" "$out"
@@ -128,7 +128,7 @@ fi
 mkdir -p "$tmp/empty"
 out="$(bash "$gate" "$tmp/empty" 2>&1)"
 rc=$?
-if [ "$rc" -eq 2 ] && printf '%s' "$out" | grep -q 'no AGENTS.nix'; then
+if [ "$rc" -eq 2 ] && grep -q 'no AGENTS.nix' <<<"$out" ; then
   echo "ok   a tree with no AGENTS.nix cannot tell, exit 2"
 else
   report "no notes: rc=$rc — expected exit 2" "$out"
@@ -143,7 +143,7 @@ if grep -q '^AGENTS_CEILING=' "$tmp/noline/scripts/task/repo-blobs.sh"; then
 fi
 out="$(bash "$gate" "$tmp/noline" 2>&1)"
 rc=$?
-if [ "$rc" -eq 2 ] && printf '%s' "$out" | grep -q 'no numeric AGENTS_CEILING'; then
+if [ "$rc" -eq 2 ] && grep -q 'no numeric AGENTS_CEILING' <<<"$out" ; then
   echo "ok   a holder without the ceiling cannot tell, exit 2"
 else
   report "no ceiling line: rc=$rc — expected exit 2" "$out"

@@ -95,7 +95,7 @@ case_() { # case_ <name> <file> <budget> <want rc> <want text>
   if [ "$rc" != "$want" ]; then
     fail=1
     printf 'FAIL %s: exit %s, want %s\n%s\n' "$name" "$rc" "$want" "$out" >&2
-  elif ! grep -qF -- "$text" <<<"$out"; then
+  elif ! grep -qF -- "$text" <<<"$out" ; then
     fail=1
     printf 'FAIL %s: the output does not say "%s"\n%s\n' "$name" "$text" "$out" >&2
   else

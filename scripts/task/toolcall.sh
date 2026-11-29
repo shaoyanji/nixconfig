@@ -492,7 +492,7 @@ if [ "$USABLE" = 1 ]; then
       # `jq -e` per candidate, which re-parsed the whole graph JSON (1 MB) two or
       # three times and cost more than the lookup it was repairing.
       NODE_IDS="$(jq -r '.nodes[].id' "$GRAPH_FILE" 2>/dev/null || true)"
-      node_exists() { grep -Fxq -- "$1" <<<"$NODE_IDS"; }
+      node_exists() { grep -Fxq -- "$1" <<<"$NODE_IDS" ; }
       # A caller also glues the type onto the name (`qmd skill`), so the graph
       # decides where the name ends: longest candidate first, its own type first.
       mapfile -t WORDS < <(tr -s ' ' '\n' <<<"$VALUE")

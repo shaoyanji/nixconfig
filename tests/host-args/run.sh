@@ -78,7 +78,7 @@ run() { # name want_rc needle
     fail=1
     return
   fi
-  if [ -n "$needle" ] && ! grep -qF -- "$needle" <<<"$out"; then
+  if [ -n "$needle" ] && ! grep -qF -- "$needle" <<<"$out" ; then
     echo "FAIL ${name}: output lacks '${needle}'"
     printf '%s\n' "$out" | sed 's/^/     /'
     fail=1

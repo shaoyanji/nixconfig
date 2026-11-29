@@ -32,11 +32,26 @@ trap 'rm -f "$err"' EXIT
 # `checks:kg:iets` includes this attribute.
 # shellcheck source=lib/iets.sh
 . scripts/task/lib/iets.sh
-if ! data="$(iets_eval_json .?submodules=1#agentsNotes 2>"$err")"; then
-  cat "$err" >&2
-  echo "notes: could not evaluate .?submodules=1#agentsNotes" >&2
-  exit 1
+cache="${XDG_CACHE_HOME:-$HOME/.cache}/nixconfig"
+rev="$(git rev-parse --short HEAD 2>/dev/null || echo untracked)"
+digest="clean"
+if ! git diff HEAD --quiet -- . 2>/dev/null; then
+  digest="$(git diff HEAD -- . 2>/dev/null | sha1sum | cut -c1-12)"
 fi
+notes_cache="$cache/agents-notes-$rev-$digest.json"
+if [ ! -s "$notes_cache" ]; then
+  mkdir -p "$cache"
+  tmpdata=$(mktemp "$cache/agents-notes.XXXXXX")
+  if ! iets_eval_json .?submodules=1#agentsNotes >"$tmpdata" 2>"$err"; then
+    rm -f "$tmpdata"
+    cat "$err" >&2
+    echo "notes: could not evaluate .?submodules=1#agentsNotes" >&2
+    exit 1
+  fi
+  mv "$tmpdata" "$notes_cache"
+  find "$cache" -maxdepth 1 -name 'agents-notes-*.json' -type f -mtime +7 -delete 2>/dev/null || true
+fi
+data=$(cat "$notes_cache")
 
 # Status order for RANKING only: live work first, a solved area last. Relevance
 # dominates, so this tie-break rarely decides anything — it exists so two equally

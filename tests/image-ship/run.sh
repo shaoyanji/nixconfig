@@ -30,7 +30,7 @@ check() { # name want_needle -- env assignments run before $ship
   elif [ "$rc" -eq 124 ]; then
     echo "FAIL $name: timed out — the refusal was not fast" >&2
     fail=1
-  elif ! grep -q "$needle" <<<"$out"; then
+  elif ! grep -q "$needle" <<<"$out" ; then
     echo "FAIL $name: rc=$rc but output lacks '$needle'" >&2
     echo "$out" | head -3 >&2
     fail=1

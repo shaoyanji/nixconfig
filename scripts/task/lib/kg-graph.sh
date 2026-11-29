@@ -55,8 +55,9 @@ kg_eval_graph() {
   # `task-list.json` is built at eval time by flake/outputs.nix, and that build
   # takes its pkgs from `builtins.currentSystem` when the evaluator exposes one.
   # A purely-evaluated flake cannot see it, so the fallback is an impure eval
-  # rather than a failure: without it the graph is unreadable on an aarch64 host
-  # whose x86_64 task-list derivation has no builder.
+  # rather than a failure. When the host forbids even that tiny local assembly,
+  # kg_graph_path materialises the exposed check witness through
+  # checks-compile.sh and retries once.
   if out=$(iets_eval_json .#knowledgeGraph.graph 2>/dev/null) && [ -n "$out" ]; then
     printf '%s' "$out"
     return 0
@@ -104,11 +105,25 @@ kg_graph_path() {
     # temp file + rename: a reader that races the eval would otherwise see a
     # half-written JSON, and jq would report a parse error rather than a miss.
     if ! (cd "$REPO" && kg_eval_graph) >"$path.tmp" 2>"$path.err"; then
-      rm -f "$path.tmp"
-      echo "kg-graph: evaluating .#knowledgeGraph.graph failed" >&2
-      sed 's/^/  /' "$path.err" >&2 || true
-      rm -f "$path.err"
-      return 1
+      if grep -q 'task-list.json.drv\|local builds are disabled' "$path.err" 2>/dev/null; then
+        echo "kg-graph: materialising the bounded task-list witness, then retrying the eval" >&2
+        if (cd "$REPO" && bash scripts/task/checks-compile.sh task-list) >"$path.compile" 2>&1 &&
+          (cd "$REPO" && kg_eval_graph) >"$path.tmp" 2>"$path.err"; then
+          rm -f "$path.compile"
+        else
+          echo "kg-graph: task-list materialisation or the retry failed" >&2
+          sed 's/^/  /' "$path.compile" >&2 || true
+          sed 's/^/  /' "$path.err" >&2 || true
+          rm -f "$path.tmp" "$path.err" "$path.compile"
+          return 1
+        fi
+      else
+        rm -f "$path.tmp"
+        echo "kg-graph: evaluating .#knowledgeGraph.graph failed" >&2
+        sed 's/^/  /' "$path.err" >&2 || true
+        rm -f "$path.err"
+        return 1
+      fi
     fi
     rm -f "$path.err"
     mv "$path.tmp" "$path"

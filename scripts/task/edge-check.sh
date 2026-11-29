@@ -90,13 +90,13 @@ jq -n '{
 }' >"$FIXTURE"
 surface="$(TOOLCALL_GRAPH_FILE="$FIXTURE" TOOLCALL_SURFACE='^fixture:' \
   bash "$REPO/scripts/task/toolcall.sh" --list-tools 2>&1 || true)"
-echo "$surface" | grep -q 'fixture_light' && ok "a light lookup is on the surface" ||
+grep -q 'fixture_light' <<<"$surface" && ok "a light lookup is on the surface" ||
   bad "the light fixture task was not offered"
-echo "$surface" | grep -q 'fixture_heavy' && bad "a task that builds reached the surface" ||
+grep -q 'fixture_heavy' <<<"$surface" && bad "a task that builds reached the surface" ||
   ok "a task that builds is excluded"
-echo "$surface" | grep -q 'excluded.*fixture:heavy' && ok "the exclusion names it" ||
+grep -q 'excluded.*fixture:heavy' <<<"$surface" && ok "the exclusion names it" ||
   bad "the excluded task was dropped silently"
-echo "$surface" | grep -q 'fixture_novars' && bad "a task with no vars became a tool" ||
+grep -q 'fixture_novars' <<<"$surface" && bad "a task with no vars became a tool" ||
   ok "a task with no arguments is not a tool"
 
 echo "== batch stream =="
@@ -119,7 +119,7 @@ fi
 # producer dies of SIGPIPE, and with pipefail the whole check reads as a failure
 # even though the gate fired correctly (measured: exit 141 here).
 tiny="$(printf 'what touches fern\n' | TOOLCALL_STEP_S=0.05 bash "$REPO/scripts/task/toolcall.sh" --batch 2>/dev/null || true)"
-if grep -q '"gate":"timeout"' <<<"$tiny"; then
+if grep -q '"gate":"timeout"' <<<"$tiny" ; then
   ok "a step over its budget is named, not fatal"
 else
   bad "a step over its budget was not reported as a timeout (got: ${tiny:-nothing})"

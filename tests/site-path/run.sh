@@ -93,8 +93,8 @@ start "$stale"
 out="$(run_gate)"
 rc=$?
 stop
-if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'STALE' &&
-  printf '%s' "$out" | grep -q -- "$stale" && printf '%s' "$out" | grep -q -- "$current"; then
+if [ "$rc" -eq 1 ] && grep -q 'STALE' <<<"$out" &&
+  grep -q -- "$stale" <<<"$out" && grep -q -- "$current" <<<"$out" ; then
   echo "ok   previous generation refused, both paths named, exit 1"
 else
   report "stale generation: rc=$rc — expected exit 1 naming $stale against $current" "$out"
@@ -116,7 +116,7 @@ start "-"
 out="$(run_gate)"
 rc=$?
 stop
-if [ "$rc" -eq 2 ] && printf '%s' "$out" | grep -q 'X-Site-Path'; then
+if [ "$rc" -eq 2 ] && grep -q 'X-Site-Path' <<<"$out" ; then
   echo "ok   headerless answer cannot tell, exit 2"
 else
   report "headerless: rc=$rc — expected exit 2 naming the header" "$out"

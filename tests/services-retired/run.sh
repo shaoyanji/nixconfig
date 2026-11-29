@@ -26,7 +26,7 @@ in {
 SEED
 
 out=$(cd "$tmp/wt" && bash scripts/task/retired-import-check.sh 2>&1); rc=$?
-if [ $rc -eq 1 ] && echo "$out" | grep -q 'dead-retired-fixture'; then
+if [ $rc -eq 1 ] && grep -q 'dead-retired-fixture' <<<"$out" ; then
   echo "ok   never-enabled seed refused, named, exit 1"
 else
   echo "FAIL seeded tree: rc=$rc — expected exit 1 naming dead-retired-fixture" >&2

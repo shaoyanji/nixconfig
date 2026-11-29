@@ -20,7 +20,7 @@ if ! report="$(nix-instantiate --eval --strict --json "$here/cases.nix" 2>"$erro
   exit 1
 fi
 
-if jq -e '.ok == true' >/dev/null 2>&1 <<<"$report"; then
+if jq -e '.ok == true' >/dev/null 2>&1 <<<"$report" ; then
   jq -r '
     "quotient-hash: ok — \(.stats.numbers) numbers, \(.stats.distinctRepresentations) distinct Zeckendorf sets",
     "  classic split: \(.stats.classicBuckets)/\(.stats.classicBucketSpace) buckets, max load \(.stats.classicMaxLoad), avalanche moved \(.stats.avalancheMoved)/200",

@@ -80,10 +80,9 @@
   };
   homeAgentsGen = import ../lib/home-agents.nix {inherit lib inventory;};
   turnsCtl = import ../lib/agent-turns.nix {inherit lib;};
-  taskListPkgs = pkgsFor (
-    builtins.currentSystem or (builtins.head systems.work)
-  );
-  taskList =
+  taskListJsonFor = system: let
+    taskListPkgs = pkgsFor system;
+  in
     taskListPkgs.runCommandLocal "task-list.json" {
       nativeBuildInputs = [taskListPkgs.yq-go taskListPkgs.jq];
     } ''
@@ -96,7 +95,12 @@
               | [[$k, $d, $s, ""]]
                 + [($v.aliases // [])[] | [., $d, $s, $k]])
         | add // []' > $out
-    ''
+    '';
+  taskListJson = taskListJsonFor (
+    builtins.currentSystem or (builtins.head systems.work)
+  );
+  taskList =
+    taskListJson
     |> builtins.readFile
     |> builtins.fromJSON
     |> map (p: {
@@ -190,7 +194,7 @@ in {
   # `checks` is the CHEAP set — it must never force a host configuration (see
   # the budget rule at the top of flake/checks.nix).
   checks = import ./checks.nix {
-    inherit lib systems pkgsFor self hostInventory moduleSets skillsCtl agentsNotesCtl policiesCtl epistemicsCtl ontologyCtl knowledgeGraphCtl taskList;
+    inherit lib systems pkgsFor self hostInventory moduleSets skillsCtl agentsNotesCtl policiesCtl epistemicsCtl ontologyCtl knowledgeGraphCtl taskList taskListJsonFor;
   };
 
   # Resident helpers and their Kelly arithmetic: `nix eval --json .#daemons`. The

@@ -73,7 +73,9 @@ if [ -z "$token" ]; then
 fi
 [ "${#token}" -ge 32 ] || unreadable 'the agent-turns token is missing or too short'
 
-if ! resp=$(curl -sS --max-time 15 -H "Authorization: Bearer $token" "$URL/v1/events?$query"); then
+resolve_args=()
+[ -z "${XS_TURNS_RESOLVE:-}" ] || resolve_args=(--resolve "$XS_TURNS_RESOLVE")
+if ! resp=$(curl -sS --max-time 15 "${resolve_args[@]}" -H "Authorization: Bearer $token" "$URL/v1/events?$query"); then
   unreadable "no answer from $URL — check the MagicDNS name and that the shim is up"
 fi
 case $resp in

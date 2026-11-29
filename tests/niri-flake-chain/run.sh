@@ -41,8 +41,8 @@ fi
 
 out=$(cd "$tmp/wt" && bash scripts/task/niri-flake-chain-check.sh 2>&1); rc=$?
 if [ $rc -eq 1 ] &&
-  echo "$out" | grep -q 'inputs\.niri\.homeModules\.niri' &&
-  echo "$out" | grep -q 'enable wrapper'; then
+  grep -q 'inputs\.niri\.homeModules\.niri' <<<"$out" &&
+  grep -q 'enable wrapper' <<<"$out" ; then
   echo "ok   seeded old tree refused, dead enable wrapper named, exit 1"
 else
   echo "FAIL seeded tree: rc=$rc — expected exit 1 naming the niri enable wrapper"; echo "$out" | tail -8; fail=1

@@ -107,9 +107,9 @@ while IFS=$'\t' read -r file line target; do
               return t
             }
             /^[ \t]*(```|~~~)/ { next }
-            /^#{1,6}[ \t]+/ {
+            /^(######|#####|####|###|##|#)[ \t]+/ {
               h = $0
-              sub(/^#{1,6}[ \t]+/, "", h)
+              sub(/^#+[ \t]+/, "", h)
               sub(/[ \t]+$/, "", h)
               if (slug(h) == want) found = 1
             }

@@ -100,7 +100,7 @@ err="$(NIXCONFIG_ROOT="$tmp" bash -c '. "$1/scripts/task/lib/paths.sh"; secret_g
 if [ "$?" -eq 0 ]; then
   echo "FAIL the resolver reported success with no secrets file"
   fail=1
-elif grep -q '\.yaml' <<<"$err"; then
+elif grep -q '\.yaml' <<<"$err" ; then
   echo "FAIL the resolver's failure message names a file: $err"
   fail=1
 else

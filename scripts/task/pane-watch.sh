@@ -34,16 +34,16 @@ while IFS='|' read -r p cmd; do
   # ssh pane: drive only when the capture shows an agent TUI. A raw remote shell
   # has none of these markers and is never typed into.
   if [ "$cmd" = "ssh" ]; then
-    if ! echo "$out" | grep -qiE "Add to the current task|Enter a coding task|for commands|Ask Devin|DeepSeek|❭"; then
+    if ! grep -qiE "Add to the current task|Enter a coding task|for commands|Ask Devin|DeepSeek|❭" <<<"$out" ; then
       echo "SKIP: $p (remote shell, not driven)"
       continue
     fi
   fi
   # Match active TUI working/thinking indicators only — avoid raw Braille chars
   # like ⠿/⢿ that appear in Devin's static ASCII header logo.
-  if echo "$out" | grep -qiE "working\.\.\.|working\.\.|■ Esc|esc twice to interrupt|running command|running \(|Thinking ·|Running tools ·|Typing ·|editing files|running tools"; then
+  if grep -qiE "working\.\.\.|working\.\.|■ Esc|esc twice to interrupt|running command|running \(|Thinking ·|Running tools ·|Typing ·|editing files|running tools" <<<"$out" ; then
     echo "BUSY: $p"
-  elif echo "$out" | grep -qE "Enter a coding task|Add to the current task|for commands|Ask Devin to build|Ask Devin to|^> *$|^❭"; then
+  elif grep -qE "Enter a coding task|Add to the current task|for commands|Ask Devin to build|Ask Devin to|^> *$|^❭" <<<"$out" ; then
     echo "IDLE: $p"
   else
     echo "UNKNOWN: $p"

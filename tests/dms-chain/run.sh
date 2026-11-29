@@ -80,10 +80,10 @@ fi
 
 out=$(cd "$tmp/wt" && bash scripts/task/dms-chain-check.sh 2>&1); rc=$?
 if [ $rc -eq 1 ] &&
-  echo "$out" | grep -q 'dms feature' &&
-  echo "$out" | grep -q 'fleet\.dankShell\.enable' &&
-  echo "$out" | grep -q 'programs\.niri\.enable' &&
-  echo "$out" | grep -q 'programs\.dms-greeter\.enable'; then
+  grep -q 'dms feature' <<<"$out" &&
+  grep -q 'fleet\.dankShell\.enable' <<<"$out" &&
+  grep -q 'programs\.niri\.enable' <<<"$out" &&
+  grep -q 'programs\.dms-greeter\.enable' <<<"$out" ; then
   echo "ok   seeded old tree refused, chain subtraction and disables named, exit 1"
 else
   echo "FAIL seeded tree: rc=$rc — expected exit 1 naming dms, fleet.dankShell and the disables"; echo "$out" | tail -8; fail=1

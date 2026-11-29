@@ -51,8 +51,8 @@ fi
 fail=0
 out=$(cd "$tmp/wt" && bash scripts/task/zed-mcp-chain-check.sh 2>&1); rc=$?
 if [ $rc -eq 1 ] &&
-  echo "$out" | grep -q 'zed-mcp' &&
-  echo "$out" | grep -q 'no live consumer'; then
+  grep -q 'zed-mcp' <<<"$out" &&
+  grep -q 'no live consumer' <<<"$out" ; then
   echo "ok   seeded old tree refused, dead import named, exit 1"
 else
   echo "FAIL seeded tree: rc=$rc — expected exit 1 naming the consumerless zed-mcp import"; echo "$out" | tail -8; fail=1

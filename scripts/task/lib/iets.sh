@@ -27,31 +27,46 @@ if [ -z "${REPO:-}" ]; then
 fi
 IETS_CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/nixconfig-iets"
 
+iets_probe() {
+  local bin="$1" resolved key marker
+  resolved=$(readlink -f "$bin" 2>/dev/null || printf '%s' "$bin")
+  key=$(printf '%s' "$resolved" | sha1sum | awk '{print $1}')
+  marker="$IETS_CACHE/usable-$key"
+  [ -f "$marker" ] && return 0
+  mkdir -p "$IETS_CACHE" || return 1
+  "$bin" eval -E '1 + 2' >/dev/null 2>&1 || return 1
+  : >"$marker"
+}
+
 resolve_iets() {
-  local repo="${1:-${REPO:-}}"
+  local repo="${1:-${REPO:-}}" bin
   if [ -n "${IETS_BIN:-}" ]; then
-    command -v "$IETS_BIN" >/dev/null 2>&1 || return 1
-    printf '%s\n' "$IETS_BIN"
+    bin=$(command -v "$IETS_BIN" 2>/dev/null) || return 1
+    iets_probe "$bin" || return 1
+    printf '%s\n' "$bin"
     return 0
   fi
   if command -v iets >/dev/null 2>&1; then
-    command -v iets
+    bin=$(command -v iets)
+    iets_probe "$bin" || return 1
+    printf '%s\n' "$bin"
     return 0
   fi
   command -v nix >/dev/null 2>&1 || return 1
   [ -n "$repo" ] || return 1
-  local installable link
+  local installable
   installable="$(jq -r '.nodes["iets"].locked
                      | select(.type == "github")
                      | "github:\(.owner)/\(.repo)/\(.rev)"' "$repo/flake.lock" 2>/dev/null)" || true
   [ -n "$installable" ] && [ "$installable" != "null" ] || return 1
-  link="$IETS_CACHE/bin"
   if [ ! -x "$IETS_CACHE/iets/bin/iets" ]; then
     mkdir -p "$IETS_CACHE" || return 1
     nix build "$installable" --out-link "$IETS_CACHE/iets" --builders "" >/dev/null 2>&1 || return 1
   fi
-  [ -x "$IETS_CACHE/iets/bin/iets" ] || return 1
-  printf '%s\n' "$IETS_CACHE/iets/bin/iets"
+  bin="$IETS_CACHE/iets/bin/iets"
+  [ -x "$bin" ] || return 1
+  iets_probe "$bin" || return 1
+  printf '%s\n' "$bin"
 }
 
 # iets_eval_json ATTR [ARGS...] — `nix eval --json` with the tracing cache in

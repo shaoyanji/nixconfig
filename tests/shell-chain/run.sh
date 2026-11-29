@@ -66,10 +66,10 @@ fi
 
 out=$(cd "$tmp/wt" && bash scripts/task/shell-chain-check.sh 2>&1); rc=$?
 if [ $rc -eq 1 ] &&
-  echo "$out" | grep -q 'roles/home.nix' &&
-  echo "$out" | grep -q 'hmContainerFloor' &&
-  echo "$out" | grep -q 'hmDesktopSuite' &&
-  echo "$out" | grep -q 'noDE.nix'; then
+  grep -q 'roles/home.nix' <<<"$out" &&
+  grep -q 'hmContainerFloor' <<<"$out" &&
+  grep -q 'hmDesktopSuite' <<<"$out" &&
+  grep -q 'noDE.nix' <<<"$out" ; then
   echo "ok   seeded old tree refused, all four shadows named, exit 1"
 else
   echo "FAIL seeded tree: rc=$rc — expected exit 1 naming roles/home, hmContainerFloor, hmDesktopSuite and noDE"; echo "$out" | tail -6; fail=1

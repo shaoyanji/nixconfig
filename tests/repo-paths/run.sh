@@ -26,7 +26,7 @@ fail=0
 git -C "$repo" worktree add --detach "$tmp/wt" "7059c0a2^" >/dev/null 2>&1 ||
   { echo "fixture: cannot add worktree at 7059c0a2^" >&2; exit 2; }
 out=$(cd "$tmp/wt" && bash "$gate" 2>&1); rc=$?
-if [ $rc -eq 1 ] && echo "$out" | grep -q 'atuin-bootstrap.sh'; then
+if [ $rc -eq 1 ] && grep -q 'atuin-bootstrap.sh' <<<"$out" ; then
   echo "ok   7059c0a2^ refused, hardcoded files named"
 else
   echo "FAIL 7059c0a2^: rc=$rc — expected hardcode hits"; echo "$out" | tail -6; fail=1

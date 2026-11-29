@@ -47,7 +47,7 @@ fi
 # 2. A session-gated URL — the real 2026-11-26 mistake — must fail, named.
 mkroot "$tmp/session" $'wall/x.png\thttps://web.chatplayground.ai/api/files/x.png\t10'
 out=$(IMAGES_ROOT="$tmp/session" bash "$gate" 2>&1); rc=$?
-if [ $rc -eq 1 ] && echo "$out" | grep -q 'session-gated'; then
+if [ $rc -eq 1 ] && grep -q 'session-gated' <<<"$out" ; then
   echo "ok   session-gated URL refused, row named"
 else
   echo "FAIL session-URL root: rc=$rc"; echo "$out" | tail -3; fail=1
@@ -58,7 +58,7 @@ mkroot "$tmp/missing"
 jq '.count -= 1 | .assets |= .[0:-1]' "$tmp/missing/published/manifest.json" \
   >"$tmp/missing/m.json" && mv "$tmp/missing/m.json" "$tmp/missing/published/manifest.json"
 out=$(IMAGES_ROOT="$tmp/missing" bash "$gate" 2>&1); rc=$?
-if [ $rc -eq 1 ] && echo "$out" | grep -q 'no asset'; then
+if [ $rc -eq 1 ] && grep -q 'no asset' <<<"$out" ; then
   echo "ok   manifest-missing row refused, row named"
 else
   echo "FAIL missing-row root: rc=$rc"; echo "$out" | tail -3; fail=1

@@ -84,7 +84,7 @@ for file in $candidates; do
   matched_rule=""
   for i in $(seq 0 $((rule_count - 1))); do
     regex=$(yq -r ".creation_rules[$i].path_regex // \"\"" "$config_for_file")
-    if [ -z "$regex" ] || echo "$file" | grep -Eq "$regex"; then
+    if [ -z "$regex" ] || grep -Eq "$regex" <<<"$file" ; then
       expected=$(yq -r "explode(.) | .creation_rules[$i].key_groups[].age[]" "$config_for_file" | sort -u)
       matched_rule="$i"
       break

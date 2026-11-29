@@ -33,7 +33,7 @@ SEED
 # 1. never-enabled seed refused
 seed
 out=$(cd "$tmp/wt" && bash scripts/task/profiles-retired-check.sh 2>&1); rc=$?
-if [ $rc -eq 1 ] && echo "$out" | grep -q 'dead-profile-fixture'; then
+if [ $rc -eq 1 ] && grep -q 'dead-profile-fixture' <<<"$out" ; then
   echo "ok   never-enabled seed refused, named, exit 1"
 else
   echo "FAIL seed: rc=$rc — expected exit 1 naming dead-profile-fixture" >&2

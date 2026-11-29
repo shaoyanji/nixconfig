@@ -28,7 +28,7 @@ trap 'rm -rf "$tmp"' EXIT
 
 out="$(bash "$gate" "$here/past-egress-note.nix" 2>&1)"
 rc=$?
-if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q '79\.215\.107\.59'; then
+if [ "$rc" -eq 1 ] && grep -q '79\.215\.107\.59' <<<"$out" ; then
   echo "ok   past note refused, address named, exit 1"
 else
   echo "FAIL past note: rc=$rc — expected exit 1 naming 79.215.107.59"
@@ -71,8 +71,8 @@ fi
 # address is ever written. An extraction that stops at the first `};` misses it.
 out="$(bash "$gate" "$here/refs-then-body.nix" 2>&1)"
 rc=$?
-if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q '79\.215\.107\.59' &&
-  printf '%s' "$out" | grep -q '93\.127\.139\.146'; then
+if [ "$rc" -eq 1 ] && grep -q '79\.215\.107\.59' <<<"$out" &&
+  grep -q '93\.127\.139\.146' <<<"$out" ; then
   echo "ok   body after a nested refs block scanned, both addresses named, exit 1"
 else
   echo "FAIL refs-then-body: rc=$rc — expected exit 1 naming both body addresses"
@@ -106,7 +106,7 @@ fi
 printf '{\n  egress-architecture = {\n    body = '\''\n      exit 100.128.0.1\n    '\'';\n  };\n}\n' >"$tmp/tailnet-edge.nix"
 out="$(bash "$gate" "$tmp/tailnet-edge.nix" 2>&1)"
 rc=$?
-if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q '100\.128\.0\.1'; then
+if [ "$rc" -eq 1 ] && grep -q '100\.128\.0\.1' <<<"$out" ; then
   echo "ok   100.128.0.1 outside the tailnet CIDR refused, exit 1"
 else
   echo "FAIL tailnet edge: rc=$rc — expected exit 1 naming 100.128.0.1"
@@ -118,7 +118,7 @@ fi
 printf '{\n  egress-architecture = {\n    body = '\''\n      exit 172.32.0.1\n    '\'';\n  };\n}\n' >"$tmp/rfc1918-edge.nix"
 out="$(bash "$gate" "$tmp/rfc1918-edge.nix" 2>&1)"
 rc=$?
-if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q '172\.32\.0\.1'; then
+if [ "$rc" -eq 1 ] && grep -q '172\.32\.0\.1' <<<"$out" ; then
   echo "ok   172.32.0.1 outside RFC1918 refused, exit 1"
 else
   echo "FAIL RFC1918 edge: rc=$rc — expected exit 1 naming 172.32.0.1"
@@ -142,8 +142,9 @@ fi
 printf '{\n  egress-architecture = {\n    body = '\''\n      moved 79.215.107.59 -> 93.217.87.153, and local is 92.5.115.103.\n    '\'';\n  };\n}\n' >"$tmp/rotation-plus.nix"
 out="$(bash "$gate" "$tmp/rotation-plus.nix" 2>&1)"
 rc=$?
-if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep 'OVER' | grep -q '92\.5\.115\.103' &&
-  ! printf '%s' "$out" | grep 'OVER' | grep -q '79\.215\.107\.59'; then
+over="$(grep 'OVER' <<<"$out" || true)"
+if [ "$rc" -eq 1 ] && grep -q '92\.5\.115\.103' <<<"$over" &&
+  ! grep -q '79\.215\.107\.59' <<<"$over"; then
   echo "ok   address beside a rotation record refused, only it named, exit 1"
 else
   echo "FAIL rotation plus pin: rc=$rc — expected exit 1 naming only 92.5.115.103"

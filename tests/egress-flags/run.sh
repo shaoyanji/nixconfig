@@ -131,7 +131,7 @@ d="$tmp/empty"
 mkdir -p "$d"
 out="$(ROOT="$d" bash "$gate" 2>&1)"
 rc=$?
-if [ "$rc" -eq 2 ] && printf '%s' "$out" | grep -q 'cannot tell'; then
+if [ "$rc" -eq 2 ] && grep -q 'cannot tell' <<<"$out" ; then
   echo "ok   a missing source exits 2, not 0"
 else
   report "missing source: rc=$rc — expected exit 2 with 'cannot tell'" "$out"

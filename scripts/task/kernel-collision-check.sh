@@ -19,15 +19,15 @@
 # reports in inventory order once all workers have landed. The flake source
 # is warmed once first: on a dirty worktree every git+file fetch exports the
 # tree, so 25 cold fetches would serialize on the store and cost more than
-# the merges they precede. A preserved host that fails to evaluate for
-# another reason is a warning (pre-existing break); an active one makes the
-# verdict cannot-tell.
+# the merges they precede. A preserved host is skipped before evaluation unless
+# ALLOW_PRESERVED=1; an active one that cannot evaluate makes the verdict
+# cannot-tell.
 #
 #   kernel-collision-check.sh      every nixosConfiguration, live tree
 #   HOSTS="a b" …                  that subset only
 #   ROOT=<dir> …                   evaluate that tree by `path:` (see below)
 #   REV=<sha> …                    the flake at that commit (git+file, fixtures)
-#   PAR=<n> …                      sweep width, default 4
+#   PAR=<n> …                      sweep width (default 4, reduced by host memory)
 #
 # ROOT exists because a git fetch can be refused for reasons the gate is not
 # about: at b8d2011 the lock points the `modules/secrets` submodule input at
@@ -74,8 +74,36 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"; rm -f "$fetch_err"' EXIT
 export flake tmp
 
+# Four concurrent evaluators are a large-host default, not a bounded one: each
+# merge can cost hundreds of MiB, and lumi has 961 MiB total. Keep the sweep
+# wide where the machine can hold it and serialise on small hosts unless PAR
+# is explicit.
+default_par=4
+mem_total_kb=$(awk '/^MemTotal/ {print $2}' /proc/meminfo 2>/dev/null || echo 0)
+if [ "${mem_total_kb:-0}" -lt 2097152 ]; then
+  default_par=1
+elif [ "${mem_total_kb:-0}" -lt 4194304 ]; then
+  default_par=2
+fi
+par=${PAR:-$default_par}
+
+if [ -z "${MIN_AVAIL_MB:-}" ]; then
+  if [ "${mem_total_kb:-0}" -lt 1572864 ]; then
+    MIN_AVAIL_MB=160
+  elif [ "${mem_total_kb:-0}" -lt 4194304 ]; then
+    MIN_AVAIL_MB=250
+  else
+    MIN_AVAIL_MB=400
+  fi
+  export MIN_AVAIL_MB
+fi
+
 check_one() {
   read -r name status <<<"$1"
+  if [ "$status" = preserved ] && [ "${ALLOW_PRESERVED:-0}" != 1 ]; then
+    : >"$tmp/skip.$name"
+    return 0
+  fi
   expr='let f = builtins.getFlake "'"$flake"'"; in f.nixosConfigurations.'"$name"'.config.boot.kernelPackages.kernel.version'
   out=$(bash scripts/task/oom-guard.sh --timeout 120 --label "kernel-collision $name" -- \
     nix eval --raw --impure --expr "$expr" 2>"$tmp/$name.err")
@@ -83,7 +111,7 @@ check_one() {
   err=$(cat "$tmp/$name.err"); rm -f "$tmp/$name.err"
   if [ $rc -eq 0 ]; then
     printf '%s\n' "${out%%kernel-collision*}" >"$tmp/ok.$name"
-  elif echo "$err" | grep -q 'defined multiple times\|conflicting definition values'; then
+  elif grep -q 'defined multiple times\|conflicting definition values' <<<"$err" ; then
     echo "$err" | grep 'In `' >"$tmp/collide.$name"
   elif [ "$status" = "preserved" ]; then
     : >"$tmp/skip.$name"
@@ -94,7 +122,7 @@ check_one() {
 }
 export -f check_one
 
-printf '%s\n' "$hosts" | xargs -d '\n' -P"${PAR:-4}" -I{} bash -c 'check_one "$1"' _ {}
+printf '%s\n' "$hosts" | xargs -d '\n' -P"$par" -I{} bash -c 'check_one "$1"' _ {}
 
 collide=0; unsure=0; n=0
 while read -r name status; do
@@ -107,7 +135,7 @@ while read -r name status; do
     sed 's/^/          /' "$tmp/collide.$name"
     collide=$((collide + 1))
   elif [ -f "$tmp/skip.$name" ]; then
-    printf 'skip    %-14s preserved, pre-existing eval break\n' "$name"
+    printf 'skip    %-14s preserved, not evaluated\n' "$name"
   else
     printf 'ERROR   %-14s %s\n' "$name" "$(cat "$tmp/error.$name" 2>/dev/null || echo 'worker produced no result')"
     unsure=$((unsure + 1))

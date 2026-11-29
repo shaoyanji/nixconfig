@@ -195,7 +195,7 @@ consult_model() {
     else
       out="$(curl -s -m 25 -H 'Content-Type: application/json' -d "$payload" "$KG_DECIDE_URL" 2>/dev/null)" || out=""
     fi
-    if jq -e '.answers.intent.choice' >/dev/null 2>&1 <<<"$out"; then
+    if jq -e '.answers.intent.choice' >/dev/null 2>&1 <<<"$out" ; then
       decision="$(jq -c '{model: (.model // "endpoint"), decision: .answers.intent.choice, confidence: (.answers.intent.confidence // 0), probabilities: (.answers.intent.probabilities // {})}' <<<"$out")"
       have_model=1
     fi

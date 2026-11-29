@@ -84,8 +84,8 @@ start_door fallback
 out="$(BROKER_URL="$broker" PROBE_URL="$broker/probe" TIMEOUT=5 bash "$gate" 2>&1)"
 rc=$?
 stop_door
-if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'OVER  lane-exit' &&
-  printf '%s' "$out" | grep -q 'OVER  lane-fallback'; then
+if [ "$rc" -eq 1 ] && grep -q 'OVER  lane-exit' <<<"$out" &&
+  grep -q 'OVER  lane-fallback' <<<"$out" ; then
   echo "ok   a bulk fetch that left by us fails as lane-exit and lane-fallback"
 else
   report "fallback bulk: rc=$rc — expected exit 1 naming lane-exit and lane-fallback" "$out"
@@ -96,7 +96,7 @@ start_door ok
 out="$(BROKER_URL="$broker" PROBE_URL="$broker/probe" TIMEOUT=5 bash "$gate" 2>&1)"
 rc=$?
 stop_door
-if [ "$rc" -eq 0 ] && printf '%s' "$out" | grep -q 'bulk lane reached'; then
+if [ "$rc" -eq 0 ] && grep -q 'bulk lane reached' <<<"$out" ; then
   echo "ok   a bulk lane that arrives passes, exit 0"
 else
   report "healthy door: rc=$rc — expected exit 0" "$out"
@@ -107,7 +107,7 @@ start_door no-fetch
 out="$(BROKER_URL="$broker" PROBE_URL="$broker/probe" TIMEOUT=5 bash "$gate" 2>&1)"
 rc=$?
 stop_door
-if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'OVER  lane-status'; then
+if [ "$rc" -eq 1 ] && grep -q 'OVER  lane-status' <<<"$out" ; then
   echo "ok   a door that serves healthz but not /v1/fetch fails naming the response"
 else
   report "wrong service: rc=$rc — expected exit 1 naming lane-status" "$out"
@@ -118,7 +118,7 @@ start_door bad-health
 out="$(BROKER_URL="$broker" PROBE_URL="$broker/probe" TIMEOUT=5 bash "$gate" 2>&1)"
 rc=$?
 stop_door
-if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'OVER  door'; then
+if [ "$rc" -eq 1 ] && grep -q 'OVER  door' <<<"$out" ; then
   echo "ok   a door whose health is false fails naming the door"
 else
   report "unhealthy door: rc=$rc — expected exit 1 naming door" "$out"
@@ -127,8 +127,8 @@ fi
 # Case 5 — no door to ask: cannot tell, and no lane is blamed.
 out="$(BROKER_URL="http://127.0.0.1:$(closed_port)" PROBE_URL="http://127.0.0.1:1/" TIMEOUT=3 bash "$gate" 2>&1)"
 rc=$?
-if [ "$rc" -eq 2 ] && printf '%s' "$out" | grep -q 'cannot tell' &&
-  ! printf '%s' "$out" | grep -q 'OVER  lane-'; then
+if [ "$rc" -eq 2 ] && grep -q 'cannot tell' <<<"$out" &&
+  ! grep -q 'OVER  lane-' <<<"$out" ; then
   echo "ok   a closed door exits 2 without blaming a lane"
 else
   report "closed door: rc=$rc — expected exit 2 and no lane OVER line" "$out"
@@ -163,7 +163,7 @@ start_door ok
 out="$(ROOT="$tmp/baked" BROKER_URL="$broker" PROBE_URL="$broker/probe" TIMEOUT=5 bash "$gate" 2>&1)"
 rc=$?
 stop_door
-if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'OVER  lane-default'; then
+if [ "$rc" -eq 1 ] && grep -q 'OVER  lane-default' <<<"$out" ; then
   echo "ok   a baked-in lane default fails naming lane-default"
 else
   report "baked default: rc=$rc — expected exit 1 naming lane-default" "$out"

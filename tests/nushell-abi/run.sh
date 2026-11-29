@@ -43,7 +43,7 @@ mkdir -p "$tmp/drift"
 write_shim "$tmp/drift" 0.115.0
 out="$(PATH="$tmp/drift:$PATH" bash "$script" 2>&1)"
 rc=$?
-if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'nushellPlugins.polars'; then
+if [ "$rc" -eq 1 ] && grep -q 'nushellPlugins.polars' <<<"$out" ; then
   echo "ok   drifted pin refused, polars named"
 else
   echo "FAIL drift case: rc=$rc (want 1), output: $out" >&2

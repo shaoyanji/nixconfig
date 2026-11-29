@@ -44,7 +44,7 @@ else
   sites=0
   while IFS=: read -r where _line flag; do
     sites=$((sites + 1))
-    if grep -qxF -- "$flag" <<<"$top_flags"; then
+    if grep -qxF -- "$flag" <<<"$top_flags" ; then
       ok "$where: top-level $flag is published by hermes"
     else
       bad "$where: $flag is not a hermes top-level flag (it is likely a \`hermes chat\` option) — the tier exits 2 before running anything"
@@ -294,7 +294,7 @@ fi
 if command -v hermes >/dev/null 2>&1; then
   # Exit 3 is the deny verdict; the text is what names the reason.
   verdict="$(hermes approvals test 'systemctl --user restart hermes-gateway' 2>&1 || true)"
-  if grep -q 'user-deny' <<<"$verdict"; then
+  if grep -q 'user-deny' <<<"$verdict" ; then
     ok "live verdict: the self-unit restart is denied to agent turns"
   else
     bad "live verdict does not deny \`systemctl --user restart hermes-gateway\`: $(grep -m1 'verdict' <<<"$verdict" || echo 'no verdict line')"

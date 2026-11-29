@@ -167,9 +167,9 @@ set_state '{"newestMailAgeH": 100}'
 run_cli "$case" probe
 if [ "$code" != 1 ]; then
   fail "$case" "exit $code, expected 1"
-elif ! printf '%s' "$out" | grep -q "newest mail is 100h old"; then
+elif ! grep -q "newest mail is 100h old" <<<"$out" ; then
   fail "$case" "the reason does not name the age"
-elif ! printf '%s' "$out" | grep -q "ceiling 48h"; then
+elif ! grep -q "ceiling 48h" <<<"$out" ; then
   fail "$case" "the reason does not name the ceiling"
 fi
 set_state '{"newestMailAgeH": 1}'
@@ -177,7 +177,7 @@ set_state '{"newestMailAgeH": 1}'
 case="a stuck queue fails"
 set_state '{"oldestQueuedMin": 120}'
 run_cli "$case" probe
-if [ "$code" != 1 ] || ! printf '%s' "$out" | grep -q "queued letter is 120m old"; then
+if [ "$code" != 1 ] || ! grep -q "queued letter is 120m old" <<<"$out" ; then
   fail "$case" "exit $code"
 fi
 set_state '{"oldestQueuedMin": 0}'
@@ -185,7 +185,7 @@ set_state '{"oldestQueuedMin": 0}'
 case="an empty archive fails"
 set_state '{"letters": 0}'
 run_cli "$case" probe
-if [ "$code" != 1 ] || ! printf '%s' "$out" | grep -q "holds no letters"; then
+if [ "$code" != 1 ] || ! grep -q "holds no letters" <<<"$out" ; then
   fail "$case" "exit $code"
 fi
 set_state '{"letters": 100}'
@@ -193,7 +193,7 @@ set_state '{"letters": 100}'
 case="a missing stats route is named as a refusal"
 set_state '{"stats_missing": true}'
 run_cli "$case" probe
-if [ "$code" != 1 ] || ! printf '%s' "$out" | grep -q "/api/atlas-stats -> HTTP 404"; then
+if [ "$code" != 1 ] || ! grep -q "/api/atlas-stats -> HTTP 404" <<<"$out" ; then
   fail "$case" "exit $code"
 fi
 set_state '{"stats_missing": false}'
@@ -238,7 +238,7 @@ case="an unreachable archive is named"
 ran+=("$case")
 code=0
 out=$(EMAIL_ARCHIVE_API="http://127.0.0.1:9" MAIL_ATLAS_TIMEOUT=2 bash "$cli" probe 2>&1) || code=$?
-if [ "$code" != 1 ] || ! printf '%s' "$out" | grep -q "unreachable"; then
+if [ "$code" != 1 ] || ! grep -q "unreachable" <<<"$out" ; then
   fail "$case" "exit $code"
 fi
 

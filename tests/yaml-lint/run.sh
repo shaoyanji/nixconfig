@@ -36,7 +36,7 @@ yaml_scan() {
 # 1. A malformed tracked yaml must fail, file named.
 echo 'broken: [unclosed' >>"$tmp/wt/.github/workflows/nixcachix.yml"
 out=$(cd "$tmp/wt" && yaml_scan "$tmp/wt" 2>&1); rc=$?
-if [ $rc -eq 1 ] && echo "$out" | grep -q 'nixcachix.yml'; then
+if [ $rc -eq 1 ] && grep -q 'nixcachix.yml' <<<"$out" ; then
   echo "ok   malformed yaml refused, file named"
 else
   echo "FAIL seeded tree: rc=$rc — expected a parse refusal"; echo "$out" | tail -6; fail=1

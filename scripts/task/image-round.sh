@@ -106,7 +106,7 @@ add_custom() {
   case $prompt in
   *"soft feminine facial features"* | *"arch:"*) ;;
   *)
-    if printf '%s' "$prompt" | grep -q ', 4k,'; then
+    if grep -q ', 4k,' <<<"$prompt" ; then
       prompt=$(printf '%s' "$prompt" | sed "s/, 4k,/, $form, 4k,/")
     else
       prompt="$prompt, $form"

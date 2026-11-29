@@ -35,7 +35,7 @@ cat >"$tmp/wt/modules/fixture-shell-interp.nix" <<'NIX'
 NIX
 git -C "$tmp/wt" add modules/fixture-shell-interp.nix
 out=$(cd "$tmp/wt" && bash scripts/task/nix-shell-lint.sh 2>&1); rc=$?
-if [ $rc -eq 1 ] && echo "$out" | grep -q 'fixture-shell-interp'; then
+if [ $rc -eq 1 ] && grep -q 'fixture-shell-interp' <<<"$out" ; then
   echo "ok   expansion-in-interpolation refused, file named"
 else
   echo "FAIL seeded tree: rc=$rc — expected an interpolation refusal"; echo "$out" | tail -6; fail=1

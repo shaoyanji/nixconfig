@@ -23,11 +23,11 @@ tasks:
       X evaluate": compiled inventory, task graph, knowledge graph and sidecar
       parity, skill task-mirrors, nix lint, sops drift, wrapper PATH, modules.toml. One
       host attr is forced — `checks:kernel:collision`'s `boot.kernelPackages`
-      merge (~14 s at -P4); a full eval is `checks:host HOST=<h>`.
+      merge, serialized after the leaf sweep; a full eval is `checks:host HOST=<h>`.
 
       Not `nix flake check`: 23 configs, 6078 MiB, SIGKILL 137 here. Shape:
-      parallel `deps`, one serial flake eval, then `entry` — ~50–80 s on
-      frieren (the tail is builds/sops, not the sweep). Exit 0 = clean.
+      parallel `deps`, serial host/flake legs, then `entry` — ~50–80 s on
+      frieren. Exit 0 = clean.
     vars:
       # These checks are per-system and the flake has them for aarch64-linux too,
       # but the attribute was pinned to x86_64-linux — so on delphi (aarch64, the
@@ -117,7 +117,6 @@ tasks:
       - task: checks:cv:working-copy:test
       - task: checks:dms:chain
       - task: checks:dms:chain:test
-      - task: checks:kernel:collision:test
       - task: checks:mail:jev-route:test
       - task: checks:niri-flake:chain
       - task: checks:niri-flake:chain:test
@@ -137,16 +136,11 @@ tasks:
       - task: checks:nix:comments:test
       - task: checks:skills:mirror
       - task: checks:skills:mirror:test
-      - task: checks:kg
-      - task: checks:kg:test
-      - task: checks:kernel:collision
       # `checks:kg:iets` stays out on purpose: it is two uncached full evals
       # (~3 s) for a parity experiment, and its own summary says so.
       - task: checks:ports:test
       - task: checks:images
       - task: checks:images:test
-      - task: checks:wrangler
-      - task: checks:wrangler:test
       - task: checks:agents:xs-post
       - task: checks:counts
       - task: checks:counts:test
@@ -163,8 +157,6 @@ tasks:
       - task: checks:nix:shell:test
       - task: checks:modules:edges
       - task: checks:modules:edges:test
-      - task: checks:intents
-      - task: checks:intents:test
       - task: checks:suites
       - task: checks:suites:test
       # The check inventory (flake/check-inventory.nix): every checks:* task has
@@ -179,7 +171,20 @@ tasks:
     # TIMING gate with a min-of-3 budget, so it must never share a core: it goes
     # last, after the deps have finished and every other task has exited.
     cmds:
-      - nix build --no-link --builders "" .?submodules=1#checks.{{.SYSTEM}}.inventory-schema .?submodules=1#checks.{{.SYSTEM}}.inventory-hosts .?submodules=1#checks.{{.SYSTEM}}.inventory-chain-features .?submodules=1#checks.{{.SYSTEM}}.inventory-modules .?submodules=1#checks.{{.SYSTEM}}.knobs .?submodules=1#checks.{{.SYSTEM}}.registry-schema .?submodules=1#checks.{{.SYSTEM}}.site-assets .?submodules=1#checks.{{.SYSTEM}}.policies
+      # The wrangler gate and its fixture exercise the same publish-path lookup;
+      # serialise them so a heavily loaded small host cannot turn a missing stub
+      # into a false positive against the live script.
+      - task: checks:wrangler
+      - task: checks:wrangler:test
+      # Host-eval legs are serial too: four concurrent kernel evaluators fit a
+      # large host, not the 961 MiB machines this sweep also runs on.
+      - task: checks:kernel:collision:test
+      - task: checks:kernel:collision
+      - bash scripts/task/checks-compile.sh task-list inventory-schema inventory-hosts inventory-chain-features inventory-modules knobs registry-schema site-assets policies
+      - task: checks:kg
+      - task: checks:kg:test
+      - task: checks:intents
+      - task: checks:intents:test
       # Derivation-backed, so it sits in the serial leg, not the parallel deps:
       # it builds both site outputs (store-warm after the first run) and writes
       # the /tmp out-links `matt:cv:check` reuses. Before `entry`, which owns
@@ -1131,15 +1136,13 @@ tasks:
     desc: "[gate] Knowledge-graph schema and all six query patterns still agree"
     summary: >
       The schema gate under the graph query surface (scripts/task/kg-check.sh):
-      required fields, unique ids, endpoints and edge shapes; every pattern
-      return rows of the right types and agree in reverse, which catches a one-sided
-      rename; and the six `ops:kg:*` tasks exist with a typo still exiting 2
-      (`no_such_node`).
+      required fields, unique ids, endpoints and edge shapes; each pattern returns
+      rows of the right types and agrees in reverse, catching a one-sided rename;
+      the six `ops:kg:*` tasks exist, and a typo still reports `no_such_node`.
 
-      Renaming a field or dropping `label` leaves every pattern exiting 0 with an
-      empty answer — the silent failure this exists for. Cost: one `nix eval` (~1 s)
-      plus ~30 jq calls, never `nix build`; KG_GRAPH= uses a mutated JSON copy and
-      skips nix. Exit 0 = clean, 1 = drift.
+      Cost: one `nix eval` plus ~30 jq calls. On a no-build host the resolver first
+      materialises the bounded task-list witness through checks-compile.sh.
+      KG_GRAPH= uses a mutated JSON copy and skips nix. Exit 0 = clean, 1 = drift.
     cmds:
       - bash scripts/task/kg-check.sh
 
@@ -1902,15 +1905,11 @@ tasks:
       host, and a matching total; `registry-schema` — knob paths stay inside
       the recorded roots, option leaves are kebab, no port is claimed twice,
       `managed` is a boolean, and every .sops.yaml anchor is referenced;
-      `site-assets` — the three site JS files pass `node --check`. Eval-only,
-      a few seconds each.
-      {{.SYSTEM}} is the host's flake system because the checks live per-system
-      and the task must answer on darwin too.
-    vars:
-      SYSTEM:
-        sh: nix eval --impure --raw --expr builtins.currentSystem
+      `site-assets` — the three site JS files pass `node --check`. Evaluation
+      carries the registry validation; checks-compile.sh materialises only the
+      bounded witnesses after proving no dependency would compile locally.
     cmds:
-      - nix build --no-link --builders "" .?submodules=1#checks.{{.SYSTEM}}.knobs .?submodules=1#checks.{{.SYSTEM}}.registry-schema .?submodules=1#checks.{{.SYSTEM}}.site-assets
+      - bash scripts/task/checks-compile.sh knobs registry-schema site-assets
 
   checks:registry:compiled:test:
     desc: "Regression fixture for the registry drvs: seeded missing knob path, string managed, broken site JS"

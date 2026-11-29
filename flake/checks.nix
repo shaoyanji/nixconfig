@@ -14,6 +14,7 @@
   ontologyCtl,
   knowledgeGraphCtl,
   taskList,
+  taskListJsonFor,
 }:
 # Cheap checks only: nothing in this set may force a host configuration. The
 # split, the measurements and the gate are AGENTS.md §Gates and
@@ -224,6 +225,8 @@ lib.genAttrs systems.work (
       unenforced = policiesCtl.unenforcedHardRules;
       classIssues = policiesCtl.errorClasses.problems;
     in {
+      task-list = taskListJsonFor system;
+
       # flake/nix-registry.nix: one name per file, and no module name claimed
       # twice — `listToAttrs` silently keeps the last of a collision (stripping
       # `.nix` from the leaf once lost 17 files to `flake.nix` vs `flake/`).
@@ -816,7 +819,7 @@ lib.genAttrs systems.work (
       # `--check` parses without executing: no network, no DOM, no runtime.
       site-assets =
         pkgs.runCommand "site-assets" {
-          nativeBuildInputs = [pkgs.nodejs];
+          nativeBuildInputs = [pkgs.nodejs-slim];
         } ''
           for f in ${../lib/site/aki.js} ${../lib/site/kg.js} ${../lib/delphi/juno.js}; do
             node --check "$f"

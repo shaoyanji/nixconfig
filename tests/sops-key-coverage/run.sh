@@ -55,8 +55,8 @@ fail=0
 yq -i 'del(."morrow-telegram")' "$tmp/wt/modules/secrets.yaml" ||
   { echo "fixture: cannot seed the deleted key" >&2; exit 2; }
 out=$(cd "$tmp/wt" && bash scripts/task/host-check-sweep.sh --hosts lumi --mode eval --timeout 240 2>&1); rc=$?
-if [ $rc -eq 1 ] && echo "$out" | grep -q 'sops key coverage failed' &&
-   echo "$out" | grep -q 'morrow-telegram'; then
+if [ $rc -eq 1 ] && grep -q 'sops key coverage failed' <<<"$out" &&
+   grep -q 'morrow-telegram' <<<"$out" ; then
   echo "ok   seeded deleted key refused, key named"
 else
   echo "FAIL seeded tree: rc=$rc — expected a key-coverage refusal"; echo "$out" | tail -10

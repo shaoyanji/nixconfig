@@ -50,9 +50,7 @@ then
 fi
 
 out=$(cd "$tmp/wt" && bash scripts/task/starship-chain-check.sh 2>&1); rc=$?
-if [ $rc -eq 1 ] &&
-  echo "$out" | grep -q 'shell.starship' &&
-  echo "$out" | grep -q 'roles.minimal'; then
+if [ $rc -eq 1 ] && [[ "$out" == *shell.starship* ]] && [[ "$out" == *roles.minimal* ]]; then
   echo "ok   seeded shadowing standalone-HM list refused, both entries named, exit 1"
 else
   echo "FAIL seeded tree: rc=$rc — expected exit 1 naming shell.starship beside roles.minimal"; echo "$out" | tail -6; fail=1

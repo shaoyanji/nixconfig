@@ -380,7 +380,7 @@ if [ -n "$QUESTION" ]; then
     QUERY="$(python3 "$REPO/tools/selector/model.py" predict --model "$Q_MODEL" --question "$QUESTION" 2>/dev/null)" || QUERY=""
   fi
   [ -n "$QUERY" ] || refuse 3 empty "stage 1 produced no query object"
-  if jq -e '.refused == true' >/dev/null 2>&1 <<<"$QUERY"; then
+  if jq -e '.refused == true' >/dev/null 2>&1 <<<"$QUERY" ; then
     refuse 3 empty "stage 1 $(jq -r '.detail // "declined"' <<<"$QUERY")"
   fi
 fi
@@ -389,10 +389,10 @@ if [ -n "$QUERY" ]; then
   [ "$QUERY" = "-" ] && QUERY="$(cat)"
   # TOON is the agent's boundary, JSON is the tool's: accept both, decode TOON
   # with the converter rather than with a parser written here.
-  if ! jq -e 'type == "object"' >/dev/null 2>&1 <<<"$QUERY"; then
+  if ! jq -e 'type == "object"' >/dev/null 2>&1 <<<"$QUERY" ; then
     need_toon
     if ! QUERY="$(printf '%s\n' "$QUERY" | toon -d 2>/dev/null)" ||
-      ! jq -e 'type == "object"' >/dev/null 2>&1 <<<"$QUERY"; then
+      ! jq -e 'type == "object"' >/dev/null 2>&1 <<<"$QUERY" ; then
       refuse 2 schema "query is neither a JSON object nor a TOON document"
     fi
   fi

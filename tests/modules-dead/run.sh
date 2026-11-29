@@ -34,7 +34,7 @@ _: {
 SEED
 
 out=$(bash "$repo/scripts/task/modules-dead-check.sh" "$tmp/wt" 2>&1); rc=$?
-if [ $rc -eq 1 ] && echo "$out" | grep -q 'services.dead-fixture'; then
+if [ $rc -eq 1 ] && grep -q 'services.dead-fixture' <<<"$out" ; then
   echo "ok   unreferenced seed module refused, named, exit 1"
 else
   echo "FAIL seeded tree: rc=$rc — expected exit 1 naming services.dead-fixture"; echo "$out" | tail -6; fail=1
@@ -49,8 +49,8 @@ cat >"$tmp/wt/modules/services/dead-carrier.nix" <<'SEED'
 SEED
 out=$(bash "$repo/scripts/task/modules-dead-check.sh" "$tmp/wt" 2>&1); rc=$?
 if [ $rc -eq 1 ] &&
-  echo "$out" | grep -q 'services.dead-carrier' &&
-  echo "$out" | grep -q 'services.dead-fixture'; then
+  grep -q 'services.dead-carrier' <<<"$out" &&
+  grep -q 'services.dead-fixture' <<<"$out" ; then
   echo "ok   dead service behind a dead importer refused, both named, exit 1"
 else
   echo "FAIL dead-importer tree: rc=$rc — expected exit 1 naming services.dead-carrier and services.dead-fixture"; echo "$out" | tail -8; fail=1
@@ -82,12 +82,12 @@ fi
 cp "$tmp/wt/lib/nix-files.nix" "$tmp/nix-files.bak"
 printf '{ ... }: throw "fixture: nix-files registry is broken"\n' >"$tmp/wt/lib/nix-files.nix"
 out=$(bash "$repo/scripts/task/modules-dead-check.sh" "$tmp/wt" 2>&1); rc=$?
-if [ $rc -eq 2 ] && echo "$out" | grep -q 'nix-files registry is broken'; then
+if [ $rc -eq 2 ] && grep -q 'nix-files registry is broken' <<<"$out" ; then
   echo "ok   a failing registry eval exits 2 naming the eval's own reason"
 else
   echo "FAIL broken registry: rc=$rc — expected exit 2 naming the seeded throw"; echo "$out" | tail -6; fail=1
 fi
-if echo "$out" | grep -q '^warning:'; then
+if grep -q '^warning:' <<<"$out" ; then
   echo "FAIL broken registry: nix's progress warning leaked into the reason"; echo "$out" | tail -4; fail=1
 else
   echo "ok   the reason carries no warning noise"

@@ -65,7 +65,7 @@ printf '{"state":"ok","reasons":[]}\n' >"$work/status.json"
 
 case="a fresh ok passes and reports its age"
 run_gate "$case"
-if [ "$code" != 0 ] || ! printf '%s' "$out" | grep -q "sentinel: ok (0m ago)"; then
+if [ "$code" != 0 ] || ! grep -q "sentinel: ok (0m ago)" <<<"$out" ; then
   fail "$case" "exit $code"
 fi
 
@@ -73,13 +73,13 @@ case="an ok older than the ceiling fails as stale"
 printf 'ok\n' >"$work/health.txt"
 touch -d "2 hours ago" "$work/health.txt"
 run_gate "$case"
-if [ "$code" != 1 ] || ! printf '%s' "$out" | grep -q "stale"; then
+if [ "$code" != 1 ] || ! grep -q "stale" <<<"$out" ; then
   fail "$case" "exit $code, expected 1 with stale"
 fi
 
 case="the ceiling can be moved by the caller"
 run_gate "$case" OPS_HEALTH_MAX_AGE_MIN=180
-if [ "$code" != 0 ] || ! printf '%s' "$out" | grep -q "sentinel: ok (120m ago)"; then
+if [ "$code" != 0 ] || ! grep -q "sentinel: ok (120m ago)" <<<"$out" ; then
   fail "$case" "exit $code, expected 0 at a 180m ceiling"
 fi
 
@@ -89,23 +89,23 @@ printf '{"state":"degraded","reasons":["disk 94%% on /","psi full 12%%"]}\n' >"$
 run_gate "$case"
 if [ "$code" != 1 ]; then
   fail "$case" "exit $code, expected 1"
-elif ! printf '%s' "$out" | grep -q "disk 94% on /"; then
+elif ! grep -q "disk 94% on /" <<<"$out" ; then
   fail "$case" "reasons are missing from the output"
-elif ! printf '%s' "$out" | grep -q "psi full 12%"; then
+elif ! grep -q "psi full 12%" <<<"$out" ; then
   fail "$case" "the second reason is missing from the output"
 fi
 
 case="a missing verdict is a failure"
 rm -f "$work/health.txt"
 run_gate "$case"
-if [ "$code" != 1 ] || ! printf '%s' "$out" | grep -q "no health file"; then
+if [ "$code" != 1 ] || ! grep -q "no health file" <<<"$out" ; then
   fail "$case" "exit $code, expected 1 naming the missing file"
 fi
 
 case="a nonsense ceiling is refused"
 printf 'ok\n' >"$work/health.txt"
 run_gate "$case" OPS_HEALTH_MAX_AGE_MIN=soon
-if [ "$code" != 2 ] || ! printf '%s' "$out" | grep -q "whole number"; then
+if [ "$code" != 2 ] || ! grep -q "whole number" <<<"$out" ; then
   fail "$case" "exit $code, expected 2"
 fi
 

@@ -37,7 +37,7 @@ hosts = []
 description = "seeded by tests/modules-validate"
 SEED
 out=$(cd "$tmp/wt" && bash scripts/task/modules-menu.sh validate 2>&1); rc=$?
-if [ $rc -ne 0 ] && echo "$out" | grep -q 'dead-fixture-knob'; then
+if [ $rc -ne 0 ] && grep -q 'dead-fixture-knob' <<<"$out" ; then
   echo "ok   missing-file knob refused, named, nonzero (rc=$rc)"
 else
   echo "FAIL missing-file seed: rc=$rc — expected nonzero naming dead-fixture-knob" >&2
@@ -48,7 +48,7 @@ fi
 cp "$repo/modules.toml" "$tmp/wt/modules.toml"
 printf 'this is not [valid toml\n' >> "$tmp/wt/modules.toml"
 out=$(cd "$tmp/wt" && bash scripts/task/modules-menu.sh validate 2>&1); rc=$?
-if [ $rc -ne 0 ] && echo "$out" | grep -qi 'invalid TOML'; then
+if [ $rc -ne 0 ] && grep -qi 'invalid TOML' <<<"$out" ; then
   echo "ok   corrupt TOML refused, syntax named, nonzero (rc=$rc)"
 else
   echo "FAIL corrupt-TOML seed: rc=$rc — expected nonzero naming invalid TOML" >&2

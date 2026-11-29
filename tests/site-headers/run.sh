@@ -82,7 +82,7 @@ fi
 out="$(BUILD="$build" URL="http://127.0.0.1:$port" bash "$gate" 2>&1)"
 rc=$?
 stop_server
-if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'max-age=14400'; then
+if [ "$rc" -eq 1 ] && grep -q 'max-age=14400' <<<"$out" ; then
   echo "ok   four-hour cache refused, live policy named, exit 1"
 else
   echo "FAIL stale case: rc=$rc — expected exit 1 naming max-age=14400"
@@ -126,7 +126,7 @@ fi
 out="$(BUILD="$tmp/wildcard" URL="http://127.0.0.1:$port" bash "$gate" 2>&1)"
 rc=$?
 stop_server
-if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q '/cv.pdf content-type'; then
+if [ "$rc" -eq 1 ] && grep -q '/cv.pdf content-type' <<<"$out" ; then
   echo "ok   a second CV under one wildcard rule that is not a PDF fails"
 else
   echo "FAIL wildcard case: rc=$rc — expected exit 1 naming /cv.pdf content-type"
@@ -151,7 +151,7 @@ fi
 out="$(BUILD="$tmp/prefix" URL="http://127.0.0.1:$port" bash "$gate" 2>&1)"
 rc=$?
 stop_server
-if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'max-age=6000'; then
+if [ "$rc" -eq 1 ] && grep -q 'max-age=6000' <<<"$out" ; then
   echo "ok   max-age=6000 does not satisfy a declared max-age=600"
 else
   echo "FAIL prefix case: rc=$rc — expected exit 1 naming max-age=6000"
@@ -163,7 +163,7 @@ fi
 closed=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()')
 out="$(BUILD="$build" URL="http://127.0.0.1:$closed" bash "$gate" 2>&1)"
 rc=$?
-if [ "$rc" -eq 2 ] && printf '%s' "$out" | grep -q 'never answered'; then
+if [ "$rc" -eq 2 ] && grep -q 'never answered' <<<"$out" ; then
   echo "ok   a host that never answers cannot tell, exit 2"
 else
   echo "FAIL dead-port case: rc=$rc — expected exit 2 saying the request never answered"
@@ -180,7 +180,7 @@ cat >"$tmp/dropped/_headers" <<'EOF'
 EOF
 out="$(BUILD="$tmp/dropped" URL="http://127.0.0.1:1" bash "$gate" 2>&1)"
 rc=$?
-if [ "$rc" -eq 2 ] && printf '%s' "$out" | grep -q 'does not carry it'; then
+if [ "$rc" -eq 2 ] && grep -q 'does not carry it' <<<"$out" ; then
   echo "ok   rule naming a dropped file cannot tell, exit 2"
 else
   echo "FAIL dropped-file case: rc=$rc — expected exit 2 naming the missing file"

@@ -85,7 +85,7 @@ ln -s "$artifact" "$packets/dead-row"
 out="$(APPFLOW_PACKETS="$packets" bash "$script" --repair 2>&1)"
 rc=$?
 if [ $rc -ne 0 ]; then note ok "a dangling link fails the repair"; else note fail "a dangling link fails the repair"; fi
-if printf '%s' "$out" | grep -q 'dead-row'; then
+if grep -q 'dead-row' <<<"$out" ; then
   note ok "the dangling row is named"
 else
   note fail "the dangling row is named"

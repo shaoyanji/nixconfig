@@ -39,7 +39,7 @@ fail=0
 awk '/^\[hosts\.burgernas\]/{b=1} /^\[hosts\./ && !/burgernas/{b=0} b && /^is_nix = false/{$0="is_nix = true"} {print}' \
   "$tmp/wt/inventory.toml" >"$tmp/inv" && mv "$tmp/inv" "$tmp/wt/inventory.toml"
 out=$(build inventory-schema); rc=$?
-if [ $rc -ne 0 ] && echo "$out" | grep -q 'burgernas' && ! echo "$out" | grep -q 'serv00'; then
+if [ $rc -ne 0 ] && grep -q 'burgernas' <<<"$out" && ! grep -q 'serv00' <<<"$out" ; then
   echo "ok   is_nix contradiction refused, host named"
 else
   echo "FAIL seeded is_nix: rc=$rc — expected a schema refusal naming only burgernas"; echo "$out" | tail -6; fail=1
@@ -55,7 +55,7 @@ kind = "nixos"
 arch = "x86_64-linux"
 EOF
 out=$(build inventory-hosts); rc=$?
-if [ $rc -ne 0 ] && echo "$out" | grep -q 'fixture-phantom'; then
+if [ $rc -ne 0 ] && grep -q 'fixture-phantom' <<<"$out" ; then
   echo "ok   phantom host refused, row named"
 else
   echo "FAIL seeded phantom: rc=$rc — expected a coverage refusal"; echo "$out" | tail -6; fail=1

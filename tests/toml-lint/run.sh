@@ -34,7 +34,7 @@ toml_scan() {
 
 echo 'broken = [unclosed' >>"$tmp/wt/inventory.toml"
 out=$(cd "$tmp/wt" && toml_scan "$tmp/wt" 2>&1); rc=$?
-if [ $rc -eq 1 ] && echo "$out" | grep -q 'inventory.toml'; then
+if [ $rc -eq 1 ] && grep -q 'inventory.toml' <<<"$out" ; then
   echo "ok   malformed toml refused, file named"
 else
   echo "FAIL seeded tree: rc=$rc — expected a parse refusal"; echo "$out" | tail -6; fail=1

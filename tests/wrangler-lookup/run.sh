@@ -67,7 +67,7 @@ if grep -q 'WRANGLER:-' "$broken"; then
 fi
 out="$(SCRIPT="$broken" bash "$gate" 2>&1)"
 rc=$?
-if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'accepted or replaced'; then
+if [ "$rc" -eq 1 ] && grep -q 'accepted or replaced' <<<"$out" ; then
   echo "ok   an override branch that is gone is refused, exit 1"
 else
   report "no override: rc=$rc — expected exit 1 naming the honoured leg" "$out"
@@ -90,7 +90,7 @@ if grep -q -- '--which" \]' "$broken"; then
 fi
 out="$(SCRIPT="$broken" bash "$gate" 2>&1)"
 rc=$?
-if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q -- '^FAIL --which'; then
+if [ "$rc" -eq 1 ] && grep -q -- '^FAIL --which' <<<"$out" ; then
   echo "ok   a lookup that reads the secret is refused, exit 1"
 else
   report "secret-reading lookup: rc=$rc — expected exit 1 naming the sops leg" "$out"
@@ -108,7 +108,7 @@ fi
 printf 'CLOUDFLARE:\n  API:\n    TOKEN: x\n' >"$tmp/fake-apikeys.yaml"
 out="$(NIXCONFIG_APIKEYS="$tmp/fake-apikeys.yaml" SCRIPT="$broken" bash "$gate" 2>&1)"
 rc=$?
-if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'proceeded with sops refusing'; then
+if [ "$rc" -eq 1 ] && grep -q 'proceeded with sops refusing' <<<"$out" ; then
   echo "ok   a run that ignores a refusing sops is refused, exit 1"
 else
   report "ignored sops: rc=$rc — expected exit 1 naming the token leg" "$out"

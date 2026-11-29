@@ -27,7 +27,7 @@ fail=0
 # 1. A seeded `import ../x.nix;` must fail, file:line named.
 echo 'import ../lib/seeded-edge.nix;' >>"$tmp/wt/modules/global/user.nix"
 out=$(cd "$tmp/wt" && bash scripts/task/modules-edges.sh 2>&1); rc=$?
-if [ $rc -eq 1 ] && echo "$out" | grep -q 'user.nix'; then
+if [ $rc -eq 1 ] && grep -q 'user.nix' <<<"$out" ; then
   echo "ok   seeded edge refused, module named"
 else
   echo "FAIL seeded tree: rc=$rc — expected an edge refusal"; echo "$out" | tail -6; fail=1

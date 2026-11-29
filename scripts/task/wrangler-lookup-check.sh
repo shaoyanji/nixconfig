@@ -36,6 +36,12 @@ printf '#!/bin/sh\necho "nix: stubbed, refusing on purpose" >&2\nexit 1\n' >"$wo
 printf '#!/bin/sh\necho "sops: stubbed, refusing on purpose" >&2\nexit 1\n' >"$work/no-sops/sops"
 printf '#!/bin/sh\necho "4.156.0"\n' >"$work/path-bin/wrangler"
 chmod +x "$work/no-nix/nix" "$work/no-sops/sops" "$work/path-bin/wrangler"
+for stubbed in "$work/no-nix/nix" "$work/no-sops/sops" "$work/path-bin/wrangler"; do
+  [ -x "$stubbed" ] || {
+    echo "wrangler-lookup: could not materialise fixture stub $stubbed" >&2
+    exit 2
+  }
+done
 
 [ -f "$script" ] || {
   echo "wrangler-lookup: no script at $script" >&2

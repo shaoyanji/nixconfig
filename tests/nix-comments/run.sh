@@ -37,7 +37,7 @@ fail=0
 # 1. A seeded dangling task pointer must fail, named.
 echo '# see task nope:zzz' >>"$tmp/wt/flake/check-inventory.nix"
 out=$(cd "$tmp/wt" && bash scripts/task/nix-comments.sh 2>&1); rc=$?
-if [ $rc -eq 1 ] && echo "$out" | grep -q 'nope:zzz'; then
+if [ $rc -eq 1 ] && grep -q 'nope:zzz' <<<"$out" ; then
   echo "ok   seeded cite refused, pointer named"
 else
   echo "FAIL seeded tree: rc=$rc — expected unresolved pointer"; echo "$out" | tail -6; fail=1
@@ -52,7 +52,7 @@ for i in $(seq 1 18); do
   printf '# a prose line that restates the code, %s\n' "$i" >>"$tmp/wt/flake/check-inventory.nix"
 done
 out=$(cd "$tmp/wt" && bash scripts/task/nix-comments.sh 2>&1); rc=$?
-if [ $rc -eq 1 ] && echo "$out" | grep -q 'prose over the ceiling'; then
+if [ $rc -eq 1 ] && grep -q 'prose over the ceiling' <<<"$out" ; then
   echo "ok   past drift refused on the ceiling"
 else
   echo "FAIL drift tree: rc=$rc — expected a ceiling breach"; echo "$out" | tail -8; fail=1
@@ -72,7 +72,7 @@ else
     "$tmp/wt/flake/nix-comments.nix"
   sed -i "s/ceiling = [0-9]*;/ceiling = $((measured + 3));/" "$tmp/wt/flake/nix-comments.nix"
   out=$(cd "$tmp/wt" && bash scripts/task/nix-comments.sh 2>&1); rc=$?
-  if [ $rc -eq 1 ] && echo "$out" | grep -q 'the ceiling is stale'; then
+  if [ $rc -eq 1 ] && grep -q 'the ceiling is stale' <<<"$out" ; then
     echo "ok   a ceiling above the count is refused as stale"
   else
     echo "FAIL stale tree: rc=$rc — expected a stale ceiling"; echo "$out" | tail -6; fail=1
@@ -87,7 +87,7 @@ else
   sed -i "s/ceiling = [0-9]*;/ceiling = $measured;/; s/datedCeiling = [0-9]*;/datedCeiling = $((dated + 2));/" \
     "$tmp/wt/flake/nix-comments.nix"
   out=$(cd "$tmp/wt" && bash scripts/task/nix-comments.sh 2>&1); rc=$?
-  if [ $rc -eq 1 ] && echo "$out" | grep -q 'the dated ceiling is stale'; then
+  if [ $rc -eq 1 ] && grep -q 'the dated ceiling is stale' <<<"$out" ; then
     echo "ok   a dated ceiling above the count is refused as stale"
   else
     echo "FAIL dated tree: rc=$rc — expected a stale dated ceiling"; echo "$out" | tail -6; fail=1

@@ -16,6 +16,12 @@
 # and holds at HEAD, and the probe reads the past record and measures the past
 # skills, so the red is the one that shipped rather than a retyped number.
 #
+# `9d768615^` is the tree that still decided a toolchain tier, a GPU class and a
+# TPM identity by comparing `hostName` in shared modules — the mistake
+# `capabilities-are-traits-not-names` was written for. The probe scans that
+# checked-out tree and the gate tree, so the red is the commit that shipped the
+# lists rather than a retyped line.
+#
 # Those cases drive the predicates. The last section drives the GATE: a
 # `git archive HEAD` copy with `ddb19d1c^`'s script put back must make
 # `checks.<system>.policies` exit nonzero and name the rule; a citation to an id
@@ -66,6 +72,12 @@ git archive HEAD | tar -x -C "$tree" 2>/dev/null || {
 }
 # The submodule carries no git archive content; the predicates guard on its
 # presence, so an absent copy is fine and a present one keeps the tree whole.
+mkdir -p "$tmp/past-hostname"
+git archive 9d768615^ -- modules | tar -x -C "$tmp/past-hostname" 2>/dev/null || {
+  echo "fixture: cannot read the past modules from history" >&2
+  exit 2
+}
+
 mkdir -p "$tree/modules/secrets"
 cp -a "$repo/modules/secrets/." "$tree/modules/secrets/" 2>/dev/null
 
@@ -90,6 +102,8 @@ let
 in {
   budgetPast = p.budget $tmp/past;
   budgetHead = p.budget (toString $tree);
+  hostnamePast = p.hostnameGates $tmp/past-hostname;
+  hostnameHead = p.hostnameGates (toString $tree);
   ciPast = p.ciKeys (builtins.readFile $tmp/wf-past.yml);
   ciHead = p.ciKeys (builtins.readFile $tmp/wf-head.yml);
   ciFlagsAfter = p.ciKeys (builtins.readFile $tmp/wf-flags-after.yml);
@@ -167,6 +181,31 @@ else
   fail=1
 fi
 
+echo "== capabilities-are-traits-not-names"
+if [ "$(jq -r '.hostnamePast | length' <<<"$out")" -ge 5 ]; then
+  echo "ok   the past tree keeps its hostname lists ($(jq -r '.hostnamePast | length' <<<"$out") modules)"
+else
+  echo "FAIL the past tree no longer carries the hostname gates this fixture exists for"
+  jq -r '.hostnamePast[]' <<<"$out" | sed 's/^/     /'
+  fail=1
+fi
+for f in modules/dev.nix modules/env.nix modules/nixoshmsymlinks.nix \
+  modules/user/ai/default.nix modules/user/desktop/multimedia.nix; do
+  if jq -e --arg p "$f" '.hostnamePast | index($p)' <<<"$out" >/dev/null; then
+    echo "ok   the past tree gates on a hostname in $f"
+  else
+    echo "FAIL $f is not named — the predicate misses one of the lists"
+    fail=1
+  fi
+done
+if [ "$(jq -r '.hostnameHead | length' <<<"$out")" -eq 0 ]; then
+  echo "ok   the tree reads traits, not names"
+else
+  echo "FAIL the tree still gates on a hostname"
+  jq -r '.hostnameHead[]' <<<"$out" | sed 's/^/     /'
+  fail=1
+fi
+
 echo "== the gate"
 gate() {
   nix build --no-link --builders "" "path:$tree#checks.$system.policies"
@@ -205,6 +244,14 @@ gate_red "a tree carrying the past secrets-path violation" \
   "policy violated:" "✗ secrets-path-is-resolved-in-one-place" "$tmp/gate-red.log"
 restore scripts/task/alwaysdata.sh
 gate_green "the same tree with the file restored passes" "$tmp/gate-green.log"
+
+git show 9d768615^:modules/user/ai/default.nix >"$tree/modules/user/ai/default.nix" 2>/dev/null || {
+  echo "fixture: cannot read the past module for the gate tree" >&2
+  exit 2
+}
+gate_red "a tree carrying the past hostname-gated module" \
+  "policy violated:" "✗ capabilities-are-traits-not-names" "$tmp/gate-hostname.log"
+restore modules/user/ai/default.nix
 
 # A citation to an id the corpus does not have: Obsidian greys it out and the
 # graph drops the edge, so the rule becomes unreachable without anyone noticing.

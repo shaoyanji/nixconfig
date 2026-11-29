@@ -752,11 +752,12 @@ tasks:
     summary: >
       Proves the predicates fail on inputs checked out of history: `4831b449^`
       declares substituter keys without repeating them, `ddb19d1c^` decrypts
-      without the resolver, and `eddcd110` records agent-browser at 187 against
-      201 (instabox 167/200). The gate itself, on a `git archive HEAD` copy,
-      must refuse a planted script, a dangling citation, an uncited rule, a
-      wrong prose-budget count, a dead override and a class the table lacks —
-      each by name — and pass once restored. Eight gate invocations, no network.
+      without the resolver, `eddcd110` records agent-browser at 187 against 201
+      (instabox 167/200), and `9d768615^` still chose a tier by comparing
+      `hostName`. The gate, on a `git archive HEAD` copy, must refuse that past
+      module, a planted script, a dangling citation, an uncited rule, a wrong
+      prose-budget count, a dead override and a class the table lacks — each by
+      name — and pass once restored. Nine gate invocations, no network.
     cmds:
       - bash tests/policies/run.sh
 

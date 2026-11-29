@@ -44,10 +44,11 @@
   shellScripts = filesWithSuffix "scripts/task" ".sh";
 
   # Every .nix under a directory, repo-relative. The systemd policies read the
-  # modules that DECLARE units, which is a directory walk, not a top-level list.
-  nixUnder = dir: let
+  # modules that DECLARE units, which is a directory walk, not a top-level list;
+  # `tests/policies/run.sh` points the walk at a past tree, so it takes one.
+  nixUnderIn = tree: dir: let
     walk = d: let
-      entries = root + "/${d}" |> builtins.readDir;
+      entries = tree + "/${d}" |> builtins.readDir;
     in
       entries
       |> builtins.attrNames
@@ -62,6 +63,7 @@
         else lib.optional (lib.hasSuffix ".nix" n) rel);
   in
     walk dir;
+  nixUnder = nixUnderIn root;
 
   # `systemd.services.<name> = …` blocks: from a declaration line to the next one,
   # so a `Restart` cannot borrow a neighbouring unit's classification.
@@ -152,18 +154,18 @@
   # chosen by name is the same undeclared capability as a unit gated by name, and
   # it rots the moment a host is renamed, added or repurposed. Host files under
   # hosts/ are that host's own config and may say its name; a shared module may not.
-  hostnameGatedModules =
-    nixUnder "modules"
-    |> builtins.filter (
-      p:
-        anyLine p (l: l |> builtins.match ".*builtins\\.elem hostName.*" |> (m: m != null))
-        || anyLine p (l: l |> builtins.match ".*lib\\.elem hostName.*" |> (m: m != null))
-        || anyLine p (l: l |> builtins.match ".*hostName ==.*" |> (m: m != null))
-        # `hostName != "frieren"` is the same list in the negative: a capability
-        # nobody declared. The empty-string guard (`hostName != ""`, used to pick an
-        # inventory entry) is not a hostname comparison and stays legal.
-        || anyLine p (l: l |> builtins.match ".*hostName *[!=]= *\"[^\"]+\".*" |> (m: m != null))
-    );
+  hostnameGateLine = l:
+    (l |> builtins.match ".*builtins\\.elem hostName.*" |> (m: m != null))
+    || (l |> builtins.match ".*lib\\.elem hostName.*" |> (m: m != null))
+    || (l |> builtins.match ".*hostName ==.*" |> (m: m != null))
+    # `hostName != "frieren"` is the same list in the negative: a capability
+    # nobody declared. The empty-string guard (`hostName != ""`, used to pick an
+    # inventory entry) is not a hostname comparison and stays legal.
+    || (l |> builtins.match ".*hostName *[!=]= *\"[^\"]+\".*" |> (m: m != null));
+  hostnameGatedIn = tree:
+    nixUnderIn tree "modules"
+    |> builtins.filter (p: anyLineOf (tree + "/${p}" |> builtins.readFile) hostnameGateLine);
+  hostnameGatedModules = hostnameGatedIn root;
   hostnameGatedUnitModules = hostnameGatedModules |> builtins.filter (p: unitModules |> builtins.elem p);
   unclassifiedDaemons =
     nixUnder "modules"
@@ -1533,6 +1535,7 @@ in {
     ciKeys = ciKeyProblems;
     secretsScript = secretsScriptProblems;
     budget = budgetReport;
+    hostnameGates = hostnameGatedIn;
   };
 
   inherit

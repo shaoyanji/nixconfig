@@ -22,7 +22,8 @@
 #                 a typo still fails with `error: "no_such_node"`.
 #
 # Cost: one `nix eval` (~1 s warm; it reads the projection and never builds — no
-# remote build budget is spent) plus ~30 jq/script calls. Exit 0 = clean,
+# remote build budget is spent) plus ~30 jq/script calls. KG_QUERY is the
+# fixture's query-surface seam and stays unset in production. Exit 0 = clean,
 # 1 = drift.
 set -euo pipefail
 
@@ -30,7 +31,7 @@ set -euo pipefail
 # env `rev-parse --show-toplevel` answers the -C dir itself, so clear both
 # for the resolution (later `git -C $REPO` calls keep the inherited env).
 REPO="$(env -u GIT_DIR -u GIT_WORK_TREE git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)"
-Q="$REPO/scripts/task/kg-query.sh"
+Q="${KG_QUERY:-$REPO/scripts/task/kg-query.sh}"
 
 fail=0
 ok() { printf 'ok    %s\n' "$1"; }
@@ -296,7 +297,9 @@ expect_types() { # label, json, allowed-prefix-alt
   local label="$1" json="$2" allowed="$3"
   [ -n "$json" ] || return 0
   if jq -e --arg re "^($allowed):" \
-    '[.results[] | select(type == "object" | not) | select(test($re) | not)] | length == 0' \
+    '[.results[]
+      | (if type == "object" then (.id // "") elif type == "string" then . else "" end)
+      | select(test($re) | not)] | length == 0' \
     <<<"$json" >/dev/null 2>&1; then
     ok "$label result types"
   else
@@ -381,7 +384,7 @@ if [ -n "$DOC_JSON" ]; then
       bad "reverse: doc AGENTS.md -> $id, but $kind $name does not list it back"
       reverse_bad=1
     fi
-  done < <(jq -r '.results[].id' <<<"$DOC_JSON" 2>/dev/null || true)
+  done < <(jq -r '.results[] | if type == "object" then .id else . end' <<<"$DOC_JSON" 2>/dev/null || true)
   [ "$reverse_bad" = 1 ] || ok "reverse consistency (doc AGENTS.md <-> its neighbours)"
 fi
 

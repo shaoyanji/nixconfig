@@ -5,8 +5,10 @@
 # KG_GRAPH=<file> makes it skip nix and judge a mutated copy — the drift path
 # the gate itself provides. Each mutation is a real drift class the gate
 # exists to refuse: a one-sided rename leaves an edge pointing at no node, a
-# projection that stopped reading files returns a nearly-empty graph, and an
-# inverted serves edge still resolves while pointing intent -> capability.
+# projection that stopped reading files returns a nearly-empty graph, an
+# inverted serves edge still resolves while pointing intent -> capability,
+# and a broken query surface cannot hide an object-shaped wrong type or a
+# missing reverse mention.
 #
 # Exit: 0 every case behaves, 1 a case regressed, 2 the fixture cannot run.
 set -uo pipefail
@@ -60,7 +62,53 @@ else
   echo "FAIL inverted serves edge: rc=$rc"; echo "$out" | tail -6; fail=1
 fi
 
-# 4. The real graph passes.
+# 4. An object-shaped result is not invisible to the type check. kg-query's
+# comention rows are objects, so the gate reads `.id` there as well as plain
+# strings; a wrong object prefix must still fail.
+cat >"$tmp/wrong-type-query.sh" <<EOF
+#!/usr/bin/env bash
+if [ "\$1" = host ]; then
+  out="\$(bash "$repo/scripts/task/kg-query.sh" "\$@" 2>/dev/null)"; qrc=\$?
+  if [ \$qrc -ne 0 ]; then
+    printf '%s\n' "\$out"
+    exit \$qrc
+  fi
+  jq -c '.results = [{id: "task:not-a-host"}] | .count = 1' <<<"\$out"
+else
+  exec bash "$repo/scripts/task/kg-query.sh" "\$@"
+fi
+EOF
+out=$(KG_GRAPH="$G" KG_QUERY="$tmp/wrong-type-query.sh" bash "$repo/scripts/task/kg-check.sh" 2>&1); rc=$?
+if [ $rc -eq 1 ] && grep -q 'host result types' <<<"$out"; then
+  echo "ok   object result type refused, check named"
+else
+  echo "FAIL object result type: rc=$rc"; echo "$out" | tail -8; fail=1
+fi
+
+# 5. The doc reverse walk reads the answer rows themselves. Dropping the
+# reverse mention from host answers must be named; reading `.id` on the doc
+# pattern's string rows used to skip the walk and call that green.
+cat >"$tmp/broken-reverse-query.sh" <<EOF
+#!/usr/bin/env bash
+if [ "\$1" = host ]; then
+  out="\$(bash "$repo/scripts/task/kg-query.sh" "\$@" 2>/dev/null)"; qrc=\$?
+  if [ \$qrc -ne 0 ]; then
+    printf '%s\n' "\$out"
+    exit \$qrc
+  fi
+  jq -c '.results |= map(select(. != "doc:AGENTS.md")) | .count = (.results | length)' <<<"\$out"
+else
+  exec bash "$repo/scripts/task/kg-query.sh" "\$@"
+fi
+EOF
+out=$(KG_GRAPH="$G" KG_QUERY="$tmp/broken-reverse-query.sh" bash "$repo/scripts/task/kg-check.sh" 2>&1); rc=$?
+if [ $rc -eq 1 ] && grep -q 'reverse: doc AGENTS.md ->' <<<"$out"; then
+  echo "ok   missing reverse mention refused, row named"
+else
+  echo "FAIL missing reverse mention: rc=$rc"; echo "$out" | tail -8; fail=1
+fi
+
+# 6. The real graph passes.
 if KG_GRAPH="$G" bash "$repo/scripts/task/kg-check.sh" >/dev/null 2>&1; then
   echo "ok   HEAD passes"
 else

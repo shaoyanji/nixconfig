@@ -1640,9 +1640,10 @@ tasks:
       instead of evaluating — the fixture mutates the real compiled graph into
       drift classes the gate exists for: a one-sided rename leaves an edge
       endpoint no node carries, a stopped projection trips the non-trivial
-      floor, and an inverted serves edge still resolves while pointing
-      intent -> capability. Each must refuse, check named; the real graph
-      stays clean.
+      floor, an inverted serves edge still resolves while pointing
+      intent -> capability, and a broken query surface cannot hide an
+      object-shaped wrong type or a missing reverse mention. Each must
+      refuse, check named; the real graph stays clean.
     cmds:
       - bash tests/kg/run.sh
 

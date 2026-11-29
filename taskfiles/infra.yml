@@ -85,7 +85,8 @@ tasks:
     cmds:
       - sops edit {{.SECRETS}}/{{.ENC_SECRETS}}
       - task infra:secrets:sync
-      - cd {{.SECRETS}} && git add {{.ENC_SECRETS}} && git commit -m "secrets - update" && git push origin HEAD:master
+      - cd {{.SECRETS}} && git add {{.ENC_SECRETS}} && git commit -m "secrets - update"
+      - bash scripts/task/secrets-push.sh {{.SECRETS}}
 
   infra:secrets:form:gok:
     desc: One form for the gok appliance — wifi into sops, Tailscale OAuth + update password into GitHub secrets
@@ -257,7 +258,8 @@ tasks:
       - sops updatekeys {{.SECRETS}}/*.yaml
       - sops updatekeys modules/ssh-ca-key.yaml
       - task infra:secrets:sync
-      - cd {{.SECRETS}} && git switch master && git add *.yaml .sops.yaml && git commit -m "updated sops keys" && git push origin HEAD:master
+      - cd {{.SECRETS}} && git switch master && git add *.yaml .sops.yaml && git commit -m "updated sops keys"
+      - bash scripts/task/secrets-push.sh {{.SECRETS}}
       - git add {{.SECRETS}} modules/secrets.yaml modules/ssh-ca-key.yaml .sops.yaml
       - 'echo "Updated and staged: {{.SECRETS}}, modules/secrets.yaml, modules/ssh-ca-key.yaml, .sops.yaml. Ready to commit in main repo."'
 

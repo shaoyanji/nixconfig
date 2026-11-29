@@ -5,4 +5,3 @@
 # row in the same commit.
 scripts/task/codespace.sh	1	pushes a bundle ref fetched out of the codespace; the source is that ref, not HEAD, so only --post can assert the result
 taskfiles/dev.yml	2	force-pushes the scratch `update` branch, which is non-fast-forward by design and the guard refuses on ancestry
-taskfiles/infra.yml	2	inline secrets edit and key rotation push the submodule to master from %SECRETS%; routing is next

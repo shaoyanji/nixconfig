@@ -41,7 +41,16 @@
     ps.pytest
   ]);
 
-  zettelLane = pkgs.writeShellApplication {
+  pushGuard = pkgs.writeShellApplication {
+    name = "push-guard.sh";
+    runtimeInputs = with pkgs; [
+      gawk
+      git
+    ];
+    text = builtins.readFile ../scripts/task/push-guard.sh;
+  };
+
+  zettelLaneUnwrapped = pkgs.writeShellApplication {
     name = "lumi-zettel-lane";
     runtimeInputs = with pkgs; [
       coreutils
@@ -58,6 +67,17 @@
       zettelPython
     ];
     text = builtins.readFile ../scripts/task/lumi-zettel-lane.sh;
+  };
+
+  # The lane resolves push-guard.sh beside itself after packaging. Join the two
+  # wrappers so both names share one bin directory instead of depending on the
+  # repository checkout being present inside the systemd lane.
+  zettelLane = pkgs.symlinkJoin {
+    name = "lumi-zettel-lane";
+    paths = [
+      zettelLaneUnwrapped
+      pushGuard
+    ];
   };
 
   zettelStageRun = pkgs.writeShellApplication {

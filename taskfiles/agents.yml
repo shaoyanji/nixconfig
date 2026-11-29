@@ -579,10 +579,10 @@ tasks:
       (ts, source, subject, outcome, action, claims, files, commits), the field that
       matched and a window around it. Q="tika heap" is the grep — every word must appear,
       subject hits rank first; ID= takes a frame id or UUID prefix. REPO=, SUBJECT=
-      and SOURCE= filter at the endpoint (2000-frame scan); LIMIT= 1-200; CLAIM=
-      'a,b' fails when a live claim overlaps yours; LIVE=1 is the open queue;
-      STALE_DAYS=7. FORMAT=toon (agent rows), text (person), json. Exit 1 = a
-      collision on SUBJECT or CLAIM, exit 2 = no auth or no answer.
+      and SOURCE= filter at the endpoint; LIMIT= 1-200; CLAIM=
+      'a,b' fails when a live claim or an edited path overlaps yours; LIVE=1 is
+      the open queue; STALE_DAYS=7. FORMAT=toon (agent rows), text (person), json.
+      Exit 1 = a collision on SUBJECT or CLAIM, exit 2 = no auth or no answer.
     env:
       REPO: "{{.REPO | default \"\"}}"
       SUBJECT: "{{.SUBJECT | default \"\"}}"

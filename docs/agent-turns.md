@@ -164,8 +164,17 @@ ways and never prints a raw event to an agent.
 | `ID=03h6jhaj` | one turn by frame id or client UUID; a prefix is enough |
 | `REPO=`, `SUBJECT=`, `SOURCE=` | pushed to the shim, which scans 2000 frames on a filtered read |
 | `LIVE=1` | the open queue: one row per subject (the newest unresolved turn), intersected with `Q=` |
-| `CLAIM='a,b'` | exit 1 when a live claim overlaps an area you are about to touch |
+| `CLAIM='a,b'` | exit 1 when a live claim, or a path a live turn edited, overlaps an area you are about to touch |
 | `FORMAT=toon` (default) · `text` · `json` | compact rows for an agent · a person · the whole model for a program |
+
+A turn's **area** is its `claims` plus its `files_changed`: the claim is the
+declaration, the file list is the work, and the overlap test reads both. A lane
+that claims `hosts/lumi` and commits `AGENTS.nix` holds `AGENTS.nix` whatever its
+claim says, and a gate reading claims alone would miss it (2026-11-29: two
+`AGENTS.nix` commits 49 s apart from different agents, one of them from a lane
+whose claim was `hosts/lumi`, so the second rebased into an add/add conflict).
+A live row therefore carries `drift` — the edited paths none of that turn's
+claims covers — which is the claim that no longer describes its own work.
 
 A row is `ts, src, subj, out, act, claims, files, commits, id` plus `hit` (the
 fields that matched) and `snip` (a word-aligned window around the first match),
@@ -182,7 +191,7 @@ stale_days: 7
 turns[2]{ts,src,subj,out,act,claims,files,commits,id,hit,snip}:
   "2026-11-05T15:19",buffy,"nixconfig:delphi-microvm-cleanup",done,"Deployed the tika heap-flag fix on delphi…",hosts/delphi,0,,03h6jighuo0twatcedwx3d1vt,action,"…"
   "2026-11-05T15:13",buffy,"nixconfig:checks-units",done,"Added checks:units (systemd-analyze verify…","taskfiles/checks.yml,scripts/task/unit-gate.sh",7,03h6jhajs277mthu4nlc3ld0g,action,"…"
-live[3]{ts,subj,src,kind,text}:
+live[3]{ts,subj,src,kind,text,drift}:
   …
 verdict:
   state: note

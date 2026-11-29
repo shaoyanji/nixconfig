@@ -39,9 +39,15 @@ def clips($n): if length > $n then .[0:$n] + "…" else . end;
 def fresh: (.ts[0:19] >= ($cutoff[0:19]));
 # Either direction contains the other, so CLAIM=taskfiles/ matches a claim on
 # taskfiles/agents.yml and a claim on `scripts/task` matches CLAIM=scripts/task/x.
-def clashes($e; $a):
-  [$e.claims[]?] as $cs
-  | any($a[]; . as $x | any($cs[]; . as $k | ($k | contains($x)) or ($x | contains($k))));
+def holds($p; $q): ($p | contains($q)) or ($q | contains($p));
+# A turn's area is what it claimed and what it edited; the file list is the
+# evidence, and a lane that claimed hosts/lumi and committed AGENTS.nix holds
+# AGENTS.nix whatever its claim says.
+def area($e): [($e.claims // [])[]?] + [($e.files_changed // [])[]?];
+def overlap($e; $a):
+  area($e) as $cs
+  | [$a[]? as $x | $cs[] | select(holds(.; $x))] | unique;
+def clashes($e; $a): (overlap($e; $a) | length) > 0;
 
 (.events // []) as $ev
 | (.count // ($ev | length)) as $total
@@ -78,7 +84,7 @@ def clashes($e; $a):
   (if $same != []
    then ($same[] | "LIVE  \(.source) \(verb) \(.subject) — \(advice)")
    elif $clash != []
-   then ($clash[] | "LIVE  \(.source) claims \(.claims | join(", ")) and holds a live claim on \(.subject) — overlaps your CLAIM")
+   then ($clash[] | "LIVE  \(.source) holds \(overlap(.; $a) | join(",")) on \(.subject) — overlaps your CLAIM")
    elif $stale != []
    then ($stale[] | "stale  \(.source) left \(.subject) \(kind) — if it is yours, post an update on that subject; do not edit in parallel")
    elif $live != []

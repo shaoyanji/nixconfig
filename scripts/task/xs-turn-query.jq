@@ -32,9 +32,23 @@ def fresh: (.ts[0:19] >= ($cutoff[0:19]));
 def areas: [$claim | splits(",") | trim | select(length > 0)];
 # Either direction contains the other, so CLAIM=taskfiles/ matches a claim on
 # taskfiles/agents.yml and a claim on `scripts/task` matches CLAIM=scripts/task/x.
-def clashes($e; $a):
-  [$e.claims[]?] as $cs
-  | any($a[]; . as $x | any($cs[]; . as $k | ($k | contains($x)) or ($x | contains($k))));
+def holds($p; $q): ($p | contains($q)) or ($q | contains($p));
+# A turn's area is what it claimed and what it edited. The claim is the
+# declaration, the file list is the work, and only the second is evidence: a lane
+# that claimed hosts/lumi and committed AGENTS.nix still holds AGENTS.nix. A gate
+# reading claims alone cannot see it (measured 2026-11-29: two AGENTS.nix commits
+# 49 s apart from different agents, one from a lane whose claim was hosts/lumi).
+def area($e): [($e.claims // [])[]?] + [($e.files_changed // [])[]?];
+def overlap($e; $a):
+  area($e) as $cs
+  | [$a[]? as $x | $cs[] | select(holds(.; $x))] | unique;
+def clashes($e; $a): (overlap($e; $a) | length) > 0;
+# Drift is a claim that no longer describes the work: an edited path none of the
+# turn's claims covers, so the next lane's overlap test passes only by luck.
+def drift($e):
+  [($e.files_changed // [])[]? as $f
+   | select([($e.claims // [])[]? as $c | holds($c; $f)] | any | not)
+   | $f];
 
 def files: (.files_changed // []);
 def words: [$q | ascii_downcase | splits("\\s+") | select(length > 0)];
@@ -131,13 +145,13 @@ def matches($tokens; $id):
     stored: $total,
     stale_days: ($staleDays | tonumber),
     turns: ($rows[0:$display]),
-    live: ($live | map({ts: (.ts[0:16]), subj: .subject, src: .source, kind: (kind), text: ((.action // .outcome) | clips(110))})),
+    live: ($live | map({ts: (.ts[0:16]), subj: .subject, src: .source, kind: (kind), text: ((.action // .outcome) | clips(110)), drift: (drift(.) | join(",") | clips(60))})),
     stale: ($stale | map({ts: (.ts[0:16]), subj: .subject, src: .source, kind: (kind), text: ((.outcome) | clips(110))})),
     verdict: (
       if $same != []
       then {state: "live", text: ([ $same[] | "\(.source) \(verb) \(.subject) — \(advice)" ] | join(" · "))}
       elif $clash != []
-      then {state: "live", text: ([ $clash[] | "\(.source) claims \(.claims | join(", ")) and holds a live claim on \(.subject) — overlaps your CLAIM" ] | join(" · "))}
+      then {state: "live", text: ([ $clash[] | "\(.source) holds \(overlap(.; $a) | join(",") | clips(80)) on \(.subject) — overlaps your CLAIM" ] | join(" · "))}
       elif $stale != []
       then {state: "stale", text: ([ $stale[] | "\(.source) left \(.subject) unresolved; post an update on that subject rather than editing in parallel" ] | join(" · "))}
       elif $live != []

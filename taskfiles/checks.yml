@@ -149,6 +149,7 @@ tasks:
       - task: checks:images
       - task: checks:images:test
       - task: checks:agents:xs-post
+      - task: checks:agents:xs-claims
       - task: checks:counts
       - task: checks:counts:test
       - task: checks:inventory:compiled:test
@@ -1126,6 +1127,22 @@ tasks:
       did not.
     cmds:
       - bash scripts/task/codespace-sync-test.sh
+
+  checks:agents:xs-claims:
+    desc: "[gate] xs overlap gate counts the paths a live turn edited, not only its CLAIMS"
+    summary: >
+      Offline fixture (scripts/task/xs-turn-claims-test.sh): a live turn whose
+      CLAIMS name one area and whose files name another collides with CLAIM= on
+      the file it edited; a done turn's paths do not collide; and a copy with the
+      file list stripped must stop colliding — the negative control.
+
+      The regression (2026-11-29): a lane claimed hosts/lumi and committed
+      AGENTS.nix, so the gate read the claim and missed the file; two commits
+      landed 49 s apart and the second rebased into an add/add conflict. Live
+      rows also carry `drift`, the edited paths no claim covers. Exit 0 = every
+      case held, 1 = one did not.
+    cmds:
+      - bash scripts/task/xs-turn-claims-test.sh
 
   checks:agents:xs-post:
     desc: "[gate] xs-turn-post COMMITS validation: space-separated list exits 2"

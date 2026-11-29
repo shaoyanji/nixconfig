@@ -128,6 +128,7 @@ tasks:
       - task: checks:clanker:browser:hygiene:test
       - task: checks:repo:agents-ceiling
       - task: checks:repo:agents-ceiling:test
+      - task: checks:push-guard
       - task: checks:notes
       - task: checks:site:published:blog:test
       - task: checks:tests:orphaned
@@ -3498,6 +3499,19 @@ tasks:
       eval, no git, ~0.2 s.
     cmds:
       - bash tests/agents-ceiling/run.sh
+
+  checks:push-guard:
+    desc: "[gate] A push is refused unless the server proves it would fast-forward"
+    summary: >
+      A steward gated for ~60 s, another pane landed inside that window, the send
+      was rejected, and the turn still filed `done` — twice on 2026-11-29, because
+      a clean worktree and the push's exit status look like a landed commit. The
+      guard asks `git ls-remote` before the send: unreachable refuses, an absent
+      branch is a first push, a present one must be an ancestor of HEAD. `--post`
+      asserts the remote holds HEAD. The tracking ref is never the authority; it
+      goes stale exactly in that window. Local git, no network, ~1 s.
+    cmds:
+      - bash tests/push-guard/run.sh
 
   checks:tests:wired:
     desc: "[gate] Every :test task runs from a suite, or is declared manual with a reason"

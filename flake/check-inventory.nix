@@ -155,6 +155,7 @@
     "checks:postgres:vector" = "leaf";
     "checks:prose" = "leaf";
     "checks:prose:test" = "leaf";
+    "checks:push-guard" = "leaf";
     "checks:qmd:docs" = "leaf";
     "checks:qmd:vault" = "leaf";
     "checks:quick" = "leaf";

@@ -339,6 +339,28 @@ export first. Reverting the AGENTS.md protocol is `git revert` of the commit
 that added it — the text lives in `AGENTS.md`, `docs/agent-context/HOME-PREAMBLE.md`
 and `modules/user/ai/hermes-persona/AGENTS.md`, and nowhere else.
 
+## Steady state: frieren's gate lanes are green by design
+
+Measured through the 2026-11-29 `steward-p4-1129-*` series: the frieren canonical
+checkout fast-forwards to `origin/main` clean, and the five bounded gates
+(`checks:intents`, `checks:kg`, `checks:prose`, `checks:nix:comments`,
+`checks:policies`) pass at every HEAD they were run against — the 14:01 sweep at
+`ae05835a` is the record (`fleet-ff-ae05835a-gates-green-2026-11-29` in
+`AGENTS.nix`). A gate-verification lane that closes green with no diff is
+therefore a correct closure, not missing work: the lane exists to catch the
+failure, and the steady state is its absence.
+
+Two consequences for whoever reads the ledger next:
+
+- A `done` turn naming commit + gate at a green HEAD is complete evidence.
+  Re-running the same gates an hour later with no intervening push is churn,
+  not rigor — the regeneration of these lanes is steward noise unless a commit
+  landed in between.
+- The nix-comment census exactly at its ceiling (6039/6039 at the time of
+  writing) is the shrink-only ratchet's designed end state, not pressure: act
+  only when a count is strictly above its ceiling, and never raise the ceiling
+  (`census-ratchet-steady-state` in `AGENTS.nix`).
+
 ## Open decisions
 
 - Whether `xs` should be built from source instead of the pinned arm64 release

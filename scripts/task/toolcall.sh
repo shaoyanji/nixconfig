@@ -116,18 +116,25 @@ load_graph() {
     cat "$SURFACE_CACHE"
     return 0
   fi
-  python3 "$REPO/scripts/task/lib/taskfile_graph.py" by-name 2>/dev/null | {
-    if ! out="$(cat)" || [ -z "$out" ]; then return 1; fi
-    mkdir -p "$SURFACE_CACHE_DIR"
-    printf '%s' "$out" >"$SURFACE_CACHE.tmp" && mv "$SURFACE_CACHE.tmp" "$SURFACE_CACHE"
-    # Bounded, like the graph cache: one entry per content state, newest 20 kept.
-    # No `xargs`: the login unit's PATH is a bounded makeBinPath, and `xargs`
-    # lives in findutils, so the prune died with "command not found" and the
-    # cache silently grew (measured 2026-11-02, in the unit's journal).
-    ls -1t "$SURFACE_CACHE_DIR"/surface-*.json 2>/dev/null | tail -n +21 |
-      while IFS= read -r old; do rm -f -- "$old"; done
-    printf '%s' "$out"
-  }
+  # Streamed, never slurped: `out` is a standard exported name in nix build
+  # environments, and an inherited export attribute survives into this script.
+  # Assigning the ~1 MB graph JSON to such a variable re-exports it, and every
+  # exec afterwards (mkdir, tail, env) dies with E2BIG "Argument list too long"
+  # (measured 2026-11-29 on frieren; bash keeps an inherited variable exported).
+  mkdir -p "$SURFACE_CACHE_DIR"
+  if ! python3 "$REPO/scripts/task/lib/taskfile_graph.py" by-name 2>/dev/null >"$SURFACE_CACHE.tmp" ||
+    [ ! -s "$SURFACE_CACHE.tmp" ]; then
+    rm -f "$SURFACE_CACHE.tmp"
+    return 1
+  fi
+  mv "$SURFACE_CACHE.tmp" "$SURFACE_CACHE"
+  # Bounded, like the graph cache: one entry per content state, newest 20 kept.
+  # No `xargs`: the login unit's PATH is a bounded makeBinPath, and `xargs`
+  # lives in findutils, so the prune died with "command not found" and the
+  # cache silently grew (measured 2026-11-02, in the unit's journal).
+  ls -1t "$SURFACE_CACHE_DIR"/surface-*.json 2>/dev/null | tail -n +21 |
+    while IFS= read -r old; do rm -f -- "$old"; done
+  cat "$SURFACE_CACHE"
 }
 
 # A fixture graph, so the surface rules can be tested on the cases the real tree

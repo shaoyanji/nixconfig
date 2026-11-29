@@ -188,13 +188,10 @@ is_quiet() {
   ((age >= QUIET_SECONDS))
 }
 
-# A download job's own companion files: the checksums a payload is verified
-# against, its readme, and the log the job writes. They are never the payload,
-# and a model asked to place one answers "documents" or "software" at random.
-# The same list
-# decides what `payload_of` may pick inside a directory — `fetch.log` was a
-# 189 KiB job log judged as the item of `minimax-h3-image/`, which kept the
-# timer failing for a directory whose payload had already moved.
+# A download job's companions — checksums, readme, job log — are never the
+# payload; a model asked to place one answers at random. `payload_of` reuses the
+# list to pick inside a directory: `fetch.log`, 189 KiB, was judged the item of
+# `minimax-h3-image/` and kept the timer failing for a payload already moved.
 is_sidecar() {
   local base
   base="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')"

@@ -22,6 +22,11 @@
 # superproject, with recursion off. A submodule that cannot push stops the run,
 # so a dangling pointer is not a possible outcome. docs/nix-patterns.md.
 #
+# The window between a fetch and a push is not closed by a clean worktree: a
+# gate takes ~60 s, another pane lands in it, and the send is rejected while the
+# caller has already filed a green it did not earn. push-guard.sh asserts the
+# remote sha before the send and after it (measured 2026-11-29, twice).
+#
 # Usage: git-push.sh [--dry-run] [remote] [branch]
 set -euo pipefail
 
@@ -37,6 +42,12 @@ if [ "${1:-}" = "--dry-run" ]; then
 fi
 remote="${1:-origin}"
 branch="${2:-$(git rev-parse --abbrev-ref HEAD)}"
+
+# Refuse before anything is sent, and before the submodule loop: a divergence
+# discovered halfway through would leave the submodules published and the
+# superproject not.
+guard="$repo/scripts/task/push-guard.sh"
+bash "$guard" "$remote" "$branch"
 
 # Every submodule with commits its remote does not have gets its own push first.
 # A submodule is normally in **detached HEAD**, so `@{u}` is not a thing here
@@ -59,3 +70,7 @@ done < <(git config --file .gitmodules --get-regexp '^submodule\..*\.path$' | aw
 # The superproject: recursion off, so the refspec stays ours.
 echo "git-push: ${dry_flag}$remote $branch"
 git push "${dry[@]}" --no-recurse-submodules "$remote" "$branch"
+
+# A push that exits 0 without moving the remote is the false green this guard
+# exists for. `--dry-run` sends nothing, so there is nothing to assert.
+[ -n "$dry_flag" ] || bash "$guard" --post "$remote" "$branch"

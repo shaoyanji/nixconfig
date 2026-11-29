@@ -54,6 +54,16 @@ Use `-p` ONLY for a one-shot headless call whose output you consume directly
 (and pair it with `--output-format json` if another harness parses the result).
 Interactive pane = no `-p`; one-shot = `-p` (+ `--json`).
 
+## Waiting: expand the timeout, never one fixed 180s
+
+Probe short, then back off — each step multiplies the previous timeout by the
+next Fibonacci number (2, 3, 5, 8): 30 s → 60 s (×2) → 3 min (×3) → 15 min (×5)
+→ 15 min cap (×8 is 2 h; detached for overnight). Pick the shortest rung that
+can answer: 5 s for "did the nudge land", 30 s for "did the task start", 3 min
+for "did the gate finish", 15 min for a long build. Re-probe at the next rung
+before changing strategy — a blank first probe is not a failure. Never devise
+a single 180 s sleep as the default.
+
 ## Keep every pane busy
 
 Standing preference: do not let a pane sit idle. When one finishes, feed it the

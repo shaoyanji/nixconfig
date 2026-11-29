@@ -16,10 +16,8 @@
   taskList,
   taskListJsonFor,
 }:
-# Cheap checks only: nothing in this set may force a host configuration. The
-# split, the measurements and the gate are AGENTS.md §Gates and
-# `flake/policies.nix#flake-check-memory-gated`; the per-host half is
-# `flake/host-checks.nix`.
+# Cheap checks only: nothing here may force a host configuration — AGENTS.md §Gates and
+# `flake/policies.nix#flake-check-memory-gated`; the per-host half is `flake/host-checks.nix`.
 lib.genAttrs systems.work (
   system: let
     pkgs = pkgsFor system;
@@ -27,9 +25,8 @@ lib.genAttrs systems.work (
     if !(builtins.elem system systems.checks)
     then {}
     else let
-      # Cross-check the compiled inventory against the flake's own outputs.
-      # `builtins.attrNames` forces the output projection (a mapAttrs over the
-      # registry) but NOT the configurations behind it, so this is cheap.
+      # Cross-check the compiled inventory against flake outputs: `builtins.attrNames` forces
+      # the output projection but NOT the configurations behind it, so this is cheap.
       coverage = let
         kindNames = {
           nixos = builtins.attrNames self.nixosConfigurations;
@@ -63,11 +60,9 @@ lib.genAttrs systems.work (
           );
       };
 
-      # The module that injects the compiled registry (flake/module-sets.nix) is
-      # recognised by the attribute path it carries. `?` walks only the attrset
-      # spine, so it does NOT force the registry itself, and `isAttrs` keeps it
-      # safe over path/function module entries (`inputs.sops-nix.nixosModules.*`
-      # are functions).
+      # The registry-injecting module (flake/module-sets.nix) is recognised by its attribute
+      # path: `?` walks only the attrset spine without forcing the registry, and `isAttrs`
+      # stays safe over path/function entries (`inputs.sops-nix.nixosModules.*` are functions).
       hasInjection = modules: modules |> lib.any (m: builtins.isAttrs m && (m ? _module.args.inventory));
       notInjected =
         hostInventory
@@ -142,9 +137,8 @@ lib.genAttrs systems.work (
 
       hostCount = hostInventory |> builtins.attrNames |> builtins.length;
 
-      # pkgs.txt is a file a human edits: a trailing reason, a pasted markdown
-      # list, a repeated name. The parser is a lib because another flake can
-      # read its own list with it (lib/pkg-list.nix).
+      # pkgs.txt is human-edited: a trailing reason, a pasted markdown list, a repeated
+      # name. The parser is a lib so another flake can read its own list (lib/pkg-list.nix).
       pkgList = import ../lib/pkg-list.nix {inherit lib;};
       pkgFixture = pkgList.parse ''
         # a heading is a comment
@@ -157,9 +151,8 @@ lib.genAttrs systems.work (
       '';
       pkgExpected = ["helix" "bat" "jq" "ripgrep" "fd"];
 
-      # The lenient half: a list copied out of a markdown handoff contains names
-      # nixpkgs has no attribute for. `split` resolves what exists and names the
-      # rest, which is the only way ingesting an untrusted list is usable.
+      # The lenient half: a handoff-copy list contains names nixpkgs lacks; `split` resolves
+      # what exists and names the rest — the only usable ingestion of an untrusted list.
       pkgSplit = pkgList.split {
         inherit pkgs;
         text = pkgFixtureString;
@@ -168,17 +161,13 @@ lib.genAttrs systems.work (
         - helix  # editor
         - SomeAppImage.bin
       '';
-      # A policy is a judgment, a fact is not, so epistemics outranks policy
-      # (flake/epistemics.nix §precedence): a rule that protects nothing real is
-      # overturned by the fact that says so, never by lowering the rule. What
-      # fails is filtered through `overturns`, so an overturned policy stops
-      # failing the gate while its text and the fact that overturned it both stay
-      # in the record. A failure with no override keeps failing, which is why this
-      # is precedence and not an exemption.
-      # A `soft` policy is a measured budget whose overrun is reported and does
-      # not fail the gate: the number still has a home and still moves in the
-      # open, but a growing corpus is a cost, not a contradiction. Hard policies
-      # are unchanged — only a declared epistemic fact overturns one of those.
+      # Epistemics outranks policy (flake/epistemics.nix §precedence): a rule protecting
+      # nothing real is overturned by the fact that says so, never by lowering the rule.
+      # Failures filter through `overturns` — an overturned policy stops failing while its
+      # text and the fact both stay in the record; a failure with no override keeps failing,
+      # which is why this is precedence, not an exemption. A `soft` policy is a measured
+      # budget whose overrun is reported without failing: a growing corpus is a cost, not a
+      # contradiction. Hard policies are unchanged — only a declared fact overturns one.
       policySoft = id: policiesCtl.policies.${id}.soft or false;
       policyFailing = policiesCtl.ids |> builtins.filter (id: !policiesCtl.policies.${id}.holds && !(policySoft id));
       policySoftFailing = policiesCtl.ids |> builtins.filter (id: !policiesCtl.policies.${id}.holds && policySoft id);
@@ -227,9 +216,8 @@ lib.genAttrs systems.work (
     in {
       task-list = taskListJsonFor system;
 
-      # flake/nix-registry.nix: one name per file, and no module name claimed
-      # twice — `listToAttrs` silently keeps the last of a collision (stripping
-      # `.nix` from the leaf once lost 17 files to `flake.nix` vs `flake/`).
+      # flake/nix-registry.nix: one name per file, none claimed twice — `listToAttrs` silently
+      # keeps the last of a collision (a stripped `.nix` leaf once lost 17 files to `flake.nix` vs `flake/`).
       nix-registry = let
         reg = self.nixFileRegistry;
         countLeaves = x:

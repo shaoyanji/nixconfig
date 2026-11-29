@@ -10,21 +10,14 @@
   nginxPkgs,
   ...
 }: let
-  # The address the whole tailnet points its DNS at (see the route group below).
-  # Both this host and frieren bind it on lo and advertise it as the SAME /32,
-  # which makes Tailscale treat them as one active/passive failover group: one
-  # node answers, and the route moves when it disappears (~15 s).
-  #
-  # A /32 subnet route, not a 100.64/10 member address: Tailscale fails over
-  # subnet routes, never between two global nameservers.
-  # Home: docs/delphi-install.md §"Phase 4d — the 10.99.0.53 failover pair"; docs/dns-failover.md.
+  # The tailnet's DNS address: an active/passive /32 failover pair with frieren — subnet routes
+  # fail over, member addresses never (~15 s move). docs/delphi-install.md §"Phase 4d"; docs/dns-failover.md.
   dnsServiceAddress = "10.99.0.53";
 
   hostMeta = config.fleet.inventory.hosts.delphi;
 
-  # Public HTTPS name; "" (registry's "unknown") → null — a vhost with an empty
-  # server_name would be emitted (Trap: note delphi-ops-traps). The A record must
-  # resolve before ACME renewals pass. Home: docs/delphi-install.md §"Phase 4c".
+  # Public HTTPS name; "" → null, an empty server_name vhost is never emitted (Trap: note
+  # delphi-ops-traps); the A record must resolve before ACME renewals — docs/delphi-install.md §"Phase 4c".
   publicDomain = let
     d = hostMeta.network.domain;
   in
@@ -49,22 +42,16 @@
   publicPage = "${delphiSite}/public";
   tailnetPage = "${delphiSite}/tailnet";
 
-  # A staleness gate compares `X-Site-Path` against `.#delphi-site.outPath` byte
-  # for byte; the value is the SITE, and each `location` must set it itself.
+  # A staleness gate compares `X-Site-Path` against `.#delphi-site.outPath` byte for byte; each `location` sets it itself.
   siteHeader = ''add_header X-Site-Path "${delphiSite}" always;'';
 
-  # One cache policy for compiled static trees, shared with frieren's vhosts
-  # (modules/config/nginx-static-cache.nix) so the two hosts cannot disagree
-  # about how long a store path may be cached.
+  # One cache policy for compiled static trees, shared with frieren's vhosts so the two
+  # cannot disagree on store-path cache lifetime: modules/config/nginx-static-cache.nix.
   staticCache = import ../../modules/config/nginx-static-cache.nix;
 
-  # The public name hands a command-line client the terminal edition of the
-  # dossier (`terminalDoc` in lib/delphi-site.nix) instead of the HTML, which a
-  # program can neither read usefully nor colour.
-  #
-  # A POSITIVE match on known clients, not "anything that is not Mozilla":
-  # invert the test and a crawler, a link unfurler or a monitoring probe also
-  # gets plain text, and those are most of the audience the HTML page exists for.
+  # Command-line clients get the terminal edition (`terminalDoc` in lib/delphi-site.nix) —
+  # a POSITIVE match, never "not Mozilla": inverted, a crawler or unfurler would get plain
+  # text, and those are most of the audience the HTML page exists for.
   terminalClients = [
     "curl"
     "wget"
@@ -81,8 +68,7 @@
   ];
   terminalUa = "~*(${lib.concatStringsSep "|" terminalClients})";
 
-  # The utility-layer recon report, from the store, `no-store` because the URL is
-  # stable: hosts/delphi/reports/utility-layer-recon.html.
+  # The utility-layer recon report, `no-store` because the URL is stable: hosts/delphi/reports/utility-layer-recon.html.
   reconReport = pkgs.writeTextDir "index.html" (builtins.readFile ./reports/utility-layer-recon.html);
   reconLocation = {
     alias = "${reconReport}/";
@@ -91,12 +77,10 @@
       add_header Cache-Control "no-store";
     '';
   };
-  # `/recon` without the slash matches no location prefix, so a named exact match
-  # redirects instead of relying on alias-implied 301 behaviour.
+  # `/recon` without the slash matches no prefix, so a named exact match redirects rather than relying on alias-implied 301s.
   reconRedirect = ''return 301 /recon/;'';
 
-  # What makes a name inert on the internet though vhosts share 0.0.0.0:80:
-  # 100.64/10 on tailscale0 is the allow-list.
+  # What makes a name inert on the internet though vhosts share 0.0.0.0:80: 100.64/10 on tailscale0 is the allow-list.
   tailnetOnly = ''
     allow 127.0.0.1;
     allow ::1;
@@ -104,8 +88,7 @@
     deny all;
   '';
 
-  # A `location` inherits nothing, so each repeated fragment takes the gate as a
-  # parameter; the trailing newline keeps the generated config byte-identical.
+  # A `location` inherits nothing, so each fragment takes the gate as a parameter; the trailing newline keeps the generated config byte-identical.
   gate = withGate: lib.optionalString withGate (tailnetOnly + "\n");
   healthzLocation = withGate: {
     "= /healthz".extraConfig =
@@ -214,10 +197,8 @@
         + ''return 301 /microvm/${(lib.head microvmGuest.services).name}/;'';
     };
 
-  # Stirling is tailnet-only on both vhosts; the public name redirects rather
-  # than answering 403 from a gate a public client can never satisfy. It knows
-  # its own prefix (SERVER_SERVLET_CONTEXT_PATH), so the path passes through
-  # unchanged.
+  # Stirling is tailnet-only on both vhosts; the public name redirects rather than 403ing
+  # a gate no public client satisfies. Its prefix (SERVER_SERVLET_CONTEXT_PATH) passes through unchanged.
   stirlingTailnetUrl = "http://${tailnetHost}${microvmGuest.stirlingPath}/";
   stirlingProxyLocations = lib.optionalAttrs (microvmGuest.stirling != null) {
     "${microvmGuest.stirlingPath}/" = {
@@ -240,8 +221,7 @@
     "= ${microvmGuest.stirlingPath}".extraConfig = ''return 302 ${stirlingTailnetUrl};'';
   };
 
-  # The deck is a terminal app over ssh into the guest, so its web surface is an
-  # address card: hosts/microvms/slideshow.md.
+  # The deck is a terminal app over ssh into the guest, so its web surface is an address card: hosts/microvms/slideshow.md.
   slidesEnabled = microvmGuest.sshPort != null && microvmGuest.sshUser != null;
   slideshowPage = pkgs.writeTextDir "index.html" ''
     <!doctype html>
@@ -266,26 +246,22 @@
     </html>
   '';
 
-  # The public ssh door: port 22 (2222 is the tenancy's to add, not ours), an
-  # account whose whole login is a hop into the guest, so the guest credential
-  # never leaves this machine.
+  # The public ssh door: port 22 (2222 is the tenancy's to add, not ours), an account whose
+  # whole login is a hop into the guest, so the guest credential never leaves this machine.
   slidesHopEnabled = microvmGuest.sshHopTarget != null;
   slidesHopCommand = lib.concatStringsSep " " [
     "${pkgs.openssh}/bin/ssh"
-    # The outer session's stdin is the deck's terminal, so the inner client must
-    # ask for a pty even when the outer login was `-T`.
+    # The outer session's stdin is the deck's terminal, so the inner client must ask for a pty even when the outer login was `-T`.
     "-tt"
     "-o BatchMode=yes"
     "-o StrictHostKeyChecking=yes"
     "-o IdentitiesOnly=yes"
     "-o UserKnownHostsFile=${toString microvmGuest.sshHopKnownHosts}"
-    # sntrup761x25519 costs about a minute of interpreted CPU under TCG; the
-    # handshake times out before the banner without this.
+    # sntrup761x25519 costs about a minute of interpreted CPU under TCG; the handshake times out before the banner without this.
     "-o KexAlgorithms=curve25519-sha256"
     "-o ConnectTimeout=30"
-    # If the deck stops answering, end the hop instead of parking the outer
-    # session on a dead channel — the guest's keepalive handles the other
-    # direction, this one handles a silent peer.
+    # A dead deck ends the hop instead of parking the outer session on a dead channel —
+    # the guest's keepalive handles the other direction, this one a silent peer.
     "-o ServerAliveInterval=30"
     "-o ServerAliveCountMax=3"
     "-i ${toString microvmGuest.sshHopKeyFile}"
@@ -349,21 +325,18 @@ in {
   ];
 
   # --- YouTube relay: fetch where the peering is good, serve over the tailnet ---
-  # Why, and what is still unproven (the home-side figure was measured while the
-  # uplink was saturated): `docs/media-relay.md`.
+  # Why, and what is unproven (the home-side figure was measured under saturation): docs/media-relay.md.
   services.media-relay.enable = true;
 
   # The bucket half: `→ R2` on the page, playback from the edge (docs/media-relay.md)
   services.media-relay.r2.enable = true;
 
   # --- the job pipeline as a page ---
-  # Five reads plus the two write routes over the archive's tables; consumer of
-  # the appflow-single-writer cutover.
+  # Five reads plus the two write routes over the archive's tables; consumer of the appflow-single-writer cutover.
   services.appflowBoard.enable = true;
 
-  # The searchable posting index beside it: boards and provider-backed search in,
-  # one deduplicated SQLite/FTS5 database out. Loopback only; the portal mount
-  # below is the exposure and supplies the origin a write is checked against.
+  # The searchable posting index beside it: boards and provider-backed search in, one deduplicated
+  # SQLite/FTS5 database out. Loopback only; the portal mount below is the exposure and the write-origin check.
   services.clankerRunner = {
     enable = true;
     inherit tailnetHost;
@@ -392,9 +365,8 @@ in {
   };
 
   # --- the free-model relay, durable ---
-  # The clanker proof in a unit instead of a tmux: the plugin fronts free lanes
-  # (DeepSeek V4.1 Flash, Kimi K3) behind an OpenAI-compatible gateway on
-  # loopback :8326, exposed on the tailnet by the `free-models` mount below.
+  # The clanker proof in a unit instead of a tmux: the plugin fronts free lanes (DeepSeek V4.1
+  # Flash, Kimi K3) behind an OpenAI-compatible gateway on loopback :8326, tailnet-exposed below.
   services.dshFreeModels = {
     enable = true;
     user = user.name;
@@ -402,16 +374,14 @@ in {
     environmentFile = config.sops.templates."dsh-web.env".path;
   };
 
-  # One half of the failover group; frieren runs the same module and the same /32
-  # (setting only `.address` does nothing — the bind is behind `enable`).
+  # One half of the failover group; frieren runs the same module and /32 — `.address` alone does nothing, the bind is behind `enable`.
   profiles.tailnetDnsAddress = {
     enable = true;
     address = dnsServiceAddress;
     exitNode = true;
   };
 
-  # Both public surfaces compile from these registry fields; empty fails at eval
-  # rather than shipping a vhost with no `server_name`.
+  # Both public surfaces compile from these registry fields; empty fails at eval rather than shipping a server_name-less vhost.
   assertions = [
     {
       assertion = hostMeta.network.domain != "";
@@ -440,23 +410,20 @@ in {
   ];
 
   # --- The gate toolchain -----------------------------------------------------
-  # This box runs `task checks:*`, so `toon` and `python3` belong in the closure.
-  # No browser: `checks:kg:canvas` skips its click step without `agent-browser`,
-  # and ~700 MB for one optional half is a deliberate trade.
+  # This box runs `task checks:*`, so `toon` and `python3` belong in the closure. No browser:
+  # `checks:kg:canvas` skips its click step without `agent-browser` — ~700 MB for one optional half is deliberate.
   profiles.operatorTools = {
     enable = true;
     browser = false;
   };
 
   # --- User-plane sops identity ----------------------------------------------
-  # Home Manager activation runs as devji and needs a user-readable identity; this
-  # host has no `~/.ssh/id_ed25519` (CA logins), so the host key yields the
-  # `&delphi` recipient already in .sops.yaml. Frieren and fern use the TPM path.
+  # Home Manager activation runs as devji and needs a user-readable identity; no `~/.ssh/id_ed25519`
+  # here (CA logins), so the host key yields the `&delphi` recipient already in .sops.yaml. TPM path: frieren, fern.
   profiles.sopsUserIdentity.enable = true;
 
-  # No `profiles.cachePush`: a post-build-hook on a 2-vCPU guest would upload
-  # every local build. Delphi substitutes from cachix instead. Why:
-  # docs/nix-cache-edge.md §"Who does not push".
+  # No `profiles.cachePush`: a post-build-hook on a 2-vCPU guest would upload every local build;
+  # delphi substitutes from cachix instead — docs/nix-cache-edge.md §"Who does not push".
 
   # --- OCI Networking & Paravirtualized DHCP ---
   networking.useDHCP = lib.mkDefault true;
@@ -474,30 +441,25 @@ in {
   services.tailscale = {
     enable = true;
     useRoutingFeatures = "both";
-    # `--advertise-exit-node` and the `/32` route are emitted by
-    # net/dns/tailnet-address.nix (`exitNode = true`), not here.
+    # `--advertise-exit-node` and the `/32` route are emitted by net/dns/tailnet-address.nix (`exitNode = true`), not here.
   };
 
   fleet.tailscale = {
     clientPolicy = true;
     acceptRoutes = true;
-    # The resolver must never resolve through the address it serves:
-    # [[flake/policies.nix#resolver-never-through-served-address]] (outage
-    # loop — the host could not reach the tailnet it serves).
+    # The resolver must never resolve through the address it serves (outage loop):
+    # [[flake/policies.nix#resolver-never-through-served-address]].
     acceptDns = false;
   };
 
-  # The lo bind itself lives in net/dns/tailnet-address.nix (shared with
-  # frieren, which advertises the same /32 as the passive member).
+  # The lo bind itself lives in net/dns/tailnet-address.nix (shared with frieren, the passive /32 member).
 
-  # LIMIT: forwarding ad-blocker with no zone support — *.frieren.lan returns
-  # NODATA (Story: note delphi-ops-traps). Fixes: docs/dns-failover.md.
+  # LIMIT: forwarding ad-blocker with no zone support — *.frieren.lan returns NODATA (Story: note delphi-ops-traps). Fixes: docs/dns-failover.md.
   services.crab-hole = {
     enable = true;
     openFirewall = false;
     settings = {
-      # UDP only: crab-hole v0.1.12 has no plain tcp downstream — no DNS-over-TCP
-      # retry on truncation (Trap: note delphi-ops-traps).
+      # UDP only: crab-hole v0.1.12 has no plain tcp downstream — no DNS-over-TCP retry on truncation (Trap: note delphi-ops-traps).
       downstream = [
         {
           listen = "0.0.0.0";
@@ -505,8 +467,7 @@ in {
           protocol = "udp";
         }
       ];
-      # DoT upstreams, IPv4-only (no IPv6 uplink — Fact: inventory.toml); envs.net
-      # last as the privacy fallback. Why: docs/delphi-install.md §"DoT upstreams".
+      # DoT upstreams, IPv4-only (no IPv6 uplink — Fact: inventory.toml); envs.net last as the privacy fallback — docs/delphi-install.md §"DoT upstreams".
       upstream.name_servers = [
         {
           protocol = "tls";
@@ -527,8 +488,7 @@ in {
           trust_nx_responses = false;
         }
       ];
-      # Same two lists frieren's pihole-ftl uses — failover answers must match:
-      # flake/policies.nix#dns-failover-blocklist-parity.
+      # Same two lists frieren's pihole-ftl uses — failover answers must match: flake/policies.nix#dns-failover-blocklist-parity.
       blocklist = {
         include_subdomains = true;
         lists = [
@@ -545,9 +505,8 @@ in {
   };
 
   # --- The tailnet firewall surface, from ONE registry ----------------------
-  # Every port on the mesh, scoped to `tailscale0`, each value read from the option
-  # that owns it so a moved service cannot leave a stale row; instrument:
-  # task checks:ports HOST=delphi IFACE=tailscale0.
+  # Every mesh port scoped to `tailscale0`, each value read from the option that owns it
+  # so a moved service leaves no stale row; instrument: task checks:ports HOST=delphi IFACE=tailscale0.
   profiles.serviceExposure = {
     enable = true;
     interfaces = ["tailscale0"];
@@ -592,13 +551,11 @@ in {
   };
 
   # --- Fleet monitors, from OUTSIDE the LAN ---------------------------------
-  # The other vantage point: an internet-path fact, not a LAN one, because frieren's
-  # own gatus only probes loopback. Mechanism in modules/services/fleet-monitors.nix;
-  # alerting stays off, since no SimpleX daemon runs here.
+  # The other vantage point: an internet-path fact, not a LAN one — frieren's own gatus only
+  # probes loopback. Mechanism: modules/services/fleet-monitors.nix; alerting off, no SimpleX daemon here.
   services.fleetMonitors = {
     enable = true;
-    # Monitors reach delphi via its tailnet address; they cannot probe 10.99.0.53 —
-    # that sits behind the failover pair (Fact: inventory.toml).
+    # Monitors reach delphi via its tailnet address; they cannot probe 10.99.0.53 — that sits behind the failover pair (Fact: inventory.toml).
     address = "0.0.0.0";
     endpoints = [
       {
@@ -613,16 +570,14 @@ in {
         group = "delphi";
         conditions = ["[BODY].state == ok"];
       }
-      # No DNS endpoint: crab-hole has no TCP listener on 53, so a `tcp://` probe can
-      # only stay red. Why: docs/delphi-install.md §"Fleet monitors".
+      # No DNS endpoint: crab-hole has no TCP listener on 53, so a `tcp://` probe can only stay red — docs/delphi-install.md §"Fleet monitors".
       {
         name = "frieren portal (tailnet)";
         url = "http://100.97.61.65/";
         group = "frieren";
         conditions = ["[STATUS] < 400"];
       }
-      # exp-105: the resolver monitored as a service — pihole-ftl answers on the
-      # tailnet address, so a wrong zone or a dead daemon both go red here.
+      # exp-105: the resolver monitored as a service — pihole-ftl answers on the tailnet address, so a wrong zone or a dead daemon both go red here.
       {
         name = "frieren resolver (tailnet)";
         url = "100.97.61.65";
@@ -642,9 +597,8 @@ in {
         };
         conditions = ["[BODY].state == ok"];
       }
-      # NAS services probed over the tailnet since frieren's gatus retired (Story:
-      # note frieren-ops-history); probes cannot outlive their exposure-registry
-      # holes — audiobookshelf has no port, probed by name.
+      # NAS services probed over the tailnet since frieren's gatus retired (Story: note
+      # frieren-ops-history); probes cannot outlive their exposure holes — audiobookshelf has no port, probed by name.
       {
         name = "frieren jellyfin";
         url = "http://100.97.61.65:8096";
@@ -693,18 +647,15 @@ in {
         group = "lumi";
         interval = "2m";
       }
-      # paperless came off the NAS; its check moves from frieren's retired list
-      # to the host that serves it.
+      # paperless came off the NAS; its check moves from frieren's retired list to the host that serves it.
       {
         name = "paperless";
         url = "http://127.0.0.1:28981";
         group = "delphi";
       }
-      # The console's own ledger is the assertion, probed on loopback because
-      # delphi runs `--accept-dns=false` and the tailnet mount fronts this same
-      # listener. `remote_count > 0` is the half that proves the blog is
-      # reachable: a dead token renders a ledger too, just with nothing in it.
-      # docs/mataroa-console.md#monitoring
+      # The console's own ledger is the assertion, probed on loopback because `--accept-dns=false`
+      # and the tailnet mount fronts this same listener. `remote_count > 0` proves the blog reachable:
+      # a dead token renders a ledger too, just with nothing in it — docs/mataroa-console.md#monitoring
       {
         name = "mataroa console";
         url = "http://127.0.0.1:8095/api/state";
@@ -714,23 +665,18 @@ in {
           "[BODY].remote_count > 0"
         ];
       }
-      # Two of frieren's checks do not survive the move, and no probe can carry
-      # them: the Steam cache binds loopback only (`/__health` on 127.0.0.1:8081,
-      # no exposure entry, no vhost), and the resolver check names 10.99.0.53 —
-      # the failover address THIS host also serves, so a probe from here would
-      # only prove delphi to itself. Both stay host-local concerns; the sentinel
-      # ledger (`[BODY].state`, above) is what reports the NAS's own pressure.
+      # Two of frieren's checks no probe can carry: the Steam cache binds loopback only (`/__health`
+      # on 127.0.0.1:8081, no exposure, no vhost), and the resolver check names 10.99.0.53 — the failover
+      # address THIS host also serves, so a probe from here only proves delphi to itself. Both stay
+      # host-local; the sentinel ledger (`[BODY].state`, above) reports the NAS's own pressure.
     ];
   };
 
-  # Alerts are delivered by the only host that has an identity behind the
-  # bridge: frieren's SimpleX profile posts to its #Fleet group, and this host's
-  # bridge has no daemon to talk to (see `alerting.address` in
-  # modules/services/fleet-monitors.nix and the exposure registry there).
+  # Alerts are delivered by the only bridged host with an identity: frieren's SimpleX profile posts
+  # to #Fleet; this host's bridge has no daemon (see `alerting.address` in modules/services/fleet-monitors.nix).
   services.fleetMonitors.alerting.url = "http://100.97.61.65:5226/alert";
 
-  # crab-hole owns :53 — the resolved stub collides (EADDRINUSE); it stays
-  # stub-less (Trap: note delphi-ops-traps).
+  # crab-hole owns :53 — the resolved stub collides (EADDRINUSE); it stays stub-less (Trap: note delphi-ops-traps).
   services.resolved.settings.Resolve = {
     DNSStubListener = "no";
     LLMNR = false;
@@ -741,16 +687,14 @@ in {
     "::1"
   ];
 
-  # No client can prelogin at the vault's own port: cli refuses http, the
-  # *.frieren.lan cert lives on frieren's nginx, and crab-hole has no zone —
-  # so the name gets a static answer: frieren's tailnet IP (Fact: inventory.toml).
-  # rbw is the vault client; bw survives for passkeys only.
+  # No client can prelogin at the vault's own port: cli refuses http, the *.frieren.lan cert lives on
+  # frieren's nginx, crab-hole has no zone — the name gets a static answer, frieren's tailnet IP
+  # (Fact: inventory.toml). rbw is the vault client; bw survives for passkeys only.
   networking.hosts."100.97.61.65" = ["vault.frieren.lan"];
 
   # --- The gokrazy appliance's build artifacts ---------------------------------
-  # .github/workflows/gok.yml sends them here over Taildrop and
-  # `task infra:gok:deploy` pushes from here; hosts/delphi/gok-artifacts.nix
-  # explains why a runner publishes a file instead of pushing to the device.
+  # .github/workflows/gok.yml sends them here over Taildrop and `task infra:gok:deploy` pushes from
+  # here; hosts/delphi/gok-artifacts.nix explains why a runner publishes a file instead of pushing.
   services.gokArtifacts.enable = true;
 
   # --- Webserver --------------------------------------------------------------
@@ -977,8 +921,7 @@ in {
     enable = true;
     environment = {
       SERVER_PORT = "7351";
-      # Loopback: the portal's 8445 mount is the only client, so the JVM (Spring's
-      # `server.address`) has no reason to hold 0.0.0.0:7351.
+      # Loopback: the portal's 8445 mount is the only client, so the JVM (`server.address`) has no reason to hold 0.0.0.0:7351.
       SERVER_ADDRESS = "127.0.0.1";
       SECURITY_ENABLELOGIN = "false";
       JAVA_TOOL_OPTIONS = "-Xms128m -Xmx512m -XX:+UseG1GC -XX:SoftRefLRUPolicyMSPerMB=50";
@@ -998,31 +941,26 @@ in {
       server.bind_address = "127.0.0.1";
       server.secret_key = "delphi-searxng-salt-secret";
       search.safe_search = 0;
-      # `json` is the agent-facing route: flake/epistemics.nix declares the
-      # tailnet SearXNG as the unmetered, fan-out transport for `web`, and a
-      # program cannot read the HTML page. NixOS defaults to html only, which is
-      # why the endpoint answered 403 on `format=json` until this line.
+      # `json` is the agent-facing route: flake/epistemics.nix declares tailnet SearXNG the unmetered
+      # fan-out transport for `web`, and a program cannot read HTML. NixOS defaults to html only —
+      # the endpoint answered 403 on `format=json` until this line.
       search.formats = ["html" "json"];
     };
   };
 
-  # uptime-kuma retired 2026-11-26: zero monitors, a second empty dashboard
-  # beside `services.fleetMonitors`, which is where the checks live. The :8448
-  # mount went with it (Story: docs/service-offload.md, docs/delphi-runtime.md).
+  # uptime-kuma retired 2026-11-26: zero monitors, a second empty dashboard beside
+  # `services.fleetMonitors`; the :8448 mount went with it (docs/service-offload.md, docs/delphi-runtime.md).
 
   # --- Miniflux: the reading, not the mail queue -----------------------------
-  # Every newsletter that publishes a feed belongs here instead of the inbox:
-  # subscribing is a click, unsubscribing is a sender gone from the list, and
-  # nothing arrives that has to be triaged. BASE_URL is the tailnet origin (not
-  # the loopback port) because Miniflux puts it in feed URLs and login links.
-  # The database is created by the module (`createDatabaseLocally`) on the
-  # postgres this host already runs for the mail archive.
+  # Every newsletter with a feed belongs here instead of the inbox: subscribing is a click,
+  # unsubscribing a sender gone from the list, nothing arrives to triage. BASE_URL is the tailnet
+  # origin (not loopback) because Miniflux puts it in feed URLs and login links. The module creates
+  # the database (`createDatabaseLocally`) on the postgres this host already runs for the mail archive.
   sops.secrets."miniflux/admin_password" = {
     sopsFile = ../../modules/secrets.yaml;
     mode = "0400";
   };
-  # `EnvironmentFile` format is ADMIN_USERNAME=… / ADMIN_PASSWORD=…, which is
-  # why this is a template and not the raw secret.
+  # `EnvironmentFile` format is ADMIN_USERNAME=… / ADMIN_PASSWORD=… — why this is a template and not the raw secret.
   sops.templates."miniflux-admin.env" = {
     mode = "0400";
     content = ''
@@ -1033,8 +971,7 @@ in {
   services.miniflux = {
     enable = true;
     config = {
-      # 8093 is the agent-turns shim — miniflux lost it once (EADDRINUSE, 2026-11-06);
-      # 8098 is the next free port (Fact: docs/delphi-runtime.md; Story: note delphi-ops-traps).
+      # 8093 is the agent-turns shim — miniflux lost it once (EADDRINUSE, 2026-11-06); 8098 is the next free port (docs/delphi-runtime.md; note delphi-ops-traps).
       LISTEN_ADDR = "127.0.0.1:8098";
       # mounts are a sequential namespace — 8453/8454 zettel+mataroa (Fact: docs/delphi-runtime.md).
       BASE_URL = "https://${tailnetHost}:8455";
@@ -1043,9 +980,8 @@ in {
   };
 
   # --- Umami: first-party analytics for the fleet's own pages ----------------
-  # Small enough to sit beside the other tailnet services, and it replaces a
-  # third-party script on pages we own. APP_SECRET signs sessions; it is a sops
-  # secret rather than a literal so the store never holds the signing key.
+  # Small enough to sit beside the other tailnet services, and it replaces a third-party script on
+  # pages we own. APP_SECRET signs sessions; a sops secret, not a literal, so the store never holds it.
   sops.secrets."umami/app-secret" = {
     sopsFile = ../../modules/secrets.yaml;
     mode = "0400";
@@ -1054,8 +990,7 @@ in {
     enable = true;
     settings = {
       HOSTNAME = "127.0.0.1";
-      # NOT 8094 — media-relay's vhost owns it; the collision killed every vhost
-      # (2026-11-07; Trap: note delphi-ops-traps).
+      # NOT 8094 — media-relay's vhost owns it; the collision killed every vhost (2026-11-07; Trap: note delphi-ops-traps).
       PORT = 8061;
       APP_SECRET_FILE = config.sops.secrets."umami/app-secret".path;
       DISABLE_TELEMETRY = true;
@@ -1063,37 +998,32 @@ in {
   };
 
   # --- Radicale: calendar and contacts without a third-party token -----------
-  # vdirsyncer, khal and DAVx5 speak CalDAV, so this replaces the Google OAuth
-  # round trip; `owner_only` scopes each principal and the htpasswd comes from
-  # sops. Client end: `modules/calendar.nix` and DAVx5 at the tailnet origin —
-  # a server nobody subscribes to is the failure this pair is written against.
+  # vdirsyncer, khal and DAVx5 speak CalDAV, so this replaces the Google OAuth round trip;
+  # `owner_only` scopes each principal, htpasswd from sops. Client end: `modules/calendar.nix`
+  # and DAVx5 at the tailnet origin — a server nobody subscribes to is the failure written against.
   sops.secrets."radicale/password" = {
     sopsFile = ../../modules/secrets.yaml;
     mode = "0400";
-    # ExecStartPre runs as User= too — a root-owned 0400 file breaks the render
-    # (Trap: note delphi-ops-traps).
+    # ExecStartPre runs as User= too — a root-owned 0400 file breaks the render (Trap: note delphi-ops-traps).
     owner = config.services.radicale.user;
     group = config.services.radicale.group;
   };
   services.radicale = {
     enable = true;
     settings = {
-      # Loopback only — the `tailscale serve` mount is the whole exposure. The
-      # module's default would bind 0.0.0.0:5232 and rely on the firewall alone.
+      # Loopback only — the `tailscale serve` mount is the whole exposure; the module default would bind 0.0.0.0:5232 behind the firewall alone.
       server.hosts = ["127.0.0.1:5232"];
       auth = {
         type = "htpasswd";
-        # A runtime file, not a state file: it is rendered from sops on every
-        # start, so it belongs in the directory systemd hands the unit writable.
+        # A runtime file, not a state file: rendered from sops on every start, so it belongs in the directory systemd hands the unit writable.
         htpasswd_filename = "/run/radicale/users";
         htpasswd_encryption = "bcrypt";
       };
       rights.type = "owner_only";
     };
   };
-  # /var/lib/radicale arrives root-owned under a read-only / — RuntimeDirectory
-  # makes it (preStart died 2026-11-06; Trap: note delphi-ops-traps).
-  # with `Read-only file system`, then `Permission denied`, on every start).
+  # /var/lib/radicale arrives root-owned under a read-only / — RuntimeDirectory makes it
+  # (preStart died 2026-11-06 with `Read-only file system`, then `Permission denied`; Trap: note delphi-ops-traps).
   systemd.services.radicale.serviceConfig = {
     RuntimeDirectory = "radicale";
     RuntimeDirectoryMode = "0700";
@@ -1102,20 +1032,16 @@ in {
       umask 077
       ${lib.getExe' pkgs.apacheHttpd "htpasswd"} -nbB ${user.name} \
         "$(cat ${config.sops.secrets."radicale/password".path})" > /run/radicale/users
-    # Seed the default collection: a CalDAV server with none served 302 + zero
-    # calendars for nine days (Story: note delphi-ops-traps); checks:caldav needs
-    # something to write.
+    # Seed the default collection: a CalDAV server with none served 302 + zero calendars for nine days (Story: note delphi-ops-traps); checks:caldav needs something to write.
       collections=/var/lib/radicale/collections/collection-root/${user.name}
       mkdir -p "$collections/personal"
       [ -f "$collections/personal/.Radicale.props" ] || printf '%s' \
         '{"tag": "VCALENDAR", "D:displayname": "Personal"}' > "$collections/personal/.Radicale.props"
   '';
 
-  # One push server, one channel (topic `fleet`): static user because DynamicUser
-  # cannot take a sops secret (Trap: note delphi-ops-traps); checks:ntfy proves
-  # delivery end-to-end. Access closed — a guessable topic is a credential, so
-  # anonymous publish/subscribe is denied and the one writer user authenticates
-  # every send.
+  # One push server, one channel (topic `fleet`): static user because DynamicUser cannot take a
+  # sops secret (Trap: note delphi-ops-traps); checks:ntfy proves delivery end-to-end. Access closed —
+  # a guessable topic is a credential, so anonymous publish/subscribe is denied and the writer authenticates.
   users.groups.ntfy = {};
   users.users.ntfy = {
     isSystemUser = true;
@@ -1129,8 +1055,7 @@ in {
     group = "ntfy";
     mode = "0400";
   };
-  # The CLI needs the same file the server reads, and its own default path is
-  # `/etc/ntfy/server.yml`, so `ntfy user add` and `ntfy access` need no flags.
+  # The CLI reads the same file the server reads; its default is `/etc/ntfy/server.yml`, so `ntfy user add` and `ntfy access` need no flags.
   environment.etc."ntfy/server.yml".text = ''
     listen-http: 127.0.0.1:8096
     base-url: https://${tailnetHost}:8458
@@ -1179,16 +1104,14 @@ in {
   };
 
   # --- Vikunja: tasks, with an API the agents can drive ---------------------
-  # Replaces a paid subscription and speaks CalDAV, so due dates sit beside the
-  # events in the same client. SQLite on the service's own state directory; the
-  # JWT secret is an environment file, because `settings` is rendered into the
-  # world-readable store.
+  # Replaces a paid subscription and speaks CalDAV, so due dates sit beside the events in one client.
+  # SQLite on the service's own state directory; the JWT secret is an environment file because
+  # `settings` renders into the world-readable store.
   sops.secrets."vikunja/jwt-secret" = {
     sopsFile = ../../modules/secrets.yaml;
     mode = "0400";
   };
-  # Root-owned 0400 is fine here: systemd reads `EnvironmentFile` before it
-  # drops into the dynamic user, so the app never opens this path itself.
+  # Root-owned 0400 is fine here: systemd reads `EnvironmentFile` before dropping into the dynamic user, so the app never opens this path itself.
   sops.templates."vikunja.env" = {
     mode = "0400";
     content = ''
@@ -1197,9 +1120,8 @@ in {
   };
   services.vikunja = {
     enable = true;
-    # doCheck off: upstream suites are not this host's regression surface —
-    # aarch64 CI capped at 60min twice (Story: note delphi-ops-traps).
-    # with them off is the same artifact without the wait.
+    # doCheck off: upstream suites are not this host's regression surface — aarch64 CI capped
+    # at 60min twice (Story: note delphi-ops-traps); the artifact is identical without the wait.
     package = pkgs.vikunja.overrideAttrs (_final: prev: {
       doCheck = false;
       frontend = prev.frontend.overrideAttrs (_: {doCheck = false;});
@@ -1212,22 +1134,18 @@ in {
   };
 
   # --- Agent turn coordination store ----------------------------------------
-  # xs holds one summary per agent turn, so an agent can see who is working on
-  # what, from which base commit, before it starts a parallel edit. The module
-  # keeps the store on a Unix socket with no network namespace; the mount below
-  # is the entire exposed surface, and the bearer token comes from sops. The
-  # endpoint is coordination state, not a chat relay and not a merge authority.
+  # xs holds one summary per agent turn, so an agent can see who works on what, from which base
+  # commit, before a parallel edit. The store sits on a Unix socket; the mount below is the entire
+  # exposed surface, the bearer token from sops. Coordination state, not a chat relay, not a merge authority.
   services.agentTurns.enable = true;
-  # The outcome lane out of the log: a minutely watcher pushes changed turn
-  # outcomes to the operator on Telegram (token is the `hermes` sops key,
-  # aliased for this service — delphi's own bot keeps its `delphi-telegram`).
-  # The shim is loopback on this host, so the poll needs no TLS or tailnet hop.
+  # The outcome lane out of the log: a minutely watcher pushes changed outcomes to the operator on
+  # Telegram (token is the `hermes` sops key, aliased — delphi's own bot keeps `delphi-telegram`).
+  # The shim is loopback here, so the poll needs no TLS or tailnet hop.
   services.xsNotify = {
     enable = true;
     url = "http://127.0.0.1:${toString config.services.agentTurns.port}/v1/events";
   };
-  # One revocable token per external holder — no single machine carries the
-  # fleet credential (Rule: note delphi-ops-traps).
+  # One revocable token per external holder — no single machine carries the fleet credential (Rule: note delphi-ops-traps).
   services.agentTurns.additionalTokens = [
     "agent-turns-token-netbook"
     "agent-turns-token-muse"
@@ -1236,36 +1154,30 @@ in {
       name = "agent-turns-token-dashboard";
       owner = user.name;
       group = config.services.agentTurns.user;
-      # Both ends read this file: the shim loads every token at start, and the
-      # dashboard presents this one — owner-only left the shim unable to boot
-      # (Trap: note delphi-ops-traps).
+      # Both ends read this file: the shim loads every token at start, the dashboard presents this
+      # one — owner-only left the shim unable to boot (Trap: note delphi-ops-traps).
       mode = "0440";
     }
   ];
 
   # --- The turn log as a reading surface ------------------------------------
-  # Read-only over the shim, plus one prompt box per turn that runs the same
-  # `hermes -z` an operator would type. The mount below is the whole exposure.
+  # Read-only over the shim, plus one prompt box per turn running the same `hermes -z` an operator would type; the mount below is the whole exposure.
   services.turnsDashboard.enable = true;
-  # Public mount OFF: the exploration-phase demo, not a requirement. 8070 brings
-  # back the unit and its nginx location together.
+  # Public mount OFF: the exploration-phase demo, not a requirement. 8070 brings back the unit and its nginx location together.
   # [[docs/turns-dashboard.md]]
   services.turnsDashboard.publicPort = null;
-  # The store is the fleet's shared memory and it lives only here, so it gets a
-  # nightly dump that leaves the host. 03:05 is inside frieren's maintenance
-  # window and ahead of its 03:28 BurgerNAS and 03:30 local restic snapshots —
-  # those are what actually carry the dumps off the box, this only lands them.
+  # The store is the fleet's shared memory and lives only here, so it gets a nightly dump off the
+  # host. 03:05 is inside frieren's maintenance window ahead of its 03:28 BurgerNAS and 03:30 local
+  # restic snapshots — those carry the dumps off the box, this only lands them.
   services.agentTurns.backup = {
     enable = true;
     pushTo = "${user.name}@${config.fleet.inventory.hosts.frieren.network.tailscale_hostname}:/srv/backup/agent-turns/";
   };
 
   # --- Shelter for the services that moved off the NAS ------------------------
-  # Paperless, Vaultwarden and Anki run here; frieren keeps the switch-back copy.
-  # The push lands at 03:10, inside that host's restic window, so one nightly
-  # chain protects both. Procedure: docs/service-offload.md; story:
-  # `open-frieren-offload`. The ingestion probe asserts four paperless units are
-  # active and nothing sat past the stall threshold over the `ingest` bridge.
+  # Paperless, Vaultwarden and Anki run here; frieren keeps the switch-back copy. The push lands
+  # at 03:10 inside that host's restic window, so one nightly chain protects both (docs/service-offload.md,
+  # note open-frieren-offload). The ingestion probe asserts four paperless units active and nothing stalled.
   services.paperlessWatchdog = {
     enable = true;
     consumeDir = "/var/lib/paperless/consume";
@@ -1315,11 +1227,9 @@ in {
   };
 
   # --- Tailnet-only HTTPS mounts, from ONE registry --------------------------
-  # Each mount is a `tailscale serve` https front for a loopback listener; the
-  # portal card is generated from the same declaration, so the service list on
-  # the tailnet page cannot drift from the mounts that exist. Ports are checked
-  # for collisions, upstreams for being loopback, and `requires` for naming a
-  # unit that exists — see `modules/services/service-portal.nix`.
+  # Each mount is a `tailscale serve` https front for a loopback listener; the portal card generates
+  # from the same declaration, so the tailnet page's service list cannot drift from existing mounts.
+  # Ports are collision-checked, upstreams loopback-checked, `requires` unit-checked — modules/services/service-portal.nix.
   services.servicePortal = {
     enable = true;
     title = "delphi";
@@ -1602,8 +1512,7 @@ in {
           description = "dsh dashboard for the free-model roster (DeepSeek V4.1 Flash, Kimi K3, ...).";
           requires = ["dsh-free-models.service"];
         };
-        # Machine-facing: OpenAI-compatible /v1, api-key gated (minted at first
-        # run under ~/.dsh/openai-gateway/). No card — a client reads this, not a browser.
+        # Machine-facing: OpenAI-compatible /v1, api-key gated (minted at first run under ~/.dsh/openai-gateway/). No card — a client reads this, not a browser.
         free-models = {
           port = 8327;
           upstream = "http://127.0.0.1:${toString config.services.dshFreeModels.gatewayPort}";
@@ -1614,9 +1523,8 @@ in {
         };
       }
       // lib.optionalAttrs (lib.hasAttr "zettelGraph" config.services) {
-        # Read, write and publish. The service is loopback; this mount, behind the
-        # tailnet, is the whole exposure. The port is the module's, because the
-        # origin a write is checked against is `https://<tailnetHost>:<port>` and a
+        # Read, write and publish. The service is loopback; this tailnet mount is the whole exposure.
+        # The port is the module's — the write-origin check is `https://<tailnetHost>:<port>`, and a
         # second literal here is how that check starts rejecting the open page.
         zettel = {
           port = config.services.zettelGraph.tailnetPort;
@@ -1627,10 +1535,9 @@ in {
         };
       }
       // lib.optionalAttrs (lib.hasAttr "media-relay" config.services) {
-        # The library, not a player: a browse page with fuzzy search over the files,
-        # plus Range support a player can stream from. The vhost binds loopback and
-        # the library lives on this host's disk, so this mount is the whole exposure
-        # — there is no firewall row and no public counterpart.
+        # The library, not a player: a browse page with fuzzy search over the files, plus Range
+        # support a player can stream from. The vhost binds loopback and the library lives on this
+        # host's disk, so this mount is the whole exposure — no firewall row, no public counterpart.
         media = {
           port = 8461;
           upstream = "http://127.0.0.1:${toString config.services.media-relay.port}";
@@ -1650,9 +1557,9 @@ in {
     };
   };
 
-  # Model credential: the turn dies MISSING_CREDENTIAL without it. Rendered
-  # 0400 — never in the store or argv. The sopsFile must live in the TRACKED
-  # flake (Trap: note delphi-ops-traps); fleet hosts share keys, agents get their own.
+  # Model credential: the turn dies MISSING_CREDENTIAL without it. Rendered 0400 — never in the
+  # store or argv. The sopsFile must live in the TRACKED flake (Trap: note delphi-ops-traps);
+  # fleet hosts share keys, agents get their own.
   sops.secrets."deepseek/api/key" = {
     sopsFile = ../../modules/secrets.yaml;
     key = "deepseek/api/key";
@@ -1675,61 +1582,51 @@ in {
     defaults.email = user.email;
   };
 
-  # Same shape as frieren's sync: shallow clone, worktree, quiet 04:00 commit,
-  # force-with-lease push to a branch fleet peers ff. Staggered +30min so the
-  # two hosts never push in one window. Plain `github:` — the tarball fetcher
-  # rejects submodules=1 and git fetchers need root creds the box lacks (Trap:
-  # note delphi-ops-traps). A dirty checkout is invisible: the 04:00 `git add -A`
-  # would fold it into the snapshot.
+  # Same shape as frieren's sync: shallow clone, worktree, quiet 04:00 commit, force-with-lease
+  # push to a branch fleet peers ff. Staggered +30min so the two hosts never push in one window.
+  # Plain `github:` — the tarball fetcher rejects submodules=1 and git fetchers need root creds the
+  # box lacks (Trap: note delphi-ops-traps). A dirty checkout is invisible: 04:00 `git add -A` folds it in.
   system.autoUpgrade = {
     enable = true;
     flake = "github:shaoyanji/nixconfig#delphi";
-    # `--upgrade` only updates root's `nixos` channel; it is a no-op for a flake
-    # system (the unit already warns "no channels to update") and channels are
-    # disabled fleet-wide. The github: ref is fetched fresh on every run.
+    # `--upgrade` only updates root's `nixos` channel; a no-op for a flake system (the unit already
+    # warns "no channels to update") and channels are disabled fleet-wide. The github: ref is fetched fresh.
     upgrade = false;
     dates = "04:30";
     allowReboot = true;
     persistent = true;
   };
 
-  # profiles.hermes: CLI, ~/.hermes, sops-rendered creds and the gateway unit.
-  # secrets.yaml + telegramSecret must exist BEFORE first switch —
-  # sops-install-secrets aborts activation (Trap: note delphi-ops-traps);
-  # the file lands via `task infra:secrets:edit:secrets`.
+  # profiles.hermes: CLI, ~/.hermes, sops-rendered creds and the gateway unit. secrets.yaml +
+  # telegramSecret must exist BEFORE first switch — sops-install-secrets aborts activation
+  # (Trap: note delphi-ops-traps); the file lands via `task infra:secrets:edit:secrets`.
   profiles.hermes = {
     enable = true;
     gateway.enable = true;
     telegramSecret = "delphi-telegram";
-    # No SimpleX identity here — alerting rides frieren's bridge (Fact: inventory.toml).
     simplex.daemon = false;
   };
 
-  # globalModulesContainers (noDE) switches the AI CLI stack OFF for container
-  # hosts, and that stays off here: hermes is the exception, not a reason to
-  # install Chromium/qmd/agent-browser. The gateway units follow `enable` (set by
-  # profiles.hermes); seeding the persona is this host's own declaration.
+  # globalModulesContainers (noDE) switches the AI CLI stack OFF for container hosts, and that
+  # stays off here: hermes is the exception, not a reason to install Chromium/qmd/agent-browser.
+  # The gateway units follow `enable` (set by profiles.hermes); the persona is this host's declaration.
   home-manager.users.${user.name} = {
     imports = [self.modules."services.mail-agent"];
-    # `programs.edgeCaller` is NOT enabled here, and the reason is arithmetic, not
-    # taste: flake/daemons.nix scores it ev = -1.1 s (p=0.5, save=-1.0, cost=1.2)
-    # against the agent naming the pattern itself, and
-    # [[flake/policies.nix#daemon-clears-kelly]] refuses a resident helper whose
-    # best case is a loss. It was activated here on 2026-11-02 and switched off the
-    # same day; the module stays for the pipeline path (agents:call:batch).
-    # `nix eval --json .#daemons.daemons` prints the current numbers.
+    # `programs.edgeCaller` is NOT enabled here, and the reason is arithmetic, not taste:
+    # flake/daemons.nix scores it ev = -1.1 s (p=0.5, save=-1.0, cost=1.2), and
+    # [[flake/policies.nix#daemon-clears-kelly]] refuses a resident helper whose best case is a loss.
+    # Activated here 2026-11-02, switched off the same day; the module stays for the pipeline path
+    # (agents:call:batch). `nix eval --json .#daemons.daemons` prints the numbers.
     programs.hermes-user = {
       persona = true;
     };
-    # Plain-English triage over the himalaya account, plus a nightly sweep of
-    # bulk mail. Dry run unless --apply; no delete tool exists. docs/mail-agent.md
+    # Plain-English triage over the himalaya account, plus a nightly sweep of bulk mail. Dry run unless --apply; no delete tool exists. docs/mail-agent.md
     programs.mailAgent = {
       enable = true;
       account = "jisifu";
       sweep = {
         mode = "apply";
-        # Marketing senders only. A dry run over the real inbox is what earned
-        # each one; anything not listed is held for review, never archived.
+        # Marketing senders only. A dry run over the real inbox earned each one; anything not listed is held for review, never archived.
         trustedSenders = [
           "mail.gocity.com"
           "hello@ollama.com"
@@ -1744,29 +1641,23 @@ in {
     programs.gh.settings.git_protocol = lib.mkForce "https";
   };
 
-  # User lingering: without it the per-user systemd manager only exists while
-  # devji has a session, so hermes-gateway (a --user unit) would stop at logout
-  # and never start at boot. On frieren this was set by hand (`loginctl
-  # enable-linger`); declaring it here is what makes a headless agent host
-  # actually run its agent. scoped to this host deliberately — the fleet has no
-  # blanket linger policy, and desktop hosts do not need one.
+  # User lingering: without it the per-user systemd manager only exists while devji has a session,
+  # so hermes-gateway (a --user unit) would stop at logout and never start at boot. Set by hand on
+  # frieren (`loginctl enable-linger`); declaring it is what makes a headless agent host actually run
+  # its agent. Scoped deliberately — the fleet has no blanket linger policy, and desktops need none.
   users.users.${user.name}.linger = true;
 
-  # Public door on the one port OCI's edge admits besides ssh/http (Fact:
-  # inventory.toml — ingress is 22/80/443 only). Every login runs the hop;
-  # no shell, no guest credential handed out.
+  # Public door on the one port OCI's edge admits besides ssh/http (Fact: inventory.toml — ingress is 22/80/443 only). Every login runs the hop; no shell, no guest credential handed out.
   users.users.slides = lib.mkIf slidesHopEnabled {
     isNormalUser = true;
     description = "Terminal deck over ssh (forced command hops into the sandbox microVM)";
     openssh.authorizedKeys.keys = config.ssh.authorizedKeys.keys;
-    # The hop keypair is group-readable by design; this account is its only member.
     extraGroups = [microvmGuest.sshHopGroup];
   };
 
-  # AuthorizedPrincipalsFile lives under /var/lib — an /etc store symlink fails
-  # StrictModes and the list silently empties (Trap: note delphi-ops-traps).
-  # "none" means the login name; the fleet principal also accepts the CA's own
-  # certs, so no wildcard is needed.
+  # AuthorizedPrincipalsFile lives under /var/lib — an /etc store symlink fails StrictModes and the
+  # list silently empties (Trap: note delphi-ops-traps). "none" means the login name; the fleet
+  # principal also accepts the CA's own certs, so no wildcard is needed.
   systemd.tmpfiles.rules = lib.mkIf slidesHopEnabled [
     "d /var/lib/ssh-deck 0755 root root -"
     # `\\n` is a literal backslash-n: tmpfiles turns it into the trailing
@@ -1774,8 +1665,7 @@ in {
     "f+ /var/lib/ssh-deck/principals 0644 root root - ${user.name}\\n"
   ];
 
-  # Last block in sshd_config, which is where `extraConfig` lands and the only
-  # place a Match may appear.
+  # Last block in sshd_config — where `extraConfig` lands and the only place a Match may appear.
   services.openssh.extraConfig = lib.mkIf slidesHopEnabled ''
     Match User slides
       ForceCommand ${slidesHopCommand}
@@ -1795,14 +1685,12 @@ in {
   ];
 
   # --- Headless logging footprint --------------------------------------------
-  # The journal cap is a fleet default (modules/global/global.nix).
-  # profiles/server-hardening.nix stays unimported: it bind-mounts /var/log to a
-  # NAS path and ships /etc/pihole tmpfiles for a user this host never creates.
+  # The journal cap is a fleet default (modules/global/global.nix). profiles/server-hardening.nix
+  # stays unimported: it bind-mounts /var/log to a NAS path and ships /etc/pihole tmpfiles for a user never created here.
   boot.tmp.cleanOnBoot = true;
 
   # --- Headless Server Packages & Lightweight Base Closure ---
-  # Keep the base closure small: btop and helix instead of baking a heavy
-  # Neovim/Nixvim closure into every system generation.
+  # Keep the base closure small: btop and helix instead of baking a heavy Neovim/Nixvim closure into every generation.
   environment.systemPackages = with pkgs; [
     btop
     helix
@@ -1820,13 +1708,12 @@ in {
     tcpdump
     gh
     antigravity-cli
-    # The same binary's Gemini API key route: `agy-gemini` sets modelProvider=gemini
-    # for one session, so Hydrogen runs without touching the account route.
+    # The same binary's Gemini API key route: `agy-gemini` sets modelProvider=gemini for one session, so Hydrogen runs without touching the account route.
     self.legacyPackages.${pkgs.stdenv.hostPlatform.system}.cli.ai.agy-gemini
     llm-agents.freebuff
     freebuff-headless
-    # Autonomous Cloud Workspace Seeder: sets up ~/Documents/nixconfig and ~/vaults/personal
-    # directly from upstream GitHub via GitHub CLI / HTTPS, avoiding missing SSH key blocks.
+    # Autonomous Cloud Workspace Seeder: sets up ~/Documents/nixconfig and ~/vaults/personal from
+    # upstream GitHub via gh/HTTPS, avoiding missing SSH key blocks.
     # Never clone over a notes checkout: flake/policies.nix#seeder-never-clones-over-notes.
     (let
       delphi-seed = writeShellApplication {
@@ -1842,9 +1729,8 @@ in {
                 echo "=== [delphi] Seeding Autonomous Cloud Workspace ==="
                 mkdir -p "$HOME/Documents" "$HOME/vaults"
 
-                # The credential helper belongs to `programs.gh`, not to this file; a second
-                # `!gh` entry shadowed it under a thin PATH. Why:
-                # docs/nix-patterns.md §"Agent failure modes".
+                # The credential helper belongs to `programs.gh`, not this file; a second `!gh` entry
+                # shadowed it under a thin PATH — docs/nix-patterns.md §"Agent failure modes".
                 if [ "$(git config --file "$HOME/.gitconfig" --get url.https://github.com/.insteadOf || true)" != "git@github.com:" ]; then
                   git config --file "$HOME/.gitconfig" url."https://github.com/".insteadOf "git@github.com:"
                 fi
@@ -1861,9 +1747,8 @@ in {
                     git clone --recurse-submodules https://github.com/shaoyanji/nixconfig.git "$REPO"
                   fi
                 else
-                  # Same read-before-write as the vault below: compare with origin
-                  # first (ls-remote writes nothing) and pull only on real drift, so a
-                  # checkout already at origin/main costs no fetch.
+                  # Same read-before-write as the vault below: compare with origin first (ls-remote
+                  # writes nothing) and pull only on real drift, so a checkout at origin/main costs no fetch.
                   if [ "$(git -C "$REPO" config --get url.https://github.com/.insteadOf || true)" != "git@github.com:" ]; then
                     git -C "$REPO" config url."https://github.com/".insteadOf "git@github.com:"
                   fi
@@ -1877,17 +1762,15 @@ in {
                   elif [ "$here" = "$there" ]; then
                     echo "--> $REPO is current at $(printf '%.8s' "$here") ($branch)"
                   elif [ "$there" = "$(git -C "$REPO" rev-parse "refs/remotes/origin/$branch" 2>/dev/null || true)" ]; then
-                    # origin has not moved since the last fetch, so the only commits
-                    # here are local ones: a pull could not bring anything in.
+                    # origin has not moved since the last fetch, so the only commits here are local: a pull could bring nothing in.
                     echo "--> $REPO is ahead of origin/$branch (local $(printf '%.8s' "$here")); not pulling"
                   else
                     echo "--> $REPO drifted: local $(printf '%.8s' "$here") -> origin $(printf '%.8s' "$there"); pulling"
                     git -C "$REPO" pull --recurse-submodules ||
                       echo "--> pull did not complete cleanly (see above); $REPO left as-is" >&2
                   fi
-                  # `submodule sync` and `update` rewrite every submodule's config
-                  # even when nothing is out of place, so they run only when one is
-                  # missing or pinned wrong ('-' uninitialised, '+' out of sync).
+                  # `submodule sync`/`update` rewrite every submodule's config even when nothing is
+                  # out of place, so they run only when one is missing or pinned wrong ('-' uninitialised, '+' out of sync).
                   pending=$(git -C "$REPO" submodule status --recursive 2>/dev/null | grep -c '^[-+]' || true)
                   if [ "$pending" -gt 0 ]; then
                     git -C "$REPO" submodule sync --recursive || true

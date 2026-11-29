@@ -6,7 +6,9 @@
 # record (each sweep deletes the word before it can ship), so the mistake is
 # seeded: a tracked markdown file in a scratch worktree gains one sentence
 # carrying the tell, outside any fence and outside the exempt paths. The gate
-# must name file:line; HEAD must stay clean.
+# must name file:line. A malformed vocabulary row must also stop the gate as
+# cannot-tell before any scan — a three-field row is silent drift otherwise.
+# HEAD must stay clean.
 #
 # Exit: 0 every case behaves, 1 a case regressed, 2 the fixture cannot run.
 set -uo pipefail
@@ -32,7 +34,17 @@ else
   echo "FAIL seeded tree: rc=$rc — expected a tell refusal"; echo "$out" | tail -6; fail=1
 fi
 
-# 2. The current tree passes.
+# 2. A malformed vocabulary row is cannot-tell, never a scan result. The
+#    three-field row is the silent shape: it would otherwise drop its mode.
+printf '7\tdelve\t\\bdelve\\b\n' >"$tmp/malformed.tsv"
+out=$(PROSE_TELLS="$tmp/malformed.tsv" bash "$repo/scripts/task/prose-tells.sh" 2>&1); rc=$?
+if [ $rc -eq 2 ] && echo "$out" | grep -q 'expected 4 tab-separated fields'; then
+  echo "ok   malformed vocabulary refused as cannot-tell"
+else
+  echo "FAIL malformed vocabulary: rc=$rc — expected exit 2 naming the row shape"; echo "$out" | tail -6; fail=1
+fi
+
+# 3. The current tree passes.
 if bash "$repo/scripts/task/prose-tells.sh" >/dev/null 2>&1; then
   echo "ok   HEAD passes"
 else

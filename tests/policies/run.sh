@@ -19,11 +19,12 @@
 # Those cases drive the predicates. The last section drives the GATE: a
 # `git archive HEAD` copy with `ddb19d1c^`'s script put back must make
 # `checks.<system>.policies` exit nonzero and name the rule; a citation to an id
-# the corpus lacks, a rule stripped of its only citation, and one wrong line
-# count in `flake/prose-budget.nix` must each fail by name; and the restored
-# tree must pass. A predicate that can fail is not a gate that does: the throw,
-# the citation checks and the exit status are what CI refuses on, so each gets
-# its own red.
+# the corpus lacks, a rule stripped of its only citation, one wrong line count in
+# `flake/prose-budget.nix`, an override naming no policy and a class table that
+# disagrees with the gates must each fail by name; and the restored tree must
+# pass. A predicate that can fail is not a gate that does: the throw, the
+# citation checks and the exit status are what CI refuses on, so each gets its
+# own red.
 #
 # Exit: 0 every case behaves, 2 the fixture cannot run.
 set -uo pipefail
@@ -52,6 +53,22 @@ git archive eddcd110 -- AGENTS.md .agents modules/user/ai flake/prose-budget.nix
   exit 2
 }
 
+# The head half reads the committed tree, not the checkout: it is also the tree
+# the gate is built on. A neighbour's dirty file cannot decide a result, and a
+# worktree another process creates and deletes mid-eval (`wt23` did) cannot break
+# the `.git` walk that `builtins.getFlake <checkout>` performs.
+system="$(nix eval --impure --raw --expr builtins.currentSystem)"
+tree="$tmp/gate-tree"
+mkdir -p "$tree"
+git archive HEAD | tar -x -C "$tree" 2>/dev/null || {
+  echo "fixture: cannot archive HEAD for the gate tree" >&2
+  exit 2
+}
+# The submodule carries no git archive content; the predicates guard on its
+# presence, so an absent copy is fine and a present one keeps the tree whole.
+mkdir -p "$tree/modules/secrets"
+cp -a "$repo/modules/secrets/." "$tree/modules/secrets/" 2>/dev/null
+
 cp .github/workflows/nixcachix.yml "$tmp/wf-head.yml"
 # The same command with the flags behind the quoted attribute: the key set is
 # still repeated, so the rule holds and the position must not matter.
@@ -67,20 +84,20 @@ printf '%s\n' '#!/usr/bin/env bash' 'secret=$(sops -d --extract "[\"k\"]" "$1")'
 
 cat >"$tmp/probe.nix" <<EOF
 let
-  f = builtins.getFlake (toString $repo);
-  c = import $repo/flake/policies.nix {lib = f.inputs.nixpkgs.lib;};
+  f = builtins.getFlake (toString $tree);
+  c = import $tree/flake/policies.nix {lib = f.inputs.nixpkgs.lib;};
   p = c.probes;
 in {
   budgetPast = p.budget $tmp/past;
-  budgetHead = p.budget (toString $repo);
+  budgetHead = p.budget (toString $tree);
   ciPast = p.ciKeys (builtins.readFile $tmp/wf-past.yml);
   ciHead = p.ciKeys (builtins.readFile $tmp/wf-head.yml);
   ciFlagsAfter = p.ciKeys (builtins.readFile $tmp/wf-flags-after.yml);
   ciKeyElsewhere = p.ciKeys (builtins.readFile $tmp/wf-elsewhere.yml);
   secretsPast = p.secretsScript "scripts/task/alwaysdata.sh" (builtins.readFile $tmp/spells.sh);
-  secretsHead = p.secretsScript "scripts/task/alwaysdata.sh" (builtins.readFile $repo/scripts/task/alwaysdata.sh);
+  secretsHead = p.secretsScript "scripts/task/alwaysdata.sh" (builtins.readFile $tree/scripts/task/alwaysdata.sh);
   secretsReader = p.secretsScript "scripts/task/reader.sh" (builtins.readFile $tmp/reader.sh);
-  secretsHelper = p.secretsScript "scripts/task/lib/paths.sh" (builtins.readFile $repo/scripts/task/lib/paths.sh);
+  secretsHelper = p.secretsScript "scripts/task/lib/paths.sh" (builtins.readFile $tree/scripts/task/lib/paths.sh);
 }
 EOF
 
@@ -151,19 +168,6 @@ else
 fi
 
 echo "== the gate"
-# Today's commit, not the working tree: the copy is the committed one, so a
-# neighbour's uncommitted edit cannot be the reason this section goes red.
-system="$(nix eval --impure --raw --expr builtins.currentSystem)"
-tree="$tmp/gate-tree"
-mkdir -p "$tree"
-git archive HEAD | tar -x -C "$tree" 2>/dev/null || {
-  echo "fixture: cannot archive HEAD for the gate tree" >&2
-  exit 2
-}
-# The submodule carries no git archive content; the predicates guard on its
-# presence, so an absent copy is fine and a present one keeps the tree whole.
-mkdir -p "$tree/modules/secrets"
-cp -a "$repo/modules/secrets/." "$tree/modules/secrets/" 2>/dev/null
 gate() {
   nix build --no-link --builders "" "path:$tree#checks.$system.policies"
 }
@@ -237,7 +241,36 @@ fi
 gate_red "a tree whose prose budget disagrees with agent-browser" \
   "✗ agent-prose-budget" ".agents/skills/agent-browser/SKILL.md" "$tmp/gate-budget-red.log"
 restore flake/prose-budget.nix
-gate_green "the tree passes again once the citations and budget are back" "$tmp/gate-final.log"
+
+# An override that names no policy: it silences nothing and hides nothing, and
+# the table must refuse it before it can be used to excuse a real failure.
+sed 's|^\( *\)overrides = {};|\1overrides = { no-such-policy = { because = "x"; evidence = "y"; since = "2026-01-01"; }; };|' \
+  "$tree/flake/epistemics.nix" >"$tmp/epistemics.nix"
+cmp -s "$tmp/epistemics.nix" "$tree/flake/epistemics.nix" && {
+  echo "fixture: the override plant matched nothing" >&2
+  exit 2
+}
+cat "$tmp/epistemics.nix" >"$tree/flake/epistemics.nix"
+gate_red "an override that names no policy" \
+  "epistemics override is not a fact (flake/epistemics.nix):" "no-such-policy" "$tmp/gate-overturn.log"
+restore flake/epistemics.nix
+
+# The classification table: a class this page declares that the gate table does
+# not hold is the class that gets patched ad hoc next time. A fifth row keeps
+# `issue-classes-have-one-home` holding (it needs the four to be present), which
+# is what leaves the parity check as the throw under test.
+sed '/^| `capacity` |/a | `flaky` | a failure the table has no gate for | a run | name the class |' \
+  "$tree/docs/issue-classes.md" >"$tmp/issue-classes.md"
+cmp -s "$tmp/issue-classes.md" "$tree/docs/issue-classes.md" && {
+  echo "fixture: the class-row plant matched nothing" >&2
+  exit 2
+}
+cat "$tmp/issue-classes.md" >"$tree/docs/issue-classes.md"
+gate_red "a class table that disagrees with the gates" \
+  "the error-classification table and docs/issue-classes.md disagree:" "flaky" "$tmp/gate-classes.log"
+restore docs/issue-classes.md
+
+gate_green "the tree passes again once every plant is restored" "$tmp/gate-final.log"
 
 echo "== resolver message"
 err="$(NIXCONFIG_ROOT="$tmp" bash -c '. "$1/scripts/task/lib/paths.sh"; secret_get "[\"k\"]"' _ "$repo" 2>&1 >/dev/null)"

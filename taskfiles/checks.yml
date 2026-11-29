@@ -775,7 +775,8 @@ tasks:
     summary: >
       A worktree's MANUAL.md gains one sentence carrying `delve`, a `gate` row
       in modules/config/prose-tells.tsv. The gate must refuse, file:line
-      named; HEAD stays clean. Seeded, not replayed — each unslop sweep
+      named; a three-field vocabulary row must exit 2 as cannot-tell before
+      any scan. HEAD stays clean. Seeded, not replayed — each unslop sweep
       deletes the word before it ships.
     cmds:
       - bash tests/prose/run.sh

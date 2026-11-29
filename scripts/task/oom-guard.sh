@@ -22,7 +22,15 @@
 #   * /proc/vmstat oom_kill increases            -> abort, someone was killed
 #   * memory PSI full avg10  > MEM_PRESSURE      -> abort, tasks stalling on reclaim
 #   * io     PSI full avg10  > IO_PRESSURE       -> abort, storage is the bottleneck
-#   * MemAvailable          < MIN_AVAIL_MB       -> abort, about to thrash
+#   * MemAvailable          < MIN_AVAIL_MB       -> abort, but ONLY when the drop from
+#     this run's own baseline exceeds AVAIL_MARGIN_MB. The absolute floor alone false-
+#     fires on any host whose ambient level already sits below it: lumi (960 MiB +
+#     3 GiB zram) idles at ~280 MiB available BY DESIGN, its eval fits in the zram
+#     cushion (measured 2026-11-29: dip to 36 MiB, ~240 MiB swapped, rc 0, no PSI
+#     catastrophe), and the unadjusted floor aborted every guarded command 1 s in —
+#     the pre-existing-state bug the PSI thresholds already solve below. Marginal
+#     consumption is what a watchdog can fairly blame on the command; reclaim stalls
+#     remain PSI's job either way.
 #   /proc/vmstat is read directly rather than grepping the journal: it is an
 #   exact counter and costs no I/O on a host whose journal is already busy.
 #
@@ -55,6 +63,7 @@ LABEL="cmd"
 MEM_PRESSURE=${MEM_PRESSURE:-40}
 IO_PRESSURE=${IO_PRESSURE:-60}
 MIN_AVAIL_MB=${MIN_AVAIL_MB:-400}
+AVAIL_MARGIN_MB=${AVAIL_MARGIN_MB:-384}
 PRESSURE_MARGIN=${PRESSURE_MARGIN:-5}
 
 while [ $# -gt 0 ]; do
@@ -81,6 +90,7 @@ before_oom=$(oom_events); before_oom=${before_oom:-0}
 # is driving it up".
 base_mem=$(psifull /proc/pressure/memory); base_mem=${base_mem:-0}
 base_io=$(psifull /proc/pressure/io); base_io=${base_io:-0}
+base_avail=$(avail_mb); base_avail=${base_avail:-9999}
 mem_limit=$(awk -v t="$MEM_PRESSURE" -v b="$base_mem" -v m="$PRESSURE_MARGIN" 'BEGIN{l=b+m; if (l<t) l=t; printf "%g", l}')
 io_limit=$(awk -v t="$IO_PRESSURE" -v b="$base_io" -v m="$PRESSURE_MARGIN" 'BEGIN{l=b+m; if (l<t) l=t; printf "%g", l}')
 
@@ -127,8 +137,8 @@ while kill -0 "$pid" 2>/dev/null; do
       abort_reason="memory pressure full avg10=${mfull}% > ${mem_limit}% (baseline ${base_mem}%)"
     elif awk -v a="$iofull" -v b="$io_limit" 'BEGIN{exit !(a>b)}'; then
       abort_reason="io pressure full avg10=${iofull}% > ${io_limit}% (baseline ${base_io}%)"
-    elif [ "$avail" -lt "$MIN_AVAIL_MB" ]; then
-      abort_reason="MemAvailable ${avail} MiB < ${MIN_AVAIL_MB} MiB"
+    elif [ "$avail" -lt "$MIN_AVAIL_MB" ] && [ $((base_avail - avail)) -gt "$AVAIL_MARGIN_MB" ]; then
+      abort_reason="MemAvailable ${avail} MiB < ${MIN_AVAIL_MB} MiB after a $((base_avail - avail)) MiB drop from baseline ${base_avail} MiB (budget ${AVAIL_MARGIN_MB} MiB)"
     fi
 
     if [ -n "$abort_reason" ]; then

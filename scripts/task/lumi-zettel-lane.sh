@@ -16,6 +16,7 @@
 
 set -euo pipefail
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 VAULT="${ZETTEL_VAULT:-/home/devji/vaults/personal}"
 WORKSPACE="${ZETTEL_WORKSPACE:-/home/devji/.zeroclaw/workspace}"
 SPOOL="${ZETTEL_SPOOL:-$WORKSPACE/zettel-spool}"
@@ -439,7 +440,12 @@ for p in json.load(open(sys.argv[1]))["paths"]:
   local new_commit
   new_commit="$(git -C "$wt" rev-parse HEAD)"
 
-  if ! (cd "$wt" && git push origin HEAD:refs/heads/main) >"$tmpdir/push.log" 2>&1; then
+  if ! (
+    cd "$wt" &&
+      bash "$SCRIPT_DIR/push-guard.sh" origin main &&
+      git push origin HEAD:refs/heads/main &&
+      bash "$SCRIPT_DIR/push-guard.sh" --post origin main
+  ) >"$tmpdir/push.log" 2>&1; then
     # scrub anything that looks like a credential before recording
     fail_state "$id" "git push failed: $(sed -E 's/[A-Za-z0-9_\-]{20,}/<redacted>/g' "$tmpdir/push.log" | tail -1)"
   fi

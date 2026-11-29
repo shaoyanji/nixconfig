@@ -220,9 +220,9 @@ task checks:dns:failover                 # reads the group from frieren's declar
 task checks:dns:failover RESOLVERS="192.168.3.25 192.168.3.3"   # both must answer the zone
 ```
 
-Exit **0** = the group answers the zone and is redundant; **1** = a listed resolver
-did not answer, or the VIP answered from two MACs (split brain); **2** = cannot be
-evaluated (fewer than two members and no VIP that answered with a single owner).
+Exit **0** = the group answers and is redundant; **1** = a resolver did not answer, or
+the VIP has two owners (two MACs on the wire, or one address on two interfaces of one
+host); **2** = cannot be evaluated (fewer than two members, no single-owner VIP).
 
 Redundancy has two shapes and the check must not confuse them: with a VIP `resolvers`
 holds **one** address, so a single entry is correct and the proof is that address

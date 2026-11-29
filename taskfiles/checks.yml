@@ -2263,13 +2263,13 @@ tasks:
   checks:dns:failover:
     desc: Verify the DNS resolver group answers the wildcard zone and can fail over (HC-3)
     summary: >
-      Reads profiles.dnsFailover from HOST (default frieren) — so it cannot drift
-      from the declaration — digs the wildcard zone at every resolver, and probes a
-      declared VIP for two answering MACs (split brain). Redundancy is either >=2
-      literal resolvers, or one VIP owned by exactly one MAC. Exit 0 = redundant,
-      1 = a resolver did not answer or the VIP had two owners, 2 = one member and no
-      probed VIP: the primary answers, failover is unproven. Probes a subdomain
-      (NAME=, default hc3-check.<zone>), not the apex, which carries an override.
+      Reads profiles.dnsFailover from HOST (frieren) so it cannot drift from the
+      declaration, digs the wildcard zone at every resolver, and proves the VIP has
+      one owner: two reply MACs, or an address `ip` shows configured twice, which ARP
+      misses. Redundancy is >=2 literal resolvers, or one VIP owned by exactly one
+      MAC. Exit 0 = redundant, 1 = a resolver did not answer or the VIP had two
+      owners, 2 = one member and no single-owner VIP: the primary answers, failover
+      is unproven. Probes a subdomain (NAME=, default hc3-check.<zone>), not the apex.
       Vars: HOST=, RESOLVERS=, NAME=, EXPECT=, VIP=, IFACE=.
     cmds:
       - HOST={{.HOST | default "frieren"}} RESOLVERS="{{.RESOLVERS | default ""}}" NAME="{{.NAME | default ""}}" IFACE={{.IFACE | default ""}} bash scripts/task/dns-failover-check.sh

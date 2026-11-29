@@ -11,8 +11,8 @@
 #   * the group has more than one member, i.e. there is somewhere to fail over
 #     TO. A one-member "group" is a single point of failure, not HA, so this is
 #     reported as *not evaluable* rather than as a pass.
-# When a `virtualIp` is declared it also looks for two owners of the VIP on the
-# wire (two distinct ARP reply MACs = split brain).
+# When a `virtualIp` is declared it also proves the VIP has one owner: a duplicate
+# configured twice on this host is read from `ip`, two reply MACs from `arping`.
 #
 # Two deliberate choices, both learned from the live host:
 #   * Probe a SUBDOMAIN (`NAME`, default `hc3-check.<zone>`), not the apex.
@@ -177,10 +177,10 @@ if [ -n "$vip" ]; then
   # A duplicate on this host is provable without privileges: `ip` lists every place
   # the address is configured, and two interfaces is two owners whatever keepalived
   # elects. This runs before any ARP probe because the probe cannot see it.
-  vip_ifaces="$(ip -o -4 addr show 2>/dev/null | awk -v v="$vip" '{split($4, a, "/"); if (a[1] == v) print $2}')"
+  vip_ifaces="$(ip -o -4 addr show 2>/dev/null | awk -v v="$vip" '{split($4, a, "/"); if (a[1] == v) print $2 ":" $4}')"
   vip_iface_count="$(printf '%s\n' "$vip_ifaces" | grep -c . || true)"
   if [ "$vip_iface_count" -gt 1 ]; then
-    echo "FAIL  VIP ${vip} is configured on ${vip_iface_count} interfaces of this host — a second copy is a duplicate address, not failover:"
+    echo "FAIL  VIP ${vip} is configured ${vip_iface_count} times on this host — a second copy is a duplicate address, not failover:"
     printf '        %s\n' $vip_ifaces
     echo "        Each copy answers ARP for ${vip}, so the peer can never take the traffic cleanly."
     echo "        A leased or static address on the VIP is the owner to remove, not keepalived."

@@ -13,6 +13,7 @@
     ".agents/skills/aria2-queue-download/SKILL.md" = 73;
     ".agents/skills/atuin/SKILL.md" = 155;
     ".agents/skills/bountystash/SKILL.md" = 73;
+    ".agents/skills/cachix-substitute-deploy/SKILL.md" = 79;
     ".agents/skills/brainstorm/SKILL.md" = 81;
     ".agents/skills/burgernas/SKILL.md" = 116;
     ".agents/skills/calendar/SKILL.md" = 200;

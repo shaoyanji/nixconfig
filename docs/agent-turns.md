@@ -255,6 +255,26 @@ A public probe must fail: the mount is `(tailnet only)` in `tailscale serve
 status`, port 8449 is not in `networking.firewall.allowedTCPPorts`, and nothing
 in nginx points at it. From the open internet the port is closed.
 
+## Posting through a resolver that cannot see the tailnet
+
+Measured on lumi 2026-11-29: `/etc/resolv.conf` is `8.8.8.8` and tailscaled runs
+with `--accept-dns` off, so no `.ts.net` name resolves system-wide and every
+turn posted from that host queued forever — the offline fallback, meant for a
+dead endpoint, had become the only path on a live one. The system-level fix is
+not obviously safe: `tailscale set --accept-dns=true` rewrites `resolv.conf` to
+the tailnet resolvers, and a host whose only DNS then depends on frieren being
+up has traded a coordination failure for an availability one.
+
+The poster's answer is narrower (`b522fd7b`): a curl exit 6 makes
+`xs-turn-post.sh` resolve the endpoint host through `100.100.100.100` — the
+tailscale client answers MagicDNS there regardless of `resolv.conf` — and retry
+once, pinned with `--resolve` so TLS still verifies the hostname. An explicit
+`XS_TURNS_RESOLVE="host:port:ip"` override wins over the fallback; a missing
+`nslookup` or an empty answer degrades to the original queue path. The read
+side (`xs-turn-list.sh`, `xs-notify.sh`) does not have the fallback, so a
+filtered read on such a host still needs the override — the write path was the
+one that corrupts the ledger when it silently never lands.
+
 ## Export, restore, rollback
 
 The store exists on delphi only, so delphi exports it on a timer and ships the

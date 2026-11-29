@@ -26,12 +26,25 @@
 # The list only shrinks — routing a caller means deleting its row in the same
 # commit.
 #
-# EXIT 0 every direct push is named; 1 a bypass or a stale row; 2 cannot tell.
+# The gate also proves its own detector. A list comparison that has only ever
+# been run against a clean tree cannot tell "no bypass" from "a scan that reads
+# nothing", so every run replays a real past tree: the sops helper as it stood
+# before it was routed (`1c736336:scripts/task/sops-edit-commit.sh`), which
+# pushed master directly with no guard mention. The replay must exit 1 and name
+# the file; if it passes, the gate is decorative and fails instead of reporting
+# green. `PUSH_CALLERS_FIXTURE_AT=<sha>:<path>` points the replay elsewhere (used
+# to show the check has teeth), `PUSH_CALLERS_FIXTURE=0` skips it.
+#
+# EXIT 0 every direct push is named; 1 a bypass, a stale row, or a replay that
+# does not refuse; 2 cannot tell.
 # ==============================================================================
 set -uo pipefail
 
-repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+repo="${PUSH_CALLERS_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
 cd "$repo" || exit 2
+fixture="${PUSH_CALLERS_FIXTURE:-1}"
+fixture_at="${PUSH_CALLERS_FIXTURE_AT:-1c736336:scripts/task/sops-edit-commit.sh}"
+self="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
 
 allow="${PUSH_CALLERS_ALLOWLIST:-$repo/modules/config/push-callers.tsv}"
 
@@ -106,6 +119,43 @@ while IFS=$'\t' read -r path want why; do
     fail=1
   fi
 done <"$allow"
+
+# The replay: a real past tree, a real bypass, and the refusal this gate owes.
+replay() {
+  local sha path tree out rc
+  sha="${fixture_at%%:*}"
+  path="${fixture_at#*:}"
+  if ! git rev-parse --git-dir >/dev/null 2>&1; then
+    echo "ok   the past-mistake replay needs a git checkout; not available here"
+    return 0
+  fi
+  if ! git cat-file -e "$sha:$path" 2>/dev/null; then
+    echo "FAIL the replay cannot read $sha:$path — the fixture points at nothing" >&2
+    return 1
+  fi
+  tree="$(mktemp -d "${TMPDIR:-/tmp}/push-callers-XXXXXX")" || return 1
+  mkdir -p "$tree/$(dirname "$path")" "$tree/scripts/task" "$tree/taskfiles" "$tree/modules/config"
+  git show "$sha:$path" >"$tree/$path"
+  : >"$tree/modules/config/push-callers.tsv"
+  out="$(PUSH_CALLERS_ROOT="$tree" PUSH_CALLERS_ALLOWLIST="$tree/modules/config/push-callers.tsv" PUSH_CALLERS_FIXTURE=0 bash "$self" 2>&1)"
+  rc=$?
+  rm -rf "$tree"
+  if [ "$rc" -ne 1 ]; then
+    echo "FAIL the replay returned $rc on a past tree that pushed directly ($sha:$path) — expected 1" >&2
+    printf '%s\n' "$out" | sed 's/^/    /' >&2
+    return 1
+  fi
+  if ! printf '%s' "$out" | grep -q -- "$path"; then
+    echo "FAIL the replay refused without naming $path" >&2
+    return 1
+  fi
+  echo "ok   the past mistake is refused: $sha:$path pushed directly and is named"
+  return 0
+}
+
+if [ "$fixture" = 1 ]; then
+  replay || fail=1
+fi
 
 if [ "$fail" -ne 0 ]; then
   echo "push callers: $total direct push(es) in $files file(s); route one through scripts/task/git-push.sh or push-guard.sh and delete its row"

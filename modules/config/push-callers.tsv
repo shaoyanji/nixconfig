@@ -3,5 +3,9 @@
 # longer matches, and a row whose occurrences are gone. The list only shrinks:
 # routing a caller through scripts/task/git-push.sh or push-guard.sh deletes its
 # row in the same commit.
+#
+# The gate replays 1c736336:scripts/task/sops-edit-commit.sh — a real tree where
+# this file pushed master with no guard — and fails if it does not refuse it.
+# No row is needed for that replay: it runs against an empty allowlist on purpose.
 scripts/task/codespace.sh	1	pushes a bundle ref fetched out of the codespace; the source is that ref, not HEAD, so only --post can assert the result
 taskfiles/dev.yml	2	force-pushes the scratch `update` branch, which is non-fast-forward by design and the guard refuses on ancestry

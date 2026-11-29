@@ -755,9 +755,10 @@ tasks:
       without the resolver, `eddcd110` records agent-browser at 187 against 201
       (instabox 167/200), and `9d768615^` still chose a tier by comparing
       `hostName`. The gate, on a `git archive HEAD` copy, must refuse that past
-      module, a planted script, a dangling citation, an uncited rule, a wrong
-      prose-budget count, a dead override and a class the table lacks — each by
-      name — and pass once restored. Nine gate invocations, no network.
+      module, a planted script, stray root markdown, a dangling citation, an
+      uncited rule, a wrong prose-budget count, a dead override and a class the
+      table lacks — each by name — and pass once restored. Ten gate invocations,
+      no network.
     cmds:
       - bash tests/policies/run.sh
 

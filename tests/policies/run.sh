@@ -24,8 +24,9 @@
 #
 # Those cases drive the predicates. The last section drives the GATE: a
 # `git archive HEAD` copy with `ddb19d1c^`'s script put back must make
-# `checks.<system>.policies` exit nonzero and name the rule; a citation to an id
-# the corpus lacks, a rule stripped of its only citation, one wrong line count in
+# `checks.<system>.policies` exit nonzero and name the rule; a root markdown
+# file outside the living/pointer list, a citation to an id the corpus lacks, a
+# rule stripped of its only citation, one wrong line count in
 # `flake/prose-budget.nix`, an override naming no policy and a class table that
 # disagrees with the gates must each fail by name; and the restored tree must
 # pass. A predicate that can fail is not a gate that does: the throw, the
@@ -252,6 +253,14 @@ git show 9d768615^:modules/user/ai/default.nix >"$tree/modules/user/ai/default.n
 gate_red "a tree carrying the past hostname-gated module" \
   "policy violated:" "✗ capabilities-are-traits-not-names" "$tmp/gate-hostname.log"
 restore modules/user/ai/default.nix
+
+# A root markdown file outside the living/pointer list is a new document in the
+# one place the corpus says documents do not go. The detail must name the file:
+# the policy id alone would not tell the operator which stray page to move.
+printf '%s\n' '# A document in the wrong place' >"$tree/STRAY-ROOT.md"
+gate_red "a tree carrying stray root markdown" \
+  "✗ root-markdown-closed" "STRAY-ROOT.md" "$tmp/gate-root-markdown.log"
+rm "$tree/STRAY-ROOT.md"
 
 # A citation to an id the corpus does not have: Obsidian greys it out and the
 # graph drops the edge, so the rule becomes unreachable without anyone noticing.

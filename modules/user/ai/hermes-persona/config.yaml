@@ -211,6 +211,8 @@ fallback_providers:
     model: laguna-xs-2.1-uncensored:free
     base_url: https://crowllm.com/v1
     key_env: CROWLLM_API_KEY
+  - provider: nous
+    model: deepseek/deepseek-v4.1-flash
   - provider: custom
     model: qwen/qwen3.8-27b:free
     base_url: https://llm.onerouter.pro/v1

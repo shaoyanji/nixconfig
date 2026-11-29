@@ -1437,6 +1437,21 @@
         No change is scheduled before that measurement.
       '';
     };
+    handoff-lumi-sync-steady-state = {
+      title = "Lumi sync lanes: green battery, vacuous push, both correct";
+      kind = "handoff";
+      status = "DELIVERED";
+      date = "2026-11-29";
+      summary = "The recurring lumi sync lane fast-forwards onto origin/main and runs checks:quick; a clean ff creates no commit, so a vacuous push is the correct outcome, not a missing step. Measured 2026-11-29: 132 legs, 645 assertions green at 83e30a81.";
+      refs = {
+        hosts = ["lumi"];
+        tasks = ["checks:quick"];
+      };
+      body = ''
+        Shape: fetch, ff-rebase, bounded checks:quick (~13 min on lumi), push only if a commit exists.
+        Steady state is zero divergence; the battery is the deliverable and the xs done names the verified HEAD either way.
+      '';
+    };
     queue-rules = {
       title = "Queue rules — how an item moves";
       kind = "handoff";
@@ -8061,17 +8076,13 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-        Scout 2026-11-25m: germantechjobs answered at sha256 cf313395 with 586 items, byte-identical to
-        25i, so flat is a hash and not a judgement — 81 devops/SRE/platform/infrastructure titles left 35
-        unheld rows at 32 employers, nearly all in-house Windows and VMware administration the h and l
-        sweeps had already refused. The other boards answered and carried nothing in lane.
-        Stepstone answered 200 this time and its embedded JSON yielded 24 listings: ten employers the
-        ledger already holds and nine it did not. Each detail page was read before any row was written;
-        six survived, at scouted under origin scout-2026-11-25m, each carrying its ad's stack in its ledger
-        row. Refused on shape: Bertrandt (client placement), Bank11 (first experience), Ratbacher (agency),
-        LearnWise (a training course), RockQ, alphacaps and sino as earlier sweeps refused them.
-        Exit: Stepstone moved while the feed stayed flat, so the next sweep reads Stepstone first and
-        treats a germantechjobs hash match as no evidence either way. The 2026-12-07 hold covers all six.
+        Scout 2026-11-25m: germantechjobs byte-identical to 25i at sha256 cf313395 — flat is a hash, not
+        a judgement; its titles were in-house Windows/VMware administration already refused. Stepstone's
+        embedded JSON yielded 24 listings, nine unheld; six survived a full read at scouted under origin
+        scout-2026-11-25m, stack in each ledger row. Refused on shape: Bertrandt (client placement),
+        Bank11 (first experience), Ratbacher (agency), LearnWise (training course), RockQ, alphacaps, sino.
+        Exit: read Stepstone first; a germantechjobs hash match is no evidence either way. The 2026-12-07
+        hold covers all six.
       '';
     };
 
@@ -8089,19 +8100,15 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-        Sweep 2026-11-25n: the feed flat at sha256 cf313395 again, and three employers 25m had counted as
-        held were not. Stepstone's bytes moved (sha dc2db6c6) while its listing set did not: the same 24
-        employers in the same roles, and 25m's note recorded ten of them as already in the ledger —
-        Ehrhardt + Partner, Randstad Digital and Medical AI among them — judged six, refused Bertrandt and
-        Bank11, and left devops excellence without a verdict.
-        Three rows land at scouted, origin scout-2026-11-25n: Ehrhardt + Partner (DevOps), Medical AI
-        Analytics (DevOps, GPU Kubernetes), devops excellence (DevOps, client service work), each stack in
-        its ledger row. Randstad Digital is refused: a mandant search, and the ledger already holds
-        Randstad Professional at contacted, which the 180-day rule extends to the group.
-        Dedupe lesson: subset matching on name tokens missed Randstad Digital because its ledger entry
-        carries a different second word; the house name has to be tested on its own.
-        Exit: the boards are not exhausted, they did not move — the 25m gap was bookkeeping, not supply.
-        The 2026-12-07 hold covers all three rows and nothing was sent.
+        Sweep 2026-11-25n: the feed flat at sha256 cf313395 again; Stepstone's bytes moved (dc2db6c6)
+        but its listing set did not — and three employers 25m counted as held were not. Three rows land
+        at scouted, origin scout-2026-11-25n: Ehrhardt + Partner (DevOps), Medical AI Analytics (DevOps,
+        GPU Kubernetes), devops excellence (DevOps, client service work). Randstad Digital is refused: the
+        ledger holds Randstad Professional at contacted, which the 180-day rule extends to the group.
+        Dedupe lesson: subset matching on name tokens missed it because the ledger entry carries a
+        different second word; test the house name on its own.
+        Exit: the boards did not move — the 25m gap was bookkeeping, not supply. The 2026-12-07 hold
+        covers all three rows and nothing was sent.
       '';
     };
     intent-capability-spec = {

@@ -13,31 +13,6 @@
   );
   tmuxSocket = "${cfg.dataDir}/runtime/agent-tmux.sock";
   xsCurlHome = "${cfg.dataDir}/curl-home";
-  zeroclawForbiddenPaths = [
-    "/etc"
-    "/root"
-    "/home"
-    "/usr"
-    "/bin"
-    "/sbin"
-    "/lib"
-    "/opt"
-    "/boot"
-    "/dev"
-    "/proc"
-    "/sys"
-    "/var"
-    "/tmp"
-    "~/.ssh"
-    "~/.gnupg"
-    "~/.aws"
-    "~/.config"
-    "${cfg.dataDir}/data"
-    "${cfg.dataDir}/config.toml"
-    "${cfg.dataDir}/config.toml.v3.backup"
-    "${cfg.dataDir}/.secret_key"
-    "${cfg.dataDir}/hotfix-native-flat"
-  ];
   fleetWorkerSkill = pkgs.writeText "fleet-worker-plane-SKILL.md" ''
     ---
     name: fleet-worker-plane
@@ -1457,9 +1432,11 @@
         "${config.xdg.cacheHome}/qmd"
         cfg.repoDir
         (lib.dirOf tmuxSocket)
-        cfg.dataDir
+        "${cfg.dataDir}/cache"
+        "${cfg.dataDir}/curl-home"
+        "${cfg.dataDir}/shared"
+        "${cfg.dataDir}/state"
       ];
-      forbidden_paths = zeroclawForbiddenPaths;
       shell_env_passthrough = [
         "XDG_CACHE_HOME"
         "XDG_STATE_HOME"

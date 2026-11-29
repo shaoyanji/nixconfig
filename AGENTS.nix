@@ -967,18 +967,22 @@
     };
     dns-second-resolver = {
       title = "DNS failover — a second always-on resolver";
-      kind = "open";
+      kind = "proposal";
       status = "BLOCKED";
       priority = "P1";
-      date = "2026-10-19";
-      summary = "One resolver is a single point of failure. The module and the check exist; the blocker is hardware, not code.";
+      date = "2026-11-29";
+      summary = "One resolver is a single point of failure; minyx declares the secondary role, so the blocker is a node that answers, not code.";
       refs = {
-        modules = ["modules/net/dns/failover.nix" "hosts/frieren/dns.nix"];
+        hosts = ["minyx" "frieren"];
+        modules = ["modules/net/dns/failover.nix" "hosts/frieren/dns.nix" "hosts/minyx/dns.nix"];
         tasks = ["checks:dns:failover"];
         docs = ["docs/dns-failover.md"];
       };
       body = ''
-        Exit: `checks:dns:failover` exits 0 (not 2); stopping frieren's resolver leaves clients resolving. `BLOCKED` names the blocker: no second always-on node is provisioned.
+        Keep minyx (Pi 3B, blocky, priority 1) as the second member, or accept one resolver;
+        delphi has no LAN leg and fern roamed off the stack (55c1477c).
+        Blocker: 192.168.3.3 was silent on 2026-11-26 and no LAN address is in the inventory.
+        Exit: `checks:dns:failover` 0; then stopping frieren's resolver still resolves.
       '';
     };
     steamlink-ble-vantage = {

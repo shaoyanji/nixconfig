@@ -3,32 +3,20 @@
   self,
   lib,
   inventory,
-  # flake/host-inventory.nix — the composition registry (kind, features,
-  # modules, hmFeatures per host). Injected as a module arg so a module can
-  # read a host's own declared lists instead of a global default.
+  # flake/host-inventory.nix — the composition registry, injected as a module arg
   hostInventory,
-  # Every file under modules/, named (flake/nix-registry.nix). Chains name
-  # the architecture's feature lists — the shape is note arch-shape.
-  # modules instead of pointing at them; the walk is the one list.
+  # Every file under modules/, named (flake/nix-registry.nix), so a chain names
+  # a feature list and the walk is the one list.
   moduleFiles,
 }: let
-  # Compiled fleet inventory (lib/inventory.nix), injected into EVERY chain:
-  # every host kind gets `{inventory, ...}` as a module argument and the
-  # read-only `config.fleet.inventory`, parsed once at flake level. `_module.args`
-  # is deliberate: a leaf read (`inventory.hosts.fern.role`) stays lazy.
-  # Two modules, not one: the module system rejects `_module` at the top level
-  # of a module that also declares `options`/`config` ("unsupported attribute
-  # `_module` … move all of them into the explicit `config` attribute").
+  # lib/inventory.nix, injected into every chain: `_module.args` keeps a leaf
+  # read lazy. Two modules, not one — the module system rejects `_module` at the
+  # top level of a module that also declares `options`/`config`.
   #
-  # `user` is the same shape and arrives for the same reason: the constants in
-  # `modules/global/user.nix` used to be reached by relative path from 23
-  # modules, which is the one edge the registry could not name. A module takes
-  # `user` as an argument, so the file has one name (`.#modules."global.user"`)
-  # and a rename fails `checks.nix-registry` instead of an eval.
+  # `modules/global/user.nix` arrives as `user`, one name
+  # (`.#modules."global.user"`), so a rename fails `checks.nix-registry`.
   #
-  # `systemdJobs` joins it for the identical reason: the timer/daemon skeleton
-  # was restated as `import ../../lib/systemd-jobs.nix` in ten service modules
-  # and one host file — the same unnamed edge.
+  # `lib/systemd-jobs.nix` as `systemdJobs`: the same unnamed edge.
   appendModules = extra: mods: mods ++ extra;
   inventoryModules = [
     {
@@ -75,9 +63,8 @@
       }
       moduleFiles.global
       moduleFiles."global.tailscale-policy"
-      # llm-agents.nix: prebuilt AI agent CLI packages under pkgs.llm-agents.<name>
-      # Exposing the flake's packages attribute set directly ensures 100% cache hits
-      # from https://cache.numtide.com instead of compiling from source.
+      # pkgs.llm-agents.<name> from the flake's own packages, so cache.numtide.com
+      # answers instead of a source build.
       {
         nixpkgs.overlays = [
           (import self.nixFiles.overlays."simplex-chat.nix")
@@ -90,10 +77,8 @@
       }
     ];
   # The Linux plumbing every NixOS-assembly feature shares: systemd policy,
-  # Determinate Nix (one Nix binary for every NixOS host — see the module
-  # header for the priority and registry traps), and HM integration. `nixos`
-  # and `containers` add sops/nix-index; `demo` opts out of those two but takes
-  # the same floor rather than restating it.
+  # Determinate Nix and HM integration. `nixos`/`containers` add sops+nix-index;
+  # `demo` takes the same floor without them.
   linuxSupport = [
     moduleFiles."global.linux-systemd"
     moduleFiles."global.determinate-nix"
@@ -107,63 +92,47 @@
       inputs.nix-index-database.nixosModules.nix-index
     ];
 
-  # disko is a feature of its own and a component of impermanence. Keep the
-  # input edge in one list so both features cannot drift apart.
+  # One input edge, shared by `disko` and `impermanence`.
   diskoSupport = [
     inputs.disko.nixosModules.default
   ];
 
-  # Minimal sharedModules for home-manager-only (standalone) configs.
   hmSharedModulesHome =
     inventoryModules
     |> appendModules [
       inputs.sops-nix.homeManagerModules.sops
       inputs.nix-index-database.homeModules.nix-index
-      # ~/AGENTS.md from `.#homeAgents.<host>`; standalone HM configs get
-      # `fleetHost` from the home assembler in flake/outputs.nix.
+      # `fleetHost` from flake/outputs.nix carries `.#homeAgents.<host>`.
       moduleFiles."user.ai.home-agents"
       moduleFiles."user.task-shim"
-      # The host's own HM imports from its `hmModules` inventory entry — an
-      # empty list for a host with no field, so the floor alone stands.
+      # The host's own `hmModules` entry; empty means the floor alone.
       moduleFiles."global.hm-inventory-role"
     ];
 in rec {
   inherit globalModules hmSharedModulesHome inventoryModules appendModules;
 
-  # A host is a list of named features, not one of seven chains.
-  #
-  # The `globalModules*` names were hand-composed lists over the same groups of
-  # modules, so a host that differed by one module either forked a chain or grew
-  # a file of imports. Naming the groups makes the difference data:
+  # A host is a list of named features, not one of seven chains:
   # `features = ["base" "nixos" "dms"]` IS the desktop chain, in that order.
-  #
-  # The names below are derived, so `flake/host-inventory.nix` and every
-  # `hosts/*` file kept working unchanged — and `checks:drv-equality` shows the
-  # derivation of all 30 configurations did not move.
+  # The `globalModules*` names below are derived, so `flake/host-inventory.nix`
+  # and every `hosts/*` file keep working unchanged.
   featureModules = {
-    # Only the inventory/user/systemdJobs injection — the floor every host
-    # stands on. Hosts that take no chain at all (garnixMachine and netbook)
-    # name this one feature so `features` is never empty.
+    # The floor: injection only. garnixMachine and netbook name it so
+    # `features` is never empty.
     inventory = inventoryModules;
 
-    # inventory injection + configurationRevision + modules/global/global.nix +
-    # the nixpkgs overlays (simplex-chat, molly-brown, llm-agents).
+    # inventory + configurationRevision + modules/global/global.nix + overlays.
     base = globalModules;
 
-    # The MicroVM guest input, shared by the canary and test guests.
     microvm = [inputs.microvm.nixosModules.microvm];
 
     # The NixOS kernel of a desktop or VM host, over the shared support list.
-    # the desktop baseline; nushell ABI drift is checks:nushell:abi
+    # nushell ABI drift: `task checks:nushell:abi`.
     nixos = [moduleFiles."global.home-manager-shared"] ++ nixosSupport;
 
-    # Dux shell: the compositor, greeter and Quickshell session every desktop
-    # host runs. Imported as a unit — a host that owns its own shell would be a
-    # second Quickshell session in the same compositor.
+    # Dux shell: compositor, greeter and Quickshell session, imported as a unit.
     dms = [
       inputs.dms.nixosModules.dank-material-shell
-      # Greeter lives in its own repo (duxlabs-dev/dux-greeter, ex-
-      # AvengeMedia/dank-greeter): option is programs.dms-greeter.
+      # Greeter from its own repo; the option is programs.dms-greeter.
       inputs.dank-greeter.nixosModules.default
       moduleFiles."global.dms"
     ];
@@ -173,14 +142,10 @@ in rec {
       ++ diskoSupport
       ++ [moduleFiles."global.impermanence"];
 
-    # disko without impermanence: stark/fern/delphi/sledgehammer partition the
-    # disk but keep a persistent root. Used to be a hand-add on each of them —
-    # four copies of the same input line, which is what a feature exists to
-    # name. impermanence still bundles its own disko entry.
+    # disko without impermanence: partitioned, still a persistent root.
     disko = diskoSupport;
 
-    # A container/WSL host: home-manager without a shell — global.noDE
-    # instead of the desktop baseline.
+    # A container/WSL host: global.noDE instead of the desktop baseline.
     containers = [moduleFiles."global.noDE"] ++ nixosSupport;
 
     demo = [moduleFiles."global.demo"] ++ linuxSupport;
@@ -192,11 +157,8 @@ in rec {
       inputs.sops-nix.darwinModules.sops
     ];
 
-    # Standalone home-manager. These hosts build their own pkgs outside the
-    # NixOS module system, so modules/global/global.nix (which carries the
-    # repo-wide nixpkgs.config.allowUnfree = true policy) never applies.
-    # Restore the same policy here — without it the unfree antigravity-cli
-    # (pulled in via roles/minimal → user/ai) fails eval on alarm/kali.
+    # Standalone home-manager: their own pkgs, so modules/global/global.nix never
+    # applies. The unfree policy is restated here or antigravity-cli fails eval.
     home =
       hmSharedModulesHome
       |> appendModules [
@@ -216,23 +178,17 @@ in rec {
     |> lib.concatMap (f: featureModules.${f})
     |> appendModules modules;
 
-  # The one place a host's module list is assembled: `features` is the host's
-  # chain as data, `modules` its own additions. Every consumer (builders,
-  # boot checks, the inventory-injection gate) composes through this so a host
-  # spec is `features = [...]; modules = [...];` — an edit to the list lands on
-  # exactly one host.
+  # The one place a host's module list is assembled: `features` is the chain as
+  # data, `modules` its own additions, so an edit lands on exactly one host.
   hostModules = h:
     mkHost {
       features = h.features or [];
       modules = h.modules or [];
     };
 
-  # The six chain names as DATA: a chain is exactly its features, in order, and
-  # the docs table is a projection of this rather than a second copy of it
-  # (`task docs:build`, [[flake/policies.nix#generated-not-tracked]]). A host
-  # never imports a chain by name — `mkHost`/`hostModules` is the only
-  # composer; the keys exist so `docs:build` and inventory `module_chain`
-  # strings have a real row to name.
+  # The six chain names as DATA, projected by `task docs:build`
+  # ([[flake/policies.nix#generated-not-tracked]]); a host never imports a chain
+  # by name — `mkHost`/`hostModules` is the only composer.
   chainFeatures = {
     globalModulesNixos = ["base" "nixos" "dms"];
     globalModulesImpermanence = ["base" "nixos" "dms" "impermanence"];

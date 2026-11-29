@@ -19,10 +19,10 @@
 # all — this is not the hub, which is a skip, not a verdict.
 set -euo pipefail
 
-# The fleet-wide probe is the hub's business: wired into checks:host it runs
-# only when the checked host IS the hub — anywhere else the ledger is neither
-# local nor its concern, and a skip is exit 0 so eval gates elsewhere never
-# pay for a rollout they cannot influence.
+# The fleet-wide probe is the hub's business, but it is a rollout audit rather
+# than part of checks:host: host evaluation judges one config, while this leaf
+# judges fleet runtime enrollment. The --for-host guard remains so a caller can
+# scope it explicitly; anywhere else the ledger is neither local nor its concern.
 if [ "${1:-}" = "--for-host" ] && [ "${2:-}" != "frieren" ]; then
   printf 'sentinel-ledger: skip (host %s is not the ledger hub)\n' "${2:-?}"
   exit 0
@@ -83,6 +83,7 @@ if [ -n "$missing" ]; then
   count=$(printf '%s\n' "$missing" | grep -c .)
   printf 'sentinel-ledger: FAIL: %s active host(s) have no ledger row: %s\n' \
     "$count" "$(printf '%s' "$missing" | tr '\n' ' ')" >&2
+  printf 'sentinel-ledger: action: enroll/deploy those hosts until first contact arrives by push; never type a row\n' >&2
   exit 1
 fi
 printf 'sentinel-ledger: PASS: every active nixos host has a ledger row\n'

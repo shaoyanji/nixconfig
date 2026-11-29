@@ -391,11 +391,14 @@ in {
               add_header Cache-Control "no-store";
             '';
           };
+          # No `proxy_set_header Host` here: the recommended-headers include
+          # already sets it, and a second copy makes nginx send two Host
+          # headers, which Go's net/http rejects at parse time with a bare 400
+          # before the handler sees the request (every delphi push, 2026-11-29).
           locations."= /sentinel/ingest" = {
             proxyPass = "http://unix:/run/fleet-sentinel/ingest.sock:/";
             extraConfig = ''
               client_max_body_size 64k;
-              proxy_set_header Host $host;
             '';
           };
           locations."/paste/" = {

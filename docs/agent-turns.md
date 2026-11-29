@@ -135,6 +135,12 @@ frames to the note index with `//` as `turn-<id8>` entries whose `kind` is
 `turn` — visible as turns, never mistakable for an authored note, and outside the
 note schema that validates what a person wrote.
 
+`checks:intents` reads this file as its witness, so the refresh is also what
+makes its source-coverage claim true: a lane that posts after `generated` is
+invisible to the gate and green by absence (AGENTS.nix
+`intents-witness-is-a-frozen-snapshot`). `generated` is the only age signal, and
+no gate reads it — refresh before trusting the coverage, not after a red.
+
 The postgres projection is `task agents:turns:fuse`: `insert … on conflict do
 nothing` for `turn`, `turn_claim` and `turn_file`, and `note` when `NOTES=` names
 a saved `.#agentsNotes.index`. Re-running is a no-op, which is what makes the copy

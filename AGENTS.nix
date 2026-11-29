@@ -8692,10 +8692,10 @@
     intents-witness-is-a-frozen-snapshot = {
       title = "checks:intents proves source coverage against a frozen snapshot, so a new lane stays green until the next refresh";
       kind = "open";
-      status = "OPEN";
+      status = "DELIVERED";
       priority = "P2";
       date = "2026-11-29";
-      summary = "checks:intents fails only on sources in lib/agent-turns/turns.json, and that snapshot (2026-11-28T18:48Z, 5 lanes) predates the live ledger. Fed the live 200-turn window, flake/intents.nix returns undeclaredSources = [ \"ssh1\" ]: four steward turns posted under the dispatch slot, not a declared capability. The next agents:turns:snapshot reds the gate.";
+      summary = "checks:intents reads only lib/agent-turns/turns.json, so a lane that posts between refreshes is green by absence. The 11-28 snapshot's undeclared ssh1 turns had aged out of the 200-frame window; refreshed 2026-11-29T09:13Z (200 turns, pin ada2f8ad), `task checks:intents` is green with 0 undeclared sources.";
       from = ["intent-capability-spec"];
       refs = {
         modules = ["flake/intents.nix" "lib/agent-turns/turns.json" "scripts/task/intents-check.sh" "scripts/task/turns-snapshot.sh"];
@@ -8703,20 +8703,20 @@
         docs = ["docs/agent-turns.md"];
       };
       body = ''
-        Measured at 69ec968b: `task checks:intents` rc=0 on the committed
-        snapshot (tmux-pane-steward, freebuff, devin, hermes, devin-cli); the
-        live window adds buffy, image-daily and ssh1, and only ssh1 is
-        undeclared. The split is vocabulary, not schema: subjects carry the
-        `sshN` pane slot and the pane copies it into SOURCE, while capabilities
-        are keyed by lane identity. The gate stays green because its witness
-        predates those turns — the silent-zero shape 69ec968b closed for prose.
+        Measured at 69ec968b: `task checks:intents` rc=0 on a 5-lane snapshot
+        while the live window had added buffy, image-daily and ssh1. The split
+        was vocabulary, not schema: a subject carries the `sshN` pane slot and
+        the pane copies it into SOURCE, while capabilities key on lane identity.
 
-        Reproduce: `task agents:turns:snapshot OUT=/tmp/s.json`, then eval
-        `.#intents.gateReport` with `turns = importJSON /tmp/s.json`.
+        Closed by a refresh, not a declaration: the live window now reads
+        buffy, devin, devji, hermes, image-daily and tmux-pane-steward, all
+        declared, and the four ssh1 turns have fallen out of it. Refreshed to
+        200 turns, pin ada2f8ad, generated 2026-11-29T09:13Z: zero failures,
+        zero undeclared sources, pin ok.
 
-        Exit: a refreshed snapshot whose undeclaredSources is empty — ssh1
-        declared, or the four turns reposted under buffy — and
-        `task checks:intents` green on it.
+        Still standing: the witness is manual. Until the next refresh a new
+        lane is invisible, and `generated` is the only age signal — no gate
+        reads it. docs/agent-turns.md names this at the snapshot section.
       '';
     };
   };

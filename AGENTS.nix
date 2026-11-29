@@ -8196,31 +8196,13 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-        Landed in `0d4e0d42` (not pushed):
-        - `lib/matt/lebenslauf.json` — three Bountystash bullets: final stops,
-          `sops` -> `SOPS`, "inventargetriebener CI" -> "CI aus der Inventardatei",
-          rebuilds stated as reproducible rather than as history.
-        - `lib/matt/cv-software.de.json` — the two highlights quoting those bullets,
-          in lockstep; drift fails the build with `cv-variant: not in the de corpus`.
-        - `~/.config/appflow/lebenslauf.json` (live copy) took the same three fixes.
-          Never `matt:gist:sync-de`: it overwrites the PII block the packet renders.
-
-        Letter `~/.config/appflow/letters/hisolutions-ag-senior-kubernetes-expert-devops-engineer.json`:
-        employer named in P5, "Beratung ist mein Handwerk", the fleet as "eine
-        Deklaration: 25 NixOS-Hosts", "72.000 EUR Jahresgehalt brutto", English native;
-        the Kubernetes and Terraform limits stay stated rather than dropped.
-
-        Packet `~/.local/state/appflow/submissions/hisolutions-ag-senior-kubernetes-expert-devops-engineer`:
-        anschreiben.pdf 1 page, lebenslauf.pdf 2 pages, both tagged; dir 700, files 600.
-        Gates on the shipped bytes: `letter-pdf-check` ("the letter matches the record"),
-        `cv-ats-check`, typst page budget, `checks:appflow` PASS. Site
-        https://514b89be.matt-9pf.pages.dev redeployed; `matt:cv:check` 14 ok / 0 failed.
-
-        Landed 2026-11-27 in `5ff0947f`. The gate this note hit is now a per-path ceiling in
-        `scripts/task/repo-blobs.sh`: AGENTS.nix answers to a budget that only falls.
-
-        Nothing is sent: `apps:send` refuses this row before 2026-12-07; hand-submit at
-        https://karriere.hisolutions.com/jobs/68820855/Senior-Kubernetes-Experte-DevOps-Engineer-w-m-d-
+        Landed 2026-11-27 in `5ff0947f`; the letter, the packet and its rendered
+        PDFs live under `~/.local/state/appflow/` (submissions-are-private-state),
+        so the record keeps the two traps: never `matt:gist:sync-de` (it overwrites
+        the PII block the packet renders), and `lebenslauf.json` with
+        `cv-software.de.json` move in lockstep or `cv-variant: not in the de corpus`
+        fails the build. The gate this note hit is now the shrink-only ceiling in
+        `scripts/task/repo-blobs.sh`.
       '';
     };
     strata-inkling-mini-2-eisen = {
@@ -8691,6 +8673,27 @@
         producer lane because input-addressed store paths do not authenticate
         remote output contents; a stronger boundary needs reproducible local
         verification or a signing key outside clanker.
+      '';
+    };
+    xs-action-verb-census = {
+      title = "The ledger spells ten ACTION prefixes the verb table never named; coverage stays a report";
+      kind = "decision";
+      status = "DELIVERED";
+      priority = "P3";
+      date = "2026-11-29";
+      summary = "Ten ACTION prefixes in the committed xs snapshot sit outside the 15-verb table after alias, actor and kind normalization — prose-change, continue, ?, research, failed, agents, steering, delegate, gate, host-change. checks:intents reports that coverage and gates only the source side; ACTION is free prose.";
+      from = ["intent-capability-spec"];
+      refs = {
+        modules = ["flake/intents.nix" "scripts/task/intents-check.sh" "lib/agent-turns/turns.json"];
+        tasks = ["checks:intents" "checks:intents:test"];
+        docs = ["docs/agent-turns.md"];
+      };
+      body = ''
+        Not spellings to absorb: `prose-change` and `host-change` are router labels
+        in a field that wants tense, `?` is an ACTION with no verb head, `failed`
+        puts the outcome where `OUTCOME` already has it, the rest are prose
+        openings. The table stays closed at 15 verbs; the source side gates, and
+        `checks:intents:test` proves both halves.
       '';
     };
   };

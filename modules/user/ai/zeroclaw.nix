@@ -1320,10 +1320,10 @@
       compact_context = true;
       prompt_injection_mode = "compact";
       strict_tool_parsing = false;
-      max_tool_iterations = 8;
+      max_tool_iterations = 40;
       max_actions_per_hour = 100;
       max_cost_per_day_cents = 25;
-      shell_timeout_secs = 20;
+      shell_timeout_secs = 60;
       max_delegation_depth = 1;
       delegation_timeout_secs = 60;
       agentic_timeout_secs = 120;
@@ -1346,6 +1346,8 @@
         "/nix/store"
         "${config.xdg.configHome}/qmd"
         "${config.xdg.cacheHome}/qmd"
+        cfg.repoDir
+        (lib.dirOf tmuxSocket)
       ];
       shell_env_passthrough = [
         "XDG_CACHE_HOME"
@@ -1714,7 +1716,7 @@
                 *) return 1 ;;
               esac
               ;;
-            runtime_profiles.lumi.max_tool_iterations) in_range "$value" 1 8 ;;
+            runtime_profiles.lumi.max_tool_iterations) in_range "$value" 1 40 ;;
             runtime_profiles.lumi.max_actions_per_hour) in_range "$value" 1 100 ;;
             runtime_profiles.lumi.max_cost_per_day_cents) in_range "$value" 0 100 ;;
             runtime_profiles.lumi.max_history_messages) in_range "$value" 4 80 ;;
@@ -1731,7 +1733,7 @@
         print_paths() {
           cat <<'PATHS'
     agents.primary.model_provider = custom.runcrate|custom.lebrel|custom.explabs|custom.tokenrouter|custom.nvidia|custom.openrouter|custom.crow|custom.infron|custom.apisfree|custom.sail
-    runtime_profiles.lumi.max_tool_iterations = 1..8
+    runtime_profiles.lumi.max_tool_iterations = 1..40
     runtime_profiles.lumi.max_actions_per_hour = 1..100
     runtime_profiles.lumi.max_cost_per_day_cents = 0..100
     runtime_profiles.lumi.max_history_messages = 4..80

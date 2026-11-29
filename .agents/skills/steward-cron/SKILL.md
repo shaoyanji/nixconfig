@@ -11,10 +11,8 @@ metadata:
 # steward-cron — a monitoring cron that drives the fix, not the ping
 
 A monitoring cron that only reports state to the user's chat is a reminder, not
-a tool. The user's standing preference: a cron that watches for a condition
-should act on that condition itself, not notify the user to act. When a cron
-pings the user's chat with "X is idle / Y needs attention", that is the steward
-slacking — the cron should drive the fix directly.
+a tool: a cron that watches for a condition should act on it, not notify the
+user. A chat ping of "X is idle / Y needs attention" is the steward slacking.
 
 ## Procedure: convert a no_agent script cron into a self-driving agent job
 
@@ -94,11 +92,10 @@ or re-schedule the job; the schedule is intact, only the execution row was wedge
 - **The agent job needs full context to act.** Give it the detection script
   path, the action procedure, and the skills. A bare "check and report" prompt
   leaves it unable to drive the fix.
-- **Empty output when nothing needs doing.** The job should output nothing when
-  the condition is not met, so it does not generate noise.
-- **`TMUX_TMPDIR` must be exported in `pane-watch.sh`.** A cron job does not
-  inherit `TMUX_TMPDIR`, so `tmux capture-pane` finds no socket and every pane
-  reports `UNKNOWN`. The script must export it itself:
+- **Empty output when nothing needs doing.** No condition met, no output — the
+  job does not generate noise.
+- **`TMUX_TMPDIR` must be exported in `pane-watch.sh`.** A cron does not
+  inherit it, so `tmux` finds no socket and every pane reports `UNKNOWN`:
 
   ```bash
   export TMUX_TMPDIR="${TMUX_TMPDIR:-/run/user/1000}"
@@ -107,11 +104,14 @@ or re-schedule the job; the schedule is intact, only the execution row was wedge
   server socket is gone; rebuild the session and relaunch agents before re-
   driving.
 - **`last_status=ok` does not mean the loop is firing.** A stuck `running`
-  execution row holds the job's single execution slot, so `next_run` stays
-  deferred and the job runs silently (see "When the steward goes silent").
-  Before assuming the job works, check the execution log for a stale `running`
-  row and confirm `next_run` actually advances; clear a stuck row with
-  `hermes cron cancel <job_id>`.
+  execution row holds the job's single slot, `next_run` stays deferred, and the
+  job is silent (see "When the steward goes silent"). Confirm `next_run`
+  advances; clear a stuck row with `hermes cron cancel <job_id>`.
+
+- **A measured value never goes in a standing prompt.** Numbers like a prose
+  ceiling are ephemeral state: pane-idle-watch pinned the 6494 header ceiling
+  for weeks after the census shrank past it, ordering a satisfied trim every
+  tick. The prompt tells the lane to read the gate, never recites the number.
 
 ## Verification
 

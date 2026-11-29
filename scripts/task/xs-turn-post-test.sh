@@ -8,9 +8,11 @@
 #
 # No endpoint, token or secrets plane is involved: AGENT_TURNS_TOKEN is a dummy,
 # XS_TURNS_URL points at a closed port, so a valid input ends in the queue
-# (exit 4) and its queued JSONL line is the proof the commas survived. Case 5 is
+# (exit 4) and its queued JSONL line is the proof the commas survived. Case 6 is
 # the negative control: the same input against a copy of the script with the
-# guard stripped must NOT exit 2, or this test proves nothing.
+# guard stripped must NOT exit 2, or this test proves nothing. Case 2 is the
+# hash shape: the shim's commitRe is `^[0-9a-f]{7,40}$`, lowercase only, so a
+# guard that takes [0-9a-fA-F] lets an uppercase hash through to the same 400.
 #
 # Exit 0 = every case held, 1 = one did not.
 set -euo pipefail
@@ -48,7 +50,16 @@ rc=$(run_case bad "$SCRIPT" "abc1234 def5678")
 grep -q "comma-separated" "$TMP/bad.err" ||
   fail "space-separated COMMITS exit 2 but without the comma-separated reason"
 
-# 2/3/4. valid inputs pass validation: transport then fails against the closed
+# 2. the shim's hash shape, not a laxer one: `commitRe` in
+#    modules/services/agent-turns/shim/validate.go is `^[0-9a-f]{7,40}$`, so an
+#    uppercase hash is a 400 there and must be refused here.
+rc=$(run_case upper "$SCRIPT" "ABC1234")
+[ "$rc" = 2 ] ||
+  fail "uppercase COMMITS exited $rc, expected 2 — the shim's commitRe accepts lowercase only"
+grep -q "lowercase" "$TMP/upper.err" ||
+  fail "uppercase COMMITS exit 2 but without the lowercase reason"
+
+# 3/4/5. valid inputs pass validation: transport then fails against the closed
 # port (exit 4) and the body lands in the queue with the commas intact.
 check_good() { # <name> <commits-value> <expected-json-array>
   local name=$1 commits=$2 want=$3
@@ -65,7 +76,7 @@ check_good pair "abc1234,def5678" '["abc1234","def5678"]'
 check_good single "abc1234" '["abc1234"]'
 check_good empty "" '[]'
 
-# 5. negative control: strip the guard from a copy in a mini-tree (the script
+# 6. negative control: strip the guard from a copy in a mini-tree (the script
 # resolves ROOT two levels up and sources lib/paths.sh from it) and prove the
 # bad input is no longer refused — otherwise the cases above cannot detect the
 # guard's removal.

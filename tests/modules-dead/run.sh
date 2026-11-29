@@ -24,6 +24,24 @@ trap 'git -C "$repo" worktree remove --force "$tmp/wt" 2>/dev/null; rm -rf "$tmp
 git -C "$repo" worktree add --detach "$tmp/wt" HEAD >/dev/null 2>&1 ||
   { echo "fixture: cannot add worktree" >&2; exit 2; }
 
+# The gate input is the whole modules tree. Mirror uncommitted module edits —
+# especially a deletion — so a retired file is not resurrected by the HEAD
+# worktree while the dirty keep-list under test has already dropped it.
+git -C "$repo" diff HEAD --name-only -- modules | while IFS= read -r rel; do
+  [ -n "$rel" ] || continue
+  if [ -f "$repo/$rel" ]; then
+    mkdir -p "$(dirname "$tmp/wt/$rel")"
+    cp "$repo/$rel" "$tmp/wt/$rel"
+  else
+    rm -f "$tmp/wt/$rel"
+  fi
+done
+git -C "$repo" ls-files --others --exclude-standard -- modules | while IFS= read -r rel; do
+  [ -n "$rel" ] && [ -f "$repo/$rel" ] || continue
+  mkdir -p "$(dirname "$tmp/wt/$rel")"
+  cp "$repo/$rel" "$tmp/wt/$rel"
+done
+
 fail=0
 
 # A module with a plausible name and valid content that nothing imports.

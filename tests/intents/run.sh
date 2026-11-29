@@ -23,7 +23,7 @@
 # and tense/morphology aliases folding into canonical verbs — leaving only
 # true prose undeclared.
 set -uo pipefail
-cd "$(dirname "${BASH_SOURCE[0]}")/../.."
+cd "$(dirname "${BASH_SOURCE[0]}")/../.." || exit 2
 
 gate=scripts/task/intents-check.sh
 tmp="$(mktemp -d)"
@@ -49,6 +49,32 @@ if ! out=$(bash "$gate" "$tmp/undeclared-source.json" 2>&1); then
     || { echo "FAIL the failure does not name the source"; fail=1; }
 else
   echo "FAIL gate accepted a report with an undeclared source"
+  fail=1
+fi
+
+cat >"$tmp/inconsistent-ok.json" <<'EOF'
+{"ok":true,"failures":["xs source 'ghost-lane' has no capability declaration"],"undeclaredSources":["ghost-lane"],"undeclaredVerbs":[]}
+EOF
+if ! out=$(bash "$gate" "$tmp/inconsistent-ok.json" 2>&1); then
+  echo "ok   ok=true report carrying failures fails the gate"
+  grep -q "ghost-lane" <<<"$out" \
+    && echo "ok   the inconsistent failure names the source" \
+    || { echo "FAIL the inconsistent failure does not name the source"; fail=1; }
+else
+  echo "FAIL gate trusted ok=true over a non-empty failure list"
+  fail=1
+fi
+
+cat >"$tmp/source-only-inconsistent.json" <<'EOF'
+{"ok":true,"failures":[],"undeclaredSources":["ghost-lane"],"undeclaredVerbs":[]}
+EOF
+if ! out=$(bash "$gate" "$tmp/source-only-inconsistent.json" 2>&1); then
+  echo "ok   ok=true report carrying only an undeclared source fails the gate"
+  grep -q "undeclared source: ghost-lane" <<<"$out" \
+    && echo "ok   the source-only failure names the undeclared source" \
+    || { echo "FAIL the source-only failure does not name the source"; fail=1; }
+else
+  echo "FAIL gate trusted ok=true over a non-empty undeclared-source list"
   fail=1
 fi
 

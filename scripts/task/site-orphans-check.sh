@@ -20,13 +20,17 @@
 # that gap is small on purpose, because a Pages deploy replaces the whole asset
 # set, so an orphan is reachable by construction once a page names it.
 #
-# Two things used to stop the walk short of the tree. The document sniff read
-# only the first kilobyte, so a page whose `<html` or `<!doctype` sat behind a
-# build banner was fetched and never parsed, and every reference it carried was
-# invisible. And the page cap counted every fetched path, so a surface's assets
-# spent the budget its pages needed — the wall arrived before the walk did. The
-# sniff now reads the whole body and the cap counts documents parsed, with a
-# wider ceiling bounding the fetches; both ceilings are still a "cannot tell".
+# The walk is nested, and three things used to stop it short of that:
+#   * the document sniff read only the first kilobyte, so a page whose `<html` or
+#     `<!doctype` sat behind a build banner was fetched and never parsed, and every
+#     reference it carried was invisible;
+#   * `href`/`src` were matched in double quotes only, so a single-quoted or
+#     unquoted attribute was a reference no walk followed;
+#   * the page cap counted every fetched path, so a surface's assets spent the
+#     budget the pages needed — the wall arrived before the tree was walked.
+# The sniff now reads the whole body, the attribute may be quoted either way or
+# not at all, and the cap counts documents parsed while a wider ceiling bounds
+# the fetches. Both ceilings are still a "cannot tell", never a pass.
 #
 # The references are `checks:site:published`'s: this tree's `.#ATTR.outPath`
 # against the same attr at BASE, so a pass is main's build and not a copy of it.

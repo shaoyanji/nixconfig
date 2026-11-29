@@ -5,13 +5,15 @@
 # Two breaks, one seeded and one replayed. The gate resolves every `task <name>`
 # a Nix comment cites against the recipe table, so a cite to a recipe that does
 # not exist is a pointer to nothing; no such break is on record, so that one is
-# seeded. The other is history: 2ca9a316 spent 18 prose lines past the recorded
-# ceiling while the gate printed `6513/6495` and exited 0, and only a git hook —
-# skippable with `--no-verify`, absent in a clone that never installed it —
-# refused it. The gate must refuse both, and HEAD must stay clean.
+# seeded. The other is history, checked out rather than retold: 2ca9a316 carried
+# `6513/6495` header lines and shipped no gate that could refuse them — the
+# comparison lived in `.githooks/pre-commit`, per-clone and skippable — so the
+# tree went green. The gate must refuse that tree and the pointer, and HEAD must
+# stay clean.
 #
-# Both seeds edit a tracked file in a scratch worktree so the flake source
-# carries them; the worktree is reset between cases.
+# The seeded case edits a tracked file in a scratch worktree so the flake source
+# carries it; the worktree is reset between cases. The replay checks the past
+# commit out as its own worktree and runs today's gate there.
 #
 # Exit: 0 every case behaves, 1 a case regressed, 2 the fixture cannot run.
 set -uo pipefail
@@ -23,7 +25,7 @@ for tool in git jq; do
 done
 
 tmp="$(mktemp -d)"
-trap 'git -C "$repo" worktree remove --force "$tmp/wt" 2>/dev/null; rm -rf "$tmp"' EXIT
+trap 'git -C "$repo" worktree remove --force "$tmp/wt" 2>/dev/null; git -C "$repo" worktree remove --force "$tmp/past" 2>/dev/null; rm -rf "$tmp"' EXIT
 
 git -C "$repo" worktree add --detach "$tmp/wt" HEAD >/dev/null 2>&1 ||
   { echo "fixture: cannot add worktree" >&2; exit 2; }
@@ -43,19 +45,27 @@ else
   echo "FAIL seeded tree: rc=$rc — expected unresolved pointer"; echo "$out" | tail -6; fail=1
 fi
 
-# 2. The replayed drift: 18 prose lines past the ceiling, the shape 2ca9a316
-#    landed. The gate must refuse it and say so on the ceiling line.
+# 2. The real past tree, not a retelling of it: 2ca9a316 carried `6513/6495`
+#    header lines, and its own copy of this gate printed that pair and exited 0,
+#    which is how the drift landed. Same tree, today's gate: the breach must be
+#    named and refused. Both numbers are that commit's own.
 # Reset only the seeded file: a whole-tree checkout would also restore HEAD's
 # copy of the gate script over the working tree's.
 git -C "$tmp/wt" checkout -- flake/check-inventory.nix >/dev/null 2>&1
-for i in $(seq 1 18); do
-  printf '# a prose line that restates the code, %s\n' "$i" >>"$tmp/wt/flake/check-inventory.nix"
-done
-out=$(cd "$tmp/wt" && bash scripts/task/nix-comments.sh 2>&1); rc=$?
-if [ $rc -eq 1 ] && grep -q 'prose over the ceiling' <<<"$out" ; then
-  echo "ok   past drift refused on the ceiling"
+git -C "$repo" worktree add --detach "$tmp/past" 2ca9a316 >/dev/null 2>&1 ||
+  { echo "fixture: cannot add the past worktree" >&2; exit 2; }
+out=$(cd "$tmp/past" && bash scripts/task/nix-comments.sh 2>&1); rc=$?
+if [ $rc -eq 0 ] && grep -q '6513/6495' <<<"$out"; then
+  echo "ok   2ca9a316's own gate waved 6513/6495 through — the hole reproduced"
 else
-  echo "FAIL drift tree: rc=$rc — expected a ceiling breach"; echo "$out" | tail -8; fail=1
+  echo "FAIL past tree: rc=$rc — that commit's gate no longer passes the drift"; echo "$out" | tail -8; fail=1
+fi
+cp "$repo/scripts/task/nix-comments.sh" "$tmp/past/scripts/task/nix-comments.sh"
+out=$(cd "$tmp/past" && bash scripts/task/nix-comments.sh 2>&1); rc=$?
+if [ $rc -eq 1 ] && grep -q 'prose over the ceiling: 6513 > 6495' <<<"$out"; then
+  echo "ok   2ca9a316 refused by today's gate on the header ceiling"
+else
+  echo "FAIL past tree: rc=$rc — expected the header breach 6513 > 6495"; echo "$out" | tail -8; fail=1
 fi
 
 # 3. A ceiling left ABOVE the count: the ratchet's other direction. The policy

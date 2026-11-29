@@ -10,6 +10,21 @@
 # 2722-path rebuild); `ddb19d1c^` is a script that decrypted before the resolver
 # existed.
 #
+# `eddcd110` is the tree whose prose budget disagreed with its own bodies: its
+# agent-browser record said 187 while the page carried 201 with no reason, and
+# instabox said 167 while the page carried 200. `agent-prose-budget` fails there
+# and holds at HEAD, and the probe reads the past record and measures the past
+# skills, so the red is the one that shipped rather than a retyped number.
+#
+# Those cases drive the predicates. The last section drives the GATE: a
+# `git archive HEAD` copy with `ddb19d1c^`'s script put back must make
+# `checks.<system>.policies` exit nonzero and name the rule; a citation to an id
+# the corpus lacks, a rule stripped of its only citation, and one wrong line
+# count in `flake/prose-budget.nix` must each fail by name; and the restored
+# tree must pass. A predicate that can fail is not a gate that does: the throw,
+# the citation checks and the exit status are what CI refuses on, so each gets
+# its own red.
+#
 # Exit: 0 every case behaves, 2 the fixture cannot run.
 set -uo pipefail
 
@@ -30,6 +45,12 @@ git show ddb19d1c^:scripts/task/alwaysdata.sh >"$tmp/spells.sh" 2>/dev/null || {
   echo "fixture: cannot read the past script from history" >&2
   exit 2
 }
+mkdir -p "$tmp/past"
+git archive eddcd110 -- AGENTS.md .agents modules/user/ai flake/prose-budget.nix |
+  tar -x -C "$tmp/past" 2>/dev/null || {
+  echo "fixture: cannot read the past prose tree from history" >&2
+  exit 2
+}
 
 cp .github/workflows/nixcachix.yml "$tmp/wf-head.yml"
 # The same command with the flags behind the quoted attribute: the key set is
@@ -47,8 +68,11 @@ printf '%s\n' '#!/usr/bin/env bash' 'secret=$(sops -d --extract "[\"k\"]" "$1")'
 cat >"$tmp/probe.nix" <<EOF
 let
   f = builtins.getFlake (toString $repo);
-  p = (import $repo/flake/policies.nix {lib = f.inputs.nixpkgs.lib;}).probes;
+  c = import $repo/flake/policies.nix {lib = f.inputs.nixpkgs.lib;};
+  p = c.probes;
 in {
+  budgetPast = p.budget $tmp/past;
+  budgetHead = p.budget (toString $repo);
   ciPast = p.ciKeys (builtins.readFile $tmp/wf-past.yml);
   ciHead = p.ciKeys (builtins.readFile $tmp/wf-head.yml);
   ciFlagsAfter = p.ciKeys (builtins.readFile $tmp/wf-flags-after.yml);
@@ -94,6 +118,126 @@ check "a pre-resolver script fails" fails secretsPast
 check "the current script passes" passes secretsHead
 check "a reader with neither a literal nor the resolver fails" fails secretsReader
 check "the resolver itself is exempt" passes secretsHelper
+
+echo "== agent-prose-budget"
+past_bad="$(jq -r '[.budgetPast.missing, .budgetPast.stale, .budgetPast.drift, .budgetPast.unargued] | map(length) | add' <<<"$out")"
+if [ "${past_bad:-0}" -gt 0 ]; then
+  echo "ok   the past tree fails the budget (${past_bad} finding(s))"
+else
+  echo "FAIL the past tree passes the budget — the fixture is not reproducing the red"
+  fail=1
+fi
+for skill in agent-browser instabox; do
+  if jq -e --arg p ".agents/skills/$skill/SKILL.md" '.budgetPast.drift | index($p)' <<<"$out" >/dev/null; then
+    echo "ok   the past record drifts on $skill"
+  else
+    echo "FAIL $skill is recorded correctly in the past tree — the drift this fixture exists for is gone"
+    fail=1
+  fi
+done
+if jq -e --arg p ".agents/skills/agent-browser/SKILL.md" '.budgetPast.unargued | index($p)' <<<"$out" >/dev/null; then
+  echo "ok   the past tree has a page over the argue line with no reason"
+else
+  echo "FAIL the past tree argues its long pages — nothing is being caught"
+  fail=1
+fi
+head_bad="$(jq -r '[.budgetHead.missing, .budgetHead.stale, .budgetHead.drift, .budgetHead.unargued] | map(length) | add' <<<"$out")"
+if [ "${head_bad:-1}" -eq 0 ]; then
+  echo "ok   the tree records every page it measures"
+else
+  echo "FAIL the tree's budget has ${head_bad} finding(s)"
+  jq -r '.budgetHead | to_entries[] | select(.value | length > 0) | "     \(.key): \(.value | join(", "))"' <<<"$out"
+  fail=1
+fi
+
+echo "== the gate"
+# Today's commit, not the working tree: the copy is the committed one, so a
+# neighbour's uncommitted edit cannot be the reason this section goes red.
+system="$(nix eval --impure --raw --expr builtins.currentSystem)"
+tree="$tmp/gate-tree"
+mkdir -p "$tree"
+git archive HEAD | tar -x -C "$tree" 2>/dev/null || {
+  echo "fixture: cannot archive HEAD for the gate tree" >&2
+  exit 2
+}
+# The submodule carries no git archive content; the predicates guard on its
+# presence, so an absent copy is fine and a present one keeps the tree whole.
+mkdir -p "$tree/modules/secrets"
+cp -a "$repo/modules/secrets/." "$tree/modules/secrets/" 2>/dev/null
+gate() {
+  nix build --no-link --builders "" "path:$tree#checks.$system.policies"
+}
+# Both assertions are required: the headline alone would pass on any throw, and
+# the id alone would pass if the message stopped naming the fault.
+gate_red() { # label headline subject log
+  local label="$1" head="$2" subj="$3" log="$4"
+  if gate >"$log" 2>&1; then
+    echo "FAIL the gate passes ${label}"
+    fail=1
+  elif grep -qF -- "$head" "$log" && grep -qF -- "$subj" "$log"; then
+    echo "ok   the gate refuses ${label}"
+  else
+    echo "FAIL the gate failed for a reason other than ${label}"
+    grep -E 'error:|✗|->' "$log" | sed 's/^/     /' | head -8
+    fail=1
+  fi
+}
+gate_green() { # label log
+  if gate >"$2" 2>&1; then
+    echo "ok   $1"
+  else
+    echo "FAIL $1"
+    grep -E 'error:|✗|->' "$2" | sed 's/^/     /' | head -8
+    fail=1
+  fi
+}
+restore() { git -C "$repo" show "HEAD:$1" >"$tree/$1"; }
+
+git show ddb19d1c^:scripts/task/alwaysdata.sh >"$tree/scripts/task/alwaysdata.sh" 2>/dev/null || {
+  echo "fixture: cannot read the past script for the gate tree" >&2
+  exit 2
+}
+gate_red "a tree carrying the past secrets-path violation" \
+  "policy violated:" "✗ secrets-path-is-resolved-in-one-place" "$tmp/gate-red.log"
+restore scripts/task/alwaysdata.sh
+gate_green "the same tree with the file restored passes" "$tmp/gate-green.log"
+
+# A citation to an id the corpus does not have: Obsidian greys it out and the
+# graph drops the edge, so the rule becomes unreachable without anyone noticing.
+printf '\n[[flake/policies.nix#no-such-rule]]\n' >>"$tree/docs/ci-pipeline.md"
+gate_red "a doc citing a policy that does not exist" \
+  "a doc cites a policy that does not exist:" "no-such-rule" "$tmp/gate-dangling.log"
+restore docs/ci-pipeline.md
+
+# The other direction: a rule the gate enforces that no document cites. Its only
+# citation is this line, so removing it is the whole mistake.
+grep -Fv '[[flake/policies.nix#negative-cache-disabled]]' "$tree/docs/nix-patterns.md" >"$tmp/nix-patterns.md"
+cat "$tmp/nix-patterns.md" >"$tree/docs/nix-patterns.md"
+gate_red "a policy no document cites" \
+  "a policy is enforced but no document cites it (invisible gate):" "negative-cache-disabled" "$tmp/gate-uncited.log"
+restore docs/nix-patterns.md
+
+# The prose-budget probe above proves the measurement; this proves the gate
+# refuses when that measurement and the record disagree. One count is enough:
+# the drift detail must name the page, not merely lower a total.
+if ! python3 - "$tree/flake/prose-budget.nix" <<'PYSEED'
+import re
+import sys
+path = sys.argv[1]
+s = open(path).read()
+s, n = re.subn(r'("\.agents/skills/agent-browser/SKILL\.md" = )\d+;', r'\g<1>0;', s, count=1)
+if n != 1:
+    raise SystemExit('fixture: agent-browser budget anchor missing')
+open(path, 'w').write(s)
+PYSEED
+then
+  echo "fixture: cannot seed the prose-budget drift" >&2
+  exit 2
+fi
+gate_red "a tree whose prose budget disagrees with agent-browser" \
+  "✗ agent-prose-budget" ".agents/skills/agent-browser/SKILL.md" "$tmp/gate-budget-red.log"
+restore flake/prose-budget.nix
+gate_green "the tree passes again once the citations and budget are back" "$tmp/gate-final.log"
 
 echo "== resolver message"
 err="$(NIXCONFIG_ROOT="$tmp" bash -c '. "$1/scripts/task/lib/paths.sh"; secret_get "[\"k\"]"' _ "$repo" 2>&1 >/dev/null)"

@@ -1,12 +1,10 @@
-# The prose budget as data: body lines per page, plus the reason a long page
-# earns them. Gate `#agent-prose-budget`, reader
-# `nix eval --json .#proseBudget | toon -e`; frontmatter is not counted.
+# Body lines per page; gate flake/policies.nix#agent-prose-budget, reader .#proseBudget.
 {lib}: let
   argueAbove = 200;
   pages = {
-    ".agents/skills/agent-browser/SKILL.md" = 201;
+    ".agents/skills/agent-browser/SKILL.md" = 197;
     ".agents/skills/agent-pane-session-recovery/SKILL.md" = 81;
-    ".agents/skills/agents-notes/SKILL.md" = 229;
+    ".agents/skills/agents-notes/SKILL.md" = 200;
     ".agents/skills/agents/SKILL.md" = 19;
     ".agents/skills/ai-memory/SKILL.md" = 68;
     ".agents/skills/antigravity/SKILL.md" = 185;
@@ -17,13 +15,13 @@
     ".agents/skills/bountystash/SKILL.md" = 73;
     ".agents/skills/brainstorm/SKILL.md" = 81;
     ".agents/skills/burgernas/SKILL.md" = 116;
-    ".agents/skills/calendar/SKILL.md" = 221;
+    ".agents/skills/calendar/SKILL.md" = 200;
     ".agents/skills/checks/SKILL.md" = 82;
     ".agents/skills/ci-failure-triage/SKILL.md" = 56;
     ".agents/skills/codespace/SKILL.md" = 99;
     ".agents/skills/confirm-before-destructive/SKILL.md" = 45;
     ".agents/skills/correct/SKILL.md" = 48;
-    ".agents/skills/cpg/SKILL.md" = 310;
+    ".agents/skills/cpg/SKILL.md" = 196;
     ".agents/skills/cpg-image-publish/SKILL.md" = 121;
     ".agents/skills/crush/SKILL.md" = 15;
     ".agents/skills/data/SKILL.md" = 39;
@@ -74,11 +72,11 @@
     ".agents/skills/simplex-admin/SKILL.md" = 13;
     ".agents/skills/steward-cron/SKILL.md" = 116;
     ".agents/skills/stt/SKILL.md" = 74;
-    ".agents/skills/subagent-orchestration/SKILL.md" = 149;
+    ".agents/skills/subagent-orchestration/SKILL.md" = 152;
     ".agents/skills/task-plane/SKILL.md" = 157;
     ".agents/skills/tmux/SKILL.md" = 147;
     ".agents/skills/tmux-pane-driving/SKILL.md" = 44;
-    ".agents/skills/tmux-pane-steward/SKILL.md" = 292;
+    ".agents/skills/tmux-pane-steward/SKILL.md" = 193;
     ".agents/skills/unslop/SKILL.md" = 69;
     ".agents/skills/voice-loop/SKILL.md" = 71;
     ".agents/skills/wikisearch/SKILL.md" = 149;
@@ -91,13 +89,7 @@
     "modules/user/ai/skills/wiki-decision-recommend/SKILL.md" = 26;
     "modules/user/ai/skills/wsl-browser-controller/SKILL.md" = 74;
   };
-  notes = {
-    ".agents/skills/agent-browser/SKILL.md" = "the verb table, the session flags and the traps that make a headed run look headless";
-    ".agents/skills/agents-notes/SKILL.md" = "the note contract, the status table, and the promotion ladder that keeps a note code-shaped";
-    ".agents/skills/calendar/SKILL.md" = "two calendars and a consent flow with three documented dead ends";
-    ".agents/skills/cpg/SKILL.md" = "four lanes over one client, one auth story, two budgets, one shared failure table";
-    ".agents/skills/tmux-pane-steward/SKILL.md" = "the steward's decision table, recovery order and nudge wording — one page an on-call pane actually re-reads mid-incident";
-  };
+  notes = {};
 in {
   inherit argueAbove pages notes;
   total = lib.foldl' (acc: n: acc + n) 0 (builtins.attrValues pages);

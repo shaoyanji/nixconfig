@@ -57,7 +57,8 @@ its Nix store growth stay on clanker; lumi only uploads the script, polls the
 job, and downloads `$CLANKER_OUT` into `.clanker-out/<job>/out`.
 
 Write the entire open → act → snapshot/evaluate → capture → close sequence in
-that one script. The runner mounts `/browser` as a 256 MiB tmpfs and sets
+that one script. The container is ephemeral, so a second task invocation is a
+new browser session. The runner mounts `/browser` as a 256 MiB tmpfs and sets
 `HOME`, `XDG_CACHE_HOME` and `TMPDIR` inside it, so Chromium's default profile,
 cache and temporary files disappear when the container exits. The persistent
 `/job/tmp` bind is still present for ordinary job scratch, but it is not the
@@ -66,7 +67,8 @@ session script. `tests/clanker-browser/session.sh` is the canonical proof: it
 fills and clicks a deterministic local HTML form, verifies the DOM mutation,
 and writes snapshot text plus a PNG screenshot. Scripts run under Alpine
 `/bin/sh`; write POSIX shell, not bash-only shell, and put result files under
-`$CLANKER_OUT`.
+`$CLANKER_OUT`. The proof script sets `AGENT_BROWSER_SESSION=clanker-proof`; a
+parallel browser task needs its own session name.
 
 The container has two browser-specific traps. `task clanker:browser` handles
 fontconfig and shared memory; the session script still owns the browser launch
@@ -86,26 +88,20 @@ flags:
   Chromium shared-memory backing files out of `/dev/shm` and into persistent
   job `/tmp`.
 
-The browser overlay is deliberately separate from `/data/nix-overlay`, the
-trusted closure-build cache. Container jobs serialize on a per-overlay host
-`flock`, so parallel jobs queue rather than sharing one overlayfs upper/work
-pair. This isolation is not a sandbox escape proof — docker access is already
-root-equivalent on clanker — but it prevents the normal browser lane from
-writing the store cache later imported into lumi.
+The browser overlay is separate from `/data/nix-overlay`, the trusted
+closure-build cache: container jobs serialize on a per-overlay host `flock`, and
+a browser lane cannot write the store cache later imported into lumi. That is
+isolation, not a sandbox proof — docker access is already root-equivalent there.
 
-Measured proof on 2026-11-28, job `20261128T215756-ef2422`: `agent-browser
-0.45.0` opened `file:///job/out/proof.html` with rc 0, waited for `#name`,
-filled `clanker-proof`, clicked `#go`, evaluated `"Hello clanker-proof"`, and
-saved an 8,717-byte PNG with the correct `89504e47` signature. The cold
-browser-dedicated overlay grew to 526 MiB, the persistent job `/tmp` contained
-no browser profile or Chromium backing files after exit, and no container
-`agent-browser` or `/nix/store` Chromium process remained on clanker. During
-the run lumi only waited on the API and downloaded the artifacts.
+Measured 2026-11-28, job `20261128T215756-ef2422`: `agent-browser 0.45.0` opened
+`file:///job/out/proof.html`, waited for `#name`, filled, clicked, evaluated
+`"Hello clanker-proof"`, and saved an 8,717-byte PNG with the `89504e47`
+signature; the overlay grew to 526 MiB, job `/tmp` kept no browser profile, and no
+browser process remained on clanker.
 
-`scripts/task/clanker-browser.sh` is the older per-command adapter. It is kept
-for legacy callers, but it assumes a browser already installed on clanker and
-leaves browser processes/state outside the overlay container. New work should
-use `task clanker:browser` instead.
+`scripts/task/clanker-browser.sh` is the older per-command adapter, kept for
+legacy callers: it assumes a browser already installed on clanker and leaves its
+state outside the overlay. New work uses `task clanker:browser`.
 
 ### Authenticated pages (basic auth)
 

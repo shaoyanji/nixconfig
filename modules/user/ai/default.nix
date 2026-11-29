@@ -41,8 +41,9 @@
     pkgs.llm-agents.agent-browser # headless Chrome automation CLI (bundles Chromium ~700MB)
   ];
 
-  # Leaf-name → module set; `dsh-launcher`, `reasonix` and `zed-mcp` stay out
-  # of the canonical list on purpose (retired, see their files).
+  # Leaf-name → module set; `dsh-launcher` and `reasonix` stay out of the
+  # canonical list on purpose (retired, see their files). zed-mcp was deleted
+  # after the consumerless pilot proof; checks:zed-mcp:chain owns the no-return rule.
   aiFeatures = {
     aichat = [self.modules."user.ai.aichat"];
     antigravity-cli = [self.modules."user.ai.antigravity-cli"];

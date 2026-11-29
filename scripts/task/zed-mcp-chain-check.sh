@@ -2,8 +2,8 @@
 # checks:zed-mcp:chain — user.ai may not import the zed-mcp pilot while its
 # fragment has no consumer.
 #
-# Why (2026-11-28): modules/user/ai/zed-mcp.nix renders
-# ~/.config/zed/mcp-servers-nix.json and installs zed-mcp-merge, but Zed reads
+# Why (2026-11-28): modules/user/ai/zed-mcp.nix rendered
+# ~/.config/zed/mcp-servers-nix.json and installed zed-mcp-merge, but Zed reads
 # context_servers from settings.json only after that merge runs. No activation,
 # service, keybinding, script or other module invoked zed-mcp-merge or read the
 # fragment, so the canonical hmAiFeatures import installed dead HM output on

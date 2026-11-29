@@ -24,7 +24,6 @@
   # Replaces the fleet userland default; see [[flake/policies.nix#desktop-fork-not-disable]].
   fleet.hmUserModules = [
     self.modules."user.base"
-    self.modules."user.desktop.appimage-menu"
   ];
 
   # /boot is ext4 (legacy BIOS + GRUB) — NOT a vfat ESP, so systemd-boot

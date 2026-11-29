@@ -122,6 +122,10 @@ tasks:
       - task: checks:niri-flake:chain:test
       - task: checks:zed-mcp:chain
       - task: checks:zed-mcp:chain:test
+      - task: checks:appimage-menu:chain
+      - task: checks:appimage-menu:chain:test
+      - task: checks:clanker:browser:hygiene
+      - task: checks:clanker:browser:hygiene:test
       - task: checks:repo:agents-ceiling
       - task: checks:repo:agents-ceiling:test
       - task: checks:notes
@@ -744,15 +748,14 @@ tasks:
       - nix build --no-link --builders "" .?submodules=1#checks.{{.SYSTEM}}.policies
 
   checks:policies:fixtures:
-    desc: Regression fixture for checks:policies (ci-substituter-keys, secrets-path)
+    desc: Regression fixture for checks:policies (the predicates, then the gate's throws)
     summary: >
-      Proves the two corrected predicates can fail. The failing inputs are
-      checked out of history rather than retyped: the workflow at `4831b449^`
-      declares the keys and does not repeat them on the build command, and a
-      script at `ddb19d1c^` decrypts without the resolver. The current tree, a
-      command whose flags sit behind the quoted attribute, and the one exempt
-      path-reader report nothing; the resolver's failure message is asserted to
-      name no file. One flake eval plus git, ~3 s, no network.
+      Proves the predicates fail on inputs checked out of history: `4831b449^`
+      declares substituter keys without repeating them, `ddb19d1c^` decrypts
+      without the resolver, and `eddcd110` records agent-browser at 187 against
+      201 (instabox 167/200). The gate itself must refuse the planted script, a
+      dangling citation, an uncited rule and a wrong prose-budget count, naming
+      each fault, then pass when restored. Six gate invocations, no network.
     cmds:
       - bash tests/policies/run.sh
 
@@ -1234,8 +1237,9 @@ tasks:
     desc: "Fixture for checks:intents — seeded reports refuse, live admit proves the three verdict classes"
     summary: >
       Proves the gate refuses what the schema declares broken — a seeded
-      report with an undeclared xs source and one with an admit-verdict miss
-      both fail and name the failure — and proves the verdict classes live:
+      report with an undeclared xs source, one with an admit-verdict miss,
+      and one whose ok=true contradicts its failure rows all fail and name
+      the failure — and proves the verdict classes live:
       devin admits an in-radius chain-change, tmux-pane-steward is refused
       with "route, do not execute", freebuff is refused out of radius, an
       undeclared capability refuses. classOf is shown to ignore subject and
@@ -2490,14 +2494,15 @@ tasks:
       - bash scripts/task/nix-comments.sh
 
   checks:nix:comments:test:
-    desc: "Regression fixture for checks:nix:comments (dangling pointer, replayed drift, stale ceiling)"
+    desc: "Regression fixture for checks:nix:comments (dangling pointer, the 2ca9a316 replay, stale ceiling)"
     summary: >
       A worktree's check-inventory.nix gains a comment citing `nope:zzz` — a
-      pointer to a recipe the task plane never had — and then 18 prose lines,
-      the drift 2ca9a316 landed while the gate printed `6513/6495` and exited 0.
-      The census must refuse both, naming the pointer and the breach. A ceiling
-      three above its count, and a dated one two above its own, must fail as
-      stale: the ratchet only falls. HEAD stays clean.
+      pointer to a recipe the task plane never had — and the census must refuse
+      it by name. Then the real past tree: 2ca9a316's own gate printed
+      `6513/6495` and exited 0, so today's script on that exact commit must exit
+      1 on the header ceiling, numbers named. A ceiling three
+      above its count, and a dated one two above its own, must fail as stale:
+      the ratchet only falls. HEAD stays clean.
     cmds:
       - bash tests/nix-comments/run.sh
 
@@ -2753,8 +2758,8 @@ tasks:
   checks:zed-mcp:chain:
     desc: "[gate] user.ai does not import zed-mcp without a merge consumer — the dead-import watch"
     summary: >
-      modules/user/ai/zed-mcp.nix renders a Zed context_servers fragment and
-      installs zed-mcp-merge, but the fragment is inert until that merge writes
+      modules/user/ai/zed-mcp.nix rendered a Zed context_servers fragment and
+      installed zed-mcp-merge, but the fragment is inert until that merge writes
       Zed settings.json. No activation, service, keybinding, script or module
       consumed it, so the canonical hmAiFeatures import installed dead HM output.
       If the pilot is revived, its consumer lands with the import. ~0.1 s, no eval.
@@ -2765,6 +2770,39 @@ tasks:
     desc: Fixture for checks:zed-mcp:chain — seeds the consumerless zed-mcp import, exit 1 naming it
     cmds:
       - bash tests/zed-mcp-chain/run.sh
+
+  checks:appimage-menu:chain:
+    desc: "[gate] appimage-menu has one owner — the dwl system profile, never a duplicate HM chain"
+    summary: >
+      Scratch's retired `user.desktop.appimage-menu` module installed the same
+      script into Home Manager that `profiles.dwl-desktop` already installed in
+      systemPackages; evaluation resolved both to the byte-identical store
+      path. The gate refuses a re-import or wrapper resurrection, and reports
+      cannot-judge if the dwl system owner moves. Static scan, ~0.1 s, no eval.
+    cmds:
+      - bash scripts/task/appimage-menu-chain-check.sh
+
+  checks:appimage-menu:chain:test:
+    desc: Fixture for checks:appimage-menu:chain — seeds the HM import, wrapper resurrection and moved system owner
+    cmds:
+      - bash tests/appimage-menu-chain/run.sh
+
+  checks:clanker:browser:hygiene:
+    desc: "[gate] clanker browser state stays inside an owned cleanup boundary — canonical tmpfs plus legacy containment"
+    summary: >
+      The canonical browser lane must keep HOME, XDG cache and TMPDIR on the
+      container's ephemeral `/browser` tmpfs, while the janitor removes job
+      scratch without deleting unfetched output. The legacy per-command adapter
+      has no container around it, so it must contain HOME/TMPDIR/XDG state under
+      `/data/tmp`, reap stale session runtimes, and remove its exact runtime on
+      `close`. Static plus print-remote-command inspection, ~0.2 s, no eval.
+    cmds:
+      - bash scripts/task/clanker-browser-hygiene-check.sh
+
+  checks:clanker:browser:hygiene:test:
+    desc: Fixture for checks:clanker:browser:hygiene — seeds tmpfs, close-cleanup and unfetched-output regressions, exit 1 naming them
+    cmds:
+      - bash tests/clanker-browser-hygiene/run.sh
 
   checks:antigravity:chain:
     desc: "[gate] user.ai owns the antigravity-cli HM leaf; fern subtracts it — the dead-import watch"

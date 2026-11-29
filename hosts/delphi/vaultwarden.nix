@@ -19,7 +19,7 @@ _: {
       # at login while the browser (which follows http happily) worked. The host is
       # unchanged, so the WebAuthn RP id stays vault.frieren.lan.
       DOMAIN = "https://vault.frieren.lan";
-      SIGNUPS_ALLOWED = true;
+      SIGNUPS_ALLOWED = false;
     };
   };
 

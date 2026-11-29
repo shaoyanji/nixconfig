@@ -56,6 +56,8 @@ EXPECTED=(
   "the orphan is named in the failure"
   "an unreachable surface is cannot-tell"
   "an orphan behind a page whose marker is past a kilobyte is named"
+  "an orphan behind a single-quoted reference is named"
+  "an orphan behind an unquoted reference is named"
   "a page cap of two is not spent on assets"
 )
 
@@ -238,6 +240,28 @@ if [ "$code" != 1 ]; then
   fail "an orphan behind a page whose marker is past a kilobyte is named" "exit $code, expected 1"
 elif ! grep -qF '/legacy-nested/' "$work/out" "$work/err"; then
   fail "an orphan behind a page whose marker is past a kilobyte is named" "nothing names /legacy-nested/"
+fi
+stop_server
+
+# HTML allows an attribute in either quote, or none at all. A reference the gate
+# cannot read is a subtree it never walks.
+surface quoting
+orphan quoting legacy-single
+orphan quoting legacy-unquoted
+link_into "$work/quoting/index.html" \
+  "<a href='/legacy-single/'>single</a><a href=/legacy-unquoted/>unquoted</a>"
+start_server "$work/quoting"
+run "an orphan behind a single-quoted reference is named" "http://127.0.0.1:$port"
+if [ "$code" != 1 ]; then
+  fail "an orphan behind a single-quoted reference is named" "exit $code, expected 1"
+elif ! grep -qF '/legacy-single/' "$work/out" "$work/err"; then
+  fail "an orphan behind a single-quoted reference is named" "nothing names /legacy-single/"
+fi
+run "an orphan behind an unquoted reference is named" "http://127.0.0.1:$port"
+if [ "$code" != 1 ]; then
+  fail "an orphan behind an unquoted reference is named" "exit $code, expected 1"
+elif ! grep -qF '/legacy-unquoted/' "$work/out" "$work/err"; then
+  fail "an orphan behind an unquoted reference is named" "nothing names /legacy-unquoted/"
 fi
 stop_server
 

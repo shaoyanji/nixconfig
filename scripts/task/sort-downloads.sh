@@ -497,7 +497,22 @@ place() {
 }
 
 classify() {
-  local item=$1 file lname ext rel out guessed label
+  local item=$1 file lname ext rel out guessed label child placed
+
+  # A `models/` shelf in staging is a taxonomy destination, not a torrent. An
+  # HF-style model keeps its payload at depth 3 (`tiktoken/tokenizer.model`), so
+  # the depth-2 size rule lifted `tokenizer_config.json` alone into software/ and
+  # left the model scattered; place each model directory whole on the shelf.
+  if [ -d "$item" ] && [ "$(basename "$item")" = models ]; then
+    placed=0
+    for child in "$item"/*; do
+      [ -d "$child" ] || continue
+      place_dir "$child" "$MODELS_DIR/$(basename "$child")" other
+      placed=1
+    done
+    if [ "$placed" = 1 ]; then return 0; fi
+  fi
+
   if out=$(video_set "$item"); then
     case "$out" in
       guess:*)

@@ -60,10 +60,8 @@
     }
     // spec;
 
-  # The page is COMPILED from the service registry in `config`, not written here: a hand-kept list
-  # outlives the services it names (this file still advertised `pdf.frieren.lan` after Stirling
-  # moved to delphi). The registry lives at the bottom of this file; the asserts in
-  # modules/services/service-portal.nix fail the build when a card has no owner.
+  # COMPILED from the service registry in `config`, never a hand-kept list: an old list outlives
+  # the services it names. Asserted in modules/services/service-portal.nix.
   landingPage = config.services.servicePortal.pages.lan;
   tailscaleCertFrierenJob = systemdJobs.mkTimerJob {} {
     description = "Issue/renew the Tailscale TLS certificate for ${tailnetName}";
@@ -108,10 +106,9 @@ in {
   };
 
   # --- Service portal: the page, from the registry ----------------------------
-  # One entry per card. Keys under `exposed` services (immich, paperless, …) are the
-  # `profiles.serviceExposure` keys, so address and badge come from the same place the firewall and
-  # vhost do; the rest name a vhost this file serves. A key matching neither is a card nothing
-  # serves, and modules/services/service-portal.nix asserts that at eval.
+  # One entry per card. Keys under `exposed` services are the `profiles.serviceExposure` keys, so
+  # address and badge come from the firewall and vhost; the rest name a vhost this file serves.
+  # A key matching neither is a card nothing serves: modules/services/service-portal.nix asserts it.
   services.servicePortal = {
     enable = true;
     title = "frieren";
@@ -318,9 +315,8 @@ in {
             "192.168.3.25"
             "frieren.local"
           ];
-          # Both ports, both DEFAULT: an unknown Host otherwise lands on whichever vhost
-          # serialized first, and an IPv6 client gets refused. Why:
-          # .agents/deploy/hosts/frieren.md §"nginx default server".
+          # Both ports, both DEFAULT: an unknown Host lands on the first serialised vhost, and an
+          # IPv6 client is refused. Why: .agents/deploy/hosts/frieren.md §"nginx default server".
           listen = [
             {
               addr = "0.0.0.0";
@@ -469,11 +465,8 @@ in {
             "control.frieren.lan"
             "explorer.frieren.lan"
           ];
-          # `addSSL` is what makes the module EMIT ssl_certificate/_key. A manual
-          # `listen ... ssl = true` alone declared the listener without the pair,
-          # and nginx refused to start: `no "ssl_certificate" is defined for the
-          # "listen ... ssl" directive`. Same requirement as the vault and ha
-          # vhosts above.
+          # addSSL is what emits the cert pair; a bare `listen ... ssl = true` refuses to start.
+          # .agents/deploy/hosts/frieren.md §"nginx activations fail after the switch", item 2.
           locations."/" = {
             # The compiled registry and this host's own name are passed in: the site
             # renders the same evaluated data the host enforces, and its status
@@ -481,9 +474,7 @@ in {
             root = docsRoot;
             extraConfig = staticCache.html;
           };
-          # Eight hex digits spelled out: a `{8}` quantifier is split across lines by the
-          # generator and nginx rejects it. Why:
-          # .agents/deploy/hosts/frieren.md §"nginx location brace trap".
+          # Eight hex digits, never `{8}`: .agents/deploy/hosts/frieren.md §"nginx location brace trap".
           locations."~* \\.[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]\\.(?:css|js)$" = {
             root = docsRoot;
             extraConfig = staticCache.hashed;
@@ -588,8 +579,7 @@ in {
             ssl = true;
           }
         ];
-        # addSSL is what makes the module emit ssl_certificate (setting the
-        # paths alone emits nothing, and nginx then handshakes with no cert).
+        # addSSL emits ssl_certificate; the paths alone handshake with no cert.
         addSSL = true;
         sslCertificate = tailnetCertificate;
         sslCertificateKey = tailnetCertificateKey;
@@ -609,9 +599,7 @@ in {
         locations."/" = {
           proxyPass = "http://127.0.0.1:80";
           proxyWebsockets = true;
-          # No `proxy_set_header Host` here: the module's recommended-headers
-          # include already sets it, and a second one makes nginx send two Host
-          # headers, which the upstream answers with 400.
+          # No `proxy_set_header Host`: recommended-headers sets it, and a second is a 400.
           extraConfig = ''
             client_max_body_size 500M;
           '';

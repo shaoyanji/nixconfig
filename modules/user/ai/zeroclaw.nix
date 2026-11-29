@@ -1187,7 +1187,6 @@
   # Never mix: a text-only provider may only join this chain if it is removed
   # again, or every entry flips together.
   providerOrder = [
-    "custom.packet"
     "custom.runcrate"
     "custom.lebrel"
     "custom.explabs"
@@ -1207,14 +1206,6 @@
     schema_version = 4;
 
     providers.models = {
-      custom.packet = {
-        uri = "https://api.packet.ai/v1";
-        model = "deepseek-ai-deepseek-v4-1-flash-1017";
-        timeout_secs = 180;
-        context_window = 1048576;
-        native_tools = true;
-        fallback = lib.drop 1 providerOrder;
-      };
       custom.runcrate = {
         uri = "https://api.runcrate.ai/v1";
         model = "deepseek-ai/DeepSeek-V4.1-Flash";
@@ -1721,7 +1712,7 @@
           case "$path" in
             agents.primary.model_provider)
               case "$value" in
-                custom.packet|custom.runcrate|custom.lebrel|custom.explabs|custom.tokenrouter|custom.nvidia|custom.openrouter|custom.crow|custom.infron|custom.apisfree|custom.sail) return 0 ;;
+                custom.runcrate|custom.lebrel|custom.explabs|custom.tokenrouter|custom.nvidia|custom.openrouter|custom.crow|custom.infron|custom.apisfree|custom.sail) return 0 ;;
                 *) return 1 ;;
               esac
               ;;
@@ -1741,7 +1732,7 @@
 
         print_paths() {
           cat <<'PATHS'
-    agents.primary.model_provider = custom.packet|custom.runcrate|custom.lebrel|custom.explabs|custom.tokenrouter|custom.nvidia|custom.openrouter|custom.crow|custom.infron|custom.apisfree|custom.sail
+    agents.primary.model_provider = custom.runcrate|custom.lebrel|custom.explabs|custom.tokenrouter|custom.nvidia|custom.openrouter|custom.crow|custom.infron|custom.apisfree|custom.sail
     runtime_profiles.lumi.max_tool_iterations = 1..40
     runtime_profiles.lumi.max_actions_per_hour = 1..100
     runtime_profiles.lumi.max_cost_per_day_cents = 0..100
@@ -1934,7 +1925,6 @@
       XDG_STATE_HOME=${lib.escapeShellArg cfg.dataDir}/state \
       CURL_HOME=${lib.escapeShellArg xsCurlHome} \
       FIRECRAWL_API_KEY=local-loopback \
-      ZEROCLAW_providers__models__custom__packet__api_key="''${PACKET_API_KEY:-}" \
       ZEROCLAW_providers__models__custom__runcrate__api_key="''${RUNCRATE_API_KEY:-}" \
       ZEROCLAW_providers__models__custom__lebrel__api_key="''${LEBREL_API_KEY:-}" \
       ZEROCLAW_providers__models__custom__explabs__api_key="''${EXPLABS_API_KEY:-}" \

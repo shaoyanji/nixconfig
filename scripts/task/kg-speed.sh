@@ -124,9 +124,35 @@ if [ "${GATE:-0}" = 1 ]; then
   [ -n "${t_leaf:-}" ] && row "leaf nix" "$t_leaf" 1500 "flake resolution, the nix floor"
 
   if [ -n "$IETS" ] && [ -n "${t_leaf:-}" ]; then
-    t_iets="$(minr iets 3 bash -c '. scripts/task/lib/iets.sh; iets_eval_json .#inventory.hosts.fern')" \
-      || fail "leaf iets" "$((t_leaf / 2))" "the probe exited non-zero; its error is on stderr"
-    [ -n "${t_iets:-}" ] && row "leaf iets" "$t_iets" "$((t_leaf / 2))" "half the nix floor, or the cache is not answering"
+    # Paired measurement, never independent windows: each iteration times the
+    # nix floor and the iets read back-to-back, so a load spike hits both or
+    # neither, and the minimum ratio across iterations is the least distorted
+    # sample. The independent-window version flaked under load skew — the
+    # budget came from the earlier quiet nix window while the iets probe paid
+    # the loaded one; measured 2026-11-29 on frieren: quiet 41/160 ms, loaded
+    # 66/240 ms, so a skewed budget left the probe ~15 ms of headroom and a
+    # heavier tick inverted it.
+    best_ratio="" pair_fail=""
+    for ((i = 0; i < 3; i++)); do
+      start="$(now)"
+      if ! err="$(nix eval --raw .#inventory.hosts.fern.role 2>&1 >/dev/null)"; then pair_fail="nix: $err"; break; fi
+      dn=$(( ($(now) - start) / 1000000 ))
+      start="$(now)"
+      if ! err="$(bash -c '. scripts/task/lib/iets.sh; iets_eval_json .#inventory.hosts.fern' 2>&1 >/dev/null)"; then pair_fail="iets: $err"; break; fi
+      di=$(( ($(now) - start) / 1000000 ))
+      [ "$dn" -gt 0 ] || dn=1
+      ratio=$((di * 100 / dn))
+      if [ -z "$best_ratio" ] || [ "$ratio" -lt "$best_ratio" ]; then best_ratio="$ratio"; fi
+    done
+    if [ -n "$pair_fail" ]; then
+      printf 'kg-speed: leaf iets did not answer (%s)\n' "$pair_fail" >&2
+      fail "leaf iets" 50 "the probe exited non-zero; its error is on stderr"
+    else
+      verdict=ok
+      [ "$best_ratio" -le 50 ] || { verdict=MISS; rc=1; }
+      printf '  %-14s %5s pc   budget %4s   %s   %s\n' "leaf iets" "$best_ratio" "50pc" "$verdict" \
+        "min ratio to the paired nix floor; over half means the cache is not answering"
+    fi
   else
     printf '  %-14s %5s      budget   --   skip   iets did not resolve; the nix rows still gate\n' "leaf iets" n/a
   fi

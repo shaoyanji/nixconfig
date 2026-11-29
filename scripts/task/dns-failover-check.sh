@@ -37,6 +37,12 @@
 #   answer the zone, or the VIP answered from two MACs (split brain); 2 = the
 #   failover path cannot be evaluated (no dig/jq/nix, nix eval failed, one
 #   member and no probed VIP).
+#
+# A silent member is classified before it is failed, because the three causes need
+# three different people: `DOWN` = no route (the host is not on the LAN — walk to the
+# board), `FAIL` = reached but refused or timed out (a resolver that is down), and
+# `FAIL` with a wrong answer = a zone or record fault. One message used to cover all
+# three, so an absent board read as a bad answer and sat unexplained for days.
 set -uo pipefail
 
 HOST="${HOST:-frieren}"
@@ -94,6 +100,7 @@ fi
 
 # --- every member must answer the wildcard zone ------------------------------
 failed=""
+unreachable=""
 for r in "${resolvers[@]}"; do
   if is_local "$r"; then
     query=127.0.0.1
@@ -102,13 +109,32 @@ for r in "${resolvers[@]}"; do
     query="$r"
     note=""
   fi
-  answer="$(dig +short +time=2 +tries=1 "@${query}" "${probe}" A 2>/dev/null | head -n1)"
+  # Both streams: `dig +short` prints its transport errors to stderr, and that text
+  # is the only evidence that separates "no route" from "wrong answer".
+  raw="$(dig +short +time=2 +tries=1 "@${query}" "${probe}" A 2>&1)"
+  answer="$(printf '%s\n' "$raw" | grep -E '^[0-9A-Fa-f:.]+$' | head -n1)"
   if [ "$answer" = "$expect" ]; then
     echo "OK    ${r} answers ${probe} -> ${answer}${note}"
-  else
-    echo "FAIL  ${r} answered '${answer:-<no answer>}' for ${probe} (expected ${expect})${note}"
-    failed="${failed}${r} "
+    continue
   fi
+  case "$raw" in
+    *"host unreachable"* | *"network is unreachable"* | *"No route to host"*)
+      echo "DOWN  ${r} is unreachable — no route to ${r}: the host is not on the LAN${note}"
+      unreachable="${unreachable}${r} "
+      ;;
+    *"connection refused"*)
+      echo "FAIL  ${r} refuses DNS on :53 — host up, resolver not listening${note}"
+      failed="${failed}${r} "
+      ;;
+    *"communications error"* | *"timed out"* | *"no servers could be reached"*)
+      echo "FAIL  ${r} did not answer ${probe} — probe timed out; host up but :53 dropped${note}"
+      failed="${failed}${r} "
+      ;;
+    *)
+      echo "FAIL  ${r} answered '${answer:-<no answer>}' for ${probe} (expected ${expect})${note}"
+      failed="${failed}${r} "
+      ;;
+  esac
 done
 echo
 
@@ -167,6 +193,13 @@ fi
 
 if [ -n "$failed" ]; then
   echo "ERROR: resolvers did not answer the zone: ${failed}" >&2
+  [ -n "$unreachable" ] && echo "       unreachable as well (absent from the LAN, not a zone fault): ${unreachable}" >&2
+  exit 1
+fi
+if [ -n "$unreachable" ]; then
+  echo "ERROR: no route to ${unreachable}— a host that is not on the LAN cannot answer the zone." >&2
+  echo "       Bring the board up (or drop it from the group) before reading this as a" >&2
+  echo "       resolver fault." >&2
   exit 1
 fi
 if [ "$vip_split" = "yes" ]; then

@@ -74,8 +74,11 @@ records.
 The `blocky` path was validated before it had a host: `blocky --config … validate`
 accepted the rendered YAML, and that config served the zone, the custom records and
 the two blocklists on a spare port. minyx declares that role (*Current state*), but it is not a second home today:
-`192.168.3.3` answers nothing (measured 2026-11-26) and the inventory carries no
-LAN address for the host, so the peer address is a reservation, not a service.
+`192.168.3.3` has no route from delphi — `ping` 100 % loss, `ssh` "No route to host",
+`dig` host unreachable (measured 2026-11-29) — and `minyx-keeper` has never deployed
+the board, since `/var/lib/minyx-keeper/deployed-rev` is still absent after months of
+nightly runs. The peer address is a reservation, not a service. `checks:dns:failover`
+prints such a member as `DOWN`: a host that is not on the LAN, never a wrong answer.
 
 fern briefly ran the same stack as `role = "secondary"`; `55c1477c` (2026-10-15)
 removed pihole-ftl, unbound and dns-failover from it, so a roaming laptop stops

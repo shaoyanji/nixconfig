@@ -981,7 +981,7 @@
       body = ''
         Keep minyx (Pi 3B, blocky, priority 1) as the second member, or accept one resolver;
         delphi has no LAN leg and fern roamed off the stack (55c1477c).
-        Blocker: 192.168.3.3 was silent on 2026-11-26 and no LAN address is in the inventory.
+        Blocker: no route to 192.168.3.3 (2026-11-29); minyx-keeper never deployed the board.
         Exit: `checks:dns:failover` 0; then stopping frieren's resolver still resolves.
       '';
     };

@@ -453,17 +453,17 @@ func cmdPlates(args []string) {
 				assets = len(strings.Split(s, "\n"))
 			}
 		}
-		outcome := "in_progress"
-		if keeps > 0 {
-			outcome = "done"
-		}
 		line := fmt.Sprintf("%s: %d plate(s) kept of %d spent, %s roster row(s) waiting, %d asset(s) published",
 			day, keeps, spent, pendingCount(*root, *roster), assets)
 		say("summary: %s", line)
+		// A finished round is done even when it kept nothing: this turn IS the
+		// round's report, so `in_progress` names a claim no later turn would close,
+		// and the subject stays live — blocking its areas — for the whole read
+		// model's staleness window. The ledger holds 17 such rows against 12 done.
 		cmd := exec.Command("bash", *repo+"/scripts/task/xs-turn-post.sh")
 		cmd.Env = append(os.Environ(),
 			"SUBJECT=nixconfig:wall-plates", "ACTION="+line,
-			"OUTCOME="+outcome, "SOURCE=image-daily")
+			"OUTCOME=done", "SOURCE=image-daily")
 		cmd.Stdout, cmd.Stderr = nil, nil
 		if err := cmd.Run(); err != nil {
 			say("xs turn not posted; the next post replays the queue")

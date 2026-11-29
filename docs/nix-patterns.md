@@ -221,22 +221,15 @@ submodule is checked out) and CI cannot drop it
 
 ## `git push` died on the secrets submodule
 
-**Cause gone 2026-11-10:** `modules/env.nix` sets `submodule.recurse = false`, so a
-current clone cannot reproduce this. Recorded because an old one can: `git push`
-then asked every submodule whether it can push **the superproject's refspec
-source** — here `refs/heads/main`, which the submodule does not have:
-
-```
-cd modules/secrets; GIT_DIR=.git git submodule--helper push-check refs/heads/main origin main
-fatal: src refspec 'main' must name a ref
-```
-
-The superproject push never happens (rc=128, measured 2026-11-02) and reads as an
-auth problem, because the submodule pushes fine on its own.
-`scripts/task/git-push.sh [--dry-run] [remote] [branch]` pushes each submodule's
-missing commits to its remote's default branch first, then the superproject with
-recursion off; a bare `--no-recurse-submodules` leaves a dangling pointer whenever
-the submodule has commits of its own. Every `dev:git:*` push task calls it.
+**Cause gone 2026-11-10** — `modules/env.nix` sets `submodule.recurse = false`; recorded
+because an old clone can still hit it: `git push` asked every submodule whether it can
+push **the superproject's refspec source** — `refs/heads/main`, which the submodule does
+not have (`fatal: src refspec 'main' must name a ref`). The superproject push never
+happens (rc=128, measured 2026-11-02) and reads as an auth problem, because the
+submodule pushes fine on its own. `scripts/task/git-push.sh [--dry-run] [remote]
+[branch]` pushes each submodule's missing commits first, then the superproject with
+recursion off; a bare `--no-recurse-submodules` leaves a dangling pointer whenever the
+submodule has commits of its own. Every `dev:git:*` push task calls it.
 
 ## Agent failure modes
 
@@ -276,38 +269,36 @@ Failure modes that do not exist on an FHS distro, in the order they cost time:
     portal/keyring stack installed behind whatever WM you added; the session
     changes and nothing it opens does. Fork the profile and the HM module list
     instead — enforced by [[flake/policies.nix#desktop-fork-not-disable]], which
-    also catches dropping infrastructure the profile carried. The fork is a
-    profile under `modules/profiles/` that imports `desktop-client` and declares
-    its own session (`dwl-desktop.nix` is the live example); it leaves
-    `base-desktop-environment` unimported rather than disabling what it sets.
+    also catches dropping infrastructure the profile carried. The fork imports
+    `desktop-client` and declares its own session (`dwl-desktop.nix` is the live
+    example), leaving `base-desktop-environment` unimported rather than disabling
+    what it sets.
 12. **A comment is not a home for a fact.** Nothing compiles a `#` block:
     `.#knowledgeGraph`, qmd and the skills index are built from `docs/*.md`,
     `.agents/skills/*` and the registry, so an explanation inside a module is
-    answerable only by reading that module. Keep the constraint in the `.nix`
-    and put the narrative in `docs/` or a skill, with one line pointing there;
-    restating what Nix declares is a second home that drifts (the DSM mount's
-    `vers=4.1` lives in `modules/profiles/burgernas-client.nix`).
+    answerable only by reading that module. Keep the constraint in the `.nix` and
+    the narrative in `docs/` or a skill, one line pointing there; restating what
+    Nix declares is a second home that drifts (the DSM mount's `vers=4.1` lives in
+    `modules/profiles/burgernas-client.nix`).
 13. **An inherited `PS0` prints the preexec hook at every prompt.** `bash-preexec`
     (sourced by atuin) appends to `PS0`, and bash prints whatever else `PS0` holds
-    at every prompt, with `$_` expanded — so one inherited from a parent shell
-    reprints itself in every new terminal. Measured 2026-10-27: a fresh foot window
-    printed the whole zoxide init script plus `>&2; }`, then the previous command's
-    last argument at each prompt. `modules/shell/atuin.nix` clears an inherited
-    `PS0` before bash-preexec installs its hook; a live session needs
-    `export -n PS0`.
+    at every prompt, `$_` expanded — one inherited from a parent shell reprints
+    itself in every new terminal (measured 2026-10-27: a fresh foot window printed
+    the zoxide init script, then the previous command's last argument).
+    `modules/shell/atuin.nix` clears an inherited `PS0` before bash-preexec installs
+    its hook; a live session needs `export -n PS0`.
 14. **A `git init` in `$HOME` makes every prompt walk the home tree.** Once `~`
     is a repository starship's `git_status` runs there, and Starship 1.x has no
     per-directory switch; the login after such a session feels broken for
     minutes. `modules/shell/home-not-a-repo.nix` points `~/.git` at `/proc`, so
     `git init` in `~` fails instead of arming the trap, and repositories below
     home are untouched.
-15. **A shell fragment is inert without the shell module.** `programs.atuin`
-    sets `enableZshIntegration = true` on every host, but the `.zshrc` half is
-    only linked where `programs.zsh` is enabled (`modules/shell/zsh.nix`); a host
-    that logs in to zsh without it keeps zsh's new-user stub and gets no history
-    integration at all. Measured on fern 2026-11-01: a 5-line `~/.zshrc`, no
-    atuin, no starship, no aliases. The `.nix` keeps the constraint and points
-    here (item 12); the missing half is `modules/shell/zsh.nix`.
+15. **A shell fragment is inert without the shell module.** `programs.atuin` sets
+    `enableZshIntegration = true` on every host, but the `.zshrc` half is only
+    linked where `programs.zsh` is enabled (`modules/shell/zsh.nix`); a host logging
+    in to zsh without it keeps the new-user stub and no history integration
+    (measured on fern 2026-11-01: a 5-line `~/.zshrc`, no atuin, starship or
+    aliases). The `.nix` keeps the constraint and points here (item 12).
 
 ## An upstream with no tags
 
@@ -322,11 +313,10 @@ are the `infra` skill.
 
 ## A daemon must clear the Kelly gate
 
-A resident helper costs a unit, memory, a surface to reason about, and a failure
-mode that appears after a logout. It has to beat what the alternative costs an
-agent, not a cold start. Tokens generate at
-~50/s, so a sub-second local round trip is free: a correct answer saves only the
-tokens of *naming the argument*, a handful. So:
+A resident helper costs a unit, memory, a surface to reason about, and a failure mode
+that appears after a logout. It has to beat what the alternative costs an agent, not
+a cold start. Tokens generate at ~50/s, so a sub-second local round trip is free: a
+correct answer saves only the tokens of *naming the argument*, a handful. So:
 
 ```
 ev   = p * save - (1 - p) * cost        seconds; save may be NEGATIVE
@@ -375,25 +365,25 @@ The last row is why the daemon went: it could not answer for the tree you are
 editing, which is what the file cache exists for. The middle row is why that file
 cache stays: one eval serves every caller.
 
-Zeck is a one-shot Elixir CLI, not a daemon; writer locking requires `flock` on PATH. Ubuntu VM, 2026-11-19: cold leap
-2618 ms; incremental doc edit 589 ms; warm hit 761 ms (including BEAM startup).
-HEAD+diff took 562 ms on that edit and 35 ms warm. `task checks:kg:zeck` repeats
-parity and timings in a disposable worktree. `task ops:kg:zeck` reports the epoch;
-`KG_ZECK_EPOCH=10` sets its Fibonacci threshold (55 docs). Core changes, doc
-membership or citation-set changes leap; skills, ideas and the playbook stay core.
+Zeck is a one-shot Elixir CLI, not a daemon; writer locking requires `flock` on PATH.
+Ubuntu VM, 2026-11-19: cold leap 2618 ms; incremental doc edit 589 ms; warm hit 761 ms
+(including BEAM startup). HEAD+diff took 562 ms on that edit and 35 ms warm. `task
+checks:kg:zeck` repeats parity and timings in a disposable worktree. `task ops:kg:zeck`
+reports the epoch; `KG_ZECK_EPOCH=10` sets its Fibonacci threshold (55 docs). Core
+changes, doc membership or citation-set changes leap; skills, ideas and the playbook
+stay core.
 
-Two reads sat outside both layers and are the two an agent makes first.
-`task help` / `find:` ran go-task's 2.3 s parse twice through a *nested* `task
---list-all --json`, and `notes.sh` re-evaluated a 1 MB document per query. Both
-take the cache now (`taskfile-list.sh`; `iets_eval_json`). A cache answers an
-eval, not the read: 350 ms of `near`'s 546 ms was tokenising four fields and
-downcasing every body, which a word-boundary regex does in 130 ms — exact for a
-plain word (every `[a-z0-9]+` run is a token), not for one with a separator
-(`\bnix\-cache` matches inside `nix-cache-info`), so those keep the token
-comparison. 547 generated queries rank identically, scores included.
+Two reads sat outside both layers and are the two an agent makes first. `task help` /
+`find:` ran go-task's 2.3 s parse twice through a *nested* `task --list-all --json`,
+and `notes.sh` re-evaluated a 1 MB document per query. Both take the cache now
+(`taskfile-list.sh`; `iets_eval_json`). A cache answers an eval, not the read: 350 ms
+of `near`'s 546 ms was tokenising four fields and downcasing every body, which a
+word-boundary regex does in 130 ms — exact for a plain word (every `[a-z0-9]+` run is
+a token), not for one with a separator (`\bnix\-cache` matches inside
+`nix-cache-info`), so those keep the token comparison. 547 generated queries rank
+identically, scores included.
 
-`iets` is **eval only**: it ignores a flake's `nixConfig`, so a build through it
-would lose the LAN and substituter set and compile what the cache serves; every
-build path keeps `nix`. `checks:kg:iets` compares its bytes against `--no-cache`
-— a faster evaluator that renders a different value is a quieter answer, not a
-faster one.
+`iets` is **eval only**: it ignores a flake's `nixConfig`, so a build through it would
+lose the LAN and substituter set and compile what the cache serves; every build path
+keeps `nix`. `checks:kg:iets` compares its bytes against `--no-cache` — a faster
+evaluator that renders a different value is a quieter answer, not a faster one.

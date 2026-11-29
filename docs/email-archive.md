@@ -27,74 +27,70 @@ the host's MagicDNS name, where tailscaled terminates TLS.
 ## Why these shapes
 
 **One package, pinned.** Upstream publishes a self-contained NativeAOT binary
-per arch (`npgsqlrest-linux-arm64`, v3.21.0, 37 MB); it links only libc/libm, so
-the derivation is `fetchurl` + `autoPatchelfHook`. There is no .NET runtime on
-the host and no container. Two packaging facts cost a debug cycle each:
-NativeAOT **dlopens** OpenSSL and GSSAPI, so they never appear as `NEEDED` and
-must be added with `runtimeDependencies`; and `pkgs.openssl` resolves to the
-`bin` output, whose `lib/` is empty, so the entry has to be `pkgs.openssl.out`.
-The remaining `Cannot load library libgssapi_krb5.so.2` line is harmless — no
-Kerberos in this path.
+per arch (`npgsqlrest-linux-arm64`, v3.21.0, 37 MB) linking only libc/libm, so
+the derivation is `fetchurl` + `autoPatchelfHook` — no .NET runtime, no
+container. Two packaging facts cost a debug cycle each: NativeAOT **dlopens**
+OpenSSL and GSSAPI, so they never appear as `NEEDED` and must be added with
+`runtimeDependencies`; and `pkgs.openssl` resolves to the `bin` output, whose
+`lib/` is empty, so the entry has to be `pkgs.openssl.out`. The remaining
+`Cannot load library libgssapi_krb5.so.2` line is harmless — no Kerberos here.
 
-**The password never enters the store or a JSON file.** The shipped
-`appsettings.json` already supports `{!PGPASSWORD}` placeholders in the
-connection string (`Config.ParseEnvironmentVariables`), so the module renders a
-`PGPASSWORD` environment file from sops and writes the connection string with a
-placeholder. `Config.AddEnvironmentVariables` stays `false` so the file — not
-ambient env — is the configuration.
+**The password never enters the store or a JSON file.** `appsettings.json`
+supports `{!PGPASSWORD}` placeholders (`Config.ParseEnvironmentVariables`), so
+the module renders a `PGPASSWORD` environment file from sops into a placeholder
+connection string; `Config.AddEnvironmentVariables` stays `false` so the file —
+not ambient env — is the configuration.
 
 **There are no table endpoints, by design.** NpgsqlRest removed its CRUD plugin
 from the standalone client in 3.14 — *"exposing raw tables directly is a
-questionable engineering practice"* — so `CommentsMode`/`OnlyAnnotated` will never
-publish `emails` itself. The three files in `email-archive-endpoints/` are the
-API, and a SQL error in one fails startup (`ErrorMode = "Exit"`) instead of
-surfacing as a 500.
+questionable engineering practice"* — so `CommentsMode`/`OnlyAnnotated` never
+publishes `emails` itself. The three files in `email-archive-endpoints/` are the
+API; a SQL error in one fails startup (`ErrorMode = "Exit"`) instead of a 500.
 
 **A JSON array is not a `text[]`.** A body value `["a@b","c@d"]` for `recipients`
 fails inside Npgsql — *"Writing values of 'List<Object>' is not supported for
 parameters having NpgsqlDbType 'Unknown'"* — so those two columns cross as
-comma-separated text and `string_to_array` splits them. The body must also carry
+comma-separated text and `string_to_array` splits them. The body must carry
 exactly the nine keys the query names: a missing key is a 404 just like an
-unknown one, which is the POST-side twin of the query-parameter rule below. An
-empty string means *no value*, and every assignment is `nullif`-guarded, so the
-update never overwrites a column with nothing.
+unknown one — the POST-side twin of the query-parameter rule below. An empty
+string means *no value*, and every assignment is `nullif`-guarded, so the update
+never overwrites a column with nothing.
 
 **`add-email` is an upsert on `message_id`.** A repeated id updates the row in
-place and still answers `200` with `[{id, messageId}]`, so an importer can re-send
-a batch without a watermark and without a 500 for "already archived".
+place and still answers `200` with `[{id, messageId}]`, so an importer re-sends
+a batch with no watermark and no 500 for "already archived".
 
 **`UrlPathPrefix` must stay `/api`.** `""` builds routes with no leading slash
 and every request 404s while the app reports that it started; `null` falls back
 to `/api` anyway.
 
 **An unknown query parameter is a 404, not a 400.** A misspelled or unregistered
-parameter looks exactly like a missing endpoint, which is how two of these
-endpoints appeared broken while working. It also means `@param lim integer
-default 20` has to be avoided: the defaulted parameter was never registered, so
-`?lim=2` 404'd. The parameters that exist are required; the search row cap is
-literal because `ts_headline` plus two bind parameters fails inside Npgsql
-(500, `The value cannot be an empty string (Parameter 'key')`).
+parameter looks exactly like a missing endpoint — how two of these endpoints
+appeared broken while working. It also means `@param lim integer default 20` has
+to be avoided: the defaulted parameter was never registered, so `?lim=2` 404'd.
+The parameters that exist are required; the search row cap is literal because
+`ts_headline` plus two bind parameters fails inside Npgsql (500, `The value
+cannot be an empty string (Parameter 'key')`).
 
 **The upload settings are `NpgsqlRest.UploadOptions.UploadHandlers.*`.** A
 top-level `FileSystemPath` (as some examples show) is silently ignored; both
 `Enabled` and `FileSystemCreatePathIfNotExists` have to be set, and
 `UseUniqueFileName` keeps two attachments from one mail apart. The path is empty
-because serving uploads needs a routine annotated `@upload`, which does not exist.
+because serving uploads needs a `@upload`-annotated routine, which does not exist.
 
 **Ownership is asserted by the init unit, not `ensureDBOwnership`.**
 `ensureDBOwnership` only accepts a database *named after the role*, and this one
 is `email_archive` for `npgsqlrest`. So `email-archive-db-init` runs as
 `postgres`, re-asserts the role password from a systemd credential, sets the
-database owner, and then applies the schema **as the archive role over TCP** —
-the same path the app uses, so a wrong `pg_hba` line fails at activation instead
-of as an API that starts and 500s. It is ordered after
-`postgresql-setup.service`, not `postgresql.service`: `ensureUsers` and
-`ensureDatabases` run in the former, *after* the server is up, so the obvious
-ordering starts the init unit against a cluster with no role in it.
+database owner, then applies the schema **as the archive role over TCP** — the
+same path the app uses, so a wrong `pg_hba` line fails at activation instead of
+as an API that starts and 500s. It is ordered after `postgresql-setup.service`,
+not `postgresql.service`: `ensureUsers`/`ensureDatabases` run in the former,
+*after* the server is up, so the obvious ordering starts the init unit against a
+cluster with no role in it.
 
 **Only metadata and plain text are stored.** `attachment_path` names a file
-under `/var/lib/npgsqlrest/attachments`; the bytes never enter PostgreSQL and
-are never base64'd into a row.
+under `/var/lib/npgsqlrest/attachments`; the bytes never enter PostgreSQL.
 
 ## The schema
 
@@ -118,14 +114,13 @@ CREATE INDEX IF NOT EXISTS emails_thread_id_idx ON emails (thread_id);
 ```
 
 Generated + `STORED` rather than a trigger: the vector cannot drift from the
-row, and there is no function to forget on a bulk load.
+row, and no function can be forgotten on a bulk load.
 
 ## Triage: a tier, an owner, and a loop
 
-`email_triage` is a verdict *about* a message, not a property of it. It is
-`UNIQUE (message_id)` — one verdict per message, and a second classifier
-**replaces** the first, so a promotion record cannot be a verdict: the next run
-overwrites it.
+`email_triage` is a verdict *about* a message, not a property of it, and is
+`UNIQUE (message_id)` — a second classifier **replaces** the first, so a
+promotion record cannot be a verdict: the next run overwrites it.
 
 | column | meaning |
 | :--- | :--- |
@@ -138,11 +133,11 @@ overwrites it.
 The classifier (`modules/services/email-triage.py`) runs rules first, in an
 order that decides the queue: VIP, pointers, CI, plugin claims (sender **or**
 subject), deadlines → `action`, records → `digest`, one-shot codes → `robot`,
-machine senders → `digest`. The residue reaches `julia-1`; a verdict that does
-not lead the runner-up by `triage.margin` becomes **`review`**, and `laya`
-overrides either model in **either direction** — only a tie keeps `julia`'s tier.
-A sender writing repeatedly with no deadline is a feed (`digest`); a declared
-**pointer** stays in front of a person for a week.
+machine senders → `digest`. The residue reaches `julia-1`; a verdict not leading
+the runner-up by `triage.margin` becomes **`review`**, and `laya` overrides
+either model in **either direction** — only a tie keeps `julia`'s tier. A sender
+writing repeatedly with no deadline is a feed (`digest`); a declared **pointer**
+stays in front of a person for a week.
 
 **A stronger second opinion.** `triage.secondBackend = "openai"` posts the
 envelope — sender, subject, labels, never a body — to a `:free` route and reads
@@ -153,13 +148,13 @@ digest/robot rows and left every `action` row in front of a person.
 **One decision per sender, not per message.** `task agents:mail:sweep
 SENDER=<substring> DRY=1` counts what a selector matches and `DRY=0` resolves it
 through `/api/triage-resolve`; one selector is required, so a typo cannot empty
-the queue. On 2026-11-03 that plus the 30-day expiry took it from 511 to 50 (the
-`mail-archive` skill keeps the breakdown).
+the queue. On 2026-11-03 that plus the 30-day expiry took the queue from 511 to
+50 (the `mail-archive` skill keeps the breakdown).
 
 **The VIP list is encrypted config, not state.** `modules/secrets.yaml` carries
 `email-archive.vip-senders`; sops-nix lands it as a 0400 file at `triage.vipFile`,
-so a family address in this public tree is a leak and a plaintext state file is a
-second thing to remember. A `sops --set` plus a rebuild is the whole edit.
+so a family address in this public tree is a leak. A `sops --set` plus a rebuild
+is the whole edit.
 
 **A tag, not a tier, is a newsletter.** `tier = 'digest'` is 4312 rows of
 receipts; `email_tag.tag = 'newsletter'` is 348 messages (~25 a month), selected
@@ -171,8 +166,8 @@ by `GET /api/atlas-newsletters`. `task agents:mail:zettel` promotes one; the
 `applications` and `application_mail` are the workflow's pipeline
 (`shaoyanji/antigravity-application-workflow`) in the same database as the mail
 that moves it. `stage` is derived at import with the rules `task apps:overview`
-prints, beside the workflow's freeform `status`, so nothing is paraphrased and
-the CLI and the database cannot disagree.
+prints, beside the workflow's freeform `status`, so the CLI and the database
+cannot disagree.
 
 | verb | how |
 | :--- | :--- |
@@ -187,30 +182,30 @@ the CLI and the database cannot disagree.
 | the plugin's own dashboard | `GET /api/plugins` — one row per owner with open/resolved counts; `task agents:hub` |
 
 **Direction: the database writes, the JSON is exported.** `agents:apps:sync` moves a status only
-forward (`received < follow-up < interview < rejected`, oldest message first), refuses a message that
-names no tracked employer, and picks by role then recency when one employer has several records,
-recording the alternatives in the ledger.
+forward (`received < follow-up < interview < rejected`, oldest first), refuses a message naming no
+tracked employer, and picks by role then recency when one employer has several records, recording
+the alternatives in the ledger.
 
 A link is evidence, not a verdict: `matched_by` and `confidence` say how it was
 made, links are never deleted, and a record whose `company` is really a role name
-("AI Generative Engineer German") is refused rather than allowed to absorb every
-recruiter reply — measured at 74 links, 0 for that record, where token matching
-had given it ~30.
+("AI Generative Engineer German") is refused rather than absorbing every
+recruiter reply — 74 links measured, 0 for that record, where token matching had
+given it ~30.
 
 **`owner = agent:apps`.** ATS mail (`greenhouse`, `lever`, `personio`, `join.com`,
-`softgarden`, …) is routed to the pipeline instead of to a person; job alerts
+`softgarden`, …) routes to the pipeline instead of a person; job alerts
 (`indeed`, `stepstone`, `linkedin`) are `digest`. `/api/attention` excludes every
 `agent:*` owner, so the person queue stays about people.
 
 **CI closes its own loop.** A GitHub `Run failed:` notice is `robot` with
-`owner = agent:ci`. `task agents:ci:fix RUN=<id>` pulls the failing job and its
-log into one bounded prompt and starts a `hermes` subagent in a detached tmux
+`owner = agent:ci`. `task agents:ci:fix RUN=<id>` pulls the failing job and log
+into one bounded prompt and starts a `hermes` subagent in a detached tmux
 session; when the run is green, `task agents:ci:resolve MESSAGE_ID=<id>` sets
 `resolved_at` and the message leaves the queue. Nothing is deleted: the body
 stays searchable and the resolution is the record. The triage unit's
 `ExecStartPost` then runs `task agents:ci:drain`: a notice older than 14 days is
-stale and only the newest per repo+workflow survives, which closed 234 of 237 on
-the first run. An undrained queue is still an unread mailbox.
+stale and only the newest per repo+workflow survives — 234 of 237 closed on the
+first run. An undrained queue is still an unread mailbox.
 
 ## Verify
 
@@ -228,8 +223,8 @@ task agents:mail:triage CLI_ARGS=--dry-run  # verdicts without writing them
 task agents:ci:queue                    # unresolved CI an agent owns
 ```
 
-Every one of these prints TOON, `toon -e` of the API's own JSON, which is what an
-agent reads. `FORMAT=text` prints the table instead.
+Every one prints TOON — `toon -e` of the API's own JSON, what an agent reads;
+`FORMAT=text` prints the table.
 
 ## What it can and cannot do
 
@@ -251,20 +246,20 @@ full-text search over a schema an agent can rely on.
 
 ## The hub: plugins, and the rival on 8451
 
-The archive is a hub, not a mailbox: each owner is a **plugin** that claims mail and
-acts on it. CI and the pipeline are built in (their rules are richer than a sender
-list); anything else is `services.emailArchive.plugins` — a sender list, a tier and
-an owner — so adding one is config with no code change, and `GET /api/plugins`
-reports every owner with its open count. `task agents:hub` prints that table.
+The archive is a hub, not a mailbox: each owner is a **plugin** that claims mail
+and acts on it. CI and the pipeline are built in (their rules are richer than a
+sender list); anything else is `services.emailArchive.plugins` — a sender list, a
+tier and an owner — so adding one is config with no code change. `GET /api/plugins`
+reports every owner with its open count; `task agents:hub` prints that table.
 
 ```nix
 plugins.fleet = { senders = ["gatus@" "alerts@frieren"]; tier = "action"; };
 # -> owner agent:fleet, queue /api/agent-queue?owner=agent:fleet
 ```
 
-A second architecture competes by answering the same four core routes with the same
-shapes — nothing about PostgreSQL or NpgsqlRest is part of the contract. **8451 is
-reserved for that rival**; mounting one is a single `services.servicePortal.mounts`
+A second architecture competes by answering the same four routes with the same
+shapes — nothing about PostgreSQL or NpgsqlRest is part of the contract. **8451
+is reserved for that rival**; mounting one is one `services.servicePortal.mounts`
 entry, and the benchmark already takes a base URL:
 
 ```bash
@@ -282,8 +277,8 @@ BASE=https://delphi.cloudforest-kardashev.ts.net:8451 task dev:email:bench   # a
 
 The battery is fixed (`invoice`, `order`, `receipt`, `unsubscribe`,
 `verification`, `notification`, `security`, `ticket`, `trip`, `account`, plus
-`lim` of 1/20/100), 30 iterations after 3 warmups, and the report is p50/p95/max
-plus one `score` = 1000 / (p95 geometric mean) × correctness.
+`lim` of 1/20/100), 30 iterations after 3 warmups; the report is p50/p95/max plus
+one `score` = 1000 / (p95 geometric mean) × correctness.
 
 Champion baseline, 2026-11-03 on delphi, 400 rows:
 
@@ -295,48 +290,46 @@ p95 geomean     8.82 ms
 score           113.33
 ```
 
-The score is *relative to this machine and this dataset*: 400 rows fit in memory.
+The score is *relative to this machine and dataset*: 400 rows fit in memory.
 What makes it comparable is the fixed battery — the same 15 checks run against a
-rival, and `--out` carries every sample, so a disagreement is checked, not argued.
+rival, and `--out` carries every sample, so disagreement is checked, not argued.
 
 ## The importer
 
 `email-archive-import` (`modules/services/email-archive-import.py`, driven by
-`email-archive-import.timer`) walks the live mailbox with himalaya — the same
-account `mail-agent` uses — and POSTs each new message to the loopback API. It
-never opens the database, so it holds no database credential. It does read the
-login user's `~/.config/himalaya/config.toml`, whose password is a command, and
-it writes attachments under the archive's tree; that is why the unit runs as
-root with `ProtectHome=read-only` rather than as the archive user.
+`email-archive-import.timer`) walks the live mailbox with himalaya — the account
+`mail-agent` uses — and POSTs each new message to the loopback API. It never
+opens the database, so it holds no credential. It does read the login user's
+`~/.config/himalaya/config.toml`, whose password is a command, and it writes
+attachments under the archive's tree — why the unit runs as root with
+`ProtectHome=read-only` rather than as the archive user.
 
-- **No watermark.** A run takes the newest `importer.limit` messages that are not
-  in the archive yet and stops, so successive runs walk further back through the
-  mailbox until it is exhausted. Message identity, not a timestamp, is the
-  dedupe: the endpoint upserts and the known set comes from `list-emails`.
-- **Bounded per run, derived from the archive.** Envelope pages are cheap, a body
-  is one IMAP read. `limit` (200 on delphi) is what a run takes; the scan depth
+- **No watermark.** A run takes the newest `importer.limit` messages not yet
+  archived and stops, so successive runs walk further back until the mailbox is
+  exhausted. Message identity, not a timestamp, is the dedupe: the endpoint
+  upserts and the known set comes from `list-emails`.
+- **Bounded per run, derived from the archive.** Envelope pages are cheap, a
+  body is one IMAP read. `limit` (200 on delphi) is what a run takes; scan depth
   follows the known-id set (`--max-pages 0`), so a run never stops at a window
-  smaller than the archive — the bug that made the importer exit 0 while finding
-  only known mail. `TimeoutStartSec` is 45 min because a backfill is hundreds of
-  reads.
+  smaller than the archive — the bug that made it exit 0 finding only known mail.
+  `TimeoutStartSec` is 45 min because a backfill is hundreds of reads.
 - **Attachments** land in
-  `/var/lib/npgsqlrest/attachments/<sha256(message_id)[:16]>/`, are chowned to the
-  archive user, and `attachment_path` names that directory. An existing
-  non-empty directory *is* the record that the download happened — himalaya
-  suffixes a name collision instead of overwriting, so a second pass would only
-  duplicate files.
+  `/var/lib/npgsqlrest/attachments/<sha256(message_id)[:16]>/`, chowned to the
+  archive user, and `attachment_path` names that directory. A non-empty directory
+  *is* the record the download happened — himalaya suffixes a name collision
+  instead of overwriting, so a second pass only duplicates files.
 - **HTML is converted, not dropped.** A message whose only body part is
-  `text/html` — the majority of bulk mail — is run through **`html2markdown`**
-  (`modules/scripts/html2markdown.nix`, the upstream Go CLI at v2.5.2 built with
-  `buildGoModule`) and the markdown is stored as `body_plain`. `--refill`
-  revisits rows an older run stored without text.
+  `text/html` — most bulk mail — is run through **`html2markdown`**
+  (`modules/scripts/html2markdown.nix`, upstream Go CLI v2.5.2, `buildGoModule`)
+  and the markdown is stored as `body_plain`. `--refill` revisits rows an older
+  run stored without text.
 - **`thread_id` is the parent `In-Reply-To` id**, because Gmail's thread id is
   not an IMAP header.
 - **The gate is `task checks:email:bodies`.** It runs `html2markdown` over the
-  newest N envelopes' HTML parts — the same extraction the importer uses — and
-  fails if a body part converts to nothing; then it asks the API whether those
-  messages were archived with a non-zero body length. Both halves matter: one
-  proves the converter works, the other proves it reached the store.
+  newest N envelopes' HTML parts — the importer's own extraction — and fails if
+  a part converts to nothing; then it asks the API whether those messages were
+  archived with a non-zero body length. Both halves matter: one proves the
+  converter works, the other that it reached the store.
 
   ```bash
   task checks:email:bodies                # 20 envelopes
@@ -356,7 +349,7 @@ curl -s 'http://127.0.0.1:8080/api/list-emails?lim=5' | jq
 
 ## Attachments off-site: the bridge, not Drive
 
-A Drive token only a browser consent mints; sops holds the client pair, never the
+A Drive token only browser consent mints; sops holds the client pair, never the
 token — so delphi's mirror ran hourly, condition unmet, reporting success 55×.
 
 ```bash
@@ -373,21 +366,21 @@ rides the offload bridge (`hosts/delphi/backups.nix`) into frieren's restic.
 
 ## Where a guest lives
 
-A plugin declares four things — `rules` (mail it claims), `sql` (endpoints), `schema`
-(DDL applied after the core schema), `packages` — and the hub knows nothing else.
+A plugin declares four things — `rules` (mail it claims), `sql` (endpoints),
+`schema` (DDL after the core schema), `packages` — and the hub knows nothing else.
 Its module lives under `modules/plugins/<name>/` with its README, tables and code;
-removing the import removes its routing, endpoints and schema in one edit.
+removing the import removes routing, endpoints and schema in one edit.
 
 The first guest is `modules/plugins/appflow/`, deliberately not modeled on the
-upstream project: the JSON is a data source, and documents are a Nix build —
-`typst` from this flake's pin, one template per language, artifact is a store path.
+upstream project: the JSON is a data source, documents are a Nix build — `typst`
+from this flake's pin, one template per language, artifact a store path.
 
 The token is state, not sops: rotating it is `rclone config reconnect` with no
 rebuild, and `rm` of the conf plus a remote stop returns the unit to *skipped*.
 
 ## Backup
 
-`hosts/delphi/backups.nix` dumps at 02:50 into `/var/backup/postgresql`, pushed to frieren at 03:10 and carried off the fleet by its 03:30 restic snapshot; Sunday's drill restores each dump and fails below 14 tables.
+`hosts/delphi/backups.nix` dumps at 02:50 into `/var/backup/postgresql`, pushed to frieren at 03:10 and carried off the fleet by its 03:30 restic snapshot; Sunday's drill restores each dump, failing below 14 tables.
 
 ## Not done here
 

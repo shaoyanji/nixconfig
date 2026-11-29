@@ -9,12 +9,12 @@ Getting that wrong is what produces `0 successful groups` on activation.
 | Home Manager (user) | `modules/sops.nix` → `sops.age.keyFile = ~/.config/sops/age/keys.txt` | an age identity **file** | the user |
 
 The host key cannot serve the Home Manager plane: activation runs as the user and
-`/etc/ssh/ssh_host_ed25519_key` is `0600 root:root`, which is why
-`modules/sops.nix` has `sshKeyPaths` commented out.
+`/etc/ssh/ssh_host_ed25519_key` is `0600 root:root` — why `modules/sops.nix` has
+`sshKeyPaths` commented out.
 
 `sops updatekeys` only re-wraps the **data key** for the new recipient set — values
-are never re-encrypted and no secret is printed. It is cheap and safe; what it
-needs is any identity that is currently a recipient.
+are never re-encrypted, no secret printed. Cheap and safe; it needs any identity
+that is currently a recipient.
 
 ## Files
 
@@ -25,9 +25,9 @@ needs is any identity that is currently a recipient.
 
 The real files live in the **`modules/secrets/` git submodule** (private
 `shaoyanji/secrets`); `modules/secrets.yaml` is the tracked mirror the flake
-reads, and it is a separate file from the submodule's — a `sops updatekeys` run
-inside the submodule uses *that* copy. A recipient added only to one of them is
-silently absent from the other: [[flake/policies.nix#secrets-submodule-declared]]
+reads, a separate file from the submodule's — a `sops updatekeys` run inside the
+submodule uses *that* copy. A recipient added to only one is silently absent
+from the other: [[flake/policies.nix#secrets-submodule-declared]]
 
 Both files are sops-encrypted in the tree — `sops:` metadata plus `ENC[AES256_GCM`
 values — so a plaintext commit is a gate failure, not a review question:
@@ -39,20 +39,20 @@ A static page publishes whatever its build reads, so there are exactly two homes
 for a personal fact, and sops only serves one of them:
 
 - **Published** — `lib/matt/*.json`, `lib/bountystash/*.json`: tracked plain JSON,
-  read by `.#sites.*`. Keeping it in the repo hides nothing, because the deployed
-  HTML already carries every value; and it keeps those builds free of the secrets
+  read by `.#sites.*`. Keeping it in the repo hides nothing — the deployed HTML
+  already carries every value — and it keeps those builds free of the secrets
   submodule, which is what makes them buildable from a bare tree (CI, nixbuild, a
   clone without `--recurse-submodules`).
 - **Private** — `modules/secrets/pii.yaml`, sops-encrypted in the submodule: a phone
   number, a street address, a referee. `task apps:pii:sync` decrypts it to
-  `~/.config/appflow/pii.json` (mode 600, and it refuses a path inside the repo),
-  `scripts/task/pii.sh get KEY` feeds one value into a document, and the value never
-  reaches eval or a store path. Registering the file costs one line in `sopsFiles`
-  ([[flake/policies.nix#secrets-files-are-registered]]), and the plaintext gate then
-  scans it.
+  `~/.config/appflow/pii.json` (mode 600, refusing a path inside the repo),
+  `scripts/task/pii.sh get KEY` feeds one value into a document, and the value
+  never reaches eval or a store path. Registering the file costs one line in
+  `sopsFiles` ([[flake/policies.nix#secrets-files-are-registered]]), and the
+  plaintext gate then scans it.
 
-Never `import` or `readFile` a file under `modules/secrets/` from `lib/`: a bare tree
-has no such file, so the read fails in the one environment nobody debugs. A
+Never `import` or `readFile` a file under `modules/secrets/` from `lib/`: a bare
+tree has no such file, so the read fails in the one environment nobody debugs. A
 `pathExists` guard is not the fix either — it makes the artifact differ between a
 machine that has the file and one that does not, invisibly.
 [[flake/policies.nix#private-data-is-not-a-build-input]]
@@ -61,8 +61,8 @@ machine that has the file and one that does not, invisibly.
 
 Every rule below is a predicate in `flake/policies.nix`, so breaking one fails
 `checks.policies` instead of asking someone to remember a paragraph. Each answers
-a distinct way a secret leaves the encrypted store, and each one replaces a
-rotation rather than scheduling another:
+a distinct way a secret leaves the encrypted store, and each replaces a rotation
+rather than scheduling another:
 
 | How it escapes | Gate | Instead of that |
 | :--- | :--- | :--- |
@@ -73,36 +73,36 @@ rotation rather than scheduling another:
 | printed by a comparison | [[flake/policies.nix#decrypted-documents-are-compared-not-printed]] | `cmp -s <(sops -d a) <(sops -d b)` |
 | a private fact made a build input | [[flake/policies.nix#private-data-is-not-a-build-input]] | publish only what the page renders; keep the rest in `pii.yaml` |
 
-Two properties are deliberate, and both are about not leaking in the gate itself:
-a failure names the file and line and never quotes the match, and the mirror gate
+Two properties are deliberate, both about not leaking in the gate itself: a
+failure names the file and line, never quotes the match, and the mirror gate
 compares ciphertext, so it decrypts nothing.
 
 ### Moving a rule here
 
-A rule earns a policy once the same mistake has cost a rotation twice. The order is
-not negotiable, because each step is what makes the next one meaningful:
+A rule earns a policy once the same mistake has cost a rotation twice. The order
+is not negotiable — each step is what makes the next one meaningful:
 
 1. **Predicate first** — a `let` binding over the tree returning offenders as
    `file:line`: `hitsWhere`, `anyLine`, `read`, `nixUnder`. No probe, no network,
    no key.
-2. **Then the entry** — `rule` (why, and what it replaces), `proof` (the files it
+2. **Then the entry** — `rule` (why, what it replaces), `proof` (the files it
    reads), `holds`, `detail` (offenders, never values).
 3. **Then a citation** in the page that states the procedure. An uncited policy is
    an invisible gate and `checks.policies` fails on it; a citation to a missing id
    fails too.
-4. **Then delete the prose it replaced.** A rule kept in both homes drifts, and the
-   doc is the copy nothing tests.
+4. **Then delete the prose it replaced.** A rule kept in both homes drifts, and
+   the doc is the copy nothing tests.
 
 ## OCI CLI credentials
 
 `modules/sops.nix` renders `~/.oci/config` (0600) from `oci/{user,tenancy,fingerprint,region}`
 and writes the private key to `~/.oci/oci_api_key.pem` (0600), so a host has a working `oci`
-after activation — the same shape as `~/.aws/credentials`. Nothing in `~/.oci` is hand-made
-any more, and a file left there by hand is replaced (home-manager keeps it as `.hm-bak`).
+after activation — the shape of `~/.aws/credentials`. Nothing in `~/.oci` is hand-made any
+more; a file left there by hand is replaced (home-manager keeps it as `.hm-bak`).
 
 The five values are **one unit**. `fingerprint` names a specific keypair, and a fingerprint
 from one pair against a key file from another authenticates as `NotAuthenticated` without
-saying which half is wrong, so rotating the key replaces both — in both files:
+saying which half is wrong — rotating the key replaces both, in both files:
 
 ```bash
 SUB=modules/secrets/secrets.yaml        # the canonical file: edit this one
@@ -117,19 +117,18 @@ The fingerprint is the one shown under *My profile → API keys*, not one you co
 
 ## Reading and testing secrets safely
 
-An agent reading or verifying credentials must never print plaintext into transcripts or write unencrypted files to tracked paths:
+An agent reading or verifying credentials never prints plaintext into transcripts or writes unencrypted files to tracked paths:
 [[flake/policies.nix#credentials-never-land-in-a-tracked-file]]
 
 ### 1. Extract a single secret value
-Never pipe `sops -d` to `grep`, `head`, or `diff`. Use `--extract` with JSON-path notation to read only the target key:
+Never pipe `sops -d` to `grep`, `head`, or `diff` — `--extract` with JSON-path notation reads only the target key:
 
 ```bash
-# Read key directly into a variable without logging plaintext
 token=$(sops -d --extract '["alwaysdatatoken"]' modules/secrets.yaml 2>/dev/null)
 ```
 
 ### 2. In-memory validation pattern (Python)
-When testing credentials (IMAP, SMTP, REST APIs) against remote endpoints, keep extraction inside process memory:
+Testing credentials (IMAP, SMTP, REST APIs) against remote endpoints keeps extraction inside process memory:
 
 ```python
 import subprocess, imaplib
@@ -145,7 +144,7 @@ with imaplib.IMAP4_SSL("imap-dragoncourt.alwaysdata.net", 993) as M:
 ```
 
 ### 3. Setting a secret and updating the mirror
-Always edit the submodule canonical source, then synchronize the mirror:
+Edit the submodule canonical source, then synchronize the mirror:
 
 ```bash
 sops set modules/secrets/secrets.yaml '["key"]' '"value"'
@@ -153,25 +152,21 @@ task infra:secrets:sync
 task checks:sops:drift
 ```
 
-If an operator edited `modules/secrets.yaml` directly, adopt the mirror into the submodule before running checks or sync:
-
-```bash
-cp -f modules/secrets.yaml modules/secrets/secrets.yaml
-```
+If an operator edited `modules/secrets.yaml` directly, adopt the mirror into the submodule first: `cp -f modules/secrets.yaml modules/secrets/secrets.yaml`.
 
 ## SSH CA
 
 Servers trust one CA public key (`modules/ssh-ca.nix`); `ssh.ca.enable = true` is
 inherited from `modules/profiles/base-node.nix`. Workstations sign 1-week user
-certs with `rotate-ssh-cert`, which reads the CA key from sops-nix at
+certs with `rotate-ssh-cert`, reading the CA key from sops-nix at
 `~/.ssh/user_ca_key`. After the CA is in place there is no `authorized_keys`
 management at all — and no other path should grow one:
 [[flake/policies.nix#ssh-ca-declarative]]
 
 Exactly one key list survives, because a CA does not help the first login:
 `modules/config/authorized-keys.nix`, rendered into every flake-managed host as
-`config.ssh.authorizedKeys.keys`. A host that pastes its own `ssh-ed25519`
-literal is regrowing the thing the CA replaced:
+`config.ssh.authorizedKeys.keys`. A host pasting its own `ssh-ed25519` literal is
+regrowing the thing the CA replaced:
 [[flake/policies.nix#ca-only-user-access]]
 
 **Bootstrap is outside the model.** The first connection to bare metal is a USB
@@ -186,15 +181,15 @@ keys:
   - &frierenhost age1njr…  # HOST ssh key  (/etc/ssh/ssh_host_ed25519_key)
 ```
 
-Convention: `&<host>` is the user's key, `&<host>host` is the host's key. **`delphi`
-is the exception** — it has one anchor, `&delphi`, and it is the *host* key
+Convention: `&<host>` is the user's key, `&<host>host` the host's. **`delphi` is
+the exception** — one anchor, `&delphi`, and it is the *host* key
 (`age1fg8xy2g5nrxsah45upvzl8eq9u7vy36e6dsw6pg5j9rfmh5qhe7sn6j4jp`), because the
-fleet logs in with SSH CA certificates and delphi has no `~/.ssh/id_ed25519`
-at all.
+fleet logs in with SSH CA certificates and delphi has no `~/.ssh/id_ed25519` at
+all.
 
 Anchors are **cosmetic**: recipients are stored by value inside each encrypted
-file, so renaming an anchor changes nothing until the next `sops updatekeys`.
-Only the `key_groups` list decides who can decrypt.
+file, so renaming an anchor changes nothing until the next `sops updatekeys`;
+only the `key_groups` list decides who can decrypt.
 
 ## A host with no user keypair (ca-only hosts, cloud VMs)
 
@@ -210,8 +205,8 @@ profiles.sopsUserIdentity.enable = true;
 
 The activation writes `~/.config/sops/age/keys.txt` from
 `/etc/ssh/ssh_host_ed25519_key`, so the identity is **exactly** the `&<host>`
-recipient already listed — no new recipient, no rekey, and nothing to back up
-(losing the disk loses the secrets anyway, and the host is reinstalled).
+recipient already listed — no new recipient, no rekey, nothing to back up
+(losing the disk loses the secrets anyway; the host is reinstalled).
 
 Do **not** enable it on `frieren`, `fern`, `scratch`, `poseidon` or `netbook`:
 they use the TPM identity path and read `tpm-identity.txt` instead.
@@ -219,18 +214,18 @@ they use the TPM identity path and read `tpm-identity.txt` instead.
 ## TPM-sealed identity (`frieren`, `fern`, `scratch`, `poseidon`, `netbook`)
 
 An `age-plugin-tpm` identity is a **key sealed by the chip**: the file is only
-the handle, so it decrypts on that machine and nowhere else. Verified
-2026-10-22 against the pinned toolchain (sops 3.13.3, age-plugin-tpm 1.0.1):
-`sops encrypt --age age1tag1…`, `sops updatekeys`, and `sops decrypt` with
-`SOPS_AGE_KEY_FILE=…/tpm-identity.txt` all succeed, so a plugin recipient is a
+the handle, so it decrypts on that machine and nowhere else. Verified 2026-10-22
+against the pinned toolchain (sops 3.13.3, age-plugin-tpm 1.0.1): `sops encrypt
+--age age1tag1…`, `sops updatekeys` and `sops decrypt` with
+`SOPS_AGE_KEY_FILE=…/tpm-identity.txt` all succeed — a plugin recipient is a
 normal recipient to sops.
 
 Order matters — the chip must be usable before the identity exists, and the
 identity must be a recipient before either plane reads it. On `netbook` the
 identity belongs to user **`alice`** (not `devji`), and no sops-nix plane is
-wired there: step 4 is skipped, so the sealed key is used only by hand. It is
-named `tpm-identity-netbook.txt` with `keys.txt` symlinked to it, so a bare
-`sops -d` finds the chip with no env var and no `keyFile` to configure.
+wired there: step 4 is skipped, the sealed key used only by hand. It is named
+`tpm-identity-netbook.txt` with `keys.txt` symlinked to it, so a bare `sops -d`
+finds the chip with no env var and no `keyFile` to configure.
 
 ```bash
 # 1. Capability first: deploy security.tpm2.enable, devji in `tss`, and
@@ -244,10 +239,10 @@ ssh <host> 'chmod 400 ~/.config/sops/age/tpm-identity.txt'
 ssh <host> 'age-plugin-tpm -y ~/.config/sops/age/tpm-identity.txt'   # → recipient
 ```
 
-The default recipient type is **p256tag** (`age1tag1…`), which is what this
-fleet uses; `--tpm-recipient` produces the older `age1tpm1…` form. Use the
-default, and register the recipient as `&tpm<host>` (existing: `&tpmfrieren`,
-`&tpmfern`, `&tpmscratch`, `&tpmposeidon`, `&tpmnetbook`).
+The default recipient type is **p256tag** (`age1tag1…`), what this fleet uses;
+`--tpm-recipient` produces the older `age1tpm1…` form. Use the default, and
+register the recipient as `&tpm<host>` (existing: `&tpmfrieren`, `&tpmfern`,
+`&tpmscratch`, `&tpmposeidon`, `&tpmnetbook`).
 
 ```bash
 # 3. Register + rekey exactly as below (anchor, key_groups, submodule copy,
@@ -266,21 +261,21 @@ default, and register the recipient as `&tpm<host>` (existing: `&tpmfrieren`,
 Both planes read the **same** file: root can read the user's `0400` handle. Each
 plane needs the plugin for its own reason: on the system plane `sops.age.plugins`
 builds the activation `PATH`, and on the user plane sops-nix sets the unit's
-`Environment=PATH=` to *exactly* that list — so a TPM host that omits it starts
+`Environment=PATH=` to *exactly* that list — so a TPM host omitting it starts
 `sops-nix.service` with an empty PATH and dies with `0 successful groups
 required, got 0`, while the identical command by hand succeeds. `home.packages`
-is not a substitute: the unit does not inherit the login PATH.
+is no substitute: the unit does not inherit the login PATH.
 
-`tss` is per **session**: the deploy that adds the user to the group does not
-change the already-running `systemd --user` manager, so the first user-plane
-activation still fails until that manager restarts (reboot). `id -nG` in a fresh
-ssh session showing `tss` is not proof the manager has it.
+`tss` is per **session**: the deploy adding the user to the group does not change
+the already-running `systemd --user` manager, so the first user-plane activation
+still fails until that manager restarts (reboot). `id -nG` in a fresh ssh session
+showing `tss` is not proof the manager has it.
 
-A host whose only recipient is the TPM has no fallback — clearing or replacing the
-chip loses the secrets, which is the accepted trade for keeping nothing
-exportable on disk. `poseidon` deliberately keeps both doors: the TPM identity
-covers the user plane, while its SSH host key (`&hposeidon`) stays a recipient
-for the root plane and manual recovery.
+A host whose only recipient is the TPM has no fallback — clearing or replacing
+the chip loses the secrets, the accepted trade for keeping nothing exportable on
+disk. `poseidon` deliberately keeps both doors: the TPM identity covers the user
+plane, while its SSH host key (`&hposeidon`) stays a recipient for the root plane
+and manual recovery.
 
 ## Add a recipient to an existing host (the normal rekey)
 
@@ -291,12 +286,11 @@ ssh <host> 'sudo cat /etc/ssh/ssh_host_ed25519_key.pub' \
 ssh <host> 'cat ~/.ssh/id_ed25519.pub' \
   | nix run nixpkgs#ssh-to-age                       # → &<host>
 
-# 2. Register it: add the anchor under `keys:` AND `- *<anchor>` to
+# 2. Register it: the anchor under `keys:` AND `- *<anchor>` in
 #    creation_rules[0].key_groups[0].age   (YAML edit, not sed)
 
-# 3. Sync the copy the secrets submodule reads. `modules/secrets/.sops.yaml`
-#    is a SEPARATE file: `sops updatekeys` run inside the submodule uses the
-#    submodule's copy, and a stale copy silently re-wraps to the OLD set.
+# 3. Sync the copy the submodule reads — `modules/secrets/.sops.yaml` is a
+#    SEPARATE file, and a stale copy silently re-wraps to the OLD set.
 cp -f .sops.yaml modules/secrets/.sops.yaml
 
 # 4. Re-wrap the data key in every file
@@ -312,8 +306,8 @@ sops -d modules/secrets.yaml > /dev/null
 ```
 
 `task infra:sops:update-keys` runs steps 3–5 **and commits + pushes the private
-`modules/secrets` submodule**. Use it when that is intended; otherwise the
-explicit commands above are the same work without the push.
+`modules/secrets` submodule**. Use it when that is intended; otherwise the explicit
+commands above are the same work without the push.
 
 ## A brand-new host
 
@@ -333,13 +327,13 @@ you on a wiped, formatted disk).
 ## Verify on the host
 
 **Decrypt the store copy, not the checkout.** `sops -d modules/secrets.yaml` proves
-that *some* identity can read *some* file in a working tree that may be stale, on a
-host whose task plane may be a different checkout entirely. What activation reads is
+*some* identity can read *some* file in a working tree that may be stale, on a host
+whose task plane may be a different checkout entirely. What activation reads is
 `/nix/store/<hash>-secrets.yaml`, named by the manifest the unit executes:
 
 ```bash
-# The user unit's ExecStart is a sops-nix-generated SCRIPT; the manifest is inside it.
-# `--value` prints a struct (`{ path=/nix/store/… ; argv[]=… }`), so parse `path=`.
+# The unit's ExecStart is a sops-nix-generated SCRIPT; the manifest is inside it.
+# `--value` prints a struct (`{ path=… ; argv[]=… }`), so parse `path=`.
 SCRIPT=$(systemctl --user show sops-nix -p ExecStart --value \
   | sed -n 's/.*path=\([^ ;]*\).*/\1/p')
 MANIFEST=$(grep -o '/nix/store/[a-z0-9]*-manifest[a-z-]*\.json' "$SCRIPT")
@@ -354,8 +348,8 @@ sudo env SOPS_AGE_KEY_FILE=/home/<user>/.config/sops/age/tpm-identity.txt \
 
 # negative control — with no identity it MUST fail, or a stale keys.txt is doing
 # the work and the chip is untested. Pointing SOPS_AGE_KEY_FILE at a nonexistent
-# path is NOT a control: sops then falls back to ~/.config/sops/age/keys.txt and
-# still succeeds (measured on netbook). Hide the handles instead.
+# path is NOT a control: sops falls back to ~/.config/sops/age/keys.txt and still
+# succeeds (measured on netbook). Hide the handles instead.
 D=$HOME/.config/sops/age; mkdir -p /tmp/hidden
 mv "$D"/keys.txt "$D"/tpm-identity*.txt /tmp/hidden/ && sops -d "$STORE" >/dev/null; echo $?  # 128
 mv /tmp/hidden/* "$D"/
@@ -378,8 +372,8 @@ SOPS_AGE_KEY_FILE=… sops -d "$STORE" | sha256sum             # == the pulled c
   pinned commit, never a branch, so a commit made in `modules/secrets` after it
   belongs to no branch and the next update drops it. `.gitmodules` names
   `branch = master`, `task dev:git:quick-pull` re-attaches the checkout after
-  every update, and `git -C modules/secrets branch --show-current` printing
-  nothing means it is detached again.
+  every update; `git -C modules/secrets branch --show-current` printing nothing
+  means it is detached again.
 - **A recursive fetch aborts the pull.** `submodule.recurse` is off fleet-wide;
   `git pull --recurse-submodules` on a host without the private ssh key fails the
   whole pull, superproject included.

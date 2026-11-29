@@ -18,8 +18,6 @@
 
   qmdEisenEmbedSync = import ../../modules/scripts/qmd-eisen-embed-sync.nix {inherit pkgs;};
 
-  # The dsh launchers (local harness + remote client + desktop entries) come
-  # from the home-manager chain: modules/user/ai/dsh-launcher.nix.
   # Dormant by default (`enableHeavy` is not set on any host). Deliberately no
   # Neo4j server here: the knowledge graph is a generated projection, and a JVM
   # heap competes with the NAS page cache (AGENTS.nix `p3-graph-query`). If an external

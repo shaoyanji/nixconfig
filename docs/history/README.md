@@ -8,7 +8,7 @@ Superseded narrative, kept for provenance. **Nothing here is current truth.**
 | `audit-2026-11.md` | Ledger entries rolled out of `AUDIT.md`'s 150-line budget (2026-11-01 onward), verbatim | `AUDIT.md` for anything current; the git log for the rest |
 | `todo-2026-10.md` | The long TODO/HANDOFF hybrid: HC-1…HC-8 delivery notes, fleet optimizations, follow-up queues | `TODO.md` + `HANDOFF.md` (bounded queues), `ARCHITECTURE.md` (proposals) |
 | `handoff-2026-10.md` | The 784-line strategic handoff: host disambiguation, audit findings, completed maintenance | `HANDOFF.md` (queue) |
-| `handoff-dsh-remote-2026-10-21.md` | The unfinished remote-harness launcher: what worked, what was unproven | `modules/user/ai/dsh-launcher.nix` (the launcher itself) + the 2026-10-21 `AUDIT.md` entry |
+| `handoff-dsh-remote-2026-10-21.md` | The unfinished remote-harness launcher: what worked, what was unproven | `modules/user/ai/dsh-launcher.shadow.nix` (archive) + the 2026-10-21 `AUDIT.md` entry |
 | `pipeline-audit-2026-10.md` | The 2026-10-19 docs-pipeline and hardcoded-config audit: three producers for one body of docs, findings F1–F15 and H1–H13 with their fixes | `lib/docs.nix` + `lib/aki-site.nix` for the pipeline; the surviving rules are policies and the `nix-patterns` skill |
 
 Rules:

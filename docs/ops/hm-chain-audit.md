@@ -68,6 +68,12 @@ exactly the retirement surface and nothing else: `zed-mcp-merge` left
 import, and removing it retired the otherwise-consumerless `mcp-servers-nix`
 flake input. `checks:zed-mcp:chain` owns the no-return invariant.
 
+The `dsh-launcher` leaf is absent for the same reason: the local desktop
+launcher was never in canonical `hmAiFeatures` and had zero KG blast radius.
+Deleting it removed only the unused launcher entries and icon; the `dsh` CLI
+remains a frieren system tool. `checks:modules:dead` owns the no-return rule;
+the remote client half stays a no-op shadow archive.
+
 `home-manager-shared` is imported by exactly two global modules:
 
 - `modules/global/nixos.nix` → the `nixos` feature → **11 hosts**

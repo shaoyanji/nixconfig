@@ -41,8 +41,8 @@
     pkgs.llm-agents.agent-browser # headless Chrome automation CLI (bundles Chromium ~700MB)
   ];
 
-  # Leaf-name → module set; `dsh-launcher` stays retired. Deleted leaves do not
-  # return as unimported files: modules-dead owns reasonix, checks:zed-mcp:chain zed-mcp.
+  # Leaf-name → module set. Deleted leaves never return as unimported files:
+  # modules-dead owns dsh-launcher/reasonix, checks:zed-mcp:chain zed-mcp.
   aiFeatures = {
     aichat = [self.modules."user.ai.aichat"];
     antigravity-cli = [self.modules."user.ai.antigravity-cli"];

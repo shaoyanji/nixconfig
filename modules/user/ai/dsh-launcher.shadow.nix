@@ -1,15 +1,8 @@
-# modules/user/ai/dsh-launcher.shadow.nix — the remote client half of the dsh
-# launchers, retired from modules/user/ai/dsh-launcher.nix in the deep-slash
-# (xs subject nixconfig:deep-slash-clanker-migration).
-#
-# dsh-remote opens the DeepSeek Harness that `services.dshWeb` published on
-# the worker's tailnet name — that service itself is shadowed at
-# hosts/delphi/dsh-web.shadow.nix, so this client had a dead target. Reviving
-# is a pair: unshadow the service on delphi, then uncomment the blocks below
-# back into dsh-launcher.nix.
-#
-# Deliberately kept live: the `dsh` CLI (scripts/dispatch.sh routes to it)
-# and dshLocal — a local harness on a full-tier host owes nothing to delphi.
+# modules/user/ai/dsh-launcher.shadow.nix — archive of the retired dsh launchers.
+# The remote client retired with its shadowed delphi target; the local launcher
+# was consumerless and left the live chain in the 2026-11-29 prune. Revive from
+# git history as a live module, never by importing this no-op. The `dsh` CLI
+# itself stays: scripts/dispatch.sh routes to it.
 _: {
   # --- was the dshRemote let binding ----------------------------------------
   # dshRemote = import self.modules."scripts.dsh-remote" {inherit pkgs;};

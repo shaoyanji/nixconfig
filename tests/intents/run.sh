@@ -28,7 +28,9 @@
 # true prose undeclared.
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.." || exit 2
-repo="$(pwd)"
+# pwd -P, not pwd: `builtins.getFlake` refuses a path that is a symlink, and
+# this checkout is reached through one on several hosts.
+repo="$(pwd -P)"
 . "$repo/tests/lib/fixture-tree.sh"
 
 gate=scripts/task/intents-check.sh

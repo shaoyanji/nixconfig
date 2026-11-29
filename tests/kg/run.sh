@@ -5,10 +5,11 @@
 # KG_GRAPH=<file> makes it skip nix and judge a mutated copy — the drift path
 # the gate itself provides. Each mutation is a real drift class the gate
 # exists to refuse: a one-sided rename leaves an edge pointing at no node, a
-# projection that stopped reading files returns a nearly-empty graph, an
-# inverted serves edge still resolves while pointing intent -> capability,
-# and a broken query surface cannot hide an object-shaped wrong type or a
-# missing reverse mention.
+#   projection that stopped reading files returns a nearly-empty graph, an
+#   inverted serves edge still resolves while pointing intent -> capability,
+#   a broken query surface cannot hide an object-shaped wrong type or a
+#   missing reverse mention, and a stats field that stopped counting prints a
+#   number the layer it describes contradicts.
 #
 # Exit: 0 every case behaves, 1 a case regressed, 2 the fixture cannot run.
 set -uo pipefail
@@ -108,7 +109,19 @@ else
   echo "FAIL missing reverse mention: rc=$rc"; echo "$out" | tail -8; fail=1
 fi
 
-# 6. The real graph passes.
+# 6. A stats field that stopped counting. The block is quoted without a query —
+# the published sites and `ops:kg` print these numbers — so a field that
+# disagrees with the nodes it counts is the same silent drift as an empty
+# projection, one field at a time. `notes` was the field nothing reconciled.
+jq '.stats.notes = 0' "$G" >"$tmp/stats-collapsed.json"
+out=$(KG_GRAPH="$tmp/stats-collapsed.json" bash "$repo/scripts/task/kg-check.sh" 2>&1); rc=$?
+if [ $rc -eq 1 ] && grep -q 'stats: notes says 0' <<<"$out"; then
+  echo "ok   collapsed stats field refused, field named"
+else
+  echo "FAIL collapsed stats field: rc=$rc"; echo "$out" | tail -6; fail=1
+fi
+
+# 7. The real graph passes.
 if KG_GRAPH="$G" bash "$repo/scripts/task/kg-check.sh" >/dev/null 2>&1; then
   echo "ok   HEAD passes"
 else

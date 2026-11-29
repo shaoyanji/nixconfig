@@ -257,15 +257,39 @@ else
   bad "ideas/*.md on disk ($idea_files) != idea nodes in the graph ($idea_nodes)"
 fi
 
-check "stats agree with a recount of nodes and edges" \
-  '(.nodes | map(select(.type == "host")) | length) as $h
-   | (.nodes | map(select(.type == "skill")) | length) as $s
-   | (.nodes | map(select(.type == "doc")) | length) as $d
-   | (.nodes | map(select(.type == "module")) | length) as $m
-   | .stats.hosts == $h and .stats.skills == $s and .stats.docs == $d
-     and .stats.modules == $m
-     and .stats.services == (.nodes | map(select(.type == "service")) | length)
-     and .stats.edges == (.edges | length)'
+# The stats block is quoted without running a query — `kg-ask stats`, `task
+# ops:kg` and the published sites (lib/aki-site.nix, lib/delphi-site.nix) print
+# these numbers — so each field must be the count of what it names. Six of
+# thirteen used to be reconciled here: `notes` was compared against nothing while
+# its own expression walks the note entries rather than the node emitter, and
+# `recordedEdges`, the evidence denominator the epistemics read, was checked by
+# nothing at all. The recount reads nodes and edges only, and a field with no
+# recount fails too, so a new stat cannot ship unmeasured.
+stats_bad="$(jq -r '
+  .nodes as $nodes
+  | .edges as $edges
+  | ({hosts: "host", skills: "skill", docs: "doc", ideas: "idea", notes: "note",
+      modules: "module", services: "service", policies: "policy",
+      tasks: "task", capabilities: "capability", intents: "intent"}
+     | to_entries
+     | map(. as $t
+           | {key: $t.key,
+              value: ([$nodes[] | select(.type == $t.value)] | length)})
+     | from_entries
+     + {edges: ($edges | length),
+        recordedEdges: ([$edges[] | select(has("evidence"))] | length)}) as $recount
+  | [.stats | to_entries[]
+      | .key as $k
+      | .value as $v
+      | if ($recount | has($k) | not) then "\($k) is not reconciled with a recount"
+        elif $recount[$k] != $v then "\($k) says \($v), recount \($recount[$k])"
+        else empty end]
+  | .[]' "$G" 2>/dev/null)" || stats_bad="the recount could not be computed"
+if [ -z "$stats_bad" ]; then
+  ok "every stats field is its own recount ($(jq -r '.stats | length' "$G") fields)"
+else
+  while IFS= read -r line; do bad "stats: $line"; done <<<"$stats_bad"
+fi
 
 echo "== patterns =="
 

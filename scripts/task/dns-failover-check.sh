@@ -50,6 +50,15 @@
 # read identically — so it prints `SILENT` and says which two causes share the bucket.
 # A neighbour-table probe was tried and dropped: it is empty after a failed ARP, so it
 # reported `unknown` for both an absent board and a reachable off-link resolver.
+#
+# The VIP probe has the same rule, learned on the live host (2026-11-29): keepalived
+# held `192.168.3.50/32` on enp1s0 while the Wi-Fi profile (`ipv4.method=auto`) carried
+# a *leased* `.50/24` on wlp2s0, so this host answered ARP for its own VIP twice — a
+# duplicate address, which is the state the design exists to prevent. `arping` cannot
+# see that, and cannot probe a locally held VIP at all (it sources the request from
+# the VIP, so it never receives a reply); it also needs CAP_NET_RAW, which an ordinary
+# agent shell does not have. So a duplicate is proved from `ip` first, and an
+# unprivileged or self-probe prints its real cause instead of "is the group up?".
 set -uo pipefail
 
 HOST="${HOST:-frieren}"
@@ -165,28 +174,59 @@ vip_checked="no"
 # address nobody answers is a group that is down, not a group that can fail over.
 vip_owned="no"
 if [ -n "$vip" ]; then
-  if command -v arping >/dev/null 2>&1; then
+  # A duplicate on this host is provable without privileges: `ip` lists every place
+  # the address is configured, and two interfaces is two owners whatever keepalived
+  # elects. This runs before any ARP probe because the probe cannot see it.
+  vip_ifaces="$(ip -o -4 addr show 2>/dev/null | awk -v v="$vip" '{split($4, a, "/"); if (a[1] == v) print $2}')"
+  vip_iface_count="$(printf '%s\n' "$vip_ifaces" | grep -c . || true)"
+  if [ "$vip_iface_count" -gt 1 ]; then
+    echo "FAIL  VIP ${vip} is configured on ${vip_iface_count} interfaces of this host — a second copy is a duplicate address, not failover:"
+    printf '        %s\n' $vip_ifaces
+    echo "        Each copy answers ARP for ${vip}, so the peer can never take the traffic cleanly."
+    echo "        A leased or static address on the VIP is the owner to remove, not keepalived."
+    vip_split="yes"
+    vip_checked="yes"
+  elif [ "$vip_iface_count" -eq 1 ]; then
+    # Probing it from here would source the request from the VIP itself and never hear
+    # a reply, so say what was proved (this host holds it) and what cannot be.
+    echo "WARN  VIP ${vip} is held on this host (${vip_ifaces}) — the LAN's owner cannot be proved from the holder; run this from another LAN host"
+    vip_checked="local"
+  elif command -v arping >/dev/null 2>&1; then
     iface_args=()
     [ -n "$IFACE" ] && iface_args=(-I "$IFACE")
-    macs="$(
-      arping -c 4 -w 3 "${iface_args[@]}" "$vip" 2>/dev/null |
-        grep -oE '\[[0-9A-Fa-f:]{17}\]' | tr -d '[]' | sort -u || true
-    )"
-    mac_count="$(printf '%s\n' "$macs" | grep -c . || true)"
-    vip_checked="yes"
-    if [ "$mac_count" -gt 1 ]; then
-      vip_split="yes"
-      echo "FAIL  VIP ${vip} answered from ${mac_count} MACs — split brain:"
-      printf '        %s\n' $macs
-    elif [ "$mac_count" -eq 1 ]; then
-      vip_owned="yes"
-      echo "OK    VIP ${vip} owned by exactly one MAC (${macs})"
-    else
-      echo "WARN  VIP ${vip} answered from no MAC — is the group up?"
-    fi
+    arp_raw="$(arping -c 4 -w 3 "${iface_args[@]}" "$vip" 2>&1)"
+    arp_rc=$?
+    case "$arp_raw" in
+      *"Operation not permitted"* | *"socket: "*)
+        echo "WARN  arping cannot open a raw socket (needs CAP_NET_RAW) — the VIP's owner is unproven from here, which is not the same as absent"
+        vip_checked="unprivileged"
+        ;;
+      *)
+        macs="$(printf '%s\n' "$arp_raw" | grep -oE '\[[0-9A-Fa-f:]{17}\]' | tr -d '[]' | sort -u || true)"
+        mac_count="$(printf '%s\n' "$macs" | grep -c . || true)"
+        vip_checked="yes"
+        if [ "$mac_count" -gt 1 ]; then
+          vip_split="yes"
+          echo "FAIL  VIP ${vip} answered from ${mac_count} MACs — split brain:"
+          printf '        %s\n' $macs
+        elif [ "$mac_count" -eq 1 ]; then
+          vip_owned="yes"
+          echo "OK    VIP ${vip} owned by exactly one MAC (${macs})"
+        else
+          echo "WARN  arping got no reply (rc ${arp_rc}) — no ARP owner seen; an absent group and a filtered L2 read the same here"
+        fi
+        ;;
+    esac
   else
     echo "WARN  arping not available; skipped the VIP split-brain probe"
+    vip_checked="no-arping"
   fi
+fi
+
+# --- a duplicate VIP is a failure, never "not evaluable" ---------------------
+if [ "$vip_split" = "yes" ]; then
+  echo "ERROR: VIP ${vip} has more than one owner — a duplicate address, not a failover group." >&2
+  exit 1
 fi
 
 # --- redundancy: a group of one is not failover ------------------------------
@@ -197,9 +237,9 @@ if [ "${#resolvers[@]}" -lt 2 ] && [ "$vip_owned" != "yes" ]; then
   echo "               works. Provision a second always-on resolver and either list both"
   echo "               addresses in profiles.dnsFailover.resolvers or declare a"
   echo "               virtualIp both nodes hold."
-  echo "               A VIP that exists but was not probed (no arping?) leaves this"
-  echo "               undecided on purpose: RESOLVERS=\"<primary> <secondary>\" checks"
-  echo "               the members directly."
+  echo "               A VIP left undecided (held here, no arping, or unprivileged)"
+  echo "               stays undecided on purpose: RESOLVERS=\"<primary> <secondary>\""
+  echo "               checks the members directly."
   exit 2
 fi
 
@@ -228,11 +268,6 @@ if [ -n "$silent" ]; then
   echo "       from here: check the board is powered and on the LAN first." >&2
   exit 1
 fi
-if [ "$vip_split" = "yes" ]; then
-  echo "ERROR: split brain detected on VIP ${vip}" >&2
-  exit 1
-fi
-
 echo "OK: group answers the zone and is redundant (\
 ${#resolvers[@]} resolver(s) declared, VIP checked: ${vip_checked}, VIP owned: ${vip_owned})"
 exit 0

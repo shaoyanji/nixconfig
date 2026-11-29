@@ -55,10 +55,9 @@ profiles.dnsFailover = {
 2026-10-27 (*The 2026-10-27 outage*, below); bringing it back is gated on the address
 rules in *Choosing the VIP*.
 
-The reason for the backend split is weight, not preference: minyx is a 1 GiB Pi 3B
-whose root is a USB stick with no TRIM, so pihole-ftl's query database and unbound's
-recursion are the wrong shape for a node whose only job is to answer while frieren is
-gone.
+The backend split is weight, not preference: minyx is a 1 GiB Pi 3B on an untrimmed
+USB root, so FTL's query database and unbound's recursion are the wrong shape for a
+node that only answers while frieren is gone.
 
 The backend is a host property. `pihole` keeps the unbound +
 FTL stack above; `blocky` is a single process that answers the same zone from
@@ -71,9 +70,8 @@ tailnet zone and `gok` resolve through frieren only. A blocky node still covers 
 LAN clients use: `*.frieren.lan` and the static `eisen.lan` / `laya.lan` / `tts.lan`
 records.
 
-The `blocky` path was validated before it had a host: `blocky --config … validate`
-accepted the rendered YAML, and that config served the zone, the custom records and
-the two blocklists on a spare port. minyx declares that role (*Current state*), but it is not a second home today:
+The `blocky` path was validated before it had a host: `--config … validate` accepted
+the rendered YAML, which served the zone, the custom records and both blocklists. minyx declares that role (*Current state*), but it is not a second home today:
 `192.168.3.3` has no route from delphi (100 % packet loss, `ssh` no route, `dig` host
 unreachable, 2026-11-29) and `minyx-keeper` has never deployed the board — its
 `deployed-rev` is still absent — so the peer address is a reservation, not a service.
@@ -133,6 +131,10 @@ conventions:
    floating it would drag the NAS along with the resolver.
 4. **Written down here, never copied from an option's `example`.** The `example` is
    gone from the `virtualIp` option for that reason.
+5. **Not leasable.** A DHCP lease on the VIP is an owner, and Nix cannot revoke it:
+   measured 2026-11-29, keepalived held `.50/32` on `enp1s0` while the Wi-Fi profile
+   (`ipv4.method=auto`) leased `.50/24` to `wlp2s0`, so this host answered ARP for its
+   own VIP twice. The check reads `ip` for that duplicate; `arping` cannot see it.
 
 With the pool at `.100`–`.200`, `.25`, `.9` and `.50` all sit in the static block
 and the gate passes; the same command with `POOL=192.168.3.20-192.168.3.200` exits 1
@@ -243,9 +245,8 @@ carry a local override (frieren answers `frieren.lan` with `127.0.0.1` while
 `photos.frieren.lan` gets `192.168.3.25`), and a query to the host's own LAN address
 arrives on `lo`, where dnsmasq's `interface=enp1s0` scoping drops it.
 
-Two things are not failover and must not be reported as it: "it built" and "it was
-declared". The takeover has to be observed in both directions — a VIP that moves out
-and stays out is half a failover:
+"It built" and "it was declared" are not failover. The takeover must be observed in
+both directions — a VIP that moves out and stays out is half a failover:
 
 ```bash
 ip -br addr show enp1s0 | grep 192.168.3.50        # 1. .50 is on frieren, minyx BACKUP

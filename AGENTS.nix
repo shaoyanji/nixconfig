@@ -240,8 +240,7 @@
         (`nix flake check` forbidden, oom-guard, phased protocol) exists because
         the fleet check inherits that floor per configuration.
 
-        Six rungs, cheapest first; all landed, three of them differently than
-        planned.
+        Six rungs, cheapest first; all landed, three of them differently.
         1. Derivation equality as the refactor instrument — `checks:drv-equality`.
         2. A host as a feature list — `mkHost` + `chainFeatures`
            (`flake/module-sets.nix`); 30 configurations unchanged across it.
@@ -255,8 +254,7 @@
            TOML string. Why: `docs/task-control-plane.md`.
         5. Task plane — the PARSER moved, not the data, because `desc` has to live
            in YAML for go-task. yq + `taskfile_graph.py` replaced
-           `lib/taskfile.nix` and the digest pin; parity was proved before the
-           deletion.
+           `lib/taskfile.nix` and the digest pin; parity proved before deletion.
         6. Documents — every table that mirrored a source is compiled or gone;
            AGENTS.md is 223 lines and its floor without deleting knowledge is ~200.
 
@@ -515,8 +513,8 @@
         root onto the VM disk, drops the bootloader, and neutralises sops (no TPM,
         no keys in a VM). Assertion: `Reached target Multi-User System` on the serial
         console, then a QEMU-monitor crash — the driver's backdoor shell has a hard
-        300 s connect budget and a Requires on /dev/ttyAMA0 that aarch64 guests do not
-        always satisfy.
+        300 s connect budget and a Requires on /dev/ttyAMA0 that aarch64 guests
+        don't always satisfy.
 
         Reach: delphi booted its real graph to stage-2 under TCG; CI with KVM is
         seconds. Not in reach: hardware (no eMMC/NVIDIA/TPM), so netbook gen 50's
@@ -789,8 +787,8 @@
           predicted, three runs, `cache_prompt:false`.
 
         So the pack works on this box at a quarter of Strata's 19.4 tok/s agent
-        session. It stays on disk with its built binary, nothing is imported, and
-        Strata keeps :8085. Steps and launch line: docs/deepseek-v4-flash.md.
+        session. It stays on disk with its built binary, nothing imported,
+        Strata keeping :8085. Steps and launch line: docs/deepseek-v4-flash.md.
 
         Exit: a decode rate either justifies a port of its own on eisen.lan and a
         place in the router (`checks:host HOST=eisen` green), or the note goes
@@ -997,8 +995,8 @@
       body = ''
         Measured 2026-11-11 over `ssh root@192.168.3.48`: one ~1 GHz ARMv7 core, 269 MB RAM with 127 MB free,
         yaffs2 read-only root (1.8 G scratch, 131 M `/tmp`), 100 Mbit wired, no RTC, no cron, no compiler.
-        Settled: not a resolver and not a cache (12.5 MB/s, 1.8 G); the asset is 2 W. It is also the one home
-        device absent from `inventory.toml` — `kind = "external"` with `is_nix`/`managed = false` is the gokrazy shape.
+        Settled: not a resolver and not a cache (12.5 MB/s, 1.8 G); the asset is 2 W. It is the one home
+        device absent from `inventory.toml` — `kind = "external"`, `is_nix`/`managed = false`, the gokrazy shape.
 
         **The jitter is the path, not the host — queueing, not loss.** 5 GHz -> 2.4 GHz -> powerline -> 2.4 GHz
         backhaul, bridged: `tracepath` reports one hop, no intermediate IP can be blamed. 0% loss, ~10 ms floor,
@@ -1016,12 +1014,12 @@
         2. Publish that presence to Home Assistant from the floor the basement cannot see (the MQTT bus' first client).
         3. CEC: controller connects or TV powers on -> wake eisen and select its HDMI port.
         4. Room-side latency, probed from frieren against the 0.58 ms gateway baseline — never from delphi:
-           a cloud pull crosses WAN + tailnet + the same mesh and cannot be differenced; the module has no
-           push endpoint for the box to report in itself.
+           a cloud pull crosses WAN + tailnet + the same mesh, undifferenceable; the module has no push
+           endpoint for the box to report in itself.
 
         **The trap.** `pi-eisen-ondemand` says nothing should auto-sleep a gaming desktop. A sensor-driven sleep
         is not a timer, but it must refuse while a stream, generation or SSH session is live, and start as
-        notify-only. It answers over ssh and the UI cannot power it off — it goes down only at the wall.
+        notify-only. It answers over ssh and the UI cannot power it off — down only at the wall.
 
         **Exit.** Two weeks of notify-only decisions that match what a human would have done, then the poweroff
         path; or REJECTED if eisen is already asleep whenever the room is empty.
@@ -2327,11 +2325,14 @@
       summary = "Mode: Julia-1 disk seek latency and queue depth triage triggering Nemotron-3-Ultra to modulate Btrfs scrub I/O priority via cgroups v2 io.weight. Status: proposed design study. Motivated by monthly Btrfs scrub operations on 2TB spinning HDD causing 300ms read latency spikes and media stutter.";
       body = ''
         **Mode:** Julia-1 disk seek latency and queue depth triage triggering Nemotron-3-Ultra to modulate Btrfs scrub I/O priority via cgroups v2 `io.weight`.
-        **Status:** proposed design study. Motivated by monthly Btrfs scrub operations on 2TB spinning HDD causing 300ms read latency spikes and media stutter.
+        **Status:** proposed design study, motivated by monthly scrubs on the 2TB spinning HDD causing 300 ms read
+        latency spikes and media stutter.
 
-        **Use case.** Btrfs data integrity verification (`btrfs scrub start /Volumes/data`) reads every block on disk to assert SHA256/crc32c checksums. On spinning disks (`/dev/sda`), raw scrub reads starve concurrent NAS file shares and Jellyfin video streams. `services.btrfsScrubThrottle`:
-        * Julia-1 samples `/sys/fs/cgroup/system.slice/btrfs-scrub.service/io.stat` and media playback state every 30 seconds.
-        * When media playback is active, Nemotron-3-Ultra drops the scrub cgroup `io.weight` to 10 and applies `ionice -c 3`, pausing or resuming scrub dynamically to guarantee 0 dropped video frames.
+        **Use case.** `btrfs scrub start /Volumes/data` reads every block to assert checksums; on spinning disks
+        (`/dev/sda`) raw scrub reads starve concurrent NAS shares and Jellyfin streams. `services.btrfsScrubThrottle`:
+        * Julia-1 samples `/sys/fs/cgroup/system.slice/btrfs-scrub.service/io.stat` and media playback state every 30 s.
+        * When media plays, Nemotron-3-Ultra drops the scrub cgroup `io.weight` to 10 with `ionice -c 3`,
+          pausing or resuming scrub dynamically to guarantee 0 dropped frames.
 
         **Module shape.**
 
@@ -2347,7 +2348,8 @@
 
         **Evidence.** Btrfs watchdog is active on frieren (`services.btrfsWatchdog`). Monthly scrub is recommended practice.
 
-        **Why it is not prod.** Requires benchmarking scrub completion time when throttled versus unthrottled. Exit criteria: full 2TB disk scrub completes within 48 hours without causing video stutter during 4K streaming.
+        **Why it is not prod.** Needs a benchmark of scrub completion time throttled versus not. Exit criteria: a
+        full 2TB scrub completes within 48 hours without video stutter during 4K streaming.
       '';
     };
     exp-097 = {
@@ -2768,8 +2770,8 @@
       body = ''
         **Placement.** One door: `fetch-broker` on delphi, loopback 8107, published
         tailnet-only at :8469 by the servicePortal mount — no firewall port, so a crawl is
-        charged to the tailnet once. Delphi owns it: cheapest bytes, a datacenter address
-        may be spent.
+        charged to the tailnet once. Delphi owns it: cheapest bytes, a datacenter
+        address to spend.
 
         **Lanes.** `bulk` is delphi's own NIC with no proxy hop; `us` is lumi's tinyproxy
         at :8470 (4 clients), `local` is frieren's at :8471 (sixteen). Each binds
@@ -3163,9 +3165,8 @@
         > eval to catch a config error · build to prove a closure · size to plan a build
 
         **Why it is not prod.** The habit, not the tool, was the defect; no gate enforces "did you force the
-        toplevel". `checks:quick` still runs four single-option evals — the cheapest available improvement
-        would be to make it force those four toplevels instead, which the phase model permits because it is
-        still seconds per host.
+        toplevel". `checks:quick` still runs four single-option evals — the cheapest improvement forces
+        those four toplevels instead, still seconds per host.
       '';
     };
     sloppiness-audit-2026-10 = {
@@ -3280,9 +3281,9 @@
         ];
       };
       body = ''
-        Measured 2026-11-11, aichat 0.30.0: `--serve` answers `GET /v1/models` with **no Authorization header**, enumerating
-        every client, plus `/v1/embeddings`, `/v1/rerank`, `/playground`, `/arena`; it dispatches on `<client>:<model>`
-        and 400s an unknown id — local config routing, not passthrough.
+        Measured 2026-11-11, aichat 0.30.0: `--serve` answers `GET /v1/models` with **no Authorization header**,
+        enumerating every client, plus `/v1/embeddings`, `/v1/rerank`, `/playground`, `/arena`; it dispatches on
+        `<client>:<model>` and 400s an unknown id — local config routing, not passthrough.
 
         **What is installed on the Steam Link now.** `~/run-aichat.sh` is `export $(age -i key.txt -d .env.age)` then
         `exec /usr/local/bin/aichat --serve`; the config binds `serve_addr: 0.0.0.0:8000` to one client, `groq`, on
@@ -3290,18 +3291,18 @@
         plaintext, and `key.txt` (0644) is the age identity beside its ciphertext. `age` is not on PATH (it is
         `/usr/local/bin/age`), the substitution is empty, the service starts keyless: 401 on every request.
 
-        **It does not remove the hop.** Groq's quota is Groq's: a proxy redistributes failures, creates no capacity, and
-        with one client a 429 stays a 429. It buys one stable base_url for a consumer that cannot hop — a static config,
-        a script, an HA `rest_command` — and one process holding the key.
+        **It does not remove the hop.** Groq's quota is Groq's: a proxy redistributes failures, creates no capacity;
+        with one client a 429 stays a 429. It buys one stable base_url for a consumer that cannot hop — a static
+        config, a script, an HA `rest_command` — and one process holding the key.
 
         **The fleet already owns that door, on a better host.** `services.llm-decision-router` on eisen listens on
         127.0.0.1:8000 (nginx `/router/`), routes chat to llama-swap and decisions to Jev then Laya, and forwards the
-        caller's auth instead of holding a key — at 0.1 ms, where the Steam Link answers in 10-1126 ms.
+        caller's auth rather than holding a key — at 0.1 ms, where the Steam Link answers in 10-1126 ms.
 
-        **Secrets are the wrong cargo for this train.** One plane is the win, not more endpoints: write the decrypted file
-        to tmpfs, `set -a; . file; set +a` so a value with a space survives, exit non-zero when decryption fails. A key
-        behind an identity stored beside it is storage protection, not host protection; an OpenAI-compatible endpoint
-        is a token-spend oracle. Loopback or an authenticating proxy, no Playground.
+        **Secrets are the wrong cargo for this train.** One plane is the win, not more endpoints: write the decrypted
+        file to tmpfs, `set -a; . file; set +a` so a value with a space survives, exit non-zero when decryption fails.
+        A key beside its identity is storage protection, not host protection; an OpenAI-compatible endpoint is a
+        token-spend oracle. Loopback or an authenticating proxy, no Playground.
 
         **Home fit.** Good: a scheduled curator (a digest of the sentinel ledger, xs turns or the mail archive) and an
         HA `rest_command` needing a judgement rather than a model. Bad: HA Assist voice — the house runs Parakeet and
@@ -4662,25 +4663,24 @@
         **Tiers.** Always-on services stay on delphi and frieren (dsh-web is delphi's
         unit); clanker is the burst tier — browser work, authenticated sessions, artifact
         compilation, a tool tried before it reaches a host's closure. A job is payload
-        under `/data/jobs` plus authoritative completion under `/data/job-status`,
-        so it survives the channel that started it and a container cannot forge
-        `exit`. Browser work uses its own overlay and tmpfs state, never the
-        closure-build cache.
+        under `/data/jobs` plus authoritative completion under `/data/job-status`, so
+        it survives the channel that started it and a container cannot forge `exit`.
+        Browser work uses its own overlay and tmpfs state, never the build cache.
         **Measured 2026-11-06.** `clanker:devshell` sent the tree and ran
         `templates/agent-shell`: agent-browser 0.41.2 substituted from `cache.numtide.com`,
         opened example.com, returned its accessibility snapshot with refs. `page-check`
         wrote a verdict and a 1280x633 PNG, fetched back with `clanker:result`. A tmux
         service reached only by `ssh -L` answered HTTP 200 with nothing published; dsh
-        runs there and answers its auth fence through the tunnel (its token exchange is
-        the open gap, not the reach).
+        runs there and answers its auth fence through the tunnel (the token exchange is
+        the open gap, not reach).
         **What may not.** State: no sops or age key, no cache write key, nothing that must
         answer. The cache trial (extends exp-021) is the deliberate exception — a monthly
-        `nix flake update` diff built here into R2's 10 GiB against the box's 20, so a
+        `nix flake update` diff built here into R2's 10 GiB against the box's 20; a
         laptop fetches a diff.
         **Pinwheel profiles.** Each flake devShell is a disposable environment — new tree,
         new shell, nothing installed on the host, `nix flake init -t .#agent-shell` for
         the next box. With `gh` and a wasm toolchain this tier compiles what the fleet
-        cannot afford locally.
+        cannot afford.
         **Exit.** Three months with no babysat job, a cache diff a laptop substituted
         from, and one authenticated session (LinkedIn, Gmail) read back as a snapshot.
       '';
@@ -8551,12 +8551,23 @@
         tasks = ["checks:quick"];
       };
     };
+    fleet-ff-ae05835a-gates-green-2026-11-29 = {
+      title = "Fleet fast-forward to ae05835a, gates green";
+      kind = "handoff";
+      status = "DELIVERED";
+      date = "2026-11-29";
+      summary = "Fleet-wide fast-forward to ae05835a: intents, kg, prose and policies all green at 14:01 on frieren's canonical checkout — the p4 gates-green landing.";
+      refs = {
+        hosts = ["frieren"];
+        tasks = ["checks:intents" "checks:kg" "checks:prose" "checks:policies"];
+      };
+    };
     census-ratchet-steady-state-2026-11-29 = {
       title = "Exact-at-ceiling is the ratchet's steady state";
       kind = "reference";
       status = "DELIVERED";
       date = "2026-11-29";
-      summary = "The header census is a shrink-only ratchet: a count exactly at ceiling is the designed end state; only a count strictly above is over-ceiling. pane-idle-watch pinned 6494 in its standing prompt and spawned dead trim lanes for weeks — a measured value never goes in a standing prompt; the lane reads the gate.";
+      summary = "The header census is a shrink-only ratchet: exact-at-ceiling is the designed end state; only strictly above is over-ceiling. pane-idle-watch pinned 6494 in its standing prompt and spawned dead trim lanes for weeks — a measured value never goes in a standing prompt; the lane reads the gate.";
       from = ["nix-comment-audit"];
       refs = {
         modules = ["flake/nix-comments.nix" "scripts/task/nix-comments.sh"];

@@ -2168,7 +2168,6 @@ async function openReader(id) {
   }
 }
 
-document.getElementById("reader-close").addEventListener("click", () => el.reader.close());
 async function loadThreadTimeline(id, currentMessageId) {
   el.threadTimeline.hidden = true;
   el.threadTimeline.textContent = "";

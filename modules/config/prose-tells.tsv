@@ -6,7 +6,9 @@
 #
 # rule<TAB>word<TAB>pattern<TAB>mode
 #
-#   gate    a regex can judge it; a hit fails the gate
+#   gate    a regex can judge it; a hit fails the gate. The regex must compile,
+#           and at least one gate row must remain — both silent-zero shapes are
+#           cannot-tell, never a clean scan.
 #   reader  a human judges it. The word has a concrete sense in this repo
 #           (`surface` as a serve target, `vector` as a data format), so a regex
 #           here would be the false positive that gets the gate switched off.

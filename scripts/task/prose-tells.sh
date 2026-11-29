@@ -74,6 +74,30 @@ if ! awk -F'\t' '
   exit 2
 fi
 
+# A reader-only vocabulary and a regex grep cannot compile are both silent-zero
+# shapes: the scan would have nothing valid to enforce and still report clean.
+gate_rows="$(awk -F'\t' '!/^#/ && NF == 4 && $4 == "gate" {print $1 "\t" $2 "\t" $3}' "$data")"
+if [ -z "$gate_rows" ]; then
+  echo "prose-tells: $data has no gate rows; a reader-only vocabulary cannot gate prose" >&2
+  exit 2
+fi
+bad_regex=0
+while IFS=$'\t' read -r rule word pattern; do
+  [ -n "$rule" ] || continue
+  if grep_out="$(grep -iE -- "$pattern" </dev/null 2>&1)"; then
+    grep_rc=0
+  else
+    grep_rc=$?
+  fi
+  if [ "$grep_rc" -gt 1 ]; then
+    printf 'prose-tells: %s: rule=%s word="%s" has an invalid regex: %s\n' \
+      "$data" "$rule" "$word" "$pattern" >&2
+    printf '%s\n' "$grep_out" | sed 's/^/  /' >&2
+    bad_regex=1
+  fi
+done <<<"$gate_rows"
+[ "$bad_regex" -eq 0 ] || exit 2
+
 if [ "${VOCAB:-}" = "1" ]; then
   awk -F'\t' '
     /^#/ || /^[[:space:]]*$/ { next }
@@ -101,7 +125,8 @@ fi
 # the example's, and the line number must stay the file's, so the fence state is
 # tracked per file and NR is printed.
 stream="$(mktemp)"
-trap 'rm -f "$stream"' EXIT
+grep_err="$(mktemp)"
+trap 'rm -f "$stream" "$grep_err"' EXIT
 # shellcheck disable=SC2086 # the file list is newline-split on purpose
 awk '
   FNR == 1 { fence = 0 }
@@ -112,7 +137,16 @@ awk '
 total=0
 while IFS=$'\t' read -r rule word pattern; do
   [ -n "$rule" ] || continue
-  hits="$(grep -iE -- "$pattern" "$stream" || true)"
+  if hits="$(grep -iE -- "$pattern" "$stream" 2>"$grep_err")"; then
+    scan_rc=0
+  else
+    scan_rc=$?
+  fi
+  if [ "$scan_rc" -gt 1 ]; then
+    printf 'prose-tells: scan failed for rule=%s word="%s"\n' "$rule" "$word" >&2
+    sed 's/^/  /' "$grep_err" >&2
+    exit 2
+  fi
   [ -n "$hits" ] || continue
   while IFS= read -r hit; do
     where="${hit%%$'\t'*}"
@@ -120,7 +154,7 @@ while IFS=$'\t' read -r rule word pattern; do
     total=$((total + 1))
     printf 'TELL  rule=%s  %s  "%s"\n      %s\n' "$rule" "$where" "$word" "$text"
   done <<<"$hits"
-done <<<"$(awk -F'\t' '!/^#/ && NF == 4 && $4 == "gate" {print $1 "\t" $2 "\t" $3}' "$data")"
+done <<<"$gate_rows"
 
 if [ "$total" -eq 0 ]; then
   printf 'ok    %s prose files: no unslop vocabulary (the gate rows of %s)\n' \

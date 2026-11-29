@@ -41,6 +41,44 @@ keeps a live session warm and cannot resurrect a dead one. A 401 or `Sign in to
 continue` is `cpg refresh` once, retry once; only a failed refresh needs
 `chatplayground-go login`.
 
+## Re-auth when the session is dead (measured 2026-11-29, headless frieren)
+
+A dead session means clerk answers 401 to the touch, the mint and `cpg usage` —
+the keepalive cannot resurrect it, and neither can `cpg refresh`. `chatplayground-go
+login` is not required: its stealth runner is Windows-only and absent here, and
+the harvest below is what the login does anyway. The account password is in sops
+(`apikeys.yaml` `CHATPLAYGROUND.PASSWORD`); never print it.
+
+1. `nix shell nixpkgs#chromium` is unnecessary — `agent-browser` (full AI tier)
+   is enough. `agent-browser open https://web.chatplayground.ai`.
+2. Sign in with the email (`jisifu@gmail.com`) and the sops password. If the
+   password ever fails, the reset lane needs no credential at all: `Forgot
+   password?` → clerk emails a six-digit code whose subject IS the code →
+   `himalaya envelope list -a jisifu -s 2` reads it within seconds → set a new
+   password (24 random chars), store it back with
+   `sops set modules/secrets/apikeys.yaml '["CHATPLAYGROUND"]' '{"PASSWORD": "…"}'`.
+3. Signed in, harvest the durable cookie. `__client` is not on the page domain —
+   `agent-browser open https://clerk.chatplayground.ai/v1/client`, then
+   `agent-browser cookies get`: take `__client` (518 chars) and `__client_uat`.
+   The session id is the `sid` claim of the `__session` JWT (or the
+   `clerk_active_context` cookie on the page domain, `sess_…`).
+4. Prove the mint before writing anything: POST
+   `https://clerk.chatplayground.ai/v1/client/sessions/<sid>/tokens` with body
+   `{}` and header `Cookie: __client=<cc>; __client_uat=<uat>` — a 200 with a
+   `jwt` field means the session is real. The `__session` browser cookie alone
+   does NOT mint: it is itself the 60 s token and expires mid-harvest (measured).
+5. Write `~/.chatplayground/auth.json` (0600):
+   `{sessionId, clientCookie, sessionCookie: <jwt>, token: <jwt>,
+   updatedAt: <ms epoch>, user: {sub}}`. `cpg status --json` must read
+   `authenticated: true` and `cpg usage --json` must answer the counters; a
+   status-true with usage-401 is a harvested cookie that does not mint.
+6. `agent-browser close`. Delete every scratch file that touched the cookie or
+   password; none of them belongs in /tmp longer than the harvest.
+
+Trap measured the same day: `chatplayground-go login --help` treats `--help` as
+a literal token and overwrites `token`/`sessionCookie` with it — never probe
+this CLI's login with flags.
+
 ## Lane 1 — text: one prompt, one answer
 
 For an answer you will read once: a review, a second opinion, a draft you can check.

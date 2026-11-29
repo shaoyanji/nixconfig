@@ -324,13 +324,13 @@ tasks:
     desc: "One command for the Infron backup queue: KIND=auto|code|quick, MODEL=auto|primary|backup, AGENT=, DRY=1, JSON=1"
     summary: >
       scripts/dispatch.sh — the queue as one entry point, not two wrappers. The
-      ladder follows the task: a diff, a script or a path walks reasonix
-      first (tools and context), a short question walks dsh first (leanest), then the
-      other agent and the plain caller. A missing binary is skipped, not attempted,
-      because each wrapper already falls back. A configuration refusal (key, `:free`
-      rule) stops the run, since every route shares it. `DRY=1` prints the plan;
-      `JSON=1` returns route, attempts and answer; `PROMPT_FILE=` supplies a long
-      prompt. Exit 0 answered, 1 none, 2 usage or configuration.
+      ladder names retired agents for the record (dsh retired fleet-wide
+      2026-11-21, reasonix leaf deleted 2026-11-29), so the walk collapses to
+      `chat` — one plain infron completion; KIND/MODEL/AGENT shape the plan, not
+      a multi-agent route. A missing binary is skipped, not attempted; a
+      configuration refusal stops the run. `DRY=1` prints the plan, `JSON=1`
+      returns route and answer, `PROMPT_FILE=` a long prompt. Exit 0 answered,
+      1 none, 2 usage or configuration.
     vars:
       PROMPT: '{{.PROMPT | default ""}}'
       PROMPT_FILE: '{{.PROMPT_FILE | default ""}}'

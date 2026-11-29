@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # dispatch — one command for the Infron backup queue: pick an agent, then a model.
 #
-# Three routes already answer on the route: `dsh-infron` (an agentic session), the
-# reasonix wrapper (an agent with tools), and `infron` (one plain completion). Choosing
-# between them by hand is the part that does not scale — a task that has to read a file
-# or judge a diff wants the agent that can hold context, a short question wants the
-# leanest route, and whichever agent is missing today must not become a failed command.
-# This script owns that choice and the order it falls back in.
-#
-# The ladder is walked in order and stops at the first non-empty answer:
+# The ladder below names retired agents for the record: dsh was retired fleet-wide
+# 2026-11-21 and the reasonix leaf was deleted 2026-11-29, so on any current host
+# every agentic route is absent and the walk collapses to `chat` — one plain infron
+# completion over curl. The KIND/MODEL/AGENT knobs still shape the plan a route
+# would follow, and the skip-absent machinery is what makes that collapse a plan
+# rather than an error, but a caller should read the answer as a single-route
+# completion, not an agentic session with tools. If a fleet agent wrapper returns,
+# the ladder order below is how it re-enters.
 #
 #   kind=code  (a diff, a script, a file to patch)
 #     reasonix primary · reasonix backup · dsh primary · dsh backup · chat primary

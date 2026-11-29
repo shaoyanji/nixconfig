@@ -16,6 +16,8 @@
 #                  experiment proves clanker, a lane without clanker is refused
 #   schema red     a capability providing an undeclared kind must be the named
 #                  capKindMisses failure, never an anonymous eval error
+#   source leg     the imported schema fed a fixed corpus: an undeclared lane
+#                  lands in the report by name, a declared corpus stays clean
 #
 # classOf: two dispatches with the same kind over the same claims share one
 # quotient class — subject does not participate; kind does.
@@ -33,6 +35,16 @@ gate=scripts/task/intents-check.sh
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 fail=0
+
+check() { # json  name  jq-expression  expected
+  got="$(jq -r "$3" <<<"$1")"
+  if [ "$got" = "$4" ]; then
+    echo "ok   $2"
+  else
+    echo "FAIL $2 (want $4, got $got)"
+    fail=1
+  fi
+}
 
 # --- 1. the current tree passes ----------------------------------------------
 if bash "$gate" >/dev/null 2>&1; then
@@ -141,6 +153,43 @@ else
   fail=1
 fi
 
+# --- 3b. the schema computes source coverage, it does not default it ----------
+# The seeded reports prove the shell judgment and section 3 proves the kind
+# invariant; the source computation was driven by nothing. With
+# `undeclaredSources = []` forced in flake/intents.nix, every case above still
+# passed (measured 2026-11-29 on 4f4bb5f7) — the committed snapshot happens to be
+# clean, so a broken computation and a clean ledger are the same green. Two fixed
+# corpora, not the rolling window, so an assertion here cannot rot.
+cat >"$tmp/turns-dirty.json" <<'EOF'
+{"turns":[
+  {"source":"devin","action":"claim: chain-change"},
+  {"source":"ghost-lane","action":"claim: gate-change"}
+]}
+EOF
+cat >"$tmp/turns-clean.json" <<'EOF'
+{"turns":[
+  {"source":"devin","action":"claim: chain-change"},
+  {"source":"buffy","action":"done: nothing owed"}
+]}
+EOF
+coverage="$(nix eval --impure --json --expr "
+  let
+    f = builtins.getFlake (toString $repo);
+    schema = turns: import $repo/flake/intents.nix {
+      lib = f.inputs.nixpkgs.lib;
+      inherit turns;
+    };
+  in {
+    dirty = (schema (builtins.fromJSON (builtins.readFile $tmp/turns-dirty.json))).gateReport;
+    clean = (schema (builtins.fromJSON (builtins.readFile $tmp/turns-clean.json))).gateReport;
+  }" 2>/dev/null)"
+
+check "$coverage" "the schema reports an undeclared xs source"        '.dirty.undeclaredSources == ["ghost-lane"]' 'true'
+check "$coverage" "the source miss is a failure row naming the lane"    '.dirty.failures | map(select(test("ghost-lane"))) | length == 1' 'true'
+check "$coverage" "a dirty snapshot makes the report not ok"           '.dirty.ok' 'false'
+check "$coverage" "a declared corpus leaves the source leg empty"      '.clean.undeclaredSources' '[]'
+check "$coverage" "a declared corpus stays ok"                         '.clean.ok' 'true'
+
 # --- 4. the verdict classes, through the live spec ----------------------------
 verdicts="$(nix eval --json .#intents --apply 'i: {
   admitted = i.admit { intent = { subject = "t"; kind = "chain-change"; claims = ["modules/"]; gate = "checks:drv-equality"; }; capability = "devin"; };
@@ -148,16 +197,6 @@ verdicts="$(nix eval --json .#intents --apply 'i: {
   radiusRefused = i.admit { intent = { subject = "t"; kind = "chain-change"; claims = ["lib/agent-turns/"]; gate = "checks:drv-equality"; }; capability = "freebuff"; };
   undeclared = i.admit { intent = { subject = "t"; kind = "chain-change"; claims = []; gate = "checks:drv-equality"; }; capability = "ghost-lane"; };
 }' 2>/dev/null)"
-
-check() { # json  name  jq-expression  expected
-  got="$(jq -r "$3" <<<"$1")"
-  if [ "$got" = "$4" ]; then
-    echo "ok   $2"
-  else
-    echo "FAIL $2 (want $4, got $got)"
-    fail=1
-  fi
-}
 
 check "$verdicts" "devin admits chain-change in radius"        '.admitted.ok'         'true'
 check "$verdicts" "admit names the place tier"                 '.admitted.why | test("at local-gate")' 'true'

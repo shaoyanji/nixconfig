@@ -1243,8 +1243,10 @@ tasks:
       Seeded reports fail and name the failure: an undeclared xs source, an
       admit-verdict miss, and ok=true contradicting its rows. A worktree then
       makes devin provide ghost-kind; the schema must fail naming that
-      undeclared provide, never an anonymous eval error. The live verdict
-      classes, route tiers, classOf quotienting and verb audit also hold.
+      undeclared provide, never an anonymous eval error. The schema's source
+      computation is fed two fixed corpora, since the committed snapshot being
+      clean is the same green a gutted `undeclaredSources` gives. The live
+      verdict classes, route tiers, classOf quotienting and verb audit also hold.
     cmds:
       - bash tests/intents/run.sh
 

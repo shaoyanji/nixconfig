@@ -165,6 +165,11 @@ display:
 # the NIM lane, not the custom endpoint: the billed pick that cost the Infron
 # balance (2026-11-19) was this model resolved through a metered route.
 fallback_providers:
+  # openference leads from 2026-11-29: DeepSeek-V4.1-Flash-1017-Free answered a
+  # real streaming PONG that day (HTTP 200, finish_reason=stop). Credential
+  # expires 2026-12-31 — remove this lane or rotate after that date. The
+  # endpoint requires `stream: true`; a non-streaming request returns 400
+  # streaming_required, which a caller must treat as a failover signal.
   # The deepseek-v4.1-flash lanes lead (2026-11-28): the strongest free model
   # first, one lane per independent provider so a single provider's outage or
   # quota cannot take the chain down with it. All four answered a PONG
@@ -179,6 +184,10 @@ fallback_providers:
   # packet.ai is deliberately absent: Token Factory's launch month is free,
   # then the same wallet is metered per token, so its unprobed key cannot lead
   # a free failover chain.
+  - provider: custom
+    model: DeepSeek-V4.1-Flash-1017-Free
+    base_url: https://api.openference.com/v1
+    key_env: OPENFERENCE_API_KEY
   - provider: custom
     model: deepseek-ai/DeepSeek-V4.1-Flash
     base_url: https://api.runcrate.ai/v1

@@ -1187,6 +1187,7 @@
   # Never mix: a text-only provider may only join this chain if it is removed
   # again, or every entry flips together.
   providerOrder = [
+    "custom.openference"
     "custom.runcrate"
     "custom.lebrel"
     "custom.explabs"
@@ -1206,6 +1207,15 @@
     schema_version = 4;
 
     providers.models = {
+      # Main: custom.openference (DeepSeek-V4.1-Flash-1017-Free), PONG-proved; expiry in hermes config.yaml. See flake/policies.nix#nix-comments-are-pointers.
+      custom.openference = {
+        uri = "https://api.openference.com/v1";
+        model = "DeepSeek-V4.1-Flash-1017-Free";
+        timeout_secs = 180;
+        context_window = 1048576;
+        native_tools = true;
+        fallback = lib.drop 1 providerOrder;
+      };
       custom.runcrate = {
         uri = "https://api.runcrate.ai/v1";
         model = "deepseek-ai/DeepSeek-V4.1-Flash";
@@ -1304,7 +1314,7 @@
     };
 
     agents.primary = {
-      model_provider = "custom.runcrate";
+      model_provider = "custom.openference";
       runtime_profile = "lumi";
       risk_profile = "supervised";
       channels = ["telegram.home"];
@@ -1712,7 +1722,7 @@
           case "$path" in
             agents.primary.model_provider)
               case "$value" in
-                custom.runcrate|custom.lebrel|custom.explabs|custom.tokenrouter|custom.nvidia|custom.openrouter|custom.crow|custom.infron|custom.apisfree|custom.sail) return 0 ;;
+                custom.openference|custom.runcrate|custom.lebrel|custom.explabs|custom.tokenrouter|custom.nvidia|custom.openrouter|custom.crow|custom.infron|custom.apisfree|custom.sail) return 0 ;;
                 *) return 1 ;;
               esac
               ;;
@@ -1732,7 +1742,7 @@
 
         print_paths() {
           cat <<'PATHS'
-    agents.primary.model_provider = custom.runcrate|custom.lebrel|custom.explabs|custom.tokenrouter|custom.nvidia|custom.openrouter|custom.crow|custom.infron|custom.apisfree|custom.sail
+    agents.primary.model_provider = custom.openference|custom.runcrate|custom.lebrel|custom.explabs|custom.tokenrouter|custom.nvidia|custom.openrouter|custom.crow|custom.infron|custom.apisfree|custom.sail
     runtime_profiles.lumi.max_tool_iterations = 1..40
     runtime_profiles.lumi.max_actions_per_hour = 1..100
     runtime_profiles.lumi.max_cost_per_day_cents = 0..100
@@ -1925,6 +1935,7 @@
       XDG_STATE_HOME=${lib.escapeShellArg cfg.dataDir}/state \
       CURL_HOME=${lib.escapeShellArg xsCurlHome} \
       FIRECRAWL_API_KEY=local-loopback \
+      ZEROCLAW_providers__models__custom__openference__api_key="''${OPENFERENCE_API_KEY:-}" \
       ZEROCLAW_providers__models__custom__runcrate__api_key="''${RUNCRATE_API_KEY:-}" \
       ZEROCLAW_providers__models__custom__lebrel__api_key="''${LEBREL_API_KEY:-}" \
       ZEROCLAW_providers__models__custom__explabs__api_key="''${EXPLABS_API_KEY:-}" \

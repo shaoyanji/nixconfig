@@ -1450,6 +1450,20 @@
         Steady state is zero divergence; the battery is the deliverable and the xs done names the verified HEAD either way.
       '';
     };
+    handoff-grep-death-decision-flake = {
+      title = "A decision grep that dies reads as absent";
+      kind = "handoff";
+      status = "DELIVERED";
+      date = "2026-11-29";
+      summary = "checks:egress:route flaked twice in batteries on lumi, green standalone: `grep -q X || over` cannot tell absent from dead under memory pressure. 9a1bc3ff moved the decisions to shell-native matching; class is fleet-wide.";
+      refs = {
+        tasks = ["checks:egress:route:test"];
+        modules = ["scripts/task/egress-route-check.sh"];
+      };
+      body = ''
+        Fixed strings belong in `[[ == */* ]]`, regexes in `=~`. Measured: lane-bind, lane-exposure.
+      '';
+    };
     queue-rules = {
       title = "Queue rules — how an item moves";
       kind = "handoff";
@@ -7835,10 +7849,8 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-        Requested as 2026-11-25j. That id is a closed cycle — note j, its 25k second pass, rows at origin
-        scout-2026-11-25j — so this pass lands as 25q instead of overwriting accepted history, the same rename
-        25n took when it collided with the pane lane. No rows were filed, so no origin was written either.
-        germantechjobs answered sha256 cf313395, 586 items, byte-identical to 25i through 25p: a sixth flat hash.
+        Requested as 2026-11-25j, a closed cycle, so this pass lands as 25q — the same rename 25n took.
+        No rows filed, no origin written. germantechjobs sha256 cf313395 byte-identical, sixth flat hash.
         Stepstone answered all six lane queries at the same byte lengths as the 25p fetch but different hashes;
         parsing its 150 cards returned the same 150 ad URLs, so the board rotated content without adding an ad.
         berlinstartupjobs: 12 feed items, one in lane (DATATRONiQ, Cloud and DevOps, Kubernetes and Edge) and it
@@ -7847,10 +7859,9 @@
         ledger — Grafana Labs, Wrike, Bloomreach at prep, Smartsheet, Upsun and Platform.sh.
         RemoteOK: 101 items, almost all US-only; the one Europe in-lane ad is Dropbox's Atlassian Cloud
         administrator, already a prep row.
-        Zero rows filed. Nothing reached a detail page because exact-name plus house-token dedupe against the
-        1,283-row ledger held every candidate first; no refusal on shape was owed.
-        Exit: the lane is flat for a sixth cycle. The next pass should read a board none of the five has, or
-        wait for the 2026-12-07 hold to lift and work the eight rows from 25p.
+        Zero rows filed: dedupe against the 1,283-row ledger held every candidate first.
+        Exit: the lane is flat for a sixth cycle; read a board none of the five has, or wait for the
+        2026-12-07 hold to lift and work the eight rows from 25p.
       '';
     };
 
@@ -8048,17 +8059,14 @@
       };
       body = ''
         Scout 2026-11-25o, continued from note n. germantechjobs answered 301 at www and byte-identical at
-        the apex (sha256 cf313395, 586 items), so the redirect is the trap: read without -L it is a 167-byte
-        body that looks like an empty board. Stepstone answered 200 on six lane queries — 140 cards, 96
-        unheld against the 1,265-row ledger — and its cards sit in an embedded JSON blob keyed by
-        companyName, with no JSON-LD and no anchor hrefs; a detail page needs a Referer header.
-        Seven rows were filed at scouted, origin scout-2026-11-25n, each inside the 2026-12-07 window and
-        each carrying its ad's stack in the ledger row. GMX/WEB.DE was the closest stack match and stayed
-        held by dedupe: 1&1 Mail & Media, and the ledger holds United Internet. Eleven parked on expiry,
-        not merit; the refusals were shape (VMware/Windows MSP, HCI and Veeam, Entra/Intune, a Microsoft
-        hyperscaler, Azure, AD core, group IT strategy).
-        A parallel pane pass filed three more rows at 04:03 and owns note n, so the ledger holds ten.
-        Exit: decide these seven before 2026-12-07 while the eleven expire inside it, Stepstone read first.
+        the apex (sha256 cf313395, 586 items) — the redirect is the trap: without -L it is a 167-byte body
+        that looks like an empty board. Stepstone: 140 cards, 96 unheld; cards sit in an embedded JSON blob
+        keyed by companyName, no JSON-LD, no anchor hrefs; a detail page needs a Referer header. Seven rows
+        filed at scouted, origin scout-2026-11-25n, inside the 2026-12-07 window, stack in each row.
+        GMX/WEB.DE stayed held by dedupe (ledger holds United Internet). Eleven parked on expiry, not merit;
+        refusals on shape (VMware/Windows MSP, HCI/Veeam, Entra/Intune, Azure, AD core, group IT strategy).
+        A parallel pane pass filed three more rows and owns note n. Exit: decide before 2026-12-07,
+        Stepstone read first.
       '';
     };
 

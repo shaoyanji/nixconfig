@@ -112,11 +112,9 @@ a cron fire:
 
 ## The codification phase (user meta-instruction)
 
-When the user asks a lane to "codify its own process", feed it: review the lane's
-tool-call chain → author a named taskfiles task wrapping it → author a matching
-`SKILL.md` whose description mirrors the taskfile → land both, post an xs turn
-describing the chain, keep going. That converts the repeated Jev loop into a task
-+ skill pair, which is this repo's convention.
+To "codify its own process", a lane reviews its tool-call chain, authors a named
+taskfile plus a `SKILL.md` whose description mirrors it, lands both and posts the
+chain — the repo's task + skill pair.
 
 ## When the loop stops re-driving (stuck cycle or dead model)
 
@@ -144,13 +142,9 @@ may be a user action.
 ## Recovering a rate-limited agent (agy)
 
 `agy` on the free Gemini tier (`agy-gemini`, `modelProvider=gemini`) hits ~20
-requests/day and answers 429 with an hours-long retry. Restart it on the account
-route — the plain binary without `--settings`, authenticated through
-`~/.gemini/antigravity-cli/antigravity-oauth-token`:
-
-```bash
-/nix/store/<hash>-antigravity-cli-<ver>/bin/agy
-```
+requests/day and answers 429 with an hours-long retry. Restart it on the account route — the plain binary without `--settings`,
+authenticated through `~/.gemini/antigravity-cli/antigravity-oauth-token`, at
+`/nix/store/<hash>-antigravity-cli-<ver>/bin/agy`.
 
 Only at a clean prompt in a confirmed-wedged pane; never Ctrl+C a working pane
 (it aborts the turn and can drop the session), and say so in the xs turn when a
@@ -186,17 +180,16 @@ the final Enter. agy opens a vim editor on Enter: `Esc` then `:wq` submits.
 - **A released session is not a dead pane.** Enter retries, `Esc` cancels. Wait
   ~3 s after Enter before pasting, or the text lands on model selection.
 - **Visible task text is not proof of submission** — only a fresh `working...`
-  counter or tool lines after Enter.
-- **Devin's composer is multi-line**: a paste may not submit on the first Enter;
-  the BUSY spinner is the proof, never visible text.
+  counter or tool lines after Enter. Devin's composer is multi-line, so the
+  spinner, never the pasted text, is the proof.
 - **A detached session silently drops pastes and send-keys.**
   `paste-buffer`/`send-keys -t` do nothing when `#{session_attached}` is 0; check
   `tmux display-message -p -t <session>:<win> '#{session_attached}'` and run
   `tmux attach -t <session>` first.
 - **Delphi over ssh can ignore the first Enter**: re-send `C-m` after 2–3 s, then
   `Escape` once and paste again.
-- **Verify pasted text landed before Enter**, and do not re-paste when it did: a
-  double paste queues the task twice. Confirm the composer is empty first.
+- **Do not re-paste when the text landed**: a double paste queues the task
+  twice. Confirm the composer is empty first.
 - **Freebuff blocks repeated identical text inside one cycle** ("It breaks the
   usage policy"). Rephrase materially and submit once; after a second rejection,
   back off and move that workload. Re-driving across separate idle periods is fine.

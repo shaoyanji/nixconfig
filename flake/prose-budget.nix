@@ -72,11 +72,11 @@
     ".agents/skills/simplex-admin/SKILL.md" = 13;
     ".agents/skills/steward-cron/SKILL.md" = 116;
     ".agents/skills/stt/SKILL.md" = 74;
-    ".agents/skills/subagent-orchestration/SKILL.md" = 163;
+    ".agents/skills/subagent-orchestration/SKILL.md" = 155;
     ".agents/skills/task-plane/SKILL.md" = 157;
     ".agents/skills/tmux/SKILL.md" = 147;
     ".agents/skills/tmux-pane-driving/SKILL.md" = 44;
-    ".agents/skills/tmux-pane-steward/SKILL.md" = 204;
+    ".agents/skills/tmux-pane-steward/SKILL.md" = 197;
     ".agents/skills/unslop/SKILL.md" = 69;
     ".agents/skills/voice-loop/SKILL.md" = 71;
     ".agents/skills/wikisearch/SKILL.md" = 149;
@@ -89,9 +89,7 @@
     "modules/user/ai/skills/wiki-decision-recommend/SKILL.md" = 26;
     "modules/user/ai/skills/wsl-browser-controller/SKILL.md" = 74;
   };
-  notes = {
-    ".agents/skills/tmux-pane-steward/SKILL.md" = "the steward's decision table, recovery order, nudge wording and expanding-timeout ladder — one page an on-call pane actually re-reads mid-incident";
-  };
+  notes = {};
 in {
   inherit argueAbove pages notes;
   total = lib.foldl' (acc: n: acc + n) 0 (builtins.attrValues pages);

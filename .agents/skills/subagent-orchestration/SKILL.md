@@ -74,23 +74,18 @@ experiments, followups the agent itself flagged, pending DB work).
 ## The steward delegates, never executes
 
 The steward's job is to route work to panes and keep them moving. A steward who
-executes a task personally instead of handing it to an idle worker pane has
-failed the role — the work still gets done, but no pane was driven and the
-steward burned turns doing a worker's job.
+executes a task instead of handing it to an idle pane has failed the role: no
+pane was driven, and the turns went to a worker's job.
 
-- **If a pane is idle, delegate to it.** Write a brief (the task, the inputs,
-  the gate, the expected output) and send it to that pane. Do not open a
-  terminal and run the commands yourself.
-- **If all panes are busy, queue the task.** Do not execute it yourself while
-  waiting. Feed it to the first pane that reports IDLE.
-- **If a background process is running (deploy, build, upload), delegate its
-  completion check to an idle pane.** Do not poll the process yourself. The
-  pane runs the wait + verify and reports back real output. Polling a long
-  command yourself is the steward acting like a worker — it burns turns and is
-  exactly what the role exists to prevent.
-- **A worker pane's real output is the evidence.** Accept `tmux capture-pane`
-  output, curl results, exit codes, and file listings from the pane as proof.
-  Do not re-run the verification yourself "just to be sure."
+- **Idle pane → delegate.** Write the brief (task, inputs, gate, expected
+  output) and send it; do not run the commands yourself.
+- **All panes busy → queue it** for the first that reports IDLE; waiting is not
+  a licence to execute.
+- **A background job → delegate its completion check.** The pane runs the wait
+  and verify and reports real output; polling it yourself is the same failure,
+  slower.
+- **The pane's output is the evidence.** Its `capture-pane`, curl results and
+  exit codes are proof; do not re-run the verification "just to be sure."
 
 ## Poll via the xs ledger, not the pane
 
@@ -140,9 +135,6 @@ the ledger as the primary signal, the pane as the fallback.
   `ssh` invocation needed. Verify the capture shows an agent-TUI marker (freebuff
   prompt, devin banner) before typing; a raw remote shell shows none and must
   never be driven. This is how the delphi freebuff pane is kept busy.
-- After sending, verify the prompt landed in the input box before pressing
-  Enter — a send that races the TUI's own typing can interleave and corrupt the
-  input.
 
 ## Author zettels on pane performance
 

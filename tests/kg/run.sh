@@ -54,7 +54,7 @@ jq '(.edges | map(.type) | index("serves")) as $i
   exit 2
 }
 out=$(KG_GRAPH="$tmp/serves-inverted.json" bash "$repo/scripts/task/kg-check.sh" 2>&1); rc=$?
-if [ $rc -eq 1 ] && echo "$out" | grep -q 'serves: capability -> intent'; then
+if [ $rc -eq 1 ] && grep -q 'serves: capability -> intent' <<<"$out"; then
   echo "ok   inverted serves edge refused, shape named"
 else
   echo "FAIL inverted serves edge: rc=$rc"; echo "$out" | tail -6; fail=1

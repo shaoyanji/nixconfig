@@ -145,6 +145,40 @@ in {
     - `task lumi:vault:sync` and `task lumi:qmd:index` — canonical vault plus qmd memory refresh.
     - `task lumi:maintenance:report` — combined agent and Debian report.
 
+    ## Status sweep — 2026-11-29
+
+    Measured after the sweep: root filesystem 33 GiB with 11 GiB used and 21 GiB free (35% used); inode use fell to 17%. `/nix` is 4.9 GiB, `/home` 1.2 GiB, `/usr` 2.0 GiB, `/tmp` 409 MiB, `/var` 242 MiB and `/boot` 108 MiB. Before remediation the root filesystem had only 5.9 GiB free and 77% inode use.
+
+    The Nix sweep found 3,641 already-unreachable store paths. `nix-collect-garbage` deleted them and reported 10.4 GiB freed; root filesystem availability rose from 5.9 GiB to 20 GiB before apt cleanup. `apt-get clean` then removed roughly 389 MiB of downloaded `.deb` archives, leaving availability at 21 GiB. No system or user systemd units were failed, apt had zero upgradable packages, Tailscale/cloudflared/ssh were active, and both ZeroClaw and firecrawl loopback health endpoints answered.
+
+    Remaining large non-Nix consumers are deliberate or need operator decisions rather than blind deletion: `/tmp/zc-upstream-test` 156 MiB and `/tmp/zeroclaw-src` 123 MiB are disposable-looking test trees but were left in place because they may be active agent evidence; Devin's `sessions.db` is 253 MiB of session state; the Devin binary is 251 MiB; the qmd `.ipull` model file has a 1.2 GiB apparent size but only 46 MiB allocated because it is sparse.
+
+    ## Nix store maintenance
+
+    Aggressive store hygiene is now standing policy, implemented in the imperative Debian layer because the Nix daemon and its garbage collector are system services:
+
+    - `/etc/nix/nix.conf` keeps `max-jobs = 0` and `builders =`, and now sets `auto-optimise-store = true`, `min-free = 2147483648` and `max-free = 5368709120`. The daemon was restarted and is active.
+    - `/etc/systemd/system/nix-gc-weekly.service.d/10-aggressive.conf` changes the existing collector to `nix-collect-garbage --delete-older-than 3d`. The unit name still says weekly for compatibility, but the timer drop-in makes it daily at 01:15 with a 15 minute jitter.
+    - `/etc/systemd/system/nix-optimise-weekly.service` and `.timer` run `nix-store --optimise` Sundays at 01:50 with a 15 minute jitter, idle I/O priority, `MemoryMax=384M`, and a wait for any active GC service. The first scheduled optimisation is 2026-12-06.
+    - Home Manager generations are rollback state. The automatic three-day retention is intentionally shorter than the old weekly seven-day retention but still leaves a same-week rollback window; use `task lumi:hm:gc` only after checking whether a newer generation has proven itself.
+
+    ## Debian large-package reassessment
+
+    | Package/group | Installed size | 2026-11-29 assessment |
+    | :--- | ---: | :--- |
+    | `linux-image-6.1.0-28-amd64` + `linux-image-6.1.0-57-amd64` | about 790 MiB | Keep for now. The host is still running 6.1.0-28 from the 2026-11-27 boot while 6.1.0-57 is installed. Reboot when planned, prove ssh/Tailscale/cloudflared, then let the old image become an autoremove candidate. |
+    | `build-essential`, gcc/g++ toolchain and 6.1.0-28 headers | about 270 MiB or more | Probably unnecessary: this VPS has `max-jobs = 0`, must not compile locally, and has no dkms/out-of-tree module packages installed. They are manual packages, so removal is an operator decision, not part of this sweep. |
+    | `tailscale` | 74.7 MiB | Necessary for mesh access and inbound management; keep. |
+    | `cloudflared` | 38.5 MiB | Necessary public ingress for `lumi.bountystash.com`; keep. |
+    | `intel-microcode` | 20.4 MiB | Questionable value inside a KVM guest, but small and part of the Debian boot security posture; reassess only after the kernel reboot decision. |
+    | `vim-runtime`, `libicu72`, locales, perl/python locale data | tens of MiB each | Useful base-system or dependency surface, not worth risk while disk headroom is 21 GiB. |
+
+    ## Backup feasibility in 30 days
+
+    A scoped pull backup from a Hermes-managed VM is feasible; a full-disk image backup is not a good fit. Do not back up `/nix/store`, apt archives, `/tmp` scratch, or ordinary git checkouts: those are reproducible or replaceable. The valuable set is small: `~/.zeroclaw` 3.8 MiB, `~/vaults/personal` 9.2 MiB, `~/.config` including sops material under 1 MiB, `/etc/nix`, `/etc/cloudflared`, ssh host keys, custom systemd units and Tailscale state — roughly 15-20 MiB before compression. Including Devin's 253 MiB `sessions.db` is optional continuity state, not required for rebuilding the host.
+
+    Even without deduplication, thirty days of critical-state snapshots would be well under 1 GiB; including the Devin session database would be under 8 GiB before compression or deduplication. The sustainable shape is a Hermes VM pulling a tar stream over Tailscale/ssh with the already-authorized `hermes@managed-instance` key, then writing encrypted restic snapshots to a durable off-VM repository. Do not treat the Hermes VM's own disk as the only backup target. The 30-day preflight is: VM still enrolled in Tailscale, key still present in `~/.ssh/authorized_keys`, passwordless sudo still available for reading `/etc` secrets, restic repository credentials present on the VM, and one restore drill completed. Secrets must enter only the encrypted backup repository, never a plaintext mirror.
+
     ## Resident agent boundary
 
     ZeroClaw is the resident Telegram agent. Its writable state is `~/.zeroclaw`; the canonical nixconfig checkout is read-only inspection context. Durable mutation goes through fixed systemd or clanker lanes, never direct shell improvisation. `zeroclaw-self-config` owns whitelisted runtime settings. `zeroclaw-qmd` is the read/query memory lane and shares the user qmd cache. Scraping uses firecrawl-local first and clanker browser offload for JavaScript pages. Cloudinary, blog and zettel helpers operate only on workspace artifacts; publication requires explicit operator approval.

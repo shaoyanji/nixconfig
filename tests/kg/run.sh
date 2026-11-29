@@ -196,8 +196,13 @@ dropped=(checks:repo:agents-ceiling checks:repo:agents-ceiling:test
   checks:repo:blobs checks:repo:hostpaths checks:repo:hostpaths:test
   checks:repo:paths checks:repo:paths:test)
 printf '%s\n' "${dropped[@]}" >"$tmp/dropped-tasks.txt"
+# No pipe into grep -q here: grep exits on the first match, the writer dies
+# SIGPIPE, and pipefail reads the pipeline as a failed lookup — a race that
+# reported live rows as missing, naming whichever row the scheduling loss hit
+# (measured 2026-11-29: agents-ceiling in one run, blobs in the next).
+cut -f2 "$KG_CHECK_INVENTORY" >"$tmp/inventory-names"
 for name in "${dropped[@]}"; do
-  if ! cut -f2 "$KG_CHECK_INVENTORY" | grep -qx "$name"; then
+  if ! grep -qx "$name" "$tmp/inventory-names"; then
     echo "fixture: $name is not a live inventory row" >&2
     exit 2
   fi

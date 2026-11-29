@@ -69,9 +69,6 @@
     text = builtins.readFile ../scripts/task/lumi-zettel-lane.sh;
   };
 
-  # The lane resolves push-guard.sh beside itself after packaging. Join the two
-  # wrappers so both names share one bin directory instead of depending on the
-  # repository checkout being present inside the systemd lane.
   zettelLane = pkgs.symlinkJoin {
     name = "lumi-zettel-lane";
     paths = [

@@ -373,7 +373,17 @@ class Importer:
                 f"stopped at page {stopped_at} on --limit {self.args.limit}; "
                 f"resume with --start-page {max(1, stopped_at - 1)}"
             )
-        return 1 if self.failed else 0
+        # A single failed read is a read, not an outage: himalaya exits 1 on a
+        # transient IMAP error, the next hour's run archives that message fine,
+        # and the run around it already stored the other 199. Measured on delphi
+        # 2026-11-29 22:07: a 200-message sent batch logged `failed 1` and exited
+        # 1, the unit went red, the sentinel degraded the host and gatus paged —
+        # about one message, while the archive advanced normally. Only a run that
+        # archived nothing is a service failure; the failed ids stay in the
+        # summary line either way.
+        if self.failed and not (self.imported or self.refilled):
+            return 1
+        return 0
 
 
 def main():

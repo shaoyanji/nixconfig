@@ -129,6 +129,7 @@ tasks:
       - task: checks:repo:agents-ceiling
       - task: checks:repo:agents-ceiling:test
       - task: checks:push-guard
+      - task: checks:push-guard:callers
       - task: checks:notes
       - task: checks:site:published:blog:test
       - task: checks:tests:orphaned
@@ -3512,6 +3513,20 @@ tasks:
       goes stale exactly in that window. Local git, no network, ~1 s.
     cmds:
       - bash tests/push-guard/run.sh
+
+  checks:push-guard:callers:
+    desc: "[gate] Every direct `git push` is named in the allowlist, and the list only shrinks"
+    summary: >
+      The guard protects the callers that ask it, and a bypass lives in another
+      file where no fixture of the guard can see it — seven were green on
+      2026-11-29. This enumerates non-comment `git push` command lines in
+      scripts/task/*.sh and taskfiles/*.yml and compares them to
+      modules/config/push-callers.tsv: an unlisted occurrence is a new bypass, a
+      count that drifted is a change nobody ratcheted, a row with nothing left is
+      stale permission. Routing a caller deletes its row in the same commit.
+      Exit 0 all named, 1 bypass or stale row, 2 cannot tell.
+    cmds:
+      - bash scripts/task/push-callers-check.sh
 
   checks:tests:wired:
     desc: "[gate] Every :test task runs from a suite, or is declared manual with a reason"

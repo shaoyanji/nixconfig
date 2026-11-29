@@ -1,0 +1,10 @@
+# Files that still run `git push` themselves, with a count and a reason.
+# checks:push-guard:callers fails on an occurrence with no row, a count that no
+# longer matches, and a row whose occurrences are gone. The list only shrinks:
+# routing a caller through scripts/task/git-push.sh or push-guard.sh deletes its
+# row in the same commit.
+scripts/task/codespace.sh	1	pushes a bundle ref fetched out of the codespace; the source is that ref, not HEAD, so only --post can assert the result
+scripts/task/lumi-zettel-lane.sh	1	pushes from a temp worktree at HEAD:refs/heads/main; the guard can run in that worktree, routing is next
+scripts/task/sops-edit-commit.sh	1	pushes inside $secrets_dir to master; routing is the next commit
+taskfiles/dev.yml	2	force-pushes the scratch `update` branch, which is non-fast-forward by design and the guard refuses on ancestry
+taskfiles/infra.yml	2	inline secrets edit and key rotation push the submodule to master from %SECRETS%; routing is next

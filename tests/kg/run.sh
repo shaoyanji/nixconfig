@@ -187,36 +187,26 @@ fi
 # 8. The orphan-merge regression behind 62da7c29: the parent tree still had
 # inventory rows for gates whose task definitions the merge dropped. The graph
 # and go-task agreed there because both read the same broken task surface, so
-# only the independent inventory can refuse it. Replay that exact shape: remove
-# the same seven canonical tasks from both the graph and go-task's answer, but
-# keep the parent's inventory rows.
-past='62da7c29^'
-if ! git -C "$repo" show "$past:flake/check-inventory.nix" >"$tmp/past-check-inventory.nix" 2>/dev/null; then
-  echo "fixture: cannot read $past check inventory" >&2
-  exit 2
-fi
-sed -n 's/^ *"\(checks:[^"]*\)" = "\([^"]*\)";.*/\1 \2/p' \
-  "$tmp/past-check-inventory.nix" >"$tmp/past-inventory-pairs.txt"
-while read -r name kind; do
-  printf '%s\t%s\n' "$kind" "$name"
-done <"$tmp/past-inventory-pairs.txt" >"$tmp/past-check-inventory.tsv"
-cut -d' ' -f1 "$tmp/past-inventory-pairs.txt" | sort -u >"$tmp/past-inventory-names.txt"
-if ! git -C "$repo" show "$past:taskfiles/checks.yml" 2>/dev/null |
-  sed -n 's/^  \(checks:.*\):$/\1/p' | sort -u >"$tmp/past-task-names.txt"; then
-  echo "fixture: cannot read $past task surface" >&2
-  exit 2
-fi
-comm -23 "$tmp/past-inventory-names.txt" "$tmp/past-task-names.txt" >"$tmp/past-dropped-tasks.txt"
-if [ "$(wc -l <"$tmp/past-dropped-tasks.txt" | tr -d ' ')" != 7 ] ||
-  ! grep -qx 'checks:repo:agents-ceiling' "$tmp/past-dropped-tasks.txt"; then
-  echo "fixture: $past no longer replays the orphan-merge drop" >&2
-  exit 2
-fi
+# only the independent inventory can refuse it. Replay the shape, not the
+# commit: seven canonical tasks the live inventory names are removed from both
+# the graph and go-task's answer while the inventory keeps their rows. No clone
+# is asked for that sha — it is absent from a fresh one and from any shallow CI
+# checkout, which is how this case first landed red here.
+dropped=(checks:repo:agents-ceiling checks:repo:agents-ceiling:test
+  checks:repo:blobs checks:repo:hostpaths checks:repo:hostpaths:test
+  checks:repo:paths checks:repo:paths:test)
+printf '%s\n' "${dropped[@]}" >"$tmp/dropped-tasks.txt"
+for name in "${dropped[@]}"; do
+  if ! cut -f2 "$KG_CHECK_INVENTORY" | grep -qx "$name"; then
+    echo "fixture: $name is not a live inventory row" >&2
+    exit 2
+  fi
+done
 if ! task --dir "$repo" --list-all --json >"$tmp/live-tasks.json" 2>/dev/null; then
   echo "fixture: cannot read the live task surface" >&2
   exit 2
 fi
-drop_json="$(jq -R . "$tmp/past-dropped-tasks.txt" | jq -s 'map(select(length > 0))')"
+drop_json="$(jq -R . "$tmp/dropped-tasks.txt" | jq -s 'map(select(length > 0))')"
 if ! jq --argjson drop "$drop_json" '
   ($drop | map("task:" + .)) as $dropids
   | .nodes |= map(select(.id as $id | ($dropids | index($id)) == null))
@@ -234,12 +224,11 @@ if ! jq --argjson drop "$drop_json" '
 fi
 out=$(KG_GRAPH="$tmp/orphan-merge-graph.json" \
   KG_TASKS_JSON="$tmp/orphan-merge-tasks.json" \
-  KG_CHECK_INVENTORY="$tmp/past-check-inventory.tsv" \
   bash "$repo/scripts/task/kg-check.sh" 2>&1); rc=$?
 missing=""
-while read -r dropped; do
-  grep -qF -- "$dropped" <<<"$out" || missing="${missing}${missing:+, }${dropped}"
-done <"$tmp/past-dropped-tasks.txt"
+while read -r gone; do
+  grep -qF -- "$gone" <<<"$out" || missing="${missing}${missing:+, }${gone}"
+done <"$tmp/dropped-tasks.txt"
 if [ $rc -eq 1 ] &&
   grep -q 'check inventory rows disagree with graph checks task nodes' <<<"$out" &&
   ! grep -q 'task nodes disagree with go-task' <<<"$out" &&

@@ -1644,15 +1644,15 @@ tasks:
   checks:kg:test:
     desc: "Regression fixture for checks:kg (mutated graph via KG_GRAPH)"
     summary: >
-      kg-check.sh's resolver accepts KG_GRAPH=<file> and judges that copy
-      instead of evaluating. The fixture mutates the real graph into drift
-      classes the gate exists for: a dangling endpoint, a stopped projection,
-      an inverted serves edge, and a broken query surface carrying a wrong
-      object type, missing reverse mention, malformed task rows, blast count
-      drift, an accepted bare blast target, or an unknown blast target dying
-      as 141. A replay of 62da7c29^ removes seven gate tasks from graph and
-      go-task while the parent inventory keeps their rows. Each failure is
-      named; the real graph stays clean.
+      KG_GRAPH=<file> judges a mutated copy instead of evaluating. The
+      fixture mutates the real graph into drift classes the gate exists for:
+      a dangling endpoint, a stopped projection, an inverted serves edge, and
+      a broken query surface carrying a wrong object type, missing reverse
+      mention, malformed task rows, blast count drift, an accepted bare blast
+      target, an unknown blast target dying as 141. The 62da7c29 orphan
+      merge replays from the live inventory: seven rows it names vanish from
+      graph and go-task, not the inventory. Each failure is named; the real
+      graph stays clean.
     cmds:
       - bash tests/kg/run.sh
 

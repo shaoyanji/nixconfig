@@ -13,6 +13,31 @@
   );
   tmuxSocket = "${cfg.dataDir}/runtime/agent-tmux.sock";
   xsCurlHome = "${cfg.dataDir}/curl-home";
+  zeroclawForbiddenPaths = [
+    "/etc"
+    "/root"
+    "/home"
+    "/usr"
+    "/bin"
+    "/sbin"
+    "/lib"
+    "/opt"
+    "/boot"
+    "/dev"
+    "/proc"
+    "/sys"
+    "/var"
+    "/tmp"
+    "~/.ssh"
+    "~/.gnupg"
+    "~/.aws"
+    "~/.config"
+    "${cfg.dataDir}/data"
+    "${cfg.dataDir}/config.toml"
+    "${cfg.dataDir}/config.toml.v3.backup"
+    "${cfg.dataDir}/.secret_key"
+    "${cfg.dataDir}/hotfix-native-flat"
+  ];
   fleetWorkerSkill = pkgs.writeText "fleet-worker-plane-SKILL.md" ''
     ---
     name: fleet-worker-plane
@@ -1432,7 +1457,9 @@
         "${config.xdg.cacheHome}/qmd"
         cfg.repoDir
         (lib.dirOf tmuxSocket)
+        cfg.dataDir
       ];
+      forbidden_paths = zeroclawForbiddenPaths;
       shell_env_passthrough = [
         "XDG_CACHE_HOME"
         "XDG_STATE_HOME"
@@ -2171,6 +2198,9 @@ in {
         ${lib.escapeShellArg cfg.dataDir}/runtime \
         ${lib.escapeShellArg cfg.dataDir}/cache \
         ${lib.escapeShellArg cfg.dataDir}/state \
+        ${lib.escapeShellArg cfg.dataDir}/shared \
+        ${lib.escapeShellArg cfg.dataDir}/shared/skills \
+        ${lib.escapeShellArg cfg.dataDir}/shared/skills/fleet \
         ${lib.escapeShellArg xsCurlHome}
       run cp --remove-destination ${fleetWorkerSkill} ${lib.escapeShellArg cfg.dataDir}/shared/skills/fleet/fleet-worker-plane/SKILL.md
       run cp --remove-destination ${fleetWebSearchSkill} ${lib.escapeShellArg cfg.dataDir}/shared/skills/fleet/fleet-web-search/SKILL.toml

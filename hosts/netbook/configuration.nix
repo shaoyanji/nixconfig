@@ -8,31 +8,27 @@
   inputs,
   ...
 }: let
-  # The fleet's deploy key (frieren's `devji` identity). alice logs in with it,
-  # and root accepts the same key so `nix copy --to ssh://root@…` can push a
-  # closure over the LAN — `PermitRootLogin` stays `prohibit-password`, so this
-  # grants keys only. One literal, used twice.
+  # The fleet's deploy key (frieren's `devji` identity). alice logs in with it, and root accepts
+  # the same key so `nix copy --to ssh://root@…` can push a closure over the LAN — `PermitRootLogin`
+  # stays `prohibit-password`, so this grants keys only. One literal, used twice.
   deployKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHnNR7isgO8VDY76XzwyH3mOg1/DQo8dZgqQOfziw0DQ devji@nixos";
-  # The wallpaper: a hash-pinned store path, so the background is there before
-  # the NAS mounts and survives a reorganised ~/Pictures. A newer plate is a
-  # one-line URL + hash change; the bank's manifest is published/urls.tsv.
-  # A scene rather than a character portrait: `swaybg -m fill` crops to
+  # The wallpaper: a hash-pinned store path, so the background is there before the NAS mounts and
+  # survives a reorganised ~/Pictures. A newer plate is a one-line URL + hash change; the bank's
+  # manifest is published/urls.tsv. A scene rather than a portrait: `swaybg -m fill` crops to
   # 1024x600, and a cropped face on a panel this small reads as a mistake.
   fjordWallpaper = pkgs.fetchurl {
     url = "https://res.cloudinary.com/de1eajx01/image/upload/assets/wall/2026-11-10/fjord.png";
     sha256 = "1ypnr30mgx6fbs6xwy7hxifzw1x05sfiwxpf0zl6adqqfswq2qgv";
   };
 
-  # The characters the broken ribbon connector lost, rented from the bottom row
-  # (the one run no fleet chord borders; `p` sat one key from `Mod+t`). The table
-  # is `dead-keys.toml` with three readers — the keymap rows below, the card, and
-  # `netbook-keys --json`, the contract a consumer reads instead of this file.
-  # Story: .agents/deploy/hosts/netbook.md.
+  # The characters the broken ribbon connector lost, rented from the bottom row (the one run no
+  # fleet chord borders; `p` sat one key from `Mod+t`). The table is `dead-keys.toml` with three
+  # readers — the keymap rows below, the card, and `netbook-keys --json`, the contract a consumer
+  # reads instead of this file. Story: .agents/deploy/hosts/netbook.md.
   deadKeys = (builtins.fromTOML (builtins.readFile ./dead-keys.toml)).key;
 
-  # A shell-quoted word for one character, then the C literal that carries it
-  # into the keymap. The apostrophe cannot sit inside single quotes, and a
-  # backslash or a double quote has to survive C as well as sh.
+  # A shell-quoted word for one character, then the C literal that carries it into the keymap.
+  # The apostrophe cannot sit inside single quotes, and a backslash or double quote must survive C as well as sh.
   shellWord = c:
     if c == "'"
     then ''"'"''
@@ -55,9 +51,8 @@
     ++ ["Vim :wq = Mod+Shift+m, w, q"]
   );
 
-  # The same list as data, with both chords spelled out and the command each one
-  # runs. This is the contract: anything that has to type on this machine without
-  # a hand reads a chord here instead of re-deriving it from the keymap.
+  # The same list as data, with both chords spelled out and the command each runs. This is the
+  # contract: anything that has to type on this machine without a hand reads a chord here instead of re-deriving it.
   contractJson = builtins.toJSON (
     map
     (d: {
@@ -92,12 +87,11 @@ in {
   users.users.root.openssh.authorizedKeys.keys = [deployKey];
   imports = [
     ./hardware-configuration.nix
-    # Shared profiles instead of copies. `boot.nix` owns the loader switches —
-    # this box's firmware variables are read-only, so it opts out through the
-    # profile's own option rather than hand-rolling `systemd-boot.enable`.
-    # `nas-client.nix` owns /Volumes/data: LAN first, tailnet fallback, a
-    # recovery timer and the gc-root guard — strictly more than the two-line
-    # fstab entry it replaces, and what a travel laptop actually needs.
+    # Shared profiles instead of copies. `boot.nix` owns the loader switches — this box's firmware
+    # variables are read-only, so it opts out through the profile's own option rather than
+    # hand-rolling `systemd-boot.enable`. `nas-client.nix` owns /Volumes/data: LAN first, tailnet
+    # fallback, a recovery timer and the gc-root guard — strictly more than the two-line fstab entry
+    # it replaces, and what a travel laptop actually needs.
     self.modules."profiles.boot"
     # The dwl session: keybinds, launcher, wallpaper, idle/lock. This host
     # ran niri, whose stock config was what it got — no fleet keybinds, and a
@@ -108,11 +102,9 @@ in {
     # build and the Groq key is decrypted from the fleet sops plane at use time
     # with this host's TPM identity, instead of a plaintext file in $HOME.
     self.modules."profiles.voice-dictate"
-    # sops-nix stays after the chain-split dropped dwl-desktop's xs-notify
-    # import (the last sops option writer here): the module is kept for the
-    # option surface and because removing it changes the host's drv. No
-    # secrets plane is wired: zero secrets are declared, activation creates
-    # nothing.
+    # sops-nix stays after the chain-split dropped dwl-desktop's xs-notify import (the last sops
+    # option writer here): the module is kept for the option surface and because removing it changes
+    # the host's drv. No secrets plane is wired: zero secrets declared, activation creates nothing.
     inputs.sops-nix.nixosModules.sops
   ];
 
@@ -120,40 +112,34 @@ in {
 
   boot.supportedFilesystems = ["f2fs" "nfs"];
   hardware.enableRedistributableFirmware = true;
-  # Three is one more than this host has ever needed at once, and the menu is
-  # 3 s — every extra generation is another 6.7 GiB closure to keep alive on an
-  # eMMC that has already sat at 84 % once.
+  # Three is one more than this host has ever needed at once, and the menu is 3 s — every extra
+  # generation is another 6.7 GiB closure to keep alive on an eMMC that has already sat at 84 % once.
   boot.loader.systemd-boot.configurationLimit = 3;
-  # Measured 2026-10-22: 13.1 s of a 47.3 s boot was the loader stage, 5 s of it
-  # this countdown. 3 s keeps a usable window for the other generations while
-  # still paying 2 s less than the default.
+  # Measured 2026-10-22: 13.1 s of a 47.3 s boot was the loader stage, 5 s of it this countdown.
+  # 3 s keeps a usable window for the other generations while still paying 2 s less than default.
   boot.loader.timeout = 3;
 
-  # eMMC has no seek cost, so the block-layer scheduler only adds latency; the
-  # kernel recommends none for devices with their own queueing.
+  # eMMC has no seek cost, so the block-layer scheduler only adds latency; the kernel recommends none for devices with their own queueing.
   services.udev.extraRules = ''
     ACTION=="add|change", KERNEL=="mmcblk*", ATTR{queue/scheduler}="none"
   '';
   services.fstrim.enable = true;
   services.tailscale.enable = true;
 
-  # Out of the boot transaction: this host has no gcroots under /Volumes/data
-  # (`nix-store --gc --print-roots`), so GC's root guard has nothing to protect
-  # and every boot was paying a NAS probe. Clearing `wantedBy` is what empties
-  # the unit's [Install] section; nix-gc's own `Wants=`/`After=` still pulls it
-  # once the mount is up. The timer and the NM dispatcher are untouched.
+  # Out of the boot transaction: no gcroots under /Volumes/data (`nix-store --gc --print-roots`),
+  # so GC's root guard has nothing to protect and every boot was paying a NAS probe. Clearing
+  # `wantedBy` empties the unit's [Install] section; nix-gc's own `Wants=`/`After=` still pulls it
+  # once the mount is up. The timer and NM dispatcher are untouched.
   systemd.services.nix-gc.wants = lib.mkForce [];
   systemd.services.nas-path-governor.wantedBy = lib.mkForce [];
 
-  # NetworkManager-wait-online stays enabled on purpose. Masking it on
-  # 2026-10-22: the 1.895 s win only moved the wait — nas-path-governor is
-  # WantedBy nix-gc, and ungated it spent 12.1 s instead of 0.3 s.
-  # Story: .agents/deploy/hosts/netbook.md.
+  # NetworkManager-wait-online stays enabled on purpose. Masking it 2026-10-22: the 1.895 s win
+  # only moved the wait — nas-path-governor is WantedBy nix-gc, and ungated it spent 12.1 s instead
+  # of 0.3 s. Story: .agents/deploy/hosts/netbook.md.
 
   boot.kernelParams = [
-    # pti=off black-panels this machine (2026-10-22, gens 60/62): Story:
-    # .agents/deploy/hosts/netbook.md §"pti=off black-panels this machine". The
-    # rest are dormant candidates from that pass, never enabled.
+    # pti=off black-panels this machine (2026-10-22, gens 60/62): Story: .agents/deploy/hosts/netbook.md
+    # §"pti=off black-panels this machine". The rest are dormant candidates from that pass, never enabled.
     # "fsck.mode=skip"
     # "nomodeset"
     # "console=tty1"
@@ -161,15 +147,13 @@ in {
   ];
   boot.kernel.sysctl = {
     "vm.swappiness" = 100;
-    # zram is the swap device that actually gets used (1.8 GiB, 3.76:1 measured).
-    # Decompressing 8 pages to satisfy a 1-page fault is wasted CPU here.
+    # zram is the swap device that actually gets used (1.8 GiB, 3.76:1 measured). Decompressing 8 pages for a 1-page fault is wasted CPU here.
     "vm.page-cluster" = 0;
     "vm.vfs_cache_pressure" = 150;
     "vm.dirty_ratio" = 10;
     "vm.dirty_background_ratio" = 5;
   };
-  # Verbose on purpose: no serial port, and at level 3 a dead boot read as a
-  # frozen screen (generation 50). Story: .agents/deploy/hosts/netbook.md.
+  # Verbose on purpose: no serial port, and at level 3 a dead boot read as a frozen screen (generation 50). Story: .agents/deploy/hosts/netbook.md.
   boot.consoleLogLevel = 7;
   nix.optimise.automatic = true;
   # Flake-only: the default NIX_PATH channel this host does not populate.
@@ -178,9 +162,8 @@ in {
     automatic = true;
     persistent = true;
     dates = "weekly";
-    # `--delete-older-than` takes the space form; the hyphenated one is not a
-    # flag and exits 1. A week, not 30 d, against a 6.7 GiB closure — Trap:
-    # .agents/deploy/hosts/netbook.md.
+    # `--delete-older-than` takes the space form; the hyphenated one is not a flag and exits 1.
+    # A week, not 30 d, against a 6.7 GiB closure — Trap: .agents/deploy/hosts/netbook.md.
     options = "--delete-older-than 7d";
   };
   nix.settings = {
@@ -188,9 +171,8 @@ in {
     auto-optimise-store = false;
     # Fleet host: deploys resolve `.#nixosConfigurations.netbook`.
     experimental-features = ["nix-command" "flakes"];
-    # The LAN cache is 3.4 ms away and answers 200 from here (measured), but the
-    # image shipped with cache.nixos.org only — so nothing it already had on the
-    # NAS was ever used, and every rebuild went to the WAN.
+    # The LAN cache is 3.4 ms away and answers 200 from here (measured), but the image shipped with
+    # cache.nixos.org only — nothing already on the NAS was ever used, and every rebuild went to the WAN.
     # cache.nixos.org is added by the module (and appears twice if listed here).
     substituters = [
       "http://192.168.3.25:5000"
@@ -207,13 +189,12 @@ in {
   };
   # `settings.Journal` is the new spelling; this host's nixpkgs pin predates it.
   services.journald.extraConfig = "SystemMaxUse=50M";
-  # `pkgs.linuxPackages` follows the fleet nixpkgs, it is not a pinned LTS: the
-  # fatal boot failure was the initrd implementation, never the kernel (Story:
-  # .agents/deploy/hosts/netbook.md §"What is pinned, and what is not").
+  # `pkgs.linuxPackages` follows the fleet nixpkgs, it is not a pinned LTS: the fatal boot failure
+  # was the initrd implementation, never the kernel (Story: .agents/deploy/hosts/netbook.md §"What is pinned, and what is not").
   boot.kernelPackages = pkgs.linuxPackages;
-  # Scripted stage-1, not the systemd-initrd NixOS 26.11 defaults to: gen 50 on
-  # 6.18.56 + systemd-initrd wrote no journal at all — it never reached stage-2,
-  # and gen 49 proves the scripted variant on this hardware (Story: same section).
+  # Scripted stage-1, not the systemd-initrd NixOS 26.11 defaults to: gen 50 on 6.18.56 +
+  # systemd-initrd wrote no journal at all — it never reached stage-2, and gen 49 proves the
+  # scripted variant on this hardware (Story: same section).
   boot.initrd.systemd.enable = false;
 
   zramSwap = {
@@ -224,9 +205,8 @@ in {
   };
   powerManagement.enable = true;
   services.tlp.enable = true;
-  # thermald regulates through Intel DPTF/RAPL thermal tables; this Celeron N3060
-  # (Braswell) exposes none, so the daemon had nothing to act on. TLP is the power
-  # path here and already owns the CPU knobs.
+  # thermald regulates through Intel DPTF/RAPL thermal tables; this Celeron N3060 (Braswell)
+  # exposes none, so the daemon had nothing to act on. TLP is the power path here and already owns the CPU knobs.
   services.thermald.enable = false;
   services.earlyoom.enable = true;
   networking.hostName = "netbook";
@@ -235,9 +215,8 @@ in {
 
   time.timeZone = "Europe/Berlin";
 
-  # Firmware TPM (Intel PTT) is the netbook's sops identity: `tss` owns
-  # /dev/tpmrm0, the key is sealed on this host as alice, recipient `.sops.yaml`'s
-  # `&tpmnetbook`. Procedure and traps: docs/sops-rekey.md § TPM-sealed identity.
+  # Firmware TPM (Intel PTT) is the netbook's sops identity: `tss` owns /dev/tpmrm0, the key is
+  # sealed on this host as alice, recipient `.sops.yaml`'s `&tpmnetbook`. Procedure and traps: docs/sops-rekey.md § TPM-sealed identity.
   security.tpm2 = {
     enable = true;
     tctiEnvironment.enable = true;
@@ -261,25 +240,21 @@ in {
     user = "alice";
     # A 1024x600 panel: the profile's default 11 is two rows of text short.
     font = "JetBrainsMono NFM:size=9";
-    # The store copy of `fjordWallpaper` above, with no dependency on $HOME or
-    # on the NAS being mounted.
+    # The store copy of `fjordWallpaper` above, with no dependency on $HOME or the NAS being mounted.
     wallpaper = "${fjordWallpaper}";
-    # Their keyboard's ribbon connector is broken, so this is the workaround
-    # layer for the dead keys, spliced into the fleet keymap ahead of it (first
-    # match wins). The file explains itself; `extraKeybinds` in the profile owns
-    # the mechanism.
+    # Their keyboard's ribbon connector is broken, so this is the workaround layer for the dead
+    # keys, spliced into the fleet keymap ahead of it (first match wins). The file explains itself;
+    # `extraKeybinds` in the profile owns the mechanism.
     extraKeybinds =
       builtins.replaceStrings
       ["/* @DEAD_KEYS@ */"]
       [deadKeyRows]
       (builtins.readFile ./dwl-keybinds.h);
-    # The two `spawn-at-startup` lines from niri worth keeping: the battery
-    # sentinel (the bar is gone, so its alerts come from here) and the taildrop
-    # receiver. waybar's line is deliberately absent, and swayidle/swaybg are the
-    # session's own job now.
-    # fnott owns org.freedesktop.Notifications for the ~/mako-suite cards and
-    # every `notify()` in alice's scripts. Two daemons would race for that name,
-    # which is why the port of the cards and this line are one change.
+    # The two `spawn-at-startup` lines from niri worth keeping: the battery sentinel (the bar is
+    # gone, so its alerts come from here) and the taildrop receiver. waybar's line is deliberately
+    # absent; swayidle/swaybg are the session's own job now.
+    # fnott owns org.freedesktop.Notifications for the ~/mako-suite cards and every `notify()` in
+    # alice's scripts. Two daemons would race for that name — why the port of the cards and this line are one change.
     autostart = [
       "fnott"
       "makobatt -s"
@@ -287,9 +262,7 @@ in {
     ];
   };
 
-  # You can use https://search.nixos.org/ to find more packages (and options).
   environment.systemPackages = with pkgs; [
-    #   vim # Do not forget to add an editor to edit configuration.nix! The Nano editor is also installed by default.
     # The dead-key table as a fnott card; `netbook-keys --text` prints it instead.
     keysCard
     age-plugin-tpm # unseals the TPM-sealed sops identity
@@ -301,20 +274,18 @@ in {
     wget
     eget
     sqlite
-    # Only what dwlDesktop does not own — it carries the compositor, terminal,
-    # launcher, wallpaper, notifications, idle, lock and the nerd font. Keep
-    # this list small: 326 MiB of dev tooling was measured out of it on a 1.8 GiB
-    # Celeron, and pcmanfm is here at 4.7 MiB instead of nautilus.
+    # Only what dwlDesktop does not own — it carries the compositor, terminal, launcher, wallpaper,
+    # notifications, idle, lock and the nerd font. Keep this list small: 326 MiB of dev tooling was
+    # measured out of it on a 1.8 GiB Celeron, and pcmanfm is here at 4.7 MiB instead of nautilus.
     pavucontrol
     polkit_gnome
     bibata-cursors
     pcmanfm
     btop
     fastfetch
-    # firefox is back as a package, not as the module (2026-11-04): the ~590 MiB
-    # measured on 2026-10-27 was the NixOS module pulling ML runtimes, and
-    # `programs.firefox` stays off for that reason. `xdg-desktop-portal` stays
-    # (17 MiB): it owns the file-attach and screen-share dialogs.
+    # firefox is back as a package, not the module (2026-11-04): the ~590 MiB measured 2026-10-27
+    # was the NixOS module pulling ML runtimes, so `programs.firefox` stays off. `xdg-desktop-portal`
+    # stays (17 MiB): it owns the file-attach and screen-share dialogs.
     firefox
     tmux
     lowfi
@@ -338,10 +309,8 @@ in {
     unzip
     zip
     file
-    # youtubeSupport=false keeps mpv's wrapper from pinning the stale
-    # nixpkgs yt-dlp into its PATH; the current yt-dlp comes from
-    # /home/alice/.local/bin/yt-dlp (standalone binary, self-updates with
-    # `yt-dlp --update`).
+    # youtubeSupport=false keeps mpv's wrapper from pinning the stale nixpkgs yt-dlp into its PATH;
+    # the current yt-dlp comes from /home/alice/.local/bin/yt-dlp (standalone binary, self-updates with `yt-dlp --update`).
     (mpv.override {youtubeSupport = false;})
     aria2
     # ani-cli prefers curl-impersonate (hianime sits behind Cloudflare)
@@ -367,10 +336,9 @@ in {
   # VAAPI driver for the Gen8 iGPU (N3060): H.264 hardware decode for mpv.
   hardware.graphics.extraPackages = [pkgs.intel-vaapi-driver];
 
-  # Run prebuilt, non-Nix dynamically linked binaries (tools dropped in
-  # ~/.local/bin, pip/venv wheels with C extensions, downloaded release
-  # tarballs) through nix-ld's loader. Extra libs can be added via
-  # programs.nix-ld.libraries if something complains about a missing .so.
+  # Run prebuilt, non-Nix dynamically linked binaries (tools dropped in ~/.local/bin, pip/venv
+  # wheels with C extensions, downloaded release tarballs) through nix-ld's loader. Extra libs can
+  # be added via programs.nix-ld.libraries if something complains about a missing .so.
   programs.nix-ld.enable = true;
 
   # Keep ~/.local/bin on PATH for the session and login shells.

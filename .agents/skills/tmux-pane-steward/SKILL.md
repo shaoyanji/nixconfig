@@ -20,16 +20,16 @@ through `jev-decide decide` with typesafe as provider. Feed the context (recent 
 turns, open claims, lane duties) as `state` and the candidate directions as
 `criteria`.
 
-## Waiting: expand the timeout, never one fixed 180s
+## Waiting: systemd-style per-pane backoff, not one fixed 180s
 
-Probe short, then back off — each step multiplies the previous timeout by the
-next Fibonacci number (2, 3, 5, 8): 30 s → 60 s (×2) → 3 min (×3) → 15 min (×5)
-→ 15 min cap (×8 is 2 h; use a detached job for overnight waits). Pick the
-shortest rung that can answer: 5 s for "did the nudge land", 30 s for "did the
-task start", 3 min for "did the gate finish", 15 min for a long build. Re-probe
-at the next rung before changing strategy — a blank first probe is not a
-failure. Never devise a single 180 s sleep as the default: too long for a quick
-answer, too short for a real build.
+Backoff belongs to the pane, not the check. Each pane carries a level that
+climbs every time you act on it while it still needs attention, and resets the
+moment it goes BUSY (the systemd `RestartSec` pattern). Use
+`bash scripts/task/pane-backoff.sh due|act|reset|status [PANE]` — ladder 30 s →
+60 s (×2) → 3 min (×3) → 15 min (×5), capped. Per tick: `pane-watch.sh`, then
+for each pane needing action check `due`; skip those still waiting, act on the
+due ones and immediately `act` them, and `reset` every BUSY pane. Never send a
+second nudge in the same tick — that is what the backoff is for.
 
 ## The pane-idle-watch cron — now a self-driving steward agent job
 

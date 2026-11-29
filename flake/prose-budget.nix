@@ -72,7 +72,7 @@
     ".agents/skills/simplex-admin/SKILL.md" = 13;
     ".agents/skills/steward-cron/SKILL.md" = 116;
     ".agents/skills/stt/SKILL.md" = 74;
-    ".agents/skills/subagent-orchestration/SKILL.md" = 162;
+    ".agents/skills/subagent-orchestration/SKILL.md" = 163;
     ".agents/skills/task-plane/SKILL.md" = 157;
     ".agents/skills/tmux/SKILL.md" = 147;
     ".agents/skills/tmux-pane-driving/SKILL.md" = 44;

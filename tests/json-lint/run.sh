@@ -13,14 +13,15 @@ set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd "$here/../.." && pwd)"
+. "$repo/tests/lib/fixture-tree.sh"
 command -v git >/dev/null && command -v jq >/dev/null ||
   { echo "fixture: need git and jq" >&2; exit 2; }
 
 tmp="$(mktemp -d)"
-trap 'git -C "$repo" worktree remove --force "$tmp/wt" 2>/dev/null; rm -rf "$tmp"' EXIT
+trap 'rm -rf "$tmp"' EXIT
 
-git -C "$repo" worktree add --detach "$tmp/wt" HEAD >/dev/null 2>&1 ||
-  { echo "fixture: cannot add worktree" >&2; exit 2; }
+fixture_tree "$tmp/wt" HEAD ||
+  { echo "fixture: cannot materialise the tree" >&2; exit 2; }
 
 fail=0
 

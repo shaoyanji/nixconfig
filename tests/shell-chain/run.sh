@@ -9,16 +9,17 @@ set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd "$here/../.." && pwd)"
+. "$repo/tests/lib/fixture-tree.sh"
 command -v git >/dev/null ||
   { echo "fixture: need git" >&2; exit 2; }
 
 tmp="$(mktemp -d)"
-trap 'git -C "$repo" worktree remove --force "$tmp/wt" 2>/dev/null; rm -rf "$tmp"' EXIT
+trap 'rm -rf "$tmp"' EXIT
 
-git -C "$repo" worktree add --detach "$tmp/wt" HEAD >/dev/null 2>&1 ||
-  { echo "fixture: cannot add worktree" >&2; exit 2; }
+fixture_tree "$tmp/wt" HEAD ||
+  { echo "fixture: cannot materialise the tree" >&2; exit 2; }
 
-# The worktree is HEAD, so the script and target files under test — possibly
+# The clone is HEAD, so the script and target files under test — possibly
 # uncommitted in the repo — are installed into it rather than assumed present.
 mkdir -p "$tmp/wt/scripts/task" "$tmp/wt/modules/roles" "$tmp/wt/modules/global" "$tmp/wt/flake"
 cp "$repo/scripts/task/shell-chain-check.sh" "$tmp/wt/scripts/task/"

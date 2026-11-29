@@ -6,7 +6,7 @@
 # morrow-telegram while hosts/lumi.nix still declares sops.secrets."morrow-telegram".
 # sops-nix would only notice inside the activation manifest, which eval mode
 # never forces; the assertion must refuse the host eval first. A scratch
-# worktree gets exactly that deletion. The check reads key names only — nothing
+# clone gets exactly that deletion. The check reads key names only — nothing
 # is decrypted.
 #
 # Exit: 0 every case behaves, 1 a case regressed, 2 the fixture cannot run.
@@ -14,18 +14,19 @@ set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd "$here/../.." && pwd -P)"
+. "$repo/tests/lib/fixture-tree.sh"
 cd "$repo" || exit 2
 
 command -v git >/dev/null && command -v yq >/dev/null ||
   { echo "fixture: need git and yq" >&2; exit 2; }
 
 tmp="$(mktemp -d)"
-trap 'git -C "$repo" worktree remove --force "$tmp/wt" 2>/dev/null; rm -rf "$tmp"' EXIT
+trap 'rm -rf "$tmp"' EXIT
 
-git -C "$repo" worktree add --detach "$tmp/wt" HEAD >/dev/null 2>&1 ||
-  { echo "fixture: cannot add worktree" >&2; exit 2; }
+fixture_tree "$tmp/wt" HEAD ||
+  { echo "fixture: cannot materialise the tree" >&2; exit 2; }
 
-# host-check-sweep asks Nix for ?submodules=1. A worktree starts with empty
+# host-check-sweep asks Nix for ?submodules=1. A clone starts with empty
 # submodule directories, so give Nix real git repositories at the pinned commits
 # by cloning the already-initialized local submodules.
 seed_submodule() {

@@ -27,10 +27,11 @@
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.." || exit 2
 repo="$(pwd)"
+. "$repo/tests/lib/fixture-tree.sh"
 
 gate=scripts/task/intents-check.sh
 tmp="$(mktemp -d)"
-trap 'git -C "$repo" worktree remove --force "$tmp/wt" 2>/dev/null; rm -rf "$tmp"' EXIT
+trap 'rm -rf "$tmp"' EXIT
 fail=0
 
 # --- 1. the current tree passes ----------------------------------------------
@@ -111,8 +112,8 @@ fi
 # The report cases above prove the shell judgment. This seeds the schema itself:
 # devin provides a kind nobody declared. capKindMisses is the invariant that
 # must say so; an anonymous Nix eval error is the failure mode being refused.
-git -C "$repo" worktree add --detach "$tmp/wt" HEAD >/dev/null 2>&1 || {
-  echo "fixture: cannot add worktree" >&2
+fixture_tree "$tmp/wt" HEAD || {
+  echo "fixture: cannot materialise the tree" >&2
   exit 2
 }
 cp "$repo/flake/intents.nix" "$tmp/wt/flake/intents.nix"

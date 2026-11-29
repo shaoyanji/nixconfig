@@ -21,6 +21,7 @@ set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd "$here/../.." && pwd)"
+. "$repo/tests/lib/fixture-tree.sh"
 gate="$repo/scripts/task/site-published-check.sh"
 
 [ -f "$gate" ] || {
@@ -45,15 +46,14 @@ pid=""
 worktree=""
 cleanup() {
   [ -n "$pid" ] && kill "$pid" 2>/dev/null
-  [ -n "$worktree" ] && git -C "$repo" worktree remove --force "$worktree" 2>/dev/null
   rm -rf "$tmp"
 }
 trap cleanup EXIT
 
 base_sha=$(git -C "$repo" rev-parse HEAD)
 worktree="$tmp/wt"
-git -C "$repo" worktree add --detach "$worktree" "$base_sha" >/dev/null 2>&1 || {
-  echo "fixture: could not add a worktree at $(git -C "$repo" rev-parse --short "$base_sha")" >&2
+fixture_tree "$worktree" "$base_sha" || {
+  echo "fixture: could not materialise the tree at $(git -C "$repo" rev-parse --short "$base_sha")" >&2
   exit 2
 }
 cp "$gate" "$worktree/scripts/task/site-published-check.sh"

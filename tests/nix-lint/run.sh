@@ -3,7 +3,7 @@
 # (scripts/task/nix-fmt.sh --check --all --tools deadnix,statix).
 #
 # deadnix's hard verdicts — an unused let binding, an unused lambda argument —
-# are the rot this gate exists for. The mistake is seeded: a scratch worktree
+# are the rot this gate exists for. The mistake is seeded: a scratch clone
 # gains one untracked .nix file with an unused lambda formal. `nix-fmt.sh --all`
 # scans `git ls-files --others`, so the file needs no staging. deadnix must name
 # it; HEAD must stay clean.
@@ -13,13 +13,14 @@ set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd "$here/../.." && pwd)"
+. "$repo/tests/lib/fixture-tree.sh"
 command -v git >/dev/null || { echo "fixture: no git" >&2; exit 2; }
 
 tmp="$(mktemp -d)"
-trap 'git -C "$repo" worktree remove --force "$tmp/wt" 2>/dev/null; rm -rf "$tmp"' EXIT
+trap 'rm -rf "$tmp"' EXIT
 
-git -C "$repo" worktree add --detach "$tmp/wt" HEAD >/dev/null 2>&1 ||
-  { echo "fixture: cannot add worktree" >&2; exit 2; }
+fixture_tree "$tmp/wt" HEAD ||
+  { echo "fixture: cannot materialise the tree" >&2; exit 2; }
 
 fail=0
 

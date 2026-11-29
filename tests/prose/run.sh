@@ -4,7 +4,7 @@
 # The gate vocabulary is modules/config/prose-tells.tsv — `delve` is a `gate`
 # row, the tell every unslop sweep exists to catch. No surviving break is on
 # record (each sweep deletes the word before it can ship), so the mistake is
-# seeded: a tracked markdown file in a scratch worktree gains one sentence
+# seeded: a tracked markdown file in a scratch clone gains one sentence
 # carrying the tell, outside any fence and outside the exempt paths. The gate
 # must name file:line. A malformed vocabulary row must also stop the gate as
 # cannot-tell before any scan — a three-field row is silent drift otherwise.
@@ -15,13 +15,14 @@ set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd "$here/../.." && pwd)"
+. "$repo/tests/lib/fixture-tree.sh"
 command -v git >/dev/null || { echo "fixture: no git" >&2; exit 2; }
 
 tmp="$(mktemp -d)"
-trap 'git -C "$repo" worktree remove --force "$tmp/wt" 2>/dev/null; rm -rf "$tmp"' EXIT
+trap 'rm -rf "$tmp"' EXIT
 
-git -C "$repo" worktree add --detach "$tmp/wt" HEAD >/dev/null 2>&1 ||
-  { echo "fixture: cannot add worktree" >&2; exit 2; }
+fixture_tree "$tmp/wt" HEAD ||
+  { echo "fixture: cannot materialise the tree" >&2; exit 2; }
 
 fail=0
 

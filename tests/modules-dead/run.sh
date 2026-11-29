@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Regression fixture for `task checks:modules:dead` — seeds a module nothing
 # imports and a dead service hidden behind a dead importer in a scratch
-# worktree; the gate must name every unreachable file and exit 1, not 2.
+# clone; the gate must name every unreachable file and exit 1, not 2.
 # HEAD must stay clean.
 #
-# The cannot-tell case is a case too: a worktree whose `lib/nix-files.nix`
+# The cannot-tell case is a case too: a clone whose `lib/nix-files.nix`
 # throws must exit 2 naming the throw. The gate used to send the eval's stderr
 # to /dev/null, so every 2 said the same sentence — including the intermittent
 # one seen under a parallel sweep (2026-11-28), whose cause was then
@@ -15,18 +15,19 @@ set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd "$here/../.." && pwd)"
+. "$repo/tests/lib/fixture-tree.sh"
 command -v git >/dev/null && command -v nix >/dev/null ||
   { echo "fixture: need git and nix" >&2; exit 2; }
 
 tmp="$(mktemp -d)"
-trap 'git -C "$repo" worktree remove --force "$tmp/wt" 2>/dev/null; rm -rf "$tmp"' EXIT
+trap 'rm -rf "$tmp"' EXIT
 
-git -C "$repo" worktree add --detach "$tmp/wt" HEAD >/dev/null 2>&1 ||
-  { echo "fixture: cannot add worktree" >&2; exit 2; }
+fixture_tree "$tmp/wt" HEAD ||
+  { echo "fixture: cannot materialise the tree" >&2; exit 2; }
 
 # The gate input is the whole modules tree. Mirror uncommitted module edits —
 # especially a deletion — so a retired file is not resurrected by the HEAD
-# worktree while the dirty keep-list under test has already dropped it.
+# clone while the dirty keep-list under test has already dropped it.
 git -C "$repo" diff HEAD --name-only -- modules | while IFS= read -r rel; do
   [ -n "$rel" ] || continue
   if [ -f "$repo/$rel" ]; then

@@ -13,18 +13,19 @@ set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd "$here/../.." && pwd)"
+. "$repo/tests/lib/fixture-tree.sh"
 gate="$repo/scripts/task/repo-paths.sh"
 [ -f "$gate" ] || { echo "fixture: $gate missing" >&2; exit 2; }
 command -v git >/dev/null || { echo "fixture: no git" >&2; exit 2; }
 
 tmp="$(mktemp -d)"
-trap 'git -C "$repo" worktree remove --force "$tmp/wt" 2>/dev/null; rm -rf "$tmp"' EXIT
+trap 'rm -rf "$tmp"' EXIT
 
 fail=0
 
 # 1. The past tree must fail — the current script greps it with git rev-parse.
-git -C "$repo" worktree add --detach "$tmp/wt" "7059c0a2^" >/dev/null 2>&1 ||
-  { echo "fixture: cannot add worktree at 7059c0a2^" >&2; exit 2; }
+fixture_tree "$tmp/wt" "7059c0a2^" ||
+  { echo "fixture: cannot materialise the tree at 7059c0a2^" >&2; exit 2; }
 out=$(cd "$tmp/wt" && bash "$gate" 2>&1); rc=$?
 if [ $rc -eq 1 ] && grep -q 'atuin-bootstrap.sh' <<<"$out" ; then
   echo "ok   7059c0a2^ refused, hardcoded files named"

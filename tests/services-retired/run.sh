@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
 # Fixture for checks:services:retired — seed a service nothing enables in a
-# scratch worktree; the gate must name it and exit 1, not 2. HEAD must pass.
+# scratch clone; the gate must name it and exit 1, not 2. HEAD must pass.
 set -uo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd "$here/../.." && pwd)"
+. "$repo/tests/lib/fixture-tree.sh"
 command -v git >/dev/null || { echo "fixture: need git" >&2; exit 2; }
 
 tmp="$(mktemp -d)"
-trap 'git -C "$repo" worktree remove --force "$tmp/wt" 2>/dev/null; rm -rf "$tmp"' EXIT
-git -C "$repo" worktree add --detach "$tmp/wt" HEAD >/dev/null 2>&1 ||
-  { echo "fixture: cannot add worktree" >&2; exit 2; }
+trap 'rm -rf "$tmp"' EXIT
+fixture_tree "$tmp/wt" HEAD ||
+  { echo "fixture: cannot materialise the tree" >&2; exit 2; }
 mkdir -p "$tmp/wt/scripts/task"
 cp "$repo/scripts/task/retired-import-check.sh" "$tmp/wt/scripts/task/"
 

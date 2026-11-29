@@ -13,7 +13,7 @@
 # carries is not served at all, and a content page that leaves a deploy and comes
 # back — the last as a red/green pair, because a page that is only ever shown
 # missing is a gate nobody has watched pass. The tree must be BASE's build
-# first, so each case runs in a throwaway worktree at HEAD — a dirty checkout
+# first, so each case runs in a throwaway clone at HEAD — a dirty checkout
 # cannot pass that check and must not be able to skip it.
 #
 # Costs no build budget: the artifact is the build this commit already has. Exit
@@ -22,6 +22,7 @@ set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd "$here/../.." && pwd)"
+. "$repo/tests/lib/fixture-tree.sh"
 gate="$repo/scripts/task/site-published-check.sh"
 
 [ -f "$gate" ] || {
@@ -51,19 +52,17 @@ pid=""
 worktree=""
 cleanup() {
   [ -n "$pid" ] && kill "$pid" 2>/dev/null
-  [ -n "$worktree" ] && git -C "$repo" worktree remove --force "$worktree" 2>/dev/null
-  git -C "$repo" worktree remove --force "$tmp/wt2" 2>/dev/null
   rm -rf "$tmp"
 }
 trap cleanup EXIT
 
 # The gate compares this tree against BASE before it asks a host anything, and a
-# checkout with other lanes' edits in it is not BASE's build. A detached worktree
+# checkout with other lanes' edits in it is not BASE's build. A detached clone
 # at HEAD is, and it is also where the gate's own `cd` lands.
 base_sha=$(git -C "$repo" rev-parse HEAD)
 worktree="$tmp/wt"
-git -C "$repo" worktree add --detach "$worktree" "$base_sha" >/dev/null 2>&1 || {
-  echo "fixture: could not add a worktree at $(git -C "$repo" rev-parse --short "$base_sha")" >&2
+fixture_tree "$worktree" "$base_sha" || {
+  echo "fixture: could not materialise the tree at $(git -C "$repo" rev-parse --short "$base_sha")" >&2
   exit 2
 }
 
@@ -205,7 +204,7 @@ run "a request that never answers cannot tell" 2 "never answered" "" "$closed"
 # The tree leg: a checkout whose site inputs changed is not the base build, and
 # the gate has to refuse it before it asks a host anything.
 wt2="$tmp/wt2"
-git -C "$repo" worktree add --detach "$wt2" "$base_sha" >/dev/null 2>&1
+fixture_tree "$wt2" "$base_sha"
 cp "$gate" "$wt2/scripts/task/site-published-check.sh"
 # A rendered value, not trailing whitespace: the site build hashes what it
 # prints, and an edit it would normalise away is not a different build.

@@ -1000,28 +1000,28 @@
         Settled: not a resolver and not a cache (12.5 MB/s, 1.8 G); the asset is 2 W. It is also the one home
         device absent from `inventory.toml` — `kind = "external"` with `is_nix`/`managed = false` is the gokrazy shape.
 
-        **The jitter is the path, not the host — and it is queueing, not loss.** 5 GHz -> 2.4 GHz -> powerline ->
-        2.4 GHz backhaul, bridged, so `tracepath` reports one hop and no intermediate IP can be blamed. 0% packet +
-        loss everywhere, a ~10 ms floor and 100-700 ms peaks in both directions (box -> gateway averages 103 ms
-        while frieren -> gateway is 0.58), so minutely sensing does not read it and the LLM door stays on eisen.
+        **The jitter is the path, not the host — queueing, not loss.** 5 GHz -> 2.4 GHz -> powerline -> 2.4 GHz
+        backhaul, bridged: `tracepath` reports one hop, no intermediate IP can be blamed. 0% loss, ~10 ms floor,
+        100-700 ms peaks both directions (box -> gateway averages 103 ms, frieren -> gateway 0.58); minutely
+        sensing does not read it, the LLM door stays on eisen.
 
         **Already on the device.** `bin/wake-eisen` sends `ether-wake` to eisen's `00:e0:22:1c:bb:ed`;
-        `bin/cecmanager` links `libDMPCECSrv.so` and exposes HDMI port select plus standby status, so the TV is
-        controllable without `/dev/cec*`; `hci0` is UP under BlueZ 5.47 and an 8 s `lescan` returned 146
-        advertising reports; `bluealsa` runs. Nothing here needs writing from scratch — it needs wiring.
+        `bin/cecmanager` links `libDMPCECSrv.so`, exposing HDMI port select plus standby status without `/dev/cec*`;
+        `hci0` is UP under BlueZ 5.47, an 8 s `lescan` returned 146 advertising reports; `bluealsa` runs.
+        Nothing needs writing from scratch — it needs wiring.
 
         **Ranked, by value per watt.**
         1. Power gate: CEC standby plus no BLE presence for 20 min plus no live stream -> power eisen off.
-           300 W x 4 idle hours a day is 438 kWh/yr against the Link's 17.5 kWh/yr for the whole year.
+           300 W x 4 idle hours a day is 438 kWh/yr against the Link's 17.5 kWh/yr.
         2. Publish that presence to Home Assistant from the floor the basement cannot see (the MQTT bus' first client).
         3. CEC: controller connects or TV powers on -> wake eisen and select its HDMI port.
-        4. Room-side latency, probed from frieren (inside the LAN, against the 0.58 ms gateway baseline) — never
-           from delphi: a cloud pull crosses WAN + tailnet + the same mesh, so it cannot be differenced, and the
-           module has no push endpoint to let the box report in itself.
+        4. Room-side latency, probed from frieren against the 0.58 ms gateway baseline — never from delphi:
+           a cloud pull crosses WAN + tailnet + the same mesh and cannot be differenced; the module has no
+           push endpoint for the box to report in itself.
 
         **The trap.** `pi-eisen-ondemand` says nothing should auto-sleep a gaming desktop. A sensor-driven sleep
         is not a timer, but it must refuse while a stream, generation or SSH session is live, and start as
-        notify-only. It answers over ssh and the UI cannot power it off, so it goes down only at the wall.
+        notify-only. It answers over ssh and the UI cannot power it off — it goes down only at the wall.
 
         **Exit.** Two weeks of notify-only decisions that match what a human would have done, then the poweroff
         path; or REJECTED if eisen is already asleep whenever the room is empty.
@@ -1923,16 +1923,14 @@
       summary = "Mode: background pre-population of frieren's Harmonia LAN cache (http://192.168.3.25:5000) for bandwidth-constrained or compute-constrained fleet nodes. Status: design study. Motivated by slow channel upgrade and build times on low-power edge nodes (moto, minyx).";
       body = ''
         **Mode:** background pre-population of frieren's Harmonia LAN cache (`http://192.168.3.25:5000`) for
-        bandwidth-constrained or compute-constrained fleet nodes.
-        **Status:** design study. Motivated by slow channel upgrade and build times on low-power edge nodes (`moto`, `minyx`).
+        bandwidth- or compute-constrained fleet nodes.
+        **Status:** design study, motivated by slow upgrades on low-power edge nodes (`moto`, `minyx`).
 
-        **Use case.** frieren serves as the fleet's Harmonia binary cache over LAN. However, Harmonia only serves paths
-        already present in frieren's local `/nix/store`. Edge devices (laptops on Wi-Fi, low-power nodes) must fetch
-        uncached paths from upstream `cache.nixos.org` over their own slow connections. frieren has a 1 Gbps wired
-        uplink and idle compute. A declarative cache warmer evaluates target host flake configurations
-        (`.#nixosConfigurations.<host>.config.system.build.toplevel`), queries `cache.nixos.org` during off-peak hours
-        (01:00–02:30), and pulls missing store paths to frieren. When edge hosts subsequently run `nixos-rebuild`,
-        they achieve 100% LAN cache hit rates at full gigabit wire speed.
+        **Use case.** frieren serves the fleet's Harmonia binary cache over LAN, but Harmonia only serves paths
+        already in its local `/nix/store`; edge devices fetch the rest from `cache.nixos.org` over their own slow
+        connections. frieren has a 1 Gbps wired uplink and idle compute: a declarative cache warmer evaluates target
+        host configurations (`.#nixosConfigurations.<host>.config.system.build.toplevel`) and pulls missing store
+        paths off-peak (01:00–02:30), so an edge host's `nixos-rebuild` hits the LAN cache at wire speed.
 
         **Module shape.**
 
@@ -1947,14 +1945,14 @@
         };
         ```
 
-        **Evidence.** frieren already runs Harmonia on port 5000, and all fleet hosts declare `http://192.168.3.25:5000`
-        in `nix.settings.substituters`. The top-level store paths for all fleet machines are evaluable on frieren via
+        **Evidence.** frieren already runs Harmonia on port 5000, and fleet hosts declare it in
+        `nix.settings.substituters`. Target toplevels are evaluable on frieren via
         `nix eval .#nixosConfigurations.<host>.config.system.build.toplevel.drvPath`.
 
-        **Why it is not prod.** Downloading closures for other machines increases frieren's `/nix/store` size, threatening
-        frieren's 34.9 GiB closure budget enforced by `closure-budgets.toml` unless those paths are specifically tagged
-        or stored in a separate cache directory. Exit criteria: a dry-run test pulling `minyx` closure paths, followed
-        by an edge-node build demonstrating 0 upstream downloads and no violation of frieren's local closure budget.
+        **Why it is not prod.** Downloading closures for other machines grows frieren's `/nix/store`, threatening
+        the 34.9 GiB closure budget enforced by `closure-budgets.toml` unless those paths are tagged or stored
+        separately. Exit criteria: a dry run pulling `minyx` closure paths, then an edge-node build demonstrating
+        zero upstream downloads and no closure-budget violation.
       '';
     };
     exp-022 = {
@@ -3123,12 +3121,11 @@
 
         **Finding.** `AGENTS.md` prescribed `nix eval .#nixosConfigurations.<host>.config.networking.hostName`
         as the "quick eval smoke test". That forces **one option** and type-checks nothing else, so it cannot
-        fail on a bad value anywhere else in the module tree. Paired with *"Never build without cause"*, the
-        practical result was: cheap per-option evals run ritually (proving nothing) and the build that would
-        have caught a real error never run.
+        fail on a bad value anywhere else in the module tree. Paired with *"Never build without cause"*:
+        per-option evals ran ritually, proving nothing, and the build that would have caught a real error never ran.
 
-        **Counter-example.** This is the exact error that survived evals "passing" on four hosts and only
-        surfaced when a build forced the real toplevel:
+        **Counter-example.** The exact error that survived evals "passing" on four hosts, surfaced
+        only when a build forced the real toplevel:
 
         ```
         error: A definition for option `networking.networkmanager.dispatcherScripts."[definition 1-entry 1]".type'
@@ -3238,13 +3235,13 @@
            not load weights), then `exec pi`. Per session: `!command` hooks in `models.json` run per
            request uncached, so a wake there would block every turn inside auth.
         3. *Lifecycle*: none. llama-swap idles the model out and the gaming guard stops it; waking is
-           only the cold path, and nothing should auto-sleep a gaming desktop.
+           the only cold path, nothing should auto-sleep a gaming desktop.
 
-        **Scenarios.** LAN warm-but-unloaded (prewarm once) · off-LAN tailnet `serve` · Steam game
-        running (refuses; offer a cloud model instead of hanging) · unattended/agy/CI (never eisen: the
-        guard is non-deterministic and a 21 GiB reload must not gate a schedule) · two sessions (one slot).
+        **Scenarios.** LAN warm-but-unloaded (prewarm once) · off-LAN tailnet `serve` · Steam game running
+        (refuses; offer a cloud model) · unattended/agy/CI (never eisen: the guard is non-deterministic,
+        a 21 GiB reload must not gate a schedule) · two sessions (one slot).
 
-        **Don't.** Pi's `/llama` router on eisen (duplicates declarative llama-swap); `curl | sh` (unpinned); sharing the model with a Sunshine stream.
+        **Don't.** Pi's `/llama` router on eisen (duplicates declarative llama-swap); `curl | sh` (unpinned); sharing the model with a stream.
 
         **Exit criteria.** `checks:host HOST=eisen MODE=eval` green with the generated files as store
         paths; one measured cold session (wake → first token); guard refusal exercised; a cloud fallback
@@ -3269,31 +3266,31 @@
       };
       body = ''
         Measured 2026-11-11, aichat 0.30.0: `--serve` answers `GET /v1/models` with **no Authorization header**, enumerating
-        every configured client, and also serves `/v1/embeddings`, `/v1/rerank`, `/playground` and `/arena`; it dispatches
-        on `<client>:<model>` and 400s an unknown id, so it routes over local config rather than passing through.
+        every client, plus `/v1/embeddings`, `/v1/rerank`, `/playground`, `/arena`; it dispatches on `<client>:<model>`
+        and 400s an unknown id — local config routing, not passthrough.
 
         **What is installed on the Steam Link now.** `~/run-aichat.sh` is `export $(age -i key.txt -d .env.age)` then
-        `exec /usr/local/bin/aichat --serve`; the config binds `serve_addr: 0.0.0.0:8000` with one client, `groq`, on
+        `exec /usr/local/bin/aichat --serve`; the config binds `serve_addr: 0.0.0.0:8000` to one client, `groq`, on
         `openai/gpt-oss-20b`. `.env.age` carries GROQ, GEMINI, COHERE and GITHUB, `~/.config/aichat/.env` keeps NVIDIA in
-        plaintext, and `key.txt` (0644) is the age identity sitting beside its own ciphertext. `age` is not on PATH (it is
-        `/usr/local/bin/age`), so the command substitution is empty and the service starts keyless: 401 on every request.
+        plaintext, and `key.txt` (0644) is the age identity beside its ciphertext. `age` is not on PATH (it is
+        `/usr/local/bin/age`), the substitution is empty, the service starts keyless: 401 on every request.
 
-        **It does not remove the hop.** Groq's quota is Groq's: a proxy redistributes failures and creates no capacity, and
-        with one client a 429 stays a 429. What it buys is one stable base_url for a consumer that cannot hop — a static
-        config, a script, an HA `rest_command` — and one process holding the key.
+        **It does not remove the hop.** Groq's quota is Groq's: a proxy redistributes failures, creates no capacity, and
+        with one client a 429 stays a 429. It buys one stable base_url for a consumer that cannot hop — a static config,
+        a script, an HA `rest_command` — and one process holding the key.
 
         **The fleet already owns that door, on a better host.** `services.llm-decision-router` on eisen listens on
         127.0.0.1:8000 (nginx `/router/`), routes chat to llama-swap and decisions to Jev then Laya, and forwards the
         caller's auth instead of holding a key — at 0.1 ms, where the Steam Link answers in 10-1126 ms.
 
         **Secrets are the wrong cargo for this train.** One plane is the win, not more endpoints: write the decrypted file
-        to tmpfs, `set -a; . file; set +a` so a value with a space survives, and exit non-zero when decryption fails. A key
-        behind an identity stored beside it is storage protection, not host protection, and an OpenAI-compatible endpoint
-        is a token-spend oracle: anything that reaches it can spend. Loopback, or an authenticating proxy, no Playground.
+        to tmpfs, `set -a; . file; set +a` so a value with a space survives, exit non-zero when decryption fails. A key
+        behind an identity stored beside it is storage protection, not host protection; an OpenAI-compatible endpoint
+        is a token-spend oracle. Loopback or an authenticating proxy, no Playground.
 
-        **Home fit.** Good: a scheduled curator (one digest from the sentinel ledger, xs turns or the mail archive) and an
-        HA `rest_command` needing a judgement rather than a model. Bad: HA Assist voice, since the house already runs
-        Parakeet and Qwen locally and a cloud lane there moves the microphone off-premises for no capability gain.
+        **Home fit.** Good: a scheduled curator (a digest of the sentinel ledger, xs turns or the mail archive) and an
+        HA `rest_command` needing a judgement rather than a model. Bad: HA Assist voice — the house runs Parakeet and
+        Qwen locally, and a cloud lane moves the microphone off-premises for no capability gain.
 
         **Kill measurement.** Count client-side 429/quota errors in the journals over a week against the number of places
         the key is plumbed. Few errors and a stable key list means there is no hop to consolidate: REJECTED.
@@ -7446,33 +7443,33 @@
         Ran the open note as cycle 2026-11-25t, prep-only: no row minted, nothing sent, evidence in
         ~/.local/state/appflow/followups/2026-11-25-employer-lead-sweep-freebuff.md.
 
-        Vendor pages first, since the last round read ATS APIs only. Giant Swarm states that it has
-        no open positions, so that recheck is a finding. SUSE is on Workday
-        (suse.wd3.myworkdayjobs.com/Jobsatsuse; suse.com/careers is a landing page and
+        Vendor pages first, since the last round read ATS APIs only. Giant Swarm states it has no
+        open positions, so that recheck is a finding. SUSE is on Workday
+        (suse.wd3.myworkdayjobs.com/Jobsatsuse; suse.com/careers is a landing page,
         jobs.jobvite.com/suse is Jobvite's own vendor page): 17 postings, one in Germany — Premium
         Support Engineer, posted 2026-11-20. LINBIT's /jobs/ is a stub, two lorem-ipsum cards above
-        a no-openings notice, so the prep row blocked on that JD chases placeholder copy.
+        a no-openings notice; the prep row blocked on that JD chases placeholder copy.
 
         The four tracked vendors each answered with a second req, not a new employer: B1 Systems
-        still lists its Entwickler role alongside Senior Admin Linux/Open Source; Univention's
-        tracked Open Source Software Engineer is gone and IT Consultant replaces it; Open-Xchange
-        publishes Senior DevOps Engineer; Proxmox's new kernel, SDN and support seats are Vienna
-        on-site, the place rule that already parked its Allrounder.
+        lists its Entwickler role alongside Senior Admin Linux/Open Source; Univention's tracked
+        Open Source Software Engineer is gone, IT Consultant replaces it; Open-Xchange publishes
+        Senior DevOps Engineer; Proxmox's new kernel, SDN and support seats are Vienna on-site,
+        the place rule that already parked its Allrounder.
 
         Stepstone, six lanes one page each: 138 unique ads, 26 at employers the ledger holds by
         house token (plusserver, Bundesdruckerei, Interhyp, GMX/WEB.DE as the 1&1 mail subsidiary,
         HxGN, Diehl Defence, ABOUT YOU, Upvest, novomind, STULZ, EWE NETZ, LAIQON, AUGENTIC,
         BIOTRONIK, Claranet, Pradtke, grinnberg, meinestadt.de, S Rating), plus 17 cards that are
-        staffing firms naming someone else's client.
+        staffing firms naming a client.
 
-        New, read in full, minted at scout-2026-11-25t once the hold lifts: GOLDBECK Technologies
+        New, read in full, minted at scout-2026-11-25t when the hold lifts: GOLDBECK Technologies
         Platform Engineer (Azure/Kubernetes/Terraform, fit 4, 12-08), EDEKABANK (Senior) DevOps
         (GCP/Helm/ArgoCD, fit 4, 12-20), SUSS MicroTec Infrastructure & Platform Engineer
         (HCI/Veeam/MS-SQL, fit 2, 12-17), SCHIFFL IT Cloud Infrastructure Engineer
         (vSphere/Windows, fit 2, 12-23), SUSE (fit 3). Fabasoft's Kubernetes Consultant is the
-        pass's closest stack match and closes 12-05, inside the hold.
+        pass's closest stack match; closes 12-05, inside the hold.
 
-        Exit: checks:quick green on this commit; the rows land after 2026-12-07.
+        Exit: checks:quick green; the rows land after 2026-12-07.
       '';
     };
     job-scout-sweep-2026-11-25s-parallel = {
@@ -8545,6 +8542,18 @@
       refs = {
         modules = ["scripts/task/push-guard.sh" "scripts/task/git-push.sh"];
         tasks = ["checks:quick"];
+      };
+    };
+    census-ratchet-steady-state-2026-11-29 = {
+      title = "Exact-at-ceiling is the ratchet's steady state";
+      kind = "reference";
+      status = "DELIVERED";
+      date = "2026-11-29";
+      summary = "The header census is a shrink-only ratchet: a count exactly at ceiling is the designed end state; only a count strictly above is over-ceiling. pane-idle-watch pinned 6494 in its standing prompt and spawned dead trim lanes for weeks — a measured value never goes in a standing prompt; the lane reads the gate.";
+      from = ["nix-comment-audit"];
+      refs = {
+        modules = ["flake/nix-comments.nix" "scripts/task/nix-comments.sh"];
+        tasks = ["checks:nix:comments"];
       };
     };
     obsidian-vault-sync-lanes-2026-11-29 = {

@@ -48,7 +48,13 @@ naming commit + gate).
 one-line nudges, one consolidated poll; the pane pulls detail from xs itself):
 
 1. Run `pane-watch.sh` to find IDLE panes. `capture-pane` detects the idle
-   prompt; status polling below replaces per-pane scrapes.
+   prompt; status polling below replaces per-pane scrapes. Run
+   `bash scripts/task/pane-backoff.sh status` alongside it: `reset` every pane
+   that reads BUSY, and for a pane needing action check `due PANE` — skip it
+   while it prints `wait Ns`, act only when it prints `due`, then immediately
+   `act PANE` to escalate the rung. Backoff is per-pane (systemd `RestartSec`
+   pattern, 30 s → 60 s → 3 min → 15 min capped), never a fixed sleep in the
+   cron; one action per pane per tick.
 2. Route each idle pane's next task through `bash scripts/task/jev-route.sh`
    (stdin = the task sentence; stdout = `label|probability|margin`; exit 0
    selected, 2 needs_review, 1 error). On needs_review drive the printed top
@@ -56,12 +62,13 @@ one-line nudges, one consolidated poll; the pane pulls detail from xs itself):
 3. Post the route as a micro-turn: `SUBJECT=nixconfig:<id> CLAIM=<paths>
    ACTION="<route + gate, one line>" OUTCOME=in_progress
    bash scripts/task/xs-micro-turn.sh`. ACTION ≤ ~60 chars (hard cap 72).
-4. Nudge with the one-line reference, never the task prose: `TARGET=<target>
+4. Deliver the routed coordinate, never the task prose: `TARGET=<target>
    SUBJECT=<id> CLAIM=<paths> ACTION=<line> bash scripts/task/pane-nudge.sh`.
    Targets are discovered, never hardcoded: `task agents:tmux` prints the map
    across both sessions (`agents`, `ssh-hosts`), and a query scoped to one
    session hides the other's panes. The script clears half-typed input, then
-   load-buffer, paste-buffer, one Enter.
+   load-buffer, paste-buffer, one Enter. This is a *new direction* fed to a pane
+   with no live objective — it is not a nudge (see standing-goal path).
 5. Verify with one consolidated poll: `bash scripts/task/pane-poll.sh` — a single
    `agents:xs:list LIVE=1`, one row per live subject and its age. A pane's newest
    turn is its state; a quiet pane proves nothing either way.
@@ -107,8 +114,11 @@ a cron fire:
    --min-margin 0.15`. On `needs_review` with margin < 0.3, duel the top two with
    a second call holding only those criteria; still < 0.15 → drive the top choice,
    never a third call.
-5. Feed via `load-buffer` + `paste-buffer` + `sleep 1` + `send-keys Enter`, then
-   verify 4 s later that the pane shows a working/thinking timer.
+5. To nudge a pane that already holds its objective, type literally `continue`
+   then Enter twice — not a brief, not a restated task, not an xs reference:
+   `tmux send-keys -t <pane> 'continue'` + Enter + Enter. Use load-buffer +
+   paste-buffer + Enter only when the pane has *no* live objective and needs a
+   fresh brief. Verify ~4 s later with `pane-watch.sh` that the pane reads BUSY.
 
 ## The codification phase (user meta-instruction)
 

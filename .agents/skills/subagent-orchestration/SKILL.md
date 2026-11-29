@@ -105,9 +105,16 @@ the ledger as the primary signal, the pane as the fallback.
 
 ## Nudging a pane
 
-- Local panes: `tmux send-keys -t 0:<win> '<prompt>' Enter`, then verify the
-  text landed in the input box before pressing Enter (the TUI may be mid-
-  redraw).
+- **A nudge is literal: type `continue`, then Enter twice.** The pane already
+  holds its objective; `continue` resumes it. Do not restate the task, quote the
+  ledger, or paste a brief — that is a *new direction*, not a nudge.
+  ```bash
+  tmux send-keys -t <session>:<win> 'continue'
+  sleep 0.3; tmux send-keys -t <session>:<win> Enter
+  sleep 0.3; tmux send-keys -t <session>:<win> Enter
+  ```
+  Sessions here are named (`agents`, `ssh-hosts`), not `0`. Verify with
+  `pane-watch.sh` that the pane reads BUSY before moving on.
 - **`send-keys` works on a detached pane.** The pane process owns the pty, not
   the client; `session_attached` only says whether a human is looking at it. Do
   not attach a background PTY just to type, and do not ask the human to attach.

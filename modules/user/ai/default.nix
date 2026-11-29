@@ -41,9 +41,8 @@
     pkgs.llm-agents.agent-browser # headless Chrome automation CLI (bundles Chromium ~700MB)
   ];
 
-  # Leaf-name → module set; `dsh-launcher` and `reasonix` stay out of the
-  # canonical list on purpose (retired, see their files). zed-mcp was deleted
-  # after the consumerless pilot proof; checks:zed-mcp:chain owns the no-return rule.
+  # Leaf-name → module set; `dsh-launcher` stays retired. Deleted leaves do not
+  # return as unimported files: modules-dead owns reasonix, checks:zed-mcp:chain zed-mcp.
   aiFeatures = {
     aichat = [self.modules."user.ai.aichat"];
     antigravity-cli = [self.modules."user.ai.antigravity-cli"];
@@ -67,8 +66,8 @@ in {
         - "none": disables AI tools entirely.
         - "light": lightweight client tools (antigravity-cli, geminicommit, tgpt, aichat).
                    Excludes heavy agent-browser (700MB Chromium), qmd embeddings, and batched runner daemons.
-        - "full": complete fleet agent suite (qmd, agent-browser, ai-memory, toon,
-                  reasonix). Default for frieren, eisen, poseidon.
+        - "full": complete fleet agent suite (qmd, agent-browser, ai-memory, toon).
+                  Default for frieren, eisen, poseidon.
                   `crush` is retired (free credits exhausted, 2026-11-06) and
                   pdfvision/parallel-cli are slashed (zero callers, pkgs.txt) —
                   none are part of any tier.

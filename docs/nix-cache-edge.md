@@ -16,12 +16,10 @@ serves are uploaded, so the 10 GiB holds fleet build output rather than a second
 copy of nixpkgs. `dev:nixcache:push` refuses the upload if it would cross the
 budget — the gate is the refusal, not a warning.
 
-It does not hold a system closure, and is not supposed to. See
-[Why a system closure fits](#why-a-system-closure-fits) for the measurement: an
-18 GiB NixOS closure contributes well under 1 GiB here, because a cache that
-stores the delta and leaves the rest to nixpkgs is the only kind that fits in a
-bucket. A cache that stored whole closures would need ~100 GiB for this fleet —
-that is a cost decision, not a technical one, and it is the wrong one.
+It does not hold a system closure, and is not supposed to: an 18 GiB closure
+contributes well under 1 GiB here, because a cache storing whole closures would need
+~100 GiB for this fleet — [Why a system closure fits](#why-a-system-closure-fits) has
+the measurement.
 
 | Layer | Home |
 | :--- | :--- |
@@ -35,26 +33,25 @@ that is a cost decision, not a technical one, and it is the wrong one.
 
 ## Why the design looks like this
 
-**The edge does not sign, and holds no secret.** A narinfo must be signed by
-whoever writes it, and that writer is `nix copy`, which signs from
-`secret-key-files` on the *pushing* client. A Worker that signed instead would
-have to reimplement Nix's fingerprint (`1;<storePath>;<narHash>;<narSize>;<refs>`)
-and own narinfo generation — a second implementation of the thing that already
-works, plus a private key on a public endpoint. So the Worker has exactly one
-binding (`BUCKET`) and reads.
+**The edge does not sign, and holds no secret.** A narinfo must be signed by whoever
+writes it, and that writer is `nix copy`, signing from `secret-key-files` on the
+*pushing* client. A Worker that signed instead would reimplement Nix's fingerprint
+(`1;<storePath>;<narHash>;<narSize>;<refs>`) and own narinfo generation — a second
+implementation of what already works, plus a private key on a public endpoint. So the
+Worker has exactly one binding (`BUCKET`) and reads.
 
-**Uploads go through R2's S3 API, not through the Worker.** `nix copy --to
-https://…` cannot authenticate a write: the HTTP binary-cache store has no
-bearer-token support (`nix copy --help` exposes no `--header`), so a
-`CACHE_AUTH_TOKEN` secret on a PUT route would be a lock no client can open. R2
-speaks S3, `nix copy --to 's3://nix-cache?endpoint=…&region=auto'` writes the
-bucket layout the Worker already serves, and the public route stays GET-only.
+**Uploads go through R2's S3 API, not through the Worker.** `nix copy --to https://…`
+cannot authenticate a write: the HTTP binary-cache store has no bearer-token support
+(`nix copy --help` exposes no `--header`), so a `CACHE_AUTH_TOKEN` secret on a PUT
+route would be a lock no client can open. R2 speaks S3, `nix copy --to 's3://nix-
+cache?endpoint=…&region=auto'` writes the bucket layout the Worker already serves,
+and the public route stays GET-only.
 
 **The credentials were already in sops.** `CLOUDFLARE.ACCOUNT.ID`,
-`CLOUDFLARE.API.TOKEN` and the R2 S3 pair (`ACCESS.KEY.ID`,
-`SECRET.ACCESS.KEY`) plus `S3.API.ENDPOINT` existed for the Pages deploys; this
-reads them at run time with the user's age key, so nothing is declared in Nix and
-no rebuild is involved (`scripts/task/wrangler.sh` made the same argument).
+`CLOUDFLARE.API.TOKEN` and the R2 S3 pair (`ACCESS.KEY.ID`, `SECRET.ACCESS.KEY`) plus
+`S3.API.ENDPOINT` existed for the Pages deploys; this reads them at run time with the
+user's age key, so nothing is declared in Nix and no rebuild is involved
+(`scripts/task/wrangler.sh` made the same argument).
 
 **No KV metrics namespace.** A counter write per GET would add a billable,
 latency-bearing side channel to the read path for numbers Workers analytics
@@ -66,11 +63,11 @@ WAN tiers is `lib/cache-registry.nix`'s `evalOrder`, not this file's.
 
 ## The media prefix shares the bucket
 
-`/media/…` is a second read route on this Worker and this bucket, for delphi's
-video library: `yt-store` writes `media/<video id>/` over the S3 API and the page
-plays it from the edge (`docs/media-relay.md`). It is here rather than in a
-bucket of its own because a player needs Range, `HEAD` and an `immutable` ETag —
-what a nix client needs — and because the free tier is one budget.
+`/media/…` is a second read route on this Worker and bucket, for delphi's video
+library: `yt-store` writes `media/<video id>/` over the S3 API and the page plays it
+from the edge (`docs/media-relay.md`). It is here rather than in a bucket of its own
+because a player needs Range, `HEAD` and an `immutable` ETag — what a nix client
+needs — and because the free tier is one budget.
 
 Two consequences. The lifecycle rule is bucket-wide, so a stored video expires
 365 days after upload like a nar, and `/media/` is public-read with no listing
@@ -87,15 +84,15 @@ task checks:nixcache:probe URL=<the workers.dev URL wrangler prints>
 ```
 
 Deployed 2026-11-02 at `https://nix-cache-edge.jisifu.workers.dev`, key
-`delphi.edge-1`. R2 had to be enabled in the dashboard first: an account that has
-never activated it answers `wrangler r2 bucket create` with `Please enable R2
-through the Cloudflare Dashboard [code: 10042]`, and the deploy then fails with
-`R2 bucket 'nix-cache' not found`. `dev:nixcache:deploy` is unchanged either way.
+`delphi.edge-1`. R2 had to be enabled in the dashboard first: an account that never
+activated it answers `wrangler r2 bucket create` with `Please enable R2 through the
+Cloudflare Dashboard [code: 10042]`, and the deploy then fails with `R2 bucket 'nix-
+cache' not found`. `dev:nixcache:deploy` is unchanged either way.
 
-`keygen` prints the public key and refuses to run twice: the key name is the
-prefix of every signature, so rotating it means republishing the cache. The
-secret lands in sops at `NIXCACHE.SIGNING.KEY`; the public half is what belongs in
-`lib/cache-registry.nix` and every client's `trusted-public-keys`.
+`keygen` prints the public key and refuses to run twice: the key name is the prefix
+of every signature, so rotating it means republishing the cache. The secret lands in
+sops at `NIXCACHE.SIGNING.KEY`; the public half belongs in `lib/cache-registry.nix`
+and every client's `trusted-public-keys`.
 
 ## Pushing: every substituter first, then the budget
 
@@ -156,32 +153,31 @@ One HEAD per path per cache, in registry order, sorted the paths into four group
 | `nix-community.cachix.org` | 11 | 135 MiB |
 | nowhere (uploaded here) | 365 | **771 MiB** |
 
-The numtide row is the one that matters most and is easy to miss: the fleet's own
-agent CLIs — `dsh` at 685 MiB, `antigravity-cli` at 256 MiB, `hermes-agent` at
-193 MiB, `freebuff` at 130 MiB — are built from `llm-agents.nix` and published to
-numtide's cache. They are the fleet's packages but not the fleet's *unique*
-output, so uploading them here would spend 1.4 GiB of a 10 GiB bucket on bytes
-any host already has (and 18 % of the whole closure's unique set). The dedupe
-only worked that out once it asked every substituter, not three of them: with the
-old hardcoded triple the same push would have uploaded 2.39 GiB.
+The numtide row matters most and is easy to miss: the fleet's own agent CLIs — `dsh`
+685 MiB, `antigravity-cli` 256 MiB, `hermes-agent` 193 MiB, `freebuff` 130 MiB — are
+built from `llm-agents.nix` and published to numtide's cache. They are the fleet's
+packages but not its *unique* output, so uploading them here would spend 1.4 GiB of
+the bucket on bytes any host already has. The dedupe only worked that out once it
+asked every substituter, not three: with the old hardcoded triple the same push would
+have uploaded 2.39 GiB.
 
-What is left is real: `stirling-pdf` 334 MiB, `atuin` 76 MiB, `llama-index-core`
-46 MiB, `npgsqlrest` 36 MiB, plus a long tail of wrappers and config files. At
-771 MiB per system, 10 GiB holds **about thirteen full systems** — or more once
-consecutive generations share paths, which they do for everything except the
-toplevel and the packages that changed.
+What is left is real: `stirling-pdf` 334 MiB, `atuin` 76 MiB, `llama-index-core` 46
+MiB, `npgsqlrest` 36 MiB, plus a long tail of wrappers and config files. At 771 MiB
+per system, 10 GiB holds **about thirteen full systems** — more once consecutive
+generations share paths, which they do for everything except the toplevel and the
+packages that changed.
 
 The budget is also counted high on purpose: `BUDGET_GIB` compares against
 **uncompressed** nar sizes while the bucket stores compressed nars. The first real
-sync of delphi's system put **342 paths / 693 MiB of nar** in the bucket as
-**0.44 GiB / 694 objects** — a ~35 % margin in the refusal's favour, so a bucket
-that reports under budget is under budget.
+sync of delphi's system put **342 paths / 693 MiB of nar** in the bucket as **0.44
+GiB / 694 objects** — a ~35 % margin in the refusal's favour, so a bucket reporting
+under budget is under budget.
 
-A closure is never stored here; a delta is. A client substitutes the toplevel from the
-edge and its references from whichever cache has them, which is what every
-substituter list in `lib/cache-registry.nix` exists for. The consequence to
-respect: **the edge is not self-contained.** A host that lists only the edge
-cannot fetch a system from it. A host that lists the registry can.
+A closure is never stored here; a delta is. A client substitutes the toplevel from
+the edge and its references from whichever cache has them — what every substituter
+list in `lib/cache-registry.nix` exists for. The consequence to respect: **the edge
+is not self-contained.** A host listing only the edge cannot fetch a system from it;
+a host listing the registry can.
 
 ## Monthly sync: who builds what
 
@@ -200,15 +196,15 @@ system, builds it **where its arch belongs**, then hands the path to `push`:
 
 Two rules the schedule depends on:
 
-**Only `status = "active"` hosts are targets.** `inventory.toml` has active,
-legacy and preserved; a dormant host's closure is not worth a build-second, and a
-preserved one is not even guaranteed to evaluate. Every loop filters on active,
-so reviving a host is the deliberate act that puts it back in scope.
+**Only `status = "active"` hosts are targets.** `inventory.toml` has active, legacy
+and preserved; a dormant host's closure is not worth a build-second, and a preserved
+one is not even guaranteed to evaluate. Every loop filters on active, so reviving a
+host is the deliberate act that puts it back in scope.
 
-**The timer collects before it pushes.** A refused push is the budget gate doing
-its job, so the monthly unit runs `dev:nixcache:gc -- --delete` first and
-`--hosts delphi,minyx` second — delphi's own aarch64 half. x86_64 is CI's half:
-it has a runner per arch and maps host→runner from the same inventory.
+**The timer collects before it pushes.** A refused push is the budget gate doing its
+job, so the monthly unit runs `dev:nixcache:gc -- --delete` first and `--hosts
+delphi,minyx` second — delphi's own aarch64 half. x86_64 is CI's half: a runner per
+arch, host→runner mapped from the same inventory.
 
 On delphi the schedule is a **user** unit (`hosts/delphi/nix-cache-edge.nix`),
 because the R2 keys and the signing key are decrypted with the operator's age
@@ -246,31 +242,30 @@ layer the edit reached.
 
 ## Who does not push
 
-Delphi runs no `profiles.cachePush`. A post-build-hook fires for every locally
-built output as nix-daemon, so a switch that builds anything on this 2-vCPU
-guest turns into a NAR re-compress and upload per derivation, with the copies
-outliving the rebuild. What delphi needs is the read direction: `cachix` already
-sits in the WAN tier of `fleet.inventory.cache.delphi`, so CI-built artifacts
-are substituted with no token and no hook.
+Delphi runs no `profiles.cachePush`. A post-build-hook fires for every locally built
+output as nix-daemon, so a switch that builds anything on this 2-vCPU guest turns
+into a NAR re-compress and upload per derivation, the copies outliving the rebuild.
+What delphi needs is the read direction: `cachix` already sits in the WAN tier of
+`fleet.inventory.cache.delphi`, so CI-built artifacts substitute with no token and no
+hook.
 
 ## Retention and collection
 
 Two mechanisms, because they answer different questions.
 
 **The lifecycle rule is the backstop** (`expire-buffer`, applied by
-`dev:nixcache:deploy`, so it is a property of the bucket and not of a dashboard
-visit): objects expire **365 days after upload**, bucket-wide. One rule for both
-prefixes on purpose — a narinfo and its nar are written in the same second and
-must expire in the same second. A narinfo whose nar is gone is a hard client
-failure; a missing narinfo is only a cache miss. Cloudflare's own
-`Default Multipart Abort Rule` (7 days) stays alongside it.
+`dev:nixcache:deploy` — a property of the bucket, not of a dashboard visit): objects
+expire **365 days after upload**, bucket-wide. One rule for both prefixes on purpose
+— a narinfo and its nar are written in the same second and must expire in the same
+second. A narinfo whose nar is gone is a hard client failure; a missing narinfo is
+only a cache miss. Cloudflare's own `Default Multipart Abort Rule` (7 days) stays
+alongside it.
 
-A year, and not cachix's 90 days, because here the lifecycle is not the
-collector. Cachix expires on **90 days without a request**, which it can see
-because it serves every fetch; this Worker cannot (below). Age-on-upload is the
-proxy, and a proxy that fires early deletes by calendar rather than by need — so
-it is set where the claim "nobody re-pushed this" becomes true of the path, and
-`gc` is what actually reclaims space.
+A year, not cachix's 90 days, because here the lifecycle is not the collector. Cachix
+expires on **90 days without a request**, which it can see because it serves every
+fetch; this Worker cannot, for the reason below. Age-on-upload is the proxy, and a proxy that fires
+early deletes by calendar rather than by need — so it is set where "nobody re-pushed
+this" becomes true of the path, and `gc` is what actually reclaims space.
 
 **The gc task is cachix's shape** (`dev:nixcache:gc`, dry run unless
 `-- --delete`): sort by age, delete the oldest until the bucket is back under 75%
@@ -281,14 +276,13 @@ task dev:nixcache:gc                  # what would go, oldest first, with sizes
 task dev:nixcache:gc -- --delete      # actually collect
 ```
 
-One difference from cachix is deliberate and worth stating: cachix sorts by
-**last access** because it sees every request. This Worker cannot — narinfo is
-served `Cache-Control: immutable`, so Cloudflare answers the repeats and the
-origin only ever observes misses, which would make a recorded "last access" a
-measurement of cache misses rather than of use. Upload age is the stand-in, and it
-self-corrects: a path a build still needs gets re-pushed, which refreshes
-it. The two mechanisms also compose with the push gate — when `push` refuses
-because the bucket is at 10 GiB, `gc -- --delete` is what makes room.
+One consequence for `gc`: cachix sorts by **last access** because it sees every
+request; this Worker cannot — narinfo is served `Cache-Control: immutable`, so
+Cloudflare answers the repeats and the origin observes only misses. Upload age is the
+stand-in, and it self-corrects — a path a build still needs gets re-pushed, which
+refreshes it. The two mechanisms
+compose with the push gate: when `push` refuses because the bucket is at 10 GiB, `gc
+-- --delete` makes room.
 
 ## Substituter order
 
@@ -315,11 +309,11 @@ task checks:nixcache:probe -- https://nix-cache-edge.jisifu.workers.dev <hash>  
 curl -s https://nix-cache-edge.jisifu.workers.dev/nix-cache-info       # three fields
 ```
 
-`checks:nixcache:fleet` is the enablement gate: the compiled policy must carry
-the edge — **after cachix** — in every active host's `substituters` and its key in
+`checks:nixcache:fleet` is the enablement gate: the compiled policy must carry the
+edge — **after cachix** — in every active host's `substituters` and its key in
 `trustedKeys` (0.2 s, no host eval), one host's evaluated
-`config.nix.settings.substituters` must carry it too (the policy is only real if
-it reaches the setting), and the live URL must answer `nix-cache-info` with 200.
+`config.nix.settings.substituters` must carry it too (the policy is only real if it
+reaches the setting), and the live URL must answer `nix-cache-info` with 200.
 
 The whole read path can be proved without a Cloudflare account, which is what
 `wrangler dev --local` is for — Miniflare serves the real Worker against a local
@@ -339,10 +333,9 @@ NIX_CONFIG="trusted-public-keys = probe-1:<public>" \
   nix copy --from http://127.0.0.1:8787 --to file:///tmp/verify /nix/store/<that-path>
 ```
 
-**This preview is for editing the Worker; the deployed edge needs none of it.**
-Run it in tmux — a tool shell owns its process group, so `&`/`nohup` orphan the
-server rather than keep it (a detached one ran 4 h 42 m unnoticed on delphi,
-2026-11-02):
+**This preview is for editing the Worker; the deployed edge needs none of it.** Run
+it in tmux — a tool shell owns its process group, so `&`/`nohup` orphan the server
+rather than keep it (a detached one ran 4 h 42 m unnoticed on delphi, 2026-11-02):
 
 ```bash
 tmux new-session -d -s agent-wrangler -c modules/services/nix-cache-edge -- \
@@ -351,21 +344,21 @@ tmux attach -t agent-wrangler
 tmux kill-session -t agent-wrangler        # teardown — do it when the editing stops
 ```
 
-Idle `wrangler dev` burns a real core: **~42 %** on delphi, 206-213 ticks per 5 s,
-1 h 52 m of CPU accrued over 4 h 42 m wall. The cost is esbuild, not this Worker —
-its watch mode polls the filesystem instead of using inotify
-([workers-sdk#11469](https://github.com/cloudflare/workers-sdk/issues/11469), still
-open 2026-07). A freshly started process spins identically, so restarting does not
-help; `--no-bundle` cannot skip it (workerd rejects the TypeScript entry:
-`Uncaught SyntaxError: Unexpected strict mode reserved word at worker.ts:13`); and
-esbuild holds a dirfd on `/nix/store`, which is why this host sits at the top of
-the 28-41 % range other reporters see. Start it to edit, stop it after.
+Idle `wrangler dev` burns a real core: **~42 %** on delphi, 206-213 ticks per 5 s, 1
+h 52 m of CPU over 4 h 42 m wall. The cost is esbuild, not this Worker — its watch
+mode polls the filesystem instead of using inotify ([workers-
+sdk#11469](https://github.com/cloudflare/workers-sdk/issues/11469), still open
+2026-07). A fresh process spins identically, so restarting does not help; `--no-
+bundle` cannot skip it (workerd rejects the TypeScript entry: `Uncaught SyntaxError:
+Unexpected strict mode reserved word at worker.ts:13`); and esbuild holds a dirfd on
+`/nix/store`, why this host sits at the top of the 28-41 % range other reporters see.
+Start it to edit, stop it after.
 
 A client that asked about a path **before** it was pushed keeps answering "not a
-valid path" afterwards, because nix caches the miss in
-`/nix/var/nix/binary-cache-v*.sqlite`. `nix path-info --refresh --store <url>
-<path>` bypasses it (measured 2026-11-02), as does deleting that file. The cache is
-fine; the client's memory is stale.
+valid path" afterwards, because nix caches the miss in `/nix/var/nix/binary-
+cache-v*.sqlite`. `nix path-info --refresh --store <url> <path>` bypasses it
+(measured 2026-11-02), as does deleting that file. The cache is fine; the client's
+memory is stale.
 
 That last command is the end-to-end check: `nix` fetched the narinfo from
 the Worker, followed its `URL:` to `/nar/…`, verified the signature against a

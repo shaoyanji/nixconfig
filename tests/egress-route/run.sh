@@ -50,7 +50,18 @@ seed() {
 
 report() {
   echo "FAIL $1"
-  printf '%s\n' "$2" | tail -6
+  # The gate prints its violations first and a static hint last, so a tail cut
+  # shows the boilerplate and drops the evidence — measured 2026-11-29: a real
+  # refusal was undebuggable until the case was re-seeded by hand. Head keeps
+  # the violations; past 20 lines the rest is elided with a count, because a
+  # cascade should not bury the fixture log either.
+  lines=$(printf '%s\n' "$2" | wc -l)
+  if [ "$lines" -le 20 ]; then
+    printf '%s\n' "$2"
+  else
+    printf '%s\n' "$2" | head -20
+    echo "  … $((lines - 20)) more line(s) elided — run the gate directly for the full output"
+  fi
   fail=1
 }
 

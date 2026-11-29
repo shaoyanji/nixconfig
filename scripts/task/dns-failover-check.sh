@@ -43,6 +43,13 @@
 # board), `FAIL` = reached but refused or timed out (a resolver that is down), and
 # `FAIL` with a wrong answer = a zone or record fault. One message used to cover all
 # three, so an absent board read as a bad answer and sat unexplained for days.
+#
+# The kernel's transport verdict is quoted, never paraphrased into a claim it cannot
+# support. EHOSTUNREACH ("host unreachable") is an ARP failure and does prove absence
+# on-link; a plain timeout proves nothing — an absent host and one with :53 dropped
+# read identically — so it prints `SILENT` and says which two causes share the bucket.
+# A neighbour-table probe was tried and dropped: it is empty after a failed ARP, so it
+# reported `unknown` for both an absent board and a reachable off-link resolver.
 set -uo pipefail
 
 HOST="${HOST:-frieren}"
@@ -101,6 +108,7 @@ fi
 # --- every member must answer the wildcard zone ------------------------------
 failed=""
 unreachable=""
+silent=""
 for r in "${resolvers[@]}"; do
   if is_local "$r"; then
     query=127.0.0.1
@@ -109,30 +117,41 @@ for r in "${resolvers[@]}"; do
     query="$r"
     note=""
   fi
-  # Both streams: `dig +short` prints its transport errors to stderr, and that text
-  # is the only evidence that separates "no route" from "wrong answer".
+  # Both streams: `dig +short` prints its transport errors to stderr, and a
+  # transport error is what sends the member to the presence probe below.
   raw="$(dig +short +time=2 +tries=1 "@${query}" "${probe}" A 2>&1)"
+  digrc=$?
   answer="$(printf '%s\n' "$raw" | grep -E '^[0-9A-Fa-f:.]+$' | head -n1)"
   if [ "$answer" = "$expect" ]; then
     echo "OK    ${r} answers ${probe} -> ${answer}${note}"
     continue
   fi
+  if [ -n "$answer" ]; then
+    echo "FAIL  ${r} answered '${answer}' for ${probe} (expected ${expect})${note}"
+    failed="${failed}${r} "
+    continue
+  fi
+  # dig exits 0 for a reply that carries no A record (NXDOMAIN, NOERROR/empty): the
+  # resolver answered and the zone is wrong. Only a non-zero exit is a transport
+  # problem, which is the case the presence question belongs to.
+  if [ "$digrc" -eq 0 ]; then
+    echo "FAIL  ${r} answered ${probe} with no A record (expected ${expect}) — zone or record fault${note}"
+    failed="${failed}${r} "
+    continue
+  fi
   case "$raw" in
-    *"host unreachable"* | *"network is unreachable"* | *"No route to host"*)
-      echo "DOWN  ${r} is unreachable — no route to ${r}: the host is not on the LAN${note}"
-      unreachable="${unreachable}${r} "
-      ;;
     *"connection refused"*)
+      # A refusal is a reply from the host: presence is proven, the resolver is not up.
       echo "FAIL  ${r} refuses DNS on :53 — host up, resolver not listening${note}"
       failed="${failed}${r} "
       ;;
-    *"communications error"* | *"timed out"* | *"no servers could be reached"*)
-      echo "FAIL  ${r} did not answer ${probe} — probe timed out; host up but :53 dropped${note}"
-      failed="${failed}${r} "
+    *"host unreachable"* | *"network is unreachable"* | *"No route to host"*)
+      echo "DOWN  ${r} is unreachable — the kernel's ARP for it failed: no host on the LAN${note}"
+      unreachable="${unreachable}${r} "
       ;;
     *)
-      echo "FAIL  ${r} answered '${answer:-<no answer>}' for ${probe} (expected ${expect})${note}"
-      failed="${failed}${r} "
+      echo "SILENT ${r} gave no DNS answer and no reachability verdict${note} (dig: $(printf '%s' "$raw" | tr '\n' ' ' | cut -c1-60)) — an absent host and a filtered :53 read the same here, so check the board before the zone"
+      silent="${silent}${r} "
       ;;
   esac
 done
@@ -200,6 +219,13 @@ if [ -n "$unreachable" ]; then
   echo "ERROR: no route to ${unreachable}— a host that is not on the LAN cannot answer the zone." >&2
   echo "       Bring the board up (or drop it from the group) before reading this as a" >&2
   echo "       resolver fault." >&2
+  [ -n "$silent" ] && echo "       also silent with no verdict: ${silent}" >&2
+  exit 1
+fi
+if [ -n "$silent" ]; then
+  echo "ERROR: no DNS answer from ${silent}and no verdict on whether the host is up." >&2
+  echo "       An absent host and a resolver whose :53 is filtered are indistinguishable" >&2
+  echo "       from here: check the board is powered and on the LAN first." >&2
   exit 1
 fi
 if [ "$vip_split" = "yes" ]; then

@@ -1464,6 +1464,26 @@
         Fixed strings belong in `[[ == */* ]]`, regexes in `=~`. Measured: lane-bind, lane-exposure.
       '';
     };
+
+    handoff-delphi-sync-steady-state = {
+      title = "Delphi sync lanes: ff-or-refuse, and the lane gate has three parts";
+      kind = "handoff";
+      status = "DELIVERED";
+      date = "2026-11-29";
+      summary = "The delphi lane ff's onto origin/main and gates at the merged sha, not the pre-merge tree. Measured twice 2026-11-29: checks:quick 135 tasks, checks:host 2208 assertions in 9 s, both exit lanes answering — and a vacuous push, because the ff created no commit.";
+      links = ["handoff-lumi-sync-steady-state"];
+      refs = {
+        hosts = ["delphi"];
+        tasks = ["checks:quick" "checks:host" "checks:egress:route" "checks:egress:lanes"];
+      };
+      body = ''
+        Pick the gate from the order: `checks:quick` (~5.5 min) for hygiene, `checks:host`
+        when a host changes, `checks:egress:lanes` when it names egress (us 0.73 s, local
+        0.26 s, bulk control 0.09 s). Zero divergence makes the send a no-op: push-guard says
+        so and `git push` prints "Everything up-to-date" — the gate at the remote sha is the proof.
+        ff only, never a merge: no local commits → `merge --ff-only`; local commits → rebase.
+      '';
+    };
     queue-rules = {
       title = "Queue rules — how an item moves";
       kind = "handoff";
@@ -2782,35 +2802,13 @@
         docs = ["docs/media-relay.md"];
       };
       body = ''
-        **Placement.** One door: `fetch-broker` on delphi, loopback 8107, published
-        tailnet-only at :8469 by the servicePortal mount — no firewall port, so a crawl is
-        charged to the tailnet once. Delphi owns it: cheapest bytes, a datacenter
-        address to spend.
+        Placement, lanes, address discipline, retry policy and the proof live in
+        `docs/agent-context/egress-architecture.md`, the page `checks:docs:egress` joins to
+        these modules. Two facts the page does not carry: MagicDNS is off, so delphi renders
+        both lane addresses into the broker's required proxy flags (no default — a build
+        without them fails to start), and p50 at :8469 on 2026-11-28 (5 probes, cache off)
+        was `bulk` 138 ms, `us` 194, `local` 159.
 
-        **Lanes.** `bulk` is delphi's own NIC with no proxy hop; `us` is lumi's tinyproxy
-        at :8470 (4 clients), `local` is frieren's at :8471 (sixteen). Each binds
-        `tailscale ip -4`, allows only 100.64.0.0/10, a tailnet address that can be
-        retired. MagicDNS is off, so delphi renders both lane addresses into the broker's
-        required proxy flags: no default, and a build without them fails to start.
-
-        **Policy.** Identity before bandwidth. `bulk` for sources that answer a datacenter
-        (RSS, sitemaps, HF, GitHub, corpora), `us` for US geography, `local` for sources
-        that trust only a residential IP and for the render door at 127.0.0.1:3002 — a
-        loopback the `local` proxy resolves on frieren, so the page renders from the
-        residential lease; `render` elsewhere is refused. Retry is `us` -> `bulk` only
-        (`fallback: true`); `local` is never retried — a blocklist hit is a fact about the
-        exit.
-
-        **Order.** Validator, then lane. `fetchcache` keys by SHA-256 of the normalized
-        URL, stores body, status, headers, ETag, fetched-at per lane, and revalidates with
-        `If-None-Match` — a 304 is the only zero-byte hit, and there is no TTL. The broker
-        consults it before a lane is touched, so a repeat costs no lane bytes and no
-        blocklist budget (`cache: false` bypasses it).
-
-        **Latency (2026-11-28, :8469, 5 probes, cache off).** p50: `bulk` 138 ms, `us`
-        194, `local` 159. Lanes are ASes: delphi AS31898 Oracle Frankfurt, lumi AS401479
-        Database Mart KC, frieren AS3320 Telekom Waldkirch — a residential lease that
-        moved in a day. `checks:egress:identity` refuses any public IPv4 here.
       '';
     };
     exp-120 = {

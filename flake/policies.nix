@@ -408,12 +408,13 @@
       (code |> builtins.match "[[:space:]]*(\\.|source)[[:space:]]+.*paths\\.sh.*" |> (m: m != null))
       || (code |> hasInfix "PATHS_HELPER"));
   # These receive a file instead of resolving one: `secretsPathExempt` above, the
-  # decrypt/edit helpers (the task plane expands the path), and the media relay.
+  # decrypt/edit/push helpers (the task plane expands the path), and the media relay.
   secretsReaderExempt =
     secretsPathExempt
     ++ [
       "scripts/task/sops-decrypt-to.sh"
       "scripts/task/sops-edit-commit.sh"
+      "scripts/task/secrets-push.sh"
       "scripts/media-relay/r2-env.sh"
     ];
   # Name and text, so the gate reads tree files and the fixture reads history

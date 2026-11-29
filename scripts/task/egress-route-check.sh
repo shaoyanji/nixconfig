@@ -89,12 +89,20 @@ for f in modules/services/tailnet-forward-proxy.nix hosts/lumi.nix; do
     echo "egress-route: no lane proxy config in $f" >&2
     exit 2
   }
-  printf '%s\n' "$emit" | grep -q 'tailscale ip -4' &&
-    printf '%s\n' "$emit" | grep -q "Listen %s" ||
+  # Decisions use [[ == */* ]] and =~, never a grep pipeline: a grep that
+  # dies under memory pressure (this gate runs in a parallel battery on small
+  # hosts) reads as "absent" and fires a spurious violation — twice measured
+  # on lumi (2026-11-29). Shell-native matching has no subprocess to lose.
+  if ! { [[ "$emit" == *'tailscale ip -4'* ]] && [[ "$emit" == *'Listen %s'* ]]; }; then
     over "lane-bind" "$f — the bind address is not the one \`tailscale ip -4\` reports"
-  printf '%s\n' "$emit" | grep -q 'Allow 100.64.0.0/10' ||
+  fi
+  [[ "$emit" == *'Allow 100.64.0.0/10'* ]] ||
     over "lane-allow" "$f — the allow list is not the tailnet CIDR"
-  bad="$(printf '%s\n' "$emit" | grep -E "Listen 0\.0\.0\.0|Allow 0\.0\.0\.0/0|Allow 192\.168|Allow all")"
+  bad=""
+  while IFS= read -r l; do
+    [[ "$l" =~ Listen\ 0\.0\.0\.0|Allow\ 0\.0\.0\.0/0|Allow\ 192\.168|Allow\ all ]] &&
+      bad="${bad:+$bad; }$l"
+  done <<< "$emit"
   [ -z "$bad" ] || over "lane-allow" "$f — the lane is reachable beyond the tailnet: $bad"
 done
 
@@ -107,9 +115,9 @@ row="$(awk '/^      fetch-local-proxy = \{/ { on = 1 }
 if [ -z "$row" ]; then
   over "lane-exposure" "$scope — no fetch-local-proxy row; the lane port is not declared tailnet-only"
 else
-  printf '%s\n' "$row" | grep -q 'lan = false;' ||
+  [[ "$row" == *'lan = false;'* ]] ||
     over "lane-exposure" "$scope — fetch-local-proxy is not marked \`lan = false\`"
-  printf '%s\n' "$row" | grep -q 'tailnet = true;' ||
+  [[ "$row" == *'tailnet = true;'* ]] ||
     over "lane-exposure" "$scope — fetch-local-proxy is not marked \`tailnet = true\`"
 fi
 
@@ -120,9 +128,9 @@ mount="$(awk '/^        fetch-broker = \{/ { on = 1 }
 if [ -z "$mount" ]; then
   over "broker-door" "$delphi — no fetch-broker portal mount; the broker has no tailnet door"
 else
-  printf '%s\n' "$mount" | grep -q 'tailnetPort' ||
+  [[ "$mount" == *'tailnetPort'* ]] ||
     over "broker-door" "$delphi — the mount does not publish \`tailnetPort\`"
-  printf '%s\n' "$mount" | grep -q '127\.0\.0\.1' ||
+  [[ "$mount" == *'127.0.0.1'* ]] ||
     over "broker-door" "$delphi — the mount's upstream is not the loopback port"
 fi
 

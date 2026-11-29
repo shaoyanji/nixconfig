@@ -1636,10 +1636,11 @@ tasks:
     summary: >
       kg-check.sh's own resolver accepts KG_GRAPH=<file> and judges that copy
       instead of evaluating — the fixture mutates the real compiled graph into
-      each drift class the gate exists for: a one-sided rename leaves an edge
-      endpoint no node carries, and a projection that stopped reading files
-      trips the non-trivial floor. Both must refuse, check named; the real
-      graph stays clean.
+      drift classes the gate exists for: a one-sided rename leaves an edge
+      endpoint no node carries, a stopped projection trips the non-trivial
+      floor, and an inverted serves edge still resolves while pointing
+      intent -> capability. Each must refuse, check named; the real graph
+      stays clean.
     cmds:
       - bash tests/kg/run.sh
 

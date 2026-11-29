@@ -4,8 +4,9 @@
 # kg-check.sh reads the compiled graph through the shared resolver, and
 # KG_GRAPH=<file> makes it skip nix and judge a mutated copy — the drift path
 # the gate itself provides. Each mutation is a real drift class the gate
-# exists to refuse: a one-sided rename leaves an edge pointing at no node, and
-# a projection that stopped reading files returns a nearly-empty graph.
+# exists to refuse: a one-sided rename leaves an edge pointing at no node, a
+# projection that stopped reading files returns a nearly-empty graph, and an
+# inverted serves edge still resolves while pointing intent -> capability.
 #
 # Exit: 0 every case behaves, 1 a case regressed, 2 the fixture cannot run.
 set -uo pipefail
@@ -41,7 +42,25 @@ else
   echo "FAIL empty projection: rc=$rc"; echo "$out" | tail -6; fail=1
 fi
 
-# 3. The real graph passes.
+# 3. An inverted serves edge — both endpoints still resolve, so only the
+# layer's directed shape can refuse it.
+jq '(.edges | map(.type) | index("serves")) as $i
+    | if $i == null then error("no serves edge") else
+        .edges[$i] as $e
+        | .edges[$i].from = $e.to
+        | .edges[$i].to = $e.from
+      end' "$G" >"$tmp/serves-inverted.json" || {
+  echo "fixture: graph carries no serves edge" >&2
+  exit 2
+}
+out=$(KG_GRAPH="$tmp/serves-inverted.json" bash "$repo/scripts/task/kg-check.sh" 2>&1); rc=$?
+if [ $rc -eq 1 ] && echo "$out" | grep -q 'serves: capability -> intent'; then
+  echo "ok   inverted serves edge refused, shape named"
+else
+  echo "FAIL inverted serves edge: rc=$rc"; echo "$out" | tail -6; fail=1
+fi
+
+# 4. The real graph passes.
 if KG_GRAPH="$G" bash "$repo/scripts/task/kg-check.sh" >/dev/null 2>&1; then
   echo "ok   HEAD passes"
 else

@@ -53,6 +53,22 @@ git archive eddcd110 -- AGENTS.md .agents modules/user/ai flake/prose-budget.nix
   exit 2
 }
 
+# The head half reads the committed tree, not the checkout: it is also the tree
+# the gate is built on. A neighbour's dirty file cannot decide a result, and a
+# worktree another process creates and deletes mid-eval (`wt23` did) cannot break
+# the `.git` walk that `builtins.getFlake <checkout>` performs.
+system="$(nix eval --impure --raw --expr builtins.currentSystem)"
+tree="$tmp/gate-tree"
+mkdir -p "$tree"
+git archive HEAD | tar -x -C "$tree" 2>/dev/null || {
+  echo "fixture: cannot archive HEAD for the gate tree" >&2
+  exit 2
+}
+# The submodule carries no git archive content; the predicates guard on its
+# presence, so an absent copy is fine and a present one keeps the tree whole.
+mkdir -p "$tree/modules/secrets"
+cp -a "$repo/modules/secrets/." "$tree/modules/secrets/" 2>/dev/null
+
 cp .github/workflows/nixcachix.yml "$tmp/wf-head.yml"
 # The same command with the flags behind the quoted attribute: the key set is
 # still repeated, so the rule holds and the position must not matter.
@@ -68,20 +84,20 @@ printf '%s\n' '#!/usr/bin/env bash' 'secret=$(sops -d --extract "[\"k\"]" "$1")'
 
 cat >"$tmp/probe.nix" <<EOF
 let
-  f = builtins.getFlake (toString $repo);
-  c = import $repo/flake/policies.nix {lib = f.inputs.nixpkgs.lib;};
+  f = builtins.getFlake (toString $tree);
+  c = import $tree/flake/policies.nix {lib = f.inputs.nixpkgs.lib;};
   p = c.probes;
 in {
   budgetPast = p.budget $tmp/past;
-  budgetHead = p.budget (toString $repo);
+  budgetHead = p.budget (toString $tree);
   ciPast = p.ciKeys (builtins.readFile $tmp/wf-past.yml);
   ciHead = p.ciKeys (builtins.readFile $tmp/wf-head.yml);
   ciFlagsAfter = p.ciKeys (builtins.readFile $tmp/wf-flags-after.yml);
   ciKeyElsewhere = p.ciKeys (builtins.readFile $tmp/wf-elsewhere.yml);
   secretsPast = p.secretsScript "scripts/task/alwaysdata.sh" (builtins.readFile $tmp/spells.sh);
-  secretsHead = p.secretsScript "scripts/task/alwaysdata.sh" (builtins.readFile $repo/scripts/task/alwaysdata.sh);
+  secretsHead = p.secretsScript "scripts/task/alwaysdata.sh" (builtins.readFile $tree/scripts/task/alwaysdata.sh);
   secretsReader = p.secretsScript "scripts/task/reader.sh" (builtins.readFile $tmp/reader.sh);
-  secretsHelper = p.secretsScript "scripts/task/lib/paths.sh" (builtins.readFile $repo/scripts/task/lib/paths.sh);
+  secretsHelper = p.secretsScript "scripts/task/lib/paths.sh" (builtins.readFile $tree/scripts/task/lib/paths.sh);
 }
 EOF
 
@@ -152,19 +168,6 @@ else
 fi
 
 echo "== the gate"
-# Today's commit, not the working tree: the copy is the committed one, so a
-# neighbour's uncommitted edit cannot be the reason this section goes red.
-system="$(nix eval --impure --raw --expr builtins.currentSystem)"
-tree="$tmp/gate-tree"
-mkdir -p "$tree"
-git archive HEAD | tar -x -C "$tree" 2>/dev/null || {
-  echo "fixture: cannot archive HEAD for the gate tree" >&2
-  exit 2
-}
-# The submodule carries no git archive content; the predicates guard on its
-# presence, so an absent copy is fine and a present one keeps the tree whole.
-mkdir -p "$tree/modules/secrets"
-cp -a "$repo/modules/secrets/." "$tree/modules/secrets/" 2>/dev/null
 gate() {
   nix build --no-link --builders "" "path:$tree#checks.$system.policies"
 }

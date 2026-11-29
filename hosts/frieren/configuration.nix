@@ -17,8 +17,7 @@
     done
   '';
   # --ff-only into every checkout under the data volume; rules in .agents/deploy/hosts/frieren.md.
-  # Discovery is a scan, not a list: a checkout added under the volume is covered without editing
-  # this file. Arguments override the scan — how the behaviour is proven against scratch clones.
+  # Discovery is a scan, not a list, so a new checkout needs no edit here; arguments override it.
   checkoutFf = pkgs.writeShellScript "checkout-ff" ''
     set -u
     export PATH="${lib.makeBinPath [pkgs.git pkgs.openssh]}:$PATH"
@@ -71,9 +70,7 @@
     exit $fail
   '';
 
-  # Inventory opt-in, never a copied list:
-  # [[flake/policies.nix#warmed-set-is-inventory-derived]] (frieren omitted
-  # itself once; Story: note frieren-ops-history).
+  # Inventory opt-in, never a copied list: [[flake/policies.nix#warmed-set-is-inventory-derived]].
   warmHosts = builtins.attrNames (
     lib.filterAttrs (_: host: host.managed && host.kind == "nixos" && host.status == "active") self.inventory.hosts
   );
@@ -143,10 +140,9 @@ in {
     self.modules."profiles.hermes"
     self.modules."profiles.server-hardening"
     self.modules."profiles.laptop"
-    # desktop-client is infrastructure, not the desktop: it owns avahi/resolved/tailscale/fuse
-    # and the NAS mounts. The graphical stack lives in desktop.nix, imported only by the `desktop`
-    # specialisation. base-node and desktop-client are load-bearing here, not chain duplicates;
-    # profiles.boot was the one true duplicate — base-node already carries it (chain-split 2026-11-24).
+    # desktop-client is infrastructure, not the desktop: avahi/resolved/tailscale/fuse and the NAS
+    # mounts; the graphical stack is desktop.nix, behind the `desktop` specialisation. base-node and
+    # desktop-client are load-bearing; profiles.boot was the one true duplicate (chain-split 2026-11-24).
     self.modules."profiles.desktop-client"
     ./dns.nix
     ./media-stack.nix
@@ -176,9 +172,8 @@ in {
     self.modules."profiles.nixbuild-client"
   ];
 
-  # Frieren signs SSH user certificates like the workstations (aristotle, poseidon): the CA
-  # private key is already deployed via sops-nix (modules/sops.nix → ~/.ssh/user_ca_key), so the
-  # client-cert config + rotate-ssh-cert helper enable here too.
+  # Signs SSH user certs like the workstations (aristotle, poseidon): the CA key already ships via
+  # sops-nix (modules/sops.nix → ~/.ssh/user_ca_key), so client-cert + rotate-ssh-cert enable here.
   ssh.ca.enableClient = true;
 
   # Overlay retired — the pihole-ftl fix landed upstream (Story: note
@@ -291,13 +286,10 @@ in {
     mode = "0400";
   };
 
-  # LAN TLS wildcard (*.frieren.lan) leaf key; the matching cert is committed
-  # at modules/config/tls/frieren-lan-wildcard.pem and the signing CA at
-  # modules/config/tls/frieren-lan-ca.pem (trusted fleet-wide via
-  # security.pki in modules/profiles/base-node.nix). The nginx unit runs as
-  # User=nginx (CAP_NET_BIND_SERVICE), so the key must be nginx-readable —
-  # group-readable, not world-readable, because molly-brown (DynamicUser)
-  # joins the nginx group for the Gemini capsule in gemini.nix.
+  # LAN wildcard (*.frieren.lan) leaf key; cert at modules/config/tls/frieren-lan-wildcard.pem,
+  # CA trusted fleet-wide via security.pki in modules/profiles/base-node.nix. nginx runs as
+  # User=nginx, and molly-brown (DynamicUser) joins that group for the Gemini capsule — hence
+  # group-readable, not world-readable.
   sops.secrets."tls-frieren-wildcard-key" = {
     owner = "nginx";
     group = "nginx";
@@ -694,11 +686,9 @@ in {
     };
   };
 
-  # Firewall — port-scoping lives in firewall-scope.nix: the global lists
-  # below (and every other module's contribution) are mkForce-overridden
-  # and re-applied per interface (enp1s0/wlp2s0/tailscale0 only), so docker0
-  # and friends cannot reach any service port. NEW ports must be added to
-  # firewall-scope.nix's explicit lists or they stay closed everywhere.
+  # Port-scoping lives in firewall-scope.nix: it mkForce-overrides the global lists and re-applies
+  # them per interface (enp1s0/wlp2s0/tailscale0 only), so docker0 reaches nothing. NEW ports must
+  # be added to firewall-scope.nix's explicit lists or they stay closed everywhere.
   networking.firewall = {
     enable = true;
     allowPing = true;

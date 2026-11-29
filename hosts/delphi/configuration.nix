@@ -698,10 +698,8 @@ in {
   services.gokArtifacts.enable = true;
 
   # --- Webserver --------------------------------------------------------------
-  # ACME on the public name; :80 stays an edge probe independent of DNS, and OCI's security list
-  # needs 80/443 (console, not declarable — trap: .agents/deploy/hosts/delphi.md). The tailnet entry
-  # is `tailscale serve` on 8443 because nginx owns 0.0.0.0:443 ("bind: address already in use", 2026-10-21).
-  # This vhost keeps the landing page and /healthz.
+  # ACME on the public name; :80 stays an edge probe independent of DNS. The tailnet entry is
+  # `tailscale serve` on 8443 (why: docs/delphi-runtime.md; trap: .agents/deploy/hosts/delphi.md).
   # The served artifact, exposed where every other host build output lives, so `.#delphi-site` can be THIS value instead of a host-free lookalike.
   system.build.delphiSite = delphiSite;
 
@@ -863,9 +861,8 @@ in {
             // healthzLocation false
             // sentinelLocations false
             // reconLocations
-            # The agent-turn log, readable by anyone with the URL: the row carries
-            # no prompt form and /api/prompt answers 403 there, so this mount can
-            # publish the field and spend nothing.
+            # Publicly readable because a row carries no prompt form and /api/prompt
+            # answers 403 there — docs/turns-dashboard.md.
             // lib.optionalAttrs (config.services.turnsDashboard.publicPort != null) {
               "/turns/" = {
                 proxyPass = "http://127.0.0.1:${toString config.services.turnsDashboard.publicPort}/";
@@ -944,8 +941,7 @@ in {
     };
   };
 
-  # uptime-kuma retired 2026-11-26: zero monitors, a second empty dashboard beside
-  # `services.fleetMonitors`; the :8448 mount went with it (docs/service-offload.md, docs/delphi-runtime.md).
+  # uptime-kuma retired 2026-11-26: zero monitors; the :8448 mount is free — docs/delphi-runtime.md.
 
   # --- Miniflux: the reading, not the mail queue -----------------------------
   # Every newsletter with a feed belongs here instead of the inbox: subscribing is a click,
@@ -1130,9 +1126,8 @@ in {
   };
 
   # --- Agent turn coordination store ----------------------------------------
-  # xs holds one summary per agent turn, so an agent can see who works on what, from which base
-  # commit, before a parallel edit. The store sits on a Unix socket; the mount below is the entire
-  # exposed surface, the bearer token from sops. Coordination state, not a chat relay, not a merge authority.
+  # One summary per turn, so a claim can be checked before a parallel edit; the mount below is the
+  # store's entire exposure — docs/agent-turns.md.
   services.agentTurns.enable = true;
   # The outcome lane out of the log: a minutely watcher pushes changed outcomes to the operator on
   # Telegram (token is the `hermes` sops key, aliased — delphi's own bot keeps `delphi-telegram`).
@@ -1223,9 +1218,8 @@ in {
   };
 
   # --- Tailnet-only HTTPS mounts, from ONE registry --------------------------
-  # Each mount is a `tailscale serve` https front for a loopback listener; the portal card generates
-  # from the same declaration, so the tailnet page's service list cannot drift from existing mounts.
-  # Ports are collision-checked, upstreams loopback-checked, `requires` unit-checked — modules/services/service-portal.nix.
+  # Each mount is a `tailscale serve` front for a loopback listener, and its card comes from the same
+  # declaration; the build refuses a shared port, a non-loopback upstream or a missing `requires`.
   services.servicePortal = {
     enable = true;
     title = "delphi";
@@ -1442,10 +1436,8 @@ in {
           description = "Posts as markdown files; publish and unpublish against mataroa.blog.";
           requires = ["mataroa-console.service"];
         };
-        # The pipeline, from the archive: stage counts, a search over company, role and next action,
-        # and the record behind a click. The vhost proxies five GET reads plus the two POST write routes
-        # (application-update, application-upsert) so agents can write records through the tailnet mount —
-        # no auth on any of it.
+        # The pipeline, from the archive: five GET reads plus the two POST write routes, no auth —
+        # the tailnet is the boundary. Routes: docs/appflow-board.md.
         appflow = {
           # The tailnet port is not the vhost's: `tailscale serve` and nginx both
           # bind, and sharing a number puts them on the same socket.
@@ -1529,9 +1521,8 @@ in {
         };
       }
       // lib.optionalAttrs (lib.hasAttr "media-relay" config.services) {
-        # The library, not a player: a browse page with fuzzy search over the files, plus Range
-        # support a player can stream from. The vhost binds loopback and the library lives on this
-        # host's disk, so this mount is the whole exposure — no firewall row, no public counterpart.
+        # The library, not a player: a browse page with fuzzy search, Range for streaming. Loopback
+        # vhost on this host's disk, so the mount is the whole exposure — docs/media-relay.md.
         media = {
           port = 8461;
           upstream = "http://127.0.0.1:${toString config.services.media-relay.port}";

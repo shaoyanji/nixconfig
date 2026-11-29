@@ -754,11 +754,10 @@ tasks:
       declares substituter keys without repeating them, `ddb19d1c^` decrypts
       without the resolver, `eddcd110` records agent-browser at 187 against 201
       (instabox 167/200), and `9d768615^` still chose a tier by comparing
-      `hostName`. The gate, on a `git archive HEAD` copy, must refuse that past
-      module, a planted script, stray root markdown, a dangling citation, an
-      uncited rule, a wrong prose-budget count, a dead override and a class the
-      table lacks — each by name — and pass once restored. Ten gate invocations,
-      no network.
+      `hostName`. The gate copy must refuse that module, a planted script,
+      stray root markdown, a replayed `b5f50fac^` submissions file, a dangling
+      citation, an uncited rule, wrong prose-budget count, dead override and
+      missing class — each by name — and pass restored. Eleven invocations.
     cmds:
       - bash tests/policies/run.sh
 

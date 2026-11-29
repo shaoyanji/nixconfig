@@ -678,6 +678,11 @@
     then []
     else [(xs |> builtins.head)] ++ (xs |> builtins.tail |> takeWhile pred);
 
+  trackedSubmissions =
+    treeFiles
+    |> map rel
+    |> builtins.filter (p: p |> lib.hasPrefix "submissions/");
+
   # flake/policies.nix#desktop-fork-not-disable
   # 2026-10-22: scratch ran exactly that shape for days — dwl on screen, fleet desktop underneath.
   hostConfigs =
@@ -966,8 +971,11 @@
     submissions-are-private-state = {
       rule = "Application material (packets, JDs, sheets) lives in private state — `~/.local/state/appflow/submissions/<id>` and the delphi DB — never as a tracked `submissions/` tree. The packets carry PII (phone, street address); the pre-commit hook refuses the stage and this predicate refuses the tree, so neither a missing hook nor `git add -f` can land them.";
       proof = "no tracked submissions/ path in the tree";
-      holds = !(root + "/submissions" |> builtins.pathExists);
-      detail = "tracked files under submissions/ — move them to ~/.local/state/appflow/submissions/<id> and drop them from the index";
+      holds = trackedSubmissions == [];
+      detail =
+        if trackedSubmissions == []
+        then "no tracked submissions/ tree"
+        else "tracked application material: ${trackedSubmissions |> lib.concatStringsSep ", "} — move it to ~/.local/state/appflow/submissions/<id> and drop it from the index";
     };
 
     paperless-closure-traps = {

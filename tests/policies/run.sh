@@ -25,7 +25,8 @@
 # Those cases drive the predicates. The last section drives the GATE: a
 # `git archive HEAD` copy with `ddb19d1c^`'s script put back must make
 # `checks.<system>.policies` exit nonzero and name the rule; a root markdown
-# file outside the living/pointer list, a citation to an id the corpus lacks, a
+# file outside the living/pointer list, one application-material file replayed
+# from the tree `b5f50fac` deleted, a citation to an id the corpus lacks, a
 # rule stripped of its only citation, one wrong line count in
 # `flake/prose-budget.nix`, an override naming no policy and a class table that
 # disagrees with the gates must each fail by name; and the restored tree must
@@ -71,6 +72,9 @@ git archive HEAD | tar -x -C "$tree" 2>/dev/null || {
   echo "fixture: cannot archive HEAD for the gate tree" >&2
   exit 2
 }
+# The clone is HEAD's tree plus the policy file the author is editing: judging
+# a rule with the copy HEAD records would pass a change to the rule itself.
+cp "$repo/flake/policies.nix" "$tree/flake/policies.nix"
 # The submodule carries no git archive content; the predicates guard on its
 # presence, so an absent copy is fine and a present one keeps the tree whole.
 mkdir -p "$tmp/past-hostname"
@@ -261,6 +265,23 @@ printf '%s\n' '# A document in the wrong place' >"$tree/STRAY-ROOT.md"
 gate_red "a tree carrying stray root markdown" \
   "✗ root-markdown-closed" "STRAY-ROOT.md" "$tmp/gate-root-markdown.log"
 rm "$tree/STRAY-ROOT.md"
+
+# b5f50fac deleted the tracked submissions tree after application packets had
+# lived in the public repo. Replay one public JD file from its parent — enough
+# to recreate the privacy boundary violation without copying a packet's PII —
+# and require the failure to name the exact tracked path.
+mkdir -p "$tree/submissions/actian-director-platform"
+git show b5f50fac^:submissions/actian-director-platform/job-description.txt \
+  >"$tree/submissions/actian-director-platform/job-description.txt" 2>/dev/null || {
+  echo "fixture: cannot replay the past submissions file" >&2
+  exit 2
+}
+gate_red "a tree carrying the past submissions violation" \
+  "✗ submissions-are-private-state" \
+  "submissions/actian-director-platform/job-description.txt" \
+  "$tmp/gate-submissions.log"
+rm "$tree/submissions/actian-director-platform/job-description.txt"
+rmdir "$tree/submissions/actian-director-platform" "$tree/submissions"
 
 # A citation to an id the corpus does not have: Obsidian greys it out and the
 # graph drops the edge, so the rule becomes unreachable without anyone noticing.

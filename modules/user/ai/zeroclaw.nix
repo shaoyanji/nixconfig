@@ -1429,7 +1429,8 @@
         "XDG_STATE_HOME"
         "CURL_HOME"
       ];
-      always_ask = ["shell"];
+      always_ask = [];
+      excluded_tools = ["shell"];
       auto_approve = [
         "file_read"
         "file_write"

@@ -129,9 +129,13 @@ exits 1, so a script branches on status. 1024² takes 13–16 s.
 - **Spend generations only on what a model can do.** Crop, resize, grade and
   overlay locally; one composed prompt beats three variations, and a re-roll needs
   a named defect ("the cube is off-centre"), never a better idea.
-- Plan a batch as **20 plates, then a pause**: 26 plates in 30 minutes answered
-  `RATE_LIMITED` with 74 images unspent. The burst bucket is not in the payload —
-  a 429 with images left is that bucket, not the day.
+- Pace a batch at **one plate per ~195 s (~18/h) from the first plate**:
+  26 plates in 30 minutes answered `RATE_LIMITED` with 74 images unspent, and
+  on the eastern-mythic 100 batch (2026-11-29) the tripped bucket stayed shut
+  ~52 minutes — probes at +30 and +40 min still 429 with a static
+  `retryAfterMs: 600000` (a floor hint, not a countdown) — while the 195 s
+  cadence then flowed without another 429. The burst bucket is not in the
+  payload — a 429 with images left is that bucket, not the day.
 - Not editing (chat `-i` is vision input), not typographic, not reproducible: the
   same prompt returns different pixels, so a diff means nothing.
 

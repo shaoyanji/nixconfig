@@ -3,7 +3,7 @@
 #
 # 2026-11-28: the function counted errors and printed them red, then fell off
 # the end returning success — the gate could never fail. This fixture is the
-# proof it now can. Seeds in a scratch worktree (built from HEAD, script under
+# proof it now can. Seeds in a scratch clone (built from HEAD, script under
 # test installed over it):
 #   1. a knob pointing at a file that does not exist → nonzero, output names it
 #   2. corrupt TOML                       → nonzero, output names the syntax
@@ -11,13 +11,14 @@
 set -uo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd "$here/../.." && pwd)"
+. "$repo/tests/lib/fixture-tree.sh"
 command -v git >/dev/null || { echo "fixture: need git" >&2; exit 2; }
 command -v yq >/dev/null || { echo "fixture: need yq" >&2; exit 2; }
 
 tmp="$(mktemp -d)"
-trap 'git -C "$repo" worktree remove --force "$tmp/wt" 2>/dev/null; rm -rf "$tmp"' EXIT
-git -C "$repo" worktree add --detach "$tmp/wt" HEAD >/dev/null 2>&1 ||
-  { echo "fixture: cannot add worktree" >&2; exit 2; }
+trap 'rm -rf "$tmp"' EXIT
+fixture_tree "$tmp/wt" HEAD ||
+  { echo "fixture: cannot materialise the tree" >&2; exit 2; }
 mkdir -p "$tmp/wt/scripts/task"
 cp "$repo/scripts/task/modules-menu.sh" "$tmp/wt/scripts/task/"
 

@@ -6,7 +6,7 @@
 # `import ../x.nix` and bare `./x.nix` imports elements that work at eval time
 # and only break when the target is renamed. No break is on record (the gate
 # was written before one could ship), so the mistake is seeded: a tracked
-# module file in a scratch worktree gains one relative path import. Text-only
+# module file in a scratch clone gains one relative path import. Text-only
 # check, ~0.6 s; the seeded line must be named and HEAD must stay clean.
 #
 # Exit: 0 every case behaves, 1 a case regressed, 2 the fixture cannot run.
@@ -14,13 +14,14 @@ set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd "$here/../.." && pwd)"
+. "$repo/tests/lib/fixture-tree.sh"
 command -v git >/dev/null || { echo "fixture: no git" >&2; exit 2; }
 
 tmp="$(mktemp -d)"
-trap 'git -C "$repo" worktree remove --force "$tmp/wt" 2>/dev/null; rm -rf "$tmp"' EXIT
+trap 'rm -rf "$tmp"' EXIT
 
-git -C "$repo" worktree add --detach "$tmp/wt" HEAD >/dev/null 2>&1 ||
-  { echo "fixture: cannot add worktree" >&2; exit 2; }
+fixture_tree "$tmp/wt" HEAD ||
+  { echo "fixture: cannot materialise the tree" >&2; exit 2; }
 
 fail=0
 

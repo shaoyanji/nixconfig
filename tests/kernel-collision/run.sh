@@ -15,7 +15,7 @@
 # The tree is seeded, not fetched. Asking for that commit by `REV=` made nix
 # follow the lock's `modules/secrets` submodule input to git+ssh, and this host
 # runs no unattended ssh, so the case died as "cannot resolve" while the rev
-# itself was present and resolvable (2026-11-28). A worktree of HEAD with the
+# itself was present and resolvable (2026-11-28). A clone of HEAD with the
 # one line restored carries the same collision and dials nothing; `ROOT=`
 # evaluates it by `path:`.
 #
@@ -24,6 +24,7 @@ set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd "$here/../.." && pwd -P)"
+. "$repo/tests/lib/fixture-tree.sh"
 cd "$repo" || exit 2
 
 gate="$repo/scripts/task/kernel-collision-check.sh"
@@ -33,13 +34,13 @@ command -v nix >/dev/null || { echo "fixture: no nix" >&2; exit 2; }
 PRE=b8d201144ab35c52f29fd90f9f912fbeab45960c # 45dde4c9^, mkOverride 1500
 fail=0
 tmp=$(mktemp -d)
-trap 'git -C "$repo" worktree remove --force "$tmp/wt" 2>/dev/null; rm -rf "$tmp"' EXIT
+trap 'rm -rf "$tmp"' EXIT
 
-# 1. The pre-fix tree: eisen must collide, minyx must not. HEAD's worktree with
-# the historic line back, plus the submodule content a path eval needs — git
-# worktrees carry gitlinks, so the two checked-out submodules are copied in.
-git -C "$repo" worktree add --detach "$tmp/wt" HEAD >/dev/null 2>&1 ||
-  { echo "fixture: cannot add a worktree" >&2; exit 2; }
+# 1. The pre-fix tree: eisen must collide, minyx must not. HEAD's clone with
+# the historic line back, plus the submodule content a path eval needs — a
+# checkout leaves gitlinks empty, so the two submodules are copied in.
+fixture_tree "$tmp/wt" HEAD ||
+  { echo "fixture: cannot materialise the tree" >&2; exit 2; }
 for sub in modules/secrets projects/neocities-dragoncourt; do
   [ -d "$repo/$sub" ] || continue
   mkdir -p "$tmp/wt/$(dirname "$sub")"

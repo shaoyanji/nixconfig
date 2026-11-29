@@ -5,7 +5,7 @@
 # The gate refuses a SKILL.md whose table restates task `desc` cells at scale —
 # three mirroring rows in one skill is the hard verdict, a mirror that will
 # drift the next time the desc changes. The mistake is seeded, not replayed: a
-# scratch worktree's `checks` SKILL.md gains three rows whose rest-cells are
+# scratch clone's `checks` SKILL.md gains three rows whose rest-cells are
 # task descs verbatim. The descs are pulled from `task --list-all --json` at
 # run time so the seed tracks the live surface. HEAD must stay clean.
 #
@@ -14,6 +14,7 @@ set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd "$here/../.." && pwd)"
+. "$repo/tests/lib/fixture-tree.sh"
 command -v git >/dev/null && command -v python3 >/dev/null ||
   { echo "fixture: need git and python3" >&2; exit 2; }
 
@@ -31,10 +32,10 @@ for t in json.load(sys.stdin)["tasks"]:
 [ "${#seeds[@]}" -eq 3 ] || { echo "fixture: need 3 task descs, got ${#seeds[@]}" >&2; exit 2; }
 
 tmp="$(mktemp -d)"
-trap 'git -C "$repo" worktree remove --force "$tmp/wt" 2>/dev/null; rm -rf "$tmp"' EXIT
+trap 'rm -rf "$tmp"' EXIT
 
-git -C "$repo" worktree add --detach "$tmp/wt" HEAD >/dev/null 2>&1 ||
-  { echo "fixture: cannot add worktree" >&2; exit 2; }
+fixture_tree "$tmp/wt" HEAD ||
+  { echo "fixture: cannot materialise the tree" >&2; exit 2; }
 
 fail=0
 

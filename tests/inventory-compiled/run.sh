@@ -7,10 +7,10 @@
 # a declared `is_nix` contradicting `kind`, and a flake-built host the
 # inventory row has but the flake does not (coverage.missing). No break is on
 # record — the checks landed with the compiled inventory — so the mistakes are
-# seeded in a scratch worktree: burgernas's `is_nix` flips to true (its kind is
+# seeded in a scratch clone: burgernas's `is_nix` flips to true (its kind is
 # external), and a phantom `[hosts.fixture-phantom]` nixos row is appended —
 # the flake does not build it, so coverage must name it. No `?submodules=1`:
-# a worktree does not check out the secrets gitlink, and these drvs force
+# a clone does not check out the secrets gitlink, and these drvs force
 # nothing in it. ~4 s per drv.
 #
 # Exit: 0 every case behaves, 1 a case regressed, 2 the fixture cannot run.
@@ -18,16 +18,17 @@ set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd "$here/../.." && pwd)"
+. "$repo/tests/lib/fixture-tree.sh"
 command -v git >/dev/null && command -v nix >/dev/null ||
   { echo "fixture: need git and nix" >&2; exit 2; }
 sys=$(nix eval --impure --raw --expr builtins.currentSystem) ||
   { echo "fixture: no currentSystem" >&2; exit 2; }
 
 tmp="$(mktemp -d)"
-trap 'git -C "$repo" worktree remove --force "$tmp/wt" 2>/dev/null; rm -rf "$tmp"' EXIT
+trap 'rm -rf "$tmp"' EXIT
 
-git -C "$repo" worktree add --detach "$tmp/wt" HEAD >/dev/null 2>&1 ||
-  { echo "fixture: cannot add worktree" >&2; exit 2; }
+fixture_tree "$tmp/wt" HEAD ||
+  { echo "fixture: cannot materialise the tree" >&2; exit 2; }
 
 build() { (cd "$tmp/wt" && nix build --no-link --builders "" ".#checks.${sys}.$1" 2>&1); }
 

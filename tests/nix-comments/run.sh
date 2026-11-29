@@ -11,25 +11,26 @@
 # tree went green. The gate must refuse that tree and the pointer, and HEAD must
 # stay clean.
 #
-# The seeded case edits a tracked file in a scratch worktree so the flake source
-# carries it; the worktree is reset between cases. The replay checks the past
-# commit out as its own worktree and runs today's gate there.
+# The seeded case edits a tracked file in a scratch clone so the flake source
+# carries it; the clone is reset between cases. The replay checks the past
+# commit out as its own clone and runs today's gate there.
 #
 # Exit: 0 every case behaves, 1 a case regressed, 2 the fixture cannot run.
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd "$here/../.." && pwd)"
+. "$repo/tests/lib/fixture-tree.sh"
 for tool in git jq; do
   command -v "$tool" >/dev/null || { echo "fixture: no $tool" >&2; exit 2; }
 done
 
 tmp="$(mktemp -d)"
-trap 'git -C "$repo" worktree remove --force "$tmp/wt" 2>/dev/null; git -C "$repo" worktree remove --force "$tmp/past" 2>/dev/null; rm -rf "$tmp"' EXIT
+trap 'rm -rf "$tmp"' EXIT
 
-git -C "$repo" worktree add --detach "$tmp/wt" HEAD >/dev/null 2>&1 ||
-  { echo "fixture: cannot add worktree" >&2; exit 2; }
-# The worktree is HEAD's tree plus the gate the author is editing: judging a
+fixture_tree "$tmp/wt" HEAD ||
+  { echo "fixture: cannot materialise the tree" >&2; exit 2; }
+# The clone is HEAD's tree plus the gate the author is editing: judging a
 # ceiling with the script HEAD records would pass a change to the script itself.
 # Committed, the two are the same file.
 cp "$repo/scripts/task/nix-comments.sh" "$tmp/wt/scripts/task/nix-comments.sh"
@@ -52,8 +53,8 @@ fi
 # Reset only the seeded file: a whole-tree checkout would also restore HEAD's
 # copy of the gate script over the working tree's.
 git -C "$tmp/wt" checkout -- flake/check-inventory.nix >/dev/null 2>&1
-git -C "$repo" worktree add --detach "$tmp/past" 2ca9a316 >/dev/null 2>&1 ||
-  { echo "fixture: cannot add the past worktree" >&2; exit 2; }
+fixture_tree "$tmp/past" 2ca9a316 ||
+  { echo "fixture: cannot materialise the past tree" >&2; exit 2; }
 out=$(cd "$tmp/past" && bash scripts/task/nix-comments.sh 2>&1); rc=$?
 if [ $rc -eq 0 ] && grep -q '6513/6495' <<<"$out"; then
   echo "ok   2ca9a316's own gate waved 6513/6495 through — the hole reproduced"

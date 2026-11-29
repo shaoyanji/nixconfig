@@ -5,7 +5,7 @@
 # lane `deepseek/deepseek-v4.1-flash-1017-free` — a `-free` suffix, not the
 # `:free` contract the guard greps — before any declared exception existed,
 # and the gate refused it (a262147a added the declaration). The mistake never
-# lived on a committed tree, so it is seeded, not replayed: a worktree's
+# lived on a committed tree, so it is seeded, not replayed: a clone's
 # config.yaml gets the same shape — a `-free` id with no declaration, i.e. a
 # model bump that drops the contract — and the gate must refuse, id named.
 #
@@ -14,13 +14,14 @@ set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd "$here/../.." && pwd)"
+. "$repo/tests/lib/fixture-tree.sh"
 command -v git >/dev/null || { echo "fixture: no git" >&2; exit 2; }
 
 tmp="$(mktemp -d)"
-trap 'git -C "$repo" worktree remove --force "$tmp/wt" 2>/dev/null; rm -rf "$tmp"' EXIT
+trap 'rm -rf "$tmp"' EXIT
 
-git -C "$repo" worktree add --detach "$tmp/wt" HEAD >/dev/null 2>&1 ||
-  { echo "fixture: cannot add worktree" >&2; exit 2; }
+fixture_tree "$tmp/wt" HEAD ||
+  { echo "fixture: cannot materialise the tree" >&2; exit 2; }
 
 persona="$tmp/wt/modules/user/ai/hermes-persona/config.yaml"
 fail=0

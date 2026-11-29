@@ -7,9 +7,9 @@
 # modules.toml knob whose `path` names no file, an inventory `managed` that is
 # not a boolean, and site JavaScript that no longer parses. No break is on
 # record — the checks landed with the compiled registries — so the mistakes
-# are seeded in a scratch worktree: knobs.ai's `path` points at a file that
+# are seeded in a scratch clone: knobs.ai's `path` points at a file that
 # does not exist, frieren's `managed` becomes a string, and a syntax error is
-# appended to lib/site/aki.js. No `?submodules=1`: a worktree does not check
+# appended to lib/site/aki.js. No `?submodules=1`: a clone does not check
 # out the secrets gitlink, and these drvs force nothing in it.
 #
 # Exit: 0 every case behaves, 1 a case regressed, 2 the fixture cannot run.
@@ -17,14 +17,15 @@ set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd "$here/../.." && pwd)"
+. "$repo/tests/lib/fixture-tree.sh"
 command -v git >/dev/null && command -v nix >/dev/null ||
   { echo "fixture: need git and nix" >&2; exit 2; }
 
 tmp="$(mktemp -d)"
-trap 'git -C "$repo" worktree remove --force "$tmp/wt" 2>/dev/null; rm -rf "$tmp"' EXIT
+trap 'rm -rf "$tmp"' EXIT
 
-git -C "$repo" worktree add --detach "$tmp/wt" HEAD >/dev/null 2>&1 ||
-  { echo "fixture: cannot add worktree" >&2; exit 2; }
+fixture_tree "$tmp/wt" HEAD ||
+  { echo "fixture: cannot materialise the tree" >&2; exit 2; }
 mkdir -p "$tmp/wt/scripts/task"
 cp "$repo/scripts/task/checks-compile.sh" "$tmp/wt/scripts/task/"
 cp "$repo/flake/checks.nix" "$tmp/wt/flake/checks.nix"

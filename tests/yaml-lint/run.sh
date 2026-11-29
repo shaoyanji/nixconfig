@@ -5,7 +5,7 @@
 #
 # A YAML file that stops parsing only fails when a consumer reads it — the
 # shared failure mode the gate exists for. The mistake is seeded: a tracked
-# workflow file in a scratch worktree gains an unclosed flow sequence. `yq`
+# workflow file in a scratch clone gains an unclosed flow sequence. `yq`
 # must reject it and the loop must name the file; HEAD must stay clean.
 #
 # Exit: 0 every case behaves, 1 a case regressed, 2 the fixture cannot run.
@@ -13,14 +13,15 @@ set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd "$here/../.." && pwd)"
+. "$repo/tests/lib/fixture-tree.sh"
 command -v git >/dev/null && command -v yq >/dev/null ||
   { echo "fixture: need git and yq" >&2; exit 2; }
 
 tmp="$(mktemp -d)"
-trap 'git -C "$repo" worktree remove --force "$tmp/wt" 2>/dev/null; rm -rf "$tmp"' EXIT
+trap 'rm -rf "$tmp"' EXIT
 
-git -C "$repo" worktree add --detach "$tmp/wt" HEAD >/dev/null 2>&1 ||
-  { echo "fixture: cannot add worktree" >&2; exit 2; }
+fixture_tree "$tmp/wt" HEAD ||
+  { echo "fixture: cannot materialise the tree" >&2; exit 2; }
 
 fail=0
 

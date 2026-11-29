@@ -5,22 +5,23 @@
 # The trap class: `${var:-default}` inside a writeShell* indented string is Nix
 # interpolation, and Nix parses `var:-default` as a URI literal — the script
 # ships a literal where an expansion was meant, with no eval error. The mistake
-# is seeded: a scratch worktree gains one staged .nix file carrying exactly
+# is seeded: a scratch clone gains one staged .nix file carrying exactly
 # that. The checker scans the index, so the file is `git add`ed inside the
-# worktree (its HEAD is untouched). It must be named; HEAD must stay clean.
+# clone (its HEAD is untouched). It must be named; HEAD must stay clean.
 #
 # Exit: 0 every case behaves, 1 a case regressed, 2 the fixture cannot run.
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd "$here/../.." && pwd)"
+. "$repo/tests/lib/fixture-tree.sh"
 command -v git >/dev/null || { echo "fixture: no git" >&2; exit 2; }
 
 tmp="$(mktemp -d)"
-trap 'git -C "$repo" worktree remove --force "$tmp/wt" 2>/dev/null; rm -rf "$tmp"' EXIT
+trap 'rm -rf "$tmp"' EXIT
 
-git -C "$repo" worktree add --detach "$tmp/wt" HEAD >/dev/null 2>&1 ||
-  { echo "fixture: cannot add worktree" >&2; exit 2; }
+fixture_tree "$tmp/wt" HEAD ||
+  { echo "fixture: cannot materialise the tree" >&2; exit 2; }
 
 fail=0
 

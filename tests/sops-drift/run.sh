@@ -4,7 +4,7 @@
 #
 # The drift class: a sops file's embedded `.sops.age[]` recipients no longer
 # matching `.sops.yaml` — the un-rekeyed file that decrypts on fewer hosts than
-# the config promises. The mistake is seeded: a scratch worktree's
+# the config promises. The mistake is seeded: a scratch clone's
 # modules/secrets.yaml loses its first age recipient block, which `yq` removes
 # cleanly so the file still parses — only the recipient set drifts. The check
 # must name the file; HEAD must stay clean. No secret is decrypted: the gate
@@ -15,14 +15,15 @@ set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd "$here/../.." && pwd)"
+. "$repo/tests/lib/fixture-tree.sh"
 command -v git >/dev/null && command -v yq >/dev/null ||
   { echo "fixture: need git and yq" >&2; exit 2; }
 
 tmp="$(mktemp -d)"
-trap 'git -C "$repo" worktree remove --force "$tmp/wt" 2>/dev/null; rm -rf "$tmp"' EXIT
+trap 'rm -rf "$tmp"' EXIT
 
-git -C "$repo" worktree add --detach "$tmp/wt" HEAD >/dev/null 2>&1 ||
-  { echo "fixture: cannot add worktree" >&2; exit 2; }
+fixture_tree "$tmp/wt" HEAD ||
+  { echo "fixture: cannot materialise the tree" >&2; exit 2; }
 
 fail=0
 

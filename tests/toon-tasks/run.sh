@@ -5,7 +5,7 @@
 # The gate holds the agent boundary on the taskfile plane: a cmds line may not
 # hand JSON to a reader with a bare `| toon -e` (that is toon_emit's job in
 # scripts/task/toon-io.sh) nor hand-case `{{.FORMAT}}`. The mistake is seeded:
-# a scratch worktree's checks.yml gains one cmds line piping to `toon -e`
+# a scratch clone's checks.yml gains one cmds line piping to `toon -e`
 # directly — the spell the gate was written to refuse. Only cmds blocks are
 # scanned, so the seed is a real cmd entry, not prose. HEAD must stay clean.
 #
@@ -14,13 +14,14 @@ set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd "$here/../.." && pwd)"
+. "$repo/tests/lib/fixture-tree.sh"
 command -v git >/dev/null || { echo "fixture: no git" >&2; exit 2; }
 
 tmp="$(mktemp -d)"
-trap 'git -C "$repo" worktree remove --force "$tmp/wt" 2>/dev/null; rm -rf "$tmp"' EXIT
+trap 'rm -rf "$tmp"' EXIT
 
-git -C "$repo" worktree add --detach "$tmp/wt" HEAD >/dev/null 2>&1 ||
-  { echo "fixture: cannot add worktree" >&2; exit 2; }
+fixture_tree "$tmp/wt" HEAD ||
+  { echo "fixture: cannot materialise the tree" >&2; exit 2; }
 
 fail=0
 

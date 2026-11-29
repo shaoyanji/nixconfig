@@ -3,7 +3,7 @@
 #
 # The gate holds flake/check-inventory.nix honest in both directions — a
 # checks:* task with no row and a row naming no task are both exit 1. The
-# mistake is seeded: a scratch worktree's inventory loses one row
+# mistake is seeded: a scratch clone's inventory loses one row
 # (`checks:repo:paths`), leaving a gate nobody classified — the drift a rename
 # or a careless delete produces. `check.sh verify` must refuse it; HEAD must
 # stay clean.
@@ -13,13 +13,14 @@ set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd "$here/../.." && pwd)"
+. "$repo/tests/lib/fixture-tree.sh"
 command -v git >/dev/null || { echo "fixture: no git" >&2; exit 2; }
 
 tmp="$(mktemp -d)"
-trap 'git -C "$repo" worktree remove --force "$tmp/wt" 2>/dev/null; rm -rf "$tmp"' EXIT
+trap 'rm -rf "$tmp"' EXIT
 
-git -C "$repo" worktree add --detach "$tmp/wt" HEAD >/dev/null 2>&1 ||
-  { echo "fixture: cannot add worktree" >&2; exit 2; }
+fixture_tree "$tmp/wt" HEAD ||
+  { echo "fixture: cannot materialise the tree" >&2; exit 2; }
 
 fail=0
 

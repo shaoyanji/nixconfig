@@ -8,21 +8,22 @@
 # through awk. The systemd unit's PATH has no awk, so the timer exited 127 every
 # minute from 2026-11-21 until c3d1447a supplied gawk. The checker resolves ROOT
 # from its own path, so a copy of the current script is placed inside the old
-# worktree; it must refuse the tree HEAD's module came from.
+# clone; it must refuse the tree HEAD's module came from.
 #
 # Exit: 0 every case behaves, 1 a case regressed, 2 the fixture cannot run.
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd "$here/../.." && pwd)"
+. "$repo/tests/lib/fixture-tree.sh"
 command -v git >/dev/null && command -v python3 >/dev/null ||
   { echo "fixture: need git and python3" >&2; exit 2; }
 
 tmp="$(mktemp -d)"
-trap 'git -C "$repo" worktree remove --force "$tmp/wt" 2>/dev/null; rm -rf "$tmp"' EXIT
+trap 'rm -rf "$tmp"' EXIT
 
-git -C "$repo" worktree add --detach "$tmp/wt" 0e46552e >/dev/null 2>&1 ||
-  { echo "fixture: cannot add worktree at 0e46552e" >&2; exit 2; }
+fixture_tree "$tmp/wt" 0e46552e ||
+  { echo "fixture: cannot materialise the tree at 0e46552e" >&2; exit 2; }
 mkdir -p "$tmp/wt/scripts/task"
 cp "$repo/scripts/task/shell-inputs.py" "$tmp/wt/scripts/task/"
 

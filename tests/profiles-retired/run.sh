@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fixture for checks:profiles:retired — seeds in a scratch worktree (built from
+# Fixture for checks:profiles:retired — seeds in a scratch clone (built from
 # HEAD, script under test installed over it):
 #   1. a never-enabled enable-gated profile → exit 1 naming it
 #   2. the same module enabled via mkDefault in another module → passes
@@ -8,12 +8,13 @@
 set -uo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd "$here/../.." && pwd)"
+. "$repo/tests/lib/fixture-tree.sh"
 command -v git >/dev/null || { echo "fixture: need git" >&2; exit 2; }
 
 tmp="$(mktemp -d)"
-trap 'git -C "$repo" worktree remove --force "$tmp/wt" 2>/dev/null; rm -rf "$tmp"' EXIT
-git -C "$repo" worktree add --detach "$tmp/wt" HEAD >/dev/null 2>&1 ||
-  { echo "fixture: cannot add worktree" >&2; exit 2; }
+trap 'rm -rf "$tmp"' EXIT
+fixture_tree "$tmp/wt" HEAD ||
+  { echo "fixture: cannot materialise the tree" >&2; exit 2; }
 mkdir -p "$tmp/wt/scripts/task"
 cp "$repo/scripts/task/profiles-retired-check.sh" "$tmp/wt/scripts/task/"
 

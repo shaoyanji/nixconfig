@@ -30,10 +30,6 @@ mkdir -p "$(dirname "$STATE")"
 die() { printf 'pane-backoff: %s\n' "$*" >&2; exit 2; }
 command -v jq >/dev/null || die "jq is not on PATH"
 
-level_of() { jq -r --arg p "$1" '.[$p].level // 0' "$STATE"; }
-last_of()  { jq -r --arg p "$1" '.[$p].last // 0' "$STATE"; }
-wait_for() { printf '%s' "${RINGS[$1]}"; }
-
 write_state() {
   local tmp
   tmp=$(mktemp "${STATE}.XXXXXX")
@@ -41,9 +37,30 @@ write_state() {
   mv -f "$tmp" "$STATE"
 }
 
+# One-time migration: fold any `session:window.pane` keys into `session:window`,
+# keeping the HIGHER level so a pane cannot evade its backoff by the rename.
+jq 'reduce keys[] as $k (.;
+  if ($k | contains(".")) then
+    ($k | split(".")[0]) as $base |
+    (.[$k].level // 0) as $lvl |
+    (.[$base].level // 0) as $blvl |
+    (if $blvl >= $lvl then .[$base] else .[$k] end) as $keep |
+    .[$base] = $keep | del(.[$k])
+  else . end
+)' "$STATE" | write_state
+
+level_of() { jq -r --arg p "$1" '.[$p].level // 0' "$STATE"; }
+last_of()  { jq -r --arg p "$1" '.[$p].last // 0' "$STATE"; }
+wait_for() { printf '%s' "${RINGS[$1]}"; }
+
 now=$(date +%s)
 op=${1:-status}
 pane=${2:-}
+
+# Normalize: pane-watch emits `session:window.pane`, tmux targets use
+# `session:window`. Both name the same pane and must share ONE backoff state.
+normalize() { printf '%s' "${1%%.*}"; }
+pane=$(normalize "$pane")
 
 case "$op" in
   due)

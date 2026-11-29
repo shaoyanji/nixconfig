@@ -14,6 +14,12 @@
 # double quotes only, so those two assertions were silent for two of HTML's three
 # quoting forms.
 #
+# The historical red is `986a59b4^`: that build installed `cv-energy.pdf` and
+# `cv-energy-de.pdf` while no page linked them, so both were reachable only by
+# guessing the filename. The fixture derives the shipped filenames from that
+# commit, proves both tailored CVs are named as orphans, then proves the linked
+# shape `986a59b4` shipped passes.
+#
 # The `--gap` pre-flight is exercised on both sides too: it passes a site whose
 # anchors lost `download` (which is not its question), and fails on an unlinked
 # PDF, an unshipped required PDF and a dead target.
@@ -42,6 +48,9 @@ a protocol-relative src is another origin
 an anchor without download fails
 a word merely containing download fails
 an unlinked PDF fails
+the real 986a59b4^ energy CV orphan fails
+the real 986a59b4^ German energy CV orphan fails
+the 986a59b4 linked tailored CVs pass
 a required PDF that was not shipped fails
 a dead internal link fails
 a PDF anchor to a missing file fails
@@ -60,6 +69,49 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 site="$tmp/site"
 
+# Read the mistake and its fix out of history before seeding anything. The PDF
+# list comes from the parent commit's own installs; the `cvTunedHref` half must
+# be absent there and present in the fix, or this is not replaying the orphan
+# that shipped.
+past_module="$tmp/matt-site-986a59b4-parent.nix"
+fixed_module="$tmp/matt-site-986a59b4.nix"
+fixed_shell="$tmp/matt-shell-986a59b4.html"
+git show 986a59b4^:lib/matt-site.nix >"$past_module" 2>/dev/null || {
+  echo "fixture: cannot read 986a59b4^:lib/matt-site.nix" >&2
+  exit 2
+}
+git show 986a59b4:lib/matt-site.nix >"$fixed_module" 2>/dev/null || {
+  echo "fixture: cannot read 986a59b4:lib/matt-site.nix" >&2
+  exit 2
+}
+git show 986a59b4:lib/matt/shell.html >"$fixed_shell" 2>/dev/null || {
+  echo "fixture: cannot read 986a59b4:lib/matt/shell.html" >&2
+  exit 2
+}
+past_pdfs=$(sed -n 's|.*\$out/\(cv[^[:space:]]*\.pdf\).*|\1|p' "$past_module" | sort -u)
+expected_past_pdfs='cv-de.pdf
+cv-energy-de.pdf
+cv-energy.pdf
+cv.pdf'
+[ "$past_pdfs" = "$expected_past_pdfs" ] || {
+  echo "fixture: 986a59b4^ installed unexpected PDFs:" >&2
+  printf '%s\n' "$past_pdfs" >&2
+  exit 2
+}
+mapfile -t past_pdf_list <<<"$past_pdfs"
+if grep -q 'cvTunedHref' "$past_module"; then
+  echo "fixture: 986a59b4^ already links the tailored CVs" >&2
+  exit 2
+fi
+grep -q 'cvTunedHref' "$fixed_module" || {
+  echo "fixture: 986a59b4 does not carry cvTunedHref" >&2
+  exit 2
+}
+grep -q '{{cvTunedHref}}' "$fixed_shell" || {
+  echo "fixture: 986a59b4's shell does not render cvTunedHref" >&2
+  exit 2
+}
+
 reset() {
   rm -rf "$site"
   mkdir -p "$site"
@@ -70,6 +122,24 @@ reset() {
 pdf() {
   mkdir -p "$site/$(dirname "$1")"
   printf '%%PDF-1.7\nfixture\n' >"$site/$1"
+}
+
+# The artifact shape at 986a59b4^: every PDF the build installed, with each
+# locale's home linking only its full CV. `linked` adds the two anchors the fix
+# commit added, so the same filenames pass rather than a merely smaller set.
+past_shape() { # unlinked|linked
+  local p
+  reset
+  for p in "${past_pdf_list[@]}"; do
+    pdf "$p"
+  done
+  mkdir -p "$site/de"
+  if [ "$1" = linked ]; then
+    printf '%s\n' '<a class="cv" href="../cv-de.pdf" download>Lebenslauf</a>
+<a class="cv tuned" href="../cv-energy-de.pdf" download>Energie-Lebenslauf</a>' >"$site/de/index.html"
+  else
+    printf '%s\n' '<a class="cv" href="../cv-de.pdf" download>Lebenslauf</a>' >"$site/de/index.html"
+  fi
 }
 
 fail=0
@@ -154,6 +224,28 @@ pdf cv.pdf
 check "an unlinked PDF fails" index.html \
   '<p>nothing links the CV</p>' \
   1 "no page links cv.pdf" cv.pdf
+
+# 986a59b4^ installed both tailored energy CVs, but only the full CV anchors
+# existed. The first red is the English orphan, the second the German one; both
+# must be named rather than folded into one count.
+past_shape unlinked
+check "the real 986a59b4^ energy CV orphan fails" index.html \
+  '<a class="cv" href="cv.pdf" download>CV</a>' \
+  1 "no page links cv-energy.pdf" "${past_pdf_list[@]}"
+
+past_shape unlinked
+check "the real 986a59b4^ German energy CV orphan fails" index.html \
+  '<a class="cv" href="cv.pdf" download>CV</a>' \
+  1 "no page links cv-energy-de.pdf" "${past_pdf_list[@]}"
+
+# The fix commit added the tailored link beside the full one in both locales.
+# The same four filenames then pass, so the red above is the missing link rather
+# than the presence of a tailored PDF itself.
+past_shape linked
+check "the 986a59b4 linked tailored CVs pass" index.html \
+  '<a class="cv" href="cv.pdf" download>CV</a>
+<a class="cv tuned" href="cv-energy.pdf" download>Energy CV</a>' \
+  0 "all 4 PDFs are linked" "${past_pdf_list[@]}"
 
 reset
 pdf cv.pdf

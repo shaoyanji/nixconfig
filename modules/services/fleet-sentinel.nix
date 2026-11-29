@@ -112,9 +112,9 @@
         REASONS+=("failed-units:''${#FAILED_UNITS[@]}")
       fi
 
-      # `absent` stays reserved for "installed nowhere on this host". A host that
-      # cannot see systemd gets `unobservable`, a value no consumer can read as
-      # success; the single unit-status-unobservable reason already names why.
+      # `absent` is reserved for a positive not-found answer. If the manager cannot
+      # prove that, the result is `unknown`; `unobservable` is for a host with no
+      # manager at all and is already named once as `unit-status-unobservable`.
       unit_result() {
         local u="$1"
         if [ "$UNIT_OBSERVER" != "systemd" ]; then
@@ -122,14 +122,24 @@
           return
         fi
         if ! systemctl cat "$u" >/dev/null 2>&1; then
-          printf 'absent'
+          local load_state
+          if load_state="$(systemctl show "$u" -p LoadState --value 2>/dev/null)" && [ "$load_state" = "not-found" ]; then
+            printf 'absent'
+          else
+            printf 'unknown'
+          fi
           return
         fi
-        systemctl show -p Result --value "$u" 2>/dev/null || printf 'unknown'
+        local result
+        if result="$(systemctl show -p Result --value "$u" 2>/dev/null)" && [ -n "$result" ]; then
+          printf '%s' "$result"
+        else
+          printf 'unknown'
+        fi
       }
 
-      # A unit that has never run reports "success" with no timestamp; treat
-      # absent/unknown as neutral rather than degraded (fresh installs exist).
+      # A unit that has never run reports "success" with no timestamp. Absence
+      # is explicit neutral evidence; an unknown result degrades by name below.
       WATCH_JSON="{}"
       # `-` is a no-op sentinel so an empty watchUnits list cannot emit the
       # invalid shell `for u in ; do`.
@@ -137,9 +147,10 @@
         [ "$u" = "-" ] && continue
         r="$(unit_result "$u")"
         case "$r" in
-          # `absent` is neutral and `unobservable` is reported once above, so
-          # neither repeats per unit.
-          success|absent|unknown|unobservable) ;;
+          # `absent` is an explicit neutral answer and `unobservable` is reported
+          # once above; an unknown result cannot mean success, so it degrades.
+          success) ;;
+          absent|unobservable) ;;
           *) REASONS+=("unit-failed:$u:$r") ;;
         esac
         WATCH_JSON="$(printf '%s' "$WATCH_JSON" | jq -c --arg k "$u" --arg v "$r" '. + {($k): $v}')"
@@ -598,11 +609,10 @@ in {
       default = [];
       description = ''
         Jobs whose last result should degrade the sentinel when not `success`.
-        The default set on frieren is the backup/upgrade chain; a host without
-        those units records `absent` and stays neutral. A host with no systemd
-        manager at all records `unobservable` and degrades with
-        `unit-status-unobservable` — it must never report a unit it cannot see
-        as healthy.
+        `absent` is recorded only when systemd positively answers not-found and
+        is neutral because the host proved the unit is not installed. A manager
+        that cannot prove that records `unknown` and degrades; a host with no
+        systemd manager records `unobservable` as `unit-status-unobservable`.
       '';
     };
 

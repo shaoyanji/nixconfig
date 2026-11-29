@@ -8406,35 +8406,22 @@
         tasks = ["lumi:status" "lumi:timers" "lumi:vault:sync" "lumi:qmd:index" "lumi:debian:update" "lumi:hm:switch" "lumi:hm:update" "clanker:closure" "checks:host"];
       };
       body = ''
-        The control-plane shape is deliberate: `scripts/task/lumi-control.sh` is the
-        small implementation verb set, `taskfiles/infra.yml` exposes the discoverable
-        operator surface, and user systemd units own mutation. The Home Manager lane
-        requires a clean checkout because clanker builds `git archive HEAD`; it
-        imports that exact `activationPackage` closure and runs the closure's pinned
-        `activate` locally, so no local compile or version-mismatched home-manager CLI
-        participates. A legacy nix-env profile is converted once with the already-live
-        generation's home-path, because `nix-env -i` would need a forbidden local
-        buildenv realization under `max-jobs = 0`. The update lane is an explicit
-        fast-forward merge of `origin/main`: dirty, ahead, diverged, non-main or
-        noncanonical-remote checkouts fail closed, and `pull.rebase` is never allowed
-        to reinterpret the lane. GitHub network lanes use `gh auth git-credential`
-        with terminal prompts disabled.
+        `lumi-control.sh` is the verb set, `taskfiles/infra.yml` the operator
+        surface, and user systemd units own mutation. The Home Manager lane needs a
+        clean checkout because clanker builds `git archive HEAD` and lumi runs that
+        closure's pinned `activate` locally; a legacy nix-env profile was converted
+        once with the live generation's home path, since `nix-env -i` needs a
+        forbidden buildenv realization under `max-jobs = 0`. The update and vault
+        lanes are fast-forward-only and fail closed on a dirty, ahead or
+        noncanonical-remote checkout; the vault's own record is
+        obsidian-vault-sync-lanes-2026-11-29.
 
-        `~/vaults/personal` is the canonical cloud-host checkout of
-        `shaoyanji/Obsidian-Git-Sync` on `main`; the vault lane verifies that remote
-        and branch before merging. qmd memory queries use `zeroclaw-qmd`, whose binary
-        comes from `pkgs.llm-agents.qmd`, while the systemd-owned memory unit
-        refreshes the shared vault and nixconfig collections in one index. ZeroClaw
-        redirects caches into `~/.zeroclaw/cache`, so lumi bridges exactly `cache/qmd`
-        to `~/.cache/qmd`; both lanes then open the same SQLite database without
-        globalizing the rest of the agent cache. Because qmd opens even search indexes
-        in SQLite WAL mode, ZeroClaw's otherwise read-only home sandbox whitelists
-        only `~/.cache/qmd` for writes; the vault stays read-only. The timers avoid
-        the fleet's 03:00-05:30 quiet window. `devji` linger is an imperative Debian
-        prerequisite recorded in inventory because Home Manager cannot declare it.
-        Both maintenance timers are loaded; one activation remains, then proof is one
-        vault/qmd lane and one clean-main Home Manager lane completing, with qmd
-        search answering in the ZeroClaw sandbox.
+        `zeroclaw-qmd` comes from `pkgs.llm-agents.qmd`; ZeroClaw redirects caches to
+        `~/.zeroclaw/cache`, so lumi bridges `cache/qmd` to `~/.cache/qmd` and both
+        lanes open the same SQLite database. qmd opens its index read-write even to
+        search (WAL), so the sandbox whitelists only `~/.cache/qmd`; the vault stays
+        read-only. `devji` linger is an imperative Debian prerequisite recorded in
+        inventory; both timers are loaded, one activation remains.
       '';
     };
     zeroclaw-hermes-chain-truth = {
@@ -8449,15 +8436,13 @@
         tasks = ["checks:host"];
       };
       body = ''
-        Standing rule for lumi's only resident agent: Hermes' config is the fleet's
-        current provider-chain record, while zeroclaw.nix carries ZeroClaw's adapted
-        expression of it. Main Hermes OAuth/Nous is unavailable to ZeroClaw, so its
-        chain starts at Hermes fallback 1. `context_window` is the lane's served
-        window; `max_context_tokens` is the smaller operating budget. Tavily is the
-        primary search lane because ai-services-shared-env carries TAVILY_API_KEY;
-        keyless lanes are fallback, not the design. Proof of repair requires one
-        real Telegram ingress turn and evidence of the returned reply; a webhook
-        probe exercises a different ingress path and never settles that claim.
+        Hermes' config is the provider-chain record; zeroclaw.nix is ZeroClaw's
+        adaptation of it. Main Hermes OAuth/Nous is unavailable there, so its chain
+        starts at fallback 1; `context_window` is the served window,
+        `max_context_tokens` the operating budget. Tavily leads because
+        ai-services-shared-env carries TAVILY_API_KEY; keyless lanes are fallback.
+        Proof of repair is one real Telegram ingress turn with the returned reply —
+        a webhook probe takes a different path and never settles it.
       '';
     };
     merge-cv-plan-2026-11-28 = {
@@ -8545,18 +8530,47 @@
         docs = ["docs/agent-turns.md" "docs/agent-context/HOME-PREAMBLE.md"];
       };
       body = ''
-        Measured first: nixconfig `git rev-list --left-right --count
-        main...origin/main` = 0 0 (HEAD 21db0cc7), the vault = 0 0 at 89cb086. No
-        push was lost; the "stale" reading came from the shared checkout.
-
-        A push request is a measurement first: count, push what is ahead, merge a
-        real divergence (`git merge origin/main`, no stash — the tree holds other
-        lanes' edits), never force-push. Unmerged origin heads are landings, not push
-        debt: remote-branch-landing-2026-11-28, merge-cv-plan-2026-11-28.
-
-        Zettels land by `git push origin`; the keybase `private` mirror follows
-        separately (336/38 — divergent, not stale) and never carries because origin
-        did. Narrative to the vault, decisions here.
+        Measured first: nixconfig `git rev-list --left-right --count main...origin/main`
+        = 0 0 (HEAD 21db0cc7), the vault = 0 0 at 89cb086. No push was lost; the
+        "stale" reading came from the shared checkout. A push request is a
+        measurement first: count, push what is ahead, merge a real divergence
+        (`git merge origin/main`, no stash — the tree holds other lanes' edits),
+        never force-push. Unmerged origin heads are landings, not push debt:
+        remote-branch-landing-2026-11-28, merge-cv-plan-2026-11-28. Zettels land by
+        `git push origin`; keybase `private` follows (divergent, not stale) per
+        obsidian-vault-sync-lanes-2026-11-29.
+      '';
+    };
+    obsidian-vault-sync-lanes-2026-11-29 = {
+      title = "The vault is one repo on origin/main; server lanes fast-forward or refuse, never merge";
+      kind = "decision";
+      status = "ACCEPTED";
+      date = "2026-11-29";
+      summary = "One repo, shaoyanji/Obsidian-Git-Sync on main: /Volumes/data/Obsidian-Git-Sync on the NAS, ~/vaults/personal elsewhere. lumi's daily timer, delphi's seeder, the lumi zettel publish lane and moto's phone pull each fast-forward origin/main or refuse a dirty, ahead or diverged checkout; zettels land by push then fast-forward. A refused sync is evidence, never a forced pull.";
+      links = ["push-and-vault-sync-2026-11-28" "lumi-autonomous-worker-plane"];
+      refs = {
+        hosts = ["lumi" "delphi" "moto"];
+        modules = [
+          "hosts/lumi.nix"
+          "hosts/delphi/configuration.nix"
+          "modules/nixoshmsymlinks.nix"
+          "scripts/task/lumi-control.sh"
+          "scripts/task/lumi-zettel-lane.sh"
+          "scripts/task/qmd-docs-index.sh"
+        ];
+        tasks = [
+          "lumi:vault:sync"
+          "lumi:qmd:index"
+          "moto:obsidian:sync"
+          "moto:obsidian:status"
+          "dev:qmd:vault:refresh"
+          "checks:qmd:vault"
+        ];
+      };
+      body = ''
+        Decision: nothing clones over a non-empty notes directory and no reader
+        resolves a divergence by force or merge: server lanes are ff-only, moto
+        rebases (the phone can carry local commits), keybase `private` follows origin.
       '';
     };
     byte-proof-turns-pin-falsified-2026-11-28 = {

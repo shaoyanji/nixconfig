@@ -254,6 +254,7 @@
         for f in "$INCOMING"/*.json; do
           [ -e "$f" ] || continue
           peer="$(basename "$f" .json)"
+          [ "$peer" != "$HOST" ] || continue
           peer_state="$(jq -r '.state // "unknown"' "$f" 2>/dev/null || true)"
           [ -n "$peer_state" ] || peer_state="unknown"
           PEER_AGE_H="$(awk -v now="$(date +%s)" -v mtime="$(stat -c %Y "$f" 2>/dev/null || echo 0)" \

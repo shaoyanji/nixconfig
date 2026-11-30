@@ -13,8 +13,12 @@ die() { printf 'pane-poll: %s\n' "$*" >&2; exit 2; }
 ROOT=$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "$ROOT"
 
-out=$(task agents:xs:list LIVE=1 FORMAT=json 2>/dev/null) ||
-  die "no ledger answer (endpoint down or no token)"
+out=$(task agents:xs:list LIVE=1 FORMAT=json 2>/dev/null) && rc=0 || rc=$?
+# A live collision makes the task exit 1 while still printing a valid frame —
+# dying on that exit is what killed the poll exactly when it mattered.
+if ! jq -e '.live' <<<"$out" >/dev/null 2>&1; then
+  die "no ledger answer (endpoint down or no token, task exit $rc)"
+fi
 
 n=$(jq '.live | length' <<<"$out")
 [ "${n:-0}" -gt 0 ] || { echo "pane-poll: nothing live"; exit 1; }

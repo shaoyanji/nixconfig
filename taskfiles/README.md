@@ -59,6 +59,12 @@ Quick reference to who owns each taskfile and where to go for lifecycle, deploym
 - `taskfiles/vera.yml` – LiveTerminal vera sandbox auth, SSH, Nix bring-up and GC (`vera:*`), implemented by `scripts/task/vera.sh`
 - `taskfiles/mail.yml` – ImprovMX forwarding aliases: temporary per-service addresses, expiry pruning, registry drift (`mail:*`), implemented by `scripts/task/mail-alias.sh`
 - `taskfiles/ops.yml` – sentinel/ledger, compiled skill index, knowledge graph, document budgets, eval benchmarks
+- `taskfiles/cal.yml` – Cal.com booking (`cal:*`): event types and slots, then book/cancel/reschedule, over the sops-held token
+- `taskfiles/freeapi.yml` – keyless free-API lane (`freeapi:*`) to apisfreellm.com: the repo's one call site, so its 1 req/s limit and row shape live in `scripts/task/freeapi.sh`; nothing secret goes through it
+- `taskfiles/gravatar.yml` – Gravatar OAuth token mint/renew into sops, profile check and signature (`gravatar:*`)
+- `taskfiles/images.yml` – generated-image pipeline (`images:*`): plates, batch generation, judging, variants, publish and GC; originals stay on the pool, never in the repo
+- `taskfiles/media.yml` – living-room Philips 65OLED759 playback (`media:*`) over UPnP AVTransport on 49152; recipe in `.agents/skills/philips-tv-cast`
+- `taskfiles/vox.yml` – vox explainer layer (`vox:*`) with its three model roles, optional engines, and doctor/battery checks; pinned in `flake/cli.nix`
 - `taskfiles/services-core.yml` – canonical `services:*` wrappers routed to `infra:*`
 - `taskfiles/services-legacy.yml` – deprecated wildcard aliases (`switch:*`, `boot:*`)
 

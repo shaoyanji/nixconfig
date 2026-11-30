@@ -165,11 +165,6 @@
                 url = "https://delphi.cloudforest-kardashev.ts.net:8446";
                 position = 4000;
               };
-              "DeepSeek Harness" = {
-                id = "d1a10001-0000-4000-8000-000000000005";
-                url = "https://delphi.cloudforest-kardashev.ts.net:8443";
-                position = 5000;
-              };
             };
           };
           "Frieren Mainframe" = {

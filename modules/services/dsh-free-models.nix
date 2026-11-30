@@ -5,10 +5,11 @@
 # with the box's ~30-minute auto-suspend; on delphi it is a unit, a tailnet
 # mount and a sentinel watch instead.
 #
-# Serves two loopback origins: the dashboard on `webPort` and the gateway on
-# `gatewayPort` (8326 is dsh's own default for the openai-gateway component —
-# the option exists so a tailnet mount pins it in one place). The gateway
-# mints its API key on first run under ~/.dsh/openai-gateway/api-key.
+# Serves ONE loopback origin: the gateway on `gatewayPort` (8326 is dsh's own
+# default for the openai-gateway component). The `free` profile bundles dsh-base
+# and the plugin — no web app — so nothing binds `webPort`; a dashboard needs
+# `@deepseek-ai/dsh-web-app` in the profile's bundles first. The gateway mints
+# its API key on first run under ~/.dsh/openai-gateway/api-key.
 {
   config,
   lib,
@@ -29,7 +30,7 @@ in {
     webPort = lib.mkOption {
       type = lib.types.port;
       default = 18900;
-      description = "Loopback port the dashboard binds; the tailnet mount proxies to it.";
+      description = "Loopback port a web-app profile would bind; the free profile has no web app, so nothing listens.";
     };
 
     gatewayPort = lib.mkOption {

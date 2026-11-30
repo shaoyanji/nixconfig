@@ -1489,15 +1489,6 @@ in {
           description = "Lane-aware research fetches: bulk on delphi, US through lumi, residential through frieren with conditional cache validation.";
           requires = ["fetch-broker.service"];
         };
-        # The dsh dashboard, back on its retired port — hosts/delphi/dsh-web.shadow.nix
-        # named 8443 the harness's home and nothing else has taken it.
-        dsh = {
-          port = 8443;
-          upstream = "http://127.0.0.1:${toString config.services.dshFreeModels.webPort}";
-          title = "Free models";
-          description = "dsh dashboard for the free-model roster (DeepSeek V4.1 Flash, Kimi K3, ...).";
-          requires = ["dsh-free-models.service"];
-        };
         # Machine-facing: OpenAI-compatible /v1, api-key gated (minted at first run under ~/.dsh/openai-gateway/). No card — a client reads this, not a browser.
         free-models = {
           port = 8327;

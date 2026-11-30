@@ -120,7 +120,6 @@ The port map — every tailnet mount and its loopback upstream, compiled in
 | Port | Service | Required unit | Upstream |
 | :--- | :--- | :--- | :--- |
 | 8327 | Free-model gateway (OpenAI-compatible relay, bearer key under `~/.dsh/openai-gateway/`) | `dsh-free-models.service` | gateway port |
-| 8443 | Free models dashboard (dsh's retired port, reused) | `dsh-free-models.service` | web port |
 | 8444 | System One decisions (`/v1/systemone`) | `systemone-decision-serve.service` | `127.0.0.1:8091` |
 | 8445 | Stirling PDF | `stirling-pdf.service` | `127.0.0.1:7351` |
 | 8446 | Service console (the compiled tailnet portal) | `nginx.service` | `127.0.0.1:8082` |

@@ -14,6 +14,8 @@ auth                 configure lt from the sops-rendered LiveTerminal token
 cli                  install or update the lt CLI
 ssh-config           refresh ~/.ssh/liveterminal.conf for vera
 status               auth, VPS, SSH, resource and Nix state
+probe                fixed SSH reachability/resource probe, no lt control-plane query
+nix-hello            prove Vera can run nixpkgs#hello through its Nix caches
 ssh [cmd...]         open a shell or run one command on vera
 up                   install or repair single-user Nix on vera
 gc                   run Nix garbage collection on vera
@@ -143,6 +145,12 @@ case "$cmd" in
     "$lt" vps list --json | jq -r '.items[] | [.name,.id,.state,((.confirmedResources.vcpus|tostring)+" vcpu"),((.confirmedResources.memoryMiB|tostring)+" MiB"),((.confirmedResources.rootDiskGiB|tostring)+" GiB")] | @tsv'
     echo '== ssh'
     ssh_vera 'printf "host=%s user=%s\n" "$(hostname)" "$(id -un)"; printf "cpu=%s mem_mib=" "$(nproc)"; awk "/MemTotal/{printf \"%d\", \$2/1024}" /proc/meminfo; printf "\n"; df -BG / | awk "NR==2{printf \"root=%s used=%s avail=%s use=%s\\n\", \$2,\$3,\$4,\$5}"; if [ -x "$HOME/.nix-profile/bin/nix" ]; then "$HOME/.nix-profile/bin/nix" --version; else echo "nix=absent"; fi'
+    ;;
+  probe)
+    ssh_vera 'printf "host=%s user=%s\n" "$(hostname)" "$(id -un)"; printf "cpu=%s mem_mib=" "$(nproc)"; awk "/MemTotal/{printf \"%d\", \$2/1024}" /proc/meminfo; printf "\n"; df -BG / | awk "NR==2{printf \"root=%s used=%s avail=%s use=%s\\n\", \$2,\$3,\$4,\$5}"; if [ -x "$HOME/.nix-profile/bin/nix" ]; then "$HOME/.nix-profile/bin/nix" --version; else echo "nix=absent"; fi'
+    ;;
+  nix-hello)
+    ssh_vera 'export PATH="$HOME/.nix-profile/bin:$PATH"; command -v nix >/dev/null 2>&1 || { echo "nix=absent" >&2; exit 1; }; nix run nixpkgs#hello'
     ;;
   ssh)
     ssh_vera "$@"

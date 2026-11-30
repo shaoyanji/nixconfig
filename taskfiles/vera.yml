@@ -35,6 +35,16 @@ tasks:
     cmds:
       - bash scripts/task/vera.sh status
 
+  vera:probe:
+    desc: Probe Vera over SSH for identity, CPU, memory, disk and Nix presence
+    cmds:
+      - bash scripts/task/vera.sh probe
+
+  vera:nix-hello:
+    desc: Prove Vera can run nixpkgs#hello through its configured Nix caches
+    cmds:
+      - bash scripts/task/vera.sh nix-hello
+
   vera:ssh:
     desc: Open a shell on vera, or run one command with `task vera:ssh -- '<cmd>'`
     cmds:

@@ -207,7 +207,7 @@
     description = "Bounded fixed lumi host inspection and maintenance controls. Mutating controls start systemd-owned lanes; they never edit units, packages, or Home Manager directly."
     version = "0.1.0"
     prompts = ["""
-    Use `fleet_host_control__system_stats` for machine memory, load, disk, pressure and fixed service state. Use status, journal, and nixconfig git aliases for fixed read-only inspection. Raw `shell` is not model-callable. Use `fleet_host_control__approved_shell` only when no fixed alias covers the command; it requires operator approval and remains constrained by the executable allowlist and risk policy. Mutating start aliases only queue the exact systemd-owned lane; inspect the corresponding status afterward.
+    Use `fleet_host_control__system_stats` for machine memory, load, disk, pressure and fixed service state. Use status, journal, nixconfig git, and fixed Vera aliases for read-only inspection. Raw `shell` is not model-callable. Use `fleet_host_control__approved_shell` only when no fixed alias covers the command; it requires operator approval and remains constrained by the executable allowlist and risk policy. Mutating start aliases only queue the exact systemd-owned lane; inspect the corresponding status afterward. Vera authentication and arbitrary Vera shell work are operator-only; never try to paste or copy the LiveTerminal token.
     """]
 
     [[tools]]
@@ -289,6 +289,30 @@
     command = ""
     target = "shell"
     locked_args = { command = "git -C ${cfg.repoDir} diff --stat" }
+
+    [[tools]]
+    name = "vera_status"
+    description = "Read-only fixed LiveTerminal auth, VPS, SSH, resource and Nix state for vera."
+    kind = "builtin"
+    command = ""
+    target = "shell"
+    locked_args = { command = "${veraControl}/bin/zeroclaw-vera status" }
+
+    [[tools]]
+    name = "vera_ssh_probe"
+    description = "Read-only fixed SSH probe of vera identity, CPU, memory, disk and Nix presence."
+    kind = "builtin"
+    command = ""
+    target = "shell"
+    locked_args = { command = "${veraControl}/bin/zeroclaw-vera probe" }
+
+    [[tools]]
+    name = "vera_nix_hello"
+    description = "Bounded proof that vera can run nixpkgs#hello through its configured Nix caches. Requires operator approval because it realizes a small artifact on vera."
+    kind = "builtin"
+    command = ""
+    target = "shell"
+    locked_args = { command = "${veraControl}/bin/zeroclaw-vera nix-hello" }
 
     [[tools]]
     name = "approved_shell"
@@ -423,6 +447,7 @@
         - `zeroclaw-scrape scrape URL` for one direct firecrawl-local extraction; `map URL` for link discovery; `crawl-start`, `crawl-status`, `crawl-fetch` for bounded asynchronous crawls.
         - `zeroclaw-scrape browser-start URL`, then `browser-status JOB` and `browser-fetch JOB`, for JavaScript/browser pages through clanker offload.
         - `zeroclaw-clanker status`, `nix-start ATTR`, `wait JOB`, `logs JOB`, `result JOB`, `cancel JOB`, `closure ATTR`, and `browser SCRIPT` are the only clanker compile/control lanes. They reject arbitrary remote shell commands and keep results in the workspace. Use `zeroclaw-agent-run` around `closure` or long waits.
+        - `fleet_host_control__vera_status` and `vera_ssh_probe` are the fixed read-only Vera inspection lanes; `vera_nix_hello` is the approval-gated proof lane. Vera token renewal, SSH config repair, arbitrary SSH, and project shell work are operator-only because they cross the LiveTerminal credential boundary. Never paste, print, copy, or probe the LiveTerminal token.
         - `http_request` may POST only to `http://127.0.0.1:3002` for firecrawl-local API orchestration; never use it as a general SSRF or credential probe. Omit `auth_secret` entirely for firecrawl-local; the loopback endpoint has no Authorization secret.
         - `zeroclaw-cloudinary-upload FILE [PUBLIC_ID]` only for artifacts inside the workspace.
         - `zeroclaw-zettel TITLE CLAIM LINK1 LINK2 [BODYFILE|-] [TAGCSV] [MOC]` writes a validated zettel packet into the workspace spool; it never writes the personal vault directly. Stage it only through `fleet_host_control__zettel_stage_start` (or `zeroclaw-lumi-unit start lumi-zettel-stage.service`), inspect `zettel_stage_status`, and publish a reviewed ready patch only through `zettel_publish_start` after explicit operator approval.
@@ -512,6 +537,35 @@
       -p ActiveEnterTimestamp -p MemoryCurrent -p MemoryMax -p CPUUsageNSec \
       --no-pager
   '';
+  veraTaskScript = pkgs.writeShellScript "vera-task.sh" (builtins.readFile ../../../scripts/task/vera.sh);
+  veraControl = pkgs.writeShellApplication {
+    name = "zeroclaw-vera";
+    runtimeInputs = with pkgs; [
+      bash
+      coreutils
+      curl
+      findutils
+      gawk
+      jq
+      openssh
+    ];
+    text = ''
+      set -eu
+      [ "$#" -eq 1 ] || {
+        echo "usage: zeroclaw-vera status|probe|nix-hello" >&2
+        exit 2
+      }
+      case "$1" in
+        status | probe | nix-hello)
+          exec bash ${veraTaskScript} "$1"
+          ;;
+        *)
+          echo "zeroclaw-vera: only the fixed read-only/proof Vera lanes are in the agent lane" >&2
+          exit 2
+          ;;
+      esac
+    '';
+  };
   systemStats = pkgs.writeShellApplication {
     name = "zeroclaw-system-stats";
     runtimeInputs = with pkgs; [
@@ -1472,6 +1526,8 @@
         "fleet_host_control__nixconfig_git_status"
         "fleet_host_control__nixconfig_git_log"
         "fleet_host_control__nixconfig_git_diff_stat"
+        "fleet_host_control__vera_status"
+        "fleet_host_control__vera_ssh_probe"
         "fleet_host_control__home_manager_switch_status"
         "fleet_host_control__home_manager_update_status"
         "fleet_host_control__zettel_stage_status"
@@ -1495,6 +1551,7 @@
         "zeroclaw-blog-publish"
         "zeroclaw-zettel"
         "zeroclaw-lumi-unit"
+        "zeroclaw-vera"
         "zeroclaw-clanker"
         "journalctl"
         "curl"
@@ -2148,6 +2205,7 @@ in {
       selfConfig
       zeroclawQmd
       lumiUnit
+      veraControl
       clankerControl
       systemStats
       scrapeTool

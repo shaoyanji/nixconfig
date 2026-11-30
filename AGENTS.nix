@@ -6205,34 +6205,12 @@
         docs = ["docs/appflow-board.md"];
       };
       body = ''
-        The board's nginx has no auth anywhere; the write routes widen tailnet
-        read exposure into arbitrary overwrite of status/stage/next_action on
-        any application record. The intended gate (from the code-review
-        comments on the routes): one shared bearer key in sops
-        (ai-services-shared-env or a dedicated secret), wired to nginx via
-        auth_request or a `map $http_authorization` gate applied only to the
-        two write locations — reads stay open as they are today.
-
-        Landed: `appflow-board-bearer` in modules/secrets.yaml, the map via
-        `sops.templates."appflow-board-write-auth.conf"` included from
-        `services.nginx.appendHttpConfig`, and `if ($appflow_write_ok = 0) {
-        return 403; }` on the two write locations. The key never enters the
-        store. Verified on a replica nginx: unauth POST -> 403 on both routes,
-        `Bearer <key>` POST -> 200, wrong key -> 403, unauth GET read -> 200.
-
-        Verified live 2026-11-25 against
-        https://delphi.cloudforest-kardashev.ts.net:8463 after the rebuild:
-        unauth POST 403 on both write routes, wrong key 403 on both,
-        `Bearer <key>` passes through — the upstream's own answers come
-        back (404 on a dead-id update and a param-less upsert; a real 200
-        needs a real row). Unauth GET read open: application-pipeline 200.
-        Side observation, unrelated to this gate: /api/applications
-        answers upstream 404 while application-pipeline 200s — the
-        archive's empty-result answer, pre-existing.
-
-        Exit: after the delphi rebuild, repeat the curl pair against
-        https://delphi.cloudforest-kardashev.ts.net:8463 and see the same
-        403/200 split — met 2026-11-25.
+        Landed: `appflow-board-bearer` in sops, a `map $http_authorization`
+        gate on the two write locations only, key never in the store. Verified
+        live on delphi 2026-11-25: unauth and wrong-key POST 403 on both write
+        routes, the right bearer passes upstream, reads stay open. The full
+        evidence matrix is commit 7571daca; the route contract is
+        docs/appflow-board.md.
       '';
     };
     devin-lane-image-daily-go-port = {

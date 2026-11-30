@@ -173,16 +173,24 @@ in {
     frequency = "*:0/15";
   };
 
-  # Sync runs wherever this host has completed the consent flow. The credentials
-  # are declared (sops); the token is state. A systemd condition is the declarative
-  # form of that dependency: the timer keeps ticking, the service is skipped where
-  # the token is absent (no red unit), and a host that finishes the flow starts
-  # syncing with no config change.
+  # Sync runs wherever this host has completed the consent flow: credentials are
+  # declared (sops), the token is state, and the condition below is the declarative
+  # form of that dependency — no token, no unit, rather than a red one. The pair
+  # is retried once, because one flaky collection (a lone 401, a broken pipe) fails
+  # the whole oneshot run and skips sync entirely until the next tick.
   systemd.user.services.vdirsyncer = {
     Unit.ConditionPathExists = tokenFile;
     Service.ExecStart = lib.mkForce [
-      "${config.services.vdirsyncer.package}/bin/vdirsyncer metasync calendar_google"
-      "${config.services.vdirsyncer.package}/bin/vdirsyncer sync calendar_google"
+      ''
+        ${pkgs.bash}/bin/bash -c '
+          bin=${config.services.vdirsyncer.package}/bin/vdirsyncer
+          for attempt in 1 2; do
+            $bin metasync calendar_google && $bin sync calendar_google && exit 0
+            [ $attempt = 1 ] && ${pkgs.coreutils}/bin/sleep 30
+          done
+          exit 1
+        '
+      ''
     ];
   };
 

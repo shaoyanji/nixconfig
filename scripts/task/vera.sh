@@ -172,6 +172,20 @@ auto-optimise-store = true
 min-free = 268435456
 max-free = 1073741824
 CONF
+if ! grep -q 'nix single-user shell hook' "$HOME/.bashrc" 2>/dev/null; then
+  if grep -q '^# If not running interactively' "$HOME/.bashrc" 2>/dev/null; then
+    sed -i '/^# If not running interactively/i\
+# >>> nix single-user shell hook >>>\
+if [ -e "$HOME/.nix-profile/etc/profile.d/nix.sh" ]; then . "$HOME/.nix-profile/etc/profile.d/nix.sh"; fi\
+# <<< nix single-user shell hook <<<' "$HOME/.bashrc"
+  else
+    cat >> "$HOME/.bashrc" <<'BASHRC'
+# >>> nix single-user shell hook >>>
+if [ -e "$HOME/.nix-profile/etc/profile.d/nix.sh" ]; then . "$HOME/.nix-profile/etc/profile.d/nix.sh"; fi
+# <<< nix single-user shell hook <<<
+BASHRC
+  fi
+fi
 "$HOME/.nix-profile/bin/nix" --version
 printf 'store_entries=%s\n' "$(find /nix/store -mindepth 1 -maxdepth 1 2>/dev/null | wc -l)"
 df -BG / | awk 'NR==2{printf "root=%s used=%s avail=%s use=%s\n", $2,$3,$4,$5}'

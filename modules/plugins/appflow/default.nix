@@ -60,9 +60,10 @@
     "applytojob.com"
     "icims"
     "successfactors"
+    "myworkday"
   ];
 
-  jobAlertSenders = ["indeed.com" "stepstone" "linkedin.com" "glassdoor" "xing.com"];
+  jobAlertSenders = ["indeed.com" "stepstone" "linkedin.com" "glassdoor" "xing.com" "djinni.co"];
   appflowImportJob = systemdJobs.mkTimerJob {} {
     description = "Import the job pipeline and link it to archived mail";
     after = ["npgsqlrest.service"];
@@ -211,7 +212,12 @@ in {
             "application received"
             "application status"
             "application:"
+            # The pipeline's own outbound copies carry an em dash, not a colon
+            # (`Application — Systems Engineer — Matt Ji`). Measured 2026-11-30:
+            # 13 of the 28 fresh review rows were exactly these.
+            "application —"
             "job application"
+            "thanks for applying"
             "resume received"
             "thank you for applying"
           ];

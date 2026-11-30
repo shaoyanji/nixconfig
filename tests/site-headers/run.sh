@@ -61,7 +61,7 @@ start_server() { # MODE
     [ -s "$tmp/port" ] && break
     sleep 0.1
   done
-  head -1 "$tmp/port"
+  port="$(head -1 "$tmp/port")"
 }
 
 stop_server() {
@@ -73,7 +73,7 @@ stop_server() {
 fail=0
 
 # 1. Pages' four-hour default against a build that declares zero max-age.
-port="$(start_server stale)"
+start_server stale
 if [ -z "$port" ]; then
   echo "FAIL stale case: the stand-in never bound a port"
   sed 's/^/  /' "$tmp/server.err" >&2
@@ -91,7 +91,7 @@ else
 fi
 
 # 2. The server applies what the build declares.
-port="$(start_server current)"
+start_server current
 if [ -z "$port" ]; then
   echo "FAIL current case: the stand-in never bound a port"
   exit 2
@@ -118,7 +118,7 @@ cat >"$tmp/wildcard/_headers" <<'EOF'
 /cv*.pdf
   Cache-Control: public, max-age=0, must-revalidate
 EOF
-port="$(start_server partial)"
+start_server partial
 if [ -z "$port" ]; then
   echo "FAIL wildcard case: the stand-in never bound a port"
   exit 2
@@ -143,7 +143,7 @@ cat >"$tmp/prefix/_headers" <<'EOF'
 /cv.pdf
   Cache-Control: public, max-age=600
 EOF
-port="$(start_server prefix)"
+start_server prefix
 if [ -z "$port" ]; then
   echo "FAIL prefix case: the stand-in never bound a port"
   exit 2

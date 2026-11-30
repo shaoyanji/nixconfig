@@ -274,11 +274,10 @@ cmd_hm_status() {
   echo
 }
 
-cmd_hm_switch() {
-  hm_assert_clean_tree
+hm_build_and_activate() {
+  activation="$1"
   cd "$REPO"
   task clanker:closure -- 'homeConfigurations.lumi.activationPackage'
-  activation=$(nix eval --raw '.?submodules=1#homeConfigurations.lumi.activationPackage')
   if [ ! -x "$activation/activate" ]; then
     echo "lumi-control: clanker completed but $activation is not present in the local store" >&2
     exit 1
@@ -306,6 +305,13 @@ cmd_hm_switch() {
   NIX_CONFIG=$'max-jobs = 0\nbuilders =' "$activation/activate"
 }
 
+cmd_hm_switch() {
+  hm_assert_clean_tree
+  cd "$REPO"
+  activation=$(nix eval --raw '.?submodules=1#homeConfigurations.lumi.activationPackage')
+  hm_build_and_activate "$activation"
+}
+
 cmd_hm_update() {
   hm_align_submodule_checkouts
   hm_assert_main_can_ff
@@ -316,13 +322,14 @@ cmd_hm_update() {
   # clean submodule checkouts before hm-switch's dirty-tree proof; local or
   # non-fast-forward submodule state still refuses the lane.
   hm_align_submodule_checkouts
+  hm_assert_clean_tree
   activation=$(nix eval --raw '.?submodules=1#homeConfigurations.lumi.activationPackage')
   current_gen=$(readlink -e "$HOME/.local/state/nix/profiles/home-manager" 2>/dev/null || true)
   if [ -n "$current_gen" ] && [ "$activation" = "$current_gen" ]; then
     echo "lumi-control: Home Manager is already at $activation; no clanker build needed"
     exit 0
   fi
-  cmd_hm_switch
+  hm_build_and_activate "$activation"
 }
 
 case "${1:-}" in

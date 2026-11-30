@@ -93,7 +93,10 @@ exit 0
 SH
 cat >"$tmp/bin/nix" <<'SH'
 #!/bin/sh
-[ "$1" = eval ] && printf '%s\n' "$FIXTURE_ACTIVATION"
+[ "$1" = eval ] && {
+  echo eval >>"$FIXTURE_NIX_EVAL_LOG"
+  printf '%s\n' "$FIXTURE_ACTIVATION"
+}
 exit 0
 SH
 chmod +x "$tmp/bin/gh" "$tmp/bin/task" "$tmp/bin/nix"
@@ -104,6 +107,7 @@ SH
 chmod +x "$tmp/activation/activate"
 export FIXTURE_ACTIVATION="$tmp/activation"
 export FIXTURE_ACTIVATION_LOG="$tmp/activation.log"
+export FIXTURE_NIX_EVAL_LOG="$tmp/nix-eval.log"
 
 run_update() { # run_update <repo> <label>
   HOME="$home" NIXCONFIG_REPO="$1" PATH="$tmp/bin:$PATH" \
@@ -133,12 +137,14 @@ parent_head="$(git -C "$parent_origin" rev-parse main)"
 
 # 1. The ordinary lane: a parent fast-forward that moves the gitlink must move
 # the initialized submodule too, otherwise cmd_hm_switch sees a dirty tree.
+: >"$FIXTURE_NIX_EVAL_LOG"
 run_update "$tmp/behind" behind
 ck "parent fast-forward aligns the submodule" 0 "$rc"
 ck "the submodule reached the new pin" "$s2" "$(git -C "$tmp/behind/modules/secrets" rev-parse HEAD)"
 ck "the aligned parent is clean" "" "$(git -C "$tmp/behind" status --porcelain)"
 ck "the parent reached origin/main" "$parent_head" "$(git -C "$tmp/behind" rev-parse HEAD)"
 ck "activation ran after alignment" "activated" "$(cat "$tmp/activation.log" 2>/dev/null)"
+ck "hm-update evaluates the activation package once" "1" "$(wc -l <"$FIXTURE_NIX_EVAL_LOG")"
 
 # 2. The failure observed on lumi: the parent is already at the new gitlink but
 # the clean submodule still sits on the old one. hm-update must repair that

@@ -3,7 +3,7 @@
   argueAbove = 200;
   pages = {
     ".agents/skills/agent-browser/SKILL.md" = 197;
-    ".agents/skills/agent-pane-session-recovery/SKILL.md" = 81;
+    ".agents/skills/agent-pane-session-recovery/SKILL.md" = 94;
     ".agents/skills/agents-notes/SKILL.md" = 200;
     ".agents/skills/agents/SKILL.md" = 19;
     ".agents/skills/ai-memory/SKILL.md" = 68;

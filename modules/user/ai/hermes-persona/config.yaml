@@ -96,6 +96,7 @@ agent:
 # out of every file hermes authors and this list stays the whole set.
 model_catalog:
   excluded_providers:
+    - nous
     - anthropic
     - openai-api
     - openai-codex

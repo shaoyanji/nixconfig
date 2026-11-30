@@ -243,7 +243,33 @@ else
   echo "FAIL orphan-merge task surface: rc=$rc missing=${missing:-none}"; echo "$out" | tail -14; fail=1
 fi
 
-# 9. The real graph passes.
+# 9. The host-map duplicate-machine class. A host node's `lan_ip` is a machine's
+# identity on the LAN, so two `host:` nodes answering one address is how
+# fcaae9aa registered diogenes: it copied bitlockerpremium's row, and the query
+# surface went on answering `ops:kg:host` for one machine with two owners while
+# every other check stayed green. Replay the copy on the real graph. Hosts with
+# no address (`""`) are not claims, which the HEAD case below proves by passing
+# a fleet that is mostly addressless.
+jq '(.nodes | map({(.id): .}) | add) as $n
+    | ($n["host:diogenes"].lan_ip // "") as $ip
+    | if $ip == "" then error("diogenes carries no lan_ip") else
+        .nodes |= map(if .id == "host:bitlockerpremium" then .lan_ip = $ip else . end)
+      end' "$G" >"$tmp/hostmap-duplicate.json" || {
+  echo "fixture: the graph carries no lan_ip to duplicate" >&2
+  exit 2
+}
+out=$(KG_GRAPH="$tmp/hostmap-duplicate.json" bash "$repo/scripts/task/kg-check.sh" 2>&1); rc=$?
+missing=""
+for needle in '192.168.3.29' 'bitlockerpremium' 'diogenes'; do
+  grep -qF -- "$needle" <<<"$out" || missing="${missing}${missing:+, }${needle}"
+done
+if [ $rc -eq 1 ] && [ -z "$missing" ]; then
+  echo "ok   duplicate host address refused, both claimants named"
+else
+  echo "FAIL duplicate host address: rc=$rc missing=${missing:-none}"; echo "$out" | tail -8; fail=1
+fi
+
+# 10. The real graph passes.
 if KG_GRAPH="$G" bash "$repo/scripts/task/kg-check.sh" >/dev/null 2>&1; then
   echo "ok   HEAD passes"
 else

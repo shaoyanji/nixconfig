@@ -340,6 +340,7 @@
       label = h;
       status = inventory.hosts.${h}.status or "unknown";
       kind = inventory.hosts.${h}.kind or "unknown";
+      lan_ip = inventory.hosts.${h}.network.lan_ip or "";
     });
 
   serviceNodes =

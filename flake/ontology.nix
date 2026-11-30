@@ -24,7 +24,7 @@
       what = "a machine the fleet builds, registered in inventory.toml";
       identity = "the inventory key, which is also the flake attribute name";
       member = "inventory.toml through lib/inventory.nix";
-      fields = ["label" "status" "kind"];
+      fields = ["label" "status" "kind" "lan_ip"];
       claims = ["fleet-fact"];
     };
     module = {

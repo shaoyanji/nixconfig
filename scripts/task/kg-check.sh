@@ -70,6 +70,24 @@ check "every node has id/type/label" \
 check "node ids are unique" \
   '(.nodes | map(.id) | length) == (.nodes | map(.id) | unique | length)'
 
+# A host's lan_ip is a machine's identity on the LAN, not a label: one address on
+# two host nodes is the fcaae9aa shape, where diogenes was registered by copying
+# bitlockerpremium's row and `ops:kg:host` answered for one machine with two
+# owners while every other layer stayed green. Hosts carrying no address (the
+# tailnet-only and DHCP hosts, `""`) are not claims, so they never collide —
+# refusing empty would fail every sweep on a fleet where most hosts carry none.
+dup_lan="$(jq -r '
+  [.nodes[] | select(.type == "host" and ((.lan_ip // "") != ""))]
+  | group_by(.lan_ip)
+  | map(select(length > 1)
+        | "host lan_ip \(.[0].lan_ip) names \(length) hosts: \(map(.label) | sort | join(", "))")
+  | .[0] // ""' "$G" 2>/dev/null)"
+if [ -z "$dup_lan" ]; then
+  ok "host lan_ip is claimed by at most one host"
+else
+  bad "$dup_lan"
+fi
+
 check "every edge has from/to/type" \
   'all(.edges[]; has("from") and has("to") and has("type"))'
 

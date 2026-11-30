@@ -185,6 +185,10 @@ else
         # its id's `-free` is a name, not the route's zero-billing contract,
         # so the lane is declared here the same way the fallback lanes are.
         tokenrouter/deepseek/deepseek-v4.1-flash-1017-free) ;;
+        # hiapi's deepseek-v4.1-flash is a promotion id: no `:free` suffix, and
+        # the lane was probed after a wallet top-up (2026-11-30), so it is the
+        # declared paid lane in the fallback table below, not a free lane.
+        hiapi/deepseek-v4.1-flash) ;;
         *)
           case "$id" in
             *:free) ;;
@@ -219,6 +223,13 @@ else
     case "$fb_base|$fb_model" in
       *sailresearch.com*deepseek-ai/DeepSeek-V4.1-Flash-1017)
         ok "fallback $fb_provider/$fb_model is the declared paid lane (sail, ~\$0.30/M out)"
+        continue ;;
+      # hiapi's promotion lane leads the chain, so this entry is the spend
+      # decision: the wallet was topped up on 2026-11-30 and the model answered
+      # HTTP 200 with a PONG. If the promotion is later shown to bill zero, move
+      # the pair into the free-lane case above with that evidence.
+      *hiapi.ai*deepseek-v4.1-flash)
+        ok "fallback $fb_provider/$fb_model is the declared paid lane (hiapi promotion, top-up 2026-11-30)"
         continue ;;
       # Free-provider lanes whose keys hold no balance: completion-probed
       # 2026-11-28, PONG from each; aihubmix's 100/day tier answered HTTP 200 in

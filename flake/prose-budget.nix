@@ -82,7 +82,7 @@
     ".agents/skills/unslop/SKILL.md" = 69;
     ".agents/skills/voice-loop/SKILL.md" = 71;
     ".agents/skills/wikisearch/SKILL.md" = 149;
-    ".agents/skills/xs-turns/SKILL.md" = 192;
+    ".agents/skills/xs-turns/SKILL.md" = 197;
     "AGENTS.md" = 120;
     "modules/user/ai/skills/jev-ultrafast/SKILL.md" = 108;
     "modules/user/ai/skills/nix-preflight-editor/SKILL.md" = 50;

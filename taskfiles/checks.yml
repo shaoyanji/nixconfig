@@ -150,6 +150,7 @@ tasks:
       - task: checks:images:test
       - task: checks:agents:xs-post
       - task: checks:agents:xs-claims
+      - task: checks:agents:xs-reap
       - task: checks:counts
       - task: checks:counts:test
       - task: checks:inventory:compiled:test
@@ -1127,6 +1128,19 @@ tasks:
       did not.
     cmds:
       - bash scripts/task/codespace-sync-test.sh
+
+  checks:agents:xs-reap:
+    desc: "[gate] xs reaper closes an abandoned lane, leaves a fresh, silent or blocked one alone"
+    summary: >
+      Offline fixture (scripts/task/xs-reap-test.sh): a lane whose owner posted
+      newer work after it is selected; a ten-minute-old claim is not; a lane
+      whose owner went silent is not, because that is a crashed lane and only its
+      owner or the operator may close it; a blocked lane needs KINDS. Two
+      negative controls strip the evidence rule and the age rule from a copy of
+      the selector and require the lane each protects to become selectable.
+      Exit 0 = every case held, 1 = one did not, 2 = cannot run.
+    cmds:
+      - bash scripts/task/xs-reap-test.sh
 
   checks:agents:xs-claims:
     desc: "[gate] xs overlap gate counts the paths a live turn edited, not only its CLAIMS"

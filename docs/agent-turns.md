@@ -241,7 +241,8 @@ above documents the shape, it is not something an agent assembles by hand.
 `outcome` is `done`, `in_progress`, or `blocked: <note>` / `failed: <note>`.
 On the read side the newest entry per subject decides, and only `done` closes it:
 `in_progress`, `blocked` and `failed` all count as live, because an unresolved
-subject is open work rather than history.
+subject is open work rather than history. `agents:xs:reap` closes a subject its
+owner has plainly moved past — see [Reaping an abandoned lane](#reaping-an-abandoned-lane).
 
 **`blocked` is a claim about capability, not about preference.** It is for work
 whose next step cannot start — missing credentials, a host action only a person
@@ -253,6 +254,21 @@ An unknown field is a 400, which is what keeps a transcript from being posted
 under an extra key. Prose fields are capped (action 500, rationale 1000) and
 scanned for credential shapes; `files_changed` and commit hashes are exempt from
 the word scan, since `modules/secrets.yaml` is a legitimate path.
+
+## Reaping an abandoned lane
+
+A steward lane mints a fresh subject per cycle, so an order that completed under
+one subject leaves the previous subject `in_progress`: the work landed, the claim
+did not, and the next reader re-issues the same brief. Measured 2026-11-30
+04:21Z: 30 of 32 live subjects were steward lanes, 22 older than 90 minutes.
+
+`task agents:xs:reap` closes those: `scripts/task/xs-reap-select.jq` selects
+unresolved subjects older than `AGE_MIN` (90) whose owner posted a later turn.
+A **silent owner is a crashed lane**, so it stays live until `STALE_DAYS` for
+its owner or the operator. The write is one `done` turn per subject,
+`SOURCE=xs-reap`, naming the age and the evidence; dry unless `APPLY=1`, and
+`KINDS=` opts into blocked or failed. `checks:agents:xs-reap` strips each rule
+from a copy of the selector to prove the rule chose.
 
 ## Verification
 

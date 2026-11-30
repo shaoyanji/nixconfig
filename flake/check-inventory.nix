@@ -7,6 +7,7 @@
   byName = {
     "checks:agents:xs-claims" = "leaf";
     "checks:agents:xs-post" = "leaf";
+    "checks:agents:xs-reap" = "leaf";
     "checks:appflow" = "leaf";
     "checks:appflow:gate" = "leaf";
     "checks:appflow:resolve" = "leaf";

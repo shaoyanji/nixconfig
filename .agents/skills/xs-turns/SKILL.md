@@ -55,6 +55,11 @@ unresolved subject with no newer entry stops counting as live: `in_progress`, `b
 `failed`, all three print as **stale** and none fails the run, because a crashed
 agent's claim would otherwise red the gate forever and teach everyone to ignore
 it; if the stale claim is yours, post an update instead of editing in parallel.
+An abandoned subject is not open work either: when a lane's owner has posted
+newer work on another subject, nobody will close the first one, so
+`task agents:xs:reap` closes it with a `done` turn naming the evidence (`APPLY=1`
+writes; without it the run is a dry list). A silent owner is a crashed lane, and
+only its owner or the operator may close that one.
 `base_commit` should be the commit you actually started from after the pull, not
 one you remembered.
 

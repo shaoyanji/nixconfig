@@ -597,6 +597,27 @@ tasks:
     cmds:
       - bash scripts/task/xs-turn-list.sh
 
+  agents:xs:reap:
+    desc: "Close the xs lane a finished order left open — abandoned subject, owner already posted newer work"
+    summary: >
+      Closes the subject a completed order left behind: steward lanes mint a fresh
+      subject per cycle, so the old one stays `in_progress` forever, reads as live,
+      and the next steward re-issues it. Selection
+      (scripts/task/xs-reap-select.jq over the agents:xs:list read model) is
+      unresolved + older than AGE_MIN + its owner posted newer work since. A
+      silent owner is a crashed lane, never reaped here. Dry run unless APPLY=1;
+      KINDS picks outcomes, default in_progress. Exit 0 = nothing to reap or all
+      reaped, 1 = candidates found and nothing posted, 2 = no usable read or bad
+      input, 3 = a reap did not post.
+    env:
+      AGE_MIN: "{{.AGE_MIN | default \"90\"}}"
+      KINDS: "{{.KINDS | default \"in_progress\"}}"
+      APPLY: "{{.APPLY | default \"\"}}"
+      LIMIT: "{{.LIMIT | default \"200\"}}"
+      SOURCE: "{{.SOURCE | default \"xs-reap\"}}"
+    cmds:
+      - bash scripts/task/xs-reap.sh
+
   agents:tmux:
     desc: "Agent lane pane map — sessions and windows by name (scripts/task/agents-tmux.sh list)"
     summary: >

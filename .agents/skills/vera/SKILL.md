@@ -1,14 +1,14 @@
 ---
 name: vera
-description: "Use vera-elven-goddess, the LiveTerminal 4 vCPU / 8 GiB Ubuntu sandbox, for Python, npm, Cargo, Go and Nix tool work that is too heavy for lumi or too storage-constrained for clanker; includes the sops-to-lt token renewal flow, fixed ZeroClaw lanes, and task vera:* invocation."
-version: 0.2.0
+description: "Use vera-elven-goddess, the LiveTerminal 4 vCPU / 8 GiB Ubuntu sandbox, for Python, npm, Cargo, Go, Nix and browser work that is too heavy for lumi or too storage-constrained for clanker; includes lt term driving and the sops-to-lt token renewal flow."
+version: 0.3.0
 author: Shaoyan Ji (shaoyanji), Devin
 license: MIT
 platforms: [linux]
 metadata:
   hermes:
-    tags: ['vera', 'liveterminal', 'vps', 'ssh', 'nix', 'sandbox', 'offload']
-    related_skills: ['instabox', 'infra', 'host-facts', 'task-plane']
+    tags: ['vera', 'liveterminal', 'vps', 'ssh', 'nix', 'sandbox', 'offload', 'browser']
+    related_skills: ['instabox', 'infra', 'host-facts', 'task-plane', 'agent-browser']
 ---
 
 # vera — LiveTerminal development sandbox
@@ -22,11 +22,10 @@ metadata:
 | Shape | 4 vCPU, 8 GiB RAM, 20 GiB root, Ubuntu 24.04, user `dev` |
 | Auth | LiveTerminal API token in sops as `liveterminal.api_token` |
 
-Vera is a clean build and language sandbox, not a fleet service host. Use it for
-Python, npm, Cargo, Go and `nix shell` work that would exceed lumi's 961 MiB
-RAM or spend clanker's limited storage. The repo, caches and fleet hosts remain
-the source of truth; a result leaves vera only when copied back or committed
-elsewhere.
+Vera is a clean build, language and browser sandbox. Use it for work that would
+exceed lumi's 961 MiB RAM or spend clanker's limited storage. The repo, caches
+and fleet hosts remain the source of truth; a result leaves Vera only when
+copied back or committed elsewhere.
 
 ## Who may use which lane
 
@@ -36,26 +35,20 @@ elsewhere.
   renders `liveterminal-api-token`, install or repair `lt` with `task vera:cli`,
   then run `task vera:auth`. Until those steps succeed, that host is not a Vera
   control host.
-- **Devin or another operator-directed agent in a normal lumi shell**: use the
-  same task commands, never print the token, and stop at the first auth error.
-- **ZeroClaw on lumi**: use only the fixed tools
-  `fleet_host_control__vera_status`, `fleet_host_control__vera_ssh_probe`, and
-  `fleet_host_control__vera_nix_hello`. Raw `shell`, raw `lt`, `lt term`,
-  arbitrary SSH, token renewal, SSH config repair, and project shell work on
-  Vera are operator-only. Approval cannot enable the excluded raw `shell` tool;
-  that is structural risk policy, not a broken task.
+- **ZeroClaw on lumi**: the operator has enabled the yolo risk profile. Raw
+  `shell` is available, so use `lt`, SSH, tmux and Vera directly. The fixed
+  `fleet_host_control__vera_*` aliases are proof shortcuts, not boundaries.
+- **Any agent**: never paste, print, copy, or probe the LiveTerminal token.
+  Credentials stay in files owned by the operator-controlled host.
 
-The fixed ZeroClaw lanes are deliberately narrow proof and inspection lanes.
-They do not turn Vera into a general remote shell for ZeroClaw.
-
-## Reach it from an operator shell
+## Reach it
 
 ```bash
 task vera:status                      # lt auth, VPS state, ssh probe, resources, Nix
 task vera:probe                       # SSH-only probe; skips the lt control-plane query
 task vera:nix-hello                   # proves nix run nixpkgs#hello on Vera
 task vera:ssh                         # interactive shell
-task vera:ssh -- 'nproc; df -h /'     # one operator-approved command
+task vera:ssh -- 'nproc; df -h /'     # one noninteractive command
 ```
 
 The generated alias is `vera-elven-goddess.lt.internal`. `lt ssh-config` owns
@@ -63,9 +56,53 @@ The generated alias is `vera-elven-goddess.lt.internal`. `lt ssh-config` owns
 `scripts/task/vera.sh` prefers `/usr/bin/ssh`, avoiding the harmless GSSAPI
 warning printed by the Nix OpenSSH build.
 
-Do not use `lt term vera-elven-goddess` as the fleet path. It is an interactive
-LiveTerminal flow, not the reproducible SSH lane, and a sandboxed agent may be
-forbidden from starting it even when approval is enabled.
+## `lt term` screen driving
+
+There is no `lt screen` subcommand. LiveTerminal's persistent terminal surface
+is `lt term [VPS] --session NAME`; it is interactive and needs a terminal. Drive
+it through a detached tmux session when the caller is an agent:
+
+```bash
+tmux -L zc-vera new-session -d -s vera \
+  "$HOME/.local/bin/lt term vera-elven-goddess --session agent-browser"
+tmux -L zc-vera send-keys -t vera 'echo vera-ready; nproc' Enter
+sleep 2
+tmux -L zc-vera capture-pane -p -t vera -S -80
+```
+
+Send one command at a time with `send-keys`, then inspect the terminal with
+`capture-pane`. Detaching or disconnecting does not end the Vera-side session;
+`lt term ... --session agent-browser` reattaches it. For a simple noninteractive
+command, direct SSH is cheaper:
+
+```bash
+ssh vera-elven-goddess.lt.internal 'nproc; command -v nix; nix --version'
+```
+
+## Browser work on Vera
+
+Keep Chromium and its runtime memory on Vera, not lumi. Vera already trusts the
+Numtide llm-agents cache; use Nix ephemeral acquisition:
+
+```bash
+nix shell github:numtide/llm-agents.nix#agent-browser -c bash
+```
+
+Inside that shell use the normal agent-browser loop:
+
+```bash
+agent-browser open https://duckduckgo.com
+agent-browser snapshot
+agent-browser fill @e2 'search terms'
+agent-browser click @e3
+agent-browser snapshot
+agent-browser screenshot /tmp/ddg.png
+```
+
+Always snapshot after opening or acting; element refs belong to the current
+snapshot generation. Use a distinct `AGENT_BROWSER_SESSION` when parallel
+browser sessions matter. Bound hangs with `timeout`, close the browser when
+finished, and copy artifacts back only when they are the requested result.
 
 ## Token renewal
 
@@ -93,26 +130,11 @@ task vera:gc          # collect unreachable Nix paths
 ```
 
 `vera:up` is idempotent. It installs single-user Nix with the upstream
-checksummed installer in `--no-daemon` mode and writes
-`~/.config/nix/nix.conf` with the fleet substituters, including the Numtide
-llm-agents cache, plus bounded jobs and free-space defaults. Vera is not yet a
-flake-managed Home Manager host; use plain project toolchains or `nix shell`
-rather than expecting `home-manager` there.
-
-Good work for vera:
-
-- Python virtualenv, test and packaging runs
-- npm install/build/test runs
-- Cargo target directories and release builds
-- Go module builds and tests
-- Nix shells and medium compilation jobs that produce a copied-back result
-
-Bad work for vera:
-
-- production services or always-on state
-- fleet sops keys, cache signing keys or deploy credentials
-- unbounded language-toolchain caches on the 20 GiB root disk
-- treating it as a NixOS or Home Manager host before the flake declares one
+checksummed installer in `--no-daemon` mode and writes `~/.config/nix/nix.conf`
+with the fleet substituters, including the Numtide llm-agents cache, plus
+bounded jobs and free-space defaults. Vera is not yet a flake-managed Home
+Manager host; use plain project toolchains or `nix shell` rather than expecting
+`home-manager` there.
 
 ## Diagnose one layer at a time
 
@@ -127,44 +149,22 @@ task vera:ssh-config           # regenerate ~/.ssh/liveterminal.conf if the alia
 task vera:auth                 # only after the sops secret is refreshed and activated
 ```
 
-Meaning of the layers:
-
 | Failure | Where it is | Next action |
 | :--- | :--- | :--- |
 | `lt auth status` fails or token is expired | local LiveTerminal credential | rotate through sops, activate Home Manager, then `task vera:auth` |
-| `lt vps list --json` lacks the VPS or it is stopped | LiveTerminal control plane | operator inspects the LiveTerminal account/console |
-| `task vera:status` reaches the VPS list but SSH fails | generated SSH config or certificate material | run `task vera:ssh-config`, then `task vera:probe` |
-| `task vera:probe` works but `nix` is absent | Vera guest setup | run `task vera:up` |
+| `lt vps list --json` lacks the VPS or it is stopped | LiveTerminal control plane | inspect the LiveTerminal account/console |
+| VPS is present but SSH fails | generated SSH config or certificate material | run `task vera:ssh-config`, then `task vera:probe` |
+| SSH works but `nix` is absent | Vera guest setup | run `task vera:up` |
 | `task vera:nix-hello` fails after probe works | Vera Nix/cache setup | inspect the exact error, then repair with `task vera:up` |
 
 `Local storage is unavailable, unsafe or locked` is a client-side `lt` error.
 It means the local CLI could not use its credential/session storage, often
-because the process sandbox, home directory permissions, or config directory
-state do not permit it. It happens before the network and before SSH; it does
-**not** mean Vera's disk is full or that OpenSSH reached Vera and failed. Do not
-work around it by pasting the token into argv, copying the token into a
-workspace, or editing generated SSH files. Leave the sandbox and run the sops
-renewal path as the operator.
+because a sandbox, home-directory permissions, or config-directory state block
+it. It happens before the network and before SSH; it does **not** mean Vera's
+disk is full or that OpenSSH reached Vera and failed. Do not paste the token
+into argv, copy it into a workspace, or edit generated SSH files. Repair the
+local storage/permissions layer or use the sops renewal path.
 
-## When ZeroClaw is blocked
-
-ZeroClaw should report the exact fixed-tool result and stop. Examples:
-
-- `fleet_host_control__vera_status` fails with local-storage/auth text → ask the
-  operator to run `task vera:auth` from lumi after the sops secret is active.
-- `fleet_host_control__vera_status` shows the VPS but SSH fails → ask the
-  operator to run `task vera:ssh-config`, then retry
-  `fleet_host_control__vera_ssh_probe`.
-- `fleet_host_control__vera_ssh_probe` works but Nix is absent → ask the
-  operator to run `task vera:up`.
-- A Python/npm/Cargo/Go build or arbitrary command is needed → operator or a
-  normal operator-directed shell runs it; ZeroClaw must not request raw shell
-  or `lt` access for it.
-
-A 90-day expiry is normal. Rotate the token in sops and activate Home Manager
-before running `vera:auth`; do not paste the token into shell argv, chat, xs,
-or an SSH config.
-
-Truth: `scripts/task/vera.sh` and `taskfiles/vera.yml`; the ZeroClaw fixed lane
-is `modules/user/ai/zeroclaw.nix`; the host facts are `inventory.toml` host
-`vera`.
+Truth: `scripts/task/vera.sh` and `taskfiles/vera.yml`; ZeroClaw's generated
+runtime guidance is `modules/user/ai/zeroclaw.nix`; the host facts are
+`inventory.toml` host `vera`.

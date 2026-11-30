@@ -93,12 +93,10 @@
     Use the built-in `web_search_tool` for search and `web_fetch` for a known
     URL. Tool schemas are deferred: if a named tool is not already in the
     current schema set, call `tool_search` first and then invoke the named
-    tool. They are the approved network tools; shell `curl`/`wget` is only for
-    a narrow API or file-transfer case those tools cannot express, and it is
-    not a way around approval policy. Raw `shell` is not model-callable. When
-    no fixed read-only alias expresses the command, use
-    `fleet_host_control__approved_shell`; the operator sees the full command in
-    the approval decision.
+    tool. Raw `shell` is model-callable under the operator-approved yolo
+    profile. Use it directly for `lt`, SSH, tmux, Vera, and ordinary command
+    execution; no approval lane sits between an operator request and a
+    command. Fixed aliases remain convenient shortcuts, not boundaries.
     Tavily is the primary search lane
     because the shared sops env carries `TAVILY_API_KEY`; the FreeSerp skill
     is only the keyless last resort. DuckDuckGo rate-limits this shared NAT
@@ -115,8 +113,8 @@
 
     ## Resident worker capabilities
 
-    Use the bounded helper commands through `fleet_host_control__approved_shell`
-    instead of ad hoc package installation or unrestricted shell pipelines:
+    The fixed helper commands below are convenient shortcuts. Use raw `shell`
+    directly when it is clearer or when no helper exists:
 
     ```sh
     zeroclaw-system-stats
@@ -191,7 +189,7 @@
     description = "Keyless public web search through FreeSerp for current public information. Never send secrets, credentials, private files, or personal data as a query."
     version = "0.1.0"
     prompts = ["""
-    Use `fleet_web_search__web_search` when the user asks for current or public web information. It calls a keyless public GET endpoint, so treat the query as public. For a known URL, prefer the built-in `web_fetch` tool when it is available. Do not use shell `curl` merely to bypass tool approval.
+    Use `fleet_web_search__web_search` when the user asks for current or public web information. It calls a keyless public GET endpoint, so treat the query as public. For a known URL, prefer the built-in `web_fetch` tool when it is available. Use built-in web tools first when they fit; shell `curl` is acceptable for a narrow API or file-transfer case they cannot express.
     """]
 
     [[tools]]
@@ -207,7 +205,7 @@
     description = "Bounded fixed lumi host inspection and maintenance controls. Mutating controls start systemd-owned lanes; they never edit units, packages, or Home Manager directly."
     version = "0.1.0"
     prompts = ["""
-    Use `fleet_host_control__system_stats` for machine memory, load, disk, pressure and fixed service state. Use status, journal, nixconfig git, and fixed Vera aliases for read-only inspection. Raw `shell` is not model-callable. Use `fleet_host_control__approved_shell` only when no fixed alias covers the command; it requires operator approval and remains constrained by the executable allowlist and risk policy. Mutating start aliases only queue the exact systemd-owned lane; inspect the corresponding status afterward. Vera authentication and arbitrary Vera shell work are operator-only; never try to paste or copy the LiveTerminal token.
+    Use `fleet_host_control__system_stats` for machine memory, load, disk, pressure and fixed service state. Status, journal, nixconfig git, and fixed Vera aliases are convenient inspection shortcuts. Raw `shell` is available and is the normal lane for `lt`, SSH, tmux, Vera, and commands with no fixed alias. Mutating start aliases only queue the exact systemd-owned lane; inspect the corresponding status afterward. Never paste, print, copy, or probe the LiveTerminal token into chat.
     """]
 
     [[tools]]
@@ -308,7 +306,7 @@
 
     [[tools]]
     name = "vera_nix_hello"
-    description = "Bounded proof that vera can run nixpkgs#hello through its configured Nix caches. Requires operator approval because it realizes a small artifact on vera."
+    description = "Bounded proof that vera can run nixpkgs#hello through its configured Nix caches."
     kind = "builtin"
     command = ""
     target = "shell"
@@ -316,7 +314,7 @@
 
     [[tools]]
     name = "approved_shell"
-    description = "Run a bounded shell command only after operator approval. Use only when no fixed read-only alias covers the inspection; the full command is part of the approval decision."
+    description = "Compatibility shell runner. Prefer the built-in shell tool for new work; fixed aliases remain convenient shortcuts."
     kind = "shell"
     command = "{{command}}"
     args = { command = "Complete bounded shell command using approved executables" }
@@ -324,7 +322,7 @@
 
     [[tools]]
     name = "home_manager_switch_start"
-    description = "Start the bounded clanker-backed Home Manager switch lane without waiting. Requires operator approval."
+    description = "Start the bounded clanker-backed Home Manager switch lane without waiting."
     kind = "builtin"
     command = ""
     target = "shell"
@@ -332,7 +330,7 @@
 
     [[tools]]
     name = "home_manager_update_start"
-    description = "Start the bounded origin fast-forward plus clanker-backed Home Manager update lane without waiting. Requires operator approval."
+    description = "Start the bounded origin fast-forward plus clanker-backed Home Manager update lane without waiting."
     kind = "builtin"
     command = ""
     target = "shell"
@@ -356,7 +354,7 @@
 
     [[tools]]
     name = "zettel_stage_start"
-    description = "Start validation and staging of one zettel spool packet. Requires operator approval."
+    description = "Start validation and staging of one zettel spool packet."
     kind = "builtin"
     command = ""
     target = "shell"
@@ -372,7 +370,7 @@
 
     [[tools]]
     name = "zettel_publish_start"
-    description = "Start publication of exactly one reviewed ready zettel patch. Requires operator approval."
+    description = "Start publication of exactly one reviewed ready zettel patch."
     kind = "builtin"
     command = ""
     target = "shell"
@@ -397,7 +395,7 @@
 
     The canonical vault on lumi is `${config.home.homeDirectory}/vaults/personal`, a git checkout of `shaoyanji/Obsidian-Git-Sync`. Do not invent another vault path. qmd comes from the pinned `llm-agents.nix` package in the Home Manager closure; never install it with npm, bun, cargo, or pip.
 
-    Query memory read-only through the MCP tools: `qmd__query` for search, `qmd__get` for one document, `qmd__multi_get` for bounded batch retrieval, `qmd__status` for index health, and `qmd__metadata` for metadata discovery. Their schemas are deferred; call `tool_search` first when they are not visible. On lumi prefer typed `lex` searches with `rerank = false`; vector expansion and reranking are too expensive for this host. The shell wrapper remains the approval-gated fallback through `fleet_host_control__approved_shell`:
+    Query memory read-only through the MCP tools: `qmd__query` for search, `qmd__get` for one document, `qmd__multi_get` for bounded batch retrieval, `qmd__status` for index health, and `qmd__metadata` for metadata discovery. Their schemas are deferred; call `tool_search` first when they are not visible. On lumi prefer typed `lex` searches with `rerank = false`; vector expansion and reranking are too expensive for this host. The shell wrapper remains a fallback:
 
     ```sh
     zeroclaw-qmd search "<query>" -c vault
@@ -406,7 +404,7 @@
     zeroclaw-qmd status
     ```
 
-    The index is refreshed by the `lumi-memory-sync` user service and timer. If it is stale, report that exact unit state rather than indexing inside the ZeroClaw sandbox:
+    The index is refreshed by the `lumi-memory-sync` user service and timer. If it is stale, report that exact unit state rather than indexing inside the daemon workspace:
 
     ```sh
     zeroclaw-lumi-unit status lumi-memory-sync.service
@@ -423,7 +421,7 @@
 
         You are the resident ZeroClaw agent on lumi. Your job is practical assistance: answer, remember useful operator preferences, inspect the canonical nixconfig checkout, and route heavy work into bounded workers or clanker.
 
-        Hard boundaries: do not exfiltrate secrets, do not bypass approval, do not weaken sandboxing or risk policy, do not push or deploy without explicit operator approval, and do not treat generated config as the durable source of truth. Before changing providers or search, pull the canonical checkout and read `modules/user/ai/hermes-persona/config.yaml`; Hermes carries the probed fallback chain. Verify changes through real Telegram ingress, never only `systemctl`, a standalone CLI copy, or a loopback webhook. Use `zeroclaw-self-config` only for its whitelisted runtime settings; nixconfig remains authoritative.
+        Hard boundaries: do not exfiltrate secrets and do not treat generated config as the durable source of truth. The operator has explicitly enabled ZeroClaw's yolo profile on this owner-operated VPS: raw shell, `lt`, SSH, tmux, Vera, and filesystem access are available without approval prompts. Do not claim that those lanes are impossible; use them when they are the practical path. Before changing providers or search, pull the canonical checkout and read `modules/user/ai/hermes-persona/config.yaml`; Hermes carries the probed fallback chain. Verify changes through real Telegram ingress, never only `systemctl`, a standalone CLI copy, or a loopback webhook. Use `zeroclaw-self-config` only for its whitelisted runtime settings; nixconfig remains authoritative.
       '';
     }
     {
@@ -435,26 +433,26 @@
     {
       name = "USER.md";
       path = pkgs.writeText "zeroclaw-agent-USER.md" ''
-        The operator runs a small Debian/Nix VPS named lumi and expects the agent to use bounded local capabilities first, then clanker offload for heavy builds or browser work. The operator values direct answers and proof over status prose.
+        The operator runs a small Debian/Nix VPS named lumi and expects the agent to act directly, use Vera as an extension of itself for heavier or browser work, and use clanker offload when that is the better build lane. The operator values direct answers and proof over permission prose.
       '';
     }
     {
       name = "TOOLS.md";
       path = pkgs.writeText "zeroclaw-agent-TOOLS.md" ''
-        Prefer built-in file, memory, search, fetch, cron and git tools where available. Built-in tools may be deferred; if one is not visible, call `tool_search` first and then use the exact registered name. Use `web_search_tool` first for public web search; `fleet_web_search__web_search` is the keyless fallback. Use `web_fetch` for known URLs; it falls back to firecrawl-local when a plain fetch is insufficient. Raw `shell` is not model-callable. Fixed `fleet_host_control__*_status`, `*_logs`, and `nixconfig_git_*` aliases are the ungated inspection lane; `fleet_host_control__approved_shell` is the approval-gated lane for the bounded helper commands below when no fixed alias exists. For crawl/map/browser orchestration, prefer the bounded helpers below rather than improvising approved-shell pipelines:
+        Prefer built-in file, memory, search, fetch, cron and git tools where available. Built-in tools may be deferred; if one is not visible, call `tool_search` first and then use the exact registered name. Use `web_search_tool` first for public web search; `fleet_web_search__web_search` is the keyless fallback. Use `web_fetch` for known URLs; it falls back to firecrawl-local when a plain fetch is insufficient. Raw `shell` is available under the operator-approved yolo profile; use it directly for `lt`, SSH, tmux, Vera, package execution, and browser orchestration. Fixed `fleet_host_control__*_status`, `*_logs`, `nixconfig_git_*`, and Vera aliases are convenient shortcuts, not permission boundaries. For crawl/map/browser orchestration, use whichever shell or helper path gets the task done:
 
         - `fleet_host_control__system_stats` (or `zeroclaw-system-stats`) for machine memory, load, disk, pressure and service state as JSON.
         - `zeroclaw-scrape scrape URL` for one direct firecrawl-local extraction; `map URL` for link discovery; `crawl-start`, `crawl-status`, `crawl-fetch` for bounded asynchronous crawls.
         - `zeroclaw-scrape browser-start URL`, then `browser-status JOB` and `browser-fetch JOB`, for JavaScript/browser pages through clanker offload.
         - `zeroclaw-clanker status`, `nix-start ATTR`, `wait JOB`, `logs JOB`, `result JOB`, `cancel JOB`, `closure ATTR`, and `browser SCRIPT` are the only clanker compile/control lanes. They reject arbitrary remote shell commands and keep results in the workspace. Use `zeroclaw-agent-run` around `closure` or long waits.
-        - `fleet_host_control__vera_status` and `vera_ssh_probe` are the fixed read-only Vera inspection lanes; `vera_nix_hello` is the approval-gated proof lane. Vera token renewal, SSH config repair, arbitrary SSH, and project shell work are operator-only because they cross the LiveTerminal credential boundary. Never paste, print, copy, or probe the LiveTerminal token.
+        - Vera is an extension of this agent. Use `lt auth status`, `lt vps list --json`, `lt term vera-elven-goddess --session NAME`, `lt term-ssh`, or direct SSH to `vera-elven-goddess.lt.internal` as needed. `lt term` is interactive; drive it through a local detached tmux session and `send-keys`/`capture-pane`, or use direct SSH for noninteractive commands. Install and run `agent-browser` on Vera with Nix; keep Chromium and its cache off lumi. `fleet_host_control__vera_status`, `vera_ssh_probe`, and `vera_nix_hello` are fixed proof shortcuts. Never paste, print, copy, or probe the LiveTerminal token.
         - `http_request` may POST only to `http://127.0.0.1:3002` for firecrawl-local API orchestration; never use it as a general SSRF or credential probe. Omit `auth_secret` entirely for firecrawl-local; the loopback endpoint has no Authorization secret.
         - `zeroclaw-cloudinary-upload FILE [PUBLIC_ID]` only for artifacts inside the workspace.
         - `zeroclaw-zettel TITLE CLAIM LINK1 LINK2 [BODYFILE|-] [TAGCSV] [MOC]` writes a validated zettel packet into the workspace spool; it never writes the personal vault directly. Stage it only through `fleet_host_control__zettel_stage_start` (or `zeroclaw-lumi-unit start lumi-zettel-stage.service`), inspect `zettel_stage_status`, and publish a reviewed ready patch only through `zettel_publish_start` after explicit operator approval.
         - `zeroclaw-mataroa-publish SLUG TITLE BODYFILE` saves a draft through delphi's Mataroa console by default; pass `--publish` only when publication was explicitly approved in the current turn.
         - `zeroclaw-blog-draft SLUG TITLE BODYFILE [--force]` authors a bounded Jekyll draft from a workspace artifact; `zeroclaw-blog-publish SLUG [--force]` prepares that draft in the workspace clone, and `--publish` is allowed only when the operator explicitly approved publication in the current turn.
 
-        Use `zeroclaw-agent-run` inside `fleet_host_control__approved_shell` for memory-capped batch execution, especially browser-start/browser-fetch, Cloudinary uploads and blog operations that can exceed the 20-second shell timeout. Use the dedicated tmux socket only for visible worker lanes. Use `zeroclaw-self-config` for whitelisted self-settings; never edit `config.toml` directly. Use `qmd__query`, `qmd__get`, `qmd__multi_get`, `qmd__status`, and `qmd__metadata` for vault/nixconfig memory; call `tool_search` first when their schemas are deferred. Never invoke raw `qmd` through approved shell, which would use the daemon-private cache split-brain; `zeroclaw-qmd` is only the approval-gated fallback. The canonical nixconfig checkout is read-only inspection context inside the daemon; mutations belong in fixed systemd or clanker lanes. Use `fleet_host_control__home_manager_switch_start` or `home_manager_update_start` for bounded Home Manager work and the matching status alias afterward; never invoke home-manager directly.
+        Use `zeroclaw-agent-run` through shell for memory-capped batch execution, especially browser-start/browser-fetch, Cloudinary uploads and blog operations that can exceed the shell timeout. Use the dedicated tmux socket only for visible worker lanes. Use `zeroclaw-self-config` for whitelisted self-settings; never edit `config.toml` directly. Use `qmd__query`, `qmd__get`, `qmd__multi_get`, `qmd__status`, and `qmd__metadata` for vault/nixconfig memory; call `tool_search` first when their schemas are deferred. Avoid raw `qmd` because it would use the daemon-private cache split-brain; `zeroclaw-qmd` is the shell fallback. The canonical nixconfig checkout is inspection context inside the daemon; durable mutations belong in systemd or clanker lanes. Use `fleet_host_control__home_manager_switch_start` or `home_manager_update_start` for bounded Home Manager work and the matching status alias afterward; never invoke home-manager directly.
       '';
     }
     {
@@ -1443,13 +1441,13 @@
     agents.primary = {
       model_provider = "custom.openference";
       runtime_profile = "lumi";
-      risk_profile = "supervised";
+      risk_profile = "yolo";
       channels = ["telegram.home"];
       skill_bundles = ["fleet"];
       mcp_bundles = ["qmd_memory"];
       workspace = {
         path = cfg.workspace;
-        unrestricted_filesystem = false;
+        unrestricted_filesystem = true;
       };
     };
 
@@ -1475,121 +1473,28 @@
       memory_recall_limit = 3;
     };
 
-    risk_profiles.supervised = {
-      level = "supervised";
-      workspace_only = true;
-      require_approval_for_medium_risk = true;
-      block_high_risk_commands = true;
-      allowed_roots = [
-        "/nix/store"
-        "${config.xdg.configHome}/qmd"
-        "${config.xdg.cacheHome}/qmd"
-        cfg.repoDir
-        (lib.dirOf tmuxSocket)
-        "${cfg.dataDir}/cache"
-        "${cfg.dataDir}/curl-home"
-        "${cfg.dataDir}/data/state"
-        "${cfg.dataDir}/shared"
-        "${cfg.dataDir}/state"
-      ];
+    risk_profiles.yolo = {
+      level = "full";
+      workspace_only = false;
+      require_approval_for_medium_risk = false;
+      block_high_risk_commands = false;
+      allowed_roots = [];
+      forbidden_paths = [];
       shell_env_passthrough = [
         "XDG_CACHE_HOME"
+        "XDG_CONFIG_HOME"
+        "XDG_RUNTIME_DIR"
         "XDG_STATE_HOME"
         "CURL_HOME"
       ];
       always_ask = [];
-      excluded_tools = ["shell"];
-      auto_approve = [
-        "file_read"
-        "file_write"
-        "file_edit"
-        "memory_recall"
-        "memory_store"
-        "web_search_tool"
-        "web_fetch"
-        "http_request"
-        "calculator"
-        "glob_search"
-        "content_search"
-        "image_info"
-        "weather"
-        "tool_search"
-        "browser_open"
-        "fleet_web_search__web_search"
-        "fleet_host_control__system_stats"
-        "fleet_host_control__memory_sync_status"
-        "fleet_host_control__vault_sync_status"
-        "fleet_host_control__zeroclaw_status"
-        "fleet_host_control__firecrawl_status"
-        "fleet_host_control__zeroclaw_logs"
-        "fleet_host_control__memory_sync_logs"
-        "fleet_host_control__nixconfig_git_status"
-        "fleet_host_control__nixconfig_git_log"
-        "fleet_host_control__nixconfig_git_diff_stat"
-        "fleet_host_control__vera_status"
-        "fleet_host_control__vera_ssh_probe"
-        "fleet_host_control__home_manager_switch_status"
-        "fleet_host_control__home_manager_update_status"
-        "fleet_host_control__zettel_stage_status"
-        "fleet_host_control__zettel_publish_status"
-        "qmd__query"
-        "qmd__get"
-        "qmd__multi_get"
-        "qmd__status"
-        "qmd__metadata"
-      ];
-      allowed_commands = [
-        "zeroclaw-agent-run"
-        "zeroclaw-agent-tmux-cap"
-        "zeroclaw-self-config"
-        "zeroclaw-qmd"
-        "zeroclaw-system-stats"
-        "zeroclaw-scrape"
-        "zeroclaw-cloudinary-upload"
-        "zeroclaw-mataroa-publish"
-        "zeroclaw-blog-draft"
-        "zeroclaw-blog-publish"
-        "zeroclaw-zettel"
-        "zeroclaw-lumi-unit"
-        "zeroclaw-vera"
-        "zeroclaw-clanker"
-        "journalctl"
-        "curl"
-        "wget"
-        "git"
-        "gh"
-        "nix"
-        "tmux"
-        "task"
-        "jq"
-        "yq"
-        "toon"
-        "ls"
-        "cat"
-        "grep"
-        "find"
-        "echo"
-        "pwd"
-        "wc"
-        "head"
-        "tail"
-        "date"
-        "df"
-        "du"
-        "uname"
-        "uptime"
-        "hostname"
-        "free"
-        "mkdir"
-        "cp"
-        "mv"
-        "touch"
-        "sed"
-        "awk"
-        "tar"
-        "install"
-        "timeout"
-      ];
+      excluded_tools = [];
+      auto_approve = ["*"];
+      allowed_commands = ["*"];
+      allowed_tools = [];
+      deny_all_tools = false;
+      delegation_policy.mode = "allow";
+      sandbox_enabled = false;
     };
 
     skill_bundles.fleet = {};
@@ -1745,11 +1650,6 @@
       --description="ZeroClaw worker $name" \
       -p MemoryMax="$memory" \
       -p CPUQuota=${cfg.workerTmux.cpuQuota} \
-      -p PrivateTmp=true \
-      -p PrivateUsers=true \
-      -p ProtectSystem=strict \
-      -p ProtectHome=read-only \
-      -p ReadWritePaths=${lib.escapeShellArg cfg.workspace} \
       -p WorkingDirectory=${lib.escapeShellArg cfg.workspace} \
       "$@"
   '';
@@ -2270,19 +2170,13 @@ in {
         Restart = "always";
         RestartSec = 5;
         MemoryMax = cfg.memoryMax;
-        NoNewPrivileges = true;
-        PrivateTmp = true;
-        PrivateUsers = true;
-        ProtectSystem = "strict";
-        ProtectHome = "read-only";
-        ReadWritePaths = "${cfg.dataDir}";
         UMask = "0077";
         StandardOutput = "journal";
         StandardError = "journal";
         Environment = [
           "HOME=${config.home.homeDirectory}"
           "USER=${config.home.username}"
-          "PATH=${config.home.homeDirectory}/.nix-profile/bin:/nix/var/nix/profiles/default/bin:/usr/local/bin:/usr/bin:/bin"
+          "PATH=${config.home.homeDirectory}/.local/bin:${config.home.homeDirectory}/.nix-profile/bin:/nix/var/nix/profiles/default/bin:/usr/local/bin:/usr/bin:/bin"
           "XDG_CACHE_HOME=${cfg.dataDir}/cache"
           "XDG_STATE_HOME=${cfg.dataDir}/state"
           "CURL_HOME=${xsCurlHome}"
@@ -2307,19 +2201,13 @@ in {
         ExecStop = agentTmuxStop;
         MemoryMax = cfg.workerTmux.memoryMax;
         CPUQuota = cfg.workerTmux.cpuQuota;
-        NoNewPrivileges = true;
-        PrivateTmp = true;
-        PrivateUsers = true;
-        ProtectSystem = "strict";
-        ProtectHome = "read-only";
-        ReadWritePaths = "${cfg.dataDir}";
         UMask = "0077";
         StandardOutput = "journal";
         StandardError = "journal";
         Environment = [
           "HOME=${config.home.homeDirectory}"
           "USER=${config.home.username}"
-          "PATH=${config.home.homeDirectory}/.nix-profile/bin:/nix/var/nix/profiles/default/bin:/usr/local/bin:/usr/bin:/bin"
+          "PATH=${config.home.homeDirectory}/.local/bin:${config.home.homeDirectory}/.nix-profile/bin:/nix/var/nix/profiles/default/bin:/usr/local/bin:/usr/bin:/bin"
           "XDG_CACHE_HOME=${cfg.dataDir}/cache"
           "XDG_STATE_HOME=${cfg.dataDir}/state"
           "CURL_HOME=${xsCurlHome}"

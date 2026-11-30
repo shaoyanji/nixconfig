@@ -370,7 +370,7 @@ in {
   services.dshFreeModels = {
     enable = true;
     user = user.name;
-    trustedHosts = ["${tailnetHost}:8443" "${tailnetHost}:8327"];
+    trustedHosts = ["${tailnetHost}:8327"];
     environmentFile = config.sops.templates."dsh-web.env".path;
   };
 

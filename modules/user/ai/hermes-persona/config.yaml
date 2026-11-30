@@ -208,6 +208,18 @@ fallback_providers:
     model: nvidia/nemotron-3.5-super-vl-120b-a12b
   - provider: openrouter
     model: baidu/ernie-5.5-flash-preview:free
+  # aihubmix sits above the crowllm lanes (2026-11-30): the free tier is 100
+  # requests/day, 10/minute — small, so it is the fallback for when the
+  # deepseek free endpoints fail, never a lead. Probed live that day:
+  # xiaomi-mimo-v2.6-pro-free answered a completion HTTP 200 in 3.1 s (the
+  # catalog carries 676 ids; a completion is the only proof). `custom`, not a
+  # native lane: hermes v0.23.0 carries no aihubmix provider string. The key
+  # is already in the shared sops blob as AIHUBMIX_API_KEY, so no secret was
+  # added for this lane.
+  - provider: custom
+    model: xiaomi-mimo-v2.6-pro-free
+    base_url: https://aihubmix.com/v1
+    key_env: AIHUBMIX_API_KEY
   - provider: custom
     model: nemotron-3-ultra-550b-a55b-uncensored:free
     base_url: https://crowllm.com/v1

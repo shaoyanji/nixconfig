@@ -3742,8 +3742,8 @@
     open-129 = {
       title = "The Google grant's seven-day expiry tracks the exchange path, not just the app";
       kind = "open";
-      status = "OPEN";
-      date = "2026-11-15";
+      status = "DELIVERED";
+      date = "2026-11-30";
       priority = "P2";
       summary = "A consent driven through a real browser returned a refresh token with no expiry, where the same app minutes earlier returned 604799 s through a hand-made code exchange. Publishing the consent screen is now a recommendation, not the only cure; the claim holds if the grant is still permanent on 2026-11-22.";
       refs = {
@@ -3779,9 +3779,8 @@
         `~/.local/state/cdp-prof-headed` — a Google session is a cookie jar, so the profile is the
         credential and `/tmp` was the wrong home for it. Method recorded in the `calendar` skill.
 
-        Exit: `task checks:gcal` still reports a permanent grant on 2026-11-22, one week after this
-        consent, with no `invalid_grant` in the journal. If it has reverted, the cap is real and
-        the console publish becomes the cure again.
+        Settled 2026-11-30: `checks:gcal` reports a permanent grant (refresh accepted, access
+        3599 s) past the 11-22 checkpoint: the cap tracked the exchange path, not the screen.
       '';
     };
 

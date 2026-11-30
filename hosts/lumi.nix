@@ -77,6 +77,11 @@
     ];
   };
 
+  maintenanceLaneEnvironment = [
+    "HOME=${config.home.homeDirectory}"
+    "PATH=${config.home.homeDirectory}/.nix-profile/bin:/nix/var/nix/profiles/default/bin:/usr/local/bin:/usr/bin:/bin"
+  ];
+
   zettelStageRun = pkgs.writeShellApplication {
     name = "lumi-zettel-stage-run";
     runtimeInputs = with pkgs; [
@@ -578,10 +583,7 @@ in {
       CPUQuota = "50%";
       NoNewPrivileges = true;
       PrivateTmp = true;
-      Environment = [
-        "HOME=${config.home.homeDirectory}"
-        "PATH=${config.home.homeDirectory}/.nix-profile/bin:/nix/var/nix/profiles/default/bin:/usr/local/bin:/usr/bin:/bin"
-      ];
+      Environment = maintenanceLaneEnvironment;
     };
   };
 
@@ -606,9 +608,7 @@ in {
       CPUQuota = "50%";
       NoNewPrivileges = true;
       PrivateTmp = true;
-      Environment = [
-        "HOME=${config.home.homeDirectory}"
-        "PATH=${config.home.homeDirectory}/.nix-profile/bin:/nix/var/nix/profiles/default/bin:/usr/local/bin:/usr/bin:/bin"
+      Environment = maintenanceLaneEnvironment ++ [
         "XDG_CACHE_HOME=${config.xdg.cacheHome}"
         "XDG_CONFIG_HOME=${config.xdg.configHome}"
       ];
@@ -649,9 +649,7 @@ in {
         "${config.programs.zeroclaw-user.workspace}/zettel-spool"
       ];
       UMask = "0077";
-      Environment = [
-        "HOME=${config.home.homeDirectory}"
-        "PATH=${config.home.homeDirectory}/.nix-profile/bin:/nix/var/nix/profiles/default/bin:/usr/local/bin:/usr/bin:/bin"
+      Environment = maintenanceLaneEnvironment ++ [
         "ZETTEL_VAULT=${config.home.homeDirectory}/vaults/personal"
         "ZETTEL_WORKSPACE=${config.programs.zeroclaw-user.workspace}"
       ];
@@ -681,9 +679,7 @@ in {
         "${config.programs.zeroclaw-user.workspace}/zettel-spool"
       ];
       UMask = "0077";
-      Environment = [
-        "HOME=${config.home.homeDirectory}"
-        "PATH=${config.home.homeDirectory}/.nix-profile/bin:/nix/var/nix/profiles/default/bin:/usr/local/bin:/usr/bin:/bin"
+      Environment = maintenanceLaneEnvironment ++ [
         "ZETTEL_VAULT=${config.home.homeDirectory}/vaults/personal"
         "ZETTEL_WORKSPACE=${config.programs.zeroclaw-user.workspace}"
       ];
@@ -706,10 +702,7 @@ in {
       CPUQuota = "75%";
       NoNewPrivileges = true;
       PrivateTmp = true;
-      Environment = [
-        "HOME=${config.home.homeDirectory}"
-        "PATH=${config.home.homeDirectory}/.nix-profile/bin:/nix/var/nix/profiles/default/bin:/usr/local/bin:/usr/bin:/bin"
-      ];
+      Environment = maintenanceLaneEnvironment;
     };
   };
 
@@ -729,10 +722,7 @@ in {
       CPUQuota = "75%";
       NoNewPrivileges = true;
       PrivateTmp = true;
-      Environment = [
-        "HOME=${config.home.homeDirectory}"
-        "PATH=${config.home.homeDirectory}/.nix-profile/bin:/nix/var/nix/profiles/default/bin:/usr/local/bin:/usr/bin:/bin"
-      ];
+      Environment = maintenanceLaneEnvironment;
     };
   };
 
@@ -761,10 +751,7 @@ in {
       IOSchedulingClass = "idle";
       NoNewPrivileges = true;
       PrivateTmp = true;
-      Environment = [
-        "HOME=${config.home.homeDirectory}"
-        "PATH=${config.home.homeDirectory}/.nix-profile/bin:/nix/var/nix/profiles/default/bin:/usr/local/bin:/usr/bin:/bin"
-      ];
+      Environment = maintenanceLaneEnvironment;
     };
   };
 
@@ -793,10 +780,7 @@ in {
       MemoryMax = "256M";
       CPUQuota = "50%";
       PrivateTmp = true;
-      Environment = [
-        "HOME=${config.home.homeDirectory}"
-        "PATH=${config.home.homeDirectory}/.nix-profile/bin:/nix/var/nix/profiles/default/bin:/usr/local/bin:/usr/bin:/bin"
-      ];
+      Environment = maintenanceLaneEnvironment;
     };
   };
 
@@ -810,10 +794,7 @@ in {
       MemoryMax = "128M";
       NoNewPrivileges = true;
       PrivateTmp = true;
-      Environment = [
-        "HOME=${config.home.homeDirectory}"
-        "PATH=${config.home.homeDirectory}/.nix-profile/bin:/nix/var/nix/profiles/default/bin:/usr/local/bin:/usr/bin:/bin"
-      ];
+      Environment = maintenanceLaneEnvironment;
     };
   };
 

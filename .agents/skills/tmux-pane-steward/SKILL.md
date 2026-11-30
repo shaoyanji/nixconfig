@@ -47,14 +47,10 @@ naming commit + gate).
 **Driving an idle pane** (micro-turn scheme — one classify call, one ledger row,
 one-line nudges, one consolidated poll; the pane pulls detail from xs itself):
 
-1. Run `pane-watch.sh` to find IDLE panes. `capture-pane` detects the idle
-   prompt; status polling below replaces per-pane scrapes. Run
-   `bash scripts/task/pane-backoff.sh status` alongside it: `reset` every pane
-   that reads BUSY, and for a pane needing action check `due PANE` — skip it
-   while it prints `wait Ns`, act only when it prints `due`, then immediately
-   `act PANE` to escalate the rung. Backoff is per-pane (systemd `RestartSec`
-   pattern, 30 s → 60 s → 3 min → 15 min capped), never a fixed sleep in the
-   cron; one action per pane per tick.
+1. Run `pane-watch.sh` for IDLE panes, and `pane-backoff.sh status` beside it:
+   `reset` every BUSY pane, check `due PANE` before acting (`wait Ns` = skip),
+   `act PANE` right after. One action per pane per tick — the ladder, not a
+   sleep, is what stops a stuck pane burning cycles.
 2. Route each idle pane's next task through `bash scripts/task/jev-route.sh`
    (stdin = the task sentence; stdout = `label|probability|margin`; exit 0
    selected, 2 needs_review, 1 error). On needs_review drive the printed top
@@ -207,6 +203,10 @@ the final Enter. agy opens a vim editor on Enter: `Esc` then `:wq` submits.
   usage policy"). Rephrase materially and submit once; after a second rejection,
   back off and move that workload. Re-driving across separate idle periods is fine.
 - **Route every next-task decision through jev-decide**; no goal_judge anywhere.
+- **A route row is a lease: close it or it blocks the lane.** A live `in_progress`
+  `steward-p<N>-…` row collides with any devin brief naming it — close it as `done`
+  (pane subject + commit + gate) or `closed: superseded by <subject>; route row, no
+  commit`; `pane-poll.sh` now judges the frame, not the exit code (`be71dea6`).
 - **Land every turn with an xs post** and push to origin/main so the 04:00
   autoUpgrade does not revert local state.
 - **A stale exported `SUBJECT`/`ACTION`/`SOURCE` wins when go-task's `env:`

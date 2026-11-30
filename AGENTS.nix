@@ -5064,12 +5064,12 @@
     };
 
     delphi-host-clone-not-authority = {
-      title = "The checkout on delphi is not the tree that is deployed";
+      title = "Delphi deploys its checkout; the root clone still shadows it";
       kind = "open";
       status = "OPEN";
       priority = "P2";
       date = "2026-11-29";
-      summary = "Two trees on delphi are older than the branch they should follow: a root clone of an October history no unit builds from, and a checkout that tracks origin/main while the activated generation was built dozens of commits back. Decide: delete the clone, and deploy the checkout.";
+      summary = "The activated generation is built from the checkout now (generation 340, 8fa052a7, one notes commit behind origin/main). The root clone of October history is still on the host, and a hand-run `nixos-rebuild --flake` against it rebuilds October.";
       refs = {
         hosts = ["delphi"];
         modules = ["hosts/delphi/infra-stack.nix"];
@@ -5077,24 +5077,22 @@
         docs = [".agents/deploy/hosts/delphi.md"];
       };
       body = ''
-        Root clone, measured 2026-11-26 with `sudo git -C
-        /root/Documents/nixconfig log -1`: `main` at e1216fa2 (2026-10-26),
-        clean, no FETCH_HEAD, `modules/secrets` uninitialised. The subject exists
-        here as 57679c54, so the host holds a different history, not an older
-        copy — it cannot fast-forward. No unit or `/etc/nixos` file names it. A
-        `nixos-rebuild --flake` against it rebuilds October; delphi switches from
-        an archived source (`nix flake archive`, `/nix/store/<src>#delphi`).
+        Working checkout, measured 2026-11-30 with `nixos-rebuild
+        list-generations`: generation 340, built 18:55 from 8fa052a7, while
+        `~/Documents/nixconfig` sits at a9cbc481 — one notes-only commit ahead.
+        The switch that built it ran from this checkout, so the deployed tree is
+        the tracked tree and the 33-commit gap that f0a527ff reached alone is
+        closed. Keep reading `git rev-list --count <gen-sha>..HEAD`: a clean
+        `git status` and a green `checks:host` never proved the host was running
+        the tree.
 
-        Working checkout, measured 2026-11-29 with `nixos-rebuild
-        list-generations`: generation 332, built 16:43 from 0c5278ae, while
-        `~/Documents/nixconfig` reads 0 0 against origin/main. The count that
-        matters is `git rev-list --count <gen-sha>..HEAD` (33 that night), so a
-        rebase lane cannot fail this note by finding the tree current, and a
-        green `checks:host` proves it evaluates, never that it is running:
-        f0a527ff reached origin and not the host.
+        Root clone, still present 2026-11-30: `sudo git -C
+        /root/Documents/nixconfig log -1` reads main at e1216fa2 (2026-10-26),
+        clean, `modules/secrets` uninitialised. It is a different history, not an
+        older copy, and no unit or `/etc/nixos` file names it — the trap is a
+        hand-run `nixos-rebuild --flake` there rebuilding October.
 
-        Exit: `ssh delphi 'sudo rm -rf /root/Documents/nixconfig'` for the clone;
-        `task infra:deploy:host:delphi` for the gap. Record the generation, then
+        Exit: `ssh delphi 'sudo rm -rf /root/Documents/nixconfig'`, then
         DELIVERED.
       '';
     };

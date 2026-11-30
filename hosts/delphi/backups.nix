@@ -10,11 +10,9 @@
   ];
 
   # Pin and migration sequence: docs/ops/postgres-19-upgrade-plan.md
-  services.postgresql.package = pkgs.postgresql_16;
-  services.postgresqlUpgrade = {
-    enable = true;
-    targetPackage = pkgs.postgresql_19;
-  };
+  services.postgresql.package = pkgs.postgresql_19;
+  # The upgrade script retires with the migration: it refuses a target that is
+  # the running major, and /var/lib/postgresql/19 is the live cluster now.
 
   services.postgresqlBackup = {
     enable = true;

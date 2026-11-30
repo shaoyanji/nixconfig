@@ -25,7 +25,9 @@ join lateral (
 ) t on true
 where t.resolved_at is null
   and (t.tier in ('review', 'action') or t.owner = 'none')
-  and (:owner = '' or t.owner = :owner)
+  -- NpgsqlRest binds an empty query parameter as NULL, so `:owner = ''` was
+  -- never true and the documented "empty means every owner" returned nothing.
+  and (coalesce(:owner, '') = '' or t.owner = :owner)
   and (:days <= 0 or e.sent_at is null or e.sent_at >= now() - make_interval(days => :days::int))
 order by e.sent_at desc nulls last, e.id desc
 limit :lim::int;

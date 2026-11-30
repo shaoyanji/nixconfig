@@ -1104,11 +1104,11 @@
     restic-drill-through-unit = {
       title = "Run the restore drill through its unit";
       kind = "open";
-      status = "OPEN";
+      status = "DELIVERED";
       priority = "P1";
       date = "2026-10-19";
       links = ["exp-111"];
-      summary = "The restic drill has only ever been run by hand. A green timer run is the proof that the unit (and its credentials) work.";
+      summary = "The restic drill only ever ran by hand until the weekly timer proved it: 2026-11-29 06:35, TriggeredBy restic-drill.timer, exit 0, 303 MiB sample restored from snapshot 0f0a38fa. The unit and its credentials work unattended.";
       refs = {
         modules = ["hosts/frieren/infra-stack.nix"];
       };

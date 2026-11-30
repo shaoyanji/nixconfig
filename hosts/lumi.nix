@@ -608,10 +608,12 @@ in {
       CPUQuota = "50%";
       NoNewPrivileges = true;
       PrivateTmp = true;
-      Environment = maintenanceLaneEnvironment ++ [
-        "XDG_CACHE_HOME=${config.xdg.cacheHome}"
-        "XDG_CONFIG_HOME=${config.xdg.configHome}"
-      ];
+      Environment =
+        maintenanceLaneEnvironment
+        ++ [
+          "XDG_CACHE_HOME=${config.xdg.cacheHome}"
+          "XDG_CONFIG_HOME=${config.xdg.configHome}"
+        ];
     };
   };
 
@@ -649,10 +651,12 @@ in {
         "${config.programs.zeroclaw-user.workspace}/zettel-spool"
       ];
       UMask = "0077";
-      Environment = maintenanceLaneEnvironment ++ [
-        "ZETTEL_VAULT=${config.home.homeDirectory}/vaults/personal"
-        "ZETTEL_WORKSPACE=${config.programs.zeroclaw-user.workspace}"
-      ];
+      Environment =
+        maintenanceLaneEnvironment
+        ++ [
+          "ZETTEL_VAULT=${config.home.homeDirectory}/vaults/personal"
+          "ZETTEL_WORKSPACE=${config.programs.zeroclaw-user.workspace}"
+        ];
     };
   };
 
@@ -679,10 +683,12 @@ in {
         "${config.programs.zeroclaw-user.workspace}/zettel-spool"
       ];
       UMask = "0077";
-      Environment = maintenanceLaneEnvironment ++ [
-        "ZETTEL_VAULT=${config.home.homeDirectory}/vaults/personal"
-        "ZETTEL_WORKSPACE=${config.programs.zeroclaw-user.workspace}"
-      ];
+      Environment =
+        maintenanceLaneEnvironment
+        ++ [
+          "ZETTEL_VAULT=${config.home.homeDirectory}/vaults/personal"
+          "ZETTEL_WORKSPACE=${config.programs.zeroclaw-user.workspace}"
+        ];
     };
   };
 

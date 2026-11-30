@@ -212,9 +212,6 @@ in {
             "application received"
             "application status"
             "application:"
-            # The pipeline's own outbound copies carry an em dash, not a colon
-            # (`Application — Systems Engineer — Matt Ji`). Measured 2026-11-30:
-            # 13 of the 28 fresh review rows were exactly these.
             "application —"
             "job application"
             "thanks for applying"

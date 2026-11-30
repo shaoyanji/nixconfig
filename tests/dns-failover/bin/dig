@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Fixture stub: every probe answers the zone address, so the resolver loop is a
+# pass and only the VIP ownership rule decides the exit.
+printf '192.168.3.25\n'

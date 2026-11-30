@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Fixture stub: the merged declaration the gate would otherwise eval from the
+# flake. One VIP, one resolver — the single-address shape frieren declares.
+cat <<'JSON'
+{"enable":true,"zone":"frieren.lan","zoneAddress":"192.168.3.25","resolvers":["192.168.3.50"],"virtualIp":"192.168.3.50","virtualRouterId":50,"unicastPeers":["192.168.3.3"],"role":"primary"}
+JSON

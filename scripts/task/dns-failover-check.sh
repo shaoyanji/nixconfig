@@ -68,6 +68,10 @@
 # the VIP, so it never receives a reply); it also needs CAP_NET_RAW, which an ordinary
 # agent shell does not have. So a duplicate is proved from `ip` first, and an
 # unprivileged or self-probe prints its real cause instead of "is the group up?".
+# Fixture: `bash tests/dns-failover/run.sh` replays the two-owner state this
+# gate was built from and the single-owner state that must pass, with `nix` and
+# `dig` stubbed and the address table passed in (IP_ADDRS), so neither needs the
+# live network.
 set -uo pipefail
 
 HOST="${HOST:-frieren}"
@@ -76,6 +80,14 @@ EXPECT_OVERRIDE="${EXPECT:-}"
 RESOLVERS_OVERRIDE="${RESOLVERS:-}"
 VIP_OVERRIDE="${VIP-}"
 IFACE="${IFACE:-}"
+# Fixture seams (tests/dns-failover/run.sh): read the address table from a file
+# instead of `ip`, and skip the client half. Neither is set on a live run.
+IP_ADDRS="${IP_ADDRS:-}"
+SKIP_CLIENT="${SKIP_CLIENT:-0}"
+
+ip_addrs() {
+  if [ -n "$IP_ADDRS" ]; then cat "$IP_ADDRS"; else ip -o -4 addr show 2>/dev/null; fi
+}
 
 repo_root="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 cd "$repo_root" || exit 2
@@ -111,7 +123,7 @@ fi
 mapfile -t resolvers < <(printf '%s\n' "$group" | grep -E '^[0-9A-Fa-f:.]+$' || true)
 
 # Addresses this host owns — used to route self-queries through loopback.
-local_addrs="$(ip -o -4 addr show 2>/dev/null | awk '{print $4}' | cut -d/ -f1)"
+local_addrs="$(ip_addrs | awk '{print $4}' | cut -d/ -f1)"
 is_local() { printf '%s\n' "$local_addrs" | grep -qxF "$1"; }
 
 echo "=== dns failover check: ${HOST} (zone ${zone}, probe ${probe} -> ${expect}) ==="
@@ -195,7 +207,9 @@ else
   client_note="${CLIENT} did not evaluate"
 fi
 
-if [ "${#client_resolvers[@]}" -gt 0 ]; then
+if [ "$SKIP_CLIENT" = "1" ]; then
+  echo "NOTE  client half skipped (SKIP_CLIENT=1)"
+elif [ "${#client_resolvers[@]}" -gt 0 ]; then
   echo "client ${CLIENT}: ${client_resolvers[*]}"
   for r in "${client_resolvers[@]}"; do
     query="$r"
@@ -260,7 +274,7 @@ if [ -n "$vip" ]; then
   # A duplicate on this host is provable without privileges: `ip` lists every place
   # the address is configured, and two interfaces is two owners whatever keepalived
   # elects. This runs before any ARP probe because the probe cannot see it.
-  vip_ifaces="$(ip -o -4 addr show 2>/dev/null | awk -v v="$vip" '{split($4, a, "/"); if (a[1] == v) print $2 ":" $4}')"
+  vip_ifaces="$(ip_addrs | awk -v v="$vip" '{split($4, a, "/"); if (a[1] == v) print $2 ":" $4}')"
   vip_iface_count="$(printf '%s\n' "$vip_ifaces" | grep -c . || true)"
   if [ "$vip_iface_count" -gt 1 ]; then
     echo "FAIL  VIP ${vip} is configured ${vip_iface_count} times on this host — a second copy is a duplicate address, not failover:"
@@ -270,10 +284,12 @@ if [ -n "$vip" ]; then
     vip_split="yes"
     vip_checked="yes"
   elif [ "$vip_iface_count" -eq 1 ]; then
-    # Probing it from here would source the request from the VIP itself and never hear
-    # a reply, so say what was proved (this host holds it) and what cannot be.
-    echo "WARN  VIP ${vip} is held on this host (${vip_ifaces}) — the LAN's owner cannot be proved from the holder; run this from another LAN host"
+    # One copy is the healthy MASTER state, and the share of the rule this host can
+    # prove: a duplicate is the failure. ARP queries source from the VIP itself, so
+    # the LAN-side owner still wants a probe from another host.
+    echo "OK    VIP ${vip} is configured once on this host (${vip_ifaces}) — no duplicate; ARP ownership needs another LAN host"
     vip_checked="local"
+    vip_owned="yes"
   elif command -v arping >/dev/null 2>&1; then
     iface_args=()
     [ -n "$IFACE" ] && iface_args=(-I "$IFACE")

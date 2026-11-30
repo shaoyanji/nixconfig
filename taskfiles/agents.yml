@@ -466,7 +466,10 @@ tasks:
       named; an oversized one is refused. `--check` exits 1 on a stale pin, or a
       gist fetch with no `[[hash]]` row or a bare hash, and needs no network;
       `--commit` commits. A `[[hash]]` entry is a gist with no file here, and its
-      sha256 moves in the same commit. A pin with `manual = true` is skipped and
+      sha256 moves in the same commit. Staging is named-path only: a drifted pin
+      is written and named, and enters the index only when the author already
+      staged that path (or asked for `--commit`), so a refresh never rides into
+      an unrelated commit. A pin with `manual = true` is skipped and
       named MANUAL: mirroring a live ledger on every commit is churn and a rebase
       conflict. Vars: CLI_ARGS=, PINS=, PIN_TIMEOUT=.
     cmds:

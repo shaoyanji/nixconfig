@@ -143,6 +143,7 @@ tasks:
       - task: checks:policies:fixtures
       - task: checks:nix:comments
       - task: checks:nix:comments:test
+      - task: checks:pins:test
       - task: checks:skills:mirror
       - task: checks:skills:mirror:test
       # `checks:kg:iets` stays out on purpose: it is two uncached full evals
@@ -2592,6 +2593,22 @@ tasks:
       the ratchet only falls. HEAD stays clean.
     cmds:
       - bash tests/nix-comments/run.sh
+
+  checks:pins:test:
+    desc: "Regression fixture for agents:pins:refresh (an unnamed pin never enters a commit)"
+    summary: >
+      The pre-commit hook refreshes `lib/pins.toml` on every commit, and the
+      refresh used to stage whatever it changed, which is how a resume
+      projection rode into 8b85195a beside an unrelated calendar unit. The
+      fixture clones HEAD, points the registry at a command that rewrites one
+      generated file, and proves three states: a refresh the author did not name
+      rewrites the worktree file, names the missing `git add`, and leaves the
+      index empty, so the next commit carries only its own path and the
+      committed pin bytes stay old; a path staged first still travels with the
+      refreshed bytes; `--commit` commits the pin paths alone and leaves the
+      author's other staged work staged. Offline, no eval, no build.
+    cmds:
+      - bash tests/pins/run.sh
 
   checks:nix:shell:
     desc: "[gate] Shell inside Nix strings: no expansion read as interpolation, shellcheck clean"

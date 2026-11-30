@@ -254,9 +254,11 @@ fi
 # reads, and a stale one is a build that describes yesterday. Refreshed here and
 # not at push time: a push hook that commits has to push again, because git read
 # the ref before the hook ran, and the push it was called for then fails as a
-# rejected ref. A commit is the last moment the refresh is free. It stages what it
-# changed, so the data travels with the commit that caused it, and it is advisory:
-# an unreachable source must warn, never block a commit.
+# rejected ref. A commit is the last moment the refresh is free. It stages only a
+# path the author already staged (named-path staging), so a pin refreshed in
+# passing is written and named but never rides into an unrelated commit; an
+# unstaged pin waits for the next deliberate `git add`. Advisory either way: an
+# unreachable source must warn, never block a commit.
 if [ -f "$REPO_ROOT/scripts/task/pins-refresh.sh" ]; then
   if bash "$REPO_ROOT/scripts/task/pins-refresh.sh" >/tmp/pre-commit-pins.log 2>&1; then
     grep -E '^(PIN|HASH|SKIP) ' /tmp/pre-commit-pins.log | sed 's/^/  /' | head -12 || true

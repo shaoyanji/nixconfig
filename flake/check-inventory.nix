@@ -154,6 +154,7 @@
     "checks:portfolio-ui" = "leaf";
     "checks:ports" = "leaf";
     "checks:ports:test" = "leaf";
+    "checks:pins:test" = "leaf";
     "checks:policies" = "leaf";
     "checks:policies:fixtures" = "leaf";
     "checks:postgres:drill" = "leaf";

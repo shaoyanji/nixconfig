@@ -87,7 +87,7 @@ if [ -f scripts/task/pins-refresh.sh ]; then
   else
     echo "pre-push: a pinned dataset is stale in the commits this push carries:"
     sed 's/^/  /' /tmp/pre-push-pins.log | head -8
-    echo "  task agents:pins:refresh refreshes and stages it; the next commit carries it."
+    echo "  task agents:pins:refresh rewrites it; name the path with git add, and that commit carries it."
   fi
 fi
 

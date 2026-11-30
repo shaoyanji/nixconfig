@@ -12,6 +12,12 @@
 # and named on stderr: a push must not fail because one source was unavailable,
 # and a silent skip would be worse than a loud one.
 #
+# Staging is named-path only. A refresh that changes a file writes it in the
+# worktree and names it, but moves the index only when the author already staged
+# that path — or when `--commit` is the run's whole intent. A pin that drifted
+# upstream therefore waits for a deliberate `git add` instead of riding into
+# whichever commit happened to be in flight.
+#
 # Two kinds of entry. A `[[pin]]` is a file in the tree, refreshed by its `cmd`.
 # A `[[hash]]` is a fetch with no file here — a gist a shell reads, the SSH key
 # list — where the hash is the whole pin, so every run re-reads it.
@@ -53,6 +59,21 @@ hash_rows=$(yq -p toml -o json '.hash // []' "$PINS" | jq -r '.[] | [.key, (.fil
 
 changed=()
 skipped=()
+indexed=()
+
+# Snapshot of the index once, before any refresh writes: `may_stage` answers
+# "did the author name this path?" rather than "is it staged now".
+STAGED_PATHS=""
+if [ "$mode" != --check ]; then
+  STAGED_PATHS=$(git -C "$ROOT" diff --cached --name-only 2>/dev/null | tr '\n' ' ')
+fi
+may_stage() { # path
+  [ "$mode" = --commit ] && return 0
+  case " $STAGED_PATHS " in
+  *" $1 "*) return 0 ;;
+  esac
+  return 1
+}
 
 # The pin's current sha256 as Nix reads it, or empty.
 hash_value() { # key file
@@ -118,6 +139,7 @@ refresh_hash() { # name key file
       printf 'HASH   %-12s %-20s unchanged  %s\n' "$name" "$key" "$(hash_age "$file" "$(hash_value "$key" "$file")")"
     else
       git -C "$ROOT" add -- "$file"
+      indexed+=("$file")
       printf 'HASH   %-12s %-20s rewritten  %s\n' "$name" "$key" "$(hash_age "$file" "$(hash_value "$key" "$file")")"
       changed+=("$key")
     fi
@@ -163,20 +185,30 @@ while IFS=$'\t' read -r name path cmd max manual hash_key; do
     continue
   fi
 
+  unstaged_pin=0
   if git -C "$ROOT" diff --quiet -- "$path" 2>/dev/null &&
     git -C "$ROOT" diff --cached --quiet -- "$path" 2>/dev/null; then
     printf 'FRESH  %-12s %s\n' "$name" "$path"
-  else
+  elif may_stage "$path"; then
     git -C "$ROOT" add -- "$path"
+    indexed+=("$path")
     printf 'PIN    %-12s %s (%s bytes)\n' "$name" "$path" "$size"
     changed+=("$name")
+  else
+    printf 'PIN    %-12s %s (%s bytes) — left unstaged: git add -- %s\n' "$name" "$path" "$size" "$path"
+    changed+=("$name")
+    unstaged_pin=1
   fi
 
   # The same source is often a Nix fetch as well, and Nix pins the bytes, not
   # the URL: a refreshed pin with a stale hash fails the build that reads it.
   # Both files travel in one commit, so this runs whether or not the pin itself
   # moved — FRESH only means this file matches HEAD, not that the hash does.
-  if [ -n "$hash_key" ]; then
+  if [ -n "$hash_key" ] && [ "$unstaged_pin" = 1 ]; then
+    # The hash describes the bytes Nix fetches, so moving it while the pin it
+    # describes sits unstaged would commit a pair that disagrees.
+    printf 'HASH   %-12s %-20s held: the pin it describes is unstaged\n' "$name" "$hash_key"
+  elif [ -n "$hash_key" ]; then
     refresh_hash "$name" "$hash_key" modules/config/fetches.json
   fi
 done <<<"$rows"
@@ -210,7 +242,10 @@ if [ ${#changed[@]} -eq 0 ]; then
 fi
 
 if [ "$mode" = --commit ]; then
-  git -C "$ROOT" commit -m "pins: refresh ${changed[*]}" >/tmp/pins-commit.log 2>&1 &&
+  # Only the pin paths: this mode names them, so the author's other staged work
+  # stays out of a commit it does not describe.
+  [ ${#indexed[@]} -gt 0 ] || { printf 'pins: nothing staged to commit\n' >&2; exit 1; }
+  git -C "$ROOT" commit -m "pins: refresh ${changed[*]}" -- "${indexed[@]}" >/tmp/pins-commit.log 2>&1 &&
     printf 'pins: committed %s\n' "${changed[*]}" ||
     { printf 'pins: commit failed, see /tmp/pins-commit.log\n' >&2; exit 1; }
 fi

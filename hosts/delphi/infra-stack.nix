@@ -132,11 +132,6 @@
 
         SYSTEM_FILE="${user.home}/SYSTEM.md"
 
-        if [ ! -f "$SYSTEM_FILE" ]; then
-          echo "No SYSTEM.md found in ${user.home}. Skipping execution."
-          exit 0
-        fi
-
         # The outcome of an audit is state, not prose — same contract as frieren's
         # runner: one TSV line per run, in a directory tmpfiles owns for this user so
         # the root sentinel collector can read it (its unit runs with ProtectHome, so
@@ -153,6 +148,15 @@
             printf '%s\t%s\t%s\n' "$(date -Iseconds)" "$outcome" "$reason" > "$STATE_DIR/last-run"
           fi
         }
+
+        # A missing input is an outcome, not silence. Exiting before the record
+        # left status.json at `audit: null`, and the collector's audit-stale rule
+        # only ages a record that exists — so every nightly skip was invisible.
+        if [ ! -f "$SYSTEM_FILE" ]; then
+          echo "No SYSTEM.md found in ${user.home}. Skipping execution."
+          record_outcome skipped "no SYSTEM.md in ${user.home}"
+          exit 0
+        fi
 
         echo "=== [$(date)] Found $SYSTEM_FILE. Preparing execution... ==="
         ARCHIVE_DIR="${user.home}/.agents/system"

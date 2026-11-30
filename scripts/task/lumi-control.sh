@@ -70,7 +70,7 @@ host_facts() {
 
 user_service_facts() {
   systemctl --user list-units --type=service,timer --no-pager --no-legend 2>/dev/null |
-    awk '$1 ~ /^(zeroclaw|agent-tmux|firecrawl-local|lumi-|qmd-)/ {desc=""; for (i=5; i<=NF; i++) desc=desc (i>5 ? " " : "") $i; printf "  %-42s %-10s %-10s %s\n", $1, $3, $4, desc}' || true
+    awk '$1 ~ /^(agent-tmux|fetch-us-proxy|firecrawl-local|lumi-|qmd-|traefik|zeroclaw)/ {desc=""; for (i=5; i<=NF; i++) desc=desc (i>5 ? " " : "") $i; printf "  %-42s %-10s %-10s %s\n", $1, $3, $4, desc}' || true
 }
 
 repo_facts() {

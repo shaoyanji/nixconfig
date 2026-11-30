@@ -47,7 +47,7 @@ USAGE
 git_cred=(-c "credential.helper=" -c "credential.helper=!gh auth git-credential")
 
 need_repo() {
-  [ -d "$REPO/.git" ] || { echo "lumi-control: missing canonical checkout: $REPO" >&2; exit 1; }
+  git -C "$REPO" rev-parse --git-dir >/dev/null 2>&1 || { echo "lumi-control: missing canonical checkout: $REPO" >&2; exit 1; }
 }
 
 need_gh_auth() {

@@ -445,7 +445,7 @@
         - `zeroclaw-scrape scrape URL` for one direct firecrawl-local extraction; `map URL` for link discovery; `crawl-start`, `crawl-status`, `crawl-fetch` for bounded asynchronous crawls.
         - `zeroclaw-scrape browser-start URL`, then `browser-status JOB` and `browser-fetch JOB`, for JavaScript/browser pages through clanker offload.
         - `zeroclaw-clanker status`, `nix-start ATTR`, `wait JOB`, `logs JOB`, `result JOB`, `cancel JOB`, `closure ATTR`, and `browser SCRIPT` are the only clanker compile/control lanes. They reject arbitrary remote shell commands and keep results in the workspace. Use `zeroclaw-agent-run` around `closure` or long waits.
-        - Vera is an extension of this agent. Use `lt auth status`, `lt vps list --json`, `lt term vera-elven-goddess --session NAME`, `lt term-ssh`, or direct SSH to `vera-elven-goddess.lt.internal` as needed. `lt term` is interactive; drive it through a local detached tmux session and `send-keys`/`capture-pane`, or use direct SSH for noninteractive commands. Install and run `agent-browser` on Vera with Nix; keep Chromium and its cache off lumi. `fleet_host_control__vera_status`, `vera_ssh_probe`, and `vera_nix_hello` are fixed proof shortcuts. Never paste, print, copy, or probe the LiveTerminal token.
+        - Vera is an extension of this agent. Use `lt auth status`, `lt vps list --json`, `lt term vera-elven-goddess --session NAME`, `lt term-ssh`, or direct SSH to `vera-elven-goddess.lt.internal` as needed. `lt term` is interactive; drive it with `tmux -L zc-vera new-session -d -s vera "lt term vera-elven-goddess --session NAME"`, then `tmux -L zc-vera send-keys -t vera 'COMMAND' Enter` and `tmux -L zc-vera capture-pane -p -t vera -S -80`. Use direct SSH for noninteractive commands. Install and run `agent-browser` on Vera with Nix; pass `--args '--no-sandbox'` to `agent-browser open` there because the Nix store cannot provide Chromium's setuid sandbox helper. Keep Chromium and its cache off lumi. `fleet_host_control__vera_status`, `vera_ssh_probe`, and `vera_nix_hello` are fixed proof shortcuts. Never paste, print, copy, or probe the LiveTerminal token.
         - `http_request` may POST only to `http://127.0.0.1:3002` for firecrawl-local API orchestration; never use it as a general SSRF or credential probe. Omit `auth_secret` entirely for firecrawl-local; the loopback endpoint has no Authorization secret.
         - `zeroclaw-cloudinary-upload FILE [PUBLIC_ID]` only for artifacts inside the workspace.
         - `zeroclaw-zettel TITLE CLAIM LINK1 LINK2 [BODYFILE|-] [TAGCSV] [MOC]` writes a validated zettel packet into the workspace spool; it never writes the personal vault directly. Stage it only through `fleet_host_control__zettel_stage_start` (or `zeroclaw-lumi-unit start lumi-zettel-stage.service`), inspect `zettel_stage_status`, and publish a reviewed ready patch only through `zettel_publish_start` after explicit operator approval.
@@ -1252,10 +1252,8 @@
     resolve = "delphi.cloudforest-kardashev.ts.net:8449:100.123.145.53"
     resolve = "delphi.cloudforest-kardashev.ts.net:8454:100.123.145.53"
   '';
-  # The upstream release binary is the standard distribution build and carries
-  # the external tool adapters. Building those adapters from source on clanker
-  # is currently impossible because the npm dependency fixed-output derivation
-  # alone exceeds the box's free store space.
+  # The upstream release binary carries the external tool adapters. Building
+  # them on clanker exceeds the box's free store space.
   zeroclawRelease = pkgs.stdenvNoCC.mkDerivation rec {
     pname = "zeroclaw";
     version = "0.9.0";

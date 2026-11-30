@@ -88,10 +88,12 @@ Numtide llm-agents cache; use Nix ephemeral acquisition:
 nix shell github:numtide/llm-agents.nix#agent-browser -c bash
 ```
 
-Inside that shell use the normal agent-browser loop:
+Chromium on Vera needs `--no-sandbox`: the Nix store cannot provide its
+setuid sandbox helper as root-owned mode 4755. Inside that shell use the
+normal agent-browser loop:
 
 ```bash
-agent-browser open https://duckduckgo.com
+agent-browser open --args '--no-sandbox' https://duckduckgo.com
 agent-browser snapshot
 agent-browser fill @e2 'search terms'
 agent-browser click @e3

@@ -120,6 +120,7 @@
     kickstart-nixvim.inputs.nixpkgs.follows = "nixpkgs";
     kickstart-nixvim.inputs.flake-parts.follows = "flake-parts";
     kickstart-nixvim.inputs.nixvim.inputs.flake-parts.follows = "flake-parts";
+    kickstart-nixvim.inputs.nixvim.inputs.nixpkgs.follows = "nixpkgs";
     garnix-lib = {
       url = "github:garnix-io/garnix-lib";
       inputs.nixpkgs.follows = "nixpkgs";

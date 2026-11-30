@@ -278,7 +278,37 @@ else
   echo "FAIL duplicate host address: rc=$rc missing=${missing:-none}"; echo "$out" | tail -8; fail=1
 fi
 
-# 10. The real graph passes.
+# 10. An alias is a second spelling of one task, so it carries that task's own
+# description: the gate joins `aliasOf` to the canonical node and compares
+# `desc`. The surface checks prove the alias NAME agrees with go-task, and case 8
+# keeps the task rows honest; neither looks at the description. Dropping the one
+# clause (`… and $n["task:" + .aliasOf].desc == .desc`) left every earlier case
+# green (measured 2026-11-30), so an alias could answer for a task described
+# differently while the gate went on saying ok. The alias is derived: a rename or
+# a new alias is not a regression.
+alias_id="$(jq -r '[.nodes[] | select(.type == "task" and ((.aliasOf // "") != ""))][0].id // ""' "$G")"
+if [ -z "$alias_id" ]; then
+  echo "fixture: the graph carries no alias task node to drift" >&2
+  exit 2
+fi
+jq --arg id "$alias_id" '
+  .nodes |= map(if .id == $id then .desc = "drifted: not the canonical description" else . end)
+' "$G" >"$tmp/alias-desc.json" || {
+  echo "fixture: could not drift the alias description" >&2
+  exit 2
+}
+out=$(KG_GRAPH="$tmp/alias-desc.json" bash "$repo/scripts/task/kg-check.sh" 2>&1); rc=$?
+# The drift is the description alone, so the alias map still agrees with go-task:
+# a case that accepted that FAIL would be watching the wrong check.
+if [ $rc -eq 1 ] &&
+  grep -qF 'alias task nodes point at a real task with the same desc' <<<"$out" &&
+  ! grep -qF 'alias map disagrees with go-task' <<<"$out"; then
+  echo "ok   alias with a drifted description refused, check named"
+else
+  echo "FAIL alias description: rc=$rc"; echo "$out" | tail -8; fail=1
+fi
+
+# 11. The real graph passes.
 if KG_GRAPH="$G" bash "$repo/scripts/task/kg-check.sh" >/dev/null 2>&1; then
   echo "ok   HEAD passes"
 else

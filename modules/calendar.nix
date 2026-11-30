@@ -178,7 +178,13 @@ in {
   # form of that dependency: the timer keeps ticking, the service is skipped where
   # the token is absent (no red unit), and a host that finishes the flow starts
   # syncing with no config change.
-  systemd.user.services.vdirsyncer.Unit.ConditionPathExists = tokenFile;
+  systemd.user.services.vdirsyncer = {
+    Unit.ConditionPathExists = tokenFile;
+    Service.ExecStart = lib.mkForce [
+      "${config.services.vdirsyncer.package}/bin/vdirsyncer metasync calendar_google"
+      "${config.services.vdirsyncer.package}/bin/vdirsyncer sync calendar_google"
+    ];
+  };
 
   # Radicale has no consent step, so its sync is its own unit instead of sharing
   # the token gate above: gating both on the Google token would mean a host set up

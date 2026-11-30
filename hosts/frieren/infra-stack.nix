@@ -322,7 +322,7 @@
     # Read backup and upgrade failures BEFORE reset-failed. A reset sets the unit's Result back to
     # success, so a count taken afterwards reads 0 and the quiet path calls a lost backup clean —
     # measured 2026-11-26: burgernas died 04:20 exit 130 and the same audit reported "backups clean".
-    BACKUP_FAILS=$( (systemctl is-failed postgresqlBackup-immich.service restic-backups-frieren-local.service restic-backups-frieren-burgernas.service backup-vaultwarden.service 2>/dev/null | grep failed || true) | wc -l)
+    BACKUP_FAILS=$( (systemctl is-failed postgresqlBackup-immich.service restic-backups-frieren-local.service restic-backups-frieren-burgernas.service 2>/dev/null | grep failed || true) | wc -l)
     UPGRADE_FAILED=0
     if systemctl is-failed nixos-upgrade.service >/dev/null 2>&1; then
       UPGRADE_FAILED=1

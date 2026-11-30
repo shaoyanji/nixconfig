@@ -17,6 +17,7 @@ import contextlib
 import importlib.util
 import io
 import json
+import subprocess
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -238,7 +239,10 @@ class TransientPageTest(unittest.TestCase):
         def fake_run(cmd, **_kwargs):
             calls.append(list(cmd))
             if responses:
-                return responses.pop(0)
+                nxt = responses.pop(0)
+                if isinstance(nxt, BaseException):
+                    raise nxt
+                return nxt
             return SimpleNamespace(
                 returncode=0, stdout=json.dumps({"envelopes": []}), stderr=""
             )
@@ -278,6 +282,29 @@ class TransientPageTest(unittest.TestCase):
         self.assertEqual(importer.imported, 1)
         self.assertIn("retry 1/2", out)
         # One failed page, one good page, then the empty page that ends the scan.
+        self.assertEqual(len(calls), 3)
+
+    def test_a_page_that_hangs_is_retried_then_the_run_continues(self):
+        # A stuck call never answered, which is the same hiccup as the silent
+        # exit: before the ladder caught TimeoutExpired, one hung page escaped
+        # `envelopes` (no try around it) and redded the unit with a traceback.
+        importer, calls = self._importer(
+            [
+                subprocess.TimeoutExpired(cmd="himalaya", timeout=300),
+                SimpleNamespace(
+                    returncode=0,
+                    stdout=json.dumps(
+                        {"envelopes": [{"id": "1", "message-id": "m1"}]}
+                    ),
+                    stderr="",
+                ),
+            ]
+        )
+        code, out = run(importer)
+        self.assertEqual(code, 0)
+        self.assertEqual(importer.imported, 1)
+        self.assertIn("timed out after 300s, retry 1/2", out)
+        # Hung page, good page, then the empty page that ends the scan.
         self.assertEqual(len(calls), 3)
 
     def test_the_ladder_outlasts_the_hiccup_not_the_call(self):

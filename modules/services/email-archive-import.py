@@ -69,31 +69,37 @@ class Importer:
         if self.args.account:
             cmd += ["-a", self.args.account]
         # `--json` is a global flag; the subcommand and its arguments follow.
+        # himalaya reports a transient IMAP error as exit 1 with an empty stderr,
+        # so a single unanswered page used to abort the run and red the unit: five
+        # envelope-list exits did exactly that on 2026-11-30, after every earlier
+        # run in the month had been clean. One page of a multi-page scan is not an
+        # outage — retry the call, and only a call that keeps failing ends the run
+        # as before.
         attempt = 1
         while True:
-            proc = subprocess.run(
-                cmd + argv, capture_output=True, text=True, timeout=timeout
-            )
-            if proc.returncode == 0:
-                break
-            # himalaya reports a transient IMAP error as exit 1 with an empty
-            # stderr, so a single unanswered page used to abort the run and red
-            # the unit: five envelope-list exits did exactly that on 2026-11-30,
-            # after every earlier run in the month had been clean. One page of a
-            # multi-page scan is not an outage — retry the call, and only a call
-            # that keeps failing ends the run as before.
-            if attempt >= attempts:
+            try:
+                proc = subprocess.run(
+                    cmd + argv, capture_output=True, text=True, timeout=timeout
+                )
+            except subprocess.TimeoutExpired:
+                # A hang is the same hiccup seen from the other side: the call
+                # never answered. It used to escape this ladder entirely —
+                # `envelopes` is not wrapped in a try — so one stuck page redded
+                # the unit with a traceback instead of costing a retry.
+                failure = f"timed out after {timeout}s"
+            else:
+                if proc.returncode == 0:
+                    break
                 # `--json` moves the error to stdout: himalaya answers exit 1 with
                 # `{"error": "..."}` and an empty stderr, so logging stderr alone
                 # printed `exited 1:` with nothing after the colon on every
                 # 2026-11-30 failure and the journal never named the cause.
-                detail = proc.stderr.strip() or proc.stdout.strip()
-                raise RuntimeError(
-                    f"himalaya {' '.join(argv[:2])} exited {proc.returncode}: "
-                    f"{detail[:300]}"
-                )
+                detail = (proc.stderr.strip() or proc.stdout.strip())[:300]
+                failure = f"exited {proc.returncode}" + (f": {detail}" if detail else "")
+            if attempt >= attempts:
+                raise RuntimeError(f"himalaya {' '.join(argv[:2])} {failure}")
             log(
-                f"himalaya {' '.join(argv[:2])} exited {proc.returncode}, "
+                f"himalaya {' '.join(argv[:2])} {failure}, "
                 f"retry {attempt}/{attempts - 1}"
             )
             time.sleep(RETRY_DELAY_SECONDS * attempt)

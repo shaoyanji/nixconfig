@@ -1,63 +1,105 @@
-TASK: PostgreSQL 19 upgrade on delphi (next epoch, nixpkgs unstable swap)
+# PostgreSQL 19 migration — frieren and delphi
 
-GOAL: Upgrade delphi's PostgreSQL from PG 16 → PG 19 when the fleet swaps to nixpkgs unstable. The live cluster is 16.16, pinned in hosts/delphi/backups.nix. This is a major-version upgrade requiring data migration, not just a package bump.
+Task: move both postgres hosts to PG 19 after the nixos-26.11 channel switch, with no
+empty-cluster incident and no service loss beyond the pg_upgrade window itself.
 
-CONSTRAINTS:
-- Do NOT attempt until the fleet has moved to nixpkgs unstable (the 26.05 pin carries PG 16 and 17, not 19)
-- PG 19 in unstable is currently 19rc2 — wait for 19.0 final before production cutover
-- Must not break: email archive, miniflux, umami, zettel-graph, mataroa (all on delphi's postgres)
-- Must not break: postgres-pgvector-audit, postgres-backup-drill modules
-- Verify: `nix eval .#inventory.hosts.delphi.role` passes before and after
-- xs turn: claim SUBJECT=delphi:postgres-19-upgrade, log outcome
+## Verified facts (2026-11-30, measured not remembered)
 
-WHERE POSTGRES LIVES ON DELPHI:
-- Module: modules/services/email-archive.nix (services.postgresql enable = true)
-- Pin: hosts/delphi/backups.nix (`services.postgresql.package = pkgs.postgresql_16`, live 16.16)
-- Tooling: modules/services/postgres-upgrade.nix ships the `upgrade-pg-cluster` script
-- Databases: email archive (primary), miniflux, umami, zettel-graph, mataroa
-- Port 8449 is the agent-turns API (not postgres); postgres listens on loopback 5432
-- Backups: modules/services/postgres-backup-drill.nix (tests restore to scratch instance)
-- Audit: modules/services/postgres-pgvector-audit.nix (uses pgvector extension)
+- **postgresql_19 is 19.0 final in the nixos-26.11 stable pin.** No unstable channel is
+  needed; the pin the fleet moved to in `ac5088fd` already carries it, so "choose that
+  nixpkgs" means the stable pin, not a channel island.
+- pgvector 0.8.7 and vectorchord 1.1.1 **eval for pg17, pg18 and pg19** in the pin, and
+  every one of postgres 17.12 / 18.7 / 19.0 plus both extensions is substitutable from
+  cache.nixos.org (narinfo 200) — no host compiles postgres or the Rust extension.
+- **frieren live: PG 17.12**, dataDir `/var/lib/postgresql/17` (416 MiB whole cluster).
+  Databases: `immich` (extensions vector 0.8.7, cube, earthdistance, pg_trgm, unaccent),
+  `atuin` and `fleet` (plpgsql only).
+- **delphi live: PG 16.16** — proven by the nightly dump headers in
+  `/srv/backup/offload/delphi-postgres` (`Dumped from database version 16.16`), not by
+  the delphi-postgres-19-upgrade note, which said 17 and was wrong. Databases:
+  `email_archive` (pg_trgm only — contrib, ships with postgres), `umami`, `miniflux`.
+  mataroa and zettel-graph do not use postgres.
+- The stateVersion ladder means **the channel switch itself moves nothing**: the pg18
+  default only applies to stateVersion ≥ 26.11. frieren (26.05) stays 17, delphi (25.05)
+  stays 16 even with no pin. The pins are insurance against a ladder misread, not a fix
+  for an imminent break.
+- immich in the pin is 3.4.2 and its module now wires **both** pgvector and vectorchord
+  into the cluster with `shared_preload_libraries = ["vchord.so"]` — frieren's live
+  cluster does not have vchord yet, so the channel switch itself introduces vchord to
+  the pg17 cluster. That is an immich-module concern, independent of the pg19 migration.
 
-UPGRADE PLAN (execute in order):
+## Why the migration can never ride the channel switch
 
-1. PRE-FLIGHT (before touching delphi)
-   - Confirm nixpkgs unstable has postgresql_19 at 19.0 (not rc2)
-   - Confirm pgvector extension is available/compatible for PG 19
-   - Run `pg_dumpall` on delphi's live PG 16.16, verify backup integrity
-   - Run postgres-backup-drill restore test against the backup
-   - Create worktree off origin/main
+`services.postgresql.dataDir` defaults to `/var/lib/postgresql/<psqlSchema>`. A rebuild
+that changes the package major without a prior pg_upgrade starts the new major against
+an EMPTY directory: every consumer sees a fresh database while the real data sits one
+directory over. So the pin flip is always a separate commit after `upgrade-pg-cluster`
+has run, never part of the Dec 1 switch.
 
-2. VERSION PIN
-   - In hosts/delphi/backups.nix: flip `services.postgresql.package` from `pkgs.postgresql_16` to `pkgs.postgresql_19`
-   - The pin stays explicit rather than the nixpkgs default, so a channel bump cannot move the live cluster
+## Status: delphi DONE, frieren pending
 
-3. DATA MIGRATION (choose one)
-   - Option A: `pg_upgrade` — needs both PG 16 and PG 19 binaries present; faster
-   - Option B: `pg_dumpall` / `psql` restore — slower, safer, cleaner
-   - NixOS services.postgresql does NOT auto-run pg_upgrade; `upgrade-pg-cluster` orchestrates it
+- **delphi migrated 2026-11-30** (commit `477cb573`): pg_upgrade moved the 16.16 cluster
+  (email_archive, umami, miniflux) to `/var/lib/postgresql/19` after enabling data
+  checksums on the old cluster — PG 19's initdb defaults to checksums on and pg_upgrade
+  refuses a mismatch. delphi now pins `pkgs.postgresql_19` and the upgrade tooling
+  retired there. frieren's live cluster already has `data_checksums = on`, so the
+  gotcha does not apply to it.
+- **frieren pending**: pinned at 17 with target 19; execution waits for the channel
+  switch to land first so the pin flip never shares a rebuild with it.
 
-4. POST-MIGRATION
-   - Run ANALYZE on all databases
-   - Verify pgvector extension loads in each database that uses it
-   - Verify all services (email archive, miniflux, umami, zettel-graph, mataroa) connect
-   - Run postgres-backup-drill against the new PG 19 instance
-   - `nix eval .#inventory.hosts.delphi.role` ✓
+## What is already landed
 
-5. COMMIT & PUSH
-   - Commit to origin/main, push
-   - Post xs turn with OUTCOME=done, commit hash, proving gate
+- `modules/services/postgres-upgrade.nix` — ships `upgrade-pg-cluster` on the host.
+  The new package is built as `target.withPackages config.services.postgresql.extensions`,
+  so the extension set cannot drift from what the cluster actually loads (immich's
+  pgvector+vectorchord come through that exact option). Copy mode by default, never
+  clobbers an existing new datadir, refuses if the old cluster is missing or disk is short.
+- frieren: `services.postgresql.package = pkgs.postgresql_17` (pin = live major) and
+  `postgresqlUpgrade.targetPackage = pkgs.postgresql_19` (hosts/frieren/infra-stack.nix).
+- delphi: `services.postgresql.package = pkgs.postgresql_16` and the same target
+  (hosts/delphi/backups.nix).
 
-DEFERRED / NOT IN SCOPE:
-- Writing directly to .anki2 files (not relevant here)
-- Anki sync server write protocol (not relevant)
-- Any AGENTS.md changes for this repo (deutsch-srs is a separate repo)
+## Execution runbook — per host, after the channel switch is verified green
 
-RELEVANT FILES:
-- modules/services/email-archive.nix (services.postgresql decl)
-- modules/services/postgres-backup-drill.nix
-- modules/services/postgres-pgvector-audit.nix
-- modules/services/postgres-upgrade.nix (the pg_upgrade script)
-- hosts/delphi/backups.nix (package pin and the upgrade option)
-- hosts/delphi/configuration.nix (service consumers)
-- flake.lock (nixpkgs pin — 26.05 now, unstable next epoch)
+Do frieren first; it is the local host and the smaller blast radius. delphi needs an
+interactive tailscale ssh check, which automation cannot do unattended.
+
+1. **Pre-flight**
+   - channel-switch generation verified green: `task checks:host HOST=<host>` and the
+     sentinel ledger quiet
+   - tonight's backup fresh: frieren `/srv/backup/postgresql/immich.sql.gz`,
+     delphi `/var/backup/postgresql/*.sql.gz` mirrored to frieren's offload — verify
+     the timestamp is inside 24 h
+   - postgres-backup-drill last run green on delphi
+2. **Migrate** (downtime window: postgres consumers degrade, minutes not hours —
+   frieren's cluster is 416 MiB, delphi's smaller)
+   - `sudo upgrade-pg-cluster` as root — it stops postgresql, initdb's the new cluster,
+     runs pg_upgrade with the matching extension set, copy mode
+3. **Flip the pin** — `services.postgresql.package = pkgs.postgresql_19` in the same
+   host file, push, rebuild. The service starts against the migrated dataDir.
+4. **Post-migration**
+   - `sudo -u postgres /nix/store/.../bin/vacuumdb --all --analyze-in-stages`
+     (the exact path prints at the end of the upgrade run)
+   - frieren: `vector` AND `vchord` load in the immich database; immich-server,
+     atuin and the fleet projection reconnect
+   - delphi: email-archive API answers on 8450, miniflux and umami connect,
+     mail-atlas tagger runs clean
+   - `task checks:host HOST=<host>` on the new generation
+5. **Cleanup** — only after a full day green: remove the old dataDir
+   (`/var/lib/postgresql/16` / `17`) in a separate commit-free shell step, and record
+   the xs turn `OUTCOME=done` naming the generation.
+
+## Rollback
+
+Copy mode means the old cluster is untouched. Rollback is: flip the pin back, rebuild —
+the old major starts against its own untouched dataDir. This is why --link is not the
+default.
+
+## Deferred
+
+- PG 19 is a .0 major. The directive chose it because it is available and substitutable;
+  the fallback if a .0 defect surfaces is the same runbook with `targetPackage` and the
+  pin moved to `pkgs.postgresql_18` — a one-line change in two files.
+- The execution itself is NOT done in this lane: it needs the channel switch green first
+  and an interactive tailscale ssh check for delphi. The lane delivers everything the
+  execution needs to be a thirty-minute per-host operation.

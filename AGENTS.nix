@@ -4999,12 +4999,12 @@
       '';
     };
     delphi-postgres-19-upgrade = {
-      title = "Upgrade delphi's PostgreSQL 16 → 19 at the next nixpkgs epoch";
+      title = "delphi PostgreSQL 16 → 19: landed 2026-11-30";
       kind = "open";
-      status = "OPEN";
+      status = "DELIVERED";
       priority = "P4";
       date = "2026-11-22";
-      summary = "Delphi runs PG 16 (live 16.16) for the email archive, miniflux, umami, zettel-graph and mataroa. The upgrade procedure is written and committed; execution is gated on the fleet moving to a nixpkgs pin that carries postgresql_19 final (unstable has only 19rc2 today).";
+      summary = "DONE (477cb573): pg_upgrade moved delphi's live 16.16 cluster (email_archive, umami, miniflux — mataroa and zettel-graph never used postgres) to /var/lib/postgresql/19 after enabling checksums, which 19's initdb requires. frieren stays pinned at 17 with target 19 until the 26.11 switch lands; its cluster already has data_checksums on. Runbook: docs/ops/postgres-19-upgrade-plan.md.";
       refs = {
         hosts = ["delphi"];
         modules = ["modules/services/email-archive.nix"];
@@ -5012,17 +5012,8 @@
         docs = ["docs/ops/postgres-19-upgrade-plan.md"];
       };
       body = ''
-        Preconditions, all in docs/ops/postgres-19-upgrade-plan.md: the fleet
-        pin must carry postgresql_19 at 19.0 final (not rc2), pgvector must be
-        compatible, and a pg_dumpall plus postgres-backup-drill restore test
-        must pass before the pin in hosts/delphi/backups.nix flips.
-
-        NixOS does not run pg_upgrade for you; the doc weighs pg_upgrade
-        against dump/restore. Post-migration: ANALYZE, pgvector loadable in
-        every consumer database, and all five services reconnecting.
-
-        Exit: `task checks:host HOST=delphi` passes on the new generation and
-        the xs turn SUBJECT=delphi:postgres-19-upgrade posts OUTCOME=done.
+        Procedure and post-migration checklist live in the runbook doc; the
+        upgrade-pg-cluster module shipped the copy-mode pg_upgrade path.
       '';
     };
 

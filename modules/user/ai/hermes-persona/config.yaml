@@ -63,8 +63,7 @@ providers:
 # inference-api.nousresearch.com (verified 2026-11-28: one-shot returns PONG).
 model:
   provider: nous
-  default: deepseek/deepseek-v4.1-flash-1017
-  # default: stepfun/step-3.7-flash:free
+  default: stepfun/step-3.7-flash:free
 agent:
   max_turns: 150
   reasoning_effort: medium

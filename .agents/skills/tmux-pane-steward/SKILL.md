@@ -195,7 +195,7 @@ the final Enter. agy opens a vim editor on Enter: `Esc` then `:wq` submits.
 - **Visible task text is not proof of submission** — only a fresh `working...`
   counter or tool lines after Enter. Devin's composer is multi-line, so the
   spinner, never the pasted text, is the proof.
-- **A detached session silently drops pastes and send-keys.**
+- **A detached session silently drops pastes and send-keys.** Verified 2026-11-30 03:35 CET: `send-keys` into a detached `ssh-hosts` pane left `pane-watch.sh` at IDLE with an unchanged composer, and backoff kept escalating on nudges that never landed. Prove delivery with a sentinel (`tmux send-keys -t P 'ZZSENTINELZZ'`, then `capture-pane | grep ZZSENTINELZZ`) BEFORE counting an act: if absent, do not escalate backoff for it. From a cron job there is no tty, so plain `tmux attach` cannot run; attach under a pty as a background process — `script -qec "tmux attach -t <session>" /dev/null` via `terminal(background=true)` — re-check `session_attached=1`, then re-send. Kill the client after the tick.
   `paste-buffer`/`send-keys -t` do nothing when `#{session_attached}` is 0; check
   `tmux display-message -p -t <session>:<win> '#{session_attached}'` and run
   `tmux attach -t <session>` first.

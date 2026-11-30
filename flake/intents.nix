@@ -359,7 +359,7 @@
   observedSources = (turns.turns or []) |> map (t: t.source) |> lib.unique;
   undeclaredSources = observedSources |> builtins.filter (s: !(builtins.elem s capabilityIds));
   censusVerbOf = action: let
-    m = builtins.match "^([a-z-]+)(\\|[0-9.]+\\|[0-9.]+)?[: ].*" action;
+    m = builtins.match "^([a-z-]+)(\\|[0-9.]+\\|[0-9.]+)?[: ,/].*" action;
   in
     if m == null
     then "?"
@@ -373,6 +373,7 @@
     corpusVerbs =
       corpusTurns
       |> map (t: censusVerbOf t.action)
+      |> builtins.filter (v: v != "?")
       |> lib.unique;
   in {
     actors = corpusVerbs |> builtins.filter (v: builtins.elem v (capabilityIds ++ actorShorthands));

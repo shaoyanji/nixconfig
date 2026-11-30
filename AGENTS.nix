@@ -1473,19 +1473,19 @@
       title = "Delphi sync lanes: ff-or-refuse, and the lane gate has three parts";
       kind = "handoff";
       status = "DELIVERED";
-      date = "2026-11-29";
-      summary = "The delphi lane ff's onto origin/main and gates at the merged sha, not the pre-merge tree. Measured twice 2026-11-29: checks:quick 135 tasks, checks:host 2208 assertions in 9 s, both exit lanes answering — and a vacuous push, because the ff created no commit.";
-      links = ["handoff-lumi-sync-steady-state"];
+      date = "2026-11-30";
+      summary = "The delphi lane ff's onto origin/main and gates at the merged sha. 2026-11-30: five sync orders on an already-synced checkout landed no commit and re-gated one sha three times, so a vacuous push is the correct outcome, not a missing step.";
+      links = ["handoff-lumi-sync-steady-state" "xs-dedup-before-redrive"];
       refs = {
         hosts = ["delphi"];
         tasks = ["checks:quick" "checks:host" "checks:egress:route" "checks:egress:lanes"];
       };
       body = ''
         Pick the gate from the order: `checks:quick` (~5.5 min) for hygiene, `checks:host`
-        when a host changes, `checks:egress:lanes` when it names egress (us 0.73 s, local
-        0.26 s, bulk control 0.09 s). Zero divergence makes the send a no-op: push-guard says
-        so and `git push` prints "Everything up-to-date" — the gate at the remote sha is the proof.
-        ff only, never a merge: no local commits → `merge --ff-only`; local commits → rebase.
+        when a host changes, `checks:egress:lanes` when it names egress (0.73 s us, 0.26 s
+        local, 0.09 s bulk). ff only, never a merge: no local commits → `merge --ff-only`;
+        local commits → rebase. Zero divergence makes the send a no-op — push-guard says so
+        and the gate at the remote sha is the proof. Same sha twice is churn, not progress.
       '';
     };
     queue-rules = {

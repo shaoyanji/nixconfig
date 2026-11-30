@@ -4708,7 +4708,7 @@
       status = "DELIVERED";
       date = "2026-11-30";
       links = ["clanker-offload-fixture"];
-      summary = "vera-elven-goddess is a one-year LiveTerminal Ubuntu VPS (4 vCPU, 8 GiB, 20 GiB) for Python, npm, Cargo, Go and Nix tool work that constrained fleet hosts cannot afford; control-plane authentication stays in Home Manager sops and the box holds no fleet secret or source-of-truth state.";
+      summary = "vera-elven-goddess is a one-year LiveTerminal Ubuntu VPS (4 vCPU, 8 GiB, 20 GiB) for language toolchains and medium compilation fleet hosts cannot afford; it holds no fleet secret or source-of-truth state.";
       refs = {
         hosts = ["vera"];
         modules = ["scripts/task/vera.sh" "taskfiles/vera.yml" "modules/sops.nix"];
@@ -4716,17 +4716,8 @@
         docs = [".agents/skills/vera/SKILL.md" "taskfiles/README.md"];
       };
       body = ''
-        Vera is external to the flake: Ubuntu owns boot, kernel and accounts, while
-        `task vera:up` installs single-user Nix under `~/.nix-profile`. Use it for
-        language toolchains, test runs and medium compilation that would exceed
-        lumi's 961 MiB RAM or spend clanker's limited storage.
-        The LiveTerminal token is `liveterminal.api_token` in the canonical sops
-        plane, mirrored to `modules/secrets.yaml`, rendered on active Home Manager
-        control hosts as `liveterminal-api-token`, then copied by `vera:auth` into
-        the stable regular token file `lt` requires. Vera itself receives no sops
-        key, cache write key, production service or source-of-truth state. Its
-        20 GiB root disk makes cleanup part of the invocation: remove project
-        artifacts and use `task vera:gc` after heavy Nix work.
+        External to the flake: Ubuntu owns boot, kernel and accounts. Shape, the
+        sops-to-`lt` flow and cleanup are the skill page and `task vera:*`.
       '';
     };
 
@@ -6292,27 +6283,12 @@
         docs = ["docs/delphi-runtime.md" ".agents/deploy/hosts/netbook.md" "docs/appflow-board.md"];
       };
       body = ''
-        Lane close-out 2026-11-25 (devin, nixconfig refactoring): both threads CLOSED.
-
-        image-daily Go port — CLOSED. Every external-process boundary lives in
-        tools/os/internal/image behind .#cli.image.daily; engine.sh retired with
-        its budget line. Green end-to-end: go build/vet/test, checks:image-daily,
-        the 9-assert publish fixture, ship 4/4, images-check 771/771,
-        checks:host frieren rc=0.
-
-        nix-comment-audit — CLOSED. Every Story:/Trap:/Fact: pointer resolves;
-        the tail sweep (netbook, outputs.nix, hermes-user) found one dangling
-        cite, fixed at its doc home. Census: 7259 comment lines, 519 pointers,
-        54/54 task cites; prose budget untouched.
-
-        Appflow tail — CLOSED 2026-11-26 on the live host. The Nov-25 404 was a
-        dirty-tree generation whose npgsqlrest lacked two committed .sql files
-        (a487f3d4 asserts every proxied route has one). The *persistent* 404 was
-        the param contract: NpgsqlRest answers "not found" for a parametrized
-        endpoint called bare, so `/api/applications` 404s while `?lim=5` serves.
-        All five read routes answer 200 with params; docs/appflow-board.md names
-        the bare-route trap. Gates green twice: comments 54/54, policies, images
-        772/772, hosts delphi+frieren+netbook, drv-equality 30/30.
+        Lane close-out 2026-11-25 (devin): both threads CLOSED — image-daily as a Go port behind .#cli.image.daily with engine.sh
+        retired, nix-comment-audit with every Story:/Trap:/Fact: pointer resolving
+        (7259 comment lines, 519 pointers, 54/54 task cites). The appflow tail
+        closed 2026-11-26: the bare-GET 404 was NpgsqlRest refusing a parametrized
+        endpoint called without params, not a missing .sql; docs/appflow-board.md
+        names the trap. Gates green twice, drv-equality 30/30.
       '';
     };
     shared-worktree-commit-race = {
@@ -6329,32 +6305,14 @@
         docs = ["docs/agent-turns.md" "docs/agent-context/HOME-PREAMBLE.md"];
       };
       body = ''
-        The mechanism is one sentence: `git commit` records the INDEX, not
-        the author's intent, so in a shared checkout every lane's staged
-        and unstaged state sits inside the blast radius. Three hits in one
-        lane on 2026-11-25:
-
-        1. `git add -A` before an amend swept the sibling's uncommitted
-           `job-scout-sweep-2026-11-25j` note into my commit; they committed
-           it themselves as 92c0f6dd — same content committed twice, once
-           under the wrong message.
-        2. A transient worktree deletion of 13 appflow .sql files (present
-           in HEAD, absent from the tree) almost shipped a "missing
-           endpoint" diagnosis; the live cause was the deployed tree's
-           `endpointsDir`, not the repo.
-        3. A sweep note landed mid-turn twice, moving origin/main between
-           commit and push — every commit this lane made needed a rebase.
-
-        The earlier cousin: a sibling `git commit` recorded my staged Go
-        port under their message (content correct, attribution theirs).
-
-        Adopted (same day, HOME-PREAMBLE §Agent turns): in a tree that is
-        not exclusively yours, stage named paths only — never `add -A` or
-        `commit -a` — treat `git stash` as stashing somebody else's work,
-        and a lane with sustained repo work gets its own `git worktree
-        add`. The incident count is xs itself: a shared-tree incident is a
-        turn on `SUBJECT=<repo>:worktree-race`, so `xs:list` on that
-        subject is the running count — zero at adoption.
+        `git commit` records the INDEX, not the author's intent: on 2026-11-25
+        an amend swept a sibling's uncommitted note into my commit, a transient
+        deletion of committed files nearly shipped a wrong "missing endpoint"
+        diagnosis, and a sweep note moving origin/main mid-turn forced a rebase.
+        The rule adopted that day is HOME-PREAMBLE §Agent turns;
+        `push-guard-refuses-stale-push-2026-11-29` carries the push case. The
+        count is xs: a shared-tree incident is a turn on
+        `SUBJECT=<repo>:worktree-race`, zero at adoption.
       '';
     };
     fleet-hygiene-tailscale-creds-stale = {
@@ -8678,16 +8636,10 @@
         docs = ["docs/agent-turns.md" "docs/ops/hm-chain-audit.md"];
       };
       body = ''
-        Detail, frames and drv hashes live in docs/ops/hm-chain-audit.md
-        and xs steward-devin-byteproof-1813, -1827 and steward-chain-devin-1851;
-        the numbers below are the rules only.
-        nix-index's unenabled Home Manager import is not inert: ares and fern
-        moved drv with the quiescence inputs constant, so no prune landed.
-        fern's antigravity subtraction was byte-neutral at e14d97e2; delphi's
-        turns.json fixture cannot red because services read the projection at
-        runtime, not eval time. A dead import is provable by subtraction when
-        the toplevel drv is byte-identical; a fixture must red on a file
-        evaluation reads.
+                Frames and drv hashes: docs/ops/hm-chain-audit.md and xs
+        steward-devin-byteproof-1813/-1827. Rules: a dead import is provable by
+        subtraction only when the toplevel drv is byte-identical with the
+        quiescence inputs constant; a fixture must red on a file eval reads.
       '';
     };
     lumi-worker-audit-open-2026-11-28 = {
@@ -8790,6 +8742,29 @@
         the proof stays drv subtraction under equal quiescence.
         Exit: a gate walking imports to a fixpoint per host config, diffed
         against `builtins.attrNames .#modules`, red on an unreached row.
+      '';
+    };
+    xs-dedup-before-redrive = {
+      title = "Three duplicate rebase/gate/push dispatches on one checkout; dedup by claims + route";
+      kind = "proposal";
+      status = "PROPOSED";
+      priority = "P2";
+      date = "2026-11-30";
+      summary = "Three dispatches drove the same delphi checkout through rebase/gate/push in 30 minutes; every push was a no-op. A fourth live lane claimed the path. Proposal: dedup on live claims + route before minting a timestamped subject.";
+      from = ["shared-worktree-commit-race"];
+      refs = {
+        hosts = ["delphi"];
+        modules = ["scripts/task/xs-turn-list.sh" "scripts/task/xs-turn-claims-test.sh"];
+        tasks = ["agents:xs:list" "checks:agents:xs-claims"];
+        docs = ["docs/agent-turns.md"];
+      };
+      body = ''
+        Three orders ff'd or re-gated this checkout in 30 minutes: four gates
+        green, three pushes no-ops, nothing staged. `agents:xs:list CLAIM=` and
+        checks:agents:xs-claims read claims and files_changed, but neither runs
+        before a subject is minted nor compares the route, so three identical
+        orders became three ids. Exit: a case in checks:agents:xs-claims — two
+        live frames, same claim path and route, reported.
       '';
     };
   };

@@ -93,7 +93,6 @@ in {
           unitConfig.After = previous host;
           serviceConfig = {
             Type = "oneshot";
-            RemainAfterExit = true;
             ExecStart = "${pkgs.writeShellScript "fleet-classification-check-${host}" ''
               set -uo pipefail
               export NIX_CONFIG="experimental-features = nix-command flakes pipe-operators"

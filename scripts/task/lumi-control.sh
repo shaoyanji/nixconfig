@@ -34,7 +34,7 @@ usage: lumi-control.sh <command>
   hm-status              Home Manager checkout/profile state
   hm-switch              clanker-warm, bounded home-manager activation for the current clean checkout
   hm-update              fetch origin/main, fast-forward a clean main checkout, then hm-switch
-  hm-gc                  expire Home Manager generations older than 7 days, then collect unreachable store paths
+  hm-gc                  expire user generations outside the three-day rollback window, then collect unreachable store paths
   maintenance-report     combined agent and Debian maintenance report
   firecrawl-health       query the loopback firecrawl-local health endpoint
   zeroclaw-health        query the loopback ZeroClaw gateway health endpoint
@@ -111,9 +111,9 @@ cmd_maintenance_report() {
 }
 
 cmd_hm_gc() {
-  # Bounded retention: keep the last week of generations for rollback, then
-  # collect only store paths no longer reachable from any user/system GC root.
-  home-manager expire-generations -- '-7 days'
+  # Root-run GC cannot see this user's XDG profiles, so expiry must run here.
+  home-manager expire-generations '-3 days'
+  nix-env --delete-generations 3d
   nix-collect-garbage
 }
 
@@ -234,6 +234,8 @@ cmd_hm_status() {
   repo_facts
   echo '== generations =='
   home-manager generations 2>/dev/null | sed -n '1,8p' || true
+  echo '== nix profile generations =='
+  nix-env --list-generations 2>/dev/null | tail -8 || true
   echo '== activation package =='
   (cd "$REPO" && nix eval --raw ".?submodules=1#homeConfigurations.lumi.activationPackage") 2>/dev/null || true
   echo

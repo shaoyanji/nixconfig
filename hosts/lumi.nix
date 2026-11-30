@@ -168,16 +168,19 @@ in {
 
     The Nix sweep found 3,641 already-unreachable store paths. `nix-collect-garbage` deleted them and reported 10.4 GiB freed; root filesystem availability rose from 5.9 GiB to 20 GiB before apt cleanup. `apt-get clean` then removed roughly 389 MiB of downloaded `.deb` archives, leaving availability at 21 GiB. No system or user systemd units were failed, apt had zero upgradable packages, Tailscale/cloudflared/ssh were active, and both ZeroClaw and firecrawl loopback health endpoints answered.
 
+    The follow-up audit found why `/nix` regrew to 6.7 GiB: the root-run collector cannot see devji's XDG profiles, so 34 Home Manager generations and 51 ordinary user-profile generations remained live GC roots. The corrected cleanup did not expire any generation because all generations were still inside the three-day rollback window, but it removed 75 unreachable paths. `/nix` then measured 6.0 GiB, root filesystem use fell to 12 GiB used with 19 GiB free (39%), and inode use fell to 18%. The collector reported 238.3 MiB freed and 67.7 MiB of hard-link savings.
+
     Remaining large non-Nix consumers are deliberate or need operator decisions rather than blind deletion: `/tmp/zc-upstream-test` 156 MiB and `/tmp/zeroclaw-src` 123 MiB are disposable-looking test trees but were left in place because they may be active agent evidence; Devin's `sessions.db` is 253 MiB of session state; the Devin binary is 251 MiB; the qmd `.ipull` model file has a 1.2 GiB apparent size but only 46 MiB allocated because it is sparse.
 
     ## Nix store maintenance
 
-    Aggressive store hygiene is now standing policy, implemented in the imperative Debian layer because the Nix daemon and its garbage collector are system services:
+    Aggressive store hygiene is split between the imperative Debian layer that owns the daemon and the declarative user layer that owns devji's XDG profiles:
 
     - `/etc/nix/nix.conf` keeps `max-jobs = 0` and `builders =`, and now sets `auto-optimise-store = true`, `min-free = 2147483648` and `max-free = 5368709120`. The daemon was restarted and is active.
-    - `/etc/systemd/system/nix-gc-weekly.service.d/10-aggressive.conf` changes the existing collector to `nix-collect-garbage --delete-older-than 3d`. The unit name still says weekly for compatibility, but the timer drop-in makes it daily at 01:15 with a 15 minute jitter.
+    - `/etc/systemd/system/nix-gc-weekly.service.d/10-aggressive.conf` changes the existing collector to `nix-collect-garbage --delete-older-than 3d`. The unit name still says weekly for compatibility, but the timer drop-in makes it daily at 01:15 with a 15 minute jitter. A root dry-run proves this lane scans only root-owned profiles, so it is not sufficient for Home Manager.
+    - `lumi-home-manager-gc.timer` covers the user profiles the root collector cannot see. It runs `lumi-control hm-gc` daily at 01:35 with a 10 minute jitter, expires Home Manager and ordinary user-profile generations outside the three-day rollback window, then collects unreachable paths. `task lumi:hm:gc` starts the same bounded systemd lane; use it only after checking whether a newer generation has proven itself.
     - `/etc/systemd/system/nix-optimise-weekly.service` and `.timer` run `nix-store --optimise` Sundays at 01:50 with a 15 minute jitter, idle I/O priority, `MemoryMax=384M`, and a wait for any active GC service. The first scheduled optimisation is 2026-12-06.
-    - Home Manager generations are rollback state. The automatic three-day retention is intentionally shorter than the old weekly seven-day retention but still leaves a same-week rollback window; use `task lumi:hm:gc` only after checking whether a newer generation has proven itself.
+    - Home Manager generations are rollback state. The automatic three-day retention is intentionally shorter than the old weekly seven-day retention but still leaves a same-week rollback window.
 
     ## Debian large-package reassessment
 
@@ -739,6 +742,36 @@ in {
       # Outside the fleet's 03:00-05:30 live-host quiet window, and clear of
       # the vault/qmd lane so the 961 MiB host runs at most one maintenance job.
       OnCalendar = "*-*-* 05:45:00";
+      RandomizedDelaySec = "10min";
+      Persistent = true;
+    };
+    Install.WantedBy = ["timers.target"];
+  };
+
+  systemd.user.services.lumi-home-manager-gc = {
+    Unit.Description = "Bounded user generation expiry and Nix store cleanup for lumi";
+    Service = {
+      Type = "oneshot";
+      ExecStart = "${lumiControl}/bin/lumi-control hm-gc";
+      WorkingDirectory = config.home.homeDirectory;
+      TimeoutStartSec = "30min";
+      MemoryMax = "256M";
+      CPUQuota = "50%";
+      Nice = 19;
+      IOSchedulingClass = "idle";
+      NoNewPrivileges = true;
+      PrivateTmp = true;
+      Environment = [
+        "HOME=${config.home.homeDirectory}"
+        "PATH=${config.home.homeDirectory}/.nix-profile/bin:/nix/var/nix/profiles/default/bin:/usr/local/bin:/usr/bin:/bin"
+      ];
+    };
+  };
+
+  systemd.user.timers.lumi-home-manager-gc = {
+    Unit.Description = "Daily user generation expiry and Nix store cleanup";
+    Timer = {
+      OnCalendar = "*-*-* 01:35:00";
       RandomizedDelaySec = "10min";
       Persistent = true;
     };

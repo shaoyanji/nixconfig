@@ -32,6 +32,10 @@
     if isPrimary
     then cfg.primaryPriority
     else cfg.secondaryPriority;
+
+  # What the DNS track script takes off a failing node's priority. The
+  # assertion below proves the subtraction actually crosses the peer.
+  demoteWeight = 60;
 in {
   options.profiles.dnsFailover = {
     enable = lib.mkEnableOption "the role-based DNS resolver stack (HC-3)";
@@ -384,9 +388,7 @@ in {
         timeout = 3;
         rise = 2;
         fall = 2;
-        # Negative weight only ever demotes a failing node — it can never lift a
-        # broken resolver above a healthy primary.
-        weight = -60;
+        weight = -demoteWeight;
       };
       vrrpInstances.dns = {
         interface = cfg.lanInterface;
@@ -442,6 +444,16 @@ in {
           profiles.dnsFailover: virtualIp requires unicastPeers. Multicast VRRP
           silently splits brain on a network that filters 224.0.0.18, which puts
           one floating address on two MACs. List every peer's address.
+        '';
+      }
+      {
+        assertion = cfg.virtualIp == null || cfg.primaryPriority - demoteWeight < cfg.secondaryPriority;
+        message = ''
+          profiles.dnsFailover: the DNS track script's weight (-${toString demoteWeight})
+          cannot demote the primary below the secondary
+          (${toString cfg.primaryPriority} - ${toString demoteWeight} >= ${toString cfg.secondaryPriority}),
+          so a dead resolver keeps the VIP and no client ever fails over. Lower
+          primaryPriority, raise secondaryPriority, or both.
         '';
       }
       {

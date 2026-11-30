@@ -1,5 +1,5 @@
 # minyx — DNS failover for *.frieren.lan: blocky answers the zone, keepalived
-# floats the VIP at priority 1 so it can only take over from a dead primary.
+# floats the VIP at 100, under frieren's 150 and over its demoted 90.
 # Preconditions (reserved addresses, narrowed pool) and test: docs/dns-failover.md.
 {
   self,
@@ -22,10 +22,10 @@
     zone = "frieren.lan";
     zoneAddress = "192.168.3.25";
 
-    # The P1: keepalived elects the highest priority, so this node can never take
-    # the address from a healthy frieren (200), and claims it when frieren's
-    # resolver stops answering the zone.
-    secondaryPriority = 1;
+    # Under frieren's 150, so a healthy primary keeps the address. The probe's
+    # -60 must cross this line or nothing moves: a failing primary drops to 90
+    # and this node takes over. At 1 the demoted 90 still won — no failover.
+    secondaryPriority = 100;
 
     # Reserved on the router, outside its DHCP pool, and NOT this host's own
     # address or frieren's — see docs/dns-failover.md ("Choosing the VIP").

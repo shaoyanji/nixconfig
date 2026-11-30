@@ -45,13 +45,13 @@ profiles.dnsFailover = {
   virtualIp = "192.168.3.50";        # NOT outside the pool: the router leases it
   virtualRouterId = 50;
   unicastPeers = ["192.168.3.3"];    # minyx; unicast, never multicast
-  primaryPriority = 200;             # minyx is 1
+  primaryPriority = 150;             # minyx is 100
   extraDnsmasqLines = [ ... ];
 };
 ```
 
 **The second member is minyx** (`hosts/minyx/dns.nix`): `role = "secondary"`,
-`backend = "blocky"`, priority 1. It was declared, withdrawn and reinstated on
+`backend = "blocky"`, priority 100. It was declared, withdrawn and reinstated on
 2026-10-27 (*The 2026-10-27 outage*, below); bringing it back is gated on the address
 rules in *Choosing the VIP*.
 
@@ -224,26 +224,29 @@ Exit **0** = the group answers and is redundant; **1** = a resolver did not answ
 the VIP has two owners (two MACs on the wire, or one address on two interfaces of one
 host); **2** = cannot be evaluated (fewer than two members, no single-owner VIP).
 
-Redundancy has two shapes and the check must not confuse them: with a VIP `resolvers`
-holds **one** address, so a single entry is correct and the proof is that address
-answering while exactly one MAC owns it; without one, a single entry is a single point
-of failure and the check says so. The member list is not enumerable from one host's
-config (the secondary's address is DHCP), so prove both nodes directly after a switch.
+With a VIP, `resolvers` holds **one** address and the proof is that address answering
+from one MAC; without one, a single entry is a single point, and the secondary's DHCP
+address means both nodes are proved directly after a switch.
 
-A resolver a client can be *leased* is one it can lose to another device, so the pool
-is checked separately. It reads `.resolvers`, the zone address and `virtualIp`, and
-takes the router's bounds as input, never a guess:
+A leasable resolver is one a client can lose, so the pool is checked separately
+against router bounds passed in, never guessed:
 
 ```bash
 task checks:dns:pool POOL=192.168.3.100-192.168.3.200   # 0 = .25 is outside the pool
 task checks:dns:pool POOL=192.168.3.20-192.168.3.200    # 1 = .25 is inside it
 ```
 
-The check probes a **subdomain** (`hc3-check.<zone>`) rather than the apex, and routes
-a query aimed at the local host through `127.0.0.1`. Both are deliberate: the apex can
-carry a local override (frieren answers `frieren.lan` with `127.0.0.1` while
-`photos.frieren.lan` gets `192.168.3.25`), and a query to the host's own LAN address
-arrives on `lo`, where dnsmasq's `interface=enp1s0` scoping drops it.
+The check probes a **subdomain** (`hc3-check.<zone>`) rather than the apex — frieren
+answers `frieren.lan` with `127.0.0.1` — and sends a query aimed at the local host
+through `127.0.0.1`, because a packet to its own LAN address arrives on `lo`, where
+dnsmasq's `interface=enp1s0` scoping drops it.
+
+The priorities are arithmetic: the track script takes 60 off a failing node, so a
+demoted primary must land **below** the secondary (`primaryPriority - 60 <
+secondaryPriority`); frieren at 150 drops to 90, under minyx's 100, and at minyx's
+old 1 nothing moved. The client half is proven too: `checks:dns:failover` gives
+libc a blackholed server first and the last entry second (private namespace, with
+a control), and names an entry that answers public names but not the zone.
 
 "It built" and "it was declared" are not failover. The takeover must be observed in
 both directions — a VIP that moves out and stays out is half a failover:
@@ -253,16 +256,13 @@ ip -br addr show enp1s0 | grep 192.168.3.50        # 1. .50 is on frieren, minyx
 ssh minyx 'ip -br addr show wlan0'                 #    no .50 here
 ssh frieren 'sudo systemctl stop pihole-ftl'       # 2. stop the resolver, not the host
 dig +short @192.168.3.50 photos.frieren.lan        # 3. within ~10 s: 192.168.3.25
-ssh frieren 'sudo systemctl start pihole-ftl'      # 4. priority 200 pulls it back
+ssh frieren 'sudo systemctl start pihole-ftl'      # 4. priority 150 pulls it back
 ```
 
 If the VIP moves but the answer is NXDOMAIN, blocky is up and its zone is not: check
-`customRecords`, not keepalived. If it never moves, check `unicastPeers` on both sides
-and `journalctl -u keepalived` on both — a rejected `track_script` reads as "track
-script dns not found, ignoring" and leaves the instance running unchecked. The
-DNS-aware `vrrp_script` is what makes the takeover work at all: it probes a synthesized
-name under the zone wildcard and requires the zone address, because `dig` exits 0 on
-NXDOMAIN and the apex is answered from the host's own record.
+`customRecords`, not keepalived. If it never moves, check `unicastPeers` and the
+priorities on both sides, then `journalctl -u keepalived` — a rejected `track_script`
+reads as "track script dns not found, ignoring" and runs unchecked.
 
 ## The tailnet layer: approval, DNS, and the two switches that are not one
 

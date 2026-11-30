@@ -34,9 +34,18 @@
 #     MASTERs, i.e. split brain).
 #
 # Exit codes: 0 = group healthy AND redundant; 1 = a listed resolver failed to
-#   answer the zone, or the VIP answered from two MACs (split brain); 2 = the
-#   failover path cannot be evaluated (no dig/jq/nix, nix eval failed, one
-#   member and no probed VIP).
+#   answer the zone, the VIP answered from two MACs (split brain), or a client's
+#   declared resolvers cannot fall over; 2 = the failover path cannot be
+#   evaluated (no dig/jq/nix, nix eval failed, one member and no probed VIP).
+#
+# A group that answers is still not a failover a client performs. The client
+# half reads profiles.dnsClient from CLIENT and proves it the only way that
+# counts: libc's own DNS resolver, in a private mount namespace, is handed a
+# blackholed server first and the client's last declared entry second, and must
+# still resolve. A blackhole-only control runs first, so a pass cannot be an
+# empty test. The same loop names the silent failure a household actually gets:
+# an entry that answers public names but not the zone (the router's 9.9.9.9),
+# which looks like a fallback until every *.lan name NXDOMAINs.
 #
 # A silent member is classified before it is failed, because the three causes need
 # three different people: `DOWN` = no route (the host is not on the LAN — walk to the
@@ -166,6 +175,80 @@ for r in "${resolvers[@]}"; do
 done
 echo
 
+# --- client-side failover: the property the group exists to provide -----------
+CLIENT="${CLIENT:-aristotle}"
+# RFC 5737 TEST-NET-1: a server that can never answer, so the first entry the
+# client is handed is dead by construction and no live service is touched.
+BLACKHOLE="${BLACKHOLE:-192.0.2.1}"
+client_fail=""
+client_note=""
+client_zone_ok=0
+client_resolvers=()
+if client_json="$(nix eval --json --extra-experimental-features 'nix-command flakes' \
+    ".?submodules=1#nixosConfigurations.${CLIENT}.config.profiles.dnsClient" 2>/dev/null)"; then
+  if [ "$(jq -r '.enable // false' <<<"$client_json")" = "true" ]; then
+    mapfile -t client_resolvers < <(jq -r '.resolvers[]?' <<<"$client_json")
+  else
+    client_note="${CLIENT} does not enable profiles.dnsClient"
+  fi
+else
+  client_note="${CLIENT} did not evaluate"
+fi
+
+if [ "${#client_resolvers[@]}" -gt 0 ]; then
+  echo "client ${CLIENT}: ${client_resolvers[*]}"
+  for r in "${client_resolvers[@]}"; do
+    query="$r"
+    is_local "$r" && query=127.0.0.1
+    pub="$(dig +short +time=2 +tries=1 -4 "@${query}" one.one.one.one A 2>/dev/null | grep -E '^[0-9.]+$' | head -n1)"
+    zone_answer="$(dig +short +time=2 +tries=1 -4 "@${query}" "${probe}" A 2>/dev/null | grep -E '^[0-9.]+$' | head -n1)"
+    if [ "$zone_answer" = "$expect" ]; then client_zone_ok=$((client_zone_ok + 1)); fi
+    if [ -z "$pub" ]; then
+      echo "FAIL  client entry ${r} answers no public name — a resolver the client cannot use"
+      client_fail="${client_fail}${r}:public "
+    elif [ "$zone_answer" = "$expect" ]; then
+      echo "OK    client entry ${r} answers public names and the zone"
+    else
+      echo "NOTE  client entry ${r} answers public names but not ${probe} — a fallback that silently drops every .lan name"
+    fi
+  done
+  if [ "${#client_resolvers[@]}" -lt 2 ]; then
+    echo "FAIL  client ${CLIENT} declares one resolver — one address to lose is a single point, not failover"
+    client_fail="${client_fail}${CLIENT}:single "
+  fi
+  if [ "$client_zone_ok" -eq 0 ]; then
+    echo "FAIL  no entry ${CLIENT} declares answers the zone — a client that falls over loses every .lan name"
+    client_fail="${client_fail}${CLIENT}:no-zone "
+  fi
+
+  last="${client_resolvers[${#client_resolvers[@]} - 1]}"
+  if command -v unshare >/dev/null 2>&1 && command -v getent >/dev/null 2>&1; then
+    nss="$(mktemp)"
+    rc_dead="$(mktemp)"
+    rc_pair="$(mktemp)"
+    printf 'hosts: files dns\n' >"$nss"
+    printf 'nameserver %s\noptions timeout:1 attempts:1\n' "$BLACKHOLE" >"$rc_dead"
+    printf 'nameserver %s\nnameserver %s\noptions timeout:1 attempts:1\n' "$BLACKHOLE" "$last" >"$rc_pair"
+    if ! timeout 15 unshare -rm bash -c "mount --bind '$nss' /etc/nsswitch.conf && mount --bind '$rc_dead' /etc/resolv.conf && echo ns-ok" 2>/dev/null | grep -q ns-ok; then
+      client_note="${client_note:+${client_note}; }cannot mount a private resolv.conf here, client failover unproven"
+    elif timeout 15 unshare -rm bash -c "mount --bind '$nss' /etc/nsswitch.conf && mount --bind '$rc_dead' /etc/resolv.conf && getent -s dns hosts one.one.one.one" >/dev/null 2>&1; then
+      echo "FAIL  the blackhole control answered — the failover proof would be empty"
+      client_fail="${client_fail}control "
+    elif answer="$(timeout 15 unshare -rm bash -c "mount --bind '$nss' /etc/nsswitch.conf && mount --bind '$rc_pair' /etc/resolv.conf && getent -s dns hosts one.one.one.one" 2>/dev/null)" && [ -n "$answer" ]; then
+      echo "OK    a client handed ${BLACKHOLE} first and ${last} second still resolves — libc fell over"
+    else
+      echo "FAIL  a client did not fall over from ${BLACKHOLE} to ${last}"
+      client_fail="${client_fail}${last}:nofallback "
+    fi
+    rm -f "$nss" "$rc_dead" "$rc_pair"
+  else
+    client_note="${client_note:+${client_note}; }unshare or getent unavailable, client failover unproven"
+  fi
+elif [ -n "$client_note" ]; then
+  echo "WARN  client half skipped: ${client_note}"
+fi
+echo
+
 # --- split brain on the VRRP VIP (only when one is declared) -----------------
 vip_split=""
 vip_checked="no"
@@ -250,6 +333,14 @@ if [ "${#resolvers[@]}" -lt 2 ]; then
   echo "            RESOLVERS=\"<primary> <secondary>\"."
 fi
 
+if [ -n "$client_fail" ]; then
+  echo "ERROR: client failover: ${client_fail}" >&2
+  exit 1
+fi
+if [ -n "$client_note" ]; then
+  echo "ERROR: client failover unproven: ${client_note}" >&2
+  exit 2
+fi
 if [ -n "$failed" ]; then
   echo "ERROR: resolvers did not answer the zone: ${failed}" >&2
   [ -n "$unreachable" ] && echo "       unreachable as well (absent from the LAN, not a zone fault): ${unreachable}" >&2
@@ -268,6 +359,7 @@ if [ -n "$silent" ]; then
   echo "       from here: check the board is powered and on the LAN first." >&2
   exit 1
 fi
+
 echo "OK: group answers the zone and is redundant (\
 ${#resolvers[@]} resolver(s) declared, VIP checked: ${vip_checked}, VIP owned: ${vip_owned})"
 exit 0

@@ -2309,16 +2309,16 @@ tasks:
   checks:dns:failover:
     desc: Verify the DNS resolver group answers the wildcard zone and can fail over (HC-3)
     summary: >
-      Reads profiles.dnsFailover from HOST (frieren) so it cannot drift from the
-      declaration, digs the wildcard zone at every resolver, and proves the VIP has
-      one owner: two reply MACs, or an address `ip` shows configured twice, which ARP
-      misses. Redundancy is >=2 literal resolvers, or one VIP owned by exactly one
-      MAC. Exit 0 = redundant, 1 = a resolver did not answer or the VIP had two
-      owners, 2 = one member and no single-owner VIP: the primary answers, failover
-      is unproven. Probes a subdomain (NAME=, default hc3-check.<zone>), not the apex.
-      Vars: HOST=, RESOLVERS=, NAME=, EXPECT=, VIP=, IFACE=.
+      Reads profiles.dnsFailover from HOST (frieren), digs the wildcard zone at
+      every resolver, and proves the VIP has one owner (two MACs or a duplicate on
+      `ip`). The client half reads profiles.dnsClient from CLIENT (aristotle) and
+      proves a client falls over: libc gets a blackholed server first and the last
+      entry second, with a control, and an entry that answers only public names is
+      named. Exit 0 = redundant and the client falls over, 1 = a resolver, VIP or
+      client failure, 2 = one member or the client half unevaluable.
+      Vars: HOST=, RESOLVERS=, NAME=, EXPECT=, VIP=, IFACE=, CLIENT=, BLACKHOLE=.
     cmds:
-      - HOST={{.HOST | default "frieren"}} RESOLVERS="{{.RESOLVERS | default ""}}" NAME="{{.NAME | default ""}}" IFACE={{.IFACE | default ""}} bash scripts/task/dns-failover-check.sh
+      - HOST={{.HOST | default "frieren"}} RESOLVERS="{{.RESOLVERS | default ""}}" NAME="{{.NAME | default ""}}" IFACE={{.IFACE | default ""}} CLIENT="{{.CLIENT | default ""}}" bash scripts/task/dns-failover-check.sh
 
   checks:dns:pool:
     desc: Fail when a declared DNS resolver address sits inside the LAN DHCP pool

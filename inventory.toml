@@ -1185,7 +1185,7 @@ tailscale_ip = "100.126.186.109"
 [hosts.minyx]
 hostname = "minyx"
 status = "active"
-status_detail = "DNS failover member for the frieren.lan zone (blocky backend, keepalived BACKUP at priority 1). Promoted off preserved on 2026-10-27; its closure is still built on delphi, not in CI, because the sdImage/kernel are not cachix artifacts."
+status_detail = "DNS failover member for the frieren.lan zone (blocky backend, keepalived BACKUP at priority 100). Promoted off preserved on 2026-10-27; its closure is still built on delphi, not in CI, because the sdImage/kernel are not cachix artifacts."
 managed = true
 builder = "delphi"
 # Active and in the rotation, but not a CI target: its sdImage/kernel are not

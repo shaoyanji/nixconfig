@@ -30,8 +30,8 @@
   # LAN firewall hole — lives in modules/net/dns/failover.nix. frieren is the fleet PRIMARY; host
   # policy (extra address= records, the tailscale interface line, PXE proxyDHCP, blocklists, the web
   # UI) stays here and is fed in. Failover is VRRP: minyx (hosts/minyx/dns.nix) is the second member,
-  # MASTER here at 200 and BACKUP there at 1, so it can only take the address when this resolver
-  # stops answering the zone. Both halves must deploy together — the 2026-10-27 outage was one half
+  # MASTER here at 150 and BACKUP there at 100, so it can only take the address when this resolver
+  # stops answering the zone — the probe's -60 drops this node to 90, under minyx's 100. Both halves must deploy together — the 2026-10-27 outage was one half
   # live on an address nobody had reserved. `192.168.3.50` is not this host's `.25` and not minyx's
   # `.9`: a VIP duplicating an address already on the wire is a duplicate, not redundancy, and a
   # lease naming it is an owner too — the router leases `.50` to `wlp2s0`, so nor is it outside the
@@ -48,7 +48,7 @@
     virtualIp = "192.168.3.50";
     virtualRouterId = 50;
     unicastPeers = ["192.168.3.3"];
-    primaryPriority = 200;
+    primaryPriority = 150;
     extraDnsmasqLines =
       [
         "interface=tailscale0"

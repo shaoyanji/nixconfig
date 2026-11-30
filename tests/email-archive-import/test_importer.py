@@ -54,15 +54,21 @@ def args(**overrides):
 class FakeImporter(archive.Importer):
     """An importer whose mailbox is a list of Message-IDs, newest first."""
 
-    def __init__(self, argv, mailbox_ids, archived_ids=()):
+    def __init__(self, argv, mailbox_ids, archived_ids=(), text="", empty_ids=()):
         super().__init__(argv)
         self.mailbox_ids = list(mailbox_ids)
         self.archived = set(archived_ids)
+        # A row an older run stored without text, and the text a re-read yields.
+        self.empty = set(empty_ids)
+        self.text = text
         self.pages_read = []
         self.posted = []
 
     def load_known(self):
-        self.known = {message_id: 100 for message_id in self.archived}
+        self.known = {
+            message_id: (0 if message_id in self.empty else 100)
+            for message_id in self.archived
+        }
         self.label_count = len(self.archived)
 
     def envelopes(self, page):
@@ -75,7 +81,14 @@ class FakeImporter(archive.Importer):
         ]
 
     def message(self, _uid):
-        return {"parts": [], "text_body": [], "html_body": [], "attachments": []}
+        if not self.text:
+            return {"parts": [], "text_body": [], "html_body": [], "attachments": []}
+        return {
+            "parts": [{"body": {"Text": self.text}}],
+            "text_body": [0],
+            "html_body": [],
+            "attachments": [],
+        }
 
     def api_post(self, payload):
         self.posted.append(payload["messageId"])
@@ -162,6 +175,33 @@ class LimitTest(unittest.TestCase):
         _code, _out = run(importer)
         self.assertEqual(importer.pages_read, [2])
         self.assertEqual(importer.imported, 100)
+
+
+class RefillTest(unittest.TestCase):
+    def test_a_refill_that_yields_text_is_counted(self):
+        ids = mailbox(new=0, old=3)
+        importer = FakeImporter(
+            args(refill=True), ids, archived_ids=ids, empty_ids=ids, text="hello"
+        )
+        code, out = run(importer)
+        self.assertEqual(code, 0)
+        self.assertEqual(importer.imported, 0)
+        self.assertEqual(importer.refilled, 3)
+        self.assertIn("refilled 3", out)
+        self.assertIn("still empty 0", out)
+
+    def test_a_refill_that_leaves_the_text_empty_is_not_a_refill(self):
+        # The re-read ran and the store still holds no text: the row is not
+        # repaired, so a counter that says otherwise is a false green — the very
+        # thing the exit rule at the end of the run exists to catch.
+        ids = mailbox(new=0, old=3)
+        importer = FakeImporter(args(refill=True), ids, archived_ids=ids, empty_ids=ids)
+        code, out = run(importer)
+        self.assertEqual(code, 0)
+        self.assertEqual(importer.refilled, 0)
+        self.assertEqual(importer.still_empty, 3)
+        self.assertIn("refilled 0", out)
+        self.assertIn("still empty 3", out)
 
 
 class DryRunTest(unittest.TestCase):

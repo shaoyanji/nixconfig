@@ -46,6 +46,9 @@ class Importer:
         self.label_count = 0
         self.imported = 0
         self.refilled = 0
+        # Known rows a refill re-read and could not give text: counted apart so a
+        # run never reports a repair the archive did not get.
+        self.still_empty = 0
         self.converted = 0
         self.skipped = 0
         self.failed = 0
@@ -351,16 +354,23 @@ class Importer:
                     self.failed += 1
                     log(f"failed {message_id}: {exc}")
                     continue
-                self.known[message_id] = len(payload.get("bodyPlain") or "") or 1
-                if refilling:
+                body_length = len(payload.get("bodyPlain") or "")
+                self.known[message_id] = body_length or 1
+                if not refilling:
+                    self.imported += 1
+                elif body_length:
                     self.refilled += 1
                 else:
-                    self.imported += 1
+                    # Re-read, still no text: the row is not repaired. Counting it
+                    # as a refill would let a refill-only run exit 0 having fixed
+                    # nothing.
+                    self.still_empty += 1
             if self.imported >= self.args.limit:
                 stopped_at = page
                 break
         log(
             f"imported {self.imported}, refilled {self.refilled}, "
+            f"still empty {self.still_empty}, "
             f"html-converted {self.converted}, already archived {self.skipped}, "
             f"failed {self.failed}, newly seen {scanned}, pages {pages} "
             f"from {start}"

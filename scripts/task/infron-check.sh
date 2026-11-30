@@ -221,13 +221,15 @@ else
         ok "fallback $fb_provider/$fb_model is the declared paid lane (sail, ~\$0.30/M out)"
         continue ;;
       # Free-provider lanes whose keys hold no balance: completion-probed
-      # 2026-11-28, PONG from each; openference answered a streaming PONG on
+      # 2026-11-28, PONG from each; aihubmix's 100/day tier answered HTTP 200 in
+      # 3.1 s on 2026-11-30, the lane a landed hermes commit added without the
+      # declaration this table carries; openference answered a streaming PONG on
       # 2026-11-29, and its `-Free` is a name, not the `:free` contract — the
       # credential expires 2026-12-31, so the lane is revisited that week. A
       # lane here is the spend decision itself; cantrust.ai is deliberately
       # absent — its completion answers 402 "Insufficient balance", a payment
       # wall (xpl precedent).
-      *openference.com*DeepSeek-V4.1-Flash-1017-Free |       *runcrate.ai*deepseek-ai/DeepSeek-V4.1-Flash |       *lebrel.ai*lebrel/deepseek-v4.1-flash-uncensored |       *experientiallabs.ai*gpt-6-luna |       *tokenrouter.com*deepseek/deepseek-v4.1-flash-1017-free)
+      *openference.com*DeepSeek-V4.1-Flash-1017-Free |       *runcrate.ai*deepseek-ai/DeepSeek-V4.1-Flash |       *lebrel.ai*lebrel/deepseek-v4.1-flash-uncensored |       *experientiallabs.ai*gpt-6-luna |       *tokenrouter.com*deepseek/deepseek-v4.1-flash-1017-free |       *aihubmix.com*xiaomi-mimo-v2.6-pro-free)
         ok "fallback $fb_provider/$fb_model is a declared free lane (completion-probed; the declaration above carries each date)"
         continue ;;
     esac

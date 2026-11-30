@@ -185,6 +185,10 @@ fallback_providers:
   # then the same wallet is metered per token, so its unprobed key cannot lead
   # a free failover chain.
   - provider: custom
+    model: deepseek/deepseek-v4.1-flash-free
+    base_url: https://api.orcarouter.ai/v1
+    key_env: ORCAROUTER_API_KEY
+  - provider: custom
     model: DeepSeek-V4.1-Flash-1017-Free
     base_url: https://api.openference.com/v1
     key_env: OPENFERENCE_API_KEY
@@ -206,8 +210,6 @@ fallback_providers:
     key_env: TOKENROUTER_API_KEY
   - provider: nvidia
     model: nvidia/nemotron-3.5-super-vl-120b-a12b
-  - provider: openrouter
-    model: baidu/ernie-5.5-flash-preview:free
   # aihubmix sits above the crowllm lanes (2026-11-30): the free tier is 100
   # requests/day, 10/minute — small, so it is the fallback for when the
   # deepseek free endpoints fail, never a lead. Probed live that day:
@@ -216,6 +218,8 @@ fallback_providers:
   # native lane: hermes v0.23.0 carries no aihubmix provider string. The key
   # is already in the shared sops blob as AIHUBMIX_API_KEY, so no secret was
   # added for this lane.
+  - provider: openrouter
+    model: baidu/ernie-5.5-flash-preview:free
   - provider: custom
     model: xiaomi-mimo-v2.6-pro-free
     base_url: https://aihubmix.com/v1

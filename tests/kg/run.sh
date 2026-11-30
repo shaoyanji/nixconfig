@@ -258,9 +258,18 @@ jq '(.nodes | map({(.id): .}) | add) as $n
   echo "fixture: the graph carries no lan_ip to duplicate" >&2
   exit 2
 }
+# The address to expect is read from the mutated graph, not pinned to the one
+# diogenes happens to hold today: a renumbered host is not a regression, and a
+# literal here failed this case (missing=192.168.3.29) with the gate correct.
+dup_ip="$(jq -r '[.nodes[] | select(.id == "host:bitlockerpremium")] | .[0].lan_ip // ""' \
+  "$tmp/hostmap-duplicate.json")"
+if [ -z "$dup_ip" ]; then
+  echo "fixture: the duplicate carries no address to assert" >&2
+  exit 2
+fi
 out=$(KG_GRAPH="$tmp/hostmap-duplicate.json" bash "$repo/scripts/task/kg-check.sh" 2>&1); rc=$?
 missing=""
-for needle in '192.168.3.29' 'bitlockerpremium' 'diogenes'; do
+for needle in "$dup_ip" 'bitlockerpremium' 'diogenes'; do
   grep -qF -- "$needle" <<<"$out" || missing="${missing}${missing:+, }${needle}"
 done
 if [ $rc -eq 1 ] && [ -z "$missing" ]; then

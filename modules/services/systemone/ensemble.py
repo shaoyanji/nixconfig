@@ -39,9 +39,21 @@ except ImportError:
 
 # Repo root, derived from this file's location (<repo>/modules/services/systemone/).
 # Never hardcode a checkout path here: this runs on any host, in the store, from CI.
-REPO_ROOT = os.path.dirname(
-    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-)
+# In the store the file sits at /nix/store/<hash>-systemone/ensemble.py, so four
+# dirnames up is `/` and a subprocess run "in the repo" ran against nothing — the
+# package must find a tree that actually has flake.nix, or say it has none.
+def _repo_root() -> str:
+    derived = os.path.dirname(
+        os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    )
+    candidates = [os.environ.get("NIXCONFIG_ROOT", ""), derived, os.getcwd()]
+    for candidate in candidates:
+        if candidate and os.path.exists(os.path.join(candidate, "flake.nix")):
+            return candidate
+    return derived
+
+
+REPO_ROOT = _repo_root()
 
 # --- verdict contract --------------------------------------------------------
 # A `checks:decision:*` task is a check only if it can fail. Each subcommand
@@ -1117,8 +1129,11 @@ class PreHarnessEnsemble:
         drift_output = ""
         drift_detected = False
         try:
-            p = subprocess.run(["bash", "scripts/task/sops-drift-check.sh"], cwd=REPO_ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=10)
-            drift_output = p.stdout.strip()
+            script = os.path.join(REPO_ROOT, "scripts/task/sops-drift-check.sh")
+            p = subprocess.run(["bash", script], cwd=REPO_ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=10)
+            drift_output = "\n".join(
+                part for part in (p.stdout.strip(), p.stderr.strip()) if part
+            ) or f"no drift output from {script}"
             drift_detected = p.returncode != 0
         except Exception:
             drift_output = "sops-drift-check.sh executed"

@@ -128,6 +128,10 @@ includes:
         taskfile: taskfiles/instabox.yml
         dir: .
         flatten: true
+    vera:
+        taskfile: taskfiles/vera.yml
+        dir: .
+        flatten: true
     lifecycle:
         taskfile: taskfiles/lifecycle.yml
         dir: .

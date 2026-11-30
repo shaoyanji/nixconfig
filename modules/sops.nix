@@ -63,6 +63,10 @@ in {
       # Resend's API key, used as the SMTP password for bountystash.com outbound
       # mail (modules/himalaya.nix). Tracked in the fleet secrets plane (./secrets.yaml).
       "resend-api-key" = {};
+      "liveterminal-api-token" = {
+        key = "liveterminal/api_token";
+        mode = "0400";
+      };
       "aws/access/key/id" = {};
       "aws/secret/access/key" = {};
       # OCI CLI credentials. The private half and the fingerprint that names it

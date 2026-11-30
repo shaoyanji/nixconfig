@@ -4701,6 +4701,35 @@
         from, and one authenticated session (LinkedIn, Gmail) read back as a snapshot.
       '';
     };
+
+    vera-liveterminal-sandbox = {
+      title = "vera: the LiveTerminal development sandbox, and what may live there";
+      kind = "reference";
+      status = "DELIVERED";
+      date = "2026-11-30";
+      links = ["clanker-offload-fixture"];
+      summary = "vera-elven-goddess is a one-year LiveTerminal Ubuntu VPS (4 vCPU, 8 GiB, 20 GiB) for Python, npm, Cargo, Go and Nix tool work that constrained fleet hosts cannot afford; control-plane authentication stays in Home Manager sops and the box holds no fleet secret or source-of-truth state.";
+      refs = {
+        hosts = ["vera"];
+        modules = ["scripts/task/vera.sh" "taskfiles/vera.yml" "modules/sops.nix"];
+        tasks = ["vera:auth" "vera:up" "vera:status" "vera:gc"];
+        docs = [".agents/skills/vera/SKILL.md" "taskfiles/README.md"];
+      };
+      body = ''
+        Vera is external to the flake: Ubuntu owns boot, kernel and accounts, while
+        `task vera:up` installs single-user Nix under `~/.nix-profile`. Use it for
+        language toolchains, test runs and medium compilation that would exceed
+        lumi's 961 MiB RAM or spend clanker's limited storage.
+        The LiveTerminal token is `liveterminal.api_token` in the canonical sops
+        plane, mirrored to `modules/secrets.yaml`, rendered on active Home Manager
+        control hosts as `liveterminal-api-token`, then copied by `vera:auth` into
+        the stable regular token file `lt` requires. Vera itself receives no sops
+        key, cache write key, production service or source-of-truth state. Its
+        20 GiB root disk makes cleanup part of the invocation: remove project
+        artifacts and use `task vera:gc` after heavy Nix work.
+      '';
+    };
+
     go-for-python-services = {
       title = "Long-running services go to Go; timers and model servers stay Python";
       kind = "decision";

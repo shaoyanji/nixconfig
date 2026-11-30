@@ -15,6 +15,7 @@ Quick reference to who owns each taskfile and where to go for lifecycle, deploym
 - `taskfiles/deals.yml` owns price watching (`deals:*`): `deals:page` reads deal cards off a rendered board and `deals:ingest` pipes them into private-deals, which owns the index.
 - `taskfiles/dev.yml` contains git/flake/local helper workflows, including site build/preview/deploy tasks.
 - `taskfiles/instabox.yml` owns InstaBox machines (`instabox:*`) as a dependency-free surface: the HTTP API with the sops key, an SSH token minted through it for a plain `ssh`, and `exec` when no shell is needed. Skill: `.agents/skills/instabox`.
+- `taskfiles/vera.yml` owns vera, the LiveTerminal development sandbox (`vera:*`): sops-backed `lt` token renewal, generated SSH access, single-user Nix bring-up and garbage collection. Skill: `.agents/skills/vera`.
 - `taskfiles/services-core.yml` holds the canonical `services:*` wrappers (`services:validate:*`, `services:record:*`, `services:rollback:*`, `services:evidence:*`) that route to `infra:*`; `taskfiles/services-legacy.yml` is the deprecated wildcard-alias layer (`switch:*`, `boot:*` — a Task `aliases:` entry cannot carry `*`).
 - Rebuild flags have exactly one home: `scripts/task/rebuild-flags.sh` renders
   builders / substitutes / flakes and nothing else, so a switch task states the host and
@@ -55,6 +56,7 @@ Quick reference to who owns each taskfile and where to go for lifecycle, deploym
 - `taskfiles/deals.yml` – deal cards off a rendered board (`deals:page`) and their pipe into private-deals (`deals:ingest`)
 - `taskfiles/data.yml` – NAS storage taxonomy and hygiene, permissions, media unindexing, portable tool library (`data:*`)
 - `taskfiles/lifecycle.yml` – commissioning a new host, decommission audit and cleanup (`lifecycle:*`)
+- `taskfiles/vera.yml` – LiveTerminal vera sandbox auth, SSH, Nix bring-up and GC (`vera:*`), implemented by `scripts/task/vera.sh`
 - `taskfiles/mail.yml` – ImprovMX forwarding aliases: temporary per-service addresses, expiry pruning, registry drift (`mail:*`), implemented by `scripts/task/mail-alias.sh`
 - `taskfiles/ops.yml` – sentinel/ledger, compiled skill index, knowledge graph, document budgets, eval benchmarks
 - `taskfiles/services-core.yml` – canonical `services:*` wrappers routed to `infra:*`
@@ -76,6 +78,7 @@ Quick reference to who owns each taskfile and where to go for lifecycle, deploym
 - Git/flake workflows, site deployment → `taskfiles/dev.yml` (`dev:*`)
 - NAS storage taxonomy, hygiene, permissions, tool library → `taskfiles/data.yml` (`data:*`)
 - Commissioning or retiring a host → `taskfiles/lifecycle.yml` (`lifecycle:*`)
+- Vera LiveTerminal sandbox/auth/Nix → `taskfiles/vera.yml` (`vera:*`)
 - Moto (Termux) operations & transfer → `taskfiles/moto.yml` (`moto:*`)
 - Serv00 FreeBSD hosting & webserver → `taskfiles/serv00.yml` (`serv00:*`)
 - Alwaysdata Debian hosting & webserver → `taskfiles/dragoncourt.yml` (`dragoncourt:*`)

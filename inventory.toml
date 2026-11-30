@@ -16,9 +16,9 @@ title = "Fleet Device & Host Inventory"
 description = "Canonical hardware, operational status, network, and agent persona registry for all fleet devices."
 version = "1.1.0"
 canonical_repo = "https://github.com/shaoyanji/nixconfig"
-total_devices = 40
+total_devices = 41
 active_nix_devices = 16
-active_external_devices = 7
+active_external_devices = 8
 wip_devices = 0
 preserved_devices = 17
 
@@ -1066,6 +1066,50 @@ system_prompt_hint = "You represent a 4 vCPU / 8 GiB Instabox VM that runs bound
 compute_tier = "offload"
 allowed_tasks = ["Nix builds", "Go builds", "Tool trials", "Ephemeral service offload"]
 constraints = ["Never the source of truth: the repo, the caches and the fleet hosts are. A job here is disposable.", "Hold no fleet secret: no sops age key, no cachix signing key. A token that can push is a deliberate, temporary exception."]
+
+[hosts.vera]
+hostname = "vera-elven-goddess"
+status = "active"
+status_detail = "LiveTerminal Ubuntu 24.04 VPS (4 vCPU, 8 GiB RAM, 20 GiB root) provisioned for one year as a development sandbox and offload peer for constrained hosts such as lumi."
+kind = "external"
+arch = "x86_64-linux"
+role = "LiveTerminal Development Sandbox & Offload VPS"
+category = "cloud"
+desktop_environment = "headless"
+users = ["dev"]
+notes = [
+  "Reached from fleet control hosts as `vera-elven-goddess.lt.internal` through LiveTerminal's generated OpenSSH certificate configuration; `task vera:*` owns auth, status, shell access and Nix bring-up.",
+  "The LiveTerminal API token stays in the Home Manager sops plane as `liveterminal.api_token`; vera itself holds no fleet sops key, cache write key or source-of-truth state.",
+  "Ubuntu owns boot, kernel and accounts. Single-user Nix lives in `~/.nix-profile` with the fleet substituters after `task vera:up`; this is not yet a flake-managed Home Manager host.",
+  "Use vera for Python, npm, Cargo and Go sandboxes, plus compilation or tool trials that would exceed lumi's 961 MiB RAM or clanker's bounded 20 GiB storage.",
+  "The root disk is only 20 GiB: clean build artifacts and run `task vera:gc` after heavy Nix work.",
+]
+
+[hosts.vera.hardware]
+model = "LiveTerminal VPS"
+cpu = "4 vCPU x86_64"
+gpu = "None"
+ram = "8 GiB"
+storage_type = "Virtual root disk"
+storage_layout = "20 GiB ext4 root"
+
+[hosts.vera.network]
+tailscale = false
+ssh_alias = "vera-elven-goddess.lt.internal"
+
+[hosts.vera.software]
+module_chain = "Ubuntu 24.04 + single-user Nix (external to the flake)"
+impermanence = false
+key_services = ["OpenSSH through LiveTerminal certificate/jump configuration", "single-user Nix", "Python/npm/Cargo/Go development sandbox"]
+services = [{ name = "ssh" }, { name = "nix" }, { name = "dev-sandbox" }]
+traits = ["cloud-server", "x86_64", "liveterminal", "external-nix", "single-user-nix", "development-sandbox", "offload"]
+
+[hosts.vera.persona]
+title = "LiveTerminal Development Sandbox (vera)"
+system_prompt_hint = "You are a 4 vCPU / 8 GiB LiveTerminal Ubuntu VPS used as a clean development sandbox and offload peer. Take compilation and language-toolchain work away from 1 GiB hosts, but hold no fleet secrets or source-of-truth state."
+compute_tier = "offload"
+allowed_tasks = ["Python project builds and tests", "npm project builds and tests", "Cargo project builds and tests", "Go project builds and tests", "Nix shell tool trials", "bounded compilation offloaded from lumi or clanker"]
+constraints = ["Use `task vera:*`; do not hand-edit SSH config because `lt ssh-config` owns the generated block.", "No fleet sops key, cache write key, production service or source-of-truth state.", "20 GiB root disk: clean build artifacts and garbage-collect Nix after heavy work.", "Not a flake-managed Home Manager host until hosts/vera's configuration is declared and proven."]
 
 [hosts.lumi]
 hostname = "lumi"

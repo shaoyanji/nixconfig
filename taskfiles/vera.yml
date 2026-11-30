@@ -1,0 +1,55 @@
+version: "3"
+
+# Vera is the LiveTerminal development sandbox: a 4 vCPU / 8 GiB Ubuntu VPS
+# reached through the lt CLI and generated OpenSSH certificate config. The API
+# token itself stays in the Home Manager sops plane; `vera:auth` copies the
+# rendered secret into the stable regular token file lt requires.
+
+tasks:
+  vera:cli:
+    desc: Install or update the LiveTerminal lt CLI
+    cmds:
+      - bash scripts/task/vera.sh cli
+
+  vera:auth:
+    desc: Configure lt from the sops-rendered LiveTerminal API token
+    summary: >
+      Renewal path for the 90-day token. Put the new token in
+      `modules/secrets/secrets.yaml` as `liveterminal.api_token`, sync the
+      mirror, activate Home Manager, then run this task. Home Manager renders
+      `liveterminal-api-token` into the user runtime secrets directory; lt
+      rejects symlinked token files, so the script copies that secret to the
+      stable mode-0600 regular file `~/.config/liveterminal/api-token`, runs
+      `lt auth configure`, selects the sole account (or `LT_ACCOUNT=`), and
+      refreshes the generated SSH config.
+    cmds:
+      - bash scripts/task/vera.sh auth
+
+  vera:ssh-config:
+    desc: Refresh the generated LiveTerminal SSH alias for vera
+    cmds:
+      - bash scripts/task/vera.sh ssh-config
+
+  vera:status:
+    desc: Show LiveTerminal auth, VPS state, SSH reachability, resources and Nix
+    cmds:
+      - bash scripts/task/vera.sh status
+
+  vera:ssh:
+    desc: Open a shell on vera, or run one command with `task vera:ssh -- '<cmd>'`
+    cmds:
+      - bash scripts/task/vera.sh ssh {{.CLI_ARGS}}
+
+  vera:up:
+    desc: Install or repair single-user Nix on vera with the fleet binary caches
+    summary: >
+      Idempotent bring-up for the Ubuntu guest: official checksummed Nix
+      installer in `--no-daemon` mode, then `~/.config/nix/nix.conf` with the
+      fleet substituters, bounded jobs, auto-optimise and free-space defaults.
+    cmds:
+      - bash scripts/task/vera.sh up
+
+  vera:gc:
+    desc: Run single-user Nix garbage collection on vera
+    cmds:
+      - bash scripts/task/vera.sh gc

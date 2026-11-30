@@ -579,10 +579,13 @@ in {
         type = lib.types.ints.positive;
         default = 20;
         description = ''
-          Degrade above this many person/action/review messages younger than
-          48 h with no owner at all — the router stopped claiming new mail.
-          Digest and robot traffic is excluded: a mailbox of receipts is not a
-          broken router.
+          Degrade above this many `review` messages younger than 48 h — mail no
+          rule claimed and no engine could place, which is what the router
+          stopping looks like. Person and action rows are owned by `human`
+          whether or not a rule matched them, so they say how busy the queue is
+          and the review tier is the one that says the router stopped. Digest
+          and robot traffic is excluded: a mailbox of receipts is not a broken
+          router.
         '';
       };
 

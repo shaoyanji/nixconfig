@@ -5,9 +5,13 @@
 --
 -- `unmatched_fresh` counts mail younger than 48 h that needs a person and that
 -- no plugin owner claimed: a router that stopped matching shows up as new
--- attention mail owned by `none`. Digest and robot traffic does not count,
--- because nothing was supposed to claim it and a mailbox full of receipts is not
--- a broken router.
+-- attention mail on the `review` tier, where the classifier leaves what no rule
+-- claimed and no engine could place. Its owner is `human` when the engine was
+-- unsure and `none` when it chose review outright, so both count. `person` and
+-- `action` are not counted: the classifier owns every one of them as `human`,
+-- which measures the queue rather than a dead router. Digest and robot traffic
+-- does not count either, because nothing was supposed to claim it and a mailbox
+-- full of receipts is not a broken router.
 --
 -- An absolute `newest_mail_age_h` cannot tell a quiet mailbox from a stalled
 -- importer, so it ships with `prior_week_mails`: the volume of the week before
@@ -35,8 +39,8 @@ select
   (select count(*)
     from open_rows o
     join emails e on e.message_id = o.message_id
-    where o.owner = 'none'
-      and o.tier in ('person', 'action', 'review')
+    where o.tier = 'review'
+      and o.owner in ('none', 'human')
       and e.sent_at > now() - interval '48 hours')::int as unmatched_fresh,
   (select coalesce(round(extract(epoch from (now() - max(sent_at))) / 3600.0, 1), 0)::float
     from emails) as newest_mail_age_h,

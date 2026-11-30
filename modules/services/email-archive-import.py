@@ -83,9 +83,14 @@ class Importer:
             # multi-page scan is not an outage — retry the call, and only a call
             # that keeps failing ends the run as before.
             if attempt >= attempts:
+                # `--json` moves the error to stdout: himalaya answers exit 1 with
+                # `{"error": "..."}` and an empty stderr, so logging stderr alone
+                # printed `exited 1:` with nothing after the colon on every
+                # 2026-11-30 failure and the journal never named the cause.
+                detail = proc.stderr.strip() or proc.stdout.strip()
                 raise RuntimeError(
                     f"himalaya {' '.join(argv[:2])} exited {proc.returncode}: "
-                    f"{proc.stderr.strip()[:300]}"
+                    f"{detail[:300]}"
                 )
             log(
                 f"himalaya {' '.join(argv[:2])} exited {proc.returncode}, "

@@ -314,6 +314,17 @@ class TransientPageTest(unittest.TestCase):
         self.assertEqual(len(calls), 3)
         self.assertEqual(importer.imported, 0)
 
+    def test_the_failure_names_the_cause_himalaya_prints_on_stdout(self):
+        # `--json` puts the error on stdout with an empty stderr, so a run that
+        # logged stderr alone redded the unit with `exited 1:` and no cause.
+        err = json.dumps({"error": "IMAP SELECT failed: NO Unknown Mailbox"})
+        importer, _calls = self._importer(
+            [SimpleNamespace(returncode=1, stdout=err, stderr="")] * 3
+        )
+        with self.assertRaises(RuntimeError) as caught:
+            run(importer)
+        self.assertIn("IMAP SELECT failed", str(caught.exception))
+
 
 if __name__ == "__main__":
     unittest.main()

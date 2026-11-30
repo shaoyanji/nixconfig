@@ -95,7 +95,8 @@ in {
             Type = "oneshot";
             ExecStart = "${pkgs.writeShellScript "fleet-classification-check-${host}" ''
               set -uo pipefail
-              export NIX_CONFIG="experimental-features = nix-command flakes pipe-operators"
+              export NIX_CONFIG="experimental-features = nix-command flakes pipe-operators
+              stalled-download-timeout = 30"
               # One fetch before the first deref: a network hiccup during the first
               # evaluation is not drift, and it failed a host on 2026-10-24.
               ${config.nix.package}/bin/nix flake metadata ${cfg.flakeRef} >/dev/null

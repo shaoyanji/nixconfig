@@ -53,8 +53,6 @@ in {
     nushell = {
       enable = true;
 
-      # home.stateVersion stays 25.05 (modules/user/base.nix), so the 26.11 default would
-      # otherwise move session-variable loading on every HM host; pin today's behavior.
       loadSessionVariables = false;
 
       # Stage 1: env.nu — executed first for PATH & session environment

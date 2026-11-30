@@ -150,6 +150,8 @@ tasks:
       - task: checks:images:test
       - task: checks:agents:xs-post
       - task: checks:agents:xs-claims
+      - task: checks:inventory:hostmap
+      - task: checks:inventory:hostmap:test
       - task: checks:agents:xs-reap
       - task: checks:counts
       - task: checks:counts:test
@@ -1959,6 +1961,20 @@ tasks:
       names two hosts, 2 no parser or unreadable file.
     cmds:
       - bash scripts/task/inventory-hostmap.sh
+
+  checks:inventory:hostmap:test:
+    desc: "Regression fixture for checks:inventory:hostmap: each field claimed twice, and the passes it must not make"
+    summary: >
+      `tests/inventory-hostmap/run.sh` drives the gate through its `--inventory`
+      seam: a LAN IP, a tailnet name and a tailnet IP claimed twice each fail
+      naming every claimant; distinct hosts, two hosts without a `lan_ip`, and a
+      map with no hosts table pass; a malformed map is cannot-tell, not a pass.
+      The old map itself is replayed from `fcaae9aa`, the commit that copied
+      bitlockerpremium's address onto diogenes, so the fixture judges the real
+      mistake and skips that case in a shallow clone. The live inventory.toml
+      must pass. No eval, no build, ~0.2 s.
+    cmds:
+      - bash tests/inventory-hostmap/run.sh
 
   checks:registry:compiled:
     desc: "The compiled registries agree with the tree: modules.toml knobs, lib/registry-schema, site JS"

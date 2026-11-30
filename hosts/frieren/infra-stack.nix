@@ -823,7 +823,6 @@ in {
     # 0755 (not 0700): the postgres user must be able to TRAVERSE /srv/backup
     # to reach its own 0700 subdirectory, or its backups fail.
     "d /srv/backup 0755 root root -"
-    "d /srv/backup/postgresql 0700 postgres postgres -"
     # Pre-move copy restic still snapshots; keep its orphaned uid untouched.
     "d /srv/backup/vaultwarden 0700 - - -"
     # delphi's agent-turn dumps land here over rsync, so the receiving side runs

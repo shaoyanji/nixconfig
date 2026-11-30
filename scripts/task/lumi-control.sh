@@ -209,11 +209,44 @@ hm_assert_clean_tree() {
   [ -z "$dirty" ] || { echo "lumi-control: nixconfig checkout is dirty; refusing clanker-backed activation" >&2; exit 1; }
 }
 
+hm_align_submodule_checkouts() {
+  need_repo
+  cd "$REPO"
+  local path desired actual dirty
+  while read -r _ path; do
+    [ -n "$path" ] || continue
+    desired=$(git ls-tree HEAD "$path" | awk '$2 == "commit" {print $3; exit}')
+    [ -n "$desired" ] || continue
+    git -C "$path" rev-parse --git-dir >/dev/null 2>&1 || continue
+    actual=$(git -C "$path" rev-parse HEAD 2>/dev/null || true)
+    [ -n "$actual" ] || continue
+    [ "$actual" != "$desired" ] || continue
+    dirty=$(git -C "$path" status --porcelain 2>/dev/null || true)
+    [ -z "$dirty" ] || { echo "lumi-control: submodule $path has local changes; refusing automatic checkout alignment" >&2; exit 1; }
+    if ! git -C "$path" cat-file -e "$desired^{commit}" 2>/dev/null; then
+      git "${git_cred[@]}" -C "$path" fetch --quiet origin || {
+        echo "lumi-control: could not fetch the $path gitlink; refusing automatic checkout alignment" >&2
+        exit 1
+      }
+    fi
+    git -C "$path" merge-base --is-ancestor "$actual" "$desired" || {
+      echo "lumi-control: submodule $path is not a fast-forward to HEAD's gitlink; refusing automatic checkout alignment" >&2
+      exit 1
+    }
+  done < <(git config --file .gitmodules --get-regexp '^submodule\..*\.path$' 2>/dev/null || true)
+  if ! git "${git_cred[@]}" submodule update --init --recursive; then
+    echo "lumi-control: could not align submodule checkout(s) with HEAD's gitlinks" >&2
+    exit 1
+  fi
+}
+
 hm_assert_main_can_ff() {
   hm_assert_clean_tree
   branch=$(git branch --show-current)
   [ "$branch" = main ] || { echo "lumi-control: checkout branch is '$branch', not main; refusing automatic origin update" >&2; exit 1; }
-  remote=$(git remote get-url origin 2>/dev/null || true)
+  # `remote get-url` expands insteadOf transport rewrites; the configured URL
+  # is the identity this lane is asserting.
+  remote=$(git config --get remote.origin.url 2>/dev/null || true)
   case "$remote" in
     "$REPO_REMOTE"|"$REPO_REMOTE.git") ;;
     *)
@@ -274,10 +307,15 @@ cmd_hm_switch() {
 }
 
 cmd_hm_update() {
+  hm_align_submodule_checkouts
   hm_assert_main_can_ff
   # Explicit merge, not `git pull`: roles/lean sets pull.rebase=true, while this
   # lane is defined strictly as a fast-forward of origin/main.
   git merge --ff-only origin/main
+  # A parent fast-forward can move only the gitlink. Align the initialized,
+  # clean submodule checkouts before hm-switch's dirty-tree proof; local or
+  # non-fast-forward submodule state still refuses the lane.
+  hm_align_submodule_checkouts
   activation=$(nix eval --raw '.?submodules=1#homeConfigurations.lumi.activationPackage')
   current_gen=$(readlink -e "$HOME/.local/state/nix/profiles/home-manager" 2>/dev/null || true)
   if [ -n "$current_gen" ] && [ "$activation" = "$current_gen" ]; then

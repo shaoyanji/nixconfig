@@ -131,6 +131,7 @@ tasks:
       - task: checks:push-guard
       - task: checks:push-guard:callers
       - task: checks:lumi-vault-sync
+      - task: checks:lumi-hm-update
       - task: checks:notes
       - task: checks:site:published:blog:test
       - task: checks:tests:orphaned
@@ -3603,6 +3604,20 @@ tasks:
       exit 1 with HEAD unmoved. Local git, no network, ~2 s.
     cmds:
       - bash tests/lumi-vault-sync/run.sh
+
+  checks:lumi-hm-update:
+    desc: "[gate] The Home Manager lane aligns clean fast-forward submodule pins, or refuses local state"
+    summary: >
+      lumi-control hm-update fast-forwards the parent and clanker archives HEAD, so a
+      gitlink-only move is a quiet failure: modules/secrets stays on the old pin,
+      status becomes dirty, and activation refuses forever. Fifteen fixture cases use
+      local bare repos and stub gh/task/nix commands: a moved pin is fetched and
+      fast-forwarded, an already-mismatched clean checkout self-heals before the
+      clean-tree assertion, dirty content survives untouched, and a committed
+      non-fast-forward submodule is refused rather than clobbered. Local git, no
+      network, ~2 s.
+    cmds:
+      - bash tests/lumi-hm-update/run.sh
 
   checks:tests:wired:
     desc: "[gate] Every :test task runs from a suite, or is declared manual with a reason"

@@ -181,16 +181,11 @@ in {
   systemd.user.services.vdirsyncer = {
     Unit.ConditionPathExists = tokenFile;
     Service.ExecStart = lib.mkForce [
-      ''
-        ${pkgs.bash}/bin/bash -c '
-          bin=${config.services.vdirsyncer.package}/bin/vdirsyncer
-          for attempt in 1 2; do
-            $bin metasync calendar_google && $bin sync calendar_google && exit 0
-            [ $attempt = 1 ] && ${pkgs.coreutils}/bin/sleep 30
-          done
-          exit 1
-        '
-      ''
+      (lib.concatStringsSep " " [
+        "${pkgs.bash}/bin/bash"
+        "-c"
+        "'for attempt in 1 2; do ${config.services.vdirsyncer.package}/bin/vdirsyncer metasync calendar_google && ${config.services.vdirsyncer.package}/bin/vdirsyncer sync calendar_google && exit 0; if [ $attempt = 1 ]; then ${pkgs.coreutils}/bin/sleep 30; fi; done; exit 1'"
+      ])
     ];
   };
 

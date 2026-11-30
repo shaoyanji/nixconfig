@@ -180,6 +180,9 @@ the final Enter. agy opens a vim editor on Enter: `Esc` then `:wq` submits.
 
 ## Pitfalls
 
+- **An in_progress micro-turn under `SOURCE=hermes` blocks a devin pane.** The pane reads the xs row, sees `agent hermes / outcome in_progress`, and stops with "this xs subject already has a live Hermes claim" — it will not rebase, gate or post a competing done. Freebuff self-resolves by posting `claim(buffy): takeover from hermes`; devin does not. Drive devin with an explicit takeover brief that names the subject and states the hermes claim is released, then submit it. Reserve `SOURCE=hermes` for the `done` landing turn.
+- **A bare `xs SUBJECT … ACTION … — detail on the ledger` line is not a task for a pane with no live objective.** The agent evaluates it and may answer with a question ("say the word") instead of acting. Follow the coordinate with a plain, explicit assignment brief via a named buffer.
+- **A devin at `✓ Goal complete` can swallow the first Enter on a pasted brief.** The text sits in the composer unsubmitted. Re-send `C-m`, wait ~3 s, re-send `C-m`; verify a fresh `Running tools · Ns` counter before moving on.
 - **The whole TUI footer line is chrome, not an idle indicator.** `1 shell ↓` or
   `SWE-2 High · bypass · 1 shell ↓` sits on every screen. BUSY is the `working...
   Ns ■ Esc` or `⠋ Thinking · Ns` / `⠋ Running tools · Ns` line above the footer;

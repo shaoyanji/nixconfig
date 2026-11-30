@@ -280,6 +280,27 @@ class TransientPageTest(unittest.TestCase):
         # One failed page, one good page, then the empty page that ends the scan.
         self.assertEqual(len(calls), 3)
 
+    def test_the_ladder_outlasts_the_hiccup_not_the_call(self):
+        # 2026-11-30: 86 s and 5.4 min between the silent exit and the next
+        # failing call. Two waits must cover more than a minute of outage.
+        self.assertGreaterEqual(self.real_delay * 2, 120)
+
+    def test_a_silent_message_read_is_retried(self):
+        importer, calls = self._importer(
+            [
+                SimpleNamespace(returncode=1, stdout="", stderr=""),
+                SimpleNamespace(
+                    returncode=0, stdout=json.dumps({"parts": []}), stderr=""
+                ),
+            ]
+        )
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            doc = archive.Importer.message(importer, "1")
+        self.assertEqual(doc, {"parts": []})
+        self.assertEqual(len(calls), 2)
+        self.assertIn("himalaya message read exited 1, retry 1/2", out.getvalue())
+
     def test_a_page_that_never_answers_still_fails_the_run(self):
         importer, calls = self._importer(
             [

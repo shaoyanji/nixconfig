@@ -33,9 +33,13 @@ import urllib.request
 
 LOG_PREFIX = "email-archive-import"
 
-# A page fetch that fails silently is worth another try, not the whole hour.
-# See `Importer.himalaya`.
-RETRY_DELAY_SECONDS = 5
+# A call that fails silently is worth another try, not the whole hour. The
+# ladder has to outlast the hiccup, not the call: on 2026-11-30 a run took the
+# silent exit at 22:05:25 and the next page call failed at 22:06:51 (86 s), and
+# an earlier one spanned 16:04:13 to 16:09:36 — five and ten seconds bought
+# nothing there. Three attempts over ~3 min still fit the unit's 45-minute
+# start timeout. See `Importer.himalaya`.
+RETRY_DELAY_SECONDS = 60
 
 
 def log(message):
@@ -114,8 +118,14 @@ class Importer:
         return doc.get("envelopes") or []
 
     def message(self, message_id):
+        # The same silent exit lands on a read — `himalaya message read exited 1:`
+        # at 22:05:25 and 16:04:13 on 2026-11-30 — and a read that never retried
+        # dropped that message into `failed` until a later run happened to walk
+        # its page again.
         return self.himalaya(
-            ["message", "read", "-m", self.args.mailbox, message_id], timeout=300
+            ["message", "read", "-m", self.args.mailbox, message_id],
+            timeout=300,
+            attempts=3,
         )
 
     # -- api --------------------------------------------------------------

@@ -1448,7 +1448,7 @@ tasks:
       and poseidon first (both already declare sentinel+push; wake eisen if
       asleep), then import services.fleet-sentinel and profiles.sentinel-push
       on each remaining host, enable it with host watchUnits, deploy, and wait
-      for first contact. Exit 0 = all present, 1 = missing, 2 = not hub.
+      for first contact. Exit 0 = all present (peers skip), 1 = missing, 2 = no ledger.
     cmds:
       - bash scripts/task/sentinel-ledger-check.sh
 

@@ -15,8 +15,9 @@
 #
 # Env: LEDGER_DIR (default /var/lib/fleet-sentinel — fixture override for the
 # test), ACTIVE_JSON (precomputed inventory JSON, same override). Exit 0 =
-# every active nixos host present, 1 = missing rows (named), 2 = no ledger at
-# all — this is not the hub, which is a skip, not a verdict.
+# every active nixos host present, or a skip (this host holds no ingest);
+# 1 = missing rows (named), 2 = no ledger at all — this is not the hub, which
+# is a skip, not a verdict.
 set -euo pipefail
 
 # The fleet-wide probe is the hub's business, but it is a rollout audit rather
@@ -33,6 +34,17 @@ LEDGER_DIR=${LEDGER_DIR:-/var/lib/fleet-sentinel}
   printf 'sentinel-ledger: %s absent — not the hub, skip\n' "$LEDGER_DIR"
   exit 2
 }
+
+# A ledger is not the fleet record. Push-only peers run the same collector, so
+# each keeps a ledger of its own rows; reading presence alone made delphi judge
+# the fleet from its 3395 local rows and report the real hub as a missing row
+# (2026-11-30: `frieren` named missing while its ledger held 3908 rows). Only
+# ingest materialises incoming/ (fleet-sentinel.nix tmpfiles, gated on
+# ingest.enable), so that directory is the host's own claim to be the record.
+if [ ! -d "$LEDGER_DIR/incoming" ]; then
+  printf 'sentinel-ledger: %s has no ingest/ — a push peer, not the ledger hub; skip\n' "$LEDGER_DIR"
+  exit 0
+fi
 
 if [ -n "${ACTIVE_JSON:-}" ]; then
   active_json=$ACTIVE_JSON

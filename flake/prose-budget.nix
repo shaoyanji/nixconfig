@@ -77,7 +77,7 @@
     ".agents/skills/task-plane/SKILL.md" = 157;
     ".agents/skills/tmux/SKILL.md" = 147;
     ".agents/skills/tmux-pane-driving/SKILL.md" = 44;
-    ".agents/skills/tmux-pane-steward/SKILL.md" = 207;
+    ".agents/skills/tmux-pane-steward/SKILL.md" = 210;
     ".agents/skills/unslop/SKILL.md" = 69;
     ".agents/skills/voice-loop/SKILL.md" = 71;
     ".agents/skills/wikisearch/SKILL.md" = 149;
@@ -92,7 +92,7 @@
   };
   notes = {
     ".agents/skills/cpg/SKILL.md" = "four lanes over one client, one auth story, two budgets and one shared failure table, plus the headless re-auth measured end to end — a page read before spending a cpg budget";
-    ".agents/skills/tmux-pane-steward/SKILL.md" = "the steward's decision table, recovery order, the literal `continue` nudge against a pane that already holds its objective, and the per-pane backoff ladder — one page an on-call pane actually re-reads mid-incident";
+    ".agents/skills/tmux-pane-steward/SKILL.md" = "the steward's decision table, recovery order, literal `continue` nudge, per-pane backoff ladder, and pane-input pitfalls — one page an on-call pane re-reads mid-incident";
   };
 in {
   inherit argueAbove pages notes;

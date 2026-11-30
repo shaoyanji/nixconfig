@@ -50,6 +50,25 @@ def drift($e):
    | select([($e.claims // [])[]? as $c | holds($c; $f)] | any | not)
    | $f];
 
+# Two live turns holding one claim with one route are one job issued twice: the
+# operator gets two ids, two gates and two pushes for a single landing (measured
+# 2026-11-30: three identical delphi dispatches in 30 minutes). The route is the
+# label an xs-micro-turn puts before the first `|` in ACTION; a turn without one
+# cannot be deduped, because "same files" alone is a legitimate split.
+def route:
+  ((.action // "") | split("|")) as $p
+  | if (($p | length) > 1) and (($p[0] // "") | test("^[a-z][a-z0-9-]*$")) then $p[0] else "" end;
+def sharedclaim($x; $y):
+  any(($x.claims // [])[]? as $c | ($y.claims // [])[]? as $d | holds($c; $d));
+def dups($l):
+  [ $l[] as $x | $l[] as $y
+    | select((($x.subject // "") < ($y.subject // "")))
+    | (($x | route)) as $r
+    | select($r != "" and $r == ($y | route))
+    | select(sharedclaim($x; $y))
+    | {route: $r, subjects: ([($x.subject // ""), ($y.subject // "")] | sort)}
+  ] | unique;
+
 def files: (.files_changed // []);
 def words: [$q | ascii_downcase | splits("\\s+") | select(length > 0)];
 
@@ -137,6 +156,7 @@ def matches($tokens; $id):
      })) as $rows
 | ($live | map(select(.subject == ($subject // "")))) as $same
 | ($live | map(select(clashes(.; $a)))) as $clash
+| (dups($live)) as $dup
 | {
     q: {repo: ($repo // ""), subject: ($subject // ""), source: ($source // ""), text: ($q // ""), id: ($id // ""), claim: ($claim // "")},
     scanned: (.scanned // 0),
@@ -147,11 +167,14 @@ def matches($tokens; $id):
     turns: ($rows[0:$display]),
     live: ($live | map({ts: (.ts[0:16]), subj: .subject, src: .source, kind: (kind), text: ((.action // .outcome) | clips(110)), drift: (drift(.) | join(",") | clips(60))})),
     stale: ($stale | map({ts: (.ts[0:16]), subj: .subject, src: .source, kind: (kind), text: ((.outcome) | clips(110))})),
+    dups: ($dup | map({route: .route, subjects: (.subjects | join(","))})),
     verdict: (
       if $same != []
       then {state: "live", text: ([ $same[] | "\(.source) \(verb) \(.subject) — \(advice)" ] | join(" · "))}
       elif $clash != []
       then {state: "live", text: ([ $clash[] | "\(.source) holds \(overlap(.; $a) | join(",") | clips(80)) on \(.subject) — overlaps your CLAIM" ] | join(" · "))}
+      elif $dup != []
+      then {state: "live", text: ([ $dup[] | "\(.subjects[0]) and \(.subjects[1]) are one \(.route) job over the same claim — read one before minting a subject" ] | join(" · "))}
       elif $stale != []
       then {state: "stale", text: ([ $stale[] | "\(.source) left \(.subject) unresolved; post an update on that subject rather than editing in parallel" ] | join(" · "))}
       elif $live != []

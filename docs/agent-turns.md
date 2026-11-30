@@ -168,17 +168,17 @@ ways and never prints a raw event to an agent.
 | `FORMAT=toon` (default) · `text` · `json` | compact rows for an agent · a person · the whole model for a program |
 
 A turn's **area** is its `claims` plus its `files_changed`: the claim is the
-declaration, the file list is the work, and the overlap test reads both. A lane
-that claims `hosts/lumi` and commits `AGENTS.nix` holds `AGENTS.nix` whatever its
-claim says, and a gate reading claims alone would miss it (2026-11-29: two
-`AGENTS.nix` commits 49 s apart from different agents, one of them from a lane
-whose claim was `hosts/lumi`, so the second rebased into an add/add conflict).
-A live row therefore carries `drift` — the edited paths none of that turn's
-claims covers — which is the claim that no longer describes its own work.
+declaration, the file list is the work. A lane that claims `hosts/lumi` and
+commits `AGENTS.nix` holds `AGENTS.nix` whatever its claim says (2026-11-29: two
+`AGENTS.nix` commits 49 s apart, the second rebasing into an add/add conflict).
+`drift` is the edited path none of that turn's claims covers.
+
+`dups` names two live turns sharing a claim and an `ACTION` route: one job issued
+twice. No route prefix, no dedup — same files on different routes is a split.
 
 A row is `ts, src, subj, out, act, claims, files, commits, id` plus `hit` (the
 fields that matched) and `snip` (a word-aligned window around the first match),
-and the payload always ends with `live`, `stale` and `verdict`:
+and the payload always ends with `live`, `stale`, `dups` and `verdict`:
 
 ```bash
 $ task agents:xs:list Q="tika heap" LIMIT=3

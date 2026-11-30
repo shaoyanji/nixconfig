@@ -45,11 +45,11 @@ events=$(jq -cn '[
 envelope=$(jq -cn --argjson ev "$events" \
   '{count: ($ev | length), scanned: ($ev | length), truncated: false, events: $ev}')
 
-render() { # render <model> <claim>; prints the read model for the fixture
+render() { # render <model> <claim> [envelope]; prints the read model
   jq -c -f "$1" \
     --arg repo "" --arg subject "" --arg source "" --arg q "" --arg id "" --arg claim "$2" \
     --argjson display 20 --arg cutoff "2000-01-01T00:00:00Z" --arg staleDays 7 \
-    --arg liveonly "" <<<"$envelope"
+    --arg liveonly "" <<<"${3:-$envelope}"
 }
 
 # 1. the incident: CLAIM=AGENTS.nix must collide with the lane that claimed
@@ -91,4 +91,39 @@ out=$(render "$MODEL" "unrelated/path")
 [ "$(jq -r '.live[] | select(.subj == "nixconfig:lane-d") | .drift' <<<"$out")" = "" ] ||
   fail "a file its own claim covers was reported as drift"
 
-printf 'xs-claims-test: PASS: edited paths collide, claims still collide, done turns do not, drift named, strip detected\n'
+# 7. two dispatches of one route over one claim are one job. e and f share a
+#    route and a claim; g differs only in route, h only in claim, i has no claim.
+dupevents=$(jq -cn '[
+  {id:"e", ts:"2026-11-30T14:20:00Z", source:"micro-turn", subject:"nixconfig:lane-e",
+   action:"host-change|0.38|0.14 rebase frieren, gate, push", outcome:"in_progress",
+   claims:["modules/global"], files_changed:[]},
+  {id:"f", ts:"2026-11-30T14:21:00Z", source:"micro-turn", subject:"nixconfig:lane-f",
+   action:"host-change|0.39|0.20 rebase frieren, gate, push again", outcome:"in_progress",
+   claims:["modules/global"], files_changed:[]},
+  {id:"g", ts:"2026-11-30T14:22:00Z", source:"micro-turn", subject:"nixconfig:lane-g",
+   action:"note-change|0.41|0.10 write the note", outcome:"in_progress",
+   claims:["modules/global"], files_changed:[]},
+  {id:"h", ts:"2026-11-30T14:23:00Z", source:"micro-turn", subject:"nixconfig:lane-h",
+   action:"host-change|0.38|0.14 rebase minyx, gate, push", outcome:"in_progress",
+   claims:["hosts/minyx"], files_changed:[]},
+  {id:"i", ts:"2026-11-30T14:24:00Z", source:"micro-turn", subject:"nixconfig:lane-i",
+   action:"host-change|0.40|0.12 claimless edit", outcome:"in_progress",
+   claims:[], files_changed:["modules/global/x.nix"]}
+]')
+dupenvelope=$(jq -cn --argjson ev "$dupevents" \
+  '{count: ($ev | length), scanned: ($ev | length), truncated: false, events: $ev}')
+
+out=$(render "$MODEL" "unrelated/path" "$dupenvelope")
+[ "$(jq -r '.dups | length' <<<"$out")" = 1 ] ||
+  fail "one route issued twice over one claim was not reported as one dup: $(jq -c '.dups' <<<"$out")"
+jq -e '.dups[0].subjects == "nixconfig:lane-e,nixconfig:lane-f" and .dups[0].route == "host-change"' <<<"$out" >/dev/null ||
+  fail "the dup did not name both subjects and the route: $(jq -c '.dups' <<<"$out")"
+[ "$(jq -r '.verdict.state' <<<"$out")" = live ] ||
+  fail "a duplicate dispatch did not make the verdict live"
+jq -e '.verdict.text | test("nixconfig:lane-e") and test("nixconfig:lane-f")' <<<"$out" >/dev/null ||
+  fail "the verdict did not name the duplicate pair: $(jq -r '.verdict.text' <<<"$out")"
+# a route-less ledger has nothing to dedup on.
+[ "$(render "$MODEL" "unrelated/path" | jq -r '.dups | length')" = 0 ] ||
+  fail "a turn without a route prefix was deduped"
+
+printf 'xs-claims-test: PASS: edited paths collide, claims still collide, done turns do not, drift named, strip detected, same route + claim reported\n'

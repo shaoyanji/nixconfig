@@ -129,7 +129,7 @@
 
   # Every option crosses as an argv entry, so no prose from a value can become
   # shell. `--dry-run` and friends still reach the script through "$@".
-  mkImporter = name: mailbox: label: limit:
+  mkImporter = name: mailbox: label: limit: refill:
     pkgs.writeShellApplication {
       inherit name;
       runtimeInputs = [pkgs.python3 pkgs.himalaya pkgs.coreutils html2markdown];
@@ -145,12 +145,12 @@
           --limit ${toString limit} \
           --max-pages ${toString cfg.importer.maxPages} \
           --page-size ${toString cfg.importer.pageSize} \
-          "$@"
+          ${lib.optionalString refill "--refill "}"$@"
       '';
     };
 
-  importer = mkImporter "email-archive-import" cfg.importer.mailbox cfg.importer.label cfg.importer.limit;
-  sentImporter = mkImporter "email-archive-import-sent" cfg.sentImporter.mailbox cfg.sentImporter.label cfg.sentImporter.limit;
+  importer = mkImporter "email-archive-import" cfg.importer.mailbox cfg.importer.label cfg.importer.limit cfg.importer.refill;
+  sentImporter = mkImporter "email-archive-import-sent" cfg.sentImporter.mailbox cfg.sentImporter.label cfg.sentImporter.limit cfg.sentImporter.refill;
 
   # Triage writes verdicts, never mail: it reads what the importer stored and
   # posts one row per message to /api/triage-upsert. docs/email-archive.md.
@@ -432,6 +432,21 @@ in {
         '';
       };
 
+      refill = lib.mkOption {
+        type = lib.types.bool;
+        default = false;
+        description = ''
+          Re-read archived messages whose stored body is empty. The importer
+          records an empty body as a known id, so a message archived before its
+          text was readable is skipped by every later run and never repairs
+          itself; delphi carried 58 such rows on 2026-11-30. The script has had
+          the flag and the counter for it since 2026-11-30, but no option
+          reached it, so the rows were unreachable from the module. New mail is
+          still imported first, and a re-read that yields no text is reported
+          as still empty rather than as a repair.
+        '';
+      };
+
       maxPages = lib.mkOption {
         type = lib.types.ints.unsigned;
         default = 0;
@@ -486,6 +501,12 @@ in {
         type = lib.types.ints.positive;
         default = 100;
         description = "New sent messages one run imports.";
+      };
+
+      refill = lib.mkOption {
+        type = lib.types.bool;
+        default = false;
+        description = "Same as importer.refill, for the sent-mail pass.";
       };
 
       schedule = lib.mkOption {

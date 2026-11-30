@@ -45,6 +45,11 @@ in {
   # --- Static LAN profile, owned by Nix ---
   networking.networkmanager.ensureProfiles.profiles.lan = lanProfile;
 
+  networking.networkmanager.settings."connection-wifi-wlp2s0" = {
+    match-device = "interface-name:wlp2s0";
+    "wifi.cloned-mac-address" = "stable";
+  };
+
   # --- Stirling PDF: MOVED to delphi (2026-10-21) ---
   # It is stateless, so it was the one service worth moving off this host while
   # paperless and immich stay where their data and their users are. It now runs

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# checks:agents:xs-post — offline cases for the COMMITS validation in
-# scripts/task/xs-turn-post.sh. A space-separated COMMITS list is one element to
-# the shim, whose commits array then fails validation with a 400 — and a 400 is
-# poison in the queue replay, so the turn is parked in queue.rejected.jsonl and
+# checks:agents:xs-post — offline cases for COMMITS validation and per-post body
+# isolation in scripts/task/xs-turn-post.sh. A space-separated COMMITS list is
+# one element to the shim, whose commits array then fails validation with a 400 —
+# and a 400 is poison in the queue replay, so the turn is parked in queue.rejected.jsonl and
 # never sent (measured 2026-11-26: a devin turn lost that way). The script
 # refuses that input at exit 2, and this test is what keeps the refusal wired.
 #
@@ -91,4 +91,76 @@ rc=$(run_case stripped "$MINI/scripts/task/xs-turn-post.sh" "abc1234 def5678")
 [ "$rc" != 2 ] ||
   fail "the stripped copy still refuses space-separated COMMITS — the test cannot detect the guard's removal"
 
-printf 'xs-post-test: PASS: bad input refused at exit 2, valid input queued with commas intact, guard removal detected\n'
+# 7. two posts that overlap before the shared post lock is released must still
+# post their own body files. The parent holds the lock until both children are
+# waiting in flock, which is exactly the interleaving that used to make the
+# shared last-turn.json the wire body for both posts.
+RACE=$TMP/race
+mkdir -p "$RACE/bin" "$RACE/captures" "$RACE/state/agent-turns"
+: >"$RACE/flock-calls"
+: >"$RACE/body-paths"
+REAL_FLOCK=$(command -v flock)
+cat >"$RACE/bin/curl" <<'STUB'
+#!/usr/bin/env bash
+data= out=
+while [ $# -gt 0 ]; do
+  case "$1" in
+  --data-binary) data=$2; shift 2 ;;
+  -o) out=$2; shift 2 ;;
+  *) shift ;;
+  esac
+done
+printf '%s\n' "${data#@}" >>"${RACE_BODY_PATHS:?}"
+cp "${data#@}" "${RACE_CAPTURE_DIR:?}/$$.json"
+printf '{"id":"frame","client_uuid":"uuid"}\n' >"$out"
+printf '201'
+STUB
+cat >"$RACE/bin/flock" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$$" >>"${RACE_FLOCK_CALLS:?}"
+exec "${REAL_FLOCK:?}" "$@"
+STUB
+chmod +x "$RACE/bin/curl" "$RACE/bin/flock"
+
+race_post() {
+  local name=$1
+  SUBJECT="nixconfig:race-$name" ACTION="race $name" SOURCE=test \
+    XS_TURN_TEMPLATE="$TEMPLATE" \
+    AGENT_TURNS_TOKEN="dummy-token-for-offline-test-0123456789" \
+    XS_TURNS_URL="http://race.invalid" \
+    XDG_STATE_HOME="$RACE/state" \
+    RACE_BODY_PATHS="$RACE/body-paths" \
+    RACE_CAPTURE_DIR="$RACE/captures" \
+    RACE_FLOCK_CALLS="$RACE/flock-calls" \
+    REAL_FLOCK="$REAL_FLOCK" \
+    PATH="$RACE/bin:$PATH" \
+    bash "$SCRIPT" >"$RACE/$name.out" 2>"$RACE/$name.err"
+}
+
+exec 8>"$RACE/state/agent-turns/.post.lock"
+flock 8
+race_post alpha & alpha_pid=$!
+race_post beta & beta_pid=$!
+for _ in $(seq 1 100); do
+  [ "$(wc -l <"$RACE/flock-calls")" -ge 2 ] && break
+  sleep 0.02
+done
+[ "$(wc -l <"$RACE/flock-calls")" -ge 2 ] ||
+  fail "both race posts did not reach the lock; the reproduction did not run"
+flock -u 8
+set +e
+wait "$alpha_pid"; alpha_rc=$?
+wait "$beta_pid"; beta_rc=$?
+set -e
+[ "$alpha_rc" = 0 ] || fail "race alpha exited $alpha_rc: $(cat "$RACE/alpha.err")"
+[ "$beta_rc" = 0 ] || fail "race beta exited $beta_rc: $(cat "$RACE/beta.err")"
+[ "$(sort -u "$RACE/body-paths" | grep -c .)" = 2 ] ||
+  fail "concurrent posts used one shared body file: $(cat "$RACE/body-paths")"
+subjects=$(jq -rs 'map(.subject) | sort | join(" ")' "$RACE"/captures/*.json)
+[ "$subjects" = "nixconfig:race-alpha nixconfig:race-beta" ] ||
+  fail "concurrent posts stored the wrong subjects: $subjects"
+jq -e '(.subject == "nixconfig:race-alpha") or (.subject == "nixconfig:race-beta")' \
+  "$RACE/state/agent-turns/last-turn.json" >/dev/null ||
+  fail "last-turn.json is not a valid post-hoc record"
+
+printf 'xs-post-test: PASS: bad input refused at exit 2, valid input queued with commas intact, guard removal detected, concurrent posts kept distinct bodies\n'

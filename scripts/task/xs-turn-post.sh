@@ -19,7 +19,7 @@ TEMPLATE=${XS_TURN_TEMPLATE:-$ROOT/scripts/task/xs-turn.jq}
 . "$ROOT/scripts/task/lib/paths.sh"
 URL=${XS_TURNS_URL:-https://delphi.cloudforest-kardashev.ts.net:8449}
 STATE_DIR=${XDG_STATE_HOME:-$HOME/.local/state}/agent-turns
-BODY=$STATE_DIR/last-turn.json
+LAST_TURN=$STATE_DIR/last-turn.json
 
 # The codes are spelled out literally (`exit N`, not `exit "$code"`) because
 # `checks:tasks` compares the codes a summary promises against the codes a script
@@ -118,6 +118,15 @@ fi
 
 # --- body --------------------------------------------------------------------
 mkdir -p "$STATE_DIR"
+BODY=$(mktemp "$STATE_DIR/body.XXXXXX")
+resp=
+pending=
+cleanup() {
+  rm -f "$BODY"
+  [ -z "${resp:-}" ] || rm -f "$resp"
+  [ -z "${pending:-}" ] || rm -f "$pending"
+}
+trap cleanup EXIT
 # Compact on purpose: the file this writes is one JSONL line, so it is both the
 # wire body and a queue entry. `jq .` reindents it for a human.
 body=$(jq -n -c -f "$TEMPLATE" \
@@ -134,11 +143,11 @@ body=$(jq -n -c -f "$TEMPLATE" \
   --arg claims "$claims" \
   --arg outcome "$outcome") || fail 2 "the template could not render: $TEMPLATE"
 
-# Kept on disk: it is what the documented queue fallback appends, and a retry
-# with the same id is a safe no-op.
+# The wire body is private to this invocation, so concurrent posters cannot feed
+# each other's turn to curl. last-turn.json is written after the post as a record.
 printf '%s\n' "$body" >"$BODY"
 bytes=$(printf '%s' "$body" | wc -c | tr -d ' ')
-[ "$bytes" -le 16384 ] || fail 2 "body is $bytes bytes, the shim's limit is 16384 (kept at $BODY)"
+[ "$bytes" -le 16384 ] || fail 2 "body is $bytes bytes, the shim's limit is 16384"
 
 # --- token -------------------------------------------------------------------
 token=${AGENT_TURNS_TOKEN:-}
@@ -158,7 +167,6 @@ QUEUE=$STATE_DIR/queue.jsonl
 REJECTED=$STATE_DIR/queue.rejected.jsonl
 resp=$(mktemp "${TMPDIR:-/tmp}/xs-turn-resp.XXXXXX")
 pending=$(mktemp "${TMPDIR:-/tmp}/xs-turn-pending.XXXXXX")
-trap 'rm -f "$resp" "$pending"' EXIT
 
 # One poster at a time per machine: two agents replaying the same queue would
 # interleave the rewrite and hand each other a body mid-flight.
@@ -166,6 +174,13 @@ if command -v flock >/dev/null; then
   exec 9>"$STATE_DIR/.post.lock"
   flock -w 30 9 || fail 4 "another post holds $STATE_DIR/.post.lock"
 fi
+
+record_last() {
+  local tmp
+  tmp=$(mktemp "$STATE_DIR/last-turn.XXXXXX")
+  cat "$BODY" >"$tmp"
+  mv -f "$tmp" "$LAST_TURN"
+}
 
 post() { # post <body-file>: prints the http code; non-zero means no answer
   resolve_args=()
@@ -238,17 +253,19 @@ if ! replay_queue; then
 fi
 
 if ! code=$(post "$BODY"); then
+  record_last
   printf '%s\n' "$body" >>"$QUEUE"
   printf 'xs-turn: no answer from %s — queued (%s pending)\n' "$URL" "$(queue_depth)" >&2
   printf '  this run did not reach the log; the next successful run replays it\n' >&2
   exit 4
 fi
+record_last
 
 case $code in
 201 | 200) ;;
 400 | 401 | 405)
   { jq -r '.error // .message // .' "$resp" 2>/dev/null || cat "$resp"; } >&2
-  printf 'xs-turn: rejected (http %s); the body is kept at %s\n' "$code" "$BODY" >&2
+  printf 'xs-turn: rejected (http %s); the last-turn record is at %s\n' "$code" "$LAST_TURN" >&2
   exit 5
   ;;
 *)

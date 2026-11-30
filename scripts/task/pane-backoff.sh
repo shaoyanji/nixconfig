@@ -25,7 +25,6 @@ RINGS=(30 60 180 900)
 MAX=$(( ${#RINGS[@]} - 1 ))
 
 mkdir -p "$(dirname "$STATE")"
-[ -f "$STATE" ] || printf '{}\n' > "$STATE"
 
 die() { printf 'pane-backoff: %s\n' "$*" >&2; exit 2; }
 command -v jq >/dev/null || die "jq is not on PATH"
@@ -37,17 +36,41 @@ write_state() {
   mv -f "$tmp" "$STATE"
 }
 
+state_locked=0
+lock_state() {
+  [ "$state_locked" = 0 ] || return 0
+  command -v flock >/dev/null || die "flock is not on PATH"
+  exec 8>"${STATE}.lock"
+  flock -w 30 8 || die "another backoff update holds ${STATE}.lock"
+  state_locked=1
+}
+
+if [ ! -f "$STATE" ]; then
+  lock_state
+  [ -f "$STATE" ] || printf '{}\n' | write_state
+fi
+
+migration_needed() {
+  jq -e '(keys | map(select(contains("."))) | length) > 0' "$STATE" >/dev/null
+}
+
 # One-time migration: fold any `session:window.pane` keys into `session:window`,
-# keeping the HIGHER level so a pane cannot evade its backoff by the rename.
-jq 'reduce keys[] as $k (.;
-  if ($k | contains(".")) then
-    ($k | split(".")[0]) as $base |
-    (.[$k].level // 0) as $lvl |
-    (.[$base].level // 0) as $blvl |
-    (if $blvl >= $lvl then .[$base] else .[$k] end) as $keep |
-    .[$base] = $keep | del(.[$k])
-  else . end
-)' "$STATE" | write_state
+# keeping the HIGHER level so a pane cannot evade its backoff by the rename. A
+# read-only operation must not rewrite a state file that needs no migration.
+if migration_needed; then
+  lock_state
+  if migration_needed; then
+    jq 'reduce keys[] as $k (.;
+      if ($k | contains(".")) then
+        ($k | split(".")[0]) as $base |
+        (.[$k].level // 0) as $lvl |
+        (.[$base].level // 0) as $blvl |
+        (if $blvl >= $lvl then .[$base] else .[$k] end) as $keep |
+        .[$base] = $keep | del(.[$k])
+      else . end
+    )' "$STATE" | write_state
+  fi
+fi
 
 level_of() { jq -r --arg p "$1" '.[$p].level // 0' "$STATE"; }
 last_of()  { jq -r --arg p "$1" '.[$p].last // 0' "$STATE"; }
@@ -78,6 +101,7 @@ case "$op" in
     ;;
   act)
     [ -n "$pane" ] || die "usage: act PANE"
+    lock_state
     lvl=$(level_of "$pane")
     next=$(( lvl + 1 ))
     [ "$next" -le "$MAX" ] || next=$MAX
@@ -87,10 +111,12 @@ case "$op" in
     ;;
   reset)
     [ -n "$pane" ] || die "usage: reset PANE"
+    lock_state
     jq --arg p "$pane" 'del(.[$p])' "$STATE" | write_state
     printf '%s reset\n' "$pane"
     ;;
   reset-all)
+    lock_state
     printf '{}\n' | write_state
     printf 'all reset\n'
     ;;

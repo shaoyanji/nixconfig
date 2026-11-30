@@ -79,6 +79,7 @@ tasks:
       - task: checks:prose:test
       - task: checks:infron
       - task: checks:infron:test
+      - task: checks:pane-backoff:test
       - task: checks:pane-nudge:test
       - task: checks:pane-watch:test
       - task: checks:yaml:lint
@@ -1162,18 +1163,14 @@ tasks:
       - bash scripts/task/xs-turn-claims-test.sh
 
   checks:agents:xs-post:
-    desc: "[gate] xs-turn-post COMMITS validation: space-separated list exits 2"
+    desc: "[gate] xs-turn-post COMMITS validation and concurrent body isolation"
     summary: >
-      Offline cases for the COMMITS guard in scripts/task/xs-turn-post.sh
-      (scripts/task/xs-turn-post-test.sh): a space-separated list is refused at
-      validation before anything is queued, comma-separated input lands in the
-      offline queue with the hashes intact, and a copy with the guard stripped
-      must stop refusing — the negative control.
-
-      The regression it locks: "abc1234 def5678" is one element to the shim,
-      which 400s, and a 400 is poison in the queue replay — the turn is parked
-      in queue.rejected.jsonl, never sent (incident 2026-11-26). Exit 0 = every
-      case held, 1 = one did not.
+      Offline cases for scripts/task/xs-turn-post.sh: bad COMMITS are refused
+      at validation, valid comma-separated hashes reach the offline queue, a
+      guard-stripped copy is the negative control, and two posts held at the
+      shared post lock still send distinct per-invocation body files. The
+      incident was "abc1234 def5678": one element to the shim, a 400, then
+      poison in queue replay (2026-11-26). Exit 0 = every case held, 1 = one did not.
     cmds:
       - bash scripts/task/xs-turn-post-test.sh
 
@@ -1651,6 +1648,19 @@ tasks:
       then a marker-less id. Both must refuse, id named; HEAD stays clean.
     cmds:
       - bash tests/infron/run.sh
+
+  checks:pane-backoff:test:
+    desc: "Regression fixture for pane-backoff (locked state updates, conditional migration, read-only due/status)"
+    summary: >
+      Pins the per-pane backoff state race: due and status do not rewrite a
+      stable JSON file, a legacy dotted pane key migrates once and keeps the
+      higher level, and three concurrent act calls serialize their
+      read-modify-write sections so the pane reaches level 3 instead of losing
+      updates. The concurrency case slows the level read with a jq shim, which
+      makes an unlocked implementation overlap deterministically enough to
+      collapse back to level 1. Exit 0 = every case held, 1 = one did not.
+    cmds:
+      - bash tests/pane-backoff/run.sh
 
   checks:pane-nudge:test:
     desc: "Regression fixture for pane-nudge (tmux-driving contract, line shape, input validation)"

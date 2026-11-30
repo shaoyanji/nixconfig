@@ -5004,7 +5004,7 @@
       status = "DELIVERED";
       priority = "P4";
       date = "2026-11-22";
-      summary = "DONE (477cb573): pg_upgrade moved delphi's live 16.16 cluster (email_archive, umami, miniflux — mataroa and zettel-graph never used postgres) to /var/lib/postgresql/19 after enabling checksums, which 19's initdb requires. frieren stays pinned at 17 with target 19 until the 26.11 switch lands; its cluster already has data_checksums on. Runbook: docs/ops/postgres-19-upgrade-plan.md.";
+      summary = "DONE (477cb573): pg_upgrade moved delphi's live 16.16 cluster to /var/lib/postgresql/19 after enabling checksums, which 19's initdb requires. Detail: the runbook.";
       refs = {
         hosts = ["delphi"];
         modules = ["modules/services/email-archive.nix"];
@@ -5014,6 +5014,22 @@
       body = ''
         Procedure and post-migration checklist live in the runbook doc; the
         upgrade-pg-cluster module shipped the copy-mode pg_upgrade path.
+      '';
+    };
+    frieren-postgres-19-readiness = {
+      title = "frieren PG 19: preconditions verified, execution pending";
+      kind = "open";
+      status = "OPEN";
+      priority = "P3";
+      date = "2026-11-30";
+      summary = "Live-verified 2026-11-30: frieren runs 17.12 by design, checksums on, delphi on 19.0, the 26.11 switch green, immich on vchord. Left: operator authorisation, then upgrade-pg-cluster, pin flip, rebuild.";
+      refs = {
+        hosts = ["frieren"];
+        tasks = ["checks:host"];
+        docs = ["docs/ops/postgres-19-upgrade-plan.md"];
+      };
+      body = ''
+        Exit: live answers 19.x, the pin reads postgresql_19.
       '';
     };
 

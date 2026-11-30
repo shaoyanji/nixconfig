@@ -16,7 +16,7 @@
   # is the same artefact the project's own pipeline produces, pinned by hash.
   xsPackage = pkgs.stdenvNoCC.mkDerivation rec {
     pname = "cross-stream";
-    version = "0.16.0";
+    version = "0.16.1";
 
     src = pkgs.fetchurl {
       url = "https://github.com/cablehead/xs/releases/download/v${version}/cross-stream-v${version}-linux-${arch}.tar.gz";
@@ -64,8 +64,8 @@
     then "amd64"
     else sys;
   hashes = {
-    arm64 = "sha256-q0znKoazScM6/908p7Rh37HrGQXLqYggqjjULvA+hnY=";
-    amd64 = "sha256-MJ/2d6UAV47LcQcD3yvjF6pwVN4owARxcamSJsBU7cQ=";
+    arm64 = "sha256-ACX631qdVdX1ycTFYagK6/xjYsMkPk/HQXOeC9K5/NQ=";
+    amd64 = "sha256-MVdDFaHrHWKq2INsoADdm2CuG7oSWsB1z8nfjjXCGJ0=";
   };
 
   # A token's holder is not always this module's user: the turns dashboard runs

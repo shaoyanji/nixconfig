@@ -820,12 +820,12 @@ in {
 
   # --- PostgreSQL daily pg_dump for Immich & Paperless ---
   systemd.tmpfiles.rules = [
-    # 0755 (not 0700): the vaultwarden and postgres service users must be
-    # able to TRAVERSE /srv/backup to reach their own 0700 subdirectories.
-    # With 0700 their backups failed with "Backup folder does not exist".
+    # 0755 (not 0700): the postgres user must be able to TRAVERSE /srv/backup
+    # to reach its own 0700 subdirectory, or its backups fail.
     "d /srv/backup 0755 root root -"
     "d /srv/backup/postgresql 0700 postgres postgres -"
-    "d /srv/backup/vaultwarden 0700 vaultwarden vaultwarden -"
+    # Pre-move copy restic still snapshots; keep its orphaned uid untouched.
+    "d /srv/backup/vaultwarden 0700 - - -"
     # delphi's agent-turn dumps land here over rsync, so the receiving side runs
     # as devji and must own the directory — /srv/backup itself is root-owned and
     # 0755, which is enough to traverse and not enough to create anything.

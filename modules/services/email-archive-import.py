@@ -27,10 +27,15 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 import urllib.error
 import urllib.request
 
 LOG_PREFIX = "email-archive-import"
+
+# A page fetch that fails silently is worth another try, not the whole hour.
+# See `Importer.himalaya`.
+RETRY_DELAY_SECONDS = 5
 
 
 def log(message):
@@ -55,19 +60,35 @@ class Importer:
 
     # -- himalaya ---------------------------------------------------------
 
-    def himalaya(self, argv, timeout):
+    def himalaya(self, argv, timeout, attempts=1):
         cmd = ["himalaya", "-c", self.args.himalaya_config, "--json"]
         if self.args.account:
             cmd += ["-a", self.args.account]
         # `--json` is a global flag; the subcommand and its arguments follow.
-        proc = subprocess.run(
-            cmd + argv, capture_output=True, text=True, timeout=timeout
-        )
-        if proc.returncode != 0:
-            raise RuntimeError(
-                f"himalaya {' '.join(argv[:2])} exited {proc.returncode}: "
-                f"{proc.stderr.strip()[:300]}"
+        attempt = 1
+        while True:
+            proc = subprocess.run(
+                cmd + argv, capture_output=True, text=True, timeout=timeout
             )
+            if proc.returncode == 0:
+                break
+            # himalaya reports a transient IMAP error as exit 1 with an empty
+            # stderr, so a single unanswered page used to abort the run and red
+            # the unit: five envelope-list exits did exactly that on 2026-11-30,
+            # after every earlier run in the month had been clean. One page of a
+            # multi-page scan is not an outage — retry the call, and only a call
+            # that keeps failing ends the run as before.
+            if attempt >= attempts:
+                raise RuntimeError(
+                    f"himalaya {' '.join(argv[:2])} exited {proc.returncode}: "
+                    f"{proc.stderr.strip()[:300]}"
+                )
+            log(
+                f"himalaya {' '.join(argv[:2])} exited {proc.returncode}, "
+                f"retry {attempt}/{attempts - 1}"
+            )
+            time.sleep(RETRY_DELAY_SECONDS * attempt)
+            attempt += 1
         try:
             return json.loads(proc.stdout)
         except json.JSONDecodeError as exc:
@@ -88,6 +109,7 @@ class Importer:
                 str(self.args.page_size),
             ],
             timeout=300,
+            attempts=3,
         )
         return doc.get("envelopes") or []
 

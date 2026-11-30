@@ -16,6 +16,7 @@ from __future__ import annotations
 import contextlib
 import importlib.util
 import io
+import json
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -212,6 +213,85 @@ class DryRunTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(importer.imported, 20)
         self.assertEqual(importer.posted, [])
+
+
+class TransientPageTest(unittest.TestCase):
+    """A page fetch that exits silently is retried, not raised.
+
+    Pins 2026-11-30: five envelope-list exits with empty stderr aborted their
+    run, redded the unit and paged, while every other run that day imported
+    mail normally and himalaya answered fine on the next call.
+    """
+
+    def setUp(self):
+        self.real_run = archive.subprocess.run
+        self.real_delay = archive.RETRY_DELAY_SECONDS
+        archive.RETRY_DELAY_SECONDS = 0
+
+    def tearDown(self):
+        archive.subprocess.run = self.real_run
+        archive.RETRY_DELAY_SECONDS = self.real_delay
+
+    def _importer(self, responses):
+        calls = []
+
+        def fake_run(cmd, **_kwargs):
+            calls.append(list(cmd))
+            if responses:
+                return responses.pop(0)
+            return SimpleNamespace(
+                returncode=0, stdout=json.dumps({"envelopes": []}), stderr=""
+            )
+
+        archive.subprocess.run = fake_run
+        importer = archive.Importer(args(limit=100))
+
+        def load_known():
+            importer.known = {}
+            importer.label_count = 0
+
+        importer.load_known = load_known
+        importer.message = lambda _uid: {
+            "parts": [],
+            "text_body": [],
+            "html_body": [],
+            "attachments": [],
+        }
+        importer.api_post = lambda _payload: {"ok": True}
+        return importer, calls
+
+    def test_a_silent_exit_is_retried_then_the_run_continues(self):
+        importer, calls = self._importer(
+            [
+                SimpleNamespace(returncode=1, stdout="", stderr=""),
+                SimpleNamespace(
+                    returncode=0,
+                    stdout=json.dumps(
+                        {"envelopes": [{"id": "1", "message-id": "m1"}]}
+                    ),
+                    stderr="",
+                ),
+            ]
+        )
+        code, out = run(importer)
+        self.assertEqual(code, 0)
+        self.assertEqual(importer.imported, 1)
+        self.assertIn("retry 1/2", out)
+        # One failed page, one good page, then the empty page that ends the scan.
+        self.assertEqual(len(calls), 3)
+
+    def test_a_page_that_never_answers_still_fails_the_run(self):
+        importer, calls = self._importer(
+            [
+                SimpleNamespace(returncode=1, stdout="", stderr=""),
+                SimpleNamespace(returncode=1, stdout="", stderr=""),
+                SimpleNamespace(returncode=1, stdout="", stderr=""),
+            ]
+        )
+        with self.assertRaises(RuntimeError):
+            run(importer)
+        self.assertEqual(len(calls), 3)
+        self.assertEqual(importer.imported, 0)
 
 
 if __name__ == "__main__":

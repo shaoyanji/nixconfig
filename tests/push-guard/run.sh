@@ -8,7 +8,10 @@
 #   - unreachable or unjudgeable refuses (exit 1 / 2) rather than guessing;
 #   - a reachable remote with no such branch is a first push (exit 0);
 #   - a reachable remote with a branch must be an ancestor of HEAD (0), and a
-#     branch that advanced under this checkout is refused by name (1).
+#     branch that moved under this checkout is refused by name (1) — told to
+#     fast-forward when only it has commits, and told it has diverged (no
+#     fast-forward exists) when both sides do, because the wrong advice sends
+#     the reader to a command that cannot work.
 # `--post` is the mirror: after a push the remote must hold HEAD.
 #
 # Everything runs against a local bare repo, so no network and no credentials:
@@ -104,7 +107,33 @@ cd "$tmp/a" || exit 2
 bash "$guard" origin main >"$tmp/o" 2>&1
 ck "a remote that advanced is refused" 1 $?
 says "the refusal is named" "$tmp/o" 'REFUSED'
-says "the refusal tells you what to do" "$tmp/o" 'fetch and fast-forward'
+says "a diverged branch is named as diverged" "$tmp/o" 'has diverged'
+says "a diverged branch is told no fast-forward exists" "$tmp/o" 'no fast-forward exists'
+if grep -q 'fetch and fast-forward' "$tmp/o"; then
+  echo "FAIL a diverged branch was told to fast-forward, which cannot work"
+  fail=$((fail + 1))
+else
+  echo "ok   a diverged branch is not told to fast-forward"
+  pass=$((pass + 1))
+fi
+
+# Behind and nothing else: the one shape where fast-forwarding is the answer.
+git clone -q "$tmp/r.git" "$tmp/c"
+cd "$tmp/c" || exit 2
+parent="$(git rev-parse HEAD~1)"
+git reset -q --hard "$parent"
+bash "$guard" origin main >"$tmp/o" 2>&1
+ck "a behind-only checkout is refused" 1 $?
+says "a behind-only checkout is told to fast-forward" "$tmp/o" 'fetch and fast-forward'
+if grep -q 'has diverged' "$tmp/o"; then
+  echo "FAIL a behind-only checkout was called diverged"
+  fail=$((fail + 1))
+else
+  echo "ok   a behind-only checkout is not called diverged"
+  pass=$((pass + 1))
+fi
+
+cd "$tmp/a" || exit 2
 
 # The caller that ships the guard, at the layout it expects.
 mkdir -p "$tmp/x/scripts/task"
@@ -145,6 +174,7 @@ bash scripts/task/git-push.sh origin main >"$tmp/o" 2>&1
 rc=$?
 ck "git-push refuses on divergence" 1 "$rc"
 says "the refusal surfaces through git-push" "$tmp/o" 'push-guard: REFUSED'
+says "git-push passes the divergence verdict through" "$tmp/o" 'no fast-forward exists'
 before="$(git rev-parse HEAD)"
 if git ls-remote origin refs/heads/main | grep -q "$before"; then
   echo "FAIL a refused push still moved the remote"

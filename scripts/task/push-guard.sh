@@ -104,7 +104,14 @@ if ! git merge-base --is-ancestor "$remote_head" "$head_sha" 2>/dev/null; then
   behind="$(git rev-list --count "$head_sha..$remote_head" 2>/dev/null || echo '?')"
   ahead="$(git rev-list --count "$remote_head..$head_sha" 2>/dev/null || echo '?')"
   echo "push-guard: REFUSED — $remote/$branch advanced to ${remote_head:0:7} while this checkout sat at ${head_sha:0:7} (behind $behind, ahead $ahead)" >&2
-  echo "push-guard: fetch and fast-forward (or rebase), re-run the gate, then push" >&2
+  # One advice line cannot serve both shapes: with commits on both sides a
+  # fast-forward does not exist, so telling the reader to fast-forward sends
+  # them to a command that fails. Only a behind-only checkout can fast-forward.
+  if [ "$ahead" -gt 0 ] 2>/dev/null && [ "$behind" -gt 0 ] 2>/dev/null; then
+    echo "push-guard: the branch has diverged — no fast-forward exists; rebase onto $remote/$branch, re-run the gate, then push" >&2
+  else
+    echo "push-guard: fetch and fast-forward (or rebase), re-run the gate, then push" >&2
+  fi
   exit 1
 fi
 

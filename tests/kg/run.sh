@@ -9,12 +9,13 @@
 # inverted serves edge still resolves while pointing intent -> capability,
 # a broken query surface cannot hide an object-shaped wrong type, a missing
 # reverse mention, malformed task rows, or the two blast input-contract
-# failures (a bare target answering empty and an unknown target dying as 141),
-# a stats field that stopped counting prints a number the layer it describes
-# contradicts, and a citation marker rewrite leaves every page in place while the
-# layer behind it nearly empties. The last drift replays the 2026-11 orphan merge: the
-# taskfiles and graph agree because both lost the same gates, while the
-# independent check inventory still names their rows.
+# failures (a bare target answering empty and an unknown target dying as 141), a
+# stats field that stopped counting prints a number the layer it describes
+# contradicts, a citation marker rewrite leaves every page in place while the
+# layer behind it nearly empties, and the two parsed layers — doc links and module
+# imports — collapse to one edge when their parser stops matching. The last drift
+# replays the 2026-11 orphan merge: the taskfiles and graph agree because both lost
+# the same gates, while the independent check inventory still names their rows.
 #
 # Exit: 0 every case behaves, 1 a case regressed, 2 the fixture cannot run.
 set -uo pipefail
@@ -337,7 +338,41 @@ else
   echo "FAIL collapsed cites layer: rc=$rc"; echo "$out" | tail -8; fail=1
 fi
 
-# 12. The real graph passes.
+# 12. The two parsed layers. `references` comes from the doc-to-doc link parser
+# and `imports` from the module-path parser, so a changed link style or a quoted
+# interpolation path stops the match without touching a node: the layer returns
+# one edge, and every schema check still passes because a shape holds vacuously
+# over a nearly-empty set, so only the floor refuses it. Both layers collapse in
+# one case — one gate run must name each floor. One edge is kept in each so the
+# case cannot be mistaken for an empty projection, and the stats are recounted
+# because the stats block is judged against the same graph.
+if ! jq -e '([.edges[] | select(.type == "references")] | length) > 0
+            and ([.edges[] | select(.type == "imports")] | length) > 0' "$G" >/dev/null 2>&1; then
+  echo "fixture: the graph carries no references or imports edge to collapse" >&2
+  exit 2
+fi
+jq '([.edges[] | select(.type == "references")][0]) as $r
+    | ([.edges[] | select(.type == "imports")][0]) as $i
+    | .edges |= (map(select(.type != "references" and .type != "imports")) + [$r, $i])
+    | .stats.edges = (.edges | length)
+    | .stats.recordedEdges = ([.edges[] | select(has("evidence"))] | length)' \
+  "$G" >"$tmp/floors-collapsed.json"
+out=$(KG_GRAPH="$tmp/floors-collapsed.json" bash "$repo/scripts/task/kg-check.sh" 2>&1); rc=$?
+missing=""
+for needle in 'references layer is populated' 'imports layer is populated'; do
+  grep -qF -- "$needle" <<<"$out" || missing="${missing}${missing:+, }${needle}"
+done
+# The collapse is the only drift, so exactly the two floor lines may fail: a third
+# FAIL means the mutation disturbed something else and the case is watching more
+# than the floors it exists to pin.
+failures="$(grep -c '^FAIL' <<<"$out")"
+if [ $rc -eq 1 ] && [ -z "$missing" ] && [ "$failures" -eq 2 ]; then
+  echo "ok   collapsed references/imports layers refused, both floors named"
+else
+  echo "FAIL collapsed parser layers: rc=$rc failures=$failures missing=${missing:-none}"; echo "$out" | tail -8; fail=1
+fi
+
+# 13. The real graph passes.
 if KG_GRAPH="$G" bash "$repo/scripts/task/kg-check.sh" >/dev/null 2>&1; then
   echo "ok   HEAD passes"
 else

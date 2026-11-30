@@ -1,7 +1,7 @@
 ---
 name: tmux-pane-steward
 description: "Steward tmux panes: keep busy, recover dead server."
-version: 0.4.2
+version: 0.4.3
 platforms: [linux]
 metadata:
   hermes:
@@ -186,6 +186,8 @@ the final Enter. agy opens a vim editor on Enter: `Esc` then `:wq` submits.
   with no such line. A stale large timer (`working… 4m 43s`) is not proof of BUSY.
 - **A freebuff "Submit" dialog needs `Enter` to confirm the task.** Pasted text
   with a `Submit` modal is not accepted until Enter; press it again if it persists.
+- **The pre-run snapshot is minutes stale: re-run `pane-watch.sh` right before acting, and again ~20 s after a paste.** One tick had three panes finish their turns (done rows naming commits and gates) while the snapshot still said BUSY; only the re-checks caught the two that had gone idle. Never drive from the snapshot alone.
+- **Devin's slash palette opens on the first `/` keystroke, and `Escape` closes it leaving `/cmd` in the composer.** Clear with `C-u` before pasting a brief, and do not press Enter on the palette to learn the mode: its description reads "Switch to bypass mode" whichever way the toggle will go, so it cannot tell you whether the command turns bypass on or off.
 - **A released session is not a dead pane.** Enter retries, `Esc` cancels. Wait
   ~3 s after Enter before pasting, or the text lands on model selection.
 - **Visible task text is not proof of submission** — only a fresh `working...`
@@ -194,7 +196,9 @@ the final Enter. agy opens a vim editor on Enter: `Esc` then `:wq` submits.
 - **A detached session silently drops pastes and send-keys.** Verified 2026-11-30 03:35 CET: `send-keys` into a detached `ssh-hosts` pane left `pane-watch.sh` at IDLE with an unchanged composer, and backoff kept escalating on nudges that never landed. Prove delivery with a sentinel (`tmux send-keys -t P 'ZZSENTINELZZ'`, then `capture-pane | grep ZZSENTINELZZ`) BEFORE counting an act: if absent, do not escalate backoff for it. From a cron job there is no tty, so plain `tmux attach` cannot run; attach under a pty as a background process — `script -qec "tmux attach -t <session>" /dev/null` via `terminal(background=true)` — re-check `session_attached=1`, then re-send. Kill the client after the tick.
   `paste-buffer`/`send-keys -t` do nothing when `#{session_attached}` is 0; check
   `tmux display-message -p -t <session>:<win> '#{session_attached}'` and run
-  `tmux attach -t <session>` first.
+  `tmux attach -t <session>` first. Keep that one attach client alive for the
+  whole tick's send window, re-checking `session_attached=1` before each paste, so
+  a later send in the same tick cannot land in a detached session.
 - **Delphi over ssh can ignore the first Enter**: re-send `C-m` after 2–3 s, then
   `Escape` once and paste again.
 - **Do not re-paste when the text landed**: a double paste queues the task

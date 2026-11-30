@@ -8724,14 +8724,14 @@
     xs-dedup-before-redrive = {
       title = "Three duplicate rebase/gate/push dispatches on one checkout; dedup by claims + route";
       kind = "proposal";
-      status = "PROPOSED";
+      status = "DELIVERED";
       priority = "P2";
       date = "2026-11-30";
       summary = "Three dispatches drove the same delphi checkout through rebase/gate/push in 30 minutes; every push was a no-op. A fourth live lane claimed the path. Proposal: dedup on live claims + route before minting a timestamped subject.";
       from = ["shared-worktree-commit-race"];
       refs = {
         hosts = ["delphi"];
-        modules = ["scripts/task/xs-turn-list.sh" "scripts/task/xs-turn-claims-test.sh"];
+        modules = ["scripts/task/xs-turn-query.jq" "scripts/task/xs-turn-claims-test.sh"];
         tasks = ["agents:xs:list" "checks:agents:xs-claims"];
         docs = ["docs/agent-turns.md"];
       };

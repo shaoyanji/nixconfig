@@ -56,7 +56,7 @@ The generated alias is `vera-elven-goddess.lt.internal`. `lt ssh-config` owns
 `scripts/task/vera.sh` prefers `/usr/bin/ssh`, avoiding the harmless GSSAPI
 warning printed by the Nix OpenSSH build.
 
-## `lt term` screen driving
+## `lt term` terminal driving
 
 There is no `lt screen` subcommand. LiveTerminal's persistent terminal surface
 is `lt term [VPS] --session NAME`; it is interactive and needs a terminal. Drive
@@ -78,6 +78,40 @@ command, direct SSH is cheaper:
 ```bash
 ssh vera-elven-goddess.lt.internal 'nproc; command -v nix; nix --version'
 ```
+
+## LiveTerminal desktop: `lt-screen`
+
+`lt-screen` exists only inside Vera at `/usr/local/bin/lt-screen`; it is absent
+on lumi. From lumi or ZeroClaw, reach it through SSH:
+
+```bash
+ssh vera-elven-goddess.lt.internal 'lt-screen status'
+ssh vera-elven-goddess.lt.internal 'lt-screen start'
+ssh vera-elven-goddess.lt.internal 'lt-screen browser https://example.com'
+ssh vera-elven-goddess.lt.internal 'lt-screen term demo'
+ssh vera-elven-goddess.lt.internal 'lt-screen read demo'
+ssh vera-elven-goddess.lt.internal 'lt-screen stop'
+```
+
+Commands are `start`, `env`, `browser`, `term`, `type`, `read`, `ask`, `touch`,
+`stop` and `status`. `start` opens the desktop and holds the single agent mark;
+`touch` renews that mark and `stop` releases it. The desktop needs about 2 GiB
+of memory. `env` prints export lines for shells inside Vera (`eval "$(lt-screen
+env)"` there, not on lumi). `browser [url]` opens Chrome on the visible
+desktop. `term [name]` shows a shared terminal on that desktop, `type NAME ...`
+sends keys or `text:...` to it, and `read NAME` prints what that terminal
+shows. `ask` waits for a person to press Done or Cancel; do not use it in an
+unattended proof.
+
+Live proof 2026-11-30: ZeroClaw's shell on lumi ran `status`, `start`,
+`browser https://example.com`, `term demo`, `type`, `read demo` and `stop`
+over SSH, all rc 0; the final status was `screen desktop: stopped; no agent`.
+Bounded SSH probes also passed `env` and `touch`; `ask` was intentionally not run.
+
+`lt-screen` is neither `agent-browser` nor `lt term`: `agent-browser` is a
+headless CLI browser, `lt term` is a persistent terminal session, and
+`lt-screen` is the visible Ubuntu desktop. An `agent-browser` proof does not
+prove that the visible desktop works.
 
 ## Browser work on Vera
 

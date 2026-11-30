@@ -625,12 +625,14 @@ in {
     enable = true;
     nssmdns4 = true;
     openFirewall = true;
-    reflector = true; # Reflect mDNS across interfaces (wired, wifi, dock) for TV & device discovery
-    publish = {
-      enable = true;
-      userServices = true;
-      addresses = true;
-      workstation = true;
+    settings = {
+      reflector.enable-reflector = true; # Reflect across interfaces (wired, wifi, dock) for TV & device discovery
+      publish = {
+        disable-publishing = false;
+        disable-user-service-publishing = false;
+        publish-addresses = true;
+        publish-workstation = true;
+      };
     };
     extraServiceFiles = {
       smb = ''

@@ -38,7 +38,9 @@
     ];
   };
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
+    nixpkgs-stable.url = "github:NixOS/nixpkgs/nixos-26.11";
+    nixpkgs.follows = "nixpkgs-stable";
+    nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
     # kernel+driver pin via `nvidiaPkgs` (flake/module-sets.nix): bump with
     # `nix flake update nixpkgs-nvidia`; pinned at the rev the fleet ran.
     nixpkgs-nvidia.url = "github:NixOS/nixpkgs/e21fec321d73511849707a7585e4ea155ee4bf40";
@@ -153,6 +155,7 @@
     niri = {
       url = "github:sodiboo/niri-flake";
       inputs.nixpkgs.follows = "nixpkgs";
+      inputs.nixpkgs-stable.follows = "nixpkgs-stable";
     };
     microvm = {
       url = "github:microvm-nix/microvm.nix";

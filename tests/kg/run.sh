@@ -10,8 +10,9 @@
 # a broken query surface cannot hide an object-shaped wrong type, a missing
 # reverse mention, malformed task rows, or the two blast input-contract
 # failures (a bare target answering empty and an unknown target dying as 141),
-# and a stats field that stopped counting prints a number the layer it
-# describes contradicts. The last drift replays the 2026-11 orphan merge: the
+# a stats field that stopped counting prints a number the layer it describes
+# contradicts, and a citation marker rewrite leaves every page in place while the
+# layer behind it nearly empties. The last drift replays the 2026-11 orphan merge: the
 # taskfiles and graph agree because both lost the same gates, while the
 # independent check inventory still names their rows.
 #
@@ -308,7 +309,35 @@ else
   echo "FAIL alias description: rc=$rc"; echo "$out" | tail -8; fail=1
 fi
 
-# 11. The real graph passes.
+# 11. A citation marker rewrite. A `cites` edge is a literal marker in prose
+# (`[[flake/policies.nix#id]]`), so rewording it leaves every page, node and other
+# layer exactly where they were and empties this one: the graph then answers "who
+# restates this rule" with nothing. Only the floor refuses it — an edge shape is
+# satisfied by any number of edges, so the collapse is invisible to every schema
+# check. One edge is kept so the collapse cannot be mistaken for an empty
+# projection, and the two stats fields are recounted because the stats block is
+# judged against the same graph.
+if ! jq -e '[.edges[] | select(.type == "cites")] | length > 0' "$G" >/dev/null 2>&1; then
+  echo "fixture: the graph carries no cites edge to collapse" >&2
+  exit 2
+fi
+jq '([.edges[] | select(.type == "cites")][0]) as $keep
+    | .edges |= (map(select(.type != "cites")) + [$keep])
+    | .stats.edges = (.edges | length)
+    | .stats.recordedEdges = ([.edges[] | select(has("evidence"))] | length)' \
+  "$G" >"$tmp/cites-collapsed.json"
+# `stats:` is only ever a failure line (the ok line reads "every stats field"),
+# so asserting its absence proves the case isolates the floor.
+out=$(KG_GRAPH="$tmp/cites-collapsed.json" bash "$repo/scripts/task/kg-check.sh" 2>&1); rc=$?
+if [ $rc -eq 1 ] &&
+  grep -qF 'cites layer is populated' <<<"$out" &&
+  ! grep -q 'stats:' <<<"$out"; then
+  echo "ok   collapsed cites layer refused, floor named"
+else
+  echo "FAIL collapsed cites layer: rc=$rc"; echo "$out" | tail -8; fail=1
+fi
+
+# 12. The real graph passes.
 if KG_GRAPH="$G" bash "$repo/scripts/task/kg-check.sh" >/dev/null 2>&1; then
   echo "ok   HEAD passes"
 else

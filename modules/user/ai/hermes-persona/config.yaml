@@ -185,7 +185,7 @@ fallback_providers:
   # then the same wallet is metered per token, so its unprobed key cannot lead
   # a free failover chain.
   - provider: custom
-    model: deepseek/deepseek-v4.1-flash-free
+    model: orcarouter/free
     base_url: https://api.orcarouter.ai/v1
     key_env: ORCAROUTER_API_KEY
   - provider: custom

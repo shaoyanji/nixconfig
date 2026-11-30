@@ -1,6 +1,20 @@
 # docs/email-archive.md#backup
-{self, ...}: {
-  imports = [self.modules."services.postgres-backup-drill"];
+{
+  self,
+  pkgs,
+  ...
+}: {
+  imports = [
+    self.modules."services.postgres-backup-drill"
+    self.modules."services.postgres-upgrade"
+  ];
+
+  # Pin and migration sequence: docs/ops/postgres-19-upgrade-plan.md
+  services.postgresql.package = pkgs.postgresql_16;
+  services.postgresqlUpgrade = {
+    enable = true;
+    targetPackage = pkgs.postgresql_19;
+  };
 
   services.postgresqlBackup = {
     enable = true;

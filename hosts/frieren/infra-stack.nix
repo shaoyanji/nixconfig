@@ -721,6 +721,7 @@ in {
     self.modules."services.postgres-pgvector-audit"
     self.modules."services.fleet-session-reaper"
     self.modules."services.postgres-backup-drill"
+    self.modules."services.postgres-upgrade"
     self.modules."services.flake-advisory-audit"
     self.modules."services.tls-cert-watchdog"
     self.modules."services.systemone-decision"
@@ -838,6 +839,13 @@ in {
     databases = ["immich"];
     location = "/srv/backup/postgresql";
     startAt = "*-*-* 03:00:00"; # 30 min before 03:30 restic snapshot
+  };
+
+  # Pin and migration sequence: docs/ops/postgres-19-upgrade-plan.md
+  services.postgresql.package = pkgs.postgresql_17;
+  services.postgresqlUpgrade = {
+    enable = true;
+    targetPackage = pkgs.postgresql_19;
   };
 
   # --- restic secrets (SOPS managed, rendered to /run/secrets/restic-password) ---

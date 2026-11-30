@@ -1945,6 +1945,21 @@ tasks:
     cmds:
       - bash tests/inventory-compiled/run.sh
 
+  checks:inventory:hostmap:
+    desc: "[gate] No two hosts claim one LAN IP, tailnet name or tailnet IP"
+    summary: >
+      A parse-only read of inventory.toml through tomllib: each of `lan_ip`,
+      `tailscale_hostname` and `tailscale_ip` names exactly one machine, so a
+      value claimed twice fails naming every host that claims it. The class is
+      real — `fcaae9aa` registered diogenes by copying bitlockerpremium's
+      `lan_ip`, leaving 192.168.3.29 on two rows while
+      modules/profiles/base-node.nix assigns it to diogenes alone. Coverage
+      between the TOML and the flake is `checks:inventory:compiled`; this owns
+      address identity only. No eval, no build, ~0.1 s. Exit 0 unique, 1 a field
+      names two hosts, 2 no parser or unreadable file.
+    cmds:
+      - bash scripts/task/inventory-hostmap.sh
+
   checks:registry:compiled:
     desc: "The compiled registries agree with the tree: modules.toml knobs, lib/registry-schema, site JS"
     summary: >

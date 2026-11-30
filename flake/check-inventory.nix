@@ -110,6 +110,7 @@
     "checks:inventory:sync" = "leaf";
     "checks:inventory:compiled" = "leaf";
     "checks:inventory:compiled:test" = "leaf";
+    "checks:inventory:hostmap" = "leaf";
     "checks:kg" = "leaf";
     "checks:kg:canvas" = "leaf";
     "checks:kg:iets" = "leaf";

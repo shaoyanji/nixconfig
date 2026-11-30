@@ -1712,7 +1712,8 @@ storage_type = "NVMe SSD (NTFS, BitLocker-encrypted)"
 storage_layout = "256 GB WDC PC SN530 SDBPNPZ-256G-1006 (C: 235.9 GiB)"
 
 [hosts.bitlockerpremium.network]
-lan_ip = "192.168.3.29"
+# No `lan_ip`: this workstation is reached over the tailnet, and the .29 this row
+# carried belonged to diogenes (modules/profiles/base-node.nix assigns it there).
 tailscale = true
 tailscale_ip = "100.81.170.87"
 tailscale_hostname = "bitlockerpremium"

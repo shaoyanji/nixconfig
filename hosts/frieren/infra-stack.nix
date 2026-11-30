@@ -678,6 +678,8 @@
       onCalendar = "*-*-* 02:35:00";
       randomizedDelaySec = "120s";
       serviceConfig = {
+        User = user.name;
+        Group = "users";
         WorkingDirectory = "${user.home}/Documents/nixconfig";
         ExecStart = "${config.nix.package}/bin/nix build --no-link --builders \"\" .?submodules=1#checks.${pkgs.system}.ontology";
         Nice = 10;

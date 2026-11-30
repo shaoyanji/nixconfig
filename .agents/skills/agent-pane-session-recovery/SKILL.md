@@ -52,6 +52,19 @@ Rule: **never paste until the pane is at a clean prompt.** If it is `working...`
 or showing a released-session dialog, recover it first (Esc), then paste, then
 verify the task text is in the input box, then send `Enter`.
 
+**A clean idle composer can still hide a released session** (verified
+2026-11-30): a freebuff pane reading `Enter a coding task or / for commands`
+accepted the paste, and the `Enter` spent itself surfacing `This session was
+released. Choose a model to start a new session`. One more `Enter` (retry)
+resumed the session with the pasted brief still queued, and a fresh
+`working... Ns` counter proved the task started — so on a released dialog press
+`Enter`, never re-paste (a second paste queues the brief twice).
+
+**`tmux load-buffer -b NAME 'text'` writes a file path, not the text.** Pass a
+file or stdin (`printf '%s' "$brief" | tmux load-buffer -b NAME -`, or write the
+brief under the scratch dir first); otherwise it fails with `File name too long`
+and the following `paste-buffer` reports `no buffer`.
+
 ## Verify the task actually started
 
 After submitting, wait a few seconds and capture again. A pane that accepted the

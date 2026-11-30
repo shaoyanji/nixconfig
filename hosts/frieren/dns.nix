@@ -132,16 +132,12 @@
     Domains = ["~frieren.lan"];
   };
 
-  # Point the host resolver at FTL instead of the router: /etc/resolv.conf -> systemd-resolved
-  # (uplink mode, stub off) -> FTL (127.0.0.1:53) -> unbound (127.0.0.1#5335). NetworkManager used to
-  # inject the router (192.168.3.1) from DHCP as resolved's per-link upstream, which leaked into
-  # /etc/resolv.conf; dns="none" stops NM managing DNS and the global upstream below routes resolved
-  # through the local filtering stack. mkForce: nixpkgs' resolved module defaults "systemd-resolved".
+  # Point the host resolver at FTL instead of the router: glibc -> FTL (127.0.0.1:53) -> unbound
+  # (127.0.0.1#5335), with the VIP written beside it as the second server and a one-second wait,
+  # so FTL dying costs one query rather than a ten-second stall. NetworkManager used to inject the
+  # router (192.168.3.1) from DHCP as resolved's per-link upstream, which leaked into
+  # /etc/resolv.conf; dns="none" stops NM managing DNS. mkForce: nixpkgs defaults "systemd-resolved".
   networking.networkmanager.dns = lib.mkForce "none";
-  networking.nameservers = [
-    "127.0.0.1"
-    "::1"
-  ];
 
   # pihole-ftl references tailscale0 interface, must wait for tailscaled.
   # Restart=always: the resolver is the one unit whose death every client feels,

@@ -19,9 +19,8 @@
   usePihole = cfg.backend == "pihole";
   useBlocky = cfg.backend == "blocky";
 
-  # Demote the node whose *resolver* died. A wildcard name, not the apex: frieren
-  # answers its own apex with 127.0.0.1. Why an empty answer fails: see
-  # docs/dns-failover.md ("The failover test").
+  # Demote the node whose *resolver* died, on a wildcard name: frieren answers
+  # its own apex with 127.0.0.1. Why an empty answer fails: docs/dns-failover.md.
   dnsProbe = pkgs.writeShellScript "dns-vrrp-probe" ''
     set -eu
     answer="$(${pkgs.dnsutils}/bin/dig +short +time=2 +tries=1 -4 @127.0.0.1 "dns-probe.${cfg.zone}" A)"
@@ -36,6 +35,8 @@
   # What the DNS track script takes off a failing node's priority. The
   # assertion below proves the subtraction actually crosses the peer.
   demoteWeight = 60;
+
+  hostServers = lib.unique (["127.0.0.1"] ++ cfg.resolvers ++ lib.optional (cfg.virtualIp != null) cfg.virtualIp);
 in {
   options.profiles.dnsFailover = {
     enable = lib.mkEnableOption "the role-based DNS resolver stack (HC-3)";
@@ -180,6 +181,27 @@ in {
   };
 
   config = lib.mkIf cfg.enable {
+    # The host resolves through a second server, with glibc's five-second wait
+    # cut to one: a dead resolver is a failed query, never a restarted client.
+    networking.nameservers = lib.mkDefault hostServers;
+    services.resolved = lib.mkMerge [
+      {
+        enable = lib.mkDefault true;
+        settings.Resolve = {
+          DNS = lib.mkDefault (lib.concatStringsSep " " hostServers);
+          FallbackDNS = lib.mkDefault "1.1.1.1 9.9.9.9";
+        };
+      }
+      # blocky binds :53, so resolved's stub must go or the resolver never starts.
+      (lib.mkIf useBlocky {settings.Resolve.DNSStubListener = "no";})
+    ];
+    environment.etc."resolv.conf".source = lib.mkForce (
+      pkgs.writeText "resolv.conf" ''
+        ${lib.concatMapStringsSep "\n" (s: "nameserver ${s}") hostServers}
+        options timeout:1 attempts:1
+      ''
+    );
+
     # --- resolver core (pihole backend) ---------------------------------------
     services.unbound = lib.mkIf usePihole {
       enable = true;
@@ -332,18 +354,11 @@ in {
         };
     };
 
-    # blocky binds :53 itself, so resolved's stub listener has to go or the
-    # resolver never starts — and a failover that does not start is worse than
-    # none, because the config reads as if it does.
-    services.resolved = lib.mkIf useBlocky {
-      settings.Resolve.DNSStubListener = "no";
-    };
-
     # DNS is reachable on the LAN interface only; other interfaces (tailscale0,
     # a second LAN NIC) are the host's business, not this module's guess.
     #
-    # VRRP goes in the firewall's start path, never keepalived's `openFirewall`:
-    # its stop commands kill a reload that added them, leaving INPUT dropping.
+    # VRRP opens from the firewall's start path, never keepalived's
+    # `openFirewall`: its stop commands kill a reload, leaving INPUT dropping.
     # [[flake/policies.nix]] has the rule; docs/dns-failover.md the outage.
     networking.firewall = lib.mkMerge [
       {
@@ -412,6 +427,15 @@ in {
     };
 
     assertions = [
+      {
+        assertion = lib.length hostServers >= 2;
+        message = ''
+          profiles.dnsFailover: this host would resolve through one server
+          (${lib.concatStringsSep ", " hostServers}). A dead resolver would then stall
+          every local lookup; declare resolvers or a virtualIp so a second address
+          is kept.
+        '';
+      }
       {
         assertion = cfg.zone != "" && !(lib.hasInfix "/" cfg.zone);
         message = "profiles.dnsFailover.zone must be a bare domain (no slash), got '${cfg.zone}'.";

@@ -5000,12 +5000,12 @@
       '';
     };
     delphi-postgres-19-upgrade = {
-      title = "Upgrade delphi's PostgreSQL 17 → 19 at the next nixpkgs epoch";
+      title = "Upgrade delphi's PostgreSQL 16 → 19 at the next nixpkgs epoch";
       kind = "open";
       status = "OPEN";
       priority = "P4";
       date = "2026-11-22";
-      summary = "Delphi runs PG 17 for the email archive, miniflux, umami, zettel-graph and mataroa. The upgrade procedure is written and committed; execution is gated on the fleet moving to a nixpkgs pin that carries postgresql_19 final (unstable has only 19rc2 today).";
+      summary = "Delphi runs PG 16 (live 16.16) for the email archive, miniflux, umami, zettel-graph and mataroa. The upgrade procedure is written and committed; execution is gated on the fleet moving to a nixpkgs pin that carries postgresql_19 final (unstable has only 19rc2 today).";
       refs = {
         hosts = ["delphi"];
         modules = ["modules/services/email-archive.nix"];
@@ -5016,8 +5016,7 @@
         Preconditions, all in docs/ops/postgres-19-upgrade-plan.md: the fleet
         pin must carry postgresql_19 at 19.0 final (not rc2), pgvector must be
         compatible, and a pg_dumpall plus postgres-backup-drill restore test
-        must pass before the pin flips `services.postgresql.package` in
-        email-archive.nix.
+        must pass before the pin in hosts/delphi/backups.nix flips.
 
         NixOS does not run pg_upgrade for you; the doc weighs pg_upgrade
         against dump/restore. Post-migration: ANALYZE, pgvector loadable in

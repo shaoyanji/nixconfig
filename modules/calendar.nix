@@ -33,6 +33,19 @@
   # token still cannot fetch a calendar.
   tokenFile = "${config.xdg.configHome}/vdirsyncer/google_token";
 
+  googleSync = pkgs.writeShellScript "vdirsyncer-google-sync" ''
+    for attempt in 1 2; do
+      if ${config.services.vdirsyncer.package}/bin/vdirsyncer metasync calendar_google &&
+        ${config.services.vdirsyncer.package}/bin/vdirsyncer sync calendar_google; then
+        exit 0
+      fi
+      if [ "$attempt" = 1 ]; then
+        ${pkgs.coreutils}/bin/sleep 30
+      fi
+    done
+    exit 1
+  '';
+
   calendarNotify = pkgs.writeShellApplication {
     name = "calendar-notify";
     runtimeInputs = with pkgs; [
@@ -180,13 +193,7 @@ in {
   # the whole oneshot run and skips sync entirely until the next tick.
   systemd.user.services.vdirsyncer = {
     Unit.ConditionPathExists = tokenFile;
-    Service.ExecStart = lib.mkForce [
-      (lib.concatStringsSep " " [
-        "${pkgs.bash}/bin/bash"
-        "-c"
-        "'for attempt in 1 2; do ${config.services.vdirsyncer.package}/bin/vdirsyncer metasync calendar_google && ${config.services.vdirsyncer.package}/bin/vdirsyncer sync calendar_google && exit 0; if [ $attempt = 1 ]; then ${pkgs.coreutils}/bin/sleep 30; fi; done; exit 1'"
-      ])
-    ];
+    Service.ExecStart = lib.mkForce ["${googleSync}"];
   };
 
   # Radicale has no consent step, so its sync is its own unit instead of sharing

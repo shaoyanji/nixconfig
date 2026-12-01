@@ -192,14 +192,15 @@ fallback_providers:
   # packet.ai is deliberately absent: Token Factory's launch month is free,
   # then the same wallet is metered per token, so its unprobed key cannot lead
   # a free failover chain.
+  # orcarouter names a concrete id, never `orcarouter/free` (2026-12-01): that
+  # pseudo-id is its own free-promo bucket, and once drained it answers 402
+  # `free_quota_exhausted` while the wallet balance is untouched — credit in the
+  # wallet does not rescue it. `deepseek/deepseek-v4.1-flash-free` answered a
+  # PONG completion (HTTP 200, finish_reason=stop) on 2026-12-01; the
+  # wallet-billed `deepseek/deepseek-v4.1-flash` is the sibling id to fall back
+  # to if the `-free` suffix also runs dry.
   - provider: custom
-    model: deepseek-v4.1-flash
-    base_url: https://api.hiapi.ai/v1
-    key_env: HIAPI_API_KEY
-    extra_headers:
-      X-HiAPI-Promotion: deepseek-v41-flash-bf2026
-  - provider: custom
-    model: orcarouter/free
+    model: deepseek/deepseek-v4.1-flash-free
     base_url: https://api.orcarouter.ai/v1
     key_env: ORCAROUTER_API_KEY
   - provider: custom
@@ -272,6 +273,19 @@ fallback_providers:
     model: deepseek-ai/DeepSeek-V4.1-Flash-1017
     base_url: https://api.sailresearch.com/v1
     key_env: SAIL_API_KEY
+  # hiapi sits last (2026-12-01). Its free promotion ended
+  # 2026-11-30T23:59:59-08:00 — `promotion_not_active`, remaining_tokens 0 — so
+  # the X-HiAPI-Promotion header turned every call into a 403 and put 18 dead
+  # hops in errors.log. The header is commented out, not deleted: the same key
+  # answers 200 at normal price without it (probed 2026-12-01, and a completion
+  # is the only proof). It is the chain's last custom lane because that price
+  # is metered, so every free lane must be tried first.
+  - provider: custom
+    model: deepseek-v4.1-flash
+    base_url: https://api.hiapi.ai/v1
+    key_env: HIAPI_API_KEY
+    # extra_headers:
+    #   X-HiAPI-Promotion: deepseek-v41-flash-bf2026
 tts:
   primary: speechify
   speechify:

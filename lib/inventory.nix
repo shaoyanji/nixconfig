@@ -537,8 +537,8 @@
 
   isNixHost = host: host.kind != "external";
 
-  nixHosts = hosts |> builtins.filterAttrs (_: isNixHost);
-  externalHosts = hosts |> builtins.filterAttrs (_: host: !isNixHost host);
+  nixHosts = hosts |> lib.filterAttrs (_: isNixHost);
+  externalHosts = hosts |> lib.filterAttrs (_: host: !isNixHost host);
 
   count = pred: hosts |> lib.attrValues |> lib.count pred;
 
@@ -626,7 +626,7 @@ in
     ok = issues == [];
     # Every Nix-kind host the flake is expected to build. The coverage check
     # compares this against the flake's own output set.
-    flakeHosts = hosts |> builtins.filterAttrs (_: h: isNixHost h && h.flake);
+    flakeHosts = hosts |> lib.filterAttrs (_: h: isNixHost h && h.flake);
     # Per-host lookup that fails loudly rather than returning null.
     host = name: hosts.${name} or (throw "inventory: no such host '${name}' in ${toString src}");
     # `.#inventory.cache.<host>`: substituters, trusted keys, where it is warmed

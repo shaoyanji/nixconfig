@@ -73,8 +73,9 @@ fi
 #    says a cleanup lowers the number in the same commit, so a ceiling three over
 #    the measurement silently re-grants the lines this tree gave up.
 git -C "$tmp/wt" checkout -- flake/check-inventory.nix flake/nix-comments.nix >/dev/null 2>&1
-measured=$(cd "$tmp/wt" && nix eval --json .#nixComments 2>/dev/null | jq -r '.header')
-dated=$(cd "$tmp/wt" && nix eval --json .#nixComments 2>/dev/null | jq -r '.dated')
+census=$(cd "$tmp/wt" && nix eval --json .#nixComments 2>/dev/null)
+measured=$(jq -r '.header' <<<"$census")
+dated=$(jq -r '.dated' <<<"$census")
 if [ -z "$measured" ] || [ "$measured" = null ]; then
   echo "FAIL stale seed: could not read the census"; fail=1
 else

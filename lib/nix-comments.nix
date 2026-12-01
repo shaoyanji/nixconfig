@@ -151,7 +151,7 @@
       if isComment
       then {
         inherit inside;
-        entries = acc.entries ++ [entry];
+        entries = [entry] ++ acc.entries;
       }
       else {
         inherit inside;
@@ -164,22 +164,31 @@
         entries = [];
       };
   in
-    out.entries;
+    out.entries |> lib.reverseList;
 
   entries = paths |> lib.concatMap scanFile;
 
   countOf = k: entries |> lib.count (e: e.kind == k);
 
   # Where the prose actually sits, so a cleanup has an address instead of a total.
-  headerPerFile =
-    paths
-    |> map (
-      p: {
+  headerPerFile = let
+    zeroes =
+      paths
+      |> map (p: {
         name = p;
-        value = entries |> lib.count (e: e.file == p && e.kind == "header");
-      }
-    )
-    |> builtins.listToAttrs;
+        value = 0;
+      })
+      |> builtins.listToAttrs;
+    counts =
+      entries
+      |> builtins.foldl' (
+        acc: e:
+          if e.kind == "header"
+          then acc // {"${e.file}" = (acc.${e.file} or 0) + 1;}
+          else acc
+      ) {};
+  in
+    zeroes // counts;
   worst =
     headerPerFile
     |> lib.mapAttrsToList (path: lines: {inherit path lines;})

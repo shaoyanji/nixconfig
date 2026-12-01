@@ -13,7 +13,7 @@
 # between mkDefault (1000) and the option default (1500)
 # [[AGENTS.nix#dormant-host-gates]].
 #
-# Forcing kernelPackages.kernel.version forces the merge: ~1.3 s per host.
+# Forcing kernelPackages.kernel.version forces the merge; repeated local evaluations go through the tracing evaluator when it resolves.
 # The sweep fans out PAR (default 4) ways — each host still its own nix
 # process under oom-guard.sh, so peak is ~4 × ~200 MiB of evaluator — and
 # reports in inventory order once all workers have landed. The flake source
@@ -74,7 +74,11 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"; rm -f "$fetch_err"' EXIT
 export flake tmp
 
-# Four concurrent evaluators are a large-host default, not a bounded one: each
+. scripts/task/lib/iets.sh
+iets_bin="$(resolve_iets "$root" 2>/dev/null || true)"
+export iets_bin root
+
+# Concurrent evaluators are a memory decision, not a bounded-host default: each
 # merge can cost hundreds of MiB, and lumi has 961 MiB total. Keep the sweep
 # wide where the machine can hold it and serialise on small hosts unless PAR
 # is explicit.
@@ -105,8 +109,18 @@ check_one() {
     return 0
   fi
   expr='let f = builtins.getFlake "'"$flake"'"; in f.nixosConfigurations.'"$name"'.config.boot.kernelPackages.kernel.version'
-  out=$(bash scripts/task/oom-guard.sh --timeout 120 --label "kernel-collision $name" -- \
-    nix eval --raw --impure --expr "$expr" 2>"$tmp/$name.err")
+  if [ -z "${REV:-}" ] && [ -n "$iets_bin" ]; then
+    if [ -n "${ROOT:-}" ]; then
+      ref="path:$root"
+    else
+      ref=".?submodules=1"
+    fi
+    out=$(bash scripts/task/oom-guard.sh --timeout 120 --label "kernel-collision $name" -- \
+      env -C "$root" "$iets_bin" eval --raw "$ref#nixosConfigurations.$name.config.boot.kernelPackages.kernel.version" 2>"$tmp/$name.err")
+  else
+    out=$(bash scripts/task/oom-guard.sh --timeout 120 --label "kernel-collision $name" -- \
+      nix eval --raw --impure --expr "$expr" 2>"$tmp/$name.err")
+  fi
   rc=$?
   err=$(cat "$tmp/$name.err"); rm -f "$tmp/$name.err"
   if [ $rc -eq 0 ]; then

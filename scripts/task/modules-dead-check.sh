@@ -52,9 +52,10 @@ why() {
   [ -z "$reason" ] || printf '  %s\n' "$reason" >&2
 }
 
-json="$({ nix eval --impure --json --expr "
+. "$repo/scripts/task/lib/iets.sh"
+json="$({ iets_eval_json --impure --expr "
 let
-  flake = builtins.getFlake \"git+file://$repo\";
+  flake = builtins.getFlake \"path:$repo\";
   nf = import $root/lib/nix-files.nix { lib = flake.inputs.nixpkgs.lib; root = $root; };
 in {
   moduleFiles = nf.moduleFiles;

@@ -56,16 +56,37 @@ for check in "$@"; do
   names_expr+="\"$check\" "
 done
 
-# One flake evaluation resolves every requested derivation path. Projecting
-# through --apply keeps the other check thunks lazy; evaluating each drvPath
-# separately multiplied the same registry eval by the number of checks.
-eval_expr='checks: builtins.listToAttrs (map (name: { inherit name; value = (builtins.getAttr name checks).drvPath; }) [ '"$names_expr"'])'
+# One evaluation resolves every requested derivation path. iets cannot project
+# with --apply, but its tracing cache makes the per-drvPath reads cheap after
+# the first; nix-store below still performs every realisation, so this stays an
+# eval-only use. Without iets the single nix --apply eval remains the fallback:
+# separate uncached nix evals multiply the same registry eval by the checks.
 err=$(mktemp)
-if ! json=$(nix eval --json "$flake_ref#checks.$system" --apply "$eval_expr" 2>"$err"); then
-  echo "checks-compile: a requested check failed during evaluation" >&2
-  sed 's/^/  /' "$err" >&2
-  rm -f "$err"
-  exit 1
+json=""
+if . scripts/task/lib/iets.sh && iets_bin="$(resolve_iets "$PWD" 2>/dev/null)"; then
+  rows=$(mktemp)
+  eval_failed=0
+  for check in ${checks[@]+"${checks[@]}"}; do
+    if drv=$("$iets_bin" eval --json "$flake_ref#checks.$system.$check.drvPath" 2>"$err"); then
+      printf '%s\t%s\n' "$check" "$drv" >>"$rows"
+    else
+      eval_failed=1
+      break
+    fi
+  done
+  if [ "$eval_failed" -eq 0 ]; then
+    json=$(jq -Rn '[inputs | split("\t") | {key: .[0], value: (.[1] | fromjson)}] | from_entries' <"$rows")
+  fi
+  rm -f "$rows"
+fi
+if [ -z "$json" ]; then
+  eval_expr='checks: builtins.listToAttrs (map (name: { inherit name; value = (builtins.getAttr name checks).drvPath; }) [ '"$names_expr"'])'
+  if ! json=$(nix eval --json "$flake_ref#checks.$system" --apply "$eval_expr" 2>"$err"); then
+    echo "checks-compile: a requested check failed during evaluation" >&2
+    sed 's/^/  /' "$err" >&2
+    rm -f "$err"
+    exit 1
+  fi
 fi
 rm -f "$err"
 

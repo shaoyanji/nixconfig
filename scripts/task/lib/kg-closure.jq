@@ -25,8 +25,18 @@ def rstep($edges):
 
 . as $g
 | ($root) as $r
-| $g.edges as $E
-| ([$r] | until(rstep($E) == .; rstep($E)))
-| . - [$r]
+| (reduce $g.edges[] as $e ({}; .[$e.to] = ((.[$e.to] // []) + [$e.from]))) as $reverse
+| {seen: [$r], frontier: [$r]}
+| until(
+    (.frontier | length) == 0;
+    . as $state
+    | ([$state.frontier[] as $to | ($reverse[$to] // [])[]] | unique) as $candidates
+    | ($candidates - $state.seen) as $new
+    | {
+        seen: ($state.seen + $new | unique),
+        frontier: $new
+      }
+  )
+| .seen - [$r]
 | unique
 | sort

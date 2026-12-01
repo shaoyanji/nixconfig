@@ -5,12 +5,30 @@
   nixComments ? null,
 }: let
   root = ../.;
-  read = p: p |> (x: root + "/${x}") |> builtins.readFile;
+  keyOf = p:
+    if builtins.isPath p || (toString p |> lib.hasPrefix "/")
+    then rel p
+    else toString p;
+  fileTexts = builtins.listToAttrs (map (f: {
+      name = rel f;
+      value = builtins.readFile f;
+    })
+    treeFiles);
+  fileLines = builtins.mapAttrs (_: text: text |> lib.splitString "\n") fileTexts;
+  read = p:
+    fileTexts.${
+      keyOf p
+    } or (
+      if builtins.isPath p || (toString p |> lib.hasPrefix "/")
+      then builtins.readFile p
+      else root + "/${p}" |> builtins.readFile
+    );
+  linesOf = p: fileLines.${keyOf p} or (p |> read |> lib.splitString "\n");
   # `.*` in builtins.match recurses per byte: splitString, not lib.hasInfix — scripts/task/image-daily.sh
   hasInfix = infix: content:
     infix == "" || (content |> lib.splitString infix |> builtins.length) > 1;
   has = p: needle: p |> read |> hasInfix needle;
-  anyLine = p: pred: p |> read |> lib.splitString "\n" |> lib.any pred;
+  anyLine = p: pred: p |> linesOf |> lib.any pred;
   # Text form, for the probes a fixture drives on content that is not a tree file.
   anyLineOf = text: pred: text |> lib.splitString "\n" |> lib.any pred;
 
@@ -113,7 +131,7 @@
 
   indentOf = l: l |> builtins.match "([[:space:]]*).*" |> builtins.head |> builtins.stringLength;
   serviceBlocks = p: let
-    lines = p |> read |> lib.splitString "\n";
+    lines = p |> linesOf;
     isStart = l: l |> builtins.match "[[:space:]]*systemd\\.services\\.[A-Za-z0-9_.-]+ *=.*" |> (m: m != null);
     isComment = l: l |> builtins.match "[[:space:]]*#.*" |> (m: m != null);
     isBlank = l: l |> builtins.match "[[:space:]]*" |> (m: m != null);
@@ -236,7 +254,7 @@
     offsetOf p a
     < offsetOf p b
     && offsetOf p a < (p |> read |> builtins.stringLength);
-  anyMatchingLine = p: re: p |> builtins.readFile |> lib.splitString "\n" |> lib.any (l: l |> builtins.match re |> (m: m != null));
+  anyMatchingLine = p: re: p |> linesOf |> lib.any (l: l |> builtins.match re |> (m: m != null));
 
   # --- secrets: encrypted per VALUE, not per file ---------------------------
   # Position is the rule: flake/policies.nix#secrets-are-encrypted
@@ -251,7 +269,7 @@
     go 0 xs;
 
   plaintextValues = file: let
-    lines = file |> read |> lib.splitString "\n";
+    lines = file |> linesOf;
     cut = lines |> indexOf (l: lib.hasPrefix "sops:" l);
     body = lines |> lib.take cut;
     meta = lines |> lib.drop cut;
@@ -365,17 +383,20 @@
   # Only the code before `#` counts, as in the eval-decrypt gate. Python has no
   # comment convention, so there only a quoted literal or an `os.path.join` counts.
   spellsSecretsPath = p:
-    if lib.hasSuffix ".py" p
-    then
-      anyLine p (l:
-        ((l |> hasInfix "os.path.join") && (l |> hasInfix "modules/secrets"))
-        || (l |> builtins.match ".*[\"']modules/secrets[/.].*" |> (m: m != null)))
-    else
-      anyLine p (l: let
-        code = codePart l;
-      in
-        (code |> hasInfix "modules/secrets.yaml")
-        || (code |> builtins.match ".*modules/secrets/[A-Za-z0-9_.-]+\\.yaml.*" |> (m: m != null)));
+    (p |> read |> hasInfix "modules/secrets")
+    && (
+      if lib.hasSuffix ".py" p
+      then
+        anyLine p (l:
+          ((l |> hasInfix "os.path.join") && (l |> hasInfix "modules/secrets"))
+          || (l |> builtins.match ".*[\"']modules/secrets[/.].*" |> (m: m != null)))
+      else
+        anyLine p (l: let
+          code = codePart l;
+        in
+          (code |> hasInfix "modules/secrets.yaml")
+          || (code |> builtins.match ".*modules/secrets/[A-Za-z0-9_.-]+\\.yaml.*" |> (m: m != null)))
+    );
   secretsPathOffenders =
     scriptFiles |> builtins.filter (p: !(secretsPathExempt |> builtins.elem p) && spellsSecretsPath p);
   # The task plane spells it `{{.SECRETS}}`, fed from the same helper: only code
@@ -396,13 +417,15 @@
   # flake/policies.nix#secrets-path-is-resolved-in-one-place
   secretsAccessors = ["secret_get" "secret_file" "apikeys_file" "pii_file" "secrets_dir"];
   readsSecrets = text:
-    anyLineOf text (l: let
+    ((text |> hasInfix "sops") || (secretsAccessors |> lib.any (a: text |> hasInfix a)))
+    && anyLineOf text (l: let
       code = codePart l;
     in
       (code |> builtins.match ".*sops[[:space:]]+(-d|--decrypt)([[:space:]].*)?" |> (m: m != null))
       || (secretsAccessors |> lib.any (a: code |> hasInfix a)));
   sourcesResolver = text:
-    anyLineOf text (l: let
+    ((text |> hasInfix "paths.sh") || (text |> hasInfix "PATHS_HELPER"))
+    && anyLineOf text (l: let
       code = codePart l;
     in
       (code |> builtins.match "[[:space:]]*(\\.|source)[[:space:]]+.*paths\\.sh.*" |> (m: m != null))
@@ -459,7 +482,7 @@
 
   # Positions only: a gate failure is printed into a transcript.
   hitsWhere = p: pred: let
-    lines = p |> read |> lib.splitString "\n";
+    lines = p |> linesOf;
     idx = lib.range 0 ((lines |> builtins.length) - 1) |> builtins.filter (i: pred (builtins.elemAt lines i));
   in
     idx |> map (i: "${p}:${toString (i + 1)}");
@@ -502,11 +525,23 @@
   # `tests/` is exempt: a fixture has to contain the shape it asserts on — the
   # same reason `scripts/task/host-paths-check.sh` skips it — and its material is
   # fake by construction. Every other tracked text file is still read.
+  credentialRe = "(${credentialShapes |> lib.concatStringsSep "|"})";
+  fixedCredentialMarkers = ["ghp_" "github_pat_" "AKIA" "-----BEGIN " "xox" "AIza" "nvapi-" "gsk_"];
+  skCredentialShape = text:
+    text
+    |> lib.splitString "sk-"
+    |> builtins.tail
+    |> lib.any (part: part |> builtins.match "^[A-Za-z0-9_-]{20,}.*" |> (m: m != null));
+  mayContainCredential = text:
+    (fixedCredentialMarkers |> lib.any (needle: text |> hasInfix needle))
+    || skCredentialShape text;
   credentialHits =
     textFiles
     |> builtins.filter (p: !(p |> lib.hasPrefix "tests/"))
+    |> builtins.filter (p: p |> read |> mayContainCredential)
+    |> builtins.filter (p: p |> read |> builtins.split credentialRe |> builtins.length |> (n: n > 1))
     |> lib.concatMap (
-      p: hitsWhere p (l: credentialShapes |> lib.any (s: l |> builtins.match ".*${s}.*" |> (m: m != null)))
+      p: hitsWhere p (l: l |> builtins.match ".*${credentialRe}.*" |> (m: m != null))
     );
 
   # /nix/store is world-readable: flake/policies.nix#secrets-are-not-decrypted-at-eval

@@ -39,9 +39,18 @@ if ! (cd "$repo" && nix eval --raw .#checkInventory.tsv) >"$tmp/live-check-inven
   exit 2
 fi
 export KG_CHECK_INVENTORY="$tmp/live-check-inventory.tsv"
+if ! task --dir "$repo" --list-all --json >"$tmp/live-tasks.json" 2>/dev/null; then
+  echo "fixture: task-surface resolve failed" >&2
+  exit 2
+fi
+export KG_TASKS_JSON="$tmp/live-tasks.json"
 
 fail=0
 
+case_keys=()
+case_pids=()
+
+(
 # 1. A one-sided rename — an edge endpoint no node carries.
 jq '(.edges[0].to) = "ghost:renamed-away"' "$G" >"$tmp/renamed.json"
 out=$(KG_GRAPH="$tmp/renamed.json" bash "$repo/scripts/task/kg-check.sh" 2>&1); rc=$?
@@ -50,7 +59,12 @@ if [ $rc -eq 1 ] && grep -q 'edge endpoints resolve' <<<"$out" ; then
 else
   echo "FAIL dangling endpoint: rc=$rc"; echo "$out" | tail -6; fail=1
 fi
+  exit $fail
+) >"$tmp/case-01.out" 2>&1 &
+case_keys+=("01")
+case_pids+=("$!")
 
+(
 # 2. A projection that silently stopped reading files — the floor fires.
 jq '.nodes = [] | .edges = []' "$G" >"$tmp/empty.json"
 out=$(KG_GRAPH="$tmp/empty.json" bash "$repo/scripts/task/kg-check.sh" 2>&1); rc=$?
@@ -59,7 +73,12 @@ if [ $rc -eq 1 ] && grep -q 'non-trivial' <<<"$out" ; then
 else
   echo "FAIL empty projection: rc=$rc"; echo "$out" | tail -6; fail=1
 fi
+  exit $fail
+) >"$tmp/case-02.out" 2>&1 &
+case_keys+=("02")
+case_pids+=("$!")
 
+(
 # 3. An inverted serves edge — both endpoints still resolve, so only the
 # layer's directed shape can refuse it.
 jq '(.edges | map(.type) | index("serves")) as $i
@@ -77,7 +96,12 @@ if [ $rc -eq 1 ] && grep -q 'serves: capability -> intent' <<<"$out"; then
 else
   echo "FAIL inverted serves edge: rc=$rc"; echo "$out" | tail -6; fail=1
 fi
+  exit $fail
+) >"$tmp/case-03.out" 2>&1 &
+case_keys+=("03")
+case_pids+=("$!")
 
+(
 # 4. An object-shaped result is not invisible to the type check. kg-query's
 # comention rows are objects, so the gate reads `.id` there as well as plain
 # strings; a wrong object prefix must still fail.
@@ -100,7 +124,12 @@ if [ $rc -eq 1 ] && grep -q 'host result types' <<<"$out"; then
 else
   echo "FAIL object result type: rc=$rc"; echo "$out" | tail -8; fail=1
 fi
+  exit $fail
+) >"$tmp/case-04.out" 2>&1 &
+case_keys+=("04")
+case_pids+=("$!")
 
+(
 # 5. The doc reverse walk reads the answer rows themselves. Dropping the
 # reverse mention from host answers must be named; reading `.id` on the doc
 # pattern's string rows used to skip the walk and call that green.
@@ -123,7 +152,12 @@ if [ $rc -eq 1 ] && grep -q 'reverse: doc AGENTS.md ->' <<<"$out"; then
 else
   echo "FAIL missing reverse mention: rc=$rc"; echo "$out" | tail -8; fail=1
 fi
+  exit $fail
+) >"$tmp/case-05.out" 2>&1 &
+case_keys+=("05")
+case_pids+=("$!")
 
+(
 # 6. A stats field that stopped counting. The block is quoted without a query —
 # the published sites and `ops:kg` print these numbers — so a field that
 # disagrees with the nodes it counts is the same silent drift as an empty
@@ -135,7 +169,12 @@ if [ $rc -eq 1 ] && grep -q 'stats: notes says 0' <<<"$out"; then
 else
   echo "FAIL collapsed stats field: rc=$rc"; echo "$out" | tail -6; fail=1
 fi
+  exit $fail
+) >"$tmp/case-06.out" 2>&1 &
+case_keys+=("06")
+case_pids+=("$!")
 
+(
 # 7. The task and blast surfaces answer in shapes rows() cannot see. One broken
 # query surface carries all four regressions, so one gate invocation must name
 # each failure: a task row that is not a route row, a positive blast envelope
@@ -185,7 +224,12 @@ if [ $rc -eq 1 ] && [ -z "$missing" ]; then
 else
   echo "FAIL task/blast surface: rc=$rc missing=${missing:-none}"; echo "$out" | tail -12; fail=1
 fi
+  exit $fail
+) >"$tmp/case-07.out" 2>&1 &
+case_keys+=("07")
+case_pids+=("$!")
 
+(
 # 8. The orphan-merge regression behind 62da7c29: the parent tree still had
 # inventory rows for gates whose task definitions the merge dropped. The graph
 # and go-task agreed there because both read the same broken task surface, so
@@ -209,10 +253,7 @@ for name in "${dropped[@]}"; do
     exit 2
   fi
 done
-if ! task --dir "$repo" --list-all --json >"$tmp/live-tasks.json" 2>/dev/null; then
-  echo "fixture: cannot read the live task surface" >&2
-  exit 2
-fi
+cp "$tmp/live-tasks.json" "$tmp/orphan-live-tasks.json"
 drop_json="$(jq -R . "$tmp/dropped-tasks.txt" | jq -s 'map(select(length > 0))')"
 if ! jq --argjson drop "$drop_json" '
   ($drop | map("task:" + .)) as $dropids
@@ -225,7 +266,7 @@ if ! jq --argjson drop "$drop_json" '
 ' "$G" >"$tmp/orphan-merge-graph.json" ||
   ! jq --argjson drop "$drop_json" \
     '.tasks |= map(select(.name as $n | ($drop | index($n)) == null))' \
-    "$tmp/live-tasks.json" >"$tmp/orphan-merge-tasks.json"; then
+    "$tmp/orphan-live-tasks.json" >"$tmp/orphan-merge-tasks.json"; then
   echo "fixture: could not build the orphan-merge surface" >&2
   exit 2
 fi
@@ -244,7 +285,12 @@ if [ $rc -eq 1 ] &&
 else
   echo "FAIL orphan-merge task surface: rc=$rc missing=${missing:-none}"; echo "$out" | tail -14; fail=1
 fi
+  exit $fail
+) >"$tmp/case-08.out" 2>&1 &
+case_keys+=("08")
+case_pids+=("$!")
 
+(
 # 9. The host-map duplicate-machine class. A host node's `lan_ip` is a machine's
 # identity on the LAN, so two `host:` nodes answering one address is how
 # fcaae9aa registered diogenes: it copied bitlockerpremium's row, and the query
@@ -279,7 +325,12 @@ if [ $rc -eq 1 ] && [ -z "$missing" ]; then
 else
   echo "FAIL duplicate host address: rc=$rc missing=${missing:-none}"; echo "$out" | tail -8; fail=1
 fi
+  exit $fail
+) >"$tmp/case-09.out" 2>&1 &
+case_keys+=("09")
+case_pids+=("$!")
 
+(
 # 10. An alias is a second spelling of one task, so it carries that task's own
 # description: the gate joins `aliasOf` to the canonical node and compares
 # `desc`. The surface checks prove the alias NAME agrees with go-task, and case 8
@@ -309,7 +360,12 @@ if [ $rc -eq 1 ] &&
 else
   echo "FAIL alias description: rc=$rc"; echo "$out" | tail -8; fail=1
 fi
+  exit $fail
+) >"$tmp/case-10.out" 2>&1 &
+case_keys+=("10")
+case_pids+=("$!")
 
+(
 # 11. A citation marker rewrite. A `cites` edge is a literal marker in prose
 # (`[[flake/policies.nix#id]]`), so rewording it leaves every page, node and other
 # layer exactly where they were and empties this one: the graph then answers "who
@@ -337,7 +393,12 @@ if [ $rc -eq 1 ] &&
 else
   echo "FAIL collapsed cites layer: rc=$rc"; echo "$out" | tail -8; fail=1
 fi
+  exit $fail
+) >"$tmp/case-11.out" 2>&1 &
+case_keys+=("11")
+case_pids+=("$!")
 
+(
 # 12. The two parsed layers. `references` comes from the doc-to-doc link parser
 # and `imports` from the module-path parser, so a changed link style or a quoted
 # interpolation path stops the match without touching a node: the layer returns
@@ -371,13 +432,34 @@ if [ $rc -eq 1 ] && [ -z "$missing" ] && [ "$failures" -eq 2 ]; then
 else
   echo "FAIL collapsed parser layers: rc=$rc failures=$failures missing=${missing:-none}"; echo "$out" | tail -8; fail=1
 fi
+  exit $fail
+) >"$tmp/case-12.out" 2>&1 &
+case_keys+=("12")
+case_pids+=("$!")
 
+(
 # 13. The real graph passes.
 if KG_GRAPH="$G" bash "$repo/scripts/task/kg-check.sh" >/dev/null 2>&1; then
   echo "ok   HEAD passes"
 else
   echo "FAIL HEAD: gate refused the live graph"; fail=1
 fi
+  exit $fail
+) >"$tmp/case-13.out" 2>&1 &
+case_keys+=("13")
+case_pids+=("$!")
+
+for i in "${!case_keys[@]}"; do
+  key="${case_keys[$i]}"
+  wait "${case_pids[$i]}"
+  rc=$?
+  cat "$tmp/case-$key.out"
+  if [ "$rc" -eq 2 ]; then
+    echo "fixture: case $key could not run" >&2
+    exit 2
+  fi
+  [ "$rc" -eq 0 ] || fail=1
+done
 
 [ $fail -eq 0 ] && echo "kg:test: all cases pass"
 exit $fail

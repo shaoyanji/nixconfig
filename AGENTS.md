@@ -77,7 +77,7 @@ Long form: [`MANUAL.md`](MANUAL.md) (service map), [`docs/task-control-plane.md`
 ## Gates and operating
 
 ```bash
-task checks:quick              # repo hygiene, evaluates no host config (~22 s)
+task checks:quick              # repo hygiene, evaluates no host config (~100 s)
 task checks:host HOST=<h>      # [gate] module system + assertions, one host
 task checks:hosts HOSTS="a b"  # a named set, one process each
 task checks:flake              # only where the machine can hold it

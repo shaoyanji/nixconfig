@@ -118,17 +118,15 @@ check_exists() {
   # pass so a typo (`qmdd`) still lands near `qmd` instead of printing an empty
   # hint list.
   hints="$(
-    {
-      jq -r --arg n "$n" '
-        .nodes[]
+    jq -r --arg n "$n" '
+      (.nodes[]
         | select((.label // "") | ascii_downcase | contains($n | ascii_downcase))
-        | .id' "$GRAPH" 2>/dev/null
-      jq -r --arg n "$n" '
-        ($n | ascii_downcase | .[0:2]) as $p
+        | "1 \(.id)"),
+      (($n | ascii_downcase | .[0:2]) as $p
         | .nodes[]
         | select((.label // "") | ascii_downcase | startswith($p))
-        | .id' "$GRAPH" 2>/dev/null
-    } | awk '!seen[$0]++ && ++n <= 5'
+        | "2 \(.id)")' "$GRAPH" 2>/dev/null |
+      awk '{ id = substr($0, 3) } !seen[id]++ && ++n <= 5 { print id }'
   )"
 
   if [ "$JSON" = 1 ]; then

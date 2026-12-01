@@ -41,7 +41,8 @@ command -v jq >/dev/null 2>&1 || {
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-if ! nix eval --json ".#nixComments" >"$work/census.json" 2>"$work/eval.err"; then
+. scripts/task/lib/iets.sh
+if ! iets_eval_json ".#nixComments" >"$work/census.json" 2>"$work/eval.err"; then
   echo "nix-comments: the census did not evaluate" >&2
   sed 's/^/  /' "$work/eval.err" >&2
   exit 2

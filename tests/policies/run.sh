@@ -121,11 +121,13 @@ in {
 }
 EOF
 
-out="$(nix eval --impure --json --file "$tmp/probe.nix" 2>"$tmp/eval.err")" || {
-  echo "fixture: nix eval failed" >&2
-  sed 's/^/     /' "$tmp/eval.err" >&2
-  exit 2
-}
+(
+  if nix eval --impure --json --file "$tmp/probe.nix" >"$tmp/probe.out" 2>"$tmp/eval.err"; then
+    echo 0 >"$tmp/probe.rc"
+  else
+    echo 2 >"$tmp/probe.rc"
+  fi
+) &
 
 fail=0
 check() { # name want(fails|passes) key
@@ -144,6 +146,7 @@ check() { # name want(fails|passes) key
   fail=1
 }
 
+probe_assertions() {
 echo "== ci-substituter-keys"
 check "the past workflow (keys declared, never repeated) fails" fails ciPast
 check "the current workflow passes" passes ciHead
@@ -212,106 +215,93 @@ else
   fail=1
 fi
 
+}
+
 echo "== the gate"
-gate() {
-  nix build --no-link --builders "" "path:$tree#checks.$system.policies"
+# The verdict is eval-time: every red case throws before a derivation exists.
+# When iets is present, evaluate only that drvPath through its tracing cache and
+# let nix-store realise the green witness; this is still eval-only iets, with
+# the build itself in Nix. Without iets, keep the original one-command gate.
+. scripts/task/lib/iets.sh
+iets_bin="$(resolve_iets "$repo" 2>/dev/null || true)"
+gate_in() {
+  if [ -n "$iets_bin" ]; then
+    drv=$("$iets_bin" eval --raw "path:$1#checks.$system.policies.drvPath") &&
+      nix-store --realise --option builders "" "$drv" >/dev/null
+  else
+    nix build --no-link --builders "" "path:$1#checks.$system.policies"
+  fi
 }
 # Both assertions are required: the headline alone would pass on any throw, and
 # the id alone would pass if the message stopped naming the fault.
-gate_red() { # label headline subject log
-  local label="$1" head="$2" subj="$3" log="$4"
-  if gate >"$log" 2>&1; then
+gate_red_in() { # tree label headline subject log
+  local tree="$1" label="$2" head="$3" subj="$4" log="$5"
+  if gate_in "$tree" >"$log" 2>&1; then
     echo "FAIL the gate passes ${label}"
-    fail=1
+    return 1
   elif grep -qF -- "$head" "$log" && grep -qF -- "$subj" "$log"; then
     echo "ok   the gate refuses ${label}"
+    return 0
   else
     echo "FAIL the gate failed for a reason other than ${label}"
     grep -E 'error:|✗|->' "$log" | sed 's/^/     /' | head -8
-    fail=1
+    return 1
   fi
 }
-gate_green() { # label log
-  if gate >"$2" 2>&1; then
-    echo "ok   $1"
+gate_green_in() { # tree label log
+  if gate_in "$1" >"$3" 2>&1; then
+    echo "ok   $2"
+    return 0
   else
-    echo "FAIL $1"
-    grep -E 'error:|✗|->' "$2" | sed 's/^/     /' | head -8
-    fail=1
+    echo "FAIL $2"
+    grep -E 'error:|✗|->' "$3" | sed 's/^/     /' | head -8
+    return 1
   fi
 }
-restore() { git -C "$repo" show "HEAD:$1" >"$tree/$1"; }
 
-git show ddb19d1c^:scripts/task/alwaysdata.sh >"$tree/scripts/task/alwaysdata.sh" 2>/dev/null || {
-  echo "fixture: cannot read the past script for the gate tree" >&2
-  exit 2
+seed_clean() { :; }
+replace_file() { # path — stdin becomes the file, breaking a hardlink rather than writing through it
+  local target="$1" seeded
+  seeded="$(mktemp)" && cat >"$seeded" && chmod --reference="$target" "$seeded" && mv -f "$seeded" "$target"
 }
-gate_red "a tree carrying the past secrets-path violation" \
-  "policy violated:" "✗ secrets-path-is-resolved-in-one-place" "$tmp/gate-red.log"
-restore scripts/task/alwaysdata.sh
-gate_green "the same tree with the file restored passes" "$tmp/gate-green.log"
-
-git show 9d768615^:modules/user/ai/default.nix >"$tree/modules/user/ai/default.nix" 2>/dev/null || {
-  echo "fixture: cannot read the past module for the gate tree" >&2
-  exit 2
+seed_secrets() {
+  git show ddb19d1c^:scripts/task/alwaysdata.sh 2>/dev/null | replace_file "$1/scripts/task/alwaysdata.sh"
 }
-gate_red "a tree carrying the past hostname-gated module" \
-  "policy violated:" "✗ capabilities-are-traits-not-names" "$tmp/gate-hostname.log"
-restore modules/user/ai/default.nix
-
-# A root markdown file outside the living/pointer list is a new document in the
-# one place the corpus says documents do not go. The detail must name the file:
-# the policy id alone would not tell the operator which stray page to move.
-printf '%s\n' '# A document in the wrong place' >"$tree/STRAY-ROOT.md"
-gate_red "a tree carrying stray root markdown" \
-  "✗ root-markdown-closed" "STRAY-ROOT.md" "$tmp/gate-root-markdown.log"
-rm "$tree/STRAY-ROOT.md"
-
-# b5f50fac deleted the tracked submissions tree after application packets had
-# lived in the public repo. Replay one public JD file from its parent — enough
-# to recreate the privacy boundary violation without copying a packet's PII —
-# and require the failure to name the exact tracked path.
-mkdir -p "$tree/submissions/actian-director-platform"
-git show b5f50fac^:submissions/actian-director-platform/job-description.txt \
-  >"$tree/submissions/actian-director-platform/job-description.txt" 2>/dev/null || {
-  echo "fixture: cannot replay the past submissions file" >&2
-  exit 2
+seed_hostname() {
+  git show 9d768615^:modules/user/ai/default.nix 2>/dev/null | replace_file "$1/modules/user/ai/default.nix"
 }
-gate_red "a tree carrying the past submissions violation" \
-  "✗ submissions-are-private-state" \
-  "submissions/actian-director-platform/job-description.txt" \
-  "$tmp/gate-submissions.log"
-rm "$tree/submissions/actian-director-platform/job-description.txt"
-rmdir "$tree/submissions/actian-director-platform" "$tree/submissions"
-
-# docs-site was the retired generated-renderer tree: generated output is a
-# store artifact, never a tracked directory whose copy can drift.
-mkdir -p "$tree/docs-site"
-printf '%s\n' 'generated residue' >"$tree/docs-site/index.html"
-gate_red "a tree carrying the retired generated-site directory" \
-  "✗ generated-not-tracked" "docs-site" "$tmp/gate-generated.log"
-rm "$tree/docs-site/index.html"
-rmdir "$tree/docs-site"
-
-# A citation to an id the corpus does not have: Obsidian greys it out and the
-# graph drops the edge, so the rule becomes unreachable without anyone noticing.
-printf '\n[[flake/policies.nix#no-such-rule]]\n' >>"$tree/docs/ci-pipeline.md"
-gate_red "a doc citing a policy that does not exist" \
-  "a doc cites a policy that does not exist:" "no-such-rule" "$tmp/gate-dangling.log"
-restore docs/ci-pipeline.md
-
-# The other direction: a rule the gate enforces that no document cites. Its only
-# citation is this line, so removing it is the whole mistake.
-grep -Fv '[[flake/policies.nix#negative-cache-disabled]]' "$tree/docs/nix-patterns.md" >"$tmp/nix-patterns.md"
-cat "$tmp/nix-patterns.md" >"$tree/docs/nix-patterns.md"
-gate_red "a policy no document cites" \
-  "a policy is enforced but no document cites it (invisible gate):" "negative-cache-disabled" "$tmp/gate-uncited.log"
-restore docs/nix-patterns.md
-
-# The prose-budget probe above proves the measurement; this proves the gate
-# refuses when that measurement and the record disagree. One count is enough:
-# the drift detail must name the page, not merely lower a total.
-if ! python3 - "$tree/flake/prose-budget.nix" <<'PYSEED'
+seed_root_markdown() {
+  printf '%s\n' '# A document in the wrong place' >"$1/STRAY-ROOT.md"
+}
+seed_submissions() {
+  mkdir -p "$1/submissions/actian-director-platform" &&
+    git show b5f50fac^:submissions/actian-director-platform/job-description.txt \
+      >"$1/submissions/actian-director-platform/job-description.txt" 2>/dev/null
+}
+seed_generated() {
+  mkdir -p "$1/docs-site" && printf '%s\n' 'generated residue' >"$1/docs-site/index.html"
+}
+seed_dangling() {
+  { cat "$1/docs/ci-pipeline.md"; printf '\n[[flake/policies.nix#no-such-rule]]\n'; } | replace_file "$1/docs/ci-pipeline.md"
+}
+seed_uncited() {
+  local seeded
+  seeded="$(mktemp)" &&
+    grep -Fv '[[flake/policies.nix#negative-cache-disabled]]' "$1/docs/nix-patterns.md" >"$seeded" &&
+    chmod --reference="$1/docs/nix-patterns.md" "$seeded" &&
+    mv -f "$seeded" "$1/docs/nix-patterns.md"
+  local rc=$?
+  rm -f "$seeded"
+  return "$rc"
+}
+seed_budget() {
+  local seeded
+  seeded="$(mktemp)" || return 2
+  cp "$1/flake/prose-budget.nix" "$seeded" || {
+    rm -f "$seeded"
+    return 2
+  }
+  python3 - "$seeded" <<'PYSEED'
 import re
 import sys
 path = sys.argv[1]
@@ -321,43 +311,138 @@ if n != 1:
     raise SystemExit('fixture: agent-browser budget anchor missing')
 open(path, 'w').write(s)
 PYSEED
-then
-  echo "fixture: cannot seed the prose-budget drift" >&2
+  local rc=$?
+  if [ "$rc" -eq 0 ]; then
+    mv -f "$seeded" "$1/flake/prose-budget.nix"
+    rc=$?
+  fi
+  rm -f "$seeded"
+  return "$rc"
+}
+seed_override() {
+  local seeded rc
+  seeded="$(mktemp)"
+  sed 's|^\( *\)overrides = {};|\1overrides = { no-such-policy = { because = "x"; evidence = "y"; since = "2026-01-01"; }; };|' \
+    "$1/flake/epistemics.nix" >"$seeded"
+  if cmp -s "$seeded" "$1/flake/epistemics.nix"; then
+    rm -f "$seeded"
+    return 2
+  fi
+  chmod --reference="$1/flake/epistemics.nix" "$seeded" && mv -f "$seeded" "$1/flake/epistemics.nix"
+  rc=$?
+  rm -f "$seeded"
+  return "$rc"
+}
+seed_classes() {
+  local seeded rc
+  seeded="$(mktemp)"
+  sed '/^| `capacity` |/a | `flaky` | a failure the table has no gate for | a run | name the class |' \
+    "$1/docs/issue-classes.md" >"$seeded"
+  if cmp -s "$seeded" "$1/docs/issue-classes.md"; then
+    rm -f "$seeded"
+    return 2
+  fi
+  chmod --reference="$1/docs/issue-classes.md" "$seeded" && mv -f "$seeded" "$1/docs/issue-classes.md"
+  rc=$?
+  rm -f "$seeded"
+  return "$rc"
+}
+
+case_keys=()
+# Parallel case evaluators are bounded by memory, not by the count of cases:
+# iets keeps each eval small, but four concurrent evaluators are still the
+# small-host posture; an 8 GiB host can hold eight.
+case_par=4
+mem_total_kb=$(awk '/^MemTotal/ {print $2}' /proc/meminfo 2>/dev/null || echo 0)
+if [ "${mem_total_kb:-0}" -lt 2097152 ]; then
+  case_par=1
+elif [ "${mem_total_kb:-0}" -lt 4194304 ]; then
+  case_par=2
+elif [ "${mem_total_kb:-0}" -ge 8388608 ]; then
+  case_par=8
+fi
+spawn_case() { # key green|red seed-fn label headline subject
+  local key="$1" kind="$2" seed_fn="$3" label="$4" headline="$5" subj="$6"
+  case_keys+=("$key")
+  (
+    rc=2
+    ct="$tmp/case-$key"
+    if cp -al "$tree" "$ct" 2>/dev/null || cp -r --reflink=auto "$tree" "$ct" 2>/dev/null || cp -r "$tree" "$ct"; then
+      if "$seed_fn" "$ct"; then
+        if [ "$kind" = green ]; then
+          gate_green_in "$ct" "$label" "$tmp/gate-$key.log"
+          rc=$?
+        else
+          gate_red_in "$ct" "$label" "$headline" "$subj" "$tmp/gate-$key.log"
+          rc=$?
+        fi
+      else
+        echo "fixture: cannot seed ${label}" >&2
+      fi
+    else
+      echo "fixture: cannot copy the gate tree for ${label}" >&2
+    fi
+    echo "$rc" >"$tmp/case-$key.rc"
+  ) >"$tmp/case-$key.out" 2>&1 &
+  while [ "$(jobs -rp | wc -l)" -ge "$case_par" ]; do
+    wait -n
+  done
+}
+
+spawn_case secrets red seed_secrets \
+  "a tree carrying the past secrets-path violation" \
+  "policy violated:" "✗ secrets-path-is-resolved-in-one-place"
+spawn_case green green seed_clean \
+  "the same tree with the file restored passes" "" ""
+spawn_case hostname red seed_hostname \
+  "a tree carrying the past hostname-gated module" \
+  "policy violated:" "✗ capabilities-are-traits-not-names"
+spawn_case root-markdown red seed_root_markdown \
+  "a tree carrying stray root markdown" \
+  "✗ root-markdown-closed" "STRAY-ROOT.md"
+spawn_case submissions red seed_submissions \
+  "a tree carrying the past submissions violation" \
+  "✗ submissions-are-private-state" \
+  "submissions/actian-director-platform/job-description.txt"
+spawn_case generated red seed_generated \
+  "a tree carrying the retired generated-site directory" \
+  "✗ generated-not-tracked" "docs-site"
+spawn_case dangling red seed_dangling \
+  "a doc citing a policy that does not exist" \
+  "a doc cites a policy that does not exist:" "no-such-rule"
+spawn_case uncited red seed_uncited \
+  "a policy no document cites" \
+  "a policy is enforced but no document cites it (invisible gate):" "negative-cache-disabled"
+spawn_case budget red seed_budget \
+  "a tree whose prose budget disagrees with agent-browser" \
+  "✗ agent-prose-budget" ".agents/skills/agent-browser/SKILL.md"
+spawn_case overturn red seed_override \
+  "an override that names no policy" \
+  "epistemics override is not a fact (flake/epistemics.nix):" "no-such-policy"
+spawn_case classes red seed_classes \
+  "a class table that disagrees with the gates" \
+  "the error-classification table and docs/issue-classes.md disagree:" "flaky"
+spawn_case final green seed_clean \
+  "the tree passes again once every plant is restored" "" ""
+
+wait
+for key in "${case_keys[@]}"; do
+  cat "$tmp/case-$key.out"
+  rc="$(cat "$tmp/case-$key.rc" 2>/dev/null || echo 2)"
+  if [ "$rc" -eq 2 ]; then
+    echo "fixture: case $key could not run" >&2
+    exit 2
+  fi
+  [ "$rc" -eq 0 ] || fail=1
+done
+
+if [ "$(cat "$tmp/probe.rc" 2>/dev/null || echo 2)" -ne 0 ]; then
+  echo "fixture: nix eval failed" >&2
+  sed 's/^/     /' "$tmp/eval.err" >&2
   exit 2
 fi
-gate_red "a tree whose prose budget disagrees with agent-browser" \
-  "✗ agent-prose-budget" ".agents/skills/agent-browser/SKILL.md" "$tmp/gate-budget-red.log"
-restore flake/prose-budget.nix
-
-# An override that names no policy: it silences nothing and hides nothing, and
-# the table must refuse it before it can be used to excuse a real failure.
-sed 's|^\( *\)overrides = {};|\1overrides = { no-such-policy = { because = "x"; evidence = "y"; since = "2026-01-01"; }; };|' \
-  "$tree/flake/epistemics.nix" >"$tmp/epistemics.nix"
-cmp -s "$tmp/epistemics.nix" "$tree/flake/epistemics.nix" && {
-  echo "fixture: the override plant matched nothing" >&2
-  exit 2
-}
-cat "$tmp/epistemics.nix" >"$tree/flake/epistemics.nix"
-gate_red "an override that names no policy" \
-  "epistemics override is not a fact (flake/epistemics.nix):" "no-such-policy" "$tmp/gate-overturn.log"
-restore flake/epistemics.nix
-
-# The classification table: a class this page declares that the gate table does
-# not hold is the class that gets patched ad hoc next time. A fifth row keeps
-# `issue-classes-have-one-home` holding (it needs the four to be present), which
-# is what leaves the parity check as the throw under test.
-sed '/^| `capacity` |/a | `flaky` | a failure the table has no gate for | a run | name the class |' \
-  "$tree/docs/issue-classes.md" >"$tmp/issue-classes.md"
-cmp -s "$tmp/issue-classes.md" "$tree/docs/issue-classes.md" && {
-  echo "fixture: the class-row plant matched nothing" >&2
-  exit 2
-}
-cat "$tmp/issue-classes.md" >"$tree/docs/issue-classes.md"
-gate_red "a class table that disagrees with the gates" \
-  "the error-classification table and docs/issue-classes.md disagree:" "flaky" "$tmp/gate-classes.log"
-restore docs/issue-classes.md
-
-gate_green "the tree passes again once every plant is restored" "$tmp/gate-final.log"
+out="$(cat "$tmp/probe.out")"
+probe_assertions
 
 echo "== resolver message"
 err="$(NIXCONFIG_ROOT="$tmp" bash -c '. "$1/scripts/task/lib/paths.sh"; secret_get "[\"k\"]"' _ "$repo" 2>&1 >/dev/null)"

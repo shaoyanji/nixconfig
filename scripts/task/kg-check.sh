@@ -49,265 +49,176 @@ G="$(kg_graph_path)" || exit 1
 [ -s "$G" ] || { echo "kg-check: no graph at $G" >&2; exit 1; }
 export KG_GRAPH="$G"
 
+check_seq=0
 check() { # name, jq predicate
-  local name="$1" expr="$2"
-  if jq -e "$expr" "$G" >/dev/null 2>&1; then ok "$name"; else bad "$name"; fi
+  local name="$1" expr="$2" idx
+  check_seq=$((check_seq + 1))
+  idx="$check_seq"
+  (
+    if jq -e "$expr" "$G" >/dev/null 2>&1; then
+      printf 'ok    %s\n' "$name"
+    else
+      printf 'FAIL  %s\n' "$name"
+      : >"$work/schema-fail.$idx"
+    fi
+  ) >"$work/schema-out.$idx" &
+}
+flush_checks() {
+  local i
+  wait
+  for ((i = 1; i <= check_seq; i++)); do
+    cat "$work/schema-out.$i" 2>/dev/null || true
+    [ ! -f "$work/schema-fail.$i" ] || fail=1
+  done
 }
 
 echo "== schema =="
 
-# A projection that silently stopped reading files still exits 0; the floor is
-# what turns "the graph came back nearly empty" into a failed gate.
-check "graph is non-trivial (>=100 nodes, >=100 edges)" \
-  '(.nodes | length) >= 100 and (.edges | length) >= 100'
-
-check "every node has id/type/label" \
-  'all(.nodes[];
-       (.id | type == "string" and length > 0)
-       and (.type | type == "string" and length > 0)
-       and (.label | type == "string"))'
-
-check "node ids are unique" \
-  '(.nodes | map(.id) | length) == (.nodes | map(.id) | unique | length)'
-
-# A host's lan_ip is a machine's identity on the LAN, not a label: one address on
-# two host nodes is the fcaae9aa shape, where diogenes was registered by copying
-# bitlockerpremium's row and `ops:kg:host` answered for one machine with two
-# owners while every other layer stayed green. Hosts carrying no address (the
-# tailnet-only and DHCP hosts, `""`) are not claims, so they never collide —
-# refusing empty would fail every sweep on a fleet where most hosts carry none.
-dup_lan="$(jq -r '
-  [.nodes[] | select(.type == "host" and ((.lan_ip // "") != ""))]
-  | group_by(.lan_ip)
-  | map(select(length > 1)
-        | "host lan_ip \(.[0].lan_ip) names \(length) hosts: \(map(.label) | sort | join(", "))")
-  | .[0] // ""' "$G" 2>/dev/null)"
-if [ -z "$dup_lan" ]; then
-  ok "host lan_ip is claimed by at most one host"
-else
-  bad "$dup_lan"
-fi
-
-check "every edge has from/to/type" \
-  'all(.edges[]; has("from") and has("to") and has("type"))'
-
-# The edge property set is closed. `routes` carries the playbook row's label and
-# a lineage edge carries the evidence tier it recorded plus the `because` that
-# justifies departing from its relation's default; both are read by `admit` and
-# written to the graph database. Any other property is a field no pattern reads,
-# i.e. data that looks queryable and is not.
-check "edges carry only type/from/to/label/evidence/because" \
-  'all(.edges[]; ((keys - ["type", "from", "to", "label", "evidence", "because"]) | length) == 0)'
-
-check "routes edges carry a label" \
-  'all(.edges[]; if .type == "routes" then ((.label // "") | length) > 0 else true end)'
-
-# NB: inside `all(GEN; COND)` the input of COND is the element, and an `as`
-# binding belongs in COND, not in GEN — `all(.edges[] as $e; …)` is a syntax
-# error and silently failed this check the first time round.
-check "edge endpoints resolve to nodes" \
-  '(.nodes | map({(.id): true}) | add) as $n
-   | all(.edges[]; (.from as $f | .to as $t | $n[$f] != null and $n[$t] != null))'
-
-check "edge types are mentions|tagged|references|about|imports|cites|derives|supersedes|routes|runs-on|serves" \
-  'all(.edges[]; .type == "mentions" or .type == "tagged" or .type == "references" or .type == "about" or .type == "imports" or .type == "cites" or .type == "derives" or .type == "supersedes" or .type == "routes" or .type == "runs-on" or .type == "serves")'
-
-check "routes layer is populated (>=17 edges)" \
-  '([.edges[] | select(.type == "routes")] | length) >= 17'
-
-# An alias is a second name for a task that exists, so it must point at a node
-# carrying the same description. An alias whose canonical vanished still answers
-# `task <alias>` on the command line while the graph answers nothing.
-check "alias task nodes point at a real task with the same desc" \
-  '(.nodes | map({(.id): .}) | add) as $n
-   | all(.nodes[];
-         if .type == "task" and ((.aliasOf // "") != "") then
-           ($n["task:" + .aliasOf] != null and $n["task:" + .aliasOf].desc == .desc)
-         else true end)'
-
-# A route is a table row naming the task it runs: prose points at the command,
-# never the reverse. The task must be a compiled node, not a string the row got
-# away with.
-check "routes: (doc|skill) -> task" \
-  '(.nodes | map({(.id): .type}) | add) as $t
-   | all(.edges[];
-         if .type != "routes" then true
-         else (.from as $f | .to as $to
-               | ($t[$f] == "doc" or $t[$f] == "skill") and $t[$to] == "task")
-         end)'
-
-# A citation is the one edge quoting `flake/policies.nix#id`: prose points at the
-# rule, never the reverse. If a doc or skill could SOURCE a policy, the graph
-# would be claiming a rule lives in prose, which is the thing this layer denies.
-check "cites: (doc|skill) -> policy" \
-  '(.nodes | map({(.id): .type}) | add) as $t
-   | all(.edges[];
-         if .type != "cites" then true
-         else (.from as $f | .to as $to
-               | ($t[$f] == "doc" or $t[$f] == "skill") and $t[$to] == "policy")
-         end)'
-
-# The layer can collapse to zero without anything else looking wrong: the marker
-# is a literal string, so a reworded citation leaves every page in place and the
-# edges gone. The floor makes that a failure.
-check "cites layer is populated (>=20 edges)" \
-  '([.edges[] | select(.type == "cites")] | length) >= 20'
-
-# The doc-to-doc layer is the one relation that needs a parser rather than a token
-# scan, so it is the one that can silently return zero: a wrong regex, a changed
-# link style or a doc-set edit all leave every other check green. The floor is
-# measured at 61 edges; 30 fails on a collapsed parser without tripping on prose.
-check "references layer is populated (>=30 edges)" \
-  '([.edges[] | select(.type == "references")] | length) >= 30'
-
-check "references: doc -> doc" \
-  '(.nodes | map({(.id): .type}) | add) as $t
-   | all(.edges[];
-         if .type != "references" then true
-         else (.from as $f | .to as $to | $t[$f] == "doc" and $t[$to] == "doc")
-         end)'
-
-check "mentions: (doc|skill) -> (host|skill)" \
-  '(.nodes | map({(.id): .type}) | add) as $t
-   | all(.edges[];
-         if .type != "mentions" then true
-         else (.from as $f | .to as $to
-               | ($t[$f] == "doc" or $t[$f] == "skill")
-                 and ($t[$to] == "host" or $t[$to] == "skill"))
-         end)'
-
-check "runs-on: service -> host" \
-  '(.nodes | map({(.id): .type}) | add) as $t
-   | all(.edges[];
-         if .type != "runs-on" then true
-         else (.from as $f | .to as $to | $t[$f] == "service" and $t[$to] == "host")
-         end)'
-
-check "runs-on layer is populated (>=100 edges)" \
-  '([.edges[] | select(.type == "runs-on")] | length) >= 100'
-
-check "service nodes carry a host and a port field" \
-  'all(.nodes[];
-       if .type == "service" then
-         (.host | type == "string" and length > 0) and has("port")
-       else true end)'
-
-check "tagged: skill -> tag" \
-  '(.nodes | map({(.id): .type}) | add) as $t
-   | all(.edges[];
-         if .type != "tagged" then true
-         else (.from as $f | .to as $to | $t[$f] == "skill" and $t[$to] == "tag")
-         end)'
-
-# A draft names the entities it is about, and only those: the edge shape is the
-# whole point of the layer, so a stray `about -> tag:` or an idea pointing at an
-# idea fails here rather than answering a query nobody meant to ask.
-check "imports: module -> module" \
-  '(.nodes | map({(.id): .type}) | add) as $t
-   | all(.edges[];
-         if .type != "imports" then true
-         else (.from as $f | .to as $to | $t[$f] == "module" and $t[$to] == "module")
-         end)'
-
-# The import layer is the one that can return zero without anything else looking
-# wrong: a changed path style (quoted interpolation, an `imports = map (…)`) leaves
-# every other check green. Measured at 460 imports edges on this tree; the floor
-# is what makes a silent parser collapse fail.
-check "imports layer is populated (>=100 edges)" \
-  '([.edges[] | select(.type == "imports")] | length) >= 100'
-
-# A lineage edge is a claim two notes make about each other, and it is the only
-# edge whose both ends are the same type. `derives` is SCHEMA's `from`; the name
-# differs because `from` reads as a field in every query that prints an edge.
-check "derives|supersedes: note -> note" \
-  '(.nodes | map({(.id): .type}) | add) as $t
-   | all(.edges[];
-         if (.type != "derives" and .type != "supersedes") then true
-         else (.from as $f | .to as $to | $t[$f] == "note" and $t[$to] == "note")
-         end)'
-
-# The lineage layer is populated by construction — AGENTS.nix ships notes with
-# `from` and `supersedes` — so zero edges means the emitter stopped reading them.
-check "lineage layer is populated (>=1 edge)" \
-  '([.edges[] | select(.type == "derives" or .type == "supersedes")] | length) >= 1'
-
-check "about: idea -> (doc|host|skill)" \
-  '(.nodes | map({(.id): .type}) | add) as $t
-   | all(.edges[];
-         if .type != "about" then true
-         else (.from as $f | .to as $to
-               | $t[$f] == "idea"
-                 and ($t[$to] == "doc" or $t[$to] == "host" or $t[$to] == "skill"))
-         end)'
-
-# `serves` ties a capability lane to the intents it posted under: the xs
-# `source` field resolved against flake/intents.nix. Both ends typed so an
-# emitter change cannot silently re-point the layer at a different pair.
-check "serves: capability -> intent" \
-  '(.nodes | map({(.id): .type}) | add) as $t
-   | all(.edges[];
-         if .type != "serves" then true
-         else (.from as $f | .to as $to | $t[$f] == "capability" and $t[$to] == "intent")
-         end)'
-
-# The layer is populated by construction — every posting lane is declared — so
-# zero edges means the projection stopped reading the turn snapshot.
-check "serves layer is populated (>=6 edges)" \
-  '([.edges[] | select(.type == "serves")] | length) >= 6'
-
-# A draft with no entities is a file the projection read and got nothing out of —
-# exactly the failure the frontmatter parser has. It is not a style opinion:
-# every draft `dev:blog:draft` writes has at least one seed.
-check "every idea names at least one entity" \
-  '(.nodes | map(select(.type == "idea") | .id) | sort) as $ideas
-   | ([.edges[] | select(.type == "about") | .from] | unique) as $linked
-   | ($ideas - $linked) | length == 0'
-
-# The file count is the independent witness: the graph says how many drafts it
-# parsed, the tree says how many exist. A parser that skipped a shape (a quoted
-# list item, a CRLF checkout) shows up as a number that disagrees, not as a
-# quietly smaller graph. The `.md` filter matches `ideas/*.md` only — the
-# projection is non-recursive, so neither is this.
 idea_files="$(ls "$REPO"/ideas/*.md 2>/dev/null | wc -l | tr -d ' ')"
-idea_nodes="$(jq -r '[.nodes[] | select(.type == "idea")] | length' "$G")"
-if [ "$idea_files" = "$idea_nodes" ]; then
-  ok "every ideas/*.md is a node ($idea_nodes)"
-else
-  bad "ideas/*.md on disk ($idea_files) != idea nodes in the graph ($idea_nodes)"
-fi
+if schema_report=$(python3 - "$G" "$idea_files" <<'PYSCHEMA'
+import json
+import sys
+from collections import Counter
 
-# The stats block is quoted without running a query — `kg-ask stats`, `task
-# ops:kg` and the published sites (lib/aki-site.nix, lib/delphi-site.nix) print
-# these numbers — so each field must be the count of what it names. Six of
-# thirteen used to be reconciled here: `notes` was compared against nothing while
-# its own expression walks the note entries rather than the node emitter, and
-# `recordedEdges`, the evidence denominator the epistemics read, was checked by
-# nothing at all. The recount reads nodes and edges only, and a field with no
-# recount fails too, so a new stat cannot ship unmeasured.
-stats_bad="$(jq -r '
-  .nodes as $nodes
-  | .edges as $edges
-  | ({hosts: "host", skills: "skill", docs: "doc", ideas: "idea", notes: "note",
-      modules: "module", services: "service", policies: "policy",
-      tasks: "task", capabilities: "capability", intents: "intent"}
-     | to_entries
-     | map(. as $t
-           | {key: $t.key,
-              value: ([$nodes[] | select(.type == $t.value)] | length)})
-     | from_entries
-     + {edges: ($edges | length),
-        recordedEdges: ([$edges[] | select(has("evidence"))] | length)}) as $recount
-  | [.stats | to_entries[]
-      | .key as $k
-      | .value as $v
-      | if ($recount | has($k) | not) then "\($k) is not reconciled with a recount"
-        elif $recount[$k] != $v then "\($k) says \($v), recount \($recount[$k])"
-        else empty end]
-  | .[]' "$G" 2>/dev/null)" || stats_bad="the recount could not be computed"
-if [ -z "$stats_bad" ]; then
-  ok "every stats field is its own recount ($(jq -r '.stats | length' "$G") fields)"
+path, idea_files = sys.argv[1], int(sys.argv[2])
+with open(path) as f:
+    graph = json.load(f)
+nodes = graph.get("nodes", [])
+edges = graph.get("edges", [])
+stats = graph.get("stats", {})
+node_ids = [n.get("id", "") for n in nodes]
+node_by_id = {n.get("id", ""): n for n in nodes}
+type_by_id = {n.get("id", ""): n.get("type") for n in nodes}
+lines = []
+
+
+def emit(ok, label):
+    lines.append(("ok    " if ok else "FAIL  ") + label)
+
+
+def edge_shape(kind, from_types, to_types):
+    return all(
+        type_by_id.get(e.get("from")) in from_types and type_by_id.get(e.get("to")) in to_types
+        for e in edges
+        if e.get("type") == kind
+    )
+
+
+def layer_count(*kinds):
+    return sum(1 for e in edges if e.get("type") in kinds)
+
+emit(len(nodes) >= 100 and len(edges) >= 100, "graph is non-trivial (>=100 nodes, >=100 edges)")
+emit(
+    all(
+        isinstance(n.get("id"), str) and len(n.get("id", "")) > 0
+        and isinstance(n.get("type"), str) and len(n.get("type", "")) > 0
+        and isinstance(n.get("label"), str)
+        for n in nodes
+    ),
+    "every node has id/type/label",
+)
+emit(len(node_ids) == len(set(node_ids)), "node ids are unique")
+
+lan = {}
+for n in nodes:
+    if n.get("type") == "host" and n.get("lan_ip", ""):
+        lan.setdefault(n["lan_ip"], []).append(n.get("label", ""))
+dups = [(ip, sorted(labels)) for ip, labels in lan.items() if len(labels) > 1]
+if dups:
+    ip, labels = dups[0]
+    emit(False, f"host lan_ip {ip} names {len(labels)} hosts: {', '.join(labels)}")
+else:
+    emit(True, "host lan_ip is claimed by at most one host")
+
+emit(all("from" in e and "to" in e and "type" in e for e in edges), "every edge has from/to/type")
+allowed_keys = {"type", "from", "to", "label", "evidence", "because"}
+emit(all(not (set(e) - allowed_keys) for e in edges), "edges carry only type/from/to/label/evidence/because")
+emit(all(len(e.get("label", "")) > 0 for e in edges if e.get("type") == "routes"), "routes edges carry a label")
+emit(all(e.get("from") in node_by_id and e.get("to") in node_by_id for e in edges), "edge endpoints resolve to nodes")
+allowed_types = {"mentions", "tagged", "references", "about", "imports", "cites", "derives", "supersedes", "routes", "runs-on", "serves"}
+emit(all(e.get("type") in allowed_types for e in edges), "edge types are mentions|tagged|references|about|imports|cites|derives|supersedes|routes|runs-on|serves")
+emit(layer_count("routes") >= 17, "routes layer is populated (>=17 edges)")
+emit(
+    all(
+        ("task:" + n.get("aliasOf")) in node_by_id
+        and node_by_id["task:" + n.get("aliasOf")].get("desc") == n.get("desc")
+        for n in nodes
+        if n.get("type") == "task" and n.get("aliasOf", "") != ""
+    ),
+    "alias task nodes point at a real task with the same desc",
+)
+emit(edge_shape("routes", {"doc", "skill"}, {"task"}), "routes: (doc|skill) -> task")
+emit(edge_shape("cites", {"doc", "skill"}, {"policy"}), "cites: (doc|skill) -> policy")
+emit(layer_count("cites") >= 20, "cites layer is populated (>=20 edges)")
+emit(layer_count("references") >= 30, "references layer is populated (>=30 edges)")
+emit(edge_shape("references", {"doc"}, {"doc"}), "references: doc -> doc")
+emit(edge_shape("mentions", {"doc", "skill"}, {"host", "skill"}), "mentions: (doc|skill) -> (host|skill)")
+emit(edge_shape("runs-on", {"service"}, {"host"}), "runs-on: service -> host")
+emit(layer_count("runs-on") >= 100, "runs-on layer is populated (>=100 edges)")
+emit(
+    all(
+        isinstance(n.get("host"), str) and len(n.get("host", "")) > 0 and "port" in n
+        for n in nodes
+        if n.get("type") == "service"
+    ),
+    "service nodes carry a host and a port field",
+)
+emit(edge_shape("tagged", {"skill"}, {"tag"}), "tagged: skill -> tag")
+emit(edge_shape("imports", {"module"}, {"module"}), "imports: module -> module")
+emit(layer_count("imports") >= 100, "imports layer is populated (>=100 edges)")
+emit(
+    all(
+        type_by_id.get(e.get("from")) == "note" and type_by_id.get(e.get("to")) == "note"
+        for e in edges
+        if e.get("type") in {"derives", "supersedes"}
+    ),
+    "derives|supersedes: note -> note",
+)
+emit(layer_count("derives", "supersedes") >= 1, "lineage layer is populated (>=1 edge)")
+emit(edge_shape("about", {"idea"}, {"doc", "host", "skill"}), "about: idea -> (doc|host|skill)")
+emit(edge_shape("serves", {"capability"}, {"intent"}), "serves: capability -> intent")
+emit(layer_count("serves") >= 6, "serves layer is populated (>=6 edges)")
+
+ideas = sorted(n.get("id", "") for n in nodes if n.get("type") == "idea")
+linked = {e.get("from") for e in edges if e.get("type") == "about"}
+emit(not [i for i in ideas if i not in linked], "every idea names at least one entity")
+idea_nodes = sum(1 for n in nodes if n.get("type") == "idea")
+if idea_files == idea_nodes:
+    emit(True, f"every ideas/*.md is a node ({idea_nodes})")
+else:
+    emit(False, f"ideas/*.md on disk ({idea_files}) != idea nodes in the graph ({idea_nodes})")
+
+recount = {}
+for key, typ in {
+    "hosts": "host", "skills": "skill", "docs": "doc", "ideas": "idea", "notes": "note",
+    "modules": "module", "services": "service", "policies": "policy",
+    "tasks": "task", "capabilities": "capability", "intents": "intent",
+}.items():
+    recount[key] = sum(1 for n in nodes if n.get("type") == typ)
+recount["edges"] = len(edges)
+recount["recordedEdges"] = sum(1 for e in edges if "evidence" in e)
+problems = []
+for key, value in stats.items():
+    if key not in recount:
+        problems.append(f"{key} is not reconciled with a recount")
+    elif recount[key] != value:
+        problems.append(f"{key} says {value}, recount {recount[key]}")
+if problems:
+    for problem in problems:
+        emit(False, "stats: " + problem)
+else:
+    emit(True, f"every stats field is its own recount ({len(stats)} fields)")
+
+print("\n".join(lines))
+PYSCHEMA
+); then
+  while IFS= read -r line; do
+    [ -n "$line" ] || continue
+    printf '%s\n' "$line"
+    case "$line" in FAIL*) fail=1 ;; esac
+  done <<<"$schema_report"
 else
-  while IFS= read -r line; do bad "stats: $line"; done <<<"$stats_bad"
+  bad "schema scan could not run"
 fi
 
 echo "== patterns =="
@@ -352,16 +263,23 @@ expect_types() { # label, json, allowed-prefix-alt
 
 # Anchors are derived, not hardcoded — except the two that exist by construction
 # (a host from inventory.toml, a living document from lib/knowledge-graph.nix).
-seed_host="$(jq -r '[.edges[] | select(.type == "mentions" and (.to | startswith("host:"))) | .to]
-  | group_by(.) | sort_by(-length) | last | .[0] // "" | sub("^host:"; "")' "$G")"
-seed_skill="$(jq -r '[.edges[] | select(.type == "mentions" and (.to | startswith("skill:"))) | .to]
-  | group_by(.) | sort_by(-length) | last | .[0] // "" | sub("^skill:"; "")' "$G")"
-seed_tag="$(jq -r '[.edges[] | select(.type == "tagged") | .to]
-  | group_by(.) | sort_by(-length) | last | .[0] // "" | sub("^tag:"; "")' "$G")"
-seed_module="$(jq -r '[.edges[] | select(.type == "imports") | .to]
-  | group_by(.) | sort_by(-length) | last | .[0] // "" | sub("^module:"; "")' "$G")"
-seed_task="$(jq -r '[.edges[] | select(.type == "routes") | .to]
-  | group_by(.) | sort_by(-length) | last | .[0] // "" | sub("^task:"; "")' "$G")"
+seed_json="$(jq -c '[
+  ([.edges[] | select(.type == "mentions" and (.to | startswith("host:"))) | .to]
+    | group_by(.) | sort_by(-length) | last | .[0] // "" | sub("^host:"; "")),
+  ([.edges[] | select(.type == "mentions" and (.to | startswith("skill:"))) | .to]
+    | group_by(.) | sort_by(-length) | last | .[0] // "" | sub("^skill:"; "")),
+  ([.edges[] | select(.type == "tagged") | .to]
+    | group_by(.) | sort_by(-length) | last | .[0] // "" | sub("^tag:"; "")),
+  ([.edges[] | select(.type == "imports") | .to]
+    | group_by(.) | sort_by(-length) | last | .[0] // "" | sub("^module:"; "")),
+  ([.edges[] | select(.type == "routes") | .to]
+    | group_by(.) | sort_by(-length) | last | .[0] // "" | sub("^task:"; ""))
+]' "$G")"
+seed_host="$(jq -r '.[0]' <<<"$seed_json")"
+seed_skill="$(jq -r '.[1]' <<<"$seed_json")"
+seed_tag="$(jq -r '.[2]' <<<"$seed_json")"
+seed_module="$(jq -r '.[3]' <<<"$seed_json")"
+seed_task="$(jq -r '.[4]' <<<"$seed_json")"
 
 rows "host frieren (inventory anchor)" host frieren
 HOST_JSON="$LAST"
@@ -461,30 +379,54 @@ fi
 # side shows up here even though both sides still "answer".
 if [ -n "$DOC_JSON" ]; then
   reverse_bad=0
+  reverse_i=0
+  jq -r '.results[] | if type == "object" then .id else . end' <<<"$DOC_JSON" 2>/dev/null >"$work/doc-reverse.ids" || true
   while IFS= read -r id; do
     [ -n "$id" ] || continue
     kind="${id%%:*}"
     name="${id#*:}"
     case "$kind" in host | skill) ;; *) continue ;; esac
-    if ! ask "$kind" "$name" | jq -e --arg d "doc:AGENTS.md" '.results | index($d)' >/dev/null 2>&1; then
-      bad "reverse: doc AGENTS.md -> $id, but $kind $name does not list it back"
+    reverse_i=$((reverse_i + 1))
+    (
+      if ! ask "$kind" "$name" | jq -e --arg d "doc:AGENTS.md" '.results | index($d)' >/dev/null 2>&1; then
+        printf 'FAIL  reverse: doc AGENTS.md -> %s, but %s %s does not list it back\n' "$id" "$kind" "$name"
+      fi
+    ) >"$work/doc-reverse.$reverse_i" &
+  done <"$work/doc-reverse.ids"
+  wait
+  for ((i = 1; i <= reverse_i; i++)); do
+    if [ -s "$work/doc-reverse.$i" ]; then
+      cat "$work/doc-reverse.$i"
       reverse_bad=1
+      fail=1
     fi
-  done < <(jq -r '.results[] | if type == "object" then .id else . end' <<<"$DOC_JSON" 2>/dev/null || true)
+  done
   [ "$reverse_bad" = 1 ] || ok "reverse consistency (doc AGENTS.md <-> its neighbours)"
 fi
 
 if [ -n "$TAG_JSON" ] && [ -n "$seed_tag" ]; then
   tag_reverse_bad=0
+  tag_reverse_i=0
+  jq -r '.results[]' <<<"$TAG_JSON" 2>/dev/null >"$work/tag-reverse.ids" || true
   while IFS= read -r id; do
     # A drifted answer can contain JSON nulls; they are not ids and must not be
     # reported as a broken reverse edge (they are already a type failure).
     case "$id" in "" | null) continue ;; esac
-    if ! ask skill "${id#skill:}" | jq -e --arg t "tag:$seed_tag" '.results | index($t)' >/dev/null 2>&1; then
-      bad "reverse: tag $seed_tag -> $id, but skill ${id#skill:} does not list it back"
+    tag_reverse_i=$((tag_reverse_i + 1))
+    (
+      if ! ask skill "${id#skill:}" | jq -e --arg t "tag:$seed_tag" '.results | index($t)' >/dev/null 2>&1; then
+        printf 'FAIL  reverse: tag %s -> %s, but skill %s does not list it back\n' "$seed_tag" "$id" "${id#skill:}"
+      fi
+    ) >"$work/tag-reverse.$tag_reverse_i" &
+  done <"$work/tag-reverse.ids"
+  wait
+  for ((i = 1; i <= tag_reverse_i; i++)); do
+    if [ -s "$work/tag-reverse.$i" ]; then
+      cat "$work/tag-reverse.$i"
       tag_reverse_bad=1
+      fail=1
     fi
-  done < <(jq -r '.results[]' <<<"$TAG_JSON" 2>/dev/null || true)
+  done
   [ "$tag_reverse_bad" = 1 ] || ok "reverse consistency (tag <-> skills)"
 fi
 
@@ -522,8 +464,9 @@ else
   bad "could not read \`task --list-all --json\`"
 fi
 if [ "$tasks_json_ready" = 1 ]; then
+  jq -r '.tasks[].name' "$work/tasks.json" >"$work/task-names.txt"
   for t in host skill doc tag module comention stats blast task; do
-    if jq -e --arg n "ops:kg:$t" '.tasks | map(.name) | index($n)' "$work/tasks.json" >/dev/null 2>&1; then
+    if grep -qx "ops:kg:$t" "$work/task-names.txt"; then
       ok "task ops:kg:$t exists"
     else
       bad "task ops:kg:$t is missing from the Taskfile"

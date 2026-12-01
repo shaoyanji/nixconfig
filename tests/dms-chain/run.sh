@@ -55,11 +55,11 @@ s = p.read_text()
 line = '  fleet.dankShell.enable = false;\n'
 assert line in s, 'fern dankShell subtraction shape changed — reseed the fixture'
 s = s.replace(line, '', 1)
-anchor = '  profiles.dwlDesktop.enable = true;\n'
+anchor = '  profiles.dwlDesktop = {\n'
 assert anchor in s, 'fern dwl shape changed — reseed the fixture'
 s = s.replace(
     anchor,
-    anchor + '  programs.niri.enable = lib.mkForce false;\n  programs.dms-greeter.enable = lib.mkForce false;\n',
+    '  programs.niri.enable = lib.mkForce false;\n  programs.dms-greeter.enable = lib.mkForce false;\n' + anchor,
     1,
 )
 p.write_text(s)

@@ -79,6 +79,17 @@ in {
       description = "Default gateway for the static dock uplink (ignored while usbEthernetAddress is null).";
     };
 
+    usbEthernetDhcpHostname = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      example = "fern-dock";
+      description = ''
+        Hostname the dock uplink sends in DHCP while usbEthernetAddress is null.
+        Give it a distinct name where the router keys leases on hostname;
+        otherwise the dock and Wi-Fi links of one host race for the same lease.
+      '';
+    };
+
     usbEthernetRouteMetric = lib.mkOption {
       type = lib.types.int;
       default = 600;
@@ -193,7 +204,11 @@ in {
           }
           // (
             if cfg.usbEthernetAddress == null
-            then {method = "auto";}
+            then
+              {method = "auto";}
+              // lib.optionalAttrs (cfg.usbEthernetDhcpHostname != null) {
+                dhcp-hostname = cfg.usbEthernetDhcpHostname;
+              }
             else {
               method = "manual";
               address1 = cfg.usbEthernetAddress;

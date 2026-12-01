@@ -13,6 +13,56 @@
   fleetMenu = import self.modules."scripts.fleet-menu" {inherit pkgs;};
   appimageMenu = import self.modules."scripts.appimage-menu" {inherit pkgs;};
 
+  clamshellScript = pkgs.writeShellApplication {
+    name = "dwl-clamshell";
+    runtimeInputs = with pkgs; [
+      coreutils
+      gawk
+      gnugrep
+      wlr-randr
+    ];
+    text = ''
+      set -euo pipefail
+
+      internal="$1"
+      external="''${2:-}"
+      state_file="''${LID_STATE_FILE:-/proc/acpi/button/lid/LID/state}"
+      last_key=""
+
+      while :; do
+        state="$(awk '$1 == "state:" {print $2}' "$state_file" 2>/dev/null || true)"
+        present=1
+        if [ -n "$external" ]; then
+          if wlr-randr 2>/dev/null | grep -q "^$external "; then
+            present=1
+          else
+            present=0
+          fi
+        fi
+        key="$state/$present"
+
+        if [ "$key" != "$last_key" ]; then
+          case "$state" in
+            closed)
+              if [ "$present" = 0 ]; then
+                last_key="$key"
+              elif wlr-randr --output "$internal" --off; then
+                last_key="$key"
+              fi
+              ;;
+            open)
+              if wlr-randr --output "$internal" --on; then
+                last_key="$key"
+              fi
+              ;;
+          esac
+        fi
+
+        sleep 1
+      done
+    '';
+  };
+
   # The shared config.h is written for dwl 0.9 — it carries the axes[] table and
   # `snap`, which 0.8 does not compile. A host whose nixpkgs still ships 0.8
   # (netbook pins c5c4a43 for scripted initrd) grafts the 0.9 source onto its
@@ -35,13 +85,24 @@
   # for the same key (`keybinding()` returns the first entry matching mod + keysym).
   # Handed to `programs.dwl.package`, never added to a PATH: the deploy that shipped
   # a wrapper around `pkgs.dwl` ran stock dwl and answered no keybind.
-  dwl = dwlBase.override {
-    configH =
-      builtins.replaceStrings
-      ["/* @EXTRA_KEYBINDS@ */"]
-      [cfg.extraKeybinds]
-      (builtins.readFile ../config/dwl/config.h);
-  };
+  dwl =
+    (dwlBase.override {
+      configH =
+        builtins.replaceStrings
+        ["/* @EXTRA_KEYBINDS@ */"]
+        [cfg.extraKeybinds]
+        (builtins.readFile ../config/dwl/config.h);
+    }).overrideAttrs
+    (old: {
+      postPatch =
+        (old.postPatch or "")
+        + "\n"
+        + ''
+          substituteInPlace dwl.c --replace-fail \
+            'libinput_device_config_scroll_set_natural_scroll_enabled(device, natural_scrolling);' \
+            'libinput_device_config_scroll_set_natural_scroll_enabled(device, natural_scroll_for_device(device));'
+        '';
+    });
 
   wallpaperLine =
     if cfg.wallpaper == null
@@ -55,6 +116,18 @@
   # ~/.local/bin first on — where a user's own tools live.
   autostartLines = lib.concatMapStringsSep "\n" (cmd: "      sh -c ${lib.escapeShellArg cmd} &") cfg.autostart;
 
+  renderDrmDeviceLine = lib.optionalString (cfg.renderDrmDevice != null) ''
+    export WLR_RENDER_DRM_DEVICE=${lib.escapeShellArg cfg.renderDrmDevice}
+  '';
+
+  clamshellLine = lib.optionalString (cfg.clamshellInternalOutput != null) ''
+    ${clamshellScript}/bin/dwl-clamshell ${lib.escapeShellArg cfg.clamshellInternalOutput} ${lib.escapeShellArg (
+      if cfg.clamshellExternalOutput == null
+      then ""
+      else cfg.clamshellExternalOutput
+    )} &
+  '';
+
   # dwl publishes WAYLAND_DISPLAY only once its socket exists, and this slot runs
   # before dwl does, so the clients wait for the socket in the background and
   # export the name dwl actually chose: wayland-0 is what libwayland guesses,
@@ -64,6 +137,7 @@
     export XDG_SESSION_TYPE=wayland
     export XDG_SESSION_DESKTOP=dwl
     export XDG_CURRENT_DESKTOP=dwl
+    ${renderDrmDeviceLine}
 
     (
       for _ in $(seq 1 300); do
@@ -80,6 +154,7 @@
 
           ${wallpaperLine}
     ${autostartLines}
+    ${clamshellLine}
           exit 0
         done
         sleep 0.1
@@ -125,6 +200,39 @@ in {
         foot's `font` setting, in fontconfig form. The family is the one
         `fonts.packages` installs; the size is a host's call, because the same
         11 is cramped on a 1024x600 panel and stingy on a 1440p monitor.
+      '';
+    };
+
+    renderDrmDevice = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      example = "/dev/dri/by-path/pci-0000:04:00.0-render";
+      description = ''
+        DRM render node exported as WLR_RENDER_DRM_DEVICE before dwl starts.
+        DisplayLink/EVDI outputs have no render node of their own; pinning the
+        real GPU's render node lets wlroots render there and copy frames onto
+        the evdi KMS device instead of modesetting a black screen.
+      '';
+    };
+
+    clamshellInternalOutput = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      example = "eDP-1";
+      description = ''
+        Laptop panel switched off while the ACPI lid is closed. Null disables
+        clamshell output management.
+      '';
+    };
+
+    clamshellExternalOutput = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      example = "DVI-I-1";
+      description = ''
+        External output that must be present before clamshellInternalOutput is
+        switched off. Null means close the panel on lid close without checking
+        for an external display.
       '';
     };
 

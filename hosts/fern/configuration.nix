@@ -48,7 +48,12 @@
   # tty1, and that login shell execs `programs.dwl`'s wrapper. The host inventory
   # subtracts the dead dms feature; this keeps the HM shell inputs on the same
   # side of the fork instead of evaluating them behind disabled options.
-  profiles.dwlDesktop.enable = true;
+  profiles.dwlDesktop = {
+    enable = true;
+    renderDrmDevice = "/dev/dri/by-path/pci-0000:04:00.0-render";
+    clamshellInternalOutput = "eDP-1";
+    clamshellExternalOutput = "DVI-I-1";
+  };
   fleet.dankShell.enable = false;
 
   # `desktop` is the role's niri/DMS home layer and is the one feature the fork
@@ -66,21 +71,25 @@
   services.xserver.videoDrivers = ["amdgpu"];
   hardware.graphics.enable = true;
   hardware.enableRedistributableFirmware = true;
+  hardware.bluetooth.enable = true;
 
-  # The dock's RJ45 is a CDC-NCM port the profile leaves unmanaged, and it is the
+  fonts.packages = with pkgs; [
+    noto-fonts-cjk-sans
+    noto-fonts-color-emoji
+  ];
+
+  # The dock's RJ45 is a CDC-NCM port managed as a second uplink, and it is the
   # faster link here (6.2 MB/s against Wi-Fi 2.6). Why:
-  # .agents/deploy/dock-ethernet.md.
+  # .agents/deploy/dock-ethernet.md. DHCP, not a static parent address: a manual
+  # address can activate before carrier is proven and blackhole Wi-Fi with the
+  # lower default metric, while DHCP only produces a default route once the dock
+  # link is real. The distinct hostname keeps the router from trading one lease
+  # between this port and Wi-Fi.
   profiles.dell-dock = {
     enable = true;
     manageUsbEthernet = true;
     usbEthernetInterface = "enp4s0f3u1u1i5";
-    usbEthernetAddress = "192.168.3.249/24";
-    # The router, so the cable carries a default route as well as the LAN
-    # prefix. Without it a dock-only session — Wi-Fi down, or its activation
-    # failed after an NM restart — has no route off the segment at all
-    # (measured 2026-11-01: `ip route get 1.1.1.1` answered "Network is
-    # unreachable" while the dock was up and Wi-Fi was not).
-    usbEthernetGateway = "192.168.3.1";
+    usbEthernetDhcpHostname = "fern-dock";
     # Below Wi-Fi's 600, so the cable is the preferred default while plugged in
     # and Wi-Fi takes it back on unplug.
     usbEthernetRouteMetric = 100;

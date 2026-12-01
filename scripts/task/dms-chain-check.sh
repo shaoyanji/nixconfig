@@ -50,7 +50,9 @@ for host, path in hosts.items():
         problems.append(f"DEAD CHAIN IMPORT: flake/host-inventory.nix: {host} still carries the dms feature while dwl owns the session")
 
     cfg = path.read_text()
-    if "profiles.dwlDesktop.enable = true;" not in cfg:
+    direct_enable = "profiles.dwlDesktop.enable = true;" in cfg
+    block_enable = re.search(r"(?ms)^\s*profiles\.dwlDesktop\s*=\s*\{.*?^\s*enable\s*=\s*true\s*;", cfg) is not None
+    if not (direct_enable or block_enable):
         shape_errors.append(f"{host}: no longer enables profiles.dwlDesktop")
         continue
     if "fleet.dankShell.enable = false;" not in cfg:

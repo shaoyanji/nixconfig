@@ -79,6 +79,7 @@ tasks:
       - task: checks:prose:test
       - task: checks:infron
       - task: checks:infron:test
+      - task: checks:units:home:test
       - task: checks:pane-backoff:test
       - task: checks:pane-nudge:test
       - task: checks:pane-watch:test
@@ -1501,6 +1502,39 @@ tasks:
           exit 2
         fi
         HOST="{{.HOST}}" bash scripts/task/unit-gate.sh
+
+  checks:units:home:
+    desc: "[gate] Home Manager user units generated for ONE host parse under systemd-analyze (HOST=name)"
+    summary: >
+      `checks:units` proves system units. This gate builds one host's embedded
+      Home Manager activation package with `--builders ""` and verifies the
+      direct generated user `.service`/`.timer` entries. The regression is
+      vdirsyncer.service's multiline `bash -c` ExecStart: unbalanced quoting
+      made systemd refuse the timer with a bad unit file setting. Verification
+      uses an empty XDG_CONFIG_HOME and skips `.wants` symlink duplicates, so
+      live units cannot contaminate the proof. Vars: HOST= (required),
+      HM_USER=devji, EVAL_TIMEOUT=300. Exit 0 = parse-clean, 1 = parse failure,
+      2 = gate/build error.
+    vars:
+      HOST: '{{.HOST}}'
+    cmds:
+      - |
+        if [ -z "{{.HOST}}" ]; then
+          echo "checks:units:home needs HOST=<host>: one host per build, never the fleet." >&2
+          echo "  e.g.  task checks:units:home HOST=frieren" >&2
+          exit 2
+        fi
+        HOST="{{.HOST}}" HM_USER="{{.HM_USER | default "devji"}}" EVAL_TIMEOUT="{{.EVAL_TIMEOUT | default "300"}}" bash scripts/task/hm-unit-gate.sh
+
+  checks:units:home:test:
+    desc: "Fixture for checks:units:home (vdirsyncer multiline quoting fails, one-line passes)"
+    summary: >
+      Hermetic fail-first proof of scripts/task/hm-unit-gate.sh on a synthetic
+      user-unit directory: the historical multiline vdirsyncer.service exits 1
+      with the expected parse diagnostic, then the one-line replacement exits 0.
+      No host eval or Home Manager build. Exit 0 = both cases behave.
+    cmds:
+      - bash tests/hm-unit-gate/run.sh
 
   checks:hosts:
     deps:

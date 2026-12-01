@@ -274,6 +274,8 @@
     "checks:typeset" = "leaf";
     "checks:uds:docs" = "leaf";
     "checks:units" = "host";
+    "checks:units:home" = "host";
+    "checks:units:home:test" = "leaf";
     "checks:ups:drill" = "leaf";
     "checks:wrangler" = "leaf";
     "checks:wrangler:test" = "leaf";

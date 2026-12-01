@@ -48,9 +48,9 @@ one bounded ssh:
 `ssh -o BatchMode=yes -o ConnectTimeout=10 devji@<tailscale ip> 'cd ~/Documents/nixconfig && bash scripts/task/hm-unit-gate.sh --live-if-host <host>'`
 
 Its `hm-unit-gate[live]: N unit file(s), 0 parse failure(s)` line is the proof it
-ran. Measured on themselves 2026-12-01: delphi 13 unit files, lumi 22, zero parse
-failures. MagicDNS is off on this tailnet, so `ssh lumi` does not resolve — lumi
-is `100.110.93.14`.
+ran. Measured on themselves 2026-12-01: delphi 13 unit files, lumi 22, frieren 20,
+zero parse failures. MagicDNS is off on this tailnet, so `ssh lumi` does not
+resolve — lumi is `100.110.93.14`; frieren resolves by name.
 
 ## Three verbs over one table
 

@@ -1,11 +1,12 @@
 # Field truth: lib/inventory.nix; vera procedure: .agents/skills/vera/SKILL.md.
 {
+  self,
   lib,
   fleetHost ? null,
   ...
 }: let
   inventory = import ../../lib/inventory.nix {inherit lib;};
-  userConstants = import ../global/user.nix;
+  userConstants = import self.modules."global.user";
   hosts = inventory.hosts;
 
   tailnetHosts =

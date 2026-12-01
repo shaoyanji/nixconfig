@@ -80,6 +80,7 @@
     ".agents/skills/tmux-pane-driving/SKILL.md" = 44;
     ".agents/skills/tmux-pane-steward/SKILL.md" = 200;
     ".agents/skills/unslop/SKILL.md" = 69;
+    ".agents/skills/vera-job-round/SKILL.md" = 85;
     ".agents/skills/voice-loop/SKILL.md" = 71;
     ".agents/skills/wikisearch/SKILL.md" = 149;
     ".agents/skills/xs-turns/SKILL.md" = 197;

@@ -557,11 +557,12 @@ in {
 
     auditFailOutcomes = lib.mkOption {
       type = lib.types.listOf lib.types.str;
-      default = ["fallback"];
+      default = ["fallback" "skipped"];
       description = ''
         Outcomes that degrade the sentinel when they are the newest record. The
-        producer decides the vocabulary; the default names the one case where a
-        job finished without doing its work.
+        producer decides the vocabulary; the defaults name the cases where the
+        job finished without doing its work, whether its cascade fell back or
+        its input was absent and it skipped the audit.
       '';
     };
 

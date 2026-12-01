@@ -1396,16 +1396,20 @@ tasks:
       - task: checks:hosts:args
     desc: "[gate] Evaluate ONE host: module system + assertions + compiled inventory (HOST=name)"
     summary: >
-      Builds hostChecks.<arch>.<host>: ONE host per attribute — module system plus
-      every assertion nixpkgs' toplevel asserts — so option conflicts, bad values
-      and policy violations fail without instantiating the closure; it also proves
-      the host compiles inventory.toml. ARCH defaults to the host's own arch from
-      the compiled registry, so the gate runs wherever you are. Under oom-guard.sh;
-      the closure build is CI's job. Vars: HOST= (required), ARCH=, MODE=build|eval,
-      STRICT=1, OFFLOAD=1, TIMEOUT= (seconds per host, default 240).
-      Exit 0 = passed, 1 = assertion failed, 2 = watchdog abort.
+      Builds hostChecks.<arch>.<host>: ONE host per attribute — module system and
+      every nixpkgs toplevel assertion — so option conflicts and policy violations
+      fail without instantiating the closure; it also proves the host compiles
+      inventory.toml. ARCH defaults to the host's arch from the compiled registry.
+      Under oom-guard.sh; the closure build is CI's job. Vars: HOST= (required),
+      ARCH=, MODE=build|eval, STRICT=1, OFFLOAD=1, TIMEOUT= seconds.
+      On this machine, HOST's ACTIVATED user units must parse too
+      (checks:units:home:live); another HOST skips. Exit 1 covers a bad unit.
     cmds:
       - bash scripts/task/host-check-sweep.sh --hosts "{{.HOST}}" --mode {{.MODE | default "build"}} --arch "{{.ARCH}}" --timeout {{.TIMEOUT | default "240"}}
+      # Host-gated on purpose: CI runners hold no host's activated units, and a
+      # remote HOST would make this read the wrong machine. The fixture
+      # checks:units:home:test is what CI runs.
+      - bash scripts/task/hm-unit-gate.sh --live-if-host "{{.HOST}}"
 
   checks:resolver:loopback:
     desc: "[gate] The tailnet zone never answers frieren.lan with loopback"
@@ -1559,8 +1563,9 @@ tasks:
       stale generation cannot hide behind the green generated-unit gate. Trigger:
       frieren's multiline vdirsyncer.service was dead while the generated proof
       passed. The fixture proves stale-live/fixed-generated divergence. The
-      production caller is ops:health on the running host; CI never probes
-      activated state. Seconds, no eval; exit 1 means the installed units are bad.
+      callers are ops:health and checks:host, both only on the owning host
+      (checks:host passes --live-if-host); CI runs only the fixture. Seconds, no
+      eval; exit 1 means the installed units are bad.
     cmds:
       - bash scripts/task/hm-unit-gate.sh --live "{{.DIR | default "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"}}"
 

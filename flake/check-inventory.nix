@@ -277,7 +277,7 @@
     "checks:uds:docs" = "leaf";
     "checks:units" = "host";
     "checks:units:home" = "host";
-    # scripts/task/ops-health.sh is the live-host caller; CI never probes activated units.
+    # Live callers: scripts/task/ops-health.sh and checks:host (owning host only); CI runs the fixture.
     "checks:units:home:live" = "leaf";
     "checks:units:home:test" = "leaf";
     "checks:units:test" = "leaf";

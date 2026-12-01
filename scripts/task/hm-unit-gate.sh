@@ -32,6 +32,7 @@ usage:
   scripts/task/hm-unit-gate.sh [--host HOST] [--user USER] [--timeout SECONDS] [--inventory PATH]
   scripts/task/hm-unit-gate.sh --verify-dir DIR   # fixture harness: DIR contains .service/.timer entries
   scripts/task/hm-unit-gate.sh --live [DIR]       # verify installed user units (default XDG)
+  scripts/task/hm-unit-gate.sh --live-if-host HOST # live probe, only when HOST is this machine
   scripts/task/hm-unit-gate.sh --print-attr HOST  # print HOST's activation attribute and exit
 
 Builds the host's Home Manager generation with --builders "" and verifies the
@@ -47,6 +48,7 @@ hm_user=${HM_USER:-devji}
 timeout=${EVAL_TIMEOUT:-300}
 verify_dir=
 live_dir=
+live_if_host=
 inventory=${HM_UNIT_INVENTORY:-$ROOT/inventory.toml}
 print_attr=
 
@@ -65,6 +67,7 @@ while [ $# -gt 0 ]; do
         shift
       fi
       ;;
+    --live-if-host) live_if_host=${2:-}; shift 2 ;;
     --inventory) inventory=${2:-}; shift 2 ;;
     --print-attr) print_attr=${2:-}; shift 2 ;;
     --help|-h) usage; exit 0 ;;
@@ -89,6 +92,26 @@ if not kind:
     print(f"hm-unit-gate: host {host} is not in {inventory}", file=sys.stderr)
     sys.exit(2)
 print(kind)
+PY
+}
+
+host_fqdn() { # HOST -> the inventory hostname, falling back to the host key
+  python3 - "$inventory" "$1" <<'PY'
+import sys
+import tomllib
+
+inventory, host = sys.argv[1], sys.argv[2]
+try:
+    with open(inventory, "rb") as f:
+        hosts = tomllib.load(f).get("hosts", {})
+except (OSError, tomllib.TOMLDecodeError) as exc:
+    print(f"hm-unit-gate: cannot read {inventory}: {exc}", file=sys.stderr)
+    sys.exit(2)
+record = hosts.get(host)
+if record is None:
+    print(f"hm-unit-gate: host {host} is not in {inventory}", file=sys.stderr)
+    sys.exit(2)
+print(record.get("hostname") or host)
 PY
 }
 
@@ -189,6 +212,39 @@ fi
 
 if [ -n "$live_dir" ]; then
   live_dir=${live_dir%/}
+  verify_units "$live_dir" live "$tmp/xdg" copy
+  verify_rc=$?
+  case "$verify_rc" in 0) exit 0 ;; 1) exit 1 ;; *) exit 2 ;; esac
+fi
+
+# --live-if-host is `checks:host`'s form: activated user units exist only on the
+# machine that owns them, so a remote HOST skips instead of reading the caller's
+# own directory and calling it that host's state. The identity is the inventory
+# `hostname` (vera -> vera-elven-goddess), not the key, and HM_UNIT_LOCAL_HOST
+# replaces `uname -n` so `checks:units:home:test` can prove both branches.
+if [ -n "$live_if_host" ]; then
+  command -v python3 >/dev/null 2>&1 || {
+    echo "hm-unit-gate: python3 is required to read the host identity from $inventory" >&2
+    exit 2
+  }
+  want=$(host_fqdn "$live_if_host") || exit "$?"
+  want=${want%%.*}
+  here=${HM_UNIT_LOCAL_HOST:-$(uname -n)}
+  here=${here%%.*}
+  if [ "$want" != "$here" ]; then
+    echo "hm-unit-gate[live]: SKIP $live_if_host ($want) — this machine is $here; see checks:host"
+    exit 0
+  fi
+  live_dir=${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user
+  live_dir=${live_dir%/}
+  if [ ! -d "$live_dir" ]; then
+    echo "hm-unit-gate[live]: SKIP — no activated unit directory at $live_dir"
+    exit 0
+  fi
+  if ! find "$live_dir" -maxdepth 1 \( -type f -o -type l \) \( -name '*.service' -o -name '*.timer' \) -print -quit | grep -q .; then
+    echo "hm-unit-gate[live]: SKIP — $live_dir holds no .service/.timer"
+    exit 0
+  fi
   verify_units "$live_dir" live "$tmp/xdg" copy
   verify_rc=$?
   case "$verify_rc" in 0) exit 0 ;; 1) exit 1 ;; *) exit 2 ;; esac

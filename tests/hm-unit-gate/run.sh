@@ -202,4 +202,66 @@ expect_attr "the resolved user is the one asked for" frieren \
 expect_refused "an unknown host is refused" ghost
 expect_refused "a kind with no Home Manager generation is refused" external-box
 
+# --- --live-if-host: only the owning machine may be probed -------------------
+# checks:host passes its HOST here, and a remote host must skip rather than read
+# the caller's own units and report them as that host's state. The owning host
+# must still go red on a stale unit, and the identity is the inventory `hostname`
+# (vera -> vera-elven-goddess), not the key. HM_UNIT_LOCAL_HOST stands in for
+# `uname -n` so this stays hermetic.
+cat >"$inventory" <<'TOML'
+[hosts.frieren]
+kind = "nixos"
+arch = "x86_64-linux"
+
+[hosts.vera]
+kind = "nixos"
+arch = "x86_64-linux"
+hostname = "vera-elven-goddess"
+TOML
+
+stale_home="$tmp/stale-home"
+mkdir -p "$stale_home/systemd/user"
+cat >"$stale_home/systemd/user/vdirsyncer.service" <<SERVICE
+[Unit]
+Description=vdirsyncer synchronization
+
+[Service]
+Type=oneshot
+ExecStart=$shell_path -c '
+  bin=/nonexistent/vdirsyncer
+'
+SERVICE
+cp "$units/vdirsyncer.timer" "$stale_home/systemd/user/vdirsyncer.timer"
+
+remote_out=$(HM_UNIT_LOCAL_HOST=frieren XDG_CONFIG_HOME="$stale_home" bash "$gate" --inventory "$inventory" --live-if-host vera 2>&1)
+remote_rc=$?
+case "$remote_out" in
+  *SKIP*vera*) [ "$remote_rc" -eq 0 ] || { echo "FAIL: remote host must skip, rc=$remote_rc" >&2; echo "$remote_out" >&2; exit 1; } ;;
+  *) echo "FAIL: --live-if-host vera from frieren did not skip" >&2; echo "$remote_out" >&2; exit 1 ;;
+esac
+echo "ok: --live-if-host skips a host that is not this machine (rc=$remote_rc)"
+
+local_out=$(HM_UNIT_LOCAL_HOST=frieren XDG_CONFIG_HOME="$stale_home" bash "$gate" --inventory "$inventory" --live-if-host frieren 2>&1)
+local_rc=$?
+if [ "$local_rc" -ne 1 ] || ! echo "$local_out" | grep -q 'hm-unit-gate\[live\]'; then
+  echo "FAIL: --live-if-host must probe the owning machine (rc=$local_rc)" >&2
+  echo "$local_out" >&2
+  exit 1
+fi
+echo "ok: --live-if-host probes the owning machine and stays red on the stale unit (rc=$local_rc)"
+
+mapped_rc=$(HM_UNIT_LOCAL_HOST=vera-elven-goddess XDG_CONFIG_HOME="$stale_home" bash "$gate" --inventory "$inventory" --live-if-host vera >/dev/null 2>&1; echo $?)
+if [ "$mapped_rc" -ne 1 ]; then
+  echo "FAIL: --live-if-host must match the inventory hostname (vera-elven-goddess), got rc=$mapped_rc" >&2
+  exit 1
+fi
+echo "ok: --live-if-host matches the inventory hostname, not just the key"
+
+absent_rc=$(HM_UNIT_LOCAL_HOST=frieren XDG_CONFIG_HOME="$tmp/absent-xdg" bash "$gate" --inventory "$inventory" --live-if-host frieren >/dev/null 2>&1; echo $?)
+if [ "$absent_rc" -ne 0 ]; then
+  echo "FAIL: a machine with no activated units must skip, got rc=$absent_rc" >&2
+  exit 1
+fi
+echo "ok: --live-if-host skips a machine with no activated unit directory"
+
 echo "PASS hm-unit-gate regression"

@@ -355,6 +355,18 @@ tasks:
     cmds:
       - systemctl --user start --wait lumi-debian-update.service
 
+  lumi:debian:sudoers:
+    desc: Install the narrowed devji sudoers spec on lumi (pinned apt lane only, retires NOPASSWD:ALL)
+    summary: >
+      Renders the canonical spec (lumi-control sudoers-spec), validates it with
+      visudo, installs it to /etc/sudoers.d/90-devji and proves both directions —
+      the true probe passes and a bare root command is refused. One-way door by
+      design — after the narrow spec lands, the install command itself is outside
+      the grant, so a later revision is a deliberate root act. Run once
+      interactively, never from a timer.
+    cmds:
+      - bash scripts/task/lumi-control.sh sudoers-apply
+
   lumi:vault:sync:
     desc: Clone or fast-forward the canonical Obsidian-Git-Sync vault through the bounded systemd lane
     summary: Starts lumi-vault-sync.service and waits for its result. The unit verifies the canonical remote and branch, uses gh's git credential helper with prompts disabled, and refuses dirty or diverged checkouts.

@@ -140,6 +140,7 @@ tasks:
       - task: checks:push-guard:callers
       - task: checks:lumi-vault-sync
       - task: checks:lumi-hm-update
+      - task: checks:lumi-sudoers
       - task: checks:notes
       - task: checks:site:published:blog:test
       - task: checks:tests:orphaned
@@ -3773,6 +3774,18 @@ tasks:
       exit 1 with HEAD unmoved. Local git, no network, ~2 s.
     cmds:
       - bash tests/lumi-vault-sync/run.sh
+
+  checks:lumi-sudoers:
+    desc: "[gate] lumi's devji sudoers spec is exactly the pinned apt lane — no env escape, no wildcard, escapes match runtime argv"
+    summary: >
+      Scoping sudo is theatre if the spec grants /usr/bin/env (a root shell in a
+      trench coat) or a bare apt-get, and it is broken if the backslash-escaped
+      sudoers arguments do not unescape to the exact argv cmd_debian_update runs
+      — sudoers wants ':'/'='/','/'\\' escaped in command arguments while matching
+      against unescaped argv. Eight static cases pin all of it plus the visudo
+      parse where one exists. No root, ~0.5 s.
+    cmds:
+      - bash tests/lumi-sudoers/run.sh
 
   checks:lumi-hm-update:
     desc: "[gate] The Home Manager lane aligns clean fast-forward submodule pins, or refuses local state"

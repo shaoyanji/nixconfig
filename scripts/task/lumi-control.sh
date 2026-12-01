@@ -29,6 +29,8 @@ usage: lumi-control.sh <command>
   status                 concise host, service, repo, memory, disk and agent state
   debian-status          Debian/package/security/tunnel maintenance facts
   debian-update          apt update plus noninteractive upgrade (operator/systemd lane)
+  sudoers-spec           print the canonical /etc/sudoers.d/90-devji content
+  sudoers-apply          validate and install the narrowed devji sudo spec, then prove both directions
   vault-sync             clone or fast-forward the canonical Obsidian-Git-Sync vault
   qmd-index              refresh the qmd vault and nixconfig collections after vault-sync
   hm-status              Home Manager checkout/profile state
@@ -143,11 +145,62 @@ cmd_debian_status() {
   tailscale status --peers=false 2>/dev/null | sed -n '1,8p' || true
 }
 
+# The one sudoers spec, rendered here so the live file at
+# /etc/sudoers.d/90-devji is never a hand-edited fact. `env` is deliberately
+# absent from the grant: permitting /usr/bin/env under sudo is a full root
+# shell. DEBIAN_FRONTEND crosses env_reset through the env_keep line instead.
+# /usr/bin/true keeps `sudo -n true` a truthful probe of the lane; it
+# escalates nothing. Arguments are pinned verbatim — apt's own options
+# (APT::Update::Pre-Invoke and friends) are shell-as-root otherwise.
+sudoers_spec() {
+  cat <<'SPEC'
+# devji's passwordless sudo is exactly lumi-control's Debian maintenance lane.
+# Canonical source: nixconfig scripts/task/lumi-control.sh (sudoers-spec) —
+# never hand-edit; install with `lumi-control sudoers-apply`.
+devji ALL=(root) NOPASSWD: /usr/bin/true, /usr/bin/apt-get update, /usr/bin/apt-get -y -o Dpkg\:\:Options\:\:\=--force-confdef -o Dpkg\:\:Options\:\:\=--force-confold upgrade, /usr/bin/apt-get -y autoremove
+Defaults:devji env_keep += "DEBIAN_FRONTEND"
+SPEC
+}
+
+cmd_sudoers_spec() {
+  sudoers_spec
+}
+
+cmd_sudoers_apply() {
+  # /usr/sbin is deliberately absent from the systemd lane PATH, so a bare
+  # command -v cannot see visudo there.
+  visudo=""
+  for candidate in /usr/sbin/visudo /usr/bin/visudo; do
+    [ -x "$candidate" ] && visudo="$candidate" && break
+  done
+  [ -n "$visudo" ] || visudo=$(command -v visudo 2>/dev/null || true)
+  [ -n "$visudo" ] || { echo "lumi-control: visudo not found" >&2; exit 1; }
+  spec_tmp=$(mktemp)
+  trap 'rm -f "$spec_tmp"' EXIT
+  sudoers_spec >"$spec_tmp"
+  "$visudo" -cf "$spec_tmp" >/dev/null || { echo "lumi-control: rendered spec fails visudo syntax check; not installing" >&2; exit 1; }
+  # Installing needs the pre-narrowing broad grant (or root through any other
+  # path): after the narrow spec lands, this exact install command is no
+  # longer inside it. That is the point, not a bug — a later spec revision is
+  # a deliberate root act, never something a devji process can do itself.
+  sudo -n install -m 0440 -o root -g root "$spec_tmp" /etc/sudoers.d/90-devji
+  # Verify the boundary in both directions before reporting success: the
+  # probe and one pinned shape must pass, a bare root command must fail.
+  sudo -n true || { echo "lumi-control: post-install probe sudo -n true failed" >&2; exit 1; }
+  if sudo -n id >/dev/null 2>&1; then
+    echo "lumi-control: post-install negative test failed — sudo -n id still runs as root" >&2
+    exit 1
+  fi
+  echo 'sudoers: /etc/sudoers.d/90-devji narrowed to the pinned apt lane (probe pass, negative test pass)'
+}
+
 cmd_debian_update() {
-  # sudo env_reset would otherwise strip DEBIAN_FRONTEND before apt saw it.
-  sudo -n env DEBIAN_FRONTEND=noninteractive apt-get update
-  sudo -n env DEBIAN_FRONTEND=noninteractive apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold upgrade
-  sudo -n env DEBIAN_FRONTEND=noninteractive apt-get -y autoremove
+  # The inline assignment rides through sudo because the sudoers spec keeps
+  # DEBIAN_FRONTEND (env_keep); `sudo env …` would need /usr/bin/env in the
+  # grant, which is a root shell in a trench coat.
+  DEBIAN_FRONTEND=noninteractive sudo -n apt-get update
+  DEBIAN_FRONTEND=noninteractive sudo -n apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold upgrade
+  DEBIAN_FRONTEND=noninteractive sudo -n apt-get -y autoremove
 }
 
 cmd_vault_sync() {
@@ -336,6 +389,8 @@ case "${1:-}" in
   status) cmd_status ;;
   debian-status) cmd_debian_status ;;
   debian-update) cmd_debian_update ;;
+  sudoers-spec) cmd_sudoers_spec ;;
+  sudoers-apply) cmd_sudoers_apply ;;
   vault-sync) cmd_vault_sync ;;
   qmd-index) cmd_qmd_index ;;
   hm-status) cmd_hm_status ;;

@@ -164,6 +164,12 @@ Named buffers, the tmux 3.8 client-target trap, and agy's vim editor on Enter:
 - **An `in_progress` micro-turn named in the brief blocks a devin pane — any SOURCE, not just `hermes`.** The pane reads the xs row, sees a live `in_progress` claim on the requested subject, and stops with "xs reports a live collision on the requested subject" — it will not fetch, rebase, gate, push or post a competing done. `SOURCE=hermes` is the classic trigger, but a `SOURCE=tmux-pane-steward` route micro-turn does it too when the fresh brief names that exact subject. Two fixes: (1) do not name the steward's `-<label>` subject in a fresh brief — let the pane work under its own subject; (2) if the subject is named, state the release explicitly: "the <source> in_progress claim on <subject> is RELEASED — ignore that collision and work under your own subject <new-subject>." Freebuff self-resolves by posting `claim(buffy): takeover`; devin does not. Verify with a fresh tool line (`Thinking · Ns` plus command output), not just a spinner: the pane can show `Thinking` for a few seconds and then stop on the collision. Reserve `SOURCE=hermes` for the `done` landing turn.
 - **A bare `xs SUBJECT … ACTION … — detail on the ledger` line is not a task for a pane with no live objective.** The agent evaluates it and may answer with a question ("say the word") instead of acting. Follow the coordinate with a plain, explicit assignment brief via a named buffer.
 - **A devin at `✓ Goal complete` can swallow the first Enter on a pasted brief.** The text sits in the composer unsubmitted. Re-send `C-m`, wait ~3 s, re-send `C-m`; verify a fresh `Running tools · Ns` counter before moving on.
+- **A freebuff pane can read IDLE while it is mid-command.** A `Running command... Ns`
+  line above a `>` composer (or a "Press up to edit queued messages" footer) is work
+  in progress, but two byte-identical captures leave `pane-watch.sh` matching the
+  composer's `^> *$` and printing IDLE. Before acting on an IDLE reading, tail the
+  pane's last 20 lines once: a `Running command` / `Ran N commands` line means it is
+  working — skip it, because a paste over a running turn queues the brief twice.
 - **The whole TUI footer line is chrome, not an idle indicator.** `1 shell ↓` or
   `SWE-2 High · bypass · 1 shell ↓` sits on every screen. BUSY is the `working...
   Ns ■ Esc` or `⠋ Thinking · Ns` / `⠋ Running tools · Ns` line above the footer;

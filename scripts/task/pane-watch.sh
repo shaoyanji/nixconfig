@@ -28,9 +28,16 @@ if [ -z "$targets" ]; then
   exit 0
 fi
 
+capture_pane() {
+  tmux capture-pane -t "$1" -p 2>/dev/null | grep -v '^$' | tail -n 12
+}
+
+busy_re='working\.\.\.|working\.\.|■ Esc|esc twice to interrupt|running command|running \(|Thinking ·|Running tools ·|Typing ·|editing files|running tools'
+idle_re='Enter a coding task|Add to the current task|for commands|Ask Devin to build|Ask Devin to|^> *$|^❭'
+
 while IFS='|' read -r p cmd; do
   [ -n "$p" ] || continue
-  out=$(tmux capture-pane -t "$p" -p 2>/dev/null | grep -v '^$' | tail -n 12)
+  out=$(capture_pane "$p")
   # ssh pane: drive only when the capture shows an agent TUI. A raw remote shell
   # has none of these markers and is never typed into.
   if [ "$cmd" = "ssh" ]; then
@@ -41,9 +48,21 @@ while IFS='|' read -r p cmd; do
   fi
   # Match active TUI working/thinking indicators only — avoid raw Braille chars
   # like ⠿/⢿ that appear in Devin's static ASCII header logo.
-  if grep -qiE "working\.\.\.|working\.\.|■ Esc|esc twice to interrupt|running command|running \(|Thinking ·|Running tools ·|Typing ·|editing files|running tools" <<<"$out" ; then
-    echo "BUSY: $p"
-  elif grep -qE "Enter a coding task|Add to the current task|for commands|Ask Devin to build|Ask Devin to|^> *$|^❭" <<<"$out" ; then
+  if grep -qiE "$busy_re" <<<"$out" ; then
+    sleep 2
+    next=$(capture_pane "$p")
+    work=$(grep -iE "$busy_re" <<<"$out" || true)
+    work_next=$(grep -iE "$busy_re" <<<"$next" || true)
+    if [ -n "$work_next" ] && [ "$work" != "$work_next" ]; then
+      echo "BUSY: $p"
+    elif [ "$out" = "$next" ] && grep -qE "$idle_re" <<<"$next" ; then
+      echo "IDLE: $p"
+    elif [ -z "$work_next" ] && grep -qE "$idle_re" <<<"$next" ; then
+      echo "IDLE: $p"
+    else
+      echo "UNKNOWN: $p"
+    fi
+  elif grep -qE "$idle_re" <<<"$out" ; then
     echo "IDLE: $p"
   else
     echo "UNKNOWN: $p"

@@ -3,10 +3,10 @@
 # pane-idle-watch cron reads to decide what to drive.
 #
 # What it pins, because each is a mistake on record or one keystroke away:
-#   * a state comes from the capture's working/thinking line or composer text,
-#     never from a timer's magnitude and never from the footer — the footer
-#     (`SWE-2 High · bypass · 1 shell ↓  ctrl+o to expand edits`) and Devin's
-#     static Braille header sit on every screen, busy or idle;
+#   * a state comes from the composer text or a working/thinking/tool line that
+#     advances across two samples, never from a timer's magnitude. Footer chrome
+#     is not a state either: (`SWE-2 High · bypass · 1 shell ↓  ctrl+o to expand edits`)
+#     and Devin's static Braille header sit on every screen, busy or idle;
 #   * an `ssh` pane is included and classified, never blanket-skipped: a
 #     capture showing an agent TUI is IDLE/BUSY (a pane attached to delphi's
 #     freebuff over the tunnel stays driveable), a raw remote shell is SKIP and
@@ -32,8 +32,9 @@ script="$repo/scripts/task/pane-watch.sh"
 [ -f "$script" ] || { echo "fixture: $script missing" >&2; exit 2; }
 
 expected="an idle composer reads IDLE
-a working timer reads BUSY
-a thinking spinner reads BUSY
+an advancing working timer reads BUSY
+an advancing thinking spinner reads BUSY
+a stale typing timer beside a live composer reads IDLE
 a capture with no marker reads UNKNOWN
 no window list is one UNKNOWN line at exit 0
 a blank target row is skipped
@@ -77,12 +78,26 @@ case "${1:-}" in
     while [ $# -gt 0 ]; do
       case "$1" in -t) target="$2"; shift 2 ;; *) shift ;; esac
     done
-    [ -f "${TMUX_STUB_CAPTURES:?}/$target" ] && cat "$TMUX_STUB_CAPTURES/$target"
+    count_file="$TMUX_STUB_CAPTURES/$target.count"
+    n=0
+    [ -f "$count_file" ] && n=$(cat "$count_file")
+    n=$((n + 1))
+    printf '%s' "$n" >"$count_file"
+    if [ -f "${TMUX_STUB_CAPTURES:?}/$target.$n" ]; then
+      cat "$TMUX_STUB_CAPTURES/$target.$n"
+    elif [ -f "${TMUX_STUB_CAPTURES:?}/$target" ]; then
+      cat "$TMUX_STUB_CAPTURES/$target"
+    fi
     ;;
 esac
 exit 0
 STUB
 chmod +x "$work/bin/tmux"
+cat >"$work/bin/sleep" <<'STUB'
+#!/usr/bin/env bash
+exit 0
+STUB
+chmod +x "$work/bin/sleep"
 
 scenario() { # name
   mkdir -p "$work/$1/captures"
@@ -95,6 +110,7 @@ watch() { # scenario [env...]
   local name="$1"
   shift
   : >"$log"
+  rm -f "$work/$name/captures"/*.count
   out="$(
     env "$@" PATH="$work/bin:$PATH" TMUX_STUB_LOG="$log" \
       TMUX_STUB_CAPTURES="$work/$name/captures" \
@@ -134,14 +150,27 @@ check "an idle composer reads IDLE" idle 'IDLE: agents:2.0'
 scenario working
 target working 'agents:2.0|bash'
 pane working 'agents:2.0' '⠋ working... 12s  ■ Esc'
+pane working 'agents:2.0.2' '⠋ working... 13s  ■ Esc'
 watch working
-check "a working timer reads BUSY" working 'BUSY: agents:2.0'
+check "an advancing working timer reads BUSY" working 'BUSY: agents:2.0'
 
 scenario thinking
 target thinking 'agents:2.0|bash'
 pane thinking 'agents:2.0' '⠋ Thinking · 8s (esc twice to interrupt)'
+pane thinking 'agents:2.0.2' '⠋ Thinking · 9s (esc twice to interrupt)'
 watch thinking
-check "a thinking spinner reads BUSY" thinking 'BUSY: agents:2.0'
+check "an advancing thinking spinner reads BUSY" thinking 'BUSY: agents:2.0'
+
+scenario stale-typing
+target stale-typing 'agents:4.0|bash'
+pane stale-typing 'agents:4.0' 'compacted output above
+⠋ Typing · 12s
+❭'
+pane stale-typing 'agents:4.0.2' 'compacted output above
+⠋ Typing · 12s
+❭'
+watch stale-typing
+check "a stale typing timer beside a live composer reads IDLE" stale-typing 'IDLE: agents:4.0'
 
 scenario unknown
 target unknown 'agents:2.0|bash'
@@ -173,6 +202,8 @@ scenario ssh-busy
 target ssh-busy 'agents:3.0|ssh'
 pane ssh-busy 'agents:3.0' '❭ deploy the gate
 ⠋ Running tools · 31s'
+pane ssh-busy 'agents:3.0.2' '❭ deploy the gate
+⠋ Running tools · 32s'
 watch ssh-busy
 check "an ssh pane showing a working timer reads BUSY" ssh-busy 'BUSY: agents:3.0'
 
@@ -211,6 +242,7 @@ target multi 'agents:1.0|bash'
 target multi 'agents:2.0|bash'
 pane multi 'agents:1.0' '  Add to the current task'
 pane multi 'agents:2.0' '⠋ working... 3s  ■ Esc'
+pane multi 'agents:2.0.2' '⠋ working... 4s  ■ Esc'
 watch multi
 check "several panes report in window order" multi 'IDLE: agents:1.0
 BUSY: agents:2.0'

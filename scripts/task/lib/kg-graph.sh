@@ -102,31 +102,33 @@ kg_graph_path() {
 
   if [ "$refresh" = 1 ] || [ ! -s "$path" ]; then
     mkdir -p "$cache"
-    # temp file + rename: a reader that races the eval would otherwise see a
-    # half-written JSON, and jq would report a parse error rather than a miss.
-    if ! (cd "$REPO" && kg_eval_graph) >"$path.tmp" 2>"$path.err"; then
-      if grep -q 'task-list.json.drv\|local builds are disabled' "$path.err" 2>/dev/null; then
+    # pid-unique temp + rename: a reader that races the eval would otherwise see a
+    # half-written JSON, and two concurrent writers would otherwise mv the same
+    # shared temp — the second loses it mid-run. Content is keyed by rev+digest,
+    # so identical writers may still finish in any order; last rename wins.
+    if ! (cd "$REPO" && kg_eval_graph) >"$path.tmp.$$" 2>"$path.err.$$"; then
+      if grep -q 'task-list.json.drv\|local builds are disabled' "$path.err.$$" 2>/dev/null; then
         echo "kg-graph: materialising the bounded task-list witness, then retrying the eval" >&2
-        if (cd "$REPO" && bash scripts/task/checks-compile.sh task-list) >"$path.compile" 2>&1 &&
-          (cd "$REPO" && kg_eval_graph) >"$path.tmp" 2>"$path.err"; then
-          rm -f "$path.compile"
+        if (cd "$REPO" && bash scripts/task/checks-compile.sh task-list) >"$path.compile.$$" 2>&1 &&
+          (cd "$REPO" && kg_eval_graph) >"$path.tmp.$$" 2>"$path.err.$$"; then
+          rm -f "$path.compile.$$"
         else
           echo "kg-graph: task-list materialisation or the retry failed" >&2
-          sed 's/^/  /' "$path.compile" >&2 || true
-          sed 's/^/  /' "$path.err" >&2 || true
-          rm -f "$path.tmp" "$path.err" "$path.compile"
+          sed 's/^/  /' "$path.compile.$$" >&2 || true
+          sed 's/^/  /' "$path.err.$$" >&2 || true
+          rm -f "$path.tmp.$$" "$path.err.$$" "$path.compile.$$"
           return 1
         fi
       else
-        rm -f "$path.tmp"
+        rm -f "$path.tmp.$$"
         echo "kg-graph: evaluating .#knowledgeGraph.graph failed" >&2
-        sed 's/^/  /' "$path.err" >&2 || true
-        rm -f "$path.err"
+        sed 's/^/  /' "$path.err.$$" >&2 || true
+        rm -f "$path.err.$$"
         return 1
       fi
     fi
-    rm -f "$path.err"
-    mv "$path.tmp" "$path"
+    rm -f "$path.err.$$"
+    mv "$path.tmp.$$" "$path"
     # One file per distinct working-tree content: bounded by a week, so an
     # afternoon of editing cannot leave a directory of graphs nobody will read.
     find "$cache" -maxdepth 1 -name 'kg-*.json' -type f -mtime +7 -delete 2>/dev/null || true

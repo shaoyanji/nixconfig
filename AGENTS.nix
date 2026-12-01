@@ -8294,10 +8294,10 @@
     classification-gate-placement = {
       title = "Move the systemd classification gate out of host eval, or keep paying 314 MiB for its guarantee";
       kind = "proposal";
-      status = "PROPOSED";
+      status = "SUPERSEDED";
       priority = "P2";
-      date = "2026-11-27";
-      summary = "systemd-policy costs ~314 MiB of every host eval because its assertion force-reads the full unit set; moving it beside checks:units drops the desktop gate under 1 GiB, but enforcement then depends on wiring the new gate into CI and the deploy chain, which is why this is an operator safety call.";
+      date = "2026-12-01";
+      summary = "A 2026-11-27 estimate put systemd-policy at ~314 MiB of host eval; moving it beside the then-unwired checks:units would silently lose enforcement. Superseded by the measured verdict.";
       from = ["eval-cost-ladder"];
       refs = {
         modules = ["modules/systemd-policy.nix" "scripts/task/chain-profile.sh" "scripts/task/unit-gate.sh" "flake/host-check.nix"];
@@ -8305,32 +8305,36 @@
         docs = ["docs/control-plane-vision.md" "docs/nix-patterns.md"];
       };
       body = ''
-        Reproduce the costs: `bash scripts/task/chain-profile.sh base nixos dms` with
-        and without `systemd-policy` in EXTRA_NIX's hmUserFeatures force. Measured
-        2026-11-27: systemd-policy is ~314 MiB of the 1176 MiB desktop gate — the
-        only feature whose cost is a full-config force, because its assertion
-        reads every user unit plus osConfig.systemd.services, and that read IS
-        the check.
+        Asked whether systemd-policy's assertion should leave host eval. The
+        2026-11-27 estimate was ~314 MiB of the 1176 MiB desktop gate. Moving it
+        beside checks:units was unsafe because that gate was wired nowhere.
+        The replacement note measures the cost and records the verdict.
+      '';
+    };
+    classification-gate-stays-in-host-eval = {
+      title = "The classification gate stays in host eval";
+      kind = "reference";
+      status = "DELIVERED";
+      date = "2026-12-01";
+      summary = "Independent frieren evals put systemd-policy at ~381 MiB, above the 314 MiB estimate. The gate stays in host eval because checks:units is not wired into CI or deployment; moving it now would silently lose enforcement.";
+      supersedes = ["classification-gate-placement"];
+      refs = {
+        modules = ["modules/systemd-policy.nix" "scripts/task/chain-profile.sh" "scripts/task/unit-gate.sh" "flake/host-check.nix"];
+        tasks = ["checks:units" "checks:host" "checks:quick"];
+        docs = ["docs/control-plane-vision.md" "docs/nix-patterns.md"];
+      };
+      body = ''
+        Verdict: keep the gate in host eval; the force is the enforcement.
+        Frieren, 2026-12-01, one bounded nix eval at a time (180 s, no build):
+        `bash scripts/task/chain-profile.sh base nixos dms` measured 11.7 s /
+        1135 MiB and 5.6 s / 1092 MiB. With EXTRA_NIX forcing desktop
+        `fleet.hmUserFeatures` minus `systemd-policy`, it measured 4.4 s / 750
+        MiB and 4.4 s / 716 MiB. The mean delta is 380.5 MiB.
 
-        Options:
-        A. Status quo — assertion stays in the host eval. Every checks:host, CI
-           hostChecks build and deploy re-gate pays the 314 MiB; a violating
-           config cannot reach a switch, because every path to one forces
-           assertions.
-        B. Move beside checks:units — one force, two verdicts; desktop gate drops
-           under 1 GiB. Safety then depends entirely on wiring, and checks:units
-           is today wired NOWHERE — not CI, not the deploy chain. Moving without
-           wiring is a silent enforcement regression. Wiring means the CI
-           per-host job, the warm-host/activate re-gate, and a checks:quick
-           smoke that keeps both honest.
-        C. Enforcement flag (off local, on CI) — rejected: dev/CI drift trains
-           bypassing, and the failure surfaces where it is hardest to fix.
-        D. Shrink the force — rejected: the force is the check, not overhead.
-
-        Operator decision: is 314 MiB per host eval the price of a guarantee, or
-        does the fleet wire B properly? Exit if B: checks:host on a desktop under
-        1 GiB AND the classification gate green in CI per host — both, never one.
-        No gate change without sign-off.
+        `checks:units` proves only systemd-analyze acceptance; neither CI nor
+        warm/activate invokes it. Until a semantic replacement is wired into
+        both and `checks:quick`, removing the assertion lets a violation reach
+        a switch.
       '';
     };
     workerbase-devops-submitted-2026-11-27 = {

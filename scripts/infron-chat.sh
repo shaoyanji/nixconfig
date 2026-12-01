@@ -2,7 +2,7 @@
 # infron — one chat call on the Infron route, primary model then its backup.
 #
 # The route (llm.onerouter.pro) serves two `:free` ids that the fleet runs as its
-# workhorses: deepseek-v4-flash-0731 as the primary and qwen3.8-27b as the backup.
+# workhorses: kimi-k3.1-pro as the primary and qwen3.8-27b as the backup.
 # Both are billed at zero, and the account holds a $5 balance that nothing tops
 # up, so every caller needs the same two facts — which model answers first, and
 # what to fall back to. This is that one place: a script calls `infron` instead of
@@ -11,7 +11,7 @@
 # Usage:
 #   infron "explain this error"
 #   printf '%s' "$diff" | infron --system "review this patch"
-#   infron --model deepseek/deepseek-v4-flash-0731:free --max-tokens 256 "…"
+#   infron --model moonshotai/kimi-k3.1-pro:free --max-tokens 256 "…"
 #   infron --json "…"                 # raw API body instead of the content
 #
 # Environment:
@@ -34,7 +34,7 @@ set -uo pipefail
 
 BASE="${INFRON_BASE_URL:-https://llm.onerouter.pro/v1}"
 BASE="${BASE%/}"
-PRIMARY="${INFRON_MODEL:-deepseek/deepseek-v4-flash-0731:free}"
+PRIMARY="${INFRON_MODEL:-moonshotai/kimi-k3.1-pro:free}"
 BACKUP="${INFRON_BACKUP_MODEL:-qwen/qwen3.8-27b:free}"
 SYSTEM=""
 MAX_TOKENS=1024

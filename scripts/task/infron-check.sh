@@ -16,7 +16,7 @@ set -uo pipefail
 
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 helper="$repo/scripts/infron-chat.sh"
-free_primary="deepseek/deepseek-v4-flash-0731:free"
+free_primary="moonshotai/kimi-k3.1-pro:free"
 free_backup="qwen/qwen3.8-27b:free"
 fail=0
 
@@ -352,7 +352,7 @@ echo "== reasonix provider"
 rx="$HOME/.reasonix/config.toml"
 wrapper="$repo/scripts/infron-subagent.sh"
 if [ -f "$wrapper" ]; then
-  if grep -q 'INFRON_MODEL:-deepseek/deepseek-v4-flash-0731:free' "$wrapper"; then
+  if grep -q 'INFRON_MODEL:-moonshotai/kimi-k3.1-pro:free' "$wrapper"; then
     ok "the wrapper defaults to the :free primary"
   else
     bad "the wrapper does not default to the :free primary"

@@ -99,10 +99,6 @@ in {
         init.defaultBranch = "master";
         pull.rebase = true;
         push.autoSetupRemote = true;
-        # No credential.helper line here: `programs.gh` (enabled below) already
-        # writes `credential."https://github.com".helper` declaratively through
-        # its gitCredentialHelper option — a second string definition collides
-        # with its list form and fails the eval.
         # Deliberately OFF. `true` here caused three failures, all measured:
         #   - with `pull.rebase` above, a pull rebased inside `modules/secrets`
         #     and left that checkout on a detached HEAD, so a later commit there

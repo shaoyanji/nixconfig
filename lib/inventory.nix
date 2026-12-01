@@ -78,17 +78,12 @@
       mac = str "";
       tailscale_ip = str "";
       domain = str "";
-      # The provider-side NAT forward for a host behind a shared IPv4 (lumi):
-      # `nat_ip`:`nat_ssh_port` is the public fallback path when the tailnet is
-      # down. Empty/absent means the host has no such forward.
       nat_ip = str "";
       nat_ssh_port = mkOption {
         type = types.nullOr types.port;
         default = null;
       };
       ssh_alias = str "";
-      # The provider's own machine id (LiveTerminal `vps_…` for vera), when an
-      # access path must name it exactly — `lt ssh proxy` rejects the VPS name.
       external_id = str "";
       tailscale_hostname = str "";
       # The fleet's tailnet suffix, declared only by hosts that publish links.

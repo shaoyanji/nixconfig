@@ -1,20 +1,4 @@
-# `user.ssh-fleet`: the fleet's ssh client shape as data.
-#
-# Three families of entries, all compiled from inventory.toml (never retype a
-# host fact here):
-#
-#   1. `ssh <host>` for every active tailnet host — HostName pinned to the
-#      tailscale IPv4, which never changes, so the entry survives a MagicDNS
-#      hiccup. This is the same shape `ssh delphi` already had implicitly.
-#   2. `ssh <domain>` for a NAT host's public fallback (lumi.bountystash.com →
-#      the provider forward nat_ip:nat_ssh_port) — the tailnet stays primary,
-#      this is the path when tailscaled is down.
-#   3. `ssh vera` — vera sits behind LiveTerminal's relay and only lumi carries
-#      the `lt` binary, so every other host pipes through `ssh lumi` into
-#      `lt ssh proxy`. On lumi itself the proxy is direct. Authentication to
-#      vera is plain fleet keys: /home/dev/.ssh/authorized_keys on vera carries
-#      the canonical list (installed imperatively 2026-12-01; vera is a mutable
-#      sandbox, redo after a vera rebuild).
+# Field truth: lib/inventory.nix; vera procedure: .agents/skills/vera/SKILL.md.
 {
   lib,
   fleetHost ? null,
@@ -24,13 +8,16 @@
   userConstants = import ../global/user.nix;
   hosts = inventory.hosts;
 
-  tailnetHosts = lib.filterAttrs (
-    _: h:
-      (h.status or "") == "active"
-      && (h.network.tailscale or false)
-      && (h.network.tailscale_ip or "") != ""
-      && (h.kind or "") != "external"
-  ) hosts;
+  tailnetHosts =
+    lib.filterAttrs (
+      _: h:
+        (h.status or "")
+        == "active"
+        && (h.network.tailscale or false)
+        && (h.network.tailscale_ip or "") != ""
+        && (h.kind or "") != "external"
+    )
+    hosts;
 
   aliasFor = name: h:
     if (h.network.ssh_alias or "") != ""
@@ -47,7 +34,6 @@
     })
     tailnetHosts;
 
-  # NAT public fallback entries: `ssh <domain>` rides the provider forward.
   natEntries =
     lib.mapAttrs' (
       _: h: {
@@ -64,7 +50,8 @@
     )
     (lib.filterAttrs (
         _: h:
-          (h.status or "") == "active"
+          (h.status or "")
+          == "active"
           && (h.network.domain or "") != ""
           && (h.network.nat_ip or "") != ""
       )
@@ -82,20 +69,14 @@
       // (
         if fleetHost == "lumi"
         then {
-          # lumi carries the lt binary: no loopback hop.
           ProxyCommand = ltProxy;
         }
         else {
-          # Every other host pipes through lumi, the fleet's one lt tunnel gate.
           ProxyCommand = "ssh -o BatchMode=yes lumi \"${ltProxy}\"";
         }
       );
   };
 in {
-  # On lumi, `lt ssh-config` owns ~/.ssh/config (the Include of
-  # ~/.ssh/liveterminal.conf is what the `.lt.internal` aliases and every
-  # `task vera:*` lane resolve through), so Home Manager must not rewrite that
-  # file there. lumi's own `ssh vera` shape is already the direct lt path.
   programs.ssh = {
     enable = lib.mkDefault (fleetHost != "lumi");
     settings = tailnetEntries // natEntries // veraEntries;

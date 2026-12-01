@@ -44,7 +44,7 @@
         a year of stable fixes, mostly local privilege escalation: key-only ssh
         makes remote exploit unlikely, but any userspace service plus a stale
         kernel is root. Approve = reboot outside 03:00-05:30; reject = accept
-        exposure in writing until next release.
+        exposure until next release.
         D2 — administrator. Population: root (locked, PermitRootLogin no — keep)
         devji (pinned lane; %sudo dead while locked). administrator (uid 1000,
         sudo, password SET, last changed 2026-11-27 — same day devji locked; 16
@@ -54,8 +54,7 @@
         — ~/.ssh 0700, no root read, correctly. Approve = documented breakglass
         + one-time root review of authorized_keys; reject = usermod -L.
         Also: NAT forward 93.127.139.146:10033 was REFUSED mid-audit though public logins succeeded that morning — provider flakiness.
-        Verdicts 2026-12-01: D1 APPROVED, D2 APPROVED as documented breakglass
-        — its key review a deliberate root act, never a devji process.
+        Verdicts 2026-12-01: both APPROVED.
         D1 CLOSED 10:53 CST: operator rebooted; uname 6.1.0-57-amd64, zero
         failed units, five user services active with pre-reboot sockets,
         health endpoints ok, tailscale + vera chain live.

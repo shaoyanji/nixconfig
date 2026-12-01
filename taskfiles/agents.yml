@@ -629,6 +629,24 @@ tasks:
     cmds:
       - bash scripts/task/agents-tmux.sh list
 
+  agents:panes:rebuild:
+    desc: "Rebuild the agent panes in window order from the inventory roster (plan by default, APPLY=1 rebuilds)"
+    summary: >
+      scripts/task/panes-rebuild.sh — the roster is `[panes]` in inventory.toml,
+      compiled to `.#inventory.panes`: window order, each window's agent and host,
+      and the tmux session a remote window attaches to (`-A`: attach a live lumi
+      session, never twin it). Addresses come from the host row. `plan`
+      (default) prints the exact tmux/ssh command per window and
+      whether the session exists; `APPLY=1` creates it and reports each pane
+      BUSY / IDLE / DEAD via pane-watch.sh, where only BUSY is trusted.
+      Vars: APPLY=1, RECREATE=1, VERIFY_S=. Exits: 1 pane never came up,
+      3 session alive, 4 not the roster's host.
+    vars:
+      MODE: '{{.MODE | default "plan"}}'
+      APPLY: '{{.APPLY | default "0"}}'
+    cmds:
+      - MODE="{{.MODE}}" APPLY="{{.APPLY}}" bash scripts/task/panes-rebuild.sh "{{.MODE}}"
+
   agents:pane:backoff:
     desc: "Systemd-style escalating backoff state for agent panes"
     summary: >

@@ -72,9 +72,12 @@ one-line nudges, one consolidated poll; the pane pulls detail from xs itself):
    and push to origin/main. Re-drive on the next IDLE.
 
 **All-`UNKNOWN` is the signature of a dead tmux server**, not a broken script: a
-gateway restart or reboot kills the server and every pane with it. Check `tmux ls`
-and `ps aux | grep tmux` before touching the script, then rebuild the session and
-relaunch the agents.
+reboot kills every pane with it. Check `tmux ls` before touching the script, then
+`task agents:panes:rebuild` — the roster (`.#inventory.panes` from `[panes]` in
+inventory.toml) holds window order, each window's agent and host, and the session a
+remote window attaches to (`-A`: attach a live lumi session, never twin it).
+`APPLY=1` rebuilds, `RECREATE=1` is the destructive path, and a pane is trusted
+only when `pane-watch.sh` reads BUSY — IDLE is alive with no turn running.
 
 **Cron lacks `TMUX_TMPDIR`**, so `tmux` looks in `/tmp/tmux-1000/` while the
 socket lives in `/run/user/1000/tmux-1000/`. `pane-watch.sh` must export

@@ -1,0 +1,181 @@
+#!/usr/bin/env bash
+# panes-rebuild — rebuild the agent session from the compiled pane roster.
+#
+# The roster is data: `[panes]` in inventory.toml, compiled and validated to
+# `.#inventory.panes` by lib/inventory.nix. It carries the window order, the
+# agent each window runs, the host it runs on, and — for a remote window — the
+# tmux session to attach-or-create. No address is spelled anywhere in this
+# script: the ssh target and port come off the host row, so a moved host is one
+# inventory edit and the session follows.
+#
+#   panes-rebuild.sh [plan|apply]     # default plan; APPLY=1 also means apply
+#
+# plan prints the exact tmux/ssh command per window and whether the session
+# already exists — the dry run that says what would happen. apply creates the
+# session and its windows in roster order, then reports every pane through
+# scripts/task/pane-watch.sh as BUSY, IDLE or DEAD. Only BUSY is trusted: IDLE
+# is an agent that came up and has no turn running, so its work has not started,
+# and a window existing proves nothing at all.
+#
+# Env: APPLY=1 (apply), RECREATE=1 (kill a live session first — destructive),
+#      VERIFY_S= (seconds to wait for the panes to come up, default 20).
+# Exit: 0 planned, or rebuilt with no dead pane · 1 a pane never came up ·
+#       2 usage or roster invalid · 3 the session already exists · 4 this is not
+#       the roster's host.
+set -euo pipefail
+
+ROOT=$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
+cd "$ROOT"
+
+die() { printf 'panes-rebuild: %s\n' "$*" >&2; exit "${2:-2}"; }
+command -v tmux >/dev/null || die "tmux is not on PATH"
+command -v nix >/dev/null || die "nix is not on PATH"
+command -v jq >/dev/null || die "jq is not on PATH"
+
+# A cron or tool shell inherits no TMUX_TMPDIR, and without it every capture
+# reads UNKNOWN while the server is alive.
+export TMUX_TMPDIR="${TMUX_TMPDIR:-/run/user/1000}"
+
+mode=${1:-plan}
+[ "${APPLY:-0}" = "1" ] && mode=apply
+case "$mode" in plan | apply) ;; *) die "usage: panes-rebuild.sh [plan|apply]" ;; esac
+
+roster=$(nix eval --json .#inventory.panes 2>/dev/null) ||
+  die "cannot read .#inventory.panes (the flake eval failed; run \`nix eval --json .#inventory.panes\` to see why)"
+session=$(jq -r '.session // ""' <<<"$roster")
+roster_host=$(jq -r '.host // ""' <<<"$roster")
+[ -n "$session" ] || die "the roster declares no session"
+mapfile -t windows < <(jq -c '.windows | sort_by(.window)[]' <<<"$roster")
+[ "${#windows[@]}" -gt 0 ] || die "the roster declares no windows"
+
+me=$(hostname -s)
+[ "$roster_host" = "$me" ] ||
+  printf 'panes-rebuild: %s belongs to %s, not %s — this prints the plan only\n' \
+    "$session" "$roster_host" "$me" >&2
+if [ "$mode" = apply ] && [ "$roster_host" != "$me" ]; then
+  printf 'panes-rebuild: the session belongs to %s; run this there\n' "$roster_host" >&2
+  exit 4
+fi
+
+# One line of plan per window: index, name, host, and the argv tmux will run.
+# tmux executes a window command through `sh -c`, so the string assembled here
+# is quoted once, with printf %q, and never re-split on the way in.
+declare -a plan
+for w in "${windows[@]}"; do
+  idx=$(jq -r '.window' <<<"$w")
+  name=$(jq -r '.name' <<<"$w")
+  host=$(jq -r '.host' <<<"$w")
+  dir=$(jq -r '.dir // ""' <<<"$w")
+  cmd=$(jq -r '.command' <<<"$w")
+  dir="${dir/#\~/$HOME}"
+  [ -n "$dir" ] || die "window $idx ('$name') has no directory"
+  if [ "$(jq -r '.local' <<<"$w")" = "true" ]; then
+    transport="local"
+    disp="$cmd"
+    cmdstr=$(printf 'sh -c %q' "$cmd")
+  else
+    remote_session=$(jq -r '.session // ""' <<<"$w")
+    [ -n "$remote_session" ] ||
+      die "window $idx ('$name') is on $host but names no remote tmux session"
+    port=$(jq -r '.port // 0' <<<"$w")
+    ssh_argv=(ssh -t)
+    [ "$port" = "0" ] || ssh_argv+=(-p "$port")
+    ssh_argv+=("$(jq -r '.ssh' <<<"$w")" tmux new-session -A -s "$remote_session" -c "$dir" "$cmd")
+    if [ "$port" = "0" ]; then
+      transport="ssh $(jq -r '.ssh' <<<"$w") → $host:$remote_session"
+      disp="ssh -t $(jq -r '.ssh' <<<"$w") tmux new-session -A -s $remote_session -c $dir '$cmd'"
+    else
+      transport="ssh $(jq -r '.ssh' <<<"$w") -p $port → $host:$remote_session"
+      disp="ssh -t -p $port $(jq -r '.ssh' <<<"$w") tmux new-session -A -s $remote_session -c $dir '$cmd'"
+    fi
+    cmdstr=$(printf '%q ' "${ssh_argv[@]}")
+    cmdstr=${cmdstr% }
+  fi
+  plan+=("$idx|$name|$host|$dir|$transport|$disp|$cmdstr")
+done
+
+printf 'session  %s on %s\n' "$session" "$roster_host"
+printf 'workdir  %s\n' "$(jq -r '.workdir // ""' <<<"$roster")"
+printf '\n%-2s %-14s %-7s %s\n' "#" "WINDOW" "HOST" "WHAT WOULD RUN"
+for p in "${plan[@]}"; do
+  IFS='|' read -r idx name host dir transport disp _ <<<"$p"
+  printf '%-2s %-14s %-7s %s\n' "$idx" "$name" "$host" "$transport"
+  printf '%-26s %s  (cwd %s)\n' "" "$disp" "$dir"
+done
+printf '\n'
+
+if tmux has-session -t "=$session" 2>/dev/null; then
+  printf 'existing %s: %s\n' "$session" \
+    "$(tmux list-windows -t "=$session" -F '#{window_index}:#{window_name}' 2>/dev/null | paste -sd' ' -)"
+  if [ "$mode" = plan ]; then
+    printf 'apply would refuse: the session is alive (RECREATE=1 kills and rebuilds it)\n'
+    exit 3
+  fi
+  if [ "${RECREATE:-0}" != "1" ]; then
+    printf 'panes-rebuild: %s is already alive; pass RECREATE=1 to kill it and rebuild (destructive)\n' "$session" >&2
+    exit 3
+  fi
+  tmux kill-session -t "=$session"
+  printf 'killed %s\n' "$session"
+fi
+
+if [ "$mode" = plan ]; then
+  printf 'plan only — no session created. APPLY=1 creates it.\n'
+  exit 0
+fi
+
+first=1
+for p in "${plan[@]}"; do
+  IFS='|' read -r idx name host dir transport disp cmdstr <<<"$p"
+  if [ "$first" = 1 ]; then
+    tmux new-session -d -s "$session" -n "$name" -c "$dir" "$cmdstr"
+    first=0
+  else
+    tmux new-window -d -t "$session:$idx" -n "$name" -c "$dir" "$cmdstr"
+  fi
+  printf 'created %s:%s (%s, %s)\n' "$session" "$idx" "$name" "$host"
+done
+
+# The verdict half. pane-watch is the judge of a pane, not a window list, and it
+# already knows the idle and busy shapes of these TUIs.
+state_of() {
+  awk -v t="$1" '$2 == t {print $1; exit}' <<<"$watch_out"
+}
+watch_out=""
+deadline=$(( $(date +%s) + ${VERIFY_S:-20} ))
+while :; do
+  watch_out=$(bash scripts/task/pane-watch.sh 2>/dev/null || true)
+  dead=0
+  for p in "${plan[@]}"; do
+    IFS='|' read -r idx _name _host _dir _transport _disp _cmdstr <<<"$p"
+    case "$(state_of "$session:$idx.1")" in
+      BUSY | IDLE) ;;
+      *) dead=$((dead + 1)) ;;
+    esac
+  done
+  [ "$dead" = 0 ] && break
+  [ "$(date +%s)" -lt "$deadline" ] || break
+  sleep 2
+done
+
+printf '\n%-2s %-14s %s\n' "#" "WINDOW" "PANE"
+failed=0
+for p in "${plan[@]}"; do
+  IFS='|' read -r idx name _host _dir _transport _disp _cmdstr <<<"$p"
+  s=$(state_of "$session:$idx.1")
+  case "$s" in
+    BUSY) verdict="BUSY — trusted" ;;
+    IDLE) verdict="IDLE — alive, no turn running (not trusted until its work starts)" ;;
+    *)
+      verdict="DEAD — no agent TUI in the pane"
+      failed=$((failed + 1))
+      ;;
+  esac
+  printf '%-2s %-14s %s\n' "$idx" "$name" "$verdict"
+done
+
+if [ "$failed" != 0 ]; then
+  printf 'panes-rebuild: %s pane(s) never came up; read `agents:tmux:show NAME=` before trusting the session\n' "$failed" >&2
+  exit 1
+fi
+printf '\nsession %s rebuilt: %s pane(s) up. Trust only BUSY.\n' "$session" "${#plan[@]}"

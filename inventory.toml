@@ -1810,6 +1810,51 @@ services = [{ name = "sshd" }]
 traits = ["microvm", "canary", "ephemeral", "sandbox", "on-demand"]
 
 # ------------------------------------------------------------------------------
+# AGENT PANES — the operator session `task agents:panes:rebuild` rebuilds
+# ------------------------------------------------------------------------------
+# Window order, the agent each window runs, the host it runs on, and (for a
+# remote window) the tmux session to attach-or-create. No address is spelled
+# here: `lib/inventory.nix` reads the ssh target and port off the named host's
+# `[hosts.<name>.network]` row, so a moved host is one edit. `host` is also the
+# only box the rebuild will apply on. Compiled: `nix eval --json .#inventory.panes`.
+
+[panes]
+host = "delphi"
+session = "agents"
+workdir = "~/Documents/nixconfig"
+
+[[panes.windows]]
+window = 1
+name = "freebuff"
+agent = "freebuff"
+host = "delphi"
+command = 'nu -c freebuff'
+
+[[panes.windows]]
+window = 2
+name = "lumi-devin"
+agent = "devin"
+host = "lumi"
+session = "lumi-agen0"
+command = 'devin -c'
+
+[[panes.windows]]
+window = 3
+name = "lumi-freebuff"
+agent = "freebuff"
+host = "lumi"
+session = "0"
+command = 'freebuff'
+note = "Session 0 is the name lumi's live server already uses: -A must attach to it, not create a twin on a 961 MiB box."
+
+[[panes.windows]]
+window = 4
+name = "devin"
+agent = "devin"
+host = "delphi"
+command = 'nu -c "devin -c"'
+
+# ------------------------------------------------------------------------------
 # REPOSITORIES OUTSIDE THIS TREE
 # ------------------------------------------------------------------------------
 # Ours by ownership, not by vendoring: each carries its own code, its own CI and

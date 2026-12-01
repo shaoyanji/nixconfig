@@ -50,12 +50,23 @@ reads `hosts.<h>.network.mac` from the compiled artifact.
 | `[[hosts.<name>.network.links]]` | `label`, `port`, `scheme` (`http`/`https`, default `https`), `path`, `note` — a clickable tailnet endpoint |
 | `[hosts.<name>.software]` | `module_chain`, `impermanence`, `key_services`, `traits` |
 | `[hosts.<name>.persona]` | `title`, `system_prompt_hint`, `compute_tier`, `allowed_tasks`, `constraints` |
+| `[panes]` | `host` (the box that owns the session), `session`, `workdir`, and `[[panes.windows]]` rows: `window`, `name`, `agent`, `host`, `session`, `dir`, `command`, `note` |
 
 A `network.links` row is what the docs site and the service portal render as a
 clickable card; the URL is compiled from `tailscale_hostname` + `tailnet_domain` +
 `port`, so no page spells an address. The port is checked where it can be: on a
 host with `services.servicePortal`, an assertion fails if a link names a port no
 mount, exposure row or `external` card serves.
+
+`[panes]` is the operator's agent session as data, so a steward rebuilds it after
+a tmux server death instead of re-deriving it from scrollback: `host` owns the
+session and is the only box `task agents:panes:rebuild` will apply on, and each
+`[[panes.windows]]` row is one window in creation order — its `name` (what
+`agents:tmux:show NAME=` resolves), the `agent` command it runs, and, for a
+window on another host, that `host` and the tmux `session` to attach-or-create.
+A window's ssh target and port are compiled from its host row, so the roster
+never spells an address and a moved host is one edit. Like `[repos.*]` it is a
+registry, not a device: no derived count, catalog row, deploy or warm path.
 
 `builder` names the one host allowed to build and deploy this one, by hostname.
 It exists because a cross-architecture member has exactly one builder in this

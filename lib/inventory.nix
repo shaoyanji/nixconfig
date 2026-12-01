@@ -196,6 +196,31 @@
     };
   };
 
+  paneWindowModule = {
+    options = {
+      window = mkOption {type = types.int;};
+      name = mkOption {type = types.str;};
+      agent = str "";
+      host = str "";
+      session = str "";
+      dir = str "";
+      command = mkOption {type = types.str;};
+      note = str "";
+    };
+  };
+
+  panesModule = {
+    options = {
+      host = str "";
+      session = str "";
+      workdir = str "";
+      windows = mkOption {
+        type = types.listOf (types.submodule paneWindowModule);
+        default = [];
+      };
+    };
+  };
+
   metadataModule = {
     options = {
       title = str "";
@@ -239,11 +264,16 @@
             type = types.attrsOf (types.submodule repoModule);
             default = {};
           };
+          panes = mkOption {
+            type = types.submodule panesModule;
+            default = {};
+          };
         };
         config = {
           metadata = raw.metadata or {};
           hosts = raw.hosts or {};
           repos = raw.repos or {};
+          panes = raw.panes or {};
         };
       }
     ];
@@ -279,6 +309,67 @@
   hosts = evaluated.config.hosts |> builtins.mapAttrs (_: withLinkUrls);
   metadata = evaluated.config.metadata;
   repos = evaluated.config.repos;
+
+  withPaneTransport = win: let
+    host =
+      if win.host == ""
+      then panesRaw.host
+      else win.host;
+    h =
+      hosts.${host}
+      or (throw "panes: window ${toString win.window} ('${win.name}') names host '${host}', which inventory.toml does not carry");
+    net = h.network;
+    local = host == panesRaw.host;
+    user =
+      if h.users == []
+      then "devji"
+      else lib.head h.users;
+    addr =
+      if local
+      then ""
+      else if net.tailscale_ip != ""
+      then net.tailscale_ip
+      else if net.lan_ip != ""
+      then net.lan_ip
+      else if net.nat_ip != ""
+      then net.nat_ip
+      else throw "panes: window ${toString win.window} ('${win.name}') is on '${host}', which carries no tailscale_ip, lan_ip or nat_ip";
+    port =
+      if local || net.tailscale_ip != "" || net.lan_ip != ""
+      then 0
+      else if net.nat_ssh_port == null
+      then 0
+      else net.nat_ssh_port;
+  in
+    win
+    // {
+      inherit host user port local;
+      dir =
+        if win.dir != ""
+        then win.dir
+        else panesRaw.workdir;
+      ssh =
+        if local
+        then ""
+        else "${user}@${addr}";
+    };
+
+  panesRaw = evaluated.config.panes;
+  panes = {
+    inherit (panesRaw) host session workdir;
+    windows = panesRaw.windows |> map withPaneTransport;
+  };
+
+  paneIndexes = panesRaw.windows |> builtins.catAttrs "window";
+  paneIssues =
+    lib.optional (panesRaw.session == "") "panes: session is empty, so there is no session to rebuild"
+    ++ lib.optional (panesRaw.host != "" && !(hosts ? ${panesRaw.host}))
+    "panes.host names '${panesRaw.host}', which inventory.toml does not carry"
+    ++ lib.optional (paneIndexes != lib.unique paneIndexes) "panes: duplicate window index"
+    ++ (panesRaw.windows
+      |> lib.concatMap (w:
+        lib.optional (w.name == "" || w.command == "")
+        "panes: window ${toString w.window} has an empty name or command"));
 
   # The cache decision, compiled from the same `category` the hosts carry. It is
   # exposed here so that `global.nix`, `activate-host.sh` and `warm-host.sh` read
@@ -356,11 +447,12 @@
         ++ lib.optional (ports != lib.unique ports)
         "hosts.${name}: duplicate service port in software.services")
       hosts)
+    paneIssues
   ];
 
   compiled = {
     metadata = metadata // declaredCounts;
-    inherit hosts derived repos;
+    inherit hosts derived repos panes;
   };
 in
   compiled

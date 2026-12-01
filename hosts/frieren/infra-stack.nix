@@ -231,8 +231,8 @@
         fi
       done
 
-      echo "=== [$(date)] Agent Cascade: Attempting Tier 1 (agy / gemini-3.8-flash) ==="
-      if ${pkgs.antigravity-cli}/bin/agy --model "''${GEMINI_MODEL:-gemini-3.8-flash}" --output-format json --dangerously-skip-permissions -p "$prompt"; then
+      echo "=== [$(date)] Agent Cascade: Attempting Tier 1 (agy / gemini-4-hydrogen-high) ==="
+      if ${pkgs.antigravity-cli}/bin/agy --model "''${GEMINI_MODEL:-gemini-4-hydrogen-high}" --output-format json --dangerously-skip-permissions -p "$prompt"; then
         echo "=== [$(date)] Agent Cascade: Tier 1 (agy) succeeded. ==="
         return 0
       fi

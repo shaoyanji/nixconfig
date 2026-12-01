@@ -496,6 +496,20 @@ place() {
   esac
 }
 
+model_dir() {
+  local item=$1 markers
+  [ -d "$item" ] || return 1
+  if find "$item" -maxdepth 3 -type f \
+    \( -name '*.safetensors' -o -name '*.gguf' -o -name 'pytorch_model*.bin' -o -name 'model.safetensors.index.json' \) \
+    -print -quit 2>/dev/null | grep -q .; then
+    return 0
+  fi
+  markers=$(find "$item" -maxdepth 1 -type f \
+    \( -name 'tokenizer.json' -o -name 'tokenizer_config.json' -o -name 'generation_config.json' -o -name 'special_tokens_map.json' -o -name 'config.json' \) \
+    -printf '.' 2>/dev/null | wc -c)
+  [ "$markers" -ge 2 ]
+}
+
 classify() {
   local item=$1 file lname ext rel out guessed label child placed
 
@@ -511,6 +525,14 @@ classify() {
       placed=1
     done
     if [ "$placed" = 1 ]; then return 0; fi
+  fi
+
+  # A model directory is one artifact: weights, tokenizer and generation
+  # config only mean something together. Recognise it before payload_of picks a
+  # metadata file and drops that piece into flat software/.
+  if model_dir "$item"; then
+    place_dir "$item" "$MODELS_DIR/$(basename "$item")" other
+    return 0
   fi
 
   if out=$(video_set "$item"); then

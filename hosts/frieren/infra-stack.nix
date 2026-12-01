@@ -83,6 +83,11 @@
 
       total = len(data)
       failed = [d for d in data if not d.get("results", [{}])[-1].get("success", False)]
+      # A sentinel check asserts on the state this audit repairs, so a degraded sentinel marks
+      # itself DOWN and retriggers the cascade that just failed: the audit records `fallback`, the
+      # sentinel stays degraded, and the loop renews every morning (measured 2026-12-01). The
+      # scorecard still lists those checks; only the trigger below skips them.
+      trigger = [d for d in failed if "sentinel" not in (d.get("name") or "").lower()]
       if failed:
           header = "🚨 [Fleet Monitoring ALERT - 05:00 AM] %d of %d services DEGRADED." % (len(failed), total)
       else:
@@ -114,7 +119,7 @@
       except Exception as e:
           sys.stderr.write("WARN: Failed to deliver 5AM report to SimpleX #Fleet: %s\n" % str(e))
 
-      if failed:
+      if trigger:
           sys.exit(1)
     '';
 

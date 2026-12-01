@@ -62,6 +62,11 @@ else
   echo "FAIL past tree: rc=$rc — that commit's gate no longer passes the drift"; echo "$out" | tail -8; fail=1
 fi
 cp "$repo/scripts/task/nix-comments.sh" "$tmp/past/scripts/task/nix-comments.sh"
+# "Today's gate" is the entrypoint plus its eval library: the past tree's own
+# iets.sh predates the probe/nix-fallback, so on a host where the iets evaluator
+# thread cannot spawn (lumi, 960 MiB) the copied entrypoint would panic in the
+# past binary instead of measuring the census it is under test to refuse.
+cp "$repo/scripts/task/lib/iets.sh" "$tmp/past/scripts/task/lib/iets.sh"
 out=$(cd "$tmp/past" && bash scripts/task/nix-comments.sh 2>&1); rc=$?
 if [ $rc -eq 1 ] && grep -q 'prose over the ceiling: 6513 > 6495' <<<"$out"; then
   echo "ok   2ca9a316 refused by today's gate on the header ceiling"

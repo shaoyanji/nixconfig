@@ -20,6 +20,11 @@ this account enforced at that moment.
 Measured 2026-11-10: a 26-plate batch in 30 minutes answered `RATE_LIMITED` with
 74 images unspent — a burst bucket that is not in the payload.
 
+Measured 2026-11-29 on the eastern-mythic 100 batch: the tripped bucket stayed
+shut ~52 minutes — probes at +30 and +40 min still 429 with a static
+`retryAfterMs: 600000` (a floor hint, not a countdown) — while a 195 s cadence
+then flowed without another 429.
+
 The refusal is the result. A `429` before the counter reaches the allowance means
 a window binds first; a failure only after the counter hits
 `usage.images.limit` means the daily allowance does. Record either in an xs turn:

@@ -14,10 +14,9 @@ metadata:
 # cpg — one client, four lanes, two budgets
 
 `cpg` is the fleet's chatplayground client (`modules/user/ai/hermes-user.nix`):
-one call, one answer, no server and no daemon. It is a CLI call, not a provider:
-the endpoint takes one message of at most 15,000 characters and refuses history,
-while a hermes turn's prompt plus tool schemas is ~29,000, so `--provider
-chatplayground` always falls through.
+one call, one answer, no daemon, not a provider — the endpoint takes one message
+of at most 15,000 characters and refuses history, while a hermes turn's prompt
+plus tool schemas is ~29,000, so `--provider chatplayground` falls through.
 
 | Budget | Number | Read |
 | :--- | :--- | :--- |
@@ -38,46 +37,10 @@ cpg refresh     # prints "Successfully refreshed Clerk token!" on success
 The session token lives 60 s, minted from `__client` in
 `~/.chatplayground/auth.json` (0600). The hourly `chatplayground-refresh` timer
 keeps a live session warm and cannot resurrect a dead one. A 401 or `Sign in to
-continue` is `cpg refresh` once, retry once; only a failed refresh needs
-`chatplayground-go login`.
-
-## Re-auth when the session is dead (measured 2026-11-29, frieren then delphi)
-
-A dead session means clerk answers 401 to the touch, the mint and `cpg usage` —
-the keepalive cannot resurrect it, and neither can `cpg refresh`. `chatplayground-go
-login` is not required: its stealth runner is Windows-only and absent here, and
-the harvest below is what the login does anyway. The account password is in sops
-(`apikeys.yaml` `CHATPLAYGROUND.PASSWORD`); never print it.
-
-1. `nix shell nixpkgs#chromium` is unnecessary — `agent-browser` (full AI tier)
-   is enough. `agent-browser open https://web.chatplayground.ai`.
-2. Sign in with the email (`jisifu@gmail.com`) and the sops password. If it ever
-   fails, the reset lane needs no credential: `Forgot password?` → clerk emails
-   a six-digit code whose subject IS the code → `himalaya envelope list -a
-   jisifu -s 2` reads it → set a new password (24 random chars) and store it
-   with `sops set …apikeys.yaml '["CHATPLAYGROUND"]' '{"PASSWORD": "…"}'`.
-3. Signed in, harvest the durable cookie. `__client` is not on the page domain —
-   `agent-browser open https://clerk.chatplayground.ai/v1/client`, then
-   `agent-browser cookies get`: take `__client` (518 chars) and `__client_uat`.
-   The session id is the `sid` claim of the `__session` JWT (or the
-   `clerk_active_context` cookie on the page domain, `sess_…`). That cookie
-   carries a trailing colon: strip it, or the mint below answers 404.
-4. Prove the mint: POST `…/v1/client/sessions/<sid>/tokens`, body `{}`, header
-   `Cookie: __client=<cc>; __client_uat=<uat>` — 200 with a `jwt` means the
-   session is real; a 404 is the trailing colon, not a dead session. The
-   `__session` browser cookie alone does NOT mint: it is itself the 60 s token
-   and expires mid-harvest (measured).
-5. Write `~/.chatplayground/auth.json` (0600): `{sessionId, clientCookie,
-   sessionCookie: <jwt>, token: <jwt>, updatedAt: <ms epoch>, user: {sub}}`.
-   `cpg status --json` must read `authenticated: true` and `cpg usage --json`
-   must answer the counters; status-true with usage-401 is not yet a verdict —
-   one `cpg refresh` settles it (delphi's mint was 200 while usage waited).
-6. `agent-browser close`. Delete every scratch file that touched the cookie or
-   password; none of them belongs in /tmp longer than the harvest.
-
-Trap measured the same day: `chatplayground-go login --help` treats `--help` as
-a literal token and overwrites `token`/`sessionCookie` with it — never probe
-this CLI's login with flags.
+continue` is `cpg refresh` once, retry once; a session that stays dead needs the
+browser harvest in `references/reauth.md` (measured 2026-11-29) — not
+`chatplayground-go login`, whose stealth runner is Windows-only. The password is
+sops `apikeys.yaml` `CHATPLAYGROUND.PASSWORD`; never print it.
 
 ## Lane 1 — text: one prompt, one answer
 
@@ -129,13 +92,10 @@ exits 1, so a script branches on status. 1024² takes 13–16 s.
 - **Spend generations only on what a model can do.** Crop, resize, grade and
   overlay locally; one composed prompt beats three variations, and a re-roll needs
   a named defect ("the cube is off-centre"), never a better idea.
-- Pace a batch at **one plate per ~195 s (~18/h) from the first plate**:
-  26 plates in 30 minutes answered `RATE_LIMITED` with 74 images unspent, and
-  on the eastern-mythic 100 batch (2026-11-29) the tripped bucket stayed shut
-  ~52 minutes — probes at +30 and +40 min still 429 with a static
-  `retryAfterMs: 600000` (a floor hint, not a countdown) — while the 195 s
-  cadence then flowed without another 429. The burst bucket is not in the
-  payload — a 429 with images left is that bucket, not the day.
+- Pace a batch at **one plate per ~195 s (~18/h) from the first plate**: the
+  burst bucket is not in the payload, so a 429 with images left is that bucket,
+  not the day. The probes — 52 minutes shut, `retryAfterMs` a floor hint — are
+  `references/measured.md`.
 - Not editing (chat `-i` is vision input), not typographic, not reproducible: the
   same prompt returns different pixels, so a diff means nothing.
 

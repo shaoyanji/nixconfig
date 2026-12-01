@@ -70,7 +70,11 @@ target only when exactly one host claims it: `93.127.139.146:10033` is declared
 by both lumi and the preserved zeno, so it is never used, and a window whose
 host has no unclaimed address compiles to `unproven` and prints its `why`
 instead of an address — `agents:panes:rebuild` refuses to apply one. A window
-with no `host` at all must carry `why` for the same reason. Like `[repos.*]` it
+with no `host` at all must carry `why` for the same reason. An address is not
+proof of the filesystem behind it: the forward on lumi's endpoint presents
+lumi's own host keys while the lane it reaches holds neither lumi's tmux session
+nor its checkout, so an unnamed lane stays `unproven` instead of acquiring a
+plausible host. Like `[repos.*]` it
 is a registry, not a device: no derived count, catalog row, deploy or warm path.
 
 `builder` names the one host allowed to build and deploy this one, by hostname.

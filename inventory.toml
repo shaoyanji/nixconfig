@@ -333,7 +333,7 @@ role = "Dallas NAT VPS (Stage 1 Base Landing)"
 category = "cloud"
 desktop_environment = "headless"
 users = ["devji"]
-notes = ["Shared IP 93.127.139.146 with NAT SSH on port 10033 -> 22.", "961 MiB RAM: never build locally (max-jobs = 0); substitute from GitHub CI Cachix or Cloudflare R2 edge.", "Claims the same NAT endpoint lumi does. Measured 2026-12-01: 93.127.139.146:10033 answered lumi five times in a row while a live pane attached through it sat on a box holding neither lumi's tmux session nor its checkout, so the endpoint identifies neither host and no pane targets it."]
+notes = ["Shared IP 93.127.139.146 with NAT SSH on port 10033 -> 22.", "961 MiB RAM: never build locally (max-jobs = 0); substitute from GitHub CI Cachix or Cloudflare R2 edge.", "Historical identity: this row is the Stage 1 scaffold the VPS now called lumi replaced, not a second machine. Measured 2026-12-01: 93.127.139.146:10033 presents lumi's host keys on every scan, so the endpoint belongs to lumi alone and this row claims no address of its own."]
 
 [hosts.zeno.hardware]
 model = "KVM NAT VPS (Dallas)"
@@ -350,10 +350,6 @@ tailscale_hostname = "zeno"
 tailnet_domain = "cloudforest-kardashev.ts.net"
 tailscale_ip = ""
 ssh_alias = "zeno"
-# Declared so `[[panes.windows]]` can see the collision instead of trusting
-# lumi's claim to an endpoint zeno's own notes also document.
-nat_ip = "93.127.139.146"
-nat_ssh_port = 10033
 
 [hosts.zeno.software]
 module_chain = "globalModulesContainers + disko"
@@ -1848,7 +1844,7 @@ name = "freebuff-remote"
 agent = "freebuff"
 session = "0"
 command = 'freebuff'
-why = "measured 2026-12-01: the lane's checkout is nixconfig-26-11 and its tmux session is 0; lumi carries only lumi-agen0 and ~/nixconfig, zeno is preserved with no resolvable address, and 93.127.139.146:10033 is claimed by both — no roster host identifies this box yet"
+why = "measured 2026-12-01: the endpoint answers with lumi's host keys on 3/3 scans, yet this lane is not on lumi — no tmux session 0, no nixconfig-26-11 under /home/devji, no freebuff process, only lumi-agen0 — so the forward reaches a cloned image that presents lumi's identity, and no roster host can name the filesystem behind it"
 
 [[panes.windows]]
 window = 4
@@ -1856,6 +1852,13 @@ name = "devin"
 agent = "devin"
 host = "delphi"
 command = 'nu -c "devin -c"'
+
+[[panes.windows]]
+window = 5
+name = "agy"
+agent = "agy"
+host = "delphi"
+command = 'nu -c "agy --dangerously-skip-permissions --continue"'
 
 # ------------------------------------------------------------------------------
 # REPOSITORIES OUTSIDE THIS TREE

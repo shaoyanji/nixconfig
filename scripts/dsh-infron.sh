@@ -21,7 +21,7 @@
 set -euo pipefail
 
 repo="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
-primary="deepseek/deepseek-v4-flash-0731:free"
+primary="moonshotai/kimi-k3.1-pro:free"
 model="${INFRON_MODEL:-$primary}"
 patch="$repo/modules/user/ai/dsh-infron.patch.yml"
 

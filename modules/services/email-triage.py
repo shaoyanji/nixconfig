@@ -886,7 +886,7 @@ def main() -> int:
     )
     parser.add_argument(
         "--second-model",
-        default=os.environ.get("INFRON_MODEL", "deepseek/deepseek-v4-flash-0731:free"),
+        default=os.environ.get("INFRON_MODEL", "moonshotai/kimi-k3.1-pro:free"),
         help="model id for the remote second opinion; must end in :free",
     )
     parser.add_argument(

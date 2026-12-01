@@ -319,7 +319,7 @@ if [ -f "$dsh_patch" ]; then
   else
     bad "the dsh route does not name INFRON_API_KEY"
   fi
-  dsh_ids="$(grep -oE '(deepseek|qwen)/[A-Za-z0-9._:-]+' "$dsh_patch" | sort -u)"
+  dsh_ids="$(grep -oE '(deepseek|qwen|moonshotai|z-ai)/[A-Za-z0-9._:-]+' "$dsh_patch" | sort -u)"
   while IFS= read -r id; do
     [ -n "$id" ] || continue
     case "$id" in

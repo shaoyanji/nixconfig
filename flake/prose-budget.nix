@@ -78,7 +78,7 @@
     ".agents/skills/task-plane/SKILL.md" = 157;
     ".agents/skills/tmux/SKILL.md" = 147;
     ".agents/skills/tmux-pane-driving/SKILL.md" = 44;
-    ".agents/skills/tmux-pane-steward/SKILL.md" = 210;
+    ".agents/skills/tmux-pane-steward/SKILL.md" = 215;
     ".agents/skills/unslop/SKILL.md" = 69;
     ".agents/skills/voice-loop/SKILL.md" = 71;
     ".agents/skills/wikisearch/SKILL.md" = 149;

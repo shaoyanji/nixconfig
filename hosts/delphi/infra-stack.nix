@@ -324,6 +324,22 @@ in {
       {unit = "tailscaled.service";}
       {unit = "dsh-free-models.service";}
       {unit = "tailscale-serve-free-models.service";}
+      {
+        unit = "email-archive-import.service";
+        reason = "Hourly inbox import; a failed run stops new mail reaching the archive and only mail-stalled (old mail ageing out) would notice.";
+      }
+      {
+        unit = "email-archive-import-sent.service";
+        reason = "Hourly sent-mail import; same hourly silence as the inbox importer, and its himalaya retries only ever show in the journal.";
+      }
+      {
+        unit = "mail-atlas-drain.service";
+        reason = "Five-minute drain; a run that gives up leaves the atlas reading stale with no other unit failing.";
+      }
+      {
+        unit = "gemini-tailnet-cert.service";
+        reason = "Daily TLS issue for the Gemini capsule; a boot run that answers 'no netmap available' leaves the old cert in place until the next day.";
+      }
     ];
     # User units are where the 2026-11-15 outages lived: a vdirsyncer timer that
     # failed every 15 minutes for three days and a keepalive that failed 104

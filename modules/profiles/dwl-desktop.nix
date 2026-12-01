@@ -325,7 +325,11 @@ in {
 
     # dwl, foot and wmenu name this font; none of them ship it.
     fonts = {
-      packages = [pkgs.nerd-fonts.jetbrains-mono];
+      packages = with pkgs; [
+        nerd-fonts.jetbrains-mono
+        noto-fonts-cjk-sans
+        noto-fonts-color-emoji
+      ];
       fontconfig.defaultFonts.monospace = ["JetBrainsMono Nerd Font Mono" "JetBrainsMono NFM"];
     };
 

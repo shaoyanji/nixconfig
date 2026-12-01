@@ -73,11 +73,6 @@
   hardware.enableRedistributableFirmware = true;
   hardware.bluetooth.enable = true;
 
-  fonts.packages = with pkgs; [
-    noto-fonts-cjk-sans
-    noto-fonts-color-emoji
-  ];
-
   # The dock's RJ45 is a CDC-NCM port managed as a second uplink, and it is the
   # faster link here (6.2 MB/s against Wi-Fi 2.6). Why:
   # .agents/deploy/dock-ethernet.md. DHCP, not a static parent address: a manual

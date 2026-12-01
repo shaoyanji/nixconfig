@@ -326,10 +326,6 @@ in {
     XCURSOR_SIZE = "24";
   };
 
-  # The Nerd Font comes from `profiles.dwlDesktop` — foot, wmenu and dwl all
-  # name it — so only the colour emoji is this host's.
-  fonts.packages = [pkgs.noto-fonts-color-emoji];
-
   # Bluetooth radio is present (hci0); enable the stack.
   hardware.bluetooth.enable = true;
 

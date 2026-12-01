@@ -350,7 +350,7 @@ def main():
     parser.add_argument("--commit-msg", help="Commit message to inspect for directives")
     parser.add_argument("--dispatch-host",
                         help="workflow_dispatch host= input: 'auto' (default), 'all', or comma-separated names")
-    parser.add_argument("--shared-strategy", choices=["anchor", "all", "none"], default=None,
+    parser.add_argument("--shared-strategy", choices=["", "anchor", "all", "none"], default=None,
                         help="How to handle shared module changes (default: anchor, one host per runner shape)")
     parser.add_argument("--anchor-host", default="frieren", help="Preferred anchor for its own runner shape")
     parser.add_argument("--format", choices=["table", "json", "names"], default="table",

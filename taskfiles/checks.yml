@@ -1541,13 +1541,12 @@ tasks:
   checks:units:home:live:
     desc: "[gate] Installed user units parse under systemd-analyze (DIR= optional)"
     summary: >
-      Opt-in live companion to checks:units:home: parses the activated units in
-      DIR (default ~/.config/systemd/user), so a stale generation cannot hide
-      behind a green freshly generated unit. Trigger: the 2026-11-30 multiline
-      vdirsyncer.service was dead on frieren for hours while the generated gate
-      was green. checks:units:home:test proves that shape fails live and the
-      one-line replacement passes both modes. Bounded: direct files only, copied one at a time so a bad
-      sibling cannot contaminate the rest; seconds, no eval. Exit 1 means the installed generation is stale or bad.
+      Parses activated user units in DIR (default ~/.config/systemd/user), so a
+      stale generation cannot hide behind the green generated-unit gate. Trigger:
+      frieren's multiline vdirsyncer.service was dead while the generated proof
+      passed. The fixture proves stale-live/fixed-generated divergence. The
+      production caller is ops:health on the running host; CI never probes
+      activated state. Seconds, no eval; exit 1 means the installed units are bad.
     cmds:
       - bash scripts/task/hm-unit-gate.sh --live "{{.DIR | default "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"}}"
 
@@ -2467,13 +2466,14 @@ tasks:
       - bash scripts/task/sops-drift-check.sh
 
   checks:ops:health:
-    desc: "Fixture for ops:health's freshness rule (a stale ok is the failure)"
+    desc: "Fixture for ops:health's freshness and live-unit rules"
     summary: >
-      Drives the gate through temp verdict files, never this host's: a fresh `ok`
-      passes and reports its age, an `ok` older than the 45-minute ceiling fails
-      as stale, a caller can move that ceiling, a degraded verdict prints every
-      reason from status.json, a missing file is a failure rather than an empty
-      pass, and a nonsense ceiling exits 2.
+      Drives the gate through temp verdict and unit files, never this host's: a
+      fresh `ok` passes and reports its age, an `ok` older than the 45-minute
+      ceiling fails as stale, a caller can move that ceiling, a degraded verdict
+      prints every reason from status.json, a missing file is a failure rather
+      than an empty pass, a nonsense ceiling exits 2, and a syntactically bad
+      activated user unit degrades an otherwise fresh ok while a clean one passes.
     cmds:
       - bash tests/ops-health/run.sh
 

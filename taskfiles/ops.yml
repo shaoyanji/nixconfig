@@ -9,16 +9,15 @@ version: "3"
 
 tasks:
   ops:health:
-    desc: Gate on the fleet sentinel verdict — ok AND written recently (exit 1 when degraded or stale)
+    desc: Gate on the fleet sentinel verdict and activated user units — exit 1 when either is degraded
     summary: >
-      Reads /var/lib/fleet-sentinel/www/health.txt, prints the verdict with its
-      age, and on degradation prints every reason from status.json. Exit 0 = ok
-      and fresh, 1 = degraded, stale (older than 45 minutes: three missed
-      15-minute passes) or no sentinel. The age ceiling is the point — a `ok`
-      that stopped being rewritten reads green forever. Cheap and local: no nix,
-      no network. This is the closed-loop gate a scheduler or an agent runs
-      before doing work. OPS_HEALTH_MAX_AGE_MIN moves the ceiling,
-      OPS_HEALTH_FILE/OPS_HEALTH_STATUS point it at another host's verdict.
+      Reads /var/lib/fleet-sentinel/www/health.txt, prints its age, and prints
+      degradation reasons. A fresh ok passes; a stale, missing or degraded
+      verdict fails. When the running host has user systemd units, the same
+      probe runs hm-unit-gate's live mode over them; activated state exists
+      only here, never in CI, and hosts without units skip it.
+      OPS_HEALTH_MAX_AGE_MIN moves the ceiling, OPS_HEALTH_FILE/STATUS retarget
+      the verdict, OPS_HEALTH_LIVE_UNITS retargets or disables the unit probe.
     cmds:
       - bash scripts/task/ops-health.sh
 

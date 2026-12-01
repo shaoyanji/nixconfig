@@ -38,6 +38,8 @@ EXPECTED=(
   "a degraded verdict prints its reasons"
   "a missing verdict is a failure"
   "a nonsense ceiling is refused"
+  "a failing live user unit degrades a fresh ok"
+  "a clean live user unit keeps a fresh ok green"
 )
 
 ran=()
@@ -50,8 +52,8 @@ run_gate() {
   shift
   ran+=("$case")
   code=0
-  out=$(env "$@" OPS_HEALTH_FILE="$work/health.txt" OPS_HEALTH_STATUS="$work/status.json" \
-    bash "$gate" 2>&1) || code=$?
+  out=$(env OPS_HEALTH_FILE="$work/health.txt" OPS_HEALTH_STATUS="$work/status.json" \
+    OPS_HEALTH_LIVE_UNITS="$work/no-units" "$@" bash "$gate" 2>&1) || code=$?
 }
 
 fail() {
@@ -107,6 +109,41 @@ printf 'ok\n' >"$work/health.txt"
 run_gate "$case" OPS_HEALTH_MAX_AGE_MIN=soon
 if [ "$code" != 2 ] || ! grep -q "whole number" <<<"$out" ; then
   fail "$case" "exit $code, expected 2"
+fi
+
+live_units="$work/live-units"
+mkdir -p "$live_units"
+shell_path=$(command -v bash)
+cat >"$live_units/vdirsyncer.service" <<SERVICE
+[Unit]
+Description=vdirsyncer synchronization
+
+[Service]
+Type=oneshot
+ExecStart=$shell_path -c '
+  exit 0
+'
+SERVICE
+
+printf 'ok\n' >"$work/health.txt"
+case="a failing live user unit degrades a fresh ok"
+run_gate "$case" OPS_HEALTH_LIVE_UNITS="$live_units"
+if [ "$code" != 1 ] || ! grep -q 'FAIL vdirsyncer.service' <<<"$out" || ! grep -q 'activated user units are degraded' <<<"$out"; then
+  fail "$case" "exit $code, expected live parse failure"
+fi
+
+cat >"$live_units/vdirsyncer.service" <<SERVICE
+[Unit]
+Description=vdirsyncer synchronization
+
+[Service]
+Type=oneshot
+ExecStart=$shell_path -c 'exit 0'
+SERVICE
+case="a clean live user unit keeps a fresh ok green"
+run_gate "$case" OPS_HEALTH_LIVE_UNITS="$live_units"
+if [ "$code" != 0 ] || ! grep -q 'hm-unit-gate\[live\]' <<<"$out"; then
+  fail "$case" "exit $code, expected live units to pass"
 fi
 
 for case in "${EXPECTED[@]}"; do

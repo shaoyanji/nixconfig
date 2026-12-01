@@ -1538,13 +1538,27 @@ tasks:
         fi
         HOST="{{.HOST}}" HM_USER="{{.HM_USER | default "devji"}}" EVAL_TIMEOUT="{{.EVAL_TIMEOUT | default "300"}}" bash scripts/task/hm-unit-gate.sh
 
-  checks:units:home:test:
-    desc: "Fixture for checks:units:home (vdirsyncer multiline quoting fails, one-line passes)"
+  checks:units:home:live:
+    desc: "[gate] Installed user units parse under systemd-analyze (DIR= optional)"
     summary: >
-      Hermetic fail-first proof of scripts/task/hm-unit-gate.sh on a synthetic
-      user-unit directory: the historical multiline vdirsyncer.service exits 1
-      with the expected parse diagnostic, then the one-line replacement exits 0.
-      No host eval or Home Manager build. Exit 0 = both cases behave.
+      Opt-in live companion to checks:units:home: parses the activated units in
+      DIR (default ~/.config/systemd/user), so a stale generation cannot hide
+      behind a green freshly generated unit. Trigger: the 2026-11-30 multiline
+      vdirsyncer.service was dead on frieren for hours while the generated gate
+      was green. checks:units:home:test proves that shape fails live and the
+      one-line replacement passes both modes. Bounded: direct files only, copied one at a time so a bad
+      sibling cannot contaminate the rest; seconds, no eval. Exit 1 means the installed generation is stale or bad.
+    cmds:
+      - bash scripts/task/hm-unit-gate.sh --live "{{.DIR | default "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"}}"
+
+  checks:units:home:test:
+    desc: "Fixture for checks:units:home and its live mode (stale live red, fixed generated green)"
+    summary: >
+      Hermetic fail-first proof of scripts/task/hm-unit-gate.sh on synthetic
+      user-unit directories: the historical multiline vdirsyncer.service exits 1
+      under live mode while a simultaneously generated one-line unit exits 0;
+      after activation both modes exit 0. No host eval or Home Manager build.
+      Exit 0 = both modes prove their distinct contracts.
     cmds:
       - bash tests/hm-unit-gate/run.sh
 

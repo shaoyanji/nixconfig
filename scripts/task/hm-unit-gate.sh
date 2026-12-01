@@ -10,6 +10,11 @@
 # vdirsyncer.service regression: live-unit diagnostics appeared while the
 # generated unit itself was clean).
 #
+# `--live DIR` is the deliberate exception: it reads the installed user units.
+# Each one is copied into an otherwise empty temporary directory before
+# verification so one bad activated sibling cannot make every live unit look
+# unparsable; the bytes under test are still exactly the installed unit bytes.
+#
 # The activation package is resolved from the host's `inventory.toml` kind, not
 # assumed: an embedded nixos/darwin host carries Home Manager as a module, while a
 # standalone home host (lumi) IS the home configuration. Hardcoding the embedded
@@ -26,6 +31,7 @@ usage() {
 usage:
   scripts/task/hm-unit-gate.sh [--host HOST] [--user USER] [--timeout SECONDS] [--inventory PATH]
   scripts/task/hm-unit-gate.sh --verify-dir DIR   # fixture harness: DIR contains .service/.timer entries
+  scripts/task/hm-unit-gate.sh --live [DIR]       # verify installed user units (default XDG)
   scripts/task/hm-unit-gate.sh --print-attr HOST  # print HOST's activation attribute and exit
 
 Builds the host's Home Manager generation with --builders "" and verifies the
@@ -40,6 +46,7 @@ host=${HOST:-}
 hm_user=${HM_USER:-devji}
 timeout=${EVAL_TIMEOUT:-300}
 verify_dir=
+live_dir=
 inventory=${HM_UNIT_INVENTORY:-$ROOT/inventory.toml}
 print_attr=
 
@@ -49,6 +56,15 @@ while [ $# -gt 0 ]; do
     --user) hm_user=${2:-}; shift 2 ;;
     --timeout) timeout=${2:-}; shift 2 ;;
     --verify-dir) verify_dir=${2:-}; shift 2 ;;
+    --live)
+      if [ $# -gt 1 ] && [ -n "$2" ] && [ "${2#--}" = "$2" ]; then
+        live_dir=$2
+        shift 2
+      else
+        live_dir=${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user
+        shift
+      fi
+      ;;
     --inventory) inventory=${2:-}; shift 2 ;;
     --print-attr) print_attr=${2:-}; shift 2 ;;
     --help|-h) usage; exit 0 ;;
@@ -103,6 +119,8 @@ print_diag() {
 verify_units() {
   unit_dir=$1
   label=$2
+  xdg_home=$3
+  copy_units=${4:-}
 
   if [ ! -d "$unit_dir" ]; then
     echo "hm-unit-gate: user unit directory is absent: $unit_dir" >&2
@@ -119,12 +137,24 @@ verify_units() {
     out="$tmp/verify.out"
     : >"$out"
 
-    XDG_CONFIG_HOME="$tmp/xdg" systemd-analyze --user verify "$unit" >"$out" 2>&1
+    verify_path=$unit
+    if [ "$copy_units" = copy ]; then
+      isolated="$tmp/isolated-$count"
+      mkdir -p "$isolated"
+      if ! cp -L "$unit" "$isolated/$base"; then
+        failures=$((failures + 1))
+        echo "FAIL $base: could not copy the installed unit for verification"
+        continue
+      fi
+      verify_path="$isolated/$base"
+    fi
+
+    XDG_CONFIG_HOME="$xdg_home" systemd-analyze --user verify "$verify_path" >"$out" 2>&1
     rc=$?
 
     if grep -Eqi "$bad_re" "$out"; then
       failures=$((failures + 1))
-      echo "FAIL $base: systemd could not parse the generated unit"
+      echo "FAIL $base: systemd could not parse the unit"
       print_diag "$out"
     elif [ "$rc" -ne 0 ]; then
       if [ -s "$out" ]; then
@@ -152,13 +182,16 @@ verify_units() {
 }
 
 if [ -n "$verify_dir" ]; then
-  verify_units "$verify_dir" fixture
+  verify_units "$verify_dir" generated-fixture "$tmp/xdg"
   verify_rc=$?
-  case "$verify_rc" in
-    0) exit 0 ;;
-    1) exit 1 ;;
-    *) exit 2 ;;
-  esac
+  case "$verify_rc" in 0) exit 0 ;; 1) exit 1 ;; *) exit 2 ;; esac
+fi
+
+if [ -n "$live_dir" ]; then
+  live_dir=${live_dir%/}
+  verify_units "$live_dir" live "$tmp/xdg" copy
+  verify_rc=$?
+  case "$verify_rc" in 0) exit 0 ;; 1) exit 1 ;; *) exit 2 ;; esac
 fi
 
 if [ -z "$host" ] && [ -n "$print_attr" ]; then
@@ -219,7 +252,7 @@ fi
 
 echo "hm-unit-gate: generation $generation"
 unit_dir="$generation/home-files/.config/systemd/user"
-verify_units "$unit_dir" "$host"
+verify_units "$unit_dir" "$host" "$tmp/xdg"
 verify_rc=$?
 case "$verify_rc" in
   0) exit 0 ;;

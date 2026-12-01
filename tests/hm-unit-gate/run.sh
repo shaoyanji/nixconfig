@@ -53,7 +53,42 @@ if ! grep -q 'vdirsyncer.service' "$bad_out" || ! grep -Eqi 'Unbalanced quoting|
   exit 1
 fi
 
-echo "ok: seeded multiline vdirsyncer.service fails first (rc=$bad_rc)"
+echo "ok: seeded multiline vdirsyncer.service fails generated mode first (rc=$bad_rc)"
+
+live_bad_out="$tmp/live-bad.out"
+bash "$gate" --live "$units" >"$live_bad_out" 2>&1
+live_bad_rc=$?
+if [ "$live_bad_rc" -eq 0 ] || ! grep -q 'hm-unit-gate\[live\]' "$live_bad_out"; then
+  echo "FAIL: stale multiline unit must fail in live mode" >&2; cat "$live_bad_out" >&2; exit 1
+fi
+echo "ok: the same stale multiline unit fails live mode (rc=$live_bad_rc)"
+
+# Model the incident exactly: the installed live unit is still the stale
+# multiline one while the freshly generated unit already carries the one-line
+# fix. Generated mode must be green at the same time live mode is red.
+generated="$tmp/generated-units"
+mkdir -p "$generated"
+cp "$units/vdirsyncer.timer" "$generated/vdirsyncer.timer"
+cat >"$generated/vdirsyncer.service" <<SERVICE
+[Unit]
+Description=vdirsyncer synchronization
+
+[Service]
+Type=oneshot
+ExecStart=$shell_path -c 'exit 0'
+SERVICE
+split_out="$tmp/split.out"
+bash "$gate" --verify-dir "$generated" >"$split_out" 2>&1
+split_rc=$?
+split_live_out="$tmp/split-live.out"
+bash "$gate" --live "$units" >"$split_live_out" 2>&1
+split_live_rc=$?
+if [ "$split_rc" -ne 0 ] || [ "$split_live_rc" -eq 0 ]; then
+  echo "FAIL: generated fixed unit and stale live unit must diverge (generated rc=$split_rc live rc=$split_live_rc)" >&2
+  cat "$split_out" "$split_live_out" >&2
+  exit 1
+fi
+echo "ok: fixed generated unit passes while stale live unit fails (generated rc=$split_rc, live rc=$split_live_rc)"
 
 cat >"$units/vdirsyncer.service" <<SERVICE
 [Unit]
@@ -79,7 +114,28 @@ if grep -Eqi 'Unbalanced quoting|fatal error|bad unit file setting' "$good_out";
   exit 1
 fi
 
-echo "ok: one-line vdirsyncer.service passes after the fix"
+echo "ok: one-line vdirsyncer.service passes generated mode after the fix"
+live_good_out="$tmp/live-good.out"
+bash "$gate" --live "$units" >"$live_good_out" 2>&1 || { echo "FAIL: fixed unit should pass live mode" >&2; cat "$live_good_out" >&2; exit 1; }
+echo "ok: one-line vdirsyncer.service passes live mode after the fix"
+
+# `--live` with no DIR is the operator form: it reads the caller's default
+# XDG user-unit directory. Keep that hermetic by giving it a temporary HOME.
+default_home="$tmp/default-home"
+mkdir -p "$default_home/.config/systemd/user"
+cp "$units/vdirsyncer.service" "$units/vdirsyncer.timer" "$default_home/.config/systemd/user/"
+default_out="$tmp/default.out"
+env -u XDG_CONFIG_HOME HOME="$default_home" bash "$gate" --live >"$default_out" 2>&1 || {
+  echo "FAIL: bare --live should parse the default user-unit directory" >&2
+  cat "$default_out" >&2
+  exit 1
+}
+grep -q 'hm-unit-gate\[live\]' "$default_out" || {
+  echo "FAIL: bare --live did not use live mode" >&2
+  cat "$default_out" >&2
+  exit 1
+}
+echo "ok: bare --live reads the default user-unit directory"
 
 # --- host-kind resolution ---------------------------------------------------
 # The gate used to spell nixosConfigurations.<host>.config.home-manager.users.<user>

@@ -276,6 +276,7 @@
     "checks:uds:docs" = "leaf";
     "checks:units" = "host";
     "checks:units:home" = "host";
+    "checks:units:home:live" = "leaf";
     "checks:units:home:test" = "leaf";
     "checks:units:test" = "leaf";
     "checks:ups:drill" = "leaf";

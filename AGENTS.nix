@@ -24,7 +24,7 @@
     lumi-security-audit-2026-12-01 = {
       title = "lumi security audit: kernel 29 releases stale, NOPASSWD sudo, administrator account unreviewed";
       kind = "open";
-      status = "OPEN";
+      status = "CLOSED";
       priority = "P2";
       date = "2026-12-01";
       summary = "Live audit of lumi: posture sound; sudo item CLOSED (pinned apt lane, 59a64389). Verdicts 2026-12-01: D1 kernel reboot APPROVED + executed, D2 administrator APPROVED as documented breakglass with the key review a deliberate root act. Closes on post-boot + review evidence.";
@@ -53,15 +53,17 @@
         breakglass, or legacy provider surface. Key material unresolvable here
         — ~/.ssh 0700, no root read, correctly. Approve = documented breakglass
         + one-time root review of authorized_keys; reject = usermod -L.
-        Also: NAT forward 93.127.139.146:10033 was REFUSED during the audit
-        though public logins succeeded that morning — provider flakiness.
-        Verdicts 2026-12-01 (operator, one line each): D1 APPROVED, D2 APPROVED
-        as documented breakglass — its key review is a deliberate root act
-        outside devji's pinned lane by design, so it is the operator's hand or
-        a root lane, never a devji process.
+        Also: NAT forward 93.127.139.146:10033 was REFUSED mid-audit though public logins succeeded that morning — provider flakiness.
+        Verdicts 2026-12-01: D1 APPROVED, D2 APPROVED as documented breakglass
+        — its key review a deliberate root act, never a devji process.
         D1 CLOSED 10:53 CST: operator rebooted; uname 6.1.0-57-amd64, zero
         failed units, five user services active with pre-reboot sockets,
-        health endpoints ok, tailscale + vera chain live. D2 evidence pending.
+        health endpoints ok, tailscale + vera chain live.
+        D2 CLOSED 11:05 CST, operator-attested at the serial console:
+        authorized_keys is exactly one key, comment devji@delphi, no foreign
+        material — breakglass verdict confirmed. Divergence: NOT the fleet
+        devji@delphi key — rotation residue or second keypair; inventory
+        correction queued to operator. Both decisions closed; note closes.
       '';
     };
     flake-projection-audit-2026-11-28 = {

@@ -7929,28 +7929,25 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-        job-scout-sweep-2026-11-25p landed first, from a shard driving Stepstone, and its eight rows are not
-        refiled here. This pass read the mirrors instead - germantechjobs RSS, WWR, RemoteOK, Arbeitnow and
-        the Ashby boards - and the only survivor is one the eight do not name: Almedia Staff Platform
-        Engineer, Berlin, on-site five days, published 2026-11-17 among 40 live requisitions on the
-        employer's own Ashby board. It is filed at lead under origin scout-2026-11-25p, the same date label
-        the shard pass used, with a prep-only next action and nothing sent before 2026-12-07.
-        Arbeitnow listed that same role as removed (410). An aggregator mirror's death closes nothing: the
-        employer ATS is the authority and the mirror is a pointer, so reading 410 as "gone" would have thrown
-        away the pass's one verified lead. The reverse error is what filed dive solutions unverified last
-        cycle, and both are the same mistake about which source decides.
-        GitHub was checked as an employer signal, not a person's profile: almedia-tm is the real org - eight
-        public repos, C#, Swift and Android SDKs, last push 2026-11-16 - and holds no infrastructure code, so
-        it corroborates a live engineering team and says nothing about the platform stack. It does publish
-        platform-engineer-case-26-q2, likely their platform case study, which belongs in the prep.
-        Exact normalized name is not knowing the employer: the germantechjobs BAMF row looked new only
-        because the record says "Bundesamt fuer Migration und Fluechtlinge (BAMF)" and normalization cannot
-        bridge an acronym - apps:search with the full name is the check. Cisco rows are field pre-sales,
-        Airbus and Cognizant are support or delivery leads, and KIND, WALDNER and alphacaps return through
-        the aggregator still refused for the reasons 25o recorded.
-        Two sources stayed unread rather than empty: berlinstartupjobs answers Cloudflare 403 on the page and
-        on three feed paths, so its two Kubernetes postings are unfetched, and SmartRecruiters still needs a
-        company slug before any query. Neither is evidence the market is closed.
+        One row: Almedia Staff Platform Engineer, Berlin on-site, filed at lead
+        under origin scout-2026-11-25p (prep-only, nothing sent before
+        2026-12-07). Arbeitnow served it as removed (410) while the employer's
+        Ashby board listed it among 40 live requisitions: the employer ATS is the
+        authority and a mirror is a pointer, so 410 closes nothing - reading it as
+        "gone" throws away the one lead, and filing an unverified mirror row
+        (dive solutions, last cycle) is the same error pointing the other way.
+
+        Exact normalized name is not knowing the employer: the germantechjobs
+        BAMF row looked new only because the record spells it Bundesamt fuer
+        Migration und Fluechtlinge, so apps:search with the full name is the
+        check. The almedia-tm GitHub org corroborates a real team (C#, Swift,
+        Android, no infra) and holds platform-engineer-case-26-q2 for prep; the
+        rest were pre-sales, support or delivery leads, or still refused by the
+        aggregator as 25o recorded.
+
+        Two sources stayed unread, not empty: berlinstartupjobs answers
+        Cloudflare 403 on the page and three feed paths, and SmartRecruiters
+        needs a company slug. Neither is evidence the market is closed.
       '';
     };
 
@@ -8752,6 +8749,27 @@
         before a subject is minted nor compares the route, so three identical
         orders became three ids. Exit: a case in checks:agents:xs-claims — two
         live frames, same claim path and route, reported.
+      '';
+    };
+    frieren-vdirsyncer-unit-activation = {
+      title = "frieren's vdirsyncer unit waits on a switch";
+      kind = "open";
+      status = "BLOCKED";
+      priority = "P1";
+      date = "2026-12-01";
+      summary = "dd886a2f made the ExecStart one line, but the activated 2026-11-30 generation still carries the multiline bash -c, so checks:host HOST=frieren stays red until a switch; the Oct 27 ExecStart drop-in must go with it.";
+      links = ["delphi-email-archive-retry-switch"];
+      refs = {
+        hosts = ["frieren"];
+        modules = ["modules/calendar.nix"];
+        tasks = ["checks:host" "checks:units:home:live"];
+      };
+      body = ''
+        Outside 03:00-05:30, in this order:
+          rm ~/.config/systemd/user/vdirsyncer.service.d/override.conf
+          task infra:rebuild:nixos
+          systemctl --user daemon-reload
+          systemctl --user reset-failed vdirsyncer.timer
       '';
     };
   };

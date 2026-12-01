@@ -333,7 +333,7 @@ role = "Dallas NAT VPS (Stage 1 Base Landing)"
 category = "cloud"
 desktop_environment = "headless"
 users = ["devji"]
-notes = ["Shared IP 93.127.139.146 with NAT SSH on port 10033 -> 22.", "961 MiB RAM: never build locally (max-jobs = 0); substitute from GitHub CI Cachix or Cloudflare R2 edge."]
+notes = ["Shared IP 93.127.139.146 with NAT SSH on port 10033 -> 22.", "961 MiB RAM: never build locally (max-jobs = 0); substitute from GitHub CI Cachix or Cloudflare R2 edge.", "Claims the same NAT endpoint lumi does. Measured 2026-12-01: 93.127.139.146:10033 answered lumi five times in a row while a live pane attached through it sat on a box holding neither lumi's tmux session nor its checkout, so the endpoint identifies neither host and no pane targets it."]
 
 [hosts.zeno.hardware]
 model = "KVM NAT VPS (Dallas)"
@@ -350,6 +350,10 @@ tailscale_hostname = "zeno"
 tailnet_domain = "cloudforest-kardashev.ts.net"
 tailscale_ip = ""
 ssh_alias = "zeno"
+# Declared so `[[panes.windows]]` can see the collision instead of trusting
+# lumi's claim to an endpoint zeno's own notes also document.
+nat_ip = "93.127.139.146"
+nat_ssh_port = 10033
 
 [hosts.zeno.software]
 module_chain = "globalModulesContainers + disko"
@@ -1840,12 +1844,11 @@ command = 'devin -c'
 
 [[panes.windows]]
 window = 3
-name = "lumi-freebuff"
+name = "freebuff-remote"
 agent = "freebuff"
-host = "lumi"
 session = "0"
 command = 'freebuff'
-note = "Session 0 is the name lumi's live server already uses: -A must attach to it, not create a twin on a 961 MiB box."
+why = "measured 2026-12-01: the lane's checkout is nixconfig-26-11 and its tmux session is 0; lumi carries only lumi-agen0 and ~/nixconfig, zeno is preserved with no resolvable address, and 93.127.139.146:10033 is claimed by both — no roster host identifies this box yet"
 
 [[panes.windows]]
 window = 4

@@ -61,19 +61,29 @@ fi
 # tmux executes a window command through `sh -c`, so the string assembled here
 # is quoted once, with printf %q, and never re-split on the way in.
 declare -a plan
+unproven=0
 for w in "${windows[@]}"; do
   idx=$(jq -r '.window' <<<"$w")
   name=$(jq -r '.name' <<<"$w")
   host=$(jq -r '.host' <<<"$w")
   dir=$(jq -r '.dir // ""' <<<"$w")
   cmd=$(jq -r '.command' <<<"$w")
+  target=$(jq -r '.target' <<<"$w")
   dir="${dir/#\~/$HOME}"
   [ -n "$dir" ] || die "window $idx ('$name') has no directory"
   if [ "$(jq -r '.local' <<<"$w")" = "true" ]; then
-    transport="local"
+    status="local"
     disp="$cmd"
     cmdstr=$(printf 'sh -c %q' "$cmd")
+  elif [ "$(jq -r '.unproven' <<<"$w")" = "true" ]; then
+    # No guess here: the compile step already refused every address another
+    # host claims, so the window prints WHY and stays out of the session.
+    status="unproven"
+    unproven=$((unproven + 1))
+    disp=$(jq -r '.because' <<<"$w")
+    cmdstr=""
   else
+    status="ssh"
     remote_session=$(jq -r '.session // ""' <<<"$w")
     [ -n "$remote_session" ] ||
       die "window $idx ('$name') is on $host but names no remote tmux session"
@@ -82,47 +92,75 @@ for w in "${windows[@]}"; do
     [ "$port" = "0" ] || ssh_argv+=(-p "$port")
     ssh_argv+=("$(jq -r '.ssh' <<<"$w")" tmux new-session -A -s "$remote_session" -c "$dir" "$cmd")
     if [ "$port" = "0" ]; then
-      transport="ssh $(jq -r '.ssh' <<<"$w") → $host:$remote_session"
       disp="ssh -t $(jq -r '.ssh' <<<"$w") tmux new-session -A -s $remote_session -c $dir '$cmd'"
     else
-      transport="ssh $(jq -r '.ssh' <<<"$w") -p $port → $host:$remote_session"
       disp="ssh -t -p $port $(jq -r '.ssh' <<<"$w") tmux new-session -A -s $remote_session -c $dir '$cmd'"
     fi
     cmdstr=$(printf '%q ' "${ssh_argv[@]}")
     cmdstr=${cmdstr% }
   fi
-  plan+=("$idx|$name|$host|$dir|$transport|$disp|$cmdstr")
+  plan+=("$idx|$name|$host|$dir|$status|$target|$disp|$cmdstr")
 done
 
 printf 'session  %s on %s\n' "$session" "$roster_host"
 printf 'workdir  %s\n' "$(jq -r '.workdir // ""' <<<"$roster")"
-printf '\n%-2s %-14s %-7s %s\n' "#" "WINDOW" "HOST" "WHAT WOULD RUN"
+printf '\n%-2s %-15s %-7s %s\n' "#" "WINDOW" "HOST" "TARGET"
 for p in "${plan[@]}"; do
-  IFS='|' read -r idx name host dir transport disp _ <<<"$p"
-  printf '%-2s %-14s %-7s %s\n' "$idx" "$name" "$host" "$transport"
-  printf '%-26s %s  (cwd %s)\n' "" "$disp" "$dir"
+  IFS='|' read -r idx name host dir status target disp _ <<<"$p"
+  printf '%-2s %-15s %-7s %s\n' "$idx" "$name" "${host:-—}" "$target"
+  if [ "$status" = unproven ]; then
+    printf '%-27s UNPROVEN: %s\n' "" "$disp"
+  else
+    printf '%-27s %s  (cwd %s)\n' "" "$disp" "$dir"
+  fi
 done
 printf '\n'
+
+if [ "$unproven" != 0 ]; then
+  if [ "$mode" = apply ]; then
+    printf 'panes-rebuild: %s window(s) have no address that identifies exactly one host; refusing to guess\n' "$unproven" >&2
+    exit 5
+  fi
+  printf 'apply would refuse: %s window(s) are unproven (no unique address)\n' "$unproven"
+fi
 
 if tmux has-session -t "=$session" 2>/dev/null; then
   printf 'existing %s: %s\n' "$session" \
     "$(tmux list-windows -t "=$session" -F '#{window_index}:#{window_name}' 2>/dev/null | paste -sd' ' -)"
   if [ "$mode" = plan ]; then
+    # A plan is informational: it prints both refusals and still succeeds.
     printf 'apply would refuse: the session is alive (RECREATE=1 kills and rebuilds it)\n'
-    exit 3
+  else
+    if [ "${RECREATE:-0}" != "1" ]; then
+      printf 'panes-rebuild: %s is already alive; pass RECREATE=1 to kill it and rebuild (destructive)\n' "$session" >&2
+      exit 3
+    fi
+    tmux kill-session -t "=$session"
+    printf 'killed %s\n' "$session"
   fi
-  if [ "${RECREATE:-0}" != "1" ]; then
-    printf 'panes-rebuild: %s is already alive; pass RECREATE=1 to kill it and rebuild (destructive)\n' "$session" >&2
-    exit 3
-  fi
-  tmux kill-session -t "=$session"
-  printf 'killed %s\n' "$session"
 fi
 
 if [ "$mode" = plan ]; then
   printf 'plan only — no session created. APPLY=1 creates it.\n'
   exit 0
 fi
+
+# Identity, before the session: an address is only trusted once the box behind
+# it answers with the hostname the roster recorded, so a shared endpoint that
+# flips hosts fails here instead of producing a session on the wrong machine.
+for p in "${plan[@]}"; do
+  IFS='|' read -r idx name host _dir status _target _disp _cmdstr <<<"$p"
+  [ "$status" = ssh ] || continue
+  seen=$(ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=8 \
+    "$(jq -r '.ssh' <<<"$(jq -c --argjson i "$idx" '.windows[] | select(.window == $i)' <<<"$roster")")" \
+    hostname 2>/dev/null) || seen=""
+  if [ "$seen" != "$host" ]; then
+    printf 'panes-rebuild: window %s target answers hostname=%s, roster says %s; refusing to attach\n' \
+      "$idx" "${seen:-nothing}" "$host" >&2
+    exit 6
+  fi
+  printf 'identity %s:%s answers hostname=%s\n' "$session" "$idx" "$seen"
+done
 
 first=1
 for p in "${plan[@]}"; do
@@ -133,7 +171,7 @@ for p in "${plan[@]}"; do
   else
     tmux new-window -d -t "$session:$idx" -n "$name" -c "$dir" "$cmdstr"
   fi
-  printf 'created %s:%s (%s, %s)\n' "$session" "$idx" "$name" "$host"
+  printf 'created %s:%s (%s, %s → %s)\n' "$session" "$idx" "$name" "$host" "$target"
 done
 
 # The verdict half. pane-watch is the judge of a pane, not a window list, and it
@@ -147,7 +185,7 @@ while :; do
   watch_out=$(bash scripts/task/pane-watch.sh 2>/dev/null || true)
   dead=0
   for p in "${plan[@]}"; do
-    IFS='|' read -r idx _name _host _dir _transport _disp _cmdstr <<<"$p"
+    IFS='|' read -r idx _name _host _dir _status _target _disp _cmdstr <<<"$p"
     case "$(state_of "$session:$idx.1")" in
       BUSY | IDLE) ;;
       *) dead=$((dead + 1)) ;;
@@ -161,7 +199,7 @@ done
 printf '\n%-2s %-14s %s\n' "#" "WINDOW" "PANE"
 failed=0
 for p in "${plan[@]}"; do
-  IFS='|' read -r idx name _host _dir _transport _disp _cmdstr <<<"$p"
+  IFS='|' read -r idx name _host _dir _status _target _disp _cmdstr <<<"$p"
   s=$(state_of "$session:$idx.1")
   case "$s" in
     BUSY) verdict="BUSY — trusted" ;;

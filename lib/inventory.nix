@@ -206,6 +206,7 @@
       dir = str "";
       command = mkOption {type = types.str;};
       note = str "";
+      why = str "";
     };
   };
 
@@ -310,48 +311,109 @@
   metadata = evaluated.config.metadata;
   repos = evaluated.config.repos;
 
+  # Contract: scripts/task/panes-rebuild.sh, docs/inventory-schema.md.
+  addressClaims =
+    hosts
+    |> builtins.attrNames
+    |> lib.concatMap (name: let
+      net = hosts.${name}.network;
+      natPort =
+        if net.nat_ssh_port == null
+        then 22
+        else net.nat_ssh_port;
+    in
+      lib.optional (net.tailscale_ip != "") {
+        address = net.tailscale_ip;
+        host = name;
+      }
+      ++ lib.optional (net.lan_ip != "") {
+        address = net.lan_ip;
+        host = name;
+      }
+      ++ lib.optional (net.nat_ip != "") {
+        address = "${net.nat_ip}:${toString natPort}";
+        host = name;
+      });
+  hostsClaiming = addr: addressClaims |> builtins.filter (c: c.address == addr) |> builtins.catAttrs "host";
+
   withPaneTransport = win: let
-    host =
-      if win.host == ""
-      then panesRaw.host
-      else win.host;
+    host = win.host;
     h =
       hosts.${host}
       or (throw "panes: window ${toString win.window} ('${win.name}') names host '${host}', which inventory.toml does not carry");
     net = h.network;
-    local = host == panesRaw.host;
+    local = host != "" && host == panesRaw.host;
     user =
-      if h.users == []
+      if host == "" || h.users == []
       then "devji"
       else lib.head h.users;
-    addr =
-      if local
-      then ""
-      else if net.tailscale_ip != ""
-      then net.tailscale_ip
-      else if net.lan_ip != ""
-      then net.lan_ip
-      else if net.nat_ip != ""
-      then net.nat_ip
-      else throw "panes: window ${toString win.window} ('${win.name}') is on '${host}', which carries no tailscale_ip, lan_ip or nat_ip";
-    port =
-      if local || net.tailscale_ip != "" || net.lan_ip != ""
-      then 0
-      else if net.nat_ssh_port == null
-      then 0
+    natPort =
+      if host == "" || net.nat_ssh_port == null
+      then 22
       else net.nat_ssh_port;
+    candidates =
+      if host == "" || local
+      then []
+      else
+        lib.optional (net.tailscale_ip != "") {
+          address = net.tailscale_ip;
+          port = 0;
+        }
+        ++ lib.optional (net.lan_ip != "") {
+          address = net.lan_ip;
+          port = 0;
+        }
+        ++ lib.optional (net.nat_ip != "") {
+          address = "${net.nat_ip}:${toString natPort}";
+          port = natPort;
+        };
+    unique = candidates |> builtins.filter (c: hostsClaiming c.address == [host]);
+    chosen =
+      if unique == []
+      then null
+      else builtins.head unique;
+    because =
+      if host == ""
+      then
+        "no roster host names this lane"
+        + (
+          if win.why != ""
+          then ": ${win.why}"
+          else ""
+        )
+      else
+        "every address of '${host}' is also claimed by another host ("
+        + (candidates
+          |> map (c: "${c.address} = ${builtins.concatStringsSep "/" (hostsClaiming c.address)}")
+          |> builtins.concatStringsSep ", ")
+        + ")";
   in
     win
     // {
-      inherit host user port local;
+      inherit host user local;
       dir =
         if win.dir != ""
         then win.dir
         else panesRaw.workdir;
-      ssh =
-        if local
+      unproven = !local && chosen == null;
+      because =
+        if local || chosen != null
         then ""
-        else "${user}@${addr}";
+        else because;
+      port =
+        if chosen == null
+        then 0
+        else chosen.port;
+      ssh =
+        if local || chosen == null
+        then ""
+        else "${user}@${chosen.address}";
+      target =
+        if local
+        then "${panesRaw.host} (local)"
+        else if chosen == null
+        then "unproven"
+        else "${user}@${chosen.address}";
     };
 
   panesRaw = evaluated.config.panes;
@@ -369,7 +431,9 @@
     ++ (panesRaw.windows
       |> lib.concatMap (w:
         lib.optional (w.name == "" || w.command == "")
-        "panes: window ${toString w.window} has an empty name or command"));
+        "panes: window ${toString w.window} has an empty name or command"
+        ++ lib.optional (w.host == "" && w.why == "")
+        "panes: window ${toString w.window} names no host and no `why`, so nothing records which box it is"));
 
   # The cache decision, compiled from the same `category` the hosts carry. It is
   # exposed here so that `global.nix`, `activate-host.sh` and `warm-host.sh` read

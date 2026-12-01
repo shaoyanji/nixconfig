@@ -65,8 +65,13 @@ session and is the only box `task agents:panes:rebuild` will apply on, and each
 `agents:tmux:show NAME=` resolves), the `agent` command it runs, and, for a
 window on another host, that `host` and the tmux `session` to attach-or-create.
 A window's ssh target and port are compiled from its host row, so the roster
-never spells an address and a moved host is one edit. Like `[repos.*]` it is a
-registry, not a device: no derived count, catalog row, deploy or warm path.
+never spells an address and a moved host is one edit. An address becomes a
+target only when exactly one host claims it: `93.127.139.146:10033` is declared
+by both lumi and the preserved zeno, so it is never used, and a window whose
+host has no unclaimed address compiles to `unproven` and prints its `why`
+instead of an address — `agents:panes:rebuild` refuses to apply one. A window
+with no `host` at all must carry `why` for the same reason. Like `[repos.*]` it
+is a registry, not a device: no derived count, catalog row, deploy or warm path.
 
 `builder` names the one host allowed to build and deploy this one, by hostname.
 It exists because a cross-architecture member has exactly one builder in this

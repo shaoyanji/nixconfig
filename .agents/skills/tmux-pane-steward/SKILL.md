@@ -76,8 +76,9 @@ reboot kills every pane with it. Check `tmux ls` before touching the script, the
 `task agents:panes:rebuild` — the roster (`.#inventory.panes` from `[panes]` in
 inventory.toml) holds window order, each window's agent and host, and the session a
 remote window attaches to (`-A`: attach a live lumi session, never twin it).
-`APPLY=1` rebuilds, `RECREATE=1` is the destructive path, and a pane is trusted
-only when `pane-watch.sh` reads BUSY — IDLE is alive with no turn running.
+`APPLY=1` rebuilds and refuses a window whose plan reads UNPROVEN — fix the
+inventory row, never an address from memory; `RECREATE=1` is the destructive
+path. Trust a pane only when `pane-watch.sh` reads BUSY (IDLE is alive, no turn).
 
 **Cron lacks `TMUX_TMPDIR`**, so `tmux` looks in `/tmp/tmux-1000/` while the
 socket lives in `/run/user/1000/tmux-1000/`. `pane-watch.sh` must export

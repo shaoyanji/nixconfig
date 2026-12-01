@@ -632,15 +632,14 @@ tasks:
   agents:panes:rebuild:
     desc: "Rebuild the agent panes in window order from the inventory roster (plan by default, APPLY=1 rebuilds)"
     summary: >
-      scripts/task/panes-rebuild.sh — the roster is `[panes]` in inventory.toml,
-      compiled to `.#inventory.panes`: window order, each window's agent and host,
-      and the tmux session a remote window attaches to (`-A`: attach a live lumi
-      session, never twin it). Addresses come from the host row. `plan`
-      (default) prints the exact tmux/ssh command per window and
-      whether the session exists; `APPLY=1` creates it and reports each pane
-      BUSY / IDLE / DEAD via pane-watch.sh, where only BUSY is trusted.
-      Vars: APPLY=1, RECREATE=1, VERIFY_S=. Exits: 1 pane never came up,
-      3 session alive, 4 not the roster's host.
+      scripts/task/panes-rebuild.sh — `[panes]` in inventory.toml, compiled to
+      `.#inventory.panes`: window order, agent and host per window, and the tmux
+      session a remote one attaches to (`-A`). A window gets a target only when
+      exactly one host claims its address, so `plan` (default, exit 0) prints one
+      unambiguous target each, or UNPROVEN with the measured reason. `APPLY=1`
+      checks the target answers the roster's hostname, builds the session, and
+      reports each pane BUSY / IDLE / DEAD via pane-watch.sh. Exits: 1 pane dead,
+      3 alive, 4 wrong host, 5 unproven window, 6 target answers another host.
     vars:
       MODE: '{{.MODE | default "plan"}}'
       APPLY: '{{.APPLY | default "0"}}'

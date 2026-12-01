@@ -16,6 +16,8 @@
     self.modules."profiles.base-node"
     # Dock hardware — used to ride base-node for every host (chain-split).
     self.modules."profiles.dell-dock"
+    # The /Volumes/data mount rode desktop-client too, beside modules/profiles/nas-client.nix
+    self.modules."profiles.nas-client"
   ];
 
   # --- Tailscale: keep the native LAN path ---
@@ -58,6 +60,8 @@
     renderDrmDevice = "/dev/dri/by-path/pci-0000:04:00.0-render";
     clamshellInternalOutput = "eDP-1";
     clamshellExternalOutput = "DVI-I-1";
+    # The screenshot toast needs a daemon, and the same one hosts/netbook/configuration.nix starts
+    autostart = ["fnott"];
   };
   fleet.dankShell.enable = false;
 

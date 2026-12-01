@@ -21,6 +21,7 @@
     sops = [self.modules."sops"];
     helix = [self.modules."helix"];
     lynx = [self.modules."lynx"];
+    ssh-fleet = [self.modules."user.ssh-fleet"];
   };
 in {
   imports = lib.concatMap (f: baseFeatures.${f} or []) hmBaseFeatures;

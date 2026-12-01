@@ -217,7 +217,7 @@ static const Key keys[] = {
 	 *   Mod+Ctrl+Shift+H/L     tagmon L/R       Mod+1..9            view tag N
 	 *   Mod+Ctrl+1..9          tag (send)       Mod+0, Mod+I        viewlast
 	 *   Mod+F maximize         togglefullscreen Mod+R / Shift+R     setmfact +/-0.05
-	 *   Mod+S region shot      grim + slurp     Mod+Print screen    grim
+	 *   Mod+S region shot      dwl-screenshot   Mod+Print screen    dwl-screenshot
 	 *   XF86 audio/mic/media   wpctl, playerctl XF86 brightness     brightnessctl
 	 *
 	 * One niri key has no dwl meaning and is mapped to the nearest intent:
@@ -289,9 +289,11 @@ static const Key keys[] = {
 	/* niri: Mod+Space opens the DMS spotlight bar; fleet-menu is the nearest intent. */
 	{ MODKEY,                      XKB_KEY_space,       spawn,            {.v = menucmd} },
 
-	/* niri: Mod+S region screenshot, Mod+Print full screen (into the clipboard) */
-	{ MODKEY,                      XKB_KEY_s,           spawn,            SHCMD("grim -g \"$(slurp)\" - | wl-copy") },
-	{ MODKEY,                      XKB_KEY_Print,       spawn,            SHCMD("grim - | wl-copy") },
+	/* niri: Mod+S region screenshot, Mod+Print full screen. dwl-screenshot saves
+	 * under ~/Pictures/Screenshots as well as copying, and toasts so the chord
+	 * visibly does something. */
+	{ MODKEY,                      XKB_KEY_s,           spawn,            SHCMD("dwl-screenshot region") },
+	{ MODKEY,                      XKB_KEY_Print,       spawn,            SHCMD("dwl-screenshot screen") },
 
 	/* media keys, as niri binds them */
 	{ 0, XKB_KEY_XF86AudioRaiseVolume, spawn,           {.v = volup} },

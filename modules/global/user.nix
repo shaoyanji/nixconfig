@@ -36,6 +36,7 @@ rec {
     "sops"
     "helix"
     "lynx"
+    "ssh-fleet"
   ];
   hmAiFeatures = [
     "aichat"

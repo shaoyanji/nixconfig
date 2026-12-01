@@ -1091,6 +1091,7 @@ storage_layout = "20 GiB ext4 root"
 [hosts.vera.network]
 tailscale = false
 ssh_alias = "vera-elven-goddess.lt.internal"
+external_id = "vps_345c472f-9072-48aa-83a8-87c681034d8d"
 
 [hosts.vera.software]
 module_chain = "Ubuntu 24.04 + single-user Nix (external to the flake)"
@@ -1133,6 +1134,8 @@ tailscale = true
 tailscale_hostname = "lumi"
 tailnet_domain = "cloudforest-kardashev.ts.net"
 tailscale_ip = "100.110.93.14"
+nat_ip = "93.127.139.146"
+nat_ssh_port = 10033
 ssh_alias = "lumi"
 
 [hosts.lumi.software]

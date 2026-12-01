@@ -5,8 +5,13 @@
   pkgs,
   lib,
   user,
+  self,
   ...
 }: {
+  # The fleet ssh client shape (`ssh lumi`, `ssh vera`, tailnet aliases) rides
+  # every lean host too — a lean box is exactly where a remote shell starts.
+  imports = [self.modules."user.ssh-fleet"];
+
   home = {
     # mkDefault: a host whose login account is not `devji` (clanker's is `user`)
     # overrides these two lines instead of redefining the toolbox.
@@ -59,6 +64,11 @@
         init.defaultBranch = "main";
         pull.rebase = true;
         push.autoSetupRemote = true;
+        # gh is the credential broker for https remotes — declared, so a lean
+        # host never needs an imperative `gh auth setup-git` to push (lumi's
+        # push failed on exactly that, 2026-12-01). Store path: systemd lanes
+        # push with a minimal PATH.
+        credential."https://github.com".helper = "!${pkgs.gh}/bin/gh auth git-credential";
       };
     };
     direnv = {

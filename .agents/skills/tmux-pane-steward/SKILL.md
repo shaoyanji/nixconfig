@@ -194,7 +194,8 @@ the final Enter. agy opens a vim editor on Enter: `Esc` then `:wq` submits.
   counter or tool lines after Enter. Devin's composer is multi-line, so the
   spinner, never the pasted text, is the proof.
 - **A detached session silently drops pastes and send-keys.** Verified 2026-11-30 03:35 CET: `send-keys` into a detached `ssh-hosts` pane left `pane-watch.sh` at IDLE with an unchanged composer, and backoff kept escalating on nudges that never landed. Prove delivery with a sentinel (`tmux send-keys -t P 'ZZSENTINELZZ'`, then `capture-pane | grep ZZSENTINELZZ`) BEFORE counting an act: if absent, do not escalate backoff for it. From a cron job there is no tty, so plain `tmux attach` cannot run; attach under a pty as a background process — `script -qec "tmux attach -t <session>" /dev/null` via `terminal(background=true)` — re-check `session_attached=1`, then re-send. Kill the client after the tick.
-  `paste-buffer`/`send-keys -t` do nothing when `#{session_attached}` is 0: check `tmux display-message -p -t <session>:<win> '#{session_attached}'`, attach, and keep that client alive for the whole tick's send window, re-checking before each paste so a later send cannot land detached.
+  `paste-buffer`/`send-keys -t` do nothing when `#{session_attached}` is 0: check `tmux display-message -p -t <session>:<win> '#{session_attached}'`, attach, and keep that client alive for the whole tick's send window, re-checking before each paste so a later send cannot land detached. **Attach with `-f ignore-size`** — `script -qec "tmux attach -f ignore-size -t <session>" /dev/null` — because a cron client is 80x24 and `window-size latest` otherwise resizes every window in the session to it, reflowing working TUIs.
+- **A devin pane can vanish with no crash: its REPL exits after a long idle and the window dies with its command.** Verified 2026-12-01 05:08:26: both devin panes (`ssh-hosts:3` lumi, `ssh-hosts:4` frieren) closed in the same second, `time.idle=1155s` in `~/.local/share/devin/cli/logs/`, and the panes ran `nu -c "devin -c"` — so the closing REPL takes the whole window. Recovery is a relaunch, not a repair: `tmux new-window -t <session>:<n> -n devin -c <repo> 'nu -c "devin -c"'` resumes the transcript; for the lumi lane `ssh -t <lumi-tailnet-ip> tmux new-session -A -s lumi-agen0 -c ~/Documents/nixconfig` then paste `devin -c` (lumi's tmux server may itself be gone — `hostname lumi` does not resolve from a cron shell; use the tailnet IP). Keeping the pane BUSY is the prevention: ~20 min idle is what let it exit.
 - **Delphi over ssh can ignore the first Enter**: re-send `C-m` after 2–3 s, then
   `Escape` once and paste again.
 - **Do not re-paste when the text landed**: a double paste queues the task
@@ -205,8 +206,12 @@ the final Enter. agy opens a vim editor on Enter: `Esc` then `:wq` submits.
 - **Route every next-task decision through jev-decide**; no goal_judge anywhere.
 - **A route row is a lease: close it or it blocks the lane.** A live `in_progress`
   `steward-p<N>-…` row collides with any devin brief naming it — close it as `done`
-  (pane subject + commit + gate) or `closed: superseded by <subject>; route row, no
-  commit`; `pane-poll.sh` now judges the frame, not the exit code (`be71dea6`).
+  (pane subject + commit + gate) or, for a route that never landed,
+  `OUTCOME="failed: superseded by <new-subject>; route row, no commit"`.
+  **`closed:` is not a valid OUTCOME**: `xs-turn-post.sh` accepts only `done`,
+  `in_progress`, `blocked: <why>`, `failed: <why>` and aborts the post otherwise
+  (verified 2026-12-01 — sixteen lease closes failed on it first). `pane-poll.sh`
+  judges the frame, not the exit code (`be71dea6`).
 - **Land every turn with an xs post** and push to origin/main so the 04:00
   autoUpgrade does not revert local state.
 - **A stale exported `SUBJECT`/`ACTION`/`SOURCE` wins when go-task's `env:`

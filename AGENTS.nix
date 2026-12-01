@@ -2,6 +2,25 @@
 {
   schemaVersion = 1;
   notes = {
+    branch-audit-2026-12-01 = {
+      title = "Four stale remote heads: one rebase, three abandons";
+      kind = "open";
+      status = "OPEN";
+      priority = "P3";
+      date = "2026-12-01";
+      summary = "Verdicts: rebase cv-site-2026-11-26; abandon delphi-pane3, its identical dated ref, and sentinel-bad-setting. Delphi needs private-state salvage first; sentinel landed under other hashes.";
+      from = ["remote-branch-landing-2026-11-28"];
+      refs = {
+        modules = ["scripts/task/pages-deploy.sh"];
+      };
+      body = ''
+        Counts: behind/ahead. cv-site: REBASE — 1116/23, 333cde34
+        +23/-0; scout/CV/deploy-probe work, no PR. delphi-pane3: ABANDON after
+        a3m/kiwigrid salvage — 1582/99, d3b9de4f, +56/-43; non-submissions
+        diff: .gitignore. Its dated ref is the same tip. sentinel: ABANDON —
+        98/1, 71f1a54d; landed as 38f5cdc0, improved by aed972aa.
+      '';
+    };
     lumi-security-audit-2026-12-01 = {
       title = "lumi security audit: kernel 29 releases stale, NOPASSWD sudo, administrator account unreviewed";
       kind = "open";
@@ -61,23 +80,13 @@
       };
       body = ''
         Audit on frieren at 10a2712f, one configuration per evaluator under
-        scripts/task/oom-guard.sh: 32/32 passed, 257.16 s of summed evaluator
-        time, worst peak 1698.9 MiB (ancientace). The eight external inventory
-        devices have no module projection by design, so the audited set is the
-        32 outputs in nixosConfigurations, darwinConfigurations and
-        homeConfigurations.
-
-        Command evidence: `task checks:flake` printed its 16 GiB refusal at
-        11740 MiB rather than running the one-process check; no raw
-        `nix flake check` was run on this host. `checks:nix:eval` is absent
-        because docs/agent-contract.md refuses a catch-all eval task; the
-        bounded substitute was `task checks:hosts HOSTS="<all 32>" MODE=eval`,
-        plus `task checks:inventory:compiled` for coverage. Failing hosts: none.
-
-        Exit: rerun the named sweep after flake/host-inventory.nix or
-        flake/outputs.nix changes; any host leaving the sweep nonzero is a
-        projection regression and becomes a host-change turn, not a widening of
-        this note.
+        `scripts/task/oom-guard.sh`: 32/32 passed, worst peak 1698.9 MiB
+        (ancientace). `task checks:flake` printed its 16 GiB refusal rather
+        than running the one-process check; the bounded substitute was
+        `task checks:hosts HOSTS="<all 32>" MODE=eval` plus
+        `checks:inventory:compiled`. Failing hosts: none. Exit: rerun the named
+        sweep after projection wiring changes; any nonzero host becomes a
+        host-change turn.
       '';
     };
     kg-zeck-cache = {
@@ -552,29 +561,14 @@
         docs = ["docs/ci-pipeline.md" "hosts/microvms/README.md"];
       };
       body = ''
-        The SubZeroClaw guest was the wrong instrument: its own kernel and root, so
-        it could never fail for the host being promoted. It stays a sandbox
-        (`vm:canary:*`); the promotion gate imports `<host>.modules` verbatim, moves
-        root onto the VM disk, drops the bootloader, and neutralises sops (no TPM,
-        no keys in a VM). Assertion: `Reached target Multi-User System` on the serial
-        console, then a QEMU-monitor crash — the driver's backdoor shell has a hard
-        300 s connect budget and a Requires on /dev/ttyAMA0 that aarch64 guests
-        don't always satisfy.
-
-        Reach: delphi booted its real graph to stage-2 under TCG; CI with KVM is
-        seconds. Not in reach: hardware (no eMMC/NVIDIA/TPM), so netbook gen 50's
-        HANDOFF class is covered while its eMMC trigger is not — said in the file.
-
-        A boot is not a hygiene step. Re-running it after doc edits that could not
-        change the guest is what pegged one of delphi's two cores while it served
-        delphi.bountystash.com and ssh. So `checks:boot` refuses without /dev/kvm,
-        before its first eval (`boot-gate-needs-kvm`), and the one emulation allowed
-        is `checks:boot:self` / `BOOT=1`: the machine being switched, one vCPU,
-        niced — the initrd nobody can diagnose from outside.
-
-        Cost is printed by every run (watchdog elapsed + process-group peak RSS) and
-        appended to `$XDG_STATE_HOME/nixconfig/boot-check.log`, with the delta against
-        the last run for that host: the affordability claim is a comparable number.
+        The SubZeroClaw guest was the wrong instrument and remains a sandbox.
+        The promotion gate boots the host's own module list with root on the VM
+        disk, no bootloader and neutralised sops; the assertion is multi-user
+        target on serial. Delphi reached stage-2 under TCG; CI with KVM is
+        seconds. Hardware is not covered. A boot is expensive, so `checks:boot`
+        requires /dev/kvm; only `checks:boot:self`/`BOOT=1` may use one niced
+        vCPU on the machine being switched. Every run prints cost and appends
+        it to `$XDG_STATE_HOME/nixconfig/boot-check.log`.
       '';
     };
     microvm-guests = {
@@ -1329,35 +1323,14 @@
         docs = ["docs/task-control-plane.md"];
       };
       body = ''
-        **The rule.** The one-OS-CLI path ends at Go, but "a Go
-        CLI" per domain is how `tools/` becomes the next `scripts/` — six
-        tool dirs today, forty by the time the ledger is empty. The port
-        target is one binary — a CLI of the operating system — with
-        `internal/<domain>` packages and a `<os> <family> <verb>` surface.
-        The binary is `os` (`tools/os`, argv[0] aliases back to the tool
-        names); `internal/image` is the first folded domain.
-
-        **The surface stays.** `flake/cli.nix` already keys
-        `.#cli.<family>.<tool>`; the one binary backs every family through
-        argv[0]/alias dispatch (the busybox shape), so `cli.image.daily`,
-        `image_daily_cli` and frieren's slot closures keep resolving while
-        there is one module to build, vet and vendor. Taskfiles keep their
-        task names — they exec the binary, same contract (jobby M6).
-
-        **What does not fold in.** `tools/turns-runtime` is a benchmark with
-        its own nested flake, `tools/selector` and `tools/kg-zeck` are
-        one-language experiments — foreign trees, not the task surface.
-        `scripts/task/*.sh` retire domain by domain in the budget's
-        burn-down order; Python check helpers shrink toward evals per
-        `p4-taskfiles-to-evals`, they are not CLI verbs.
-
-        **Landed** `tools-go-modules-are-recorded` (a new `tools/*/go.mod`
-        fails unrecorded) and the `tools/os` umbrella: `internal/image`,
-        `internal/serve`, `bin/image-daily` and `bin/static-serve` argv[0]
-        aliases, `.#servers.static-serve` served by the same derivation.
-
-        Exit: one go.mod under `tools/` serves the task surface — a second
-        module fails the policies gate; the ledger keeps shrinking.
+        Rule: port shell domains into one `os` binary as `internal/<domain>`,
+        not one Go module per domain. `.#cli.<family>.<tool>`, argv[0] aliases
+        and task names remain the caller contract. Foreign or experimental
+        trees (`turns-runtime`, `selector`, `kg-zeck`) do not fold in. Landed:
+        `tools/os` with `internal/image` and `internal/serve`, the
+        `image-daily`/`static-serve` aliases, and a policy refusing an
+        unrecorded second `tools/*/go.mod`. Exit: one go.mod serves the task
+        surface while the shell ledger keeps shrinking.
       '';
     };
     transitive-flake-drift = {
@@ -5321,35 +5294,14 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-        The boards are mined out, so this lane stops sweeping and tailors.
-
-        Exhausted: arbeitnow's sixteen pages, the Greenhouse, Lever, Ashby,
-        Personio and Recruitee boards by family, remotive's devops feed.
-        Blocked, not empty: RemoteOK and BA jobsuche answer 403 from this
-        host. Dead: jobicy, Working Nomads, Himalayas, interamt; a further
-        pass would re-read the same postings.
-
-        Active target: HITS.nrw — Hochschul-IT-Services.nrw, Düsseldorf,
-        Application Operator / DevOps Engineer, Linux and Kubernetes, fit 4,
-        the only fit-4 German role whose day is own-fleet Linux rather than a
-        vendor estate, so the German ad wants a German Anschreiben. Next
-        action: tailor the CV and write that letter, with no sweep behind it.
-        Drift: HITS.nrw holds two lead rows, `hits-nrw-application-operator-
-        devops` beside a truncated slug, one employer to one row once merged.
-
-        Nothing sends before 2026-12-07; the lane has no send verb.
-
-        Exit: HITS.nrw is `applied` with a receipt and the duplicate merged.
-
-        Delivered 2026-11-24 as a prep packet, not a send: a German CV
-        projected onto the ad (15 of 39 highlights, 4 of 10 projects) and an
-        Anschreiben to Heather Baumgarten live under
-        `~/.local/state/appflow/submissions/hits-nrw-application-operator-devops`;
-        the duplicate is merged and the 2026-12-07 hold owns the send.
-        HiSolutions AG followed (German ad, remote, fit 5) with a curated CV
-        and Anschreiben under
-        `~/.local/state/appflow/submissions/hisolutions-ag-senior-kubernetes-expert-devops-engineer`,
-        its stored JD replaced by the employer's own text after remotive's scrape.
+        Boards mined out; sweeping stopped. Exhausted: arbeitnow, the
+        Greenhouse/Lever/Ashby/Personio/Recruitee boards and remotive. RemoteOK
+        and BA jobsuche answered 403; jobicy, Working Nomads, Himalayas and
+        interamt were dead. HITS.nrw was the active fit-4 German target and its
+        duplicate lead rows were merged. Nothing sent before 2026-12-07.
+        Delivered as packets, not sends: HITS.nrw and HiSolutions AG CV plus
+        Anschreiben under `~/.local/state/appflow/submissions/`; the send hold
+        still owns the receipt.
       '';
     };
     job-scout-lane-2026-11-25d = {

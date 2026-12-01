@@ -1,6 +1,6 @@
 ---
 name: vera
-description: "Use vera-elven-goddess, the LiveTerminal 4 vCPU / 8 GiB Ubuntu sandbox, for Python, npm, Cargo, Go, Nix and browser work that is too heavy for lumi or too storage-constrained for clanker; includes lt term driving and the sops-to-lt token renewal flow."
+description: "Use vera-elven-goddess, the LiveTerminal 4 vCPU / 8 GiB Ubuntu sandbox, for Python, npm, Cargo, Go, Nix and browser work that is too heavy for lumi or too storage-constrained for clanker; it is the fleet's browser host for job boards and application pages (agent-browser, firecrawl-local), driven from lumi with rbw as the credential side; includes lt term driving and the sops-to-lt token renewal flow."
 version: 0.3.0
 author: Shaoyan Ji (shaoyanji), Devin
 license: MIT
@@ -94,19 +94,10 @@ ssh vera-elven-goddess.lt.internal 'lt-screen stop'
 ```
 
 Commands are `start`, `env`, `browser`, `term`, `type`, `read`, `ask`, `touch`,
-`stop` and `status`. `start` opens the desktop and holds the single agent mark;
-`touch` renews that mark and `stop` releases it. The desktop needs about 2 GiB
-of memory. `env` prints export lines for shells inside Vera (`eval "$(lt-screen
-env)"` there, not on lumi). `browser [url]` opens Chrome on the visible
-desktop. `term [name]` shows a shared terminal on that desktop, `type NAME ...`
-sends keys or `text:...` to it, and `read NAME` prints what that terminal
-shows. `ask` waits for a person to press Done or Cancel; do not use it in an
-unattended proof.
-
-Live proof 2026-11-30: ZeroClaw's shell on lumi ran `status`, `start`,
-`browser https://example.com`, `term demo`, `type`, `read demo` and `stop`
-over SSH, all rc 0; the final status was `screen desktop: stopped; no agent`.
-Bounded SSH probes also passed `env` and `touch`; `ask` was intentionally not run.
+`stop` and `status`: `start` opens the desktop and holds the single agent mark
+(`touch` renews it, `stop` releases it, ~2 GiB), `term`/`type`/`read` drive a
+shared terminal on it, and `ask` waits for a person — never in an unattended
+proof. Proven 2026-11-30 over SSH with every command except `ask`.
 
 `lt-screen` is neither `agent-browser` nor `lt term`: `agent-browser` is a
 headless CLI browser, `lt term` is a persistent terminal session, and
@@ -115,30 +106,44 @@ prove that the visible desktop works.
 
 ## Browser work on Vera
 
-Keep Chromium and its runtime memory on Vera, not lumi. Vera already trusts the
-Numtide llm-agents cache; use Nix ephemeral acquisition:
+Chrome and its runtime memory stay on Vera, never on lumi's 961 MiB or
+`delphi`'s 2 OCPU. The tools are installed, not acquired per run: `agent-browser
+0.43.0` and `lt-screen`/`agent-desktop` in `/usr/local/bin`, `firecrawl-local
+0.1.1` on loopback `:3002`, plus node/npm/pnpm, python3 and cargo.
+`task vera:tools` prints the probe; `inventory.toml` keeps the record.
+
+Vera has no tailscale, so the lane is a two-hop (your host → lumi → vera's
+LiveTerminal alias) that `scripts/task/vera-lane.sh` owns; prefer its tasks to a
+hand-built `ssh` line.
 
 ```bash
-nix shell github:numtide/llm-agents.nix#agent-browser -c bash
+task vera:tools                                  # binaries, versions, :3002 health
+task vera:browser -- open https://job-boards.greenhouse.io/anthropic
+task vera:page -- https://job-boards.greenhouse.io/anthropic   # postings, as JSON
+task vera:jd -- anthropic-platform <posting url>              # the ad, into appflow's jd dir
+task vera:scrape -- <url>                        # markdown via firecrawl-local
+task vera:scout -- --url <board> [--apply]       # dedupe + file through apps:scout
 ```
 
-Chromium on Vera needs `--no-sandbox`: the Nix store cannot provide its
-setuid sandbox helper as root-owned mode 4755. Inside that shell use the
-normal agent-browser loop:
+Three traps cost a run each. Chromium needs `--no-sandbox` (the store cannot
+ship a root-owned setuid helper), which the lane sets through
+`AGENT_BROWSER_ARGS`; each session gets its own profile under
+`~/.cache/vera-lane` so it never collides with the LiveTerminal desktop
+browser's `SingletonLock`; and a datacenter IP is walled by some German boards
+(arbeitnow answers `Just a moment…`, Stepstone drops the HTTP/2 connection), so
+`vera:jd` falls back to `fetch-broker` lane `local`, the residential render door
+on frieren. Nav with no section headings is refused (exit 3), never an ad.
 
-```bash
-agent-browser open --args '--no-sandbox' https://duckduckgo.com
-agent-browser snapshot
-agent-browser fill @e2 'search terms'
-agent-browser click @e3
-agent-browser snapshot
-agent-browser screenshot /tmp/ddg.png
-```
+Snapshot after opening or acting (refs belong to the current snapshot), bound
+hangs with `timeout`, and close with `task vera:browser -- close`.
 
-Always snapshot after opening or acting; element refs belong to the current
-snapshot generation. Use a distinct `AGENT_BROWSER_SESSION` when parallel
-browser sessions matter. Bound hangs with `timeout`, close the browser when
-finished, and copy artifacts back only when they are the requested result.
+## Credentials belong to lumi
+
+`rbw` is unlocked on lumi and nowhere else; vera holds no fleet secret.
+`task vera:vault -- appflow/<item> [field]` reads one allowlisted field there
+(`RBW_ALLOW`, default `appflow/*`), and `task vera:login -- <name> <url>
+appflow/<item>` feeds it to `agent-browser auth save` over stdin. A locked
+agent is exit 4 naming the unlock command — never a typed password, never argv.
 
 ## Token renewal
 

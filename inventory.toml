@@ -1065,10 +1065,10 @@ constraints = ["Never the source of truth: the repo, the caches and the fleet ho
 [hosts.vera]
 hostname = "vera-elven-goddess"
 status = "active"
-status_detail = "LiveTerminal Ubuntu 24.04 VPS (4 vCPU, 8 GiB RAM, 20 GiB root) provisioned for one year as a development sandbox and offload peer for constrained hosts such as lumi."
+status_detail = "LiveTerminal Ubuntu 24.04 VPS (4 vCPU, 8 GiB RAM, 20 GiB root) provisioned for one year as a development sandbox, an offload peer for constrained hosts such as lumi, and the fleet's browser host: agent-browser 0.43.0 plus firecrawl-local on loopback :3002 read the boards and application pages, driven from lumi and deduped into appflow."
 kind = "external"
 arch = "x86_64-linux"
-role = "LiveTerminal Development Sandbox & Offload VPS"
+role = "LiveTerminal Browser & Offload Sandbox"
 category = "cloud"
 desktop_environment = "headless"
 users = ["dev"]
@@ -1078,6 +1078,11 @@ notes = [
   "Ubuntu owns boot, kernel and accounts. Single-user Nix lives in `~/.nix-profile` with the fleet substituters after `task vera:up`; this is not yet a flake-managed Home Manager host.",
   "Use vera for Python, npm, Cargo and Go sandboxes, plus compilation or tool trials that would exceed lumi's 961 MiB RAM or clanker's bounded 20 GiB storage.",
   "The root disk is only 20 GiB: clean build artifacts and run `task vera:gc` after heavy Nix work.",
+  "Browser and job lane: agent-browser 0.43.0 at /usr/local/bin, firecrawl-local 0.1.1 serving the Firecrawl v2 API on loopback :3002, node/npm/pnpm, python3, cargo, single-user Nix, lt-screen and agent-desktop. No docker, no gh. `task vera:tools` prints the same probe; read it when this list and the host disagree.",
+  "Vera has no tailscale, so the lane hops through lumi: `task vera:*` and scripts/task/vera-lane.sh run from a fleet host, ssh to lumi, and reach vera's LiveTerminal alias from there.",
+  "Credentials never land on vera: rbw is unlocked on lumi, `task vera:vault` reads one allowlisted field there, and `task vera:login` hands the password to agent-browser auth save over stdin.",
+  "A board that walls a datacenter address (arbeitnow, Stepstone) is read through delphi's fetch-broker lane `local`, the residential render door on frieren; a Cloudflare challenge on vera's IP is the signal to switch, not to retry.",
+  "Job reads are deduped into appflow: `task vera:scout` drops employers the record holds and writes the survivors through apps:scout, so packets and JDs stay under ~/.local/state/appflow and ~/.config/appflow.",
 ]
 
 [hosts.vera.hardware]
@@ -1096,15 +1101,15 @@ external_id = "vps_345c472f-9072-48aa-83a8-87c681034d8d"
 [hosts.vera.software]
 module_chain = "Ubuntu 24.04 + single-user Nix (external to the flake)"
 impermanence = false
-key_services = ["OpenSSH through LiveTerminal certificate/jump configuration", "single-user Nix", "Python/npm/Cargo/Go development sandbox"]
-services = [{ name = "ssh" }, { name = "nix" }, { name = "dev-sandbox" }]
-traits = ["cloud-server", "x86_64", "liveterminal", "external-nix", "single-user-nix", "development-sandbox", "offload"]
+key_services = ["OpenSSH through LiveTerminal certificate/jump configuration", "single-user Nix", "Python/npm/Cargo/Go development sandbox", "agent-browser 0.43.0 on headless Chromium (--no-sandbox; one profile per session under ~/.cache/vera-lane)", "firecrawl-local 0.1.1 serving the Firecrawl v2 API on loopback :3002 (scrape, crawl, map)", "LiveTerminal desktop: lt-screen and agent-desktop for a visible Ubuntu screen and a shared terminal", "Job-board browser lane driven from lumi, with rbw reads staying on lumi and appflow as the dedupe and write path"]
+services = [{ name = "ssh" }, { name = "nix" }, { name = "dev-sandbox" }, { name = "agent-browser" }, { name = "firecrawl-local", port = 3002 }]
+traits = ["cloud-server", "x86_64", "liveterminal", "external-nix", "single-user-nix", "development-sandbox", "offload", "browser-host", "agent-browser", "firecrawl-local", "job-lane"]
 
 [hosts.vera.persona]
 title = "LiveTerminal Development Sandbox (vera)"
 system_prompt_hint = "You are a 4 vCPU / 8 GiB LiveTerminal Ubuntu VPS used as a clean development sandbox and offload peer. Take compilation and language-toolchain work away from 1 GiB hosts, but hold no fleet secrets or source-of-truth state."
 compute_tier = "offload"
-allowed_tasks = ["Python project builds and tests", "npm project builds and tests", "Cargo project builds and tests", "Go project builds and tests", "Nix shell tool trials", "bounded compilation offloaded from lumi or clanker"]
+allowed_tasks = ["Python project builds and tests", "npm project builds and tests", "Cargo project builds and tests", "Go project builds and tests", "Nix shell tool trials", "bounded compilation offloaded from lumi or clanker", "browser reads of JS-rendered job boards and application pages", "firecrawl-local scrapes on loopback"]
 constraints = ["Use `task vera:*`; do not hand-edit SSH config because `lt ssh-config` owns the generated block.", "No fleet sops key, cache write key, production service or source-of-truth state.", "20 GiB root disk: clean build artifacts and garbage-collect Nix after heavy work.", "Not a flake-managed Home Manager host until hosts/vera's configuration is declared and proven."]
 
 [hosts.lumi]

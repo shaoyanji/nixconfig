@@ -63,3 +63,86 @@ tasks:
     desc: Run single-user Nix garbage collection on vera
     cmds:
       - bash scripts/task/vera.sh gc
+
+  # The browser lane: Chrome, firecrawl-local and the job boards live on vera,
+  # because 961 MiB on lumi and 2 OCPU on delphi are not a browser. Vera has no
+  # tailscale, so every call hops through lumi; credentials stay there and are
+  # read from rbw, never copied to vera or onto a command line.
+  vera:tools:
+    desc: What vera has for browser and job work — binaries, versions, firecrawl-local health, disk, as TOON
+    summary: >
+      The inventory probe: `vera-lane.sh probe` reports each binary the lane
+      uses, agent-browser and firecrawl-local versions, whether firecrawl's
+      loopback `:3002` answers `/v2/scrape`, the listening ports, and disk and
+      memory headroom. `inventory.toml` records the same facts — read this when
+      they disagree.
+    cmds:
+      - bash scripts/task/vera-lane.sh probe
+
+  vera:browser:
+    desc: Run one agent-browser command on vera through lumi — task vera:browser -- open https://…
+    summary: >
+      Each session gets its own Chrome profile under `~/.cache/vera-lane`, so a
+      lane run never collides with the LiveTerminal desktop browser; a stale
+      `SingletonLock` whose holder pid is gone is removed first. Chromium needs
+      `--no-sandbox` (the store cannot ship a root-owned setuid helper), which
+      `AGENT_BROWSER_ARGS` already sets.
+    cmds:
+      - bash scripts/task/vera-lane.sh browser {{.CLI_ARGS}}
+
+  vera:page:
+    desc: List the postings on a JS-rendered career page, read by vera's browser (task vera:page -- <url>…)
+    summary: >
+      `job-page-scrape.py --backend browser` runs on vera, so the page is
+      rendered where Chrome is. Greenhouse and Ashby boards answer this way; a
+      board that walls a datacenter IP answers `Almost ready` instead, which is
+      what `vera:jd` falls back from.
+    cmds:
+      - bash scripts/task/vera-lane.sh page {{.CLI_ARGS}}
+
+  vera:jd:
+    desc: The posting text into ~/.config/appflow/jd/<id>.txt (task vera:jd -- <id> <url>)
+    summary: >
+      The ad itself, never the listing: vera's browser opens the page and reads
+      the body, then the residential render door (`fetch-broker` lane `local`)
+      is asked when a board walls a datacenter address. A page that renders nav
+      and no section headings is refused with exit 3 instead of being handed to
+      a packet, and the printout names which door answered.
+    cmds:
+      - bash scripts/task/vera-lane.sh jd {{.CLI_ARGS}}
+
+  vera:scrape:
+    desc: One page as markdown through vera's firecrawl-local (task vera:scrape -- <url>)
+    cmds:
+      - bash scripts/task/vera-lane.sh scrape {{.CLI_ARGS}}
+
+  vera:vault:
+    desc: One allowlisted rbw field, read on lumi (task vera:vault -- appflow/<item> [field])
+    summary: >
+      The password stays on lumi: the vault is unlocked there, `rbw get` runs
+      there, and only the field crosses the hop. `RBW_ALLOW` (default
+      `appflow/*`) refuses an item outside the lane, and a locked agent is a
+      clean exit 4, not a prompt.
+    cmds:
+      - bash scripts/task/vera-lane.sh vault {{.CLI_ARGS}}
+
+  vera:login:
+    desc: Save a browser login profile on vera from a vault item (task vera:login -- <name> <url> appflow/<item>)
+    summary: >
+      `agent-browser auth save` writes the profile on vera, and the password
+      arrives on stdin from lumi's rbw. Use it for a board that needs an
+      account; it never types a credential into a page field.
+    cmds:
+      - bash scripts/task/vera-lane.sh auth {{.CLI_ARGS}}
+
+  vera:scout:
+    desc: File the leads a vera browser sweep found — dedupe against the record, rank, write through apps:scout (task vera:scout -- --url <board> [--apply])
+    summary: >
+      The appflow half: `vera-scout.py` reads page JSON, keeps the lane's titles,
+      drops every employer the record already holds (folded name, legal suffixes
+      and city tails stripped), ranks what is left, and with `--apply` writes it
+      through `apps:scout` — the lane's one writer — with a next action that says
+      the ad is still unread. `--family`, `--sweep`, `--limit` and `--hold` scope
+      it; nothing is sent from here.
+    cmds:
+      - python3 scripts/task/vera-scout.py {{.CLI_ARGS}}

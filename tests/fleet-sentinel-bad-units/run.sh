@@ -110,6 +110,19 @@ check "clean host: no unit named" "$BAD_OUT" ""
 check "clean host: the verdict stays ok" "$(sentinel_state_from_reasons)" "ok"
 unset STUB_CLEAN
 
+# A watchUnits entry a rebuild just added — or a user manager that has not
+# started yet — reads `unknown` until the observer answers for it once. That is
+# not a run, so it must not convict the unit before its first chance to run;
+# only a Result systemd actually recorded can.
+for result in success absent unobservable unknown; do
+  if unit_result_degrades "$result"; then got=degrades; else got=neutral; fi
+  check "unit result '$result' is neutral" "$got" "neutral"
+done
+for result in exit-code start-limit-hit timeout oom-kill; do
+  if unit_result_degrades "$result"; then got=degrades; else got=neutral; fi
+  check "unit result '$result' degrades" "$got" "degrades"
+done
+
 # The fixture would pass on a library nothing calls: hold the wiring too.
 grep -q 'collect_bad_setting_verdict' "$mod" ||
   { echo "FAIL the collector does not call collect_bad_setting_verdict"; fail=1; }
@@ -117,6 +130,8 @@ grep -q 'sentinel_state_from_reasons' "$mod" ||
   { echo "FAIL the collector does not derive its state from the shared rule"; fail=1; }
 grep -q 'bad_setting_units' "$mod" ||
   { echo "FAIL the event does not publish bad_setting_units"; fail=1; }
+grep -q 'unit_result_degrades' "$mod" ||
+  { echo "FAIL the collector does not use the shared unit-result rule"; fail=1; }
 [ "$fail" -eq 0 ] && echo "ok   the collector embeds the scan and publishes the names"
 
 [ "$fail" -eq 0 ] && echo "fleet-sentinel-bad-units:test: all cases pass"

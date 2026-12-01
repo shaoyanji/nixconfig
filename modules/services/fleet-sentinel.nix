@@ -230,15 +230,13 @@
       for u in ${lib.escapeShellArgs (watchedUnits ++ ["-"])}; do
         [ "$u" = "-" ] && continue
         r="$(unit_result "$u")"
-        case "$r" in
-          # Only a Result systemd actually recorded can convict a unit. `absent`
-          # is a positive not-found, `unobservable` is reported once above, and
-          # `unknown` is what an entry reads until the observer answers for it:
-          # a unit a rebuild just added must not page as failed before it has
-          # had a chance to run.
-          success|absent|unobservable|unknown) ;;
-          *) REASONS+=("unit-failed:$u:$r") ;;
-        esac
+        # The neutral set lives in the shared rule, so the fixture exercises
+        # the shipped decision rather than a copy of it: only a Result systemd
+        # recorded can convict a unit, never an entry still waiting for its
+        # first answer.
+        if unit_result_degrades "$r"; then
+          REASONS+=("unit-failed:$u:$r")
+        fi
         WATCH_JSON="$(printf '%s' "$WATCH_JSON" | jq -c --arg k "$u" --arg v "$r" '. + {($k): $v}')"
       done
 

@@ -64,6 +64,20 @@ collect_bad_setting_verdict() {
   done
 }
 
+# Whether a watched unit's recorded `Result` convicts the host.
+#
+# Only a Result systemd actually recorded as something other than `success`
+# does. `absent` is a positive not-found, `unobservable` is published once as
+# `unit-status-unobservable`, and `unknown` is what any entry reads until the
+# observer has answered for it once: a unit a rebuild just added, or a user
+# manager that has not started, has no run to judge and must not page for it.
+unit_result_degrades() {
+  case "$1" in
+    success|absent|unobservable|unknown) return 1 ;;
+  esac
+  return 0
+}
+
 # `ok` is a claim that a scan ran and found nothing, so it is exactly the empty
 # reason list; every token is one finding. health.txt mirrors the state so the
 # two endpoints cannot disagree.

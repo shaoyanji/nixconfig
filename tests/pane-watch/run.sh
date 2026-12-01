@@ -41,6 +41,12 @@ a blank target row is skipped
 an ssh pane showing an agent TUI reads IDLE
 an ssh pane showing a working timer reads BUSY
 an ssh pane at a raw remote shell reads SKIP
+a dot-only ssh tunnel capture reads the remote agent as IDLE
+a dot-only ssh tunnel uses the pane command host and session
+a blank ssh tunnel capture reads the remote agent as BUSY through the roster
+a blank ssh tunnel uses the roster host and session
+a blank wrapper pane with an ssh child uses the remote capture
+a blank ssh tunnel capture at a plain remote shell reads SKIP
 a local shell pane is UNKNOWN, not SKIP
 the persistent footer chrome is not BUSY
 the Braille header logo is not BUSY
@@ -98,10 +104,41 @@ cat >"$work/bin/sleep" <<'STUB'
 exit 0
 STUB
 chmod +x "$work/bin/sleep"
+cat >"$work/bin/ps" <<'STUB'
+#!/usr/bin/env bash
+cat "${TMUX_STUB_PS:-/dev/null}"
+STUB
+chmod +x "$work/bin/ps"
+cat >"$work/bin/nix" <<'STUB'
+#!/usr/bin/env bash
+cat "${TMUX_STUB_ROSTER:-/dev/null}"
+STUB
+chmod +x "$work/bin/nix"
+cat >"$work/bin/ssh" <<'STUB'
+#!/usr/bin/env bash
+printf 'ssh %s\n' "$*" >>"${TMUX_STUB_LOG:?}"
+capture="${TMUX_STUB_SSH_CAPTURE:?}"
+count_file="$capture.count"
+n=0
+[ -f "$count_file" ] && n=$(cat "$count_file")
+n=$((n + 1))
+printf '%s' "$n" >"$count_file"
+if [ -f "$capture.$n" ]; then
+  cat "$capture.$n"
+elif [ -f "$capture" ]; then
+  cat "$capture"
+else
+  exit 255
+fi
+STUB
+chmod +x "$work/bin/ssh"
 
 scenario() { # name
   mkdir -p "$work/$1/captures"
   : >"$work/$1/targets"
+  : >"$work/$1/ps"
+  : >"$work/$1/roster.json"
+  : >"$work/$1/ssh-capture"
 }
 target() { printf '%s\n' "$2" >>"$work/$1/targets"; }
 pane() { printf '%s\n' "$3" >"$work/$1/captures/$2"; }
@@ -110,11 +147,14 @@ watch() { # scenario [env...]
   local name="$1"
   shift
   : >"$log"
-  rm -f "$work/$name/captures"/*.count
+  rm -f "$work/$name/captures"/*.count "$work/$name/ssh-capture.count"
   out="$(
     env "$@" PATH="$work/bin:$PATH" TMUX_STUB_LOG="$log" \
       TMUX_STUB_CAPTURES="$work/$name/captures" \
       TMUX_STUB_TARGETS="$(cat "$work/$name/targets")" \
+      TMUX_STUB_PS="$work/$name/ps" \
+      TMUX_STUB_ROSTER="$work/$name/roster.json" \
+      TMUX_STUB_SSH_CAPTURE="$work/$name/ssh-capture" \
       bash "$script" 2>"$work/$name/err"
   )"
   rc=$?
@@ -213,6 +253,55 @@ pane ssh-shell 'agents:3.0' 'devji@delphi:~$ tmux ls
 agents: 3 windows (created Mon Nov 24 09:11:04 2026)'
 watch ssh-shell
 check "an ssh pane at a raw remote shell reads SKIP" ssh-shell 'SKIP: agents:3.0 (remote shell, not driven)'
+
+scenario ssh-dots-remote-idle
+target ssh-dots-remote-idle 'agents:2.1|ssh|100'
+pane ssh-dots-remote-idle 'agents:2.1' '................................................................'
+cat >"$work/ssh-dots-remote-idle/ps" <<'EOF'
+100 1 nu -nu
+101 100 /usr/bin/ssh -t devji@lumi tmux new-session -A -s lumi-agen0 devin -c
+EOF
+printf '%s\n' '  Add to the current task' >"$work/ssh-dots-remote-idle/ssh-capture"
+watch ssh-dots-remote-idle
+check "a dot-only ssh tunnel capture reads the remote agent as IDLE" ssh-dots-remote-idle 'IDLE: agents:2.1'
+check_log "a dot-only ssh tunnel uses the pane command host and session" 'ssh .*devji@lumi.*tmux capture-pane -t lumi-agen0'
+
+scenario ssh-blank-remote-busy
+target ssh-blank-remote-busy 'agents:2.1|ssh|200'
+pane ssh-blank-remote-busy 'agents:2.1' ''
+cat >"$work/ssh-blank-remote-busy/roster.json" <<'EOF'
+{"session":"agents","windows":[{"window":2,"session":"lumi-agen0","ssh":"devji@100.110.93.14","port":0}]}
+EOF
+printf '%s\n' '❭ deploy the gate' '⠋ Running tools · 31s' >"$work/ssh-blank-remote-busy/ssh-capture.1"
+printf '%s\n' '❭ deploy the gate' '⠋ Running tools · 32s' >"$work/ssh-blank-remote-busy/ssh-capture.2"
+watch ssh-blank-remote-busy
+check "a blank ssh tunnel capture reads the remote agent as BUSY through the roster" ssh-blank-remote-busy 'BUSY: agents:2.1'
+check_log "a blank ssh tunnel uses the roster host and session" 'ssh .*devji@100\.110\.93\.14.*tmux capture-pane -t lumi-agen0'
+
+scenario ssh-wrapper-blank-remote-idle
+target ssh-wrapper-blank-remote-idle 'agents:2.1|nu|300'
+pane ssh-wrapper-blank-remote-idle 'agents:2.1' ''
+cat >"$work/ssh-wrapper-blank-remote-idle/ps" <<'EOF'
+300 1 nu -nu
+301 300 /run/current-system/sw/bin/ssh -p 10033 devji@93.127.139.146
+EOF
+cat >"$work/ssh-wrapper-blank-remote-idle/roster.json" <<'EOF'
+{"session":"agents","windows":[{"window":2,"session":"lumi-agen0","ssh":"devji@100.110.93.14","port":0}]}
+EOF
+printf '%s\n' '  Enter a coding task or / for commands' >"$work/ssh-wrapper-blank-remote-idle/ssh-capture"
+watch ssh-wrapper-blank-remote-idle
+check "a blank wrapper pane with an ssh child uses the remote capture" ssh-wrapper-blank-remote-idle 'IDLE: agents:2.1'
+
+scenario ssh-blank-remote-shell
+target ssh-blank-remote-shell 'agents:2.1|ssh|400'
+pane ssh-blank-remote-shell 'agents:2.1' ''
+cat >"$work/ssh-blank-remote-shell/ps" <<'EOF'
+400 1 nu -nu
+401 400 /usr/bin/ssh -t devji@lumi tmux new-session -A -s lumi-agen0 devin -c
+EOF
+printf '%s\n' 'devji@lumi:~$ ' >"$work/ssh-blank-remote-shell/ssh-capture"
+watch ssh-blank-remote-shell
+check "a blank ssh tunnel capture at a plain remote shell reads SKIP" ssh-blank-remote-shell 'SKIP: agents:2.1 (remote shell, not driven)'
 
 scenario local-shell
 target local-shell 'agents:1.0|bash'

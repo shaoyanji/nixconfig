@@ -6,7 +6,10 @@
 # capture shows an agent TUI (freebuff/devin) — a raw remote shell is reported
 # SKIP and never typed into. That is what makes an `ssh -t delphi ... tmux
 # attach` pane driveable through the tunnel while a plain `ssh host` shell stays
-# untouched.
+# untouched. When the ssh client's own render is blank or dot-only after a pty
+# resize, the capture is not evidence: the watcher resolves the remote host and
+# tmux session from the ssh process or the compiled pane roster and asks that
+# host's tmux server for the truth.
 #
 # TMUX_TMPDIR must point at the server socket dir: a cron job inherits none, and
 # without it `capture-pane` finds nothing and every pane reads UNKNOWN while the
@@ -21,7 +24,9 @@ set -uo pipefail
 
 export TMUX_TMPDIR="${TMUX_TMPDIR:-/run/user/1000}"
 
-targets=$(tmux list-windows -a -F '#{session_name}:#{window_index}.#{pane_index}|#{pane_current_command}' 2>/dev/null)
+ROOT=$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
+
+targets=$(tmux list-windows -a -F '#{session_name}:#{window_index}.#{pane_index}|#{pane_current_command}|#{pane_pid}' 2>/dev/null)
 
 if [ -z "$targets" ]; then
   echo "UNKNOWN: no tmux server or no agent panes"
@@ -34,37 +39,249 @@ capture_pane() {
 
 busy_re='working\.\.\.|working\.\.|■ Esc|esc twice to interrupt|running command|running \(|Thinking ·|Running tools ·|Typing ·|editing files|running tools'
 idle_re='Enter a coding task|Add to the current task|for commands|Ask Devin to build|Ask Devin to|^> *$|^❭'
+agent_re='Add to the current task|Enter a coding task|for commands|Ask Devin|DeepSeek|❭|working\.\.\.|working\.\.|Thinking ·|Running tools ·|Typing ·'
 
-while IFS='|' read -r p cmd; do
+has_busy() { grep -qiE "$busy_re" <<<"$1"; }
+
+blank_or_dots() {
+  ! grep -q '[^.[:space:]]' <<<"$1"
+}
+
+state_from_captures() {
+  local out="$1" next="${2:-}" work work_next
+  if has_busy "$out"; then
+    work=$(grep -iE "$busy_re" <<<"$out" || true)
+    work_next=$(grep -iE "$busy_re" <<<"$next" || true)
+    if [ -n "$work_next" ] && [ "$work" != "$work_next" ]; then
+      echo "BUSY"
+    elif [ "$out" = "$next" ] && grep -qE "$idle_re" <<<"$next"; then
+      echo "IDLE"
+    elif [ -z "$work_next" ] && grep -qE "$idle_re" <<<"$next"; then
+      echo "IDLE"
+    else
+      echo "UNKNOWN"
+    fi
+  elif grep -qE "$idle_re" <<<"$out"; then
+    echo "IDLE"
+  else
+    echo "UNKNOWN"
+  fi
+}
+
+ssh_descendant_args() {
+  local root="${1:-}"
+  [ -n "$root" ] || return 1
+  ps -eo pid=,ppid=,args= 2>/dev/null | awk -v root="$root" '
+    {
+      pid=$1; parent=$2
+      $1=""; $2=""
+      sub(/^[ \t]+/, "")
+      argv[pid]=$0; ppid[pid]=parent
+    }
+    END {
+      for (pid in argv) {
+        split(argv[pid], first, /[ \t]+/)
+        if (first[1] != "ssh" && first[1] !~ /\/ssh$/) continue
+        if (pid == root) {
+          print argv[pid]
+          exit
+        }
+        anc=ppid[pid]; depth=0
+        while (anc != "" && depth++ < 32) {
+          if (anc == root) {
+            print argv[pid]
+            exit
+          }
+          anc=ppid[anc]
+        }
+      }
+    }'
+}
+
+SSH_DEST=""
+SSH_PORT=""
+SSH_REMOTE_SESSION=""
+parse_ssh_command() {
+  SSH_DEST=""
+  SSH_PORT=""
+  SSH_REMOTE_SESSION=""
+  local line="$1" arg i dest_i
+  local -a argv remote
+  read -r -a argv <<<"$line"
+  [ "${#argv[@]}" -gt 1 ] || return 1
+  dest_i=0
+  for ((i = 1; i < ${#argv[@]}; i++)); do
+    arg="${argv[$i]}"
+    case "$arg" in
+      -p)
+        i=$((i + 1))
+        SSH_PORT="${argv[$i]:-}"
+        ;;
+      -p*) SSH_PORT="${arg#-p}" ;;
+      -o|-i|-l|-F|-J|-L|-R|-D|-W|-b|-c|-m) i=$((i + 1)) ;;
+      --)
+        i=$((i + 1))
+        if [ "$i" -lt "${#argv[@]}" ]; then
+          SSH_DEST="${argv[$i]}"
+          dest_i="$i"
+        fi
+        break
+        ;;
+      -*) ;;
+      *)
+        SSH_DEST="$arg"
+        dest_i="$i"
+        break
+        ;;
+    esac
+  done
+  [ -n "$SSH_DEST" ] || return 1
+  remote=()
+  if [ "$dest_i" -gt 0 ] && [ "$dest_i" -lt $((${#argv[@]} - 1)) ]; then
+    remote=("${argv[@]:$((dest_i + 1))}")
+  fi
+  for ((i = 0; i < ${#remote[@]}; i++)); do
+    arg="${remote[$i]}"
+    arg="${arg%\"}"; arg="${arg#\"}"; arg="${arg%\'}"; arg="${arg#\'}"
+    case "$arg" in
+      -s)
+        SSH_REMOTE_SESSION="${remote[$((i + 1))]:-}"
+        ;;
+      -s*) SSH_REMOTE_SESSION="${arg#-s}" ;;
+      -t)
+        SSH_REMOTE_SESSION="${remote[$((i + 1))]:-}"
+        ;;
+      -t*) SSH_REMOTE_SESSION="${arg#-t}" ;;
+    esac
+    SSH_REMOTE_SESSION="${SSH_REMOTE_SESSION%\"}"; SSH_REMOTE_SESSION="${SSH_REMOTE_SESSION#\"}"
+    SSH_REMOTE_SESSION="${SSH_REMOTE_SESSION%\'}"; SSH_REMOTE_SESSION="${SSH_REMOTE_SESSION#\'}"
+    [ -n "$SSH_REMOTE_SESSION" ] && break
+  done
+}
+
+ROSTER_TRIED=0
+ROSTER_JSON=""
+load_roster() {
+  [ "$ROSTER_TRIED" = 0 ] || return 0
+  ROSTER_TRIED=1
+  command -v nix >/dev/null 2>&1 || return 0
+  command -v jq >/dev/null 2>&1 || return 0
+  ROSTER_JSON=$(cd "$ROOT" && nix eval --json .#inventory.panes 2>/dev/null) || ROSTER_JSON=""
+}
+
+roster_entry() {
+  local target="$1" session window rest
+  [[ "$target" == *:* ]] || return 1
+  session="${target%%:*}"
+  rest="${target#*:}"
+  window="${rest%%.*}"
+  load_roster
+  [ -n "$ROSTER_JSON" ] || return 1
+  jq -c --arg session "$session" --arg window "$window" '
+    (if .session == $session then .windows else [] end)
+    | map(select((.window | tostring) == $window))
+    | .[0] // empty
+  ' <<<"$ROSTER_JSON" 2>/dev/null
+}
+
+REMOTE_DEST=""
+REMOTE_PORT=""
+REMOTE_TARGET=""
+resolve_remote() {
+  REMOTE_DEST=""
+  REMOTE_PORT=""
+  REMOTE_TARGET=""
+  local target="$1" ssh_args="$2" entry rssh rport rsession
+  parse_ssh_command "$ssh_args" 2>/dev/null || true
+  REMOTE_DEST="$SSH_DEST"
+  REMOTE_PORT="$SSH_PORT"
+  REMOTE_TARGET="$SSH_REMOTE_SESSION"
+  if [ -z "$REMOTE_DEST" ] || [ -z "$REMOTE_TARGET" ]; then
+    entry=$(roster_entry "$target" 2>/dev/null || true)
+    if [ -n "$entry" ]; then
+      rssh=$(jq -r '.ssh // empty' <<<"$entry" 2>/dev/null)
+      rport=$(jq -r '.port // 0' <<<"$entry" 2>/dev/null)
+      rsession=$(jq -r '.session // empty' <<<"$entry" 2>/dev/null)
+      [ -n "$REMOTE_DEST" ] || REMOTE_DEST="$rssh"
+      [ -n "$REMOTE_PORT" ] || REMOTE_PORT="$rport"
+      [ -n "$REMOTE_TARGET" ] || REMOTE_TARGET="$rsession"
+    fi
+  fi
+  [ -n "$REMOTE_DEST" ] && [ -n "$REMOTE_TARGET" ]
+}
+
+remote_capture() {
+  local dest="$1" port="$2" rtarget="$3" qtarget raw rc
+  local -a ssh_argv
+  qtarget=$(printf '%q' "$rtarget")
+  ssh_argv=(ssh -o BatchMode=yes -o ConnectTimeout=4)
+  if [ -n "$port" ] && [ "$port" != 0 ]; then
+    ssh_argv+=(-p "$port")
+  fi
+  ssh_argv+=("$dest" "tmux capture-pane -t $qtarget -p 2>/dev/null || TMUX_TMPDIR=/run/user/\$(id -u) tmux capture-pane -t $qtarget -p 2>/dev/null")
+  raw=$("${ssh_argv[@]}" 2>/dev/null)
+  rc=$?
+  [ "$rc" = 0 ] || return "$rc"
+  printf '%s\n' "$raw" | awk 'NF' | tail -n 12
+}
+
+remote_state() {
+  local target="$1" ssh_args="$2" out next state rrc
+  resolve_remote "$target" "$ssh_args" || { echo "UNKNOWN"; return; }
+  out=$(remote_capture "$REMOTE_DEST" "$REMOTE_PORT" "$REMOTE_TARGET")
+  rrc=$?
+  [ "$rrc" = 0 ] || { echo "UNKNOWN"; return; }
+  next=""
+  if has_busy "$out"; then
+    sleep 2
+    next=$(remote_capture "$REMOTE_DEST" "$REMOTE_PORT" "$REMOTE_TARGET")
+    rrc=$?
+    [ "$rrc" = 0 ] || { echo "UNKNOWN"; return; }
+  fi
+  state=$(state_from_captures "$out" "$next")
+  if [ "$state" = UNKNOWN ] && ! grep -qiE "$agent_re" <<<"$out"$'\n'"$next"; then
+    echo "SKIP"
+  else
+    echo "$state"
+  fi
+}
+
+while IFS='|' read -r p cmd pid; do
   [ -n "$p" ] || continue
   out=$(capture_pane "$p")
+  ssh_args=""
+  is_ssh=0
+  if [ "$cmd" = "ssh" ]; then
+    is_ssh=1
+  fi
+  if blank_or_dots "$out"; then
+    ssh_args=$(ssh_descendant_args "${pid:-}" 2>/dev/null || true)
+    [ -n "$ssh_args" ] && is_ssh=1
+    if [ "$is_ssh" = 1 ]; then
+      state=$(remote_state "$p" "$ssh_args")
+      if [ "$state" = "SKIP" ]; then
+        echo "SKIP: $p (remote shell, not driven)"
+      else
+        echo "$state: $p"
+      fi
+      continue
+    fi
+  fi
   # ssh pane: drive only when the capture shows an agent TUI. A raw remote shell
   # has none of these markers and is never typed into.
-  if [ "$cmd" = "ssh" ]; then
-    if ! grep -qiE "Add to the current task|Enter a coding task|for commands|Ask Devin|DeepSeek|❭" <<<"$out" ; then
+  if [ "$is_ssh" = 1 ]; then
+    if ! grep -qiE "Add to the current task|Enter a coding task|for commands|Ask Devin|DeepSeek|❭" <<<"$out"; then
       echo "SKIP: $p (remote shell, not driven)"
       continue
     fi
   fi
   # Match active TUI working/thinking indicators only — avoid raw Braille chars
   # like ⠿/⢿ that appear in Devin's static ASCII header logo.
-  if grep -qiE "$busy_re" <<<"$out" ; then
+  next=""
+  if has_busy "$out"; then
     sleep 2
     next=$(capture_pane "$p")
-    work=$(grep -iE "$busy_re" <<<"$out" || true)
-    work_next=$(grep -iE "$busy_re" <<<"$next" || true)
-    if [ -n "$work_next" ] && [ "$work" != "$work_next" ]; then
-      echo "BUSY: $p"
-    elif [ "$out" = "$next" ] && grep -qE "$idle_re" <<<"$next" ; then
-      echo "IDLE: $p"
-    elif [ -z "$work_next" ] && grep -qE "$idle_re" <<<"$next" ; then
-      echo "IDLE: $p"
-    else
-      echo "UNKNOWN: $p"
-    fi
-  elif grep -qE "$idle_re" <<<"$out" ; then
-    echo "IDLE: $p"
-  else
-    echo "UNKNOWN: $p"
   fi
+  state=$(state_from_captures "$out" "$next")
+  echo "$state: $p"
 done <<<"$targets"

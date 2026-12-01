@@ -5,8 +5,13 @@
   pkgs,
   lib,
   user,
+  self,
   ...
 }: {
+  # The fleet ssh client shape (`ssh lumi`, `ssh vera`, tailnet aliases) rides
+  # every lean host too — a lean box is exactly where a remote shell starts.
+  imports = [self.modules."user.ssh-fleet"];
+
   home = {
     # mkDefault: a host whose login account is not `devji` (clanker's is `user`)
     # overrides these two lines instead of redefining the toolbox.

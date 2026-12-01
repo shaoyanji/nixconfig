@@ -25,9 +25,9 @@ trap 'rm -rf "$tmp"' EXIT
 fixture_tree "$tmp/wt" HEAD ||
   { echo "fixture: cannot materialise the tree" >&2; exit 2; }
 
-# The gate input is the whole modules tree. Mirror uncommitted module edits —
-# especially a deletion — so a retired file is not resurrected by the HEAD
-# clone while the dirty keep-list under test has already dropped it.
+# The gate input is the module tree plus the registry walker. Mirror uncommitted
+# edits in both — especially a deletion — so a retired file is not resurrected by
+# the HEAD clone while the dirty keep-list or edge walk under test has changed.
 git -C "$repo" diff HEAD --name-only -- modules | while IFS= read -r rel; do
   [ -n "$rel" ] || continue
   if [ -f "$repo/$rel" ]; then
@@ -42,6 +42,9 @@ git -C "$repo" ls-files --others --exclude-standard -- modules | while IFS= read
   mkdir -p "$(dirname "$tmp/wt/$rel")"
   cp "$repo/$rel" "$tmp/wt/$rel"
 done
+if ! git -C "$repo" diff --quiet HEAD -- lib/nix-files.nix; then
+  cp "$repo/lib/nix-files.nix" "$tmp/wt/lib/nix-files.nix"
+fi
 
 fail=0
 
@@ -75,6 +78,75 @@ else
   echo "FAIL dead-importer tree: rc=$rc — expected exit 1 naming services.dead-carrier and services.dead-fixture"; echo "$out" | tail -8; fail=1
 fi
 rm -f "$tmp/wt/modules/services/dead-carrier.nix" "$tmp/wt/modules/services/dead-fixture.nix"
+
+# An unregistered host is not a root: a file under hosts/ that nothing's
+# inventory reaches cannot keep a module alive by naming it.
+cat >"$tmp/wt/modules/services/dead-unregistered.nix" <<'SEED'
+_: {
+  services.deadUnregistered.enable = true;
+}
+SEED
+cat >"$tmp/wt/hosts/dead-keeper.nix" <<'SEED'
+{self, ...}: {
+  imports = [self.modules."services.dead-unregistered"];
+}
+SEED
+out=$(bash "$repo/scripts/task/modules-dead-check.sh" "$tmp/wt" 2>&1); rc=$?
+if [ $rc -eq 1 ] && grep -q 'services.dead-unregistered' <<<"$out" ; then
+  echo "ok   unregistered host reference does not keep a module alive"
+else
+  echo "FAIL unregistered host tree: rc=$rc — expected exit 1 naming services.dead-unregistered"; echo "$out" | tail -6; fail=1
+fi
+rm -f "$tmp/wt/modules/services/dead-unregistered.nix" "$tmp/wt/hosts/dead-keeper.nix"
+
+# A registry-addressed library import is a real edge: the live host inventory
+# reaches the carrier, the carrier reaches lib/ through self.nixFiles, and only
+# then does the module the helper imports count as live.
+cat >"$tmp/wt/modules/services/dead-via-nixfiles.nix" <<'SEED'
+_: {
+  services.deadViaNixfiles.enable = true;
+}
+SEED
+out=$(bash "$repo/scripts/task/modules-dead-check.sh" "$tmp/wt" 2>&1); rc=$?
+if [ $rc -eq 1 ] && grep -q 'services.dead-via-nixfiles' <<<"$out" ; then
+  echo "ok   registry-edge seed starts unreachable"
+else
+  echo "FAIL registry-edge seed: rc=$rc — expected exit 1 naming services.dead-via-nixfiles"; echo "$out" | tail -6; fail=1
+fi
+cat >"$tmp/wt/lib/dead-fixture-helper.nix" <<'SEED'
+{self, ...}: {
+  imports = [self.modules."services.dead-via-nixfiles"];
+}
+SEED
+cat >"$tmp/wt/modules/services/nixfiles-carrier-fixture.nix" <<'SEED'
+{self, ...}: {
+  imports = [(import self.nixFiles.lib."dead-fixture-helper.nix" {inherit self;})];
+}
+SEED
+python3 - "$tmp/wt/flake/host-inventory.nix" <<'PYEOF'
+import sys
+from pathlib import Path
+path = Path(sys.argv[1])
+text = path.read_text()
+old = "      modules = [../hosts/frieren/configuration.nix];"
+new = """      modules = [
+        ../hosts/frieren/configuration.nix
+        moduleFiles."services.nixfiles-carrier-fixture"
+      ];"""
+if old not in text:
+    raise SystemExit("fixture: frieren module list shape changed")
+path.write_text(text.replace(old, new, 1))
+PYEOF
+out=$(bash "$repo/scripts/task/modules-dead-check.sh" "$tmp/wt" 2>&1); rc=$?
+if [ $rc -eq 0 ]; then
+  echo "ok   self.nixFiles library import reaches the module it carries"
+else
+  echo "FAIL self.nixFiles edge: rc=$rc — expected the carried module to become reachable"; echo "$out" | tail -8; fail=1
+fi
+rm -f "$tmp/wt/modules/services/dead-via-nixfiles.nix" \
+  "$tmp/wt/modules/services/nixfiles-carrier-fixture.nix" \
+  "$tmp/wt/lib/dead-fixture-helper.nix"
+git -C "$tmp/wt" checkout -q -- flake/host-inventory.nix
 
 # A shadow seed must NOT fire: the archive mechanism is exempt by rule.
 cat >"$tmp/wt/modules/services/dead-fixture.shadow.nix" <<'SEED'

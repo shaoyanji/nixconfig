@@ -8709,27 +8709,26 @@
     module-deadness-needs-import-closure = {
       title = "A registry row is not a host: the registry-vs-feature diff calls 149 of 176 files dead";
       kind = "open";
-      status = "OPEN";
+      status = "DELIVERED";
       priority = "P2";
-      date = "2026-11-29";
-      summary = "No module file is proven dead. Diffing .#modules against moduleSets.hostModules for all 32 registered hosts marks 149 of 176 rows dead, and one is live: frieren names services.fleet-sentinel in its own config, which no composed list contains.";
+      date = "2026-12-01";
+      summary = "No module file is proven dead by a top-level-list diff. checks:modules:dead now walks the flake-root import closure to a fixpoint, including host-local and registry-addressed library edges, and fails on an unreached registry row.";
       from = ["hm-dead-chain-measurements-2026-11-28"];
       refs = {
         hosts = ["frieren"];
-        modules = ["flake/module-sets.nix" "flake/host-inventory.nix" "hosts/frieren/configuration.nix" "modules/services/fleet-sentinel.nix" "flake/devshells.nix"];
-        tasks = ["checks:host" "checks:drv-equality"];
+        modules = ["lib/nix-files.nix" "scripts/task/modules-dead-check.sh" "tests/modules-dead/run.sh"];
+        tasks = ["checks:modules:dead" "checks:modules:dead:test"];
         docs = ["docs/nix-patterns.md"];
       };
       body = ''
-        The 2026-11-29 sweep ran checks:host over all 20 configs (rc=0 at
-        ae05835a), then asked what no host reaches.
-        A row is a name; hostModules is a TOP-LEVEL list, so a live
-        file misses it three ways: a host names its feature in its own config
-        (frieren: services.fleet-sentinel), a chain module imports a sibling, or
-        flake/devshells.nix reads it. 149 is the blind spot, not a prune list;
-        the proof stays drv subtraction under equal quiescence.
-        Exit: a gate walking imports to a fixpoint per host config, diffed
-        against `builtins.attrNames .#modules`, red on an unreached row.
+        The 2026-11-29 sweep asked what no host reaches. A row is a name; a
+        top-level module list misses host-local imports, module siblings and
+        devshell reads. 149 was the blind spot, not a prune list.
+        Landed: `flake.nix` is the only root. `checks:modules:dead` walks the
+        nameOf import closure behind `.#modules` to a fixpoint, including host
+        inventory, module-to-module and `self.nixFiles` library edges; dynamic HM
+        leaf lists stay conservative edges. Its fixture seeds an orphan, a dead
+        importer, an unregistered host reference and a registry-carried module.
       '';
     };
     xs-dedup-before-redrive = {

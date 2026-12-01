@@ -113,6 +113,26 @@
     then []
     else chunks |> builtins.tail |> map refIn |> builtins.filter (n: n != null);
 
+  nixFileRefs = text: let
+    code = text |> lib.splitString "\n" |> lib.concatMapStringsSep "\n" (l: l |> builtins.split "#" |> builtins.head);
+    chunks = code |> builtins.split ''self\.nixFiles\.'' |> builtins.filter builtins.isString;
+    refIn = chunk: let
+      line = chunk |> builtins.split "\n" |> builtins.head;
+      m = line |> builtins.match ''([A-Za-z0-9_.-]+)\."([A-Za-z0-9_.-]+\.nix)".*'';
+    in
+      if m == null
+      then null
+      else "${m |> builtins.head |> lib.splitString "." |> lib.concatStringsSep "/"}/${m |> builtins.tail |> builtins.head}";
+  in
+    if chunks == []
+    then []
+    else chunks |> builtins.tail |> map refIn |> builtins.filter (n: n != null);
+
+  nixFileRefsOf = p:
+    if p == "AGENTS.nix"
+    then []
+    else root + "/${p}" |> builtins.readFile |> nixFileRefs;
+
   # `AGENTS.nix` is the note store: prose in a Nix string, not a config. A
   # module named there is being discussed, not imported, and counting it made
   # `ops:kg:module` report the note as an importer — and made a placeholder in a
@@ -140,7 +160,8 @@
             |> normalisePath
         )
       )
-      ++ (p |> nameRefsOf |> builtins.filter (n: byName |> builtins.hasAttr n) |> map (n: byName.${n} |> rel));
+      ++ (p |> nameRefsOf |> builtins.filter (n: byName |> builtins.hasAttr n) |> map (n: byName.${n} |> rel))
+      ++ (p |> nixFileRefsOf |> builtins.filter (t: paths |> builtins.elem t));
   in
     targets |> builtins.filter (t: t != p) |> lib.unique;
 
@@ -156,7 +177,7 @@
   importsOfPath = p: edges.${p} or [];
 in {
   inherit files paths tree edges importsOfPath;
-  inherit moduleFiles nameOf byPath byName nameRefs nameRefsOf;
+  inherit moduleFiles nameOf byPath byName nameRefs nameRefsOf nixFileRefs nixFileRefsOf;
   relPath = rel;
   count = files |> builtins.length;
 }

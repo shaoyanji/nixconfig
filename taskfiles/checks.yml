@@ -2836,23 +2836,27 @@ tasks:
         exit "$fail"
 
   checks:modules:dead:
-    desc: "[gate] every module file is reachable from a live root, or a declared keep"
+    desc: "[gate] every .#modules row is reachable in the flake-root import closure, or a declared keep"
     summary: >
-      Resolves every file under modules/ through the registry's own naming and
-      edge walk (lib/nix-files.nix), plus the dynamic channels — inventory
-      hmModules strings, leaf-name resolution. Fails on a file no live chain,
-      host or library reaches; a dead importer cannot keep a dead service
-      alive. Shadow files are exempt by rule; the declared keeps carry their
-      evidence. No host eval: one flake walk, about a second.
+      Starts at flake.nix alone and walks the registry's own edges to a fixpoint:
+      outputs, module sets, registered host inventory, devshells, host-local
+      imports, module-to-module references and self.nixFiles library imports,
+      plus the dynamic channels — inventory hmModules strings, leaf-name
+      resolution. The rows are the same nameOf walk that emits .#modules. An
+      unregistered host or dead importer cannot keep a row alive. Shadow files are exempt by
+      rule; the declared keeps carry their evidence. No host eval: one flake
+      walk, about a second.
     cmds:
       - bash scripts/task/modules-dead-check.sh
 
   checks:modules:dead:test:
     desc: "Regression fixture for checks:modules:dead (seeded orphan module)"
     summary: >
-      A scratch worktree gains a module nothing imports and a dead service
-      hidden behind a dead importer — the gate must exit 1 and name every
-      unreachable file — plus a shadow seed that must pass. HEAD stays clean.
+      A scratch worktree gains a module nothing imports, a dead service hidden
+      behind a dead importer, a reference from an unregistered host, and a module
+      carried only through a self.nixFiles library edge — the first three must
+      exit 1 naming the row, the registry-edge case must pass once wired live.
+      A shadow seed stays exempt. HEAD stays clean.
     cmds:
       - bash tests/modules-dead/run.sh
 

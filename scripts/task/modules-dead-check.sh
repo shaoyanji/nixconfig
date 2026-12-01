@@ -13,10 +13,13 @@
 # modules/user/ai.
 #
 # Reachability is the decision, not mere reference: a dead importer cannot keep
-# a dead service alive. Live roots are the operational Nix surfaces (`flake`,
-# `hosts`, `lib`, and `flake.nix`); module-to-module references count only when
-# the importer itself is reachable. Dynamic leaf lists in a reachable file are
-# conservative edges, so the gate fires only when no live path names the file.
+# a dead service alive. `flake.nix` is the one operational root; its static
+# imports reach the output assembler, the module-set composer, the registered
+# host inventory and devshells, and the fixpoint walks every host/module edge
+# from there. An unregistered host file or dead helper cannot keep a module
+# alive merely by sitting under `hosts/` or `lib/`. Dynamic leaf lists in a
+# reachable file are conservative edges, so the gate fires only when no live
+# path names the file.
 #
 # The keep-list is the decision, same shape as the sail lane in
 # checks:infron: each entry carries the evidence that the module is a
@@ -101,13 +104,17 @@ for rel in paths:
                     quoted.add(m)
     quoted_by_file[rel] = quoted
 
-# The operational surfaces are roots. Tests, docs and templates are not: an
-# example naming a module is not an import. `lib` is a root because live chains
-# resolve some modules through helpers such as lib/hm-shared.nix.
+# The output function is the only root. Tests, docs and templates are not: an
+# example naming a module is not an import. Library helpers such as
+# lib/hm-shared.nix enter through their real `self.nixFiles` import edge, not by
+# treating the whole library as a root.
 def live_root(path):
-    return path == 'flake.nix' or any(
-        path.startswith(base + '/') for base in ('flake', 'hosts', 'lib')
-    )
+    # One operational root: the flake output function. Its static imports reach
+    # outputs.nix, the module-set composer, the host inventory and devshells;
+    # every further host/module edge is discovered by the fixpoint below. Seeding
+    # all of flake/, hosts/ or lib/ instead would make an unregistered host or a
+    # dead helper the reason a module looked alive.
+    return path == 'flake.nix'
 
 reachable = {p for p in paths if live_root(p)}
 stack = list(reachable)

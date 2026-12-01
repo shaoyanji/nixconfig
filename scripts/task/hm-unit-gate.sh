@@ -10,6 +10,11 @@
 # vdirsyncer.service regression: live-unit diagnostics appeared while the
 # generated unit itself was clean).
 #
+# The activation package is resolved from the host's `inventory.toml` kind, not
+# assumed: an embedded nixos/darwin host carries Home Manager as a module, while a
+# standalone home host (lumi) IS the home configuration. Hardcoding the embedded
+# path made `HOST=lumi` fail with "flake does not provide attribute".
+#
 # Exit: 0 parse-clean, 1 one or more units fail to parse, 2 gate error.
 set -uo pipefail
 
@@ -19,11 +24,15 @@ cd "$ROOT"
 usage() {
   cat >&2 <<'USAGE'
 usage:
-  scripts/task/hm-unit-gate.sh [--host HOST] [--user USER] [--timeout SECONDS]
+  scripts/task/hm-unit-gate.sh [--host HOST] [--user USER] [--timeout SECONDS] [--inventory PATH]
   scripts/task/hm-unit-gate.sh --verify-dir DIR   # fixture harness: DIR contains .service/.timer entries
+  scripts/task/hm-unit-gate.sh --print-attr HOST  # print HOST's activation attribute and exit
 
-Builds nixosConfigurations.<host>.config.home-manager.users.<user>.home.activationPackage
-with --builders "" and verifies the generation's direct user-unit entries.
+Builds the host's Home Manager generation with --builders "" and verifies the
+generation's direct user-unit entries. The attribute follows the host's kind in
+inventory.toml: an embedded host is
+<kind>Configurations.<host>.config.home-manager.users.<user>.home.activationPackage,
+and a standalone home host (`kind = "home"`) is homeConfigurations.<host>.
 USAGE
 }
 
@@ -31,6 +40,8 @@ host=${HOST:-}
 hm_user=${HM_USER:-devji}
 timeout=${EVAL_TIMEOUT:-300}
 verify_dir=
+inventory=${HM_UNIT_INVENTORY:-$ROOT/inventory.toml}
+print_attr=
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -38,10 +49,41 @@ while [ $# -gt 0 ]; do
     --user) hm_user=${2:-}; shift 2 ;;
     --timeout) timeout=${2:-}; shift 2 ;;
     --verify-dir) verify_dir=${2:-}; shift 2 ;;
+    --inventory) inventory=${2:-}; shift 2 ;;
+    --print-attr) print_attr=${2:-}; shift 2 ;;
     --help|-h) usage; exit 0 ;;
     *) echo "hm-unit-gate: unknown argument: $1" >&2; usage; exit 2 ;;
   esac
 done
+
+host_kind() { # HOST -> kind on stdout; 2 = not in the inventory, or unreadable
+  python3 - "$inventory" "$1" <<'PY'
+import sys
+import tomllib
+
+inventory, host = sys.argv[1], sys.argv[2]
+try:
+    with open(inventory, "rb") as f:
+        hosts = tomllib.load(f).get("hosts", {})
+except (OSError, tomllib.TOMLDecodeError) as exc:
+    print(f"hm-unit-gate: cannot read {inventory}: {exc}", file=sys.stderr)
+    sys.exit(2)
+kind = (hosts.get(host) or {}).get("kind")
+if not kind:
+    print(f"hm-unit-gate: host {host} is not in {inventory}", file=sys.stderr)
+    sys.exit(2)
+print(kind)
+PY
+}
+
+activation_attr() { # KIND HOST USER -> flake attribute
+  case "$1" in
+    nixos) printf '.?submodules=1#nixosConfigurations."%s".config.home-manager.users."%s".home.activationPackage' "$2" "$3" ;;
+    darwin) printf '.?submodules=1#darwinConfigurations."%s".config.home-manager.users."%s".home.activationPackage' "$2" "$3" ;;
+    home) printf '.?submodules=1#homeConfigurations."%s".activationPackage' "$2" ;;
+    *) return 1 ;;
+  esac
+}
 
 if ! command -v systemd-analyze >/dev/null 2>&1; then
   echo "hm-unit-gate: systemd-analyze is not on PATH" >&2
@@ -119,6 +161,9 @@ if [ -n "$verify_dir" ]; then
   esac
 fi
 
+if [ -z "$host" ] && [ -n "$print_attr" ]; then
+  host=$print_attr
+fi
 if [ -z "$host" ]; then
   echo "hm-unit-gate: pass --host HOST or HOST=name" >&2
   usage
@@ -134,10 +179,29 @@ case "$timeout" in
   ''|*[!0-9]*) echo "hm-unit-gate: --timeout must be integer seconds" >&2; exit 2 ;;
 esac
 
-attr=".?submodules=1#nixosConfigurations.\"$host\".config.home-manager.users.\"$hm_user\".home.activationPackage"
+command -v python3 >/dev/null 2>&1 || {
+  echo "hm-unit-gate: python3 is required to read the host kind from $inventory" >&2
+  exit 2
+}
+
+kind=$(host_kind "$host")
+kind_rc=$?
+[ "$kind_rc" -eq 0 ] || exit "$kind_rc"
+
+attr=$(activation_attr "$kind" "$host" "$hm_user")
+if [ $? -ne 0 ]; then
+  echo "hm-unit-gate: kind '$kind' ($host) has no Home Manager generation this gate builds" >&2
+  exit 2
+fi
+
+if [ -n "$print_attr" ]; then
+  printf '%s\n' "$attr"
+  exit 0
+fi
+
 build_log="$tmp/build.log"
 
-echo "hm-unit-gate: building $host/$hm_user Home Manager generation (--builders \"\", timeout ${timeout}s)"
+echo "hm-unit-gate: building $host/$hm_user Home Manager generation (kind=$kind, --builders \"\", timeout ${timeout}s)"
 if ! bash scripts/task/oom-guard.sh --timeout "$timeout" --label "hm-unit-gate $host" -- \
   nix build --builders "" --no-link --print-out-paths "$attr" >"$build_log" 2>&1; then
   rc=$?

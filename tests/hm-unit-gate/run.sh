@@ -80,4 +80,70 @@ if grep -Eqi 'Unbalanced quoting|fatal error|bad unit file setting' "$good_out";
 fi
 
 echo "ok: one-line vdirsyncer.service passes after the fix"
+
+# --- host-kind resolution ---------------------------------------------------
+# The gate used to spell nixosConfigurations.<host>.config.home-manager.users.<user>
+# for every host, so `task checks:units:home HOST=lumi` died on "flake does not
+# provide attribute": lumi is a standalone home config, not an embedded nixos one.
+inventory="$tmp/inventory.toml"
+cat >"$inventory" <<'TOML'
+[hosts.frieren]
+kind = "nixos"
+arch = "x86_64-linux"
+
+[hosts.cassini]
+kind = "darwin"
+arch = "aarch64-darwin"
+
+[hosts.lumi]
+kind = "home"
+arch = "x86_64-linux"
+
+[hosts.external-box]
+kind = "external"
+TOML
+
+resolve() { bash "$gate" --inventory "$inventory" --print-attr "$1" 2>&1; }
+
+expect_attr() { # label host expected [user]
+  local label=$1 host=$2 want=$3 user=${4:-} got
+  if [ -n "$user" ]; then
+    got=$(bash "$gate" --inventory "$inventory" --user "$user" --print-attr "$host" 2>&1)
+  else
+    got=$(resolve "$host")
+  fi
+  if [ "$got" = "$want" ]; then
+    echo "ok: $label"
+  else
+    echo "FAIL: $label" >&2
+    echo "  want: $want" >&2
+    echo "  got:  $got" >&2
+    exit 1
+  fi
+}
+
+expect_refused() { # label host
+  local out rc
+  out=$(resolve "$2")
+  rc=$?
+  if [ "$rc" -eq 2 ] && [ -n "$out" ]; then
+    echo "ok: $1 (exit $rc)"
+  else
+    echo "FAIL: $1 expected exit 2 naming the host" >&2
+    echo "  rc=$rc out=$out" >&2
+    exit 1
+  fi
+}
+
+expect_attr "an embedded nixos host resolves to its Home Manager user" frieren \
+  '.?submodules=1#nixosConfigurations."frieren".config.home-manager.users."devji".home.activationPackage'
+expect_attr "a darwin host resolves under darwinConfigurations" cassini \
+  '.?submodules=1#darwinConfigurations."cassini".config.home-manager.users."devji".home.activationPackage'
+expect_attr "a standalone home host resolves to its activation package" lumi \
+  '.?submodules=1#homeConfigurations."lumi".activationPackage'
+expect_attr "the resolved user is the one asked for" frieren \
+  '.?submodules=1#nixosConfigurations."frieren".config.home-manager.users."alice".home.activationPackage' alice
+expect_refused "an unknown host is refused" ghost
+expect_refused "a kind with no Home Manager generation is refused" external-box
+
 echo "PASS hm-unit-gate regression"

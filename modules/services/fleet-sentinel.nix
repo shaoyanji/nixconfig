@@ -787,7 +787,8 @@ in {
           ++ lib.optionals (cfg.push.url != "") ["PUSH_URL=${cfg.push.url}"]
           ++ lib.optional (cfg.push.tokenFile != null)
           "PUSH_TOKEN_FILE=${toString cfg.push.tokenFile}";
-        TimeoutStartSec = 120;
+        # Each probe is capped at 10 s, so a disk stall sums past the old 120 s and the run is killed with no sample written. .agents/skills/fleet-sentinel/SKILL.md
+        TimeoutStartSec = 300;
         Nice = 10;
         IOSchedulingClass = "idle";
         # Read-only view of the system; the only write is its own state dir.

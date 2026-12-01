@@ -37,6 +37,21 @@ Run validation and health checks for host configs and Nix code quality.
 | `checks:kg:native` | Cold native graph build: median < 20 ms over 7 runs, **no subprocess in `KGEngine.Native`**, node/edge parity with the compiled projection |
 | `checks:kg:canvas` | Builds `.#sites.fleet-docs-site` locally and proves the knowledge-graph canvas works: every node has a slice, no dangling slice links, and headless Chrome **clicks a node** and must land on `fleet / knowledge-graph / host:frieren` |
 
+### The live HM leg only proves the host it runs on
+
+`checks:host` ends with `hm-unit-gate --live-if-host`, which verifies the
+**installed** user units — and reads them only where it runs, printing
+`SKIP <host> (<want>) — this machine is <here>` anywhere else. So a green remote
+gate says nothing about that host's live units; prove them on the host itself,
+one bounded ssh:
+
+`ssh -o BatchMode=yes -o ConnectTimeout=10 devji@<tailscale ip> 'cd ~/Documents/nixconfig && bash scripts/task/hm-unit-gate.sh --live-if-host <host>'`
+
+Its `hm-unit-gate[live]: N unit file(s), 0 parse failure(s)` line is the proof it
+ran. Measured on themselves 2026-12-01: delphi 13 unit files, lumi 22, zero parse
+failures. MagicDNS is off on this tailnet, so `ssh lumi` does not resolve — lumi
+is `100.110.93.14`.
+
 ## Three verbs over one table
 
 `taskfiles/checks.yml` is the inventory of gates: one row per `checks:*` task and

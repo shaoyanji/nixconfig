@@ -85,13 +85,28 @@ load_s3_env() {
 }
 
 # The signing key has the same two homes: sops locally, a repository secret in CI.
+#
+# A placeholder and a JSON null both arrive here as the four characters `null`,
+# which is non-empty and therefore passed the old guard: nix then failed on it
+# with "key is corrupt", and the monthly unit reported that as a budget refusal.
+# Measured on delphi 2026-12-01 — the value sat as `null` for a whole run. This
+# is the one place that decides the difference between "no key" and a key.
+stored_signing_key() {
+  [ -f "$fleet_secrets" ] || die "$fleet_secrets missing (is the modules/secrets submodule checked out?)"
+  local key
+  key="$(sops -d --output-type json "$fleet_secrets" | jq -r "$SIGNING_KEY_JQ // \"\"")"
+  if [ "$key" = "null" ]; then
+    key=""
+  fi
+  printf '%s\n' "$key"
+}
+
 signing_key() {
   if [ -n "${NIXCACHE_SIGNING_KEY:-}" ]; then
     printf '%s\n' "$NIXCACHE_SIGNING_KEY"
     return 0
   fi
-  [ -f "$fleet_secrets" ] || die "$fleet_secrets missing (is the modules/secrets submodule checked out?)"
-  sops -d --output-type json "$fleet_secrets" | jq -r "$SIGNING_KEY_JQ // \"\""
+  stored_signing_key
 }
 
 endpoint_url() {
@@ -361,15 +376,21 @@ sync)
       continue
     fi
     # push owns dedupe, the budget refusal and the read-back. Its refusal is the
-    # signal to collect, not a bug.
+    # signal to collect, not a bug — which is why it is exit 3 and everything
+    # else is a failure of its own. Reporting every non-zero as a refusal sent
+    # the operator to `gc` on a bucket holding 4.6% of its budget while the real
+    # cause was a missing signing key (delphi, 2026-12-01).
     # No `tail`: under the monthly unit the journal is the log, and a buffered
     # pipe is how the first real run looked silent while it was uploading.
-    if bash "$0" push "$out" 2>&1 | sed 's/^/    /'; then
-      echo "  $host ($arch): pushed"
-    else
-      echo "  $host ($arch): PUSH REFUSED (budget) — run: task dev:nixcache:gc -- --delete"
-      failed=1
-    fi
+    push_rc=0
+    bash "$0" push "$out" 2>&1 | sed 's/^/    /' || push_rc=$?
+    case "$push_rc" in
+    0) echo "  $host ($arch): pushed" ;;
+    3) echo "  $host ($arch): PUSH REFUSED (budget) — run: task dev:nixcache:gc -- --delete"
+       failed=1 ;;
+    *) echo "  $host ($arch): PUSH FAILED (exit $push_rc) — not a budget refusal; the lines above say why"
+       failed=1 ;;
+    esac
   done
   exit "$failed"
   ;;
@@ -436,7 +457,10 @@ keygen)
   key_name="${KEY_NAME:-${2:-}}"
   [ -n "$key_name" ] || die "task dev:nixcache:keygen -- <name> required (the name prefixes every signature)"
   load_s3_env
-  existing="$(sops -d --output-type json "$fleet_secrets" | jq -r "$SIGNING_KEY_JQ // \"\"")"
+  # The `null` placeholder reads as empty here too: it is what the keygen command
+  # is meant to replace, so refusing to rotate on it is the same defect as
+  # accepting it in `signing_key`.
+  existing="$(stored_signing_key)"
   [ -z "$existing" ] || die "sops already holds $SIGNING_KEY_SOPS — refusing to rotate a live cache identity"
   secret_key="$(nix key generate-secret --key-name "$key_name")"
   public_key="$(printf '%s' "$secret_key" | nix key convert-secret-to-public)"
@@ -558,9 +582,14 @@ if after > budget:
     # often gc runs. Say that plainly instead of reporting an arithmetic overrun.
     biggest, biggest_path = (int(rows[0][1] or 0), rows[0][0]) if rows else (0, "")
     if biggest > budget:
-        sys.exit(f"nixcache: refusing the push — {biggest_path} alone is "
-                 f"{biggest/1024**3:.2f} GiB, more than the whole {budget_gib} GiB budget")
-    sys.exit(f"nixcache: refusing the push — it would take the bucket {over}; gc first")
+        msg = (f"nixcache: refusing the push — {biggest_path} alone is "
+               f"{biggest/1024**3:.2f} GiB, more than the whole {budget_gib} GiB budget")
+    else:
+        msg = f"nixcache: refusing the push — it would take the bucket {over}; gc first"
+    # 3 is the refusal's own status: `sync` must be able to tell the budget gate
+    # apart from a push that failed for any other reason.
+    print(msg, file=sys.stderr)
+    sys.exit(3)
 PY
 
   sk="$(signing_key)"

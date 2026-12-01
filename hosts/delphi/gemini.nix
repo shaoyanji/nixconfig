@@ -64,6 +64,22 @@
     serviceConfig = {
       Type = "oneshot";
       RemainAfterExit = true;
+      # Ordering is not readiness: wait for the netmap (modules/services/service-portal.nix).
+      TimeoutStartSec = 150;
+      ExecStartPre = pkgs.writeShellScript "gemini-tailnet-cert-wait" ''
+        set -euo pipefail
+        state=NoState
+        for _ in $(seq 1 60); do
+          state=$(${lib.getExe config.services.tailscale.package} status --json 2>/dev/null |
+            ${lib.getExe pkgs.jq} -r '.BackendState // "NoState"' 2>/dev/null || echo NoState)
+          if [ "$state" = Running ]; then
+            exit 0
+          fi
+          sleep 2
+        done
+        echo "gemini-tailnet-cert: tailscaled not Running after 120s (last: $state)" >&2
+        exit 1
+      '';
       ExecStart = lib.escapeShellArgs [
         "${config.services.tailscale.package}/bin/tailscale"
         "cert"
@@ -137,7 +153,11 @@ in {
 
   systemd.services.gemini-tailnet-cert = geminiTailnetCertJob.service;
 
-  systemd.timers.gemini-tailnet-cert = geminiTailnetCertJob.timer;
+  systemd.timers.gemini-tailnet-cert =
+    geminiTailnetCertJob.timer
+    // {
+      timerConfig = geminiTailnetCertJob.timer.timerConfig // {OnBootSec = "15min";};
+    };
 
   systemd.services.molly-brown-tailnet = {
     description = "Molly Brown gemini server (tailnet: ${tailnetHost})";

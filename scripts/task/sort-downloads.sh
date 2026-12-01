@@ -72,6 +72,7 @@ usage() {
 Usage: sort-downloads.sh [--apply] [--replace] [--quiet SECONDS] [--classify]
 
   (no flags)   print the plan; change nothing
+  --dry-run    the same plan, named; still nothing moves without --apply
   --apply      move/delete/scan as planned
   --replace    allow overwriting a destination that exists with other content
   --quiet N    treat files modified within N seconds as still in flight (120)
@@ -90,6 +91,7 @@ EOF
 while (($#)); do
   case "$1" in
     --apply) APPLY=1 ;;
+    --dry-run) : ;;
     --replace) REPLACE=1 ;;
     --classify) CLASSIFY=1 ;;
     --keep-seed) KEEP_SEED=1 ;;

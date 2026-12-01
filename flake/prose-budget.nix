@@ -17,7 +17,7 @@
     ".agents/skills/brainstorm/SKILL.md" = 81;
     ".agents/skills/burgernas/SKILL.md" = 116;
     ".agents/skills/calendar/SKILL.md" = 200;
-    ".agents/skills/checks/SKILL.md" = 82;
+    ".agents/skills/checks/SKILL.md" = 99;
     ".agents/skills/ci-failure-triage/SKILL.md" = 56;
     ".agents/skills/codespace/SKILL.md" = 99;
     ".agents/skills/confirm-before-destructive/SKILL.md" = 45;

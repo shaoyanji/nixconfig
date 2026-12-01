@@ -22,7 +22,6 @@
       date = "2026-12-01";
       units = 20;
       warnings = 1;
-      # 0 parse failures; 1 warning — orphan unit, scripts/task/xs-idle-watch.sh deleted in ef474ea4.
       line = "hm-unit-gate[live]: 20 unit file(s), 0 parse failure(s), 1 non-fatal warning(s)";
     };
   };

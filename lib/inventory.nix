@@ -381,6 +381,8 @@
           then ": ${win.why}"
           else ""
         )
+      else if candidates == []
+      then "'${host}' declares no address of its own (no tailscale_ip, lan_ip or nat_ip), so only a forward reaches it"
       else
         "every address of '${host}' is also claimed by another host ("
         + (candidates

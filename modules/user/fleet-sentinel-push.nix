@@ -128,9 +128,9 @@ in {
           "FLEET_SENTINEL_GENERATION_LINK=${cfg.generationLink}"
           "FLEET_SENTINEL_GENERATION_MAX_AGE_HOURS=${toString cfg.generationMaxAgeHours}"
           "FLEET_SENTINEL_DEGRADE_ON_DISK_PCT=${toString cfg.degradeOnDiskPct}"
-          "FLEET_SENTINEL_IGNORE_UNITS=${lib.concatStringsSep " " cfg.ignoreFailedUnits}"
-          "FLEET_SENTINEL_WATCH_SYSTEM=${lib.concatStringsSep " " cfg.watchUnits}"
-          "FLEET_SENTINEL_WATCH_USER=${lib.concatStringsSep " " cfg.watchUserUnits}"
+          "FLEET_SENTINEL_IGNORE_UNITS=${lib.concatStringsSep "," cfg.ignoreFailedUnits}"
+          "FLEET_SENTINEL_WATCH_SYSTEM=${lib.concatStringsSep "," cfg.watchUnits}"
+          "FLEET_SENTINEL_WATCH_USER=${lib.concatStringsSep "," cfg.watchUserUnits}"
         ];
       };
     };

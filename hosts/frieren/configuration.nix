@@ -715,13 +715,12 @@ in {
   };
 
   # RESTORED — a sweep deleted this once (Story: note frieren-ops-history).
+  # One unit per device: the /srv paths are subvolumes of sdb2, not devices (hosts/frieren/hardware-configuration.nix).
   services.btrfs.autoScrub = {
     enable = true;
     interval = "monthly";
     fileSystems = [
       "/"
-      "/srv/data"
-      "/srv/private"
       "/srv/public"
     ];
   };

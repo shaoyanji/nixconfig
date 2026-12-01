@@ -29,6 +29,11 @@
   # Tailscale's "skips routes for directly-attached subnets" did not hold here.
   fleet.tailscale.clientPolicy = true;
   fleet.tailscale.acceptRoutes = false;
+  # The daemon was enabled by modules/profiles/desktop-client.nix alone; the dwl fork dropped it, so both flags above were dead and modules/zen.nix's tailnet URL had no route. Client-only, like hosts/eisen/configuration.nix.
+  services.tailscale = {
+    enable = true;
+    useRoutingFeatures = "client";
+  };
 
   # Declarative Fleet DNS: Pi-hole on frieren (192.168.3.25 LAN / 100.97.61.65 Tailscale)
   # Scoped specifically to ~lan and ~frieren.lan routing domains.

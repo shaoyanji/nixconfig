@@ -21,3 +21,16 @@ entry can only fail: fern logged `env: 'run_keybase': No such file or directory`
 `run_keybase` is absent and leaves it alone if the GUI is installed.
 
 Dock Ethernet: `.agents/deploy/dock-ethernet.md`.
+
+## Tailscale auth (once, after any rebuild that adds the daemon)
+
+`hosts/fern/configuration.nix` enables `services.tailscale` client-only. The
+dwl fork had dropped `modules/profiles/desktop-client.nix`, the only module that
+enabled it, so the host had no tailscaled at all while `modules/zen.nix` still
+pointed search at `delphi.cloudforest-kardashev.ts.net:8447`. A fresh daemon
+starts `NeedsLogin` and proves nothing until it is authenticated by hand:
+
+`sudo tailscale up --accept-routes=false --accept-dns=true`
+
+Then `tailscale status` shows fern and the delphi search URL answers. No auth key
+is stored for fern (only `hosts/gok` uses one), so this stays an operator step.

@@ -42,7 +42,14 @@ EXPLICIT_POWEROFF=0
 NO_POWEROFF=0
 TARGET_COLLECTION=""
 
-REPO="$(git rev-parse --show-toplevel)"
+# Run off a worktree, `git rev-parse --show-toplevel` exits 128 with "fatal: not a
+# git repository" and never names the directory the run started in — which is how
+# this failed as a systemd unit. Fail here with the cwd the run actually had.
+if ! REPO="$(git rev-parse --show-toplevel 2>/dev/null)"; then
+  printf 'ERR  [%s] not inside a git worktree (cwd: %s); the inventory read below needs the repo root\n' \
+    "$(date '+%Y-%m-%d %H:%M:%S')" "$PWD" >&2
+  exit 1
+fi
 EISEN_SSH_HOST="eisen"
 WOKE_EISEN=0
 WAS_ONLINE=0

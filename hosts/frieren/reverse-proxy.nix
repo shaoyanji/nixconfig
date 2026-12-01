@@ -79,6 +79,12 @@
     script = ''
       set -eu
       mkdir -p ${tailnetCertDir}
+      # `after=tailscaled.service` is order, not a netmap; this job races the control plane on every boot. .agents/deploy/hosts/frieren.md
+      for _ in {1..60}; do
+        ${config.services.tailscale.package}/bin/tailscale status --json 2>/dev/null \
+          | grep -q '"BackendState": *"Running"' && break
+        sleep 2
+      done
       ${config.services.tailscale.package}/bin/tailscale cert \
         --cert-file ${tailnetCertificate} \
         --key-file ${tailnetCertificateKey} \

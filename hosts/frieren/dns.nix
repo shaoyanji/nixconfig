@@ -177,6 +177,16 @@
       "pihole-ftl.service"
     ];
     wants = ["pihole-ftl.service"];
+    # `after=` orders start-up, not a socket; upstream's 1.5 s retry outlasts the boot import here. docs/dns-failover.md
+    serviceConfig.ExecStartPre = pkgs.writeShellScript "wait-for-ftl-api" ''
+      ui="${lib.head (lib.splitString "," config.services.pihole-web.ports)}"
+      for _ in {1..120}; do
+        ${pkgs.curl}/bin/curl -sf -o /dev/null "http://$ui/api/info/login" && exit 0
+        sleep 2
+      done
+      echo "FTL API did not answer within 240 s" >&2
+      exit 1
+    '';
   };
 
   # Upstream's deleter is replaced: its calendar-day cutoff measured 8.77 days,

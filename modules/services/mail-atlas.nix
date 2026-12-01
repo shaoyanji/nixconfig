@@ -59,8 +59,22 @@
       # `coreutils` is not decoration: himalaya reads its password with `cat`,
       # and systemd's `/usr/bin` does not exist on NixOS — without it himalaya
       # exits 1 silently and nothing drains.
-      runtimeInputs = [pkgs.python3 pkgs.himalaya pkgs.coreutils];
+      runtimeInputs = [pkgs.python3 pkgs.himalaya pkgs.coreutils pkgs.curl];
       text = ''
+        # hosts/delphi/gemini.nix waits on tailscaled the same way: ordering is
+        # not readiness, and npgsqlrest binds its port seconds after its unit is
+        # active. A boot-triggered drain met a closed socket on 2026-12-01.
+        state=000
+        for _ in $(seq 1 30); do
+          state=$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 \
+            "http://127.0.0.1:${toString archive.port}/health" || echo 000)
+          if [ "$state" = 200 ]; then break; fi
+          sleep 1
+        done
+        if [ "$state" != 200 ]; then
+          echo "mail-atlas: the archive API answered $state on /health after 30s" >&2
+          exit 1
+        fi
         exec ${pkgs.python3}/bin/python3 ${script} \
           --api ${lib.escapeShellArg "http://127.0.0.1:${toString archive.port}"} \
           --himalaya-config ${lib.escapeShellArg archive.importer.himalayaConfig} \

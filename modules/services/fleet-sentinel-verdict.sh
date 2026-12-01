@@ -1,0 +1,76 @@
+# The verdict steps a fixture can run without a systemd manager.
+#
+# fleet-sentinel-collect embeds this file (builtins.readFile), so what
+# tests/fleet-sentinel-bad-units/run.sh exercises is the shipped logic rather
+# than a copy of it. It expects the caller's `sctl` wrapper, `IGNORE_UNITS`,
+# `BAD_UNITS`, `REASONS` and `FLEET_SENTINEL_USER_UNITS`.
+
+# A unit whose unit file systemd rejects is `bad-setting`, not `failed`: it
+# never starts, so `list-units --state=failed` cannot name it and `show -p
+# Result` answers empty because nothing ran. vdirsyncer.service sat that way for
+# 8 h on delphi (an ExecStart whose quoting broke across lines) under a green
+# verdict, so LOAD is the column the verdict reads. `--state=` matches the load
+# state as well as active/sub, which is what makes this one query.
+scan_bad_setting_units() {
+  local line unit
+  while IFS= read -r line; do
+    [ -n "$line" ] || continue
+    unit="$(printf '%s' "$line" | awk '{print $1}')"
+    [ -n "$unit" ] || continue
+    # The collector is allowed to be the only thing that cannot load while it is
+    # being replaced; a self-transition is not a host fault.
+    [ "$unit" = "fleet-sentinel.service" ] && continue
+    case " $IGNORE_UNITS " in
+      *" $unit "*) continue ;;
+    esac
+    BAD_UNITS+=("$unit")
+  done < <(sctl list-units --all --state=bad-setting --no-legend --plain --no-pager 2>/dev/null || true)
+}
+
+# The same question in each logged-in user's manager, where the autonomy lives:
+# a user unit cannot degrade the system manager's answer, and the 2026-11-15 and
+# 2026-12-01 outages both lived there. A manager that is not running answers
+# nothing and is skipped, not a fault.
+scan_bad_setting_user_units() {
+  [ "${FLEET_SENTINEL_USER_UNITS:-1}" = "1" ] || return 0
+  local who line unit
+  while IFS= read -r who; do
+    [ -n "$who" ] || continue
+    while IFS= read -r line; do
+      [ -n "$line" ] || continue
+      unit="$(printf '%s' "$line" | awk '{print $1}')"
+      [ -n "$unit" ] || continue
+      # Either the bare name or the qualified one retires a unit that cannot
+      # load by design, so the ignore list does not have to know the host.
+      case " $IGNORE_UNITS " in
+        *" $unit "*) continue ;;
+        *" user@$who:$unit "*) continue ;;
+      esac
+      BAD_UNITS+=("user@$who:$unit")
+    done < <(sctl --user -M "$who@.host" list-units --all --state=bad-setting --no-legend --plain --no-pager 2>/dev/null || true)
+  done < <(loginctl list-users --no-legend 2>/dev/null | awk '{print $2}' || true)
+}
+
+# One reason per unloadable unit, named, because "the host is degraded" without
+# the unit is a page nobody can act on. A count alone would also let two units
+# hide behind one token.
+collect_bad_setting_verdict() {
+  scan_bad_setting_units
+  scan_bad_setting_user_units
+  [ "${#BAD_UNITS[@]}" -gt 0 ] || return 0
+  local unit
+  for unit in "${BAD_UNITS[@]}"; do
+    REASONS+=("bad-setting:$unit")
+  done
+}
+
+# `ok` is a claim that a scan ran and found nothing, so it is exactly the empty
+# reason list; every token is one finding. health.txt mirrors the state so the
+# two endpoints cannot disagree.
+sentinel_state_from_reasons() {
+  if [ "${#REASONS[@]}" -eq 0 ]; then
+    printf 'ok'
+  else
+    printf 'degraded'
+  fi
+}

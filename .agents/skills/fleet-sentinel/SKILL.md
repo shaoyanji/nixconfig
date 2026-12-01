@@ -99,6 +99,7 @@ is the signal that something other than the cache moved.
 | :--- | :--- | :--- |
 | `failed-units:N` | N units in `failed` state | `systemctl --failed`; inspect the named units in `failed_units` |
 | `unit-failed:<unit>:<result>` | a watched oneshot's last `Result` is not `success` | `journalctl -u <unit> -n 80`; check its inputs (disk, network, secrets) |
+| `bad-setting:<unit>` | a unit file systemd rejects: it never loads, so `--state=failed` cannot list it and `Result` is empty — vdirsyncer sat 8 h this way (names also in `bad_setting_units`) | `systemctl show <unit> -p LoadState,FragmentPath`; `systemd-analyze --user verify` the fragment |
 | `unit-status-unobservable` | the host has no systemd manager (`/run/systemd/system` missing), so every unit's state is unknowable: `jobs` reads `unobservable` and `failed_units` is `null` | run this collector only where systemd can answer; a container or nix-darwin host needs its own check rather than a green sentinel |
 | `failed-units` naming `loaded` (fixed 2026-10-29) | the collector read column 2 of `list-units --plain --no-legend` (the literal word `loaded`), so `ignoreFailedUnits` never matched | upgrade; verify with `systemctl --failed --no-legend --plain \| head` and that `status.json` names the unit |
 | `generation-stale:<h>h` | running system older than `generationAgeHours` (72) | check `nixos-upgrade` journal; confirm the flake input/autoUpgrade path |

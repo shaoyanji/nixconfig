@@ -69,6 +69,17 @@
       # and a collector that cannot finish reports nothing at all.
       sctl() { timeout 10 systemctl "$@"; }
 
+      # The verdict steps a fixture can run without a systemd manager — the
+      # bad-setting scan and the state rule — live in a file, not in this string:
+      # tests/fleet-sentinel-bad-units/run.sh sources exactly that file, so the
+      # shipped logic is the tested logic.
+      FLEET_SENTINEL_USER_UNITS="${
+        if cfg.collectUserUnits
+        then "1"
+        else "0"
+      }"
+      ${builtins.readFile ./fleet-sentinel-verdict.sh}
+
       while IFS= read -r line; do
         [ -n "$line" ] || continue
         # Column 1, not 2: `--plain --no-legend` prints `UNIT LOAD ACTIVE SUB
@@ -115,6 +126,15 @@
 
       if [ "''${#FAILED_UNITS[@]}" -gt 0 ]; then
         REASONS+=("failed-units:''${#FAILED_UNITS[@]}")
+      fi
+
+      # A unit systemd cannot load is invisible twice over: `--state=failed` never
+      # lists it (it never starts) and a `watchUnits` entry reads `Result`, which
+      # is empty because nothing ran. vdirsyncer.service sat `bad-setting` for 8 h
+      # on delphi while this collector reported `ok`, so the verdict reads LOAD.
+      BAD_UNITS=()
+      if [ "$UNIT_OBSERVER" = "systemd" ]; then
+        collect_bad_setting_verdict
       fi
 
       # `absent` is reserved for a positive not-found answer. If the manager cannot
@@ -323,13 +343,8 @@
         fi
       ''}
 
-      if [ "''${#REASONS[@]}" -eq 0 ]; then
-        STATE="ok"
-        HEALTH_TEXT="ok"
-      else
-        STATE="degraded"
-        HEALTH_TEXT="degraded"
-      fi
+      STATE="$(sentinel_state_from_reasons)"
+      HEALTH_TEXT="$STATE"
 
       REASONS_JSON="$(printf '%s\n' "''${REASONS[@]:-}" | jq -R . | jq -s 'map(select(length > 0))')"
       # `[]` is a claim that a scan ran and found nothing. On a host with no
@@ -339,8 +354,10 @@
       # reader can mistake `null` for a clean count.
       if [ "$UNIT_OBSERVER" = "systemd" ]; then
         FAILED_JSON="$(printf '%s\n' "''${FAILED_UNITS[@]:-}" | jq -R . | jq -s 'map(select(length > 0))')"
+        BAD_JSON="$(printf '%s\n' "''${BAD_UNITS[@]:-}" | jq -R . | jq -s 'map(select(length > 0))')"
       else
         FAILED_JSON="null"
+        BAD_JSON="null"
       fi
 
       EVENT="$(jq -cn \
@@ -349,6 +366,7 @@
         --arg state "$STATE" \
         --argjson reasons "$REASONS_JSON" \
         --argjson failed_units "$FAILED_JSON" \
+        --argjson bad_setting_units "$BAD_JSON" \
         --argjson jobs "$WATCH_JSON" \
         --argjson gen_age_h "$GEN_AGE_H" \
         --argjson disk "$DISK_JSON" \
@@ -361,7 +379,8 @@
         --arg unit_observer "$UNIT_OBSERVER" \
         '{schema: 1, ts: $ts, host: $host, state: $state, reasons: $reasons,
           unit_observer: $unit_observer,
-          failed_units: $failed_units, jobs: $jobs, generation_age_h: $gen_age_h,
+          failed_units: $failed_units, bad_setting_units: $bad_setting_units,
+          jobs: $jobs, generation_age_h: $gen_age_h,
           disk_pct: $disk, psi: {io: $io_psi, memory: $mem_psi},
           prefill: $prefill, audit: $audit, peers: $peers, queue: $queue}')"
 

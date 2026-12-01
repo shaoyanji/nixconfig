@@ -75,6 +75,7 @@ tasks:
       - task: checks:images:publish:test
       - task: checks:services:ports
       - task: checks:services:ports:test
+      - task: checks:sentinel:bad-units:test
       - task: checks:prose
       - task: checks:prose:test
       - task: checks:infron
@@ -1451,6 +1452,19 @@ tasks:
       for first contact. Exit 0 = all present (peers skip), 1 = missing, 2 = no ledger.
     cmds:
       - bash scripts/task/sentinel-ledger-check.sh
+
+  checks:sentinel:bad-units:test:
+    desc: "Regression fixture for the sentinel's bad-setting verdict"
+    summary: >
+      A unit whose unit file systemd rejects is `bad-setting`, not `failed`: it
+      never starts, so `--state=failed` cannot name it and `show -p Result`
+      answers empty. vdirsyncer.service sat that way for 8 h on delphi while the
+      ledger said `ok`. The fixture sources the scan the collector embeds and
+      runs it against a stubbed systemd: the reason fires, an ignore list retires
+      a unit that cannot load by design, a clean host stays `ok`, and the
+      collector is asserted to call it.
+    cmds:
+      - bash tests/fleet-sentinel-bad-units/run.sh
 
   checks:drv-equality:
     desc: "[gate] Every configuration: derivation equality, or projection eval with MODE=projection"

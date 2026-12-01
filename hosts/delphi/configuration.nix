@@ -1586,7 +1586,7 @@ in {
   # globalModulesContainers (noDE) switches the AI CLI stack OFF for container hosts, and that
   # stays off here: hermes is the exception, not a reason to install Chromium/qmd/agent-browser.
   # The gateway units follow `enable` (set by profiles.hermes); the persona is this host's declaration.
-  home-manager.users.${user.name} = {
+  home-manager.users.${user.name} = {lib, ...}: {
     imports = [self.modules."services.mail-agent"];
     # `programs.edgeCaller` is NOT enabled here, and the reason is arithmetic, not taste: flake/daemons.nix
     # scores it ev = -1.1 s (p=0.5, save=-1.0, cost=1.2), and [[flake/policies.nix#daemon-clears-kelly]]
@@ -1614,6 +1614,13 @@ in {
     };
     # gh uses HTTPS token auth (Fact: inventory.toml).
     programs.gh.settings.git_protocol = lib.mkForce "https";
+
+    home.activation.delphiSystemAuditSeed = lib.hm.dag.entryAfter ["writeBoundary"] ''
+      if [ ! -e "$HOME/SYSTEM.md" ]; then
+        run cp ${../../docs/ops/delphi-system-audit.md} "$HOME/SYSTEM.md"
+        run chmod 0644 "$HOME/SYSTEM.md"
+      fi
+    '';
   };
 
   # User lingering: without it the per-user systemd manager only exists while devji has a session, so

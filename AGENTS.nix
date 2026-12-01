@@ -5003,24 +5003,11 @@
         tasks = ["checks:host"];
       };
       body = ''
-        `email-archive-import.service` exited status=2 with empty himalaya
-        stderr at 16:09, 17:13 and 22:06 CET on 2026-11-30: the IMAP server
-        answering nothing for seconds at a time. Hand probes with the same
-        HOME and config returned rc=0 in under a second at pages 1, 2, 40 and
-        86, so the fault is transient and the fix is patience, not config.
+        `email-archive-import.service` failed on silent transient IMAP reads;
+        hand probes were clean. 905bf571 widened retries, but generation 342
+        still runs the old importer.
 
-        905bf571 widened the ladder: RETRY_DELAY_SECONDS 5 → 60, so the three
-        attempts wait 60 and 120 s, well inside TimeoutStartSec=45min, and
-        `message read` now retries its three attempts too.
-
-        The blocker is the switch, not the code: delphi runs generation 342
-        (`bj8z9cw…`), which execs the old importer. Every hourly timer run
-        until then replays one attempt and fails the same way, so a second
-        timeout widening would be chasing a stale generation.
-
-        Exit: `task infra:deploy:host:delphi`, then one hourly cycle with
-        `systemctl show email-archive-import.service -p Result` reading
-        `success`, and `systemctl reset-failed` to clear the red state.
+        Exit: deploy delphi, see one hourly `Result=success`, reset-failed.
       '';
     };
     frieren-postgres-19-readiness = {
@@ -8749,6 +8736,27 @@
         before a subject is minted nor compares the route, so three identical
         orders became three ids. Exit: a case in checks:agents:xs-claims — two
         live frames, same claim path and route, reported.
+      '';
+    };
+    fleet-triage-operator-window-2026-12-01 = {
+      title = "Fleet reds wait";
+      kind = "open";
+      status = "BLOCKED";
+      priority = "P2";
+      date = "2026-12-01";
+      summary = "frieren's switch activates vdirsyncer/scrub fixes; humans own checkout divergence, BurgerNAS rerun, delphi queue 44/45, and lumi sentinel coverage.";
+      refs = {
+        hosts = ["frieren" "delphi" "lumi"];
+        modules = ["hosts/frieren/infra-stack.nix"];
+        tasks = ["infra:rebuild:nixos"];
+      };
+      body = ''
+        After 05:30: switch frieren as `frieren-vdirsyncer-unit-activation`
+        directs; it also activates one scrub per device.
+
+        Then: resolve checkout-ff divergence, rerun or await restic-burgernas,
+        drain delphi queue 44/45. Lumi has no sentinel push; the collector is
+        NixOS-only.
       '';
     };
     frieren-vdirsyncer-unit-activation = {

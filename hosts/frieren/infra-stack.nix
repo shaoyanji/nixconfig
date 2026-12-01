@@ -668,6 +668,7 @@
       serviceConfig = {
         User = user.name;
         Group = "users";
+        WorkingDirectory = "${user.home}/Documents/nixconfig";
         ExecStart = "${qmdEisenEmbedSync}/bin/qmd-eisen-embed-sync";
       };
     };

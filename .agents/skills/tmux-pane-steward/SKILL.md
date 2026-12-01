@@ -147,32 +147,13 @@ may be a user action.
 
 ## Recovering a rate-limited agent (agy)
 
-`agy` on the free Gemini tier (`agy-gemini`, `modelProvider=gemini`) hits ~20
-requests/day and answers 429 with an hours-long retry. Restart it on the account route — the plain binary without `--settings`,
-authenticated through `~/.gemini/antigravity-cli/antigravity-oauth-token`, at
-`/nix/store/<hash>-antigravity-cli-<ver>/bin/agy`.
-
-Only at a clean prompt in a confirmed-wedged pane; never Ctrl+C a working pane
-(it aborts the turn and can drop the session), and say so in the xs turn when a
-window had to be killed. The relaunch must show the account model (`Gemini 3.8
-Flash`), not the free-tier one. If the user says "back off", leave it idle and
-move the workload.
+Free-tier 429, the account-route relaunch, and when to leave the pane alone:
+`references/agy-rate-limit.md`.
 
 ## Driving a pane with long task text
 
-Use `load-buffer` + `paste-buffer` for anything longer than a few words:
-`send-keys` mangles long strings, and a stray earlier `Esc` can prefix `^[` or
-land the text in a vim editor. On tmux >=3.6 (fleet runs 3.8) `load-buffer -t` is
-target-**client**, not a pane, so use a named buffer:
-
-```bash
-tmux load-buffer -b task-<lane> '<task-file>'
-tmux paste-buffer -b task-<lane> -t <target>
-tmux send-keys -t <target> Enter
-```
-
-Verify the pane is not in `-- INSERT --` and the text is in the input box before
-the final Enter. agy opens a vim editor on Enter: `Esc` then `:wq` submits.
+Named buffers, the tmux 3.8 client-target trap, and agy's vim editor on Enter:
+`references/pane-inputs.md`.
 
 ## Pitfalls
 

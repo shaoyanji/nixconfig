@@ -4996,7 +4996,7 @@
       status = "BLOCKED";
       priority = "P3";
       date = "2026-11-30";
-      summary = "The retry ladder is landed in 905bf571 but delphi still runs generation 342, so the unit cannot go green until an operator switches; the answer is the switch, not a wider timeout.";
+      summary = "905bf571 landed the retry ladder, but generation 342 still runs the old importer; only a delphi switch can turn the unit green.";
       refs = {
         hosts = ["delphi"];
         modules = ["modules/services/email-archive.nix"];
@@ -5007,7 +5007,8 @@
         hand probes were clean. 905bf571 widened retries, but generation 342
         still runs the old importer.
 
-        Exit: deploy delphi, see one hourly `Result=success`, reset-failed.
+        Exit: `task infra:deploy:host:delphi`, one hourly `Result=success`,
+        then reset-failed.
       '';
     };
     frieren-postgres-19-readiness = {

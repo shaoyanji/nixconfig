@@ -137,30 +137,51 @@
         collect_bad_setting_verdict
       fi
 
-      # `absent` is reserved for a positive not-found answer. If the manager cannot
-      # prove that, the result is `unknown`; `unobservable` is for a host with no
-      # manager at all and is already named once as `unit-status-unobservable`.
+      # One watched-unit query apiece serialized several capped dbus waits during
+      # the backup window and cost the whole sample. Ask once, then parse: a
+      # positive not-found is absent, and an unanswered unit stays unknown.
+      declare -A UNIT_RESULTS=()
+      remember_unit_state() {
+        local unit="$1" load="$2" result="$3"
+        [ -n "$unit" ] || return 0
+        if [ "$load" = "not-found" ]; then
+          UNIT_RESULTS["$unit"]="absent"
+        elif [ -n "$result" ]; then
+          UNIT_RESULTS["$unit"]="$result"
+        else
+          UNIT_RESULTS["$unit"]="unknown"
+        fi
+      }
+      if [ "$UNIT_OBSERVER" != "systemd" ]; then
+        for u in ${lib.escapeShellArgs (watchedUnits ++ ["-"])}; do
+          [ "$u" = "-" ] && continue
+          UNIT_RESULTS["$u"]="unobservable"
+        done
+      fi
+      ${lib.optionalString (watchedUnits != []) ''
+        if [ "$UNIT_OBSERVER" = "systemd" ]; then
+          unit=""
+          load=""
+          result=""
+          while IFS= read -r line; do
+            case "$line" in
+              Id=*)
+                remember_unit_state "$unit" "$load" "$result"
+                unit="''${line#Id=}"
+                load=""
+                result=""
+                ;;
+              LoadState=*) load="''${line#LoadState=}" ;;
+              Result=*) result="''${line#Result=}" ;;
+            esac
+          done < <(sctl show ${lib.escapeShellArgs watchedUnits} -p Id,LoadState,Result --no-pager 2>/dev/null || true)
+          remember_unit_state "$unit" "$load" "$result"
+        fi
+      ''}
+
       unit_result() {
         local u="$1"
-        if [ "$UNIT_OBSERVER" != "systemd" ]; then
-          printf 'unobservable'
-          return
-        fi
-        if ! sctl cat "$u" >/dev/null 2>&1; then
-          local load_state
-          if load_state="$(sctl show "$u" -p LoadState --value 2>/dev/null)" && [ "$load_state" = "not-found" ]; then
-            printf 'absent'
-          else
-            printf 'unknown'
-          fi
-          return
-        fi
-        local result
-        if result="$(sctl show -p Result --value "$u" 2>/dev/null)" && [ -n "$result" ]; then
-          printf '%s' "$result"
-        else
-          printf 'unknown'
-        fi
+        printf '%s' "''${UNIT_RESULTS[$u]:-unknown}"
       }
 
       # A unit that has never run reports "success" with no timestamp. Absence

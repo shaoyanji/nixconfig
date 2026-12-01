@@ -523,6 +523,16 @@ model_metadata() {
   return 1
 }
 
+# A loose tokenizer has the same name in every model. Keep its real basename,
+# but isolate it by content hash so two models can never collide on the shelf.
+model_metadata_dest() {
+  local file=$1 base stem hash
+  base="$(basename "$file")"
+  stem="${base%.*}"
+  hash="$(sha256sum "$file" | cut -c1-12)"
+  printf '%s/loose/%s-%s/%s\n' "$MODELS_DIR" "$stem" "$hash" "$base"
+}
+
 classify() {
   local item=$1 file lname ext rel out guessed label child placed
 
@@ -574,7 +584,7 @@ classify() {
     if [ -d "$item" ]; then
       place_dir "$item" "$MODELS_DIR/$(basename "$item")" other
     else
-      place "$file" "$MODELS_DIR/$(basename "$file")" 0644 other
+      place "$file" "$(model_metadata_dest "$file")" 0644 other
     fi
     return 0
   fi

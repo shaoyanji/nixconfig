@@ -11,7 +11,7 @@ the host's MagicDNS name, where tailscaled terminates TLS.
 | `GET /api/list-emails?lim=20` | newest first; `lim` is required |
 | `GET /api/emails-search?q=invoice` | `websearch_to_tsquery` over the generated vector, with `<<…>>` snippets |
 | `POST /api/add-email` | one message in: nine camelCase keys, `recipients`/`labels` comma-separated, upserts on `messageId` |
-| `GET /openapi.json` | the machine-readable contract (OpenAPI 3.0.3, generated from the SQL files) |
+| `GET /openapi.json` | the machine-readable contract (OpenAPI 3.0.3, generated from the SQL files); every operation carries `mail-read`/`mail-write`, `apps-read`/`apps-write` or `atlas-read`/`atlas-write`, so the verbs that change something are a tag filter away |
 | [`mail-atlas`](mail-atlas.md) | browser reading surface over the same rows: fuzzy search, tags, graph (tailnet 8452) |
 | [`gemini-mail`](gemini-mail.md) | reader over the same rows from a Gemini client: search, newest, one message (tailnet 1966) |
 

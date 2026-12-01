@@ -1,4 +1,5 @@
 -- HTTP GET
+-- @openapi tag atlas-read
 -- The taxonomy as compiled data: every category with its glyph, its tags and how
 -- many letters sit under it. The frontend renders its nav from this, so a
 -- category exists in exactly one place (mail_category) and never in markup.

@@ -1,4 +1,5 @@
 -- HTTP GET
+-- @openapi tag mail-read
 -- The bounded unresolved triage queue a Jev router judges. `owner` empty means
 -- every owner; `none` rows are included even when their tier is digest because
 -- the absence of an owner is itself unresolved routing state.

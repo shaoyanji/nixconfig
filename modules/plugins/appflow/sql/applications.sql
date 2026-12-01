@@ -1,4 +1,5 @@
 -- HTTP GET
+-- @openapi tag apps-read
 -- The pipeline, newest activity first. `stage` is the coarse bucket; `status` is
 -- the workflow's own freeform string, kept beside it so nothing is paraphrased.
 select

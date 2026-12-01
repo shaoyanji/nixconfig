@@ -1,4 +1,5 @@
 -- HTTP GET
+-- @openapi tag atlas-read
 -- Every archived letter and the box it is in, as one flat list. This exists for
 -- the reconcile, which has to compare the whole archive against the mailbox in
 -- one pass: the search endpoint is a ranked page of one box, not an index, and

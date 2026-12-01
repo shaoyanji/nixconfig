@@ -473,6 +473,15 @@ func writeJSON(w http.ResponseWriter, code int, body map[string]any) {
 	w.Write(payload)
 }
 
+func sendBytes(w http.ResponseWriter, payload []byte, ctype string) error {
+	w.Header().Set("Content-Type", ctype)
+	w.Header().Set("Content-Length", strconv.Itoa(len(payload)))
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(200)
+	_, _ = w.Write(payload)
+	return nil
+}
+
 func sendFile(w http.ResponseWriter, file, ctype string) error {
 	payload, err := os.ReadFile(file)
 	if err != nil {

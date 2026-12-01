@@ -1,4 +1,5 @@
 -- HTTP GET
+-- @openapi tag mail-read
 -- What actually needs a person: person, action and review tiers, unresolved,
 -- newest first. One row per message — the newest verdict from any classifier
 -- wins, so a second classifier's opinion is an upgrade, never a duplicate.

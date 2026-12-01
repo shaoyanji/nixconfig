@@ -4,6 +4,7 @@
 // The reader is static: `index.html`, `graph.json` and `demo/`. The verbs that
 // change something are the whole API.
 //
+//	GET  /openapi.json      this contract, for an agent that cannot read the HTML
 //	GET  /api/health        what is being served (note/link counts, vault HEAD)
 //	GET  /api/note/<id>     raw markdown of one note
 //	PUT  /api/note/<id>     write it back, commit, re-export the graph, push
@@ -25,6 +26,7 @@
 package main
 
 import (
+	_ "embed"
 	"errors"
 	"flag"
 	"fmt"
@@ -43,6 +45,14 @@ import (
 )
 
 const maxNote = 512 * 1024
+
+// openapiSpec is the machine-readable contract: an agent that wants to author a
+// note reads the request schema rather than the reader's prose. It is served as
+// the artifact, like graph.json, so a change to a route and a change to the
+// contract are the same commit.
+//
+//go:embed openapi.json
+var openapiSpec []byte
 
 // The three directories a note may live in. A write outside them is a typo or
 // an attack; either way it is not this service's business. Ids come from the
@@ -161,6 +171,8 @@ func (s *server) route(w http.ResponseWriter, r *http.Request) error {
 	method := r.Method
 
 	switch {
+	case decoded == "/openapi.json" || decoded == "/api/openapi.json":
+		return sendBytes(w, openapiSpec, "application/json")
 	case decoded == "/graph.json" || decoded == "/api/graph.json":
 		return sendFile(w, filepath.Join(s.cfg.www, "graph.json"), "application/json")
 	case decoded == "/api/health":

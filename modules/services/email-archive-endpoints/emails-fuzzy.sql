@@ -1,4 +1,5 @@
 -- HTTP GET
+-- @openapi tag mail-read
 -- Substring search for what the stemmer cannot answer: a fragment of an
 -- address, a surname inside a domain, a code or a part number. `:q` is matched
 -- as one literal string across the envelope and the body, newest first; the

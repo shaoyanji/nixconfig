@@ -1,4 +1,5 @@
 -- HTTP GET
+-- @openapi tag atlas-read
 -- Saved operator views, pinned first and then by name. These are replayable
 -- filter combinations, not folders: saving one never moves or reclassifies mail.
 select

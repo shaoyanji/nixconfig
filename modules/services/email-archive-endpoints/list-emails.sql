@@ -1,4 +1,5 @@
 -- HTTP GET
+-- @openapi tag mail-read
 -- Newest first. NpgsqlRest derives /api/list-emails from this filename and
 -- publishes :lim as a query parameter; it is required.
 select

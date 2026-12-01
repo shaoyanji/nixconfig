@@ -1,0 +1,270 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "zettel-graph",
+    "version": "1.0.0",
+    "description": "The vault's read and write surface on one loopback port, served through the host's tailnet mount. This is the authorship contract: a caller supplies a title, a type and tags, and the vault's own create_note.py writes the timestamped filename and the schema-v2 frontmatter. A caller never writes frontmatter, and a caller that rewrites a whole file must send back the frontmatter it read, because the export strips it.\n\nThree rules hold for every write: `X-Zettel-Write: 1` is required, an `Origin` header sent by a browser must equal the mount's origin, and any request carrying a body must be `application/json`. There is no other credential — the listener is loopback and `tailscale serve` is the fence.\n\nThe note id is the vault-relative path without `.md` (`zettels/2026-11-07-a-note`); an explicit `.md` is accepted. Writable directories are `zettels/`, `010 - MOCs/` and `journal/`. Nothing here parses markdown or resolves a link: the vault's exporter does, and this process only runs it."
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "Relative to the tailnet mount (e.g. https://<host>:8453). The listener itself is 127.0.0.1:8083."
+    }
+  ],
+  "paths": {
+    "/openapi.json": {
+      "get": {
+        "summary": "This document",
+        "operationId": "openapi",
+        "responses": {
+          "200": {"description": "The OpenAPI 3.0.3 contract for this service", "content": {"application/json": {"schema": {"type": "object"}}}}
+        }
+      }
+    },
+    "/api/health": {
+      "get": {
+        "summary": "What is being served",
+        "description": "The note and link counts from the last export, the vault HEAD, whether writes are available, and whether publish is enabled on this host. A page calls this once at boot and only offers writing when it answers.",
+        "operationId": "health",
+        "responses": {
+          "200": {
+            "description": "Reader state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {"type": "boolean"},
+                    "notes": {"type": "integer"},
+                    "links": {"type": "integer"},
+                    "generated": {"type": "string", "format": "date-time"},
+                    "vault": {"type": "string", "description": "Short vault HEAD, empty when git cannot answer"},
+                    "write": {"type": "boolean"},
+                    "publish": {"type": "boolean"}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/graph.json": {
+      "get": {
+        "summary": "The export the page renders",
+        "description": "Produced by the vault's export_graph.py: nodes, links and meta. A failed export keeps the previous file, so this always describes a real tree.",
+        "operationId": "graph",
+        "responses": {
+          "200": {"description": "The graph export", "content": {"application/json": {"schema": {"type": "object"}}}},
+          "404": {"description": "No export has been written yet", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        }
+      }
+    },
+    "/api/note/{id}": {
+      "parameters": [
+        {"name": "id", "in": "path", "required": true, "schema": {"type": "string", "example": "zettels/2026-11-07-a-note"}, "description": "Vault-relative path without `.md`; an explicit `.md` is accepted. Must be under zettels/, 010 - MOCs/ or journal/."}
+      ],
+      "get": {
+        "summary": "The real file, frontmatter included",
+        "description": "This is the file, not the export's node: the export strips frontmatter, so a caller that means to write the note back reads it here first.",
+        "operationId": "readNote",
+        "responses": {
+          "200": {
+            "description": "One note",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {"id": {"type": "string"}, "text": {"type": "string"}},
+                  "required": ["id", "text"]
+                }
+              }
+            }
+          },
+          "400": {"description": "The id is outside the writable directories, or the path leaves the vault", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+          "404": {"description": "The note is not in the working tree", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        }
+      },
+      "put": {
+        "summary": "Write the whole file, commit, re-export",
+        "description": "Atomic: a temporary file is renamed over the note. The write is committed in the checkout (`zettel-graph: edit <path>`) and pushed to the vault branch, then the graph is re-exported. Send the whole file including the frontmatter you read — the body alone would delete the note's title and tags.",
+        "operationId": "writeNote",
+        "security": [{"ZettelWrite": []}],
+        "parameters": [
+          {"name": "X-Zettel-Write", "in": "header", "required": true, "schema": {"type": "string", "enum": ["1"]}, "description": "The write fence: a cross-site form cannot set it."},
+          {"name": "Origin", "in": "header", "required": false, "schema": {"type": "string"}, "description": "When present it must equal the mount origin (https://<tailnetHost>:<tailnetPort>)."}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {"text": {"type": "string", "description": "The whole markdown file, frontmatter included; at most 512 KiB"}},
+                "required": ["text"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {"description": "Written", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WriteResult"}}}},
+          "400": {"description": "No text field, or an id outside the writable directories", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+          "403": {"description": "Missing X-Zettel-Write, or an Origin that is not the mount", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+          "404": {"description": "The note is not in the working tree — create one with POST /api/new", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+          "413": {"description": "Body missing or over 512 KiB", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+          "415": {"description": "Body is not application/json", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        }
+      }
+    },
+    "/api/new": {
+      "post": {
+        "summary": "Author a note: the frontmatter is injected",
+        "description": "The authorship contract. Send a title, a type and tags; the vault's create_note.py decides the timestamped filename and writes the schema-v2 frontmatter, so an agent authors a note without knowing either rule. The note is committed and pushed like an edit before the response returns, and the graph is re-exported, so the created id is immediately readable and linkable. Only `zettel` and `moc` are accepted: the other types target directories this service does not write to.",
+        "operationId": "createNote",
+        "security": [{"ZettelWrite": []}],
+        "parameters": [
+          {"name": "X-Zettel-Write", "in": "header", "required": true, "schema": {"type": "string", "enum": ["1"]}},
+          {"name": "Origin", "in": "header", "required": false, "schema": {"type": "string"}, "description": "When present it must equal the mount origin."}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {"type": "string", "maxLength": 120, "description": "Whitespace is collapsed; the title becomes the frontmatter title and the filename slug", "example": "A note authored over HTTP"},
+                  "type": {"type": "string", "enum": ["zettel", "moc"], "default": "zettel", "description": "Which directory and template create_note.py uses"},
+                  "tags": {"type": "string", "description": "Space- or comma-separated; create_note.py writes them as the frontmatter tags"}
+                },
+                "required": ["title"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {"$ref": "#/components/schemas/WriteResult"},
+                    {"type": "object", "properties": {"path": {"type": "string", "example": "zettels/2026-11-07-a-note-authored-over-http.md"}}}
+                  ]
+                }
+              }
+            }
+          },
+          "400": {"description": "No title, a title over 120 characters, or a type outside zettel/moc", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+          "403": {"description": "Missing X-Zettel-Write, or an Origin that is not the mount", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+          "500": {"description": "create_note.py failed, or named a path that is not there", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        }
+      }
+    },
+    "/api/reload": {
+      "post": {
+        "summary": "Re-export the graph from the working tree",
+        "description": "For a write that arrived by another route — a git pull, a script — so the page catches up without waiting for the 15-minute sync timer. No body.",
+        "operationId": "reload",
+        "security": [{"ZettelWrite": []}],
+        "parameters": [
+          {"name": "X-Zettel-Write", "in": "header", "required": true, "schema": {"type": "string", "enum": ["1"]}},
+          {"name": "Origin", "in": "header", "required": false, "schema": {"type": "string"}}
+        ],
+        "responses": {
+          "200": {"description": "Re-exported", "content": {"application/json": {"schema": {"type": "object", "properties": {"ok": {"type": "boolean"}, "meta": {"type": "object"}}}}}},
+          "403": {"description": "Missing X-Zettel-Write, or an Origin that is not the mount", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+          "500": {"description": "The exporter failed; the previous graph.json stands", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        }
+      }
+    },
+    "/api/publish": {
+      "post": {
+        "summary": "Render a PDF through the vault's publisher",
+        "description": "Runs the vault's publish_md.py, so the output uses the template and presets the vault already carries. The rendered files land in the vault's publish/ directory and are served from /publish/<name>.pdf.",
+        "operationId": "publish",
+        "security": [{"ZettelWrite": []}],
+        "parameters": [
+          {"name": "X-Zettel-Write", "in": "header", "required": true, "schema": {"type": "string", "enum": ["1"]}},
+          {"name": "Origin", "in": "header", "required": false, "schema": {"type": "string"}}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "note": {"type": "string", "description": "One note id to render"},
+                  "all": {"type": "boolean", "description": "Render everything; overrides `note`"}
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Rendered (ok is false when the publisher exited badly, with its output attached)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {"type": "boolean"},
+                    "files": {"type": "array", "items": {"type": "string"}},
+                    "output": {"type": "string", "description": "The publisher's tail, at most 4000 characters"},
+                    "meta": {"type": "object"}
+                  }
+                }
+              }
+            }
+          },
+          "403": {"description": "Missing X-Zettel-Write, or an Origin that is not the mount", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+          "405": {"description": "publish is off on this host", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        }
+      }
+    },
+    "/publish/{name}": {
+      "get": {
+        "summary": "One rendered PDF",
+        "parameters": [
+          {"name": "name", "in": "path", "required": true, "schema": {"type": "string", "pattern": "^[^/\\\\]+\\.pdf$"}}
+        ],
+        "responses": {
+          "200": {"description": "The PDF", "content": {"application/pdf": {"schema": {"type": "string", "format": "binary"}}}},
+          "400": {"description": "Only a .pdf name is served here", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+          "404": {"description": "No such rendered file", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "ZettelWrite": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Zettel-Write",
+        "description": "A constant, not a secret: `1` marks the request as an intentional write. The fence is the tailnet mount, and this header is what a cross-site form cannot set."
+      }
+    },
+    "schemas": {
+      "WriteResult": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "description": "Vault-relative path without .md"},
+          "bytes": {"type": "integer"},
+          "committed": {"type": "boolean", "description": "False when the host runs the service without --commit, or when the file was already at that content"},
+          "pushed": {"type": "boolean"},
+          "push_error": {"type": "string", "description": "Present when the commit landed but the push did not"},
+          "meta": {"type": "object", "description": "The re-exported graph's meta"}
+        }
+      },
+      "Error": {
+        "type": "object",
+        "properties": {"error": {"type": "string", "description": "One sentence naming what was refused"}},
+        "required": ["error"]
+      }
+    }
+  }
+}

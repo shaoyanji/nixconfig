@@ -1,4 +1,5 @@
 -- HTTP GET
+-- @openapi tag mail-read
 -- The body of one archived message. The list and search endpoints deliberately
 -- return `body_length` instead of the text, so an agent that needs to read a
 -- message asks for it here, one message at a time.

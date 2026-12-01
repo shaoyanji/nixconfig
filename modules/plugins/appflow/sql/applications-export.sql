@@ -1,4 +1,5 @@
 -- HTTP GET
+-- @openapi tag apps-read
 -- Every application, every column, in the shape `data/applications.json` uses.
 -- This is the export direction of the sunset: the database is the writer, and the
 -- JSON in the workflow repo is a generated artifact from here.

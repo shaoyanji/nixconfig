@@ -1,4 +1,5 @@
 -- HTTP GET
+-- @openapi tag mail-read
 -- The agent's own inbox: every unresolved verdict whose owner is an agent, with
 -- the message id a dispatch needs. `owner_kind` is the prefix before the colon,
 -- so `owner=agent` alone returns every agent queue.

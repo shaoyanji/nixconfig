@@ -1,4 +1,5 @@
 -- HTTP POST
+-- @openapi tag apps-write
 -- Store one project. Every parameter is sent (a missing key is a 404, as with
 -- `application-upsert`); `null` is the value of a field the artifact omits, and
 -- `sort` null appends within the language.

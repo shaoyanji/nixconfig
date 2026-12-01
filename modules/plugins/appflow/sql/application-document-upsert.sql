@@ -1,4 +1,5 @@
 -- HTTP POST
+-- @openapi tag apps-write
 -- Store or replace one text document for an application. The body must carry
 -- every parameter below (a missing key is a 404, as with `application-upsert`),
 -- so a client sends empty strings rather than omitting a field.

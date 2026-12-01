@@ -1,4 +1,5 @@
 -- HTTP POST
+-- @openapi tag apps-write
 -- The write an agent needs to keep the pipeline current from mail: status, the
 -- stage derived from it, and the next action. Nothing else is writable here —
 -- a status change must not be able to rewrite the documents or the URLs.

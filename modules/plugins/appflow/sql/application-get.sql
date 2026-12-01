@@ -1,4 +1,5 @@
 -- HTTP GET
+-- @openapi tag apps-read
 -- One application, every column the workflow needs to draft a packet or a
 -- follow-up, plus how much mail is behind it. This is the read that replaces
 -- loading `applications.json` into memory.

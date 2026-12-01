@@ -1,4 +1,5 @@
 -- HTTP GET
+-- @openapi tag atlas-read
 -- One conversation in chronological order. `id` is the numeric envelope id used
 -- by search and reader; the endpoint resolves its thread_id first, so callers
 -- never need to know whether the archive or the originating mail system minted

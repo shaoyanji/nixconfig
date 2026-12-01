@@ -1,4 +1,5 @@
 -- HTTP POST
+-- @openapi tag atlas-write
 -- Close a queued action once it has been executed (or refused): `status` is
 -- `done` or `dismissed`, `result` is one line of what happened. The instruction
 -- itself is never rewritten — the row is the record of the request.

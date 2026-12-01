@@ -1,4 +1,5 @@
 -- HTTP GET
+-- @openapi tag atlas-read
 -- The numbers the header shows. Distinct messages everywhere: "letters" is what
 -- a person means, and an association count would be a different (larger) fact
 -- wearing the same word.

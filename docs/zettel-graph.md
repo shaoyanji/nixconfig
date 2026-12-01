@@ -31,6 +31,8 @@ mount card and the write guard cannot disagree.
 /                 the reader (index.html from the frontend repo)
 /graph.json       an export by <vault>/scripts/export_graph.py — the vault's own
                   link resolution and cluster rules, not a second copy of them
+/openapi.json     the contract: every route, the write fence, and the
+                  authorship call that injects frontmatter
 /api/health       {notes, links, vault HEAD, write, publish}
 /api/note/<id>    the real file, frontmatter included
 /api/new          POST {title, type, tags} -> the vault's create_note.py
@@ -66,6 +68,16 @@ service writes does not cover, and a button that 400s is worse than two buttons.
 in the checkout (`zettel-graph: edit <path>`), pushes to the vault branch, and
 re-exports the graph. `POST /api/publish` runs the vault's `publish_md.py`, so
 the PDF comes out of the same template and presets the vault already uses.
+
+The contract is an artifact, not a sketch: `/openapi.json` is compiled into the
+server (`go:embed`) and `main_test.go` fails if a route, the write fence or the
+`Error`/`WriteResult` schemas stop being described. **That is the authorship
+contract** — an agent reads `POST /api/new` there and sends a title, a type and
+tags; `create_note.py` owns the timestamped filename and the schema-v2
+frontmatter, so the rules stay in the vault's one script instead of a second
+copy in the caller. A caller that writes a whole file back (`PUT
+/api/note/<id>`) must return the frontmatter it read, because the export strips
+it and the body alone would delete the note's title and tags.
 
 Two headers make a write a write: `X-Zettel-Write: 1`, and — when the browser
 sends one — an `Origin` equal to `https://<tailnetHost>:<tailnetPort>`. A public

@@ -1,4 +1,5 @@
 -- HTTP GET
+-- @openapi tag apps-read
 -- Search by employer, role, id or status. `websearch_to_tsquery` would need a
 -- generated vector for three columns; a case-insensitive substring is what a
 -- person types into `apps:search` and stays honest about what it matches.

@@ -346,3 +346,71 @@ func TestStaticAndUnknownRoutes(t *testing.T) {
 		t.Fatalf("bad pdf name: status %d, want 400", code)
 	}
 }
+
+// The contract is an artifact like graph.json, so what needs pinning is that it
+// still describes the handler: every route the switch answers is in the
+// document, and the four verbs that change the vault name the write scheme.
+func TestOpenAPIDescribesEveryRouteAndTheWriteFence(t *testing.T) {
+	h := newHarness(t)
+	recorder := h.do(t, "GET", "/openapi.json", "", nil)
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("openapi: status %d, want 200", recorder.Code)
+	}
+	var spec struct {
+		OpenAPI string                                `json:"openapi"`
+		Paths   map[string]map[string]json.RawMessage `json:"paths"`
+		Components struct {
+			Schemas map[string]json.RawMessage `json:"schemas"`
+		} `json:"components"`
+	}
+	if err := json.Unmarshal(recorder.Body.Bytes(), &spec); err != nil {
+		t.Fatalf("openapi.json is not valid JSON: %v", err)
+	}
+	if spec.OpenAPI != "3.0.3" {
+		t.Fatalf("openapi %q, want 3.0.3", spec.OpenAPI)
+	}
+	for _, path := range []string{
+		"/openapi.json", "/api/health", "/api/graph.json", "/api/note/{id}",
+		"/api/new", "/api/reload", "/api/publish", "/publish/{name}",
+	} {
+		if _, ok := spec.Paths[path]; !ok {
+			t.Errorf("openapi.json does not document %s", path)
+		}
+	}
+	writes := map[string]string{
+		"/api/note/{id}": "put",
+		"/api/new":       "post",
+		"/api/reload":    "post",
+		"/api/publish":   "post",
+	}
+	for path, method := range writes {
+		op, ok := spec.Paths[path][method]
+		if !ok {
+			t.Errorf("openapi.json does not document %s %s", method, path)
+			continue
+		}
+		var operation struct {
+			Security []map[string][]string `json:"security"`
+		}
+		if err := json.Unmarshal(op, &operation); err != nil {
+			t.Fatalf("%s %s: %v", method, path, err)
+		}
+		guarded := false
+		for _, requirement := range operation.Security {
+			if _, named := requirement["ZettelWrite"]; named {
+				guarded = true
+			}
+		}
+		if !guarded {
+			t.Errorf("%s %s does not name the ZettelWrite scheme", method, path)
+		}
+	}
+	for _, name := range []string{"Error", "WriteResult"} {
+		if _, ok := spec.Components.Schemas[name]; !ok {
+			t.Errorf("openapi.json has no %s schema", name)
+		}
+	}
+	if code := h.do(t, "GET", "/api/openapi.json", "", nil).Code; code != http.StatusOK {
+		t.Fatalf("GET /api/openapi.json: status %d, want 200", code)
+	}
+}

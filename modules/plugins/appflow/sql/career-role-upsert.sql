@@ -1,4 +1,5 @@
 -- HTTP POST
+-- @openapi tag apps-write
 -- Store one role. The body must carry every parameter below (a missing key is a
 -- 404, as with `application-upsert`), and `null` is the meaningful value for a
 -- field the artifact does not have.

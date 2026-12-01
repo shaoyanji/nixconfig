@@ -1,4 +1,5 @@
 -- HTTP POST
+-- @openapi tag mail-write
 -- One classifier's verdict on one message. The body carries exactly six fields,
 -- and a body missing one — or carrying an unknown one — is a 404 with no body,
 -- not a 400, so a client always sends all of them. Field names are camelCased in

@@ -1,4 +1,5 @@
 -- HTTP POST
+-- @openapi tag apps-write
 -- One application record, as the workflow's `data/applications.json` carries it.
 -- The body must carry every parameter below (a missing key is a 404), so a client
 -- sends nulls rather than omitting fields.

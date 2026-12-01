@@ -1,4 +1,5 @@
 -- HTTP GET
+-- @openapi tag atlas-read
 -- Fuzzy finding over the archive: one query that is a full-text match, a
 -- substring hit and a trigram near-miss at once, so "invoce" still finds the
 -- invoice and "kleinanzeig" still finds the marketplace.

@@ -1,4 +1,5 @@
 -- HTTP POST
+-- @openapi tag atlas-write
 -- One letter's box, set from outside a decision. The page writes boxes when a
 -- person decides; the reconcile writes one when the mailbox itself has moved a
 -- letter and the atlas did not know. `kind` is left alone — it records what was

@@ -1,4 +1,5 @@
 -- HTTP GET
+-- @openapi tag atlas-read
 -- Fuzzy tag completion: what a typed prefix or a misspelling could mean, ranked
 -- by how close it is and then by how much mail it holds. The search box calls
 -- this as you type; a tag with no mail is never suggested over one with mail.

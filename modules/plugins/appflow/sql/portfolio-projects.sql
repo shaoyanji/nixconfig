@@ -1,4 +1,5 @@
 -- HTTP GET
+-- @openapi tag apps-read
 -- The portfolio projects, in page order, both languages. `source_title` is the
 -- English title a translated row joins on and is NULL on an English row.
 select

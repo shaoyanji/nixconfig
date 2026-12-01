@@ -1,4 +1,5 @@
 -- HTTP POST
+-- @openapi tag atlas-write
 -- One operator decision about one message: `kind` is `archive`, `delete` or
 -- `hermes`; `instruction` is the sentence Hermes should act on (empty for the
 -- two mechanical kinds). A repeat is an update, not a second request.

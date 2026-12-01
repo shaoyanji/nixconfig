@@ -1,4 +1,5 @@
 -- HTTP GET
+-- @openapi tag mail-read
 -- Messages no classifier has judged yet. This is what makes the hourly
 -- classifier cheap: it asks for the gap, not the archive, and the gap shrinks
 -- as the importer fills it.

@@ -1,4 +1,5 @@
 -- HTTP GET
+-- @openapi tag atlas-read
 -- Replay one saved view. This is deliberately a separate read from
 -- /api/atlas-search: the old route keeps its exact parameter contract, while a
 -- saved view can carry sender and triage restrictions that the original search

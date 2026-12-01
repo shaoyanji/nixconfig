@@ -1,4 +1,5 @@
 -- HTTP GET
+-- @openapi tag atlas-read
 -- One message in full, by row id. The search endpoint ships a snippet and a
 -- body length, never the whole text: a result list that carried 2000 bodies
 -- would be a megabyte per keystroke.

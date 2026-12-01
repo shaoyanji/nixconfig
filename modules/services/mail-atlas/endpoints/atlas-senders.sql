@@ -1,4 +1,5 @@
 -- HTTP GET
+-- @openapi tag atlas-read
 -- Who writes to you, rolled up by the domain that sent it: the discovery question
 -- in a mailbox you did not build yourself.
 --

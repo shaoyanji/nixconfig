@@ -1,4 +1,5 @@
 -- HTTP POST
+-- @openapi tag atlas-write
 -- Close a general command once it has been carried out (or refused), with one
 -- line of what happened. The instruction is never rewritten.
 update mail_command

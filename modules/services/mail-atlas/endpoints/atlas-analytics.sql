@@ -1,4 +1,5 @@
 -- HTTP GET
+-- @openapi tag atlas-read
 -- The atlas as aggregates rather than letters: sender domains, taxonomy tags,
 -- triage verdicts, attachment shape and daily timeline buckets. `days=0` means
 -- the whole archive; otherwise the window is measured from now. `lim` caps each

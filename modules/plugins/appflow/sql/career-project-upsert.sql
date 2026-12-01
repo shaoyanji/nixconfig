@@ -1,4 +1,5 @@
 -- HTTP POST
+-- @openapi tag apps-write
 -- Store one project. Same rule as the role upsert: every parameter is sent,
 -- `null` for a field the artifact omits, and `sort` null appends.
 --

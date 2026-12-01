@@ -1,4 +1,5 @@
 -- HTTP POST
+-- @openapi tag apps-write
 -- Attach one message to one application. A repeat refreshes the evidence rather
 -- than failing, and a link is never deleted here: an agent that changes its mind
 -- writes a lower-confidence second link, so the history of the guess survives.

@@ -111,7 +111,16 @@
         FileName = null;
         UrlPath = "/openapi.json";
         DocumentTitle = "email-archive";
-        DocumentDescription = "NpgsqlRest over the archived mailbox: list, full-text search, ingest.";
+        # docs/email-archive.md
+        DocumentDescription = ''
+          The archived mailbox (`mail-*`) and the application pipeline (`apps-*`) over
+          one Postgres database, plus the atlas reading surface (`atlas-*`), published
+          to the tailnet with no credential of its own. Every operation carries the
+          tag that says whether it reads or writes. A POST is an upsert, so a repeat
+          is safe; a body missing a parameter, or carrying an unknown one, answers 404
+          with no body, so a client sends every field and uses nulls. Each path's
+          prose is its SQL file's own comment. docs/email-archive.md.
+        '';
       };
       UploadOptions = {
         Enabled = true;

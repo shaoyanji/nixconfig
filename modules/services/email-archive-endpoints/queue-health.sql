@@ -1,4 +1,5 @@
 -- HTTP GET
+-- @openapi tag mail-read
 -- Is the mail loop draining? One row, read by `services.fleetSentinel.queueProbe`
 -- on the host that holds the archive, so a queue that stopped moving degrades
 -- the host instead of being noticed the next time somebody runs `agents:hub`.

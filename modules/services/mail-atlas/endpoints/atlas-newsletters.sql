@@ -1,4 +1,5 @@
 -- HTTP GET
+-- @openapi tag atlas-read
 -- The newsletter batch, selected by the atlas taxonomy rather than by a triage
 -- tier: `tier = 'digest'` is every receipt, shipping notice and store feed
 -- (measured 2026-11-28: 4312 rows, 3047 unresolved), where the `newsletter` tag

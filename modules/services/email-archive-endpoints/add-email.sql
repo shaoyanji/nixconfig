@@ -1,4 +1,5 @@
 -- HTTP POST
+-- @openapi tag mail-write
 -- One message into the archive: every column the schema stores, keyed on
 -- message_id. A repeat of the same id updates the row instead of failing, so an
 -- importer can re-run a batch. Empty strings are read as "no value" and the

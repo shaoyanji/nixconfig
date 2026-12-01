@@ -1,4 +1,5 @@
 -- HTTP GET
+-- @openapi tag apps-read
 -- The career corpus, in the order the CV prints it. Both languages come back in
 -- one answer because the two corpora are one table and the reader filters: a
 -- CV is 15 rows, so a second endpoint per language would be a mode to keep in

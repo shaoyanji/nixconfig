@@ -1,4 +1,5 @@
 -- HTTP GET
+-- @openapi tag apps-read
 -- Applications the mail hub found on its own: an employer the workflow's JSON did
 -- not track, with the message that named it. Confirm one by running the import
 -- with it, or leave it here — it is a record with provenance, not a guess about

@@ -1,4 +1,5 @@
 -- HTTP GET
+-- @openapi tag mail-read
 -- The hub's own dashboard: one row per owner, how much of the archive is waiting
 -- for it, and when it last saw work. A plugin exists the moment a triage rule
 -- assigns its owner, so this is the registry — no second list to keep in step.

@@ -1,4 +1,5 @@
 -- HTTP GET
+-- @openapi tag atlas-read
 -- The queue an agent drains: `status=pending` is the work, `done`/`dismissed`
 -- is the record. Oldest first, so a handed-off instruction does not sit behind
 -- whatever the operator clicked a second ago.

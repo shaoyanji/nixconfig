@@ -1,4 +1,5 @@
 -- HTTP GET
+-- @openapi tag atlas-read
 -- The commands waiting on an agent, oldest first — same read shape as
 -- /api/atlas-actions, only without a message behind each row.
 select

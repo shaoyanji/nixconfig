@@ -1,4 +1,5 @@
 -- HTTP GET
+-- @openapi tag apps-read
 -- The mail behind one application, newest first, with the verdict that decides
 -- whether it still needs someone. This is the join that makes the mail archive
 -- and the tracker one system instead of two.

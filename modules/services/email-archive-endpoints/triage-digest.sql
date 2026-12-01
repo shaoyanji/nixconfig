@@ -1,4 +1,5 @@
 -- HTTP GET
+-- @openapi tag mail-read
 -- The digest tier, for the weekly summary: newsletters and marketing are stored
 -- and searchable, and this is the only surface that reads them as a batch
 -- instead of one search at a time.

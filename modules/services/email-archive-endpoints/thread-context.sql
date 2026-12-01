@@ -1,4 +1,5 @@
 -- HTTP GET
+-- @openapi tag mail-read
 -- Sent-mail context for one inbound message, plus the application rows already
 -- linked to those sent rows. The caller passes all three selectors; empty
 -- strings disable the ones it does not know. Subject matching ignores reply and

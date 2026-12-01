@@ -1,4 +1,5 @@
 -- HTTP POST
+-- @openapi tag atlas-write
 -- Save or replace a named view. The name is the stable handle; replaying it is
 -- a read of the current archive, so the same view changes as mail changes.
 insert into saved_view (name, q, cat, box, sender, tier, pinned)

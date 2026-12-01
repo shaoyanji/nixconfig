@@ -1,4 +1,5 @@
 -- HTTP POST
+-- @openapi tag mail-write
 -- Mark a verdict resolved: `resolved_at` is the only writable column, so a
 -- dispatch that fixes the run cannot accidentally re-tier the message. Returns
 -- the row it changed, so a caller sees whether anything was open.

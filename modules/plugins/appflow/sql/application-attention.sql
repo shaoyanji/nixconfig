@@ -1,4 +1,5 @@
 -- HTTP GET
+-- @openapi tag apps-read
 -- Applications with mail nobody has dealt with yet: one row per application, its
 -- newest unresolved message, and what tier that message carries. This is the
 -- pipeline view an agent reads instead of guessing from the inbox.

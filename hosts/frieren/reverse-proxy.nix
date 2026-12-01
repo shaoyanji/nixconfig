@@ -28,13 +28,20 @@
   tailnetCertificateKey = "${tailnetCertDir}/${tailnetName}.key";
 
   # Served from a MUTABLE path: a store path in this closure means a markdown edit forces a frieren
-  # rebuild. `task dev:site:deploy` renames the symlink; the timer below roots its target against GC.
+  # rebuild. `task dev:site:deploy` renames a temporary sibling into place; the script below settles the link before rooting.
   docsRoot = "/var/lib/fleet-docs-site/current";
 
   fleetDocsGcRoot = pkgs.writeShellScript "fleet-docs-gc-root" ''
     set -eu
     link=${lib.escapeShellArg docsRoot}
+    ${pkgs.coreutils}/bin/sleep 1
     target="$(${pkgs.coreutils}/bin/readlink -f "$link" 2>/dev/null || true)"
+    for _ in {1..5}; do
+      ${pkgs.coreutils}/bin/sleep 1
+      next="$(${pkgs.coreutils}/bin/readlink -f "$link" 2>/dev/null || true)"
+      [ "$next" = "$target" ] && break
+      target="$next"
+    done
     if [ -z "$target" ] || [ ! -d "$target" ]; then
       echo "fleet-docs-gc-root: $link has no readable target; nothing to root"
       exit 0

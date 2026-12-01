@@ -462,6 +462,18 @@ in {
               - url: "http://127.0.0.1:8081"
   '';
 
+  services.fleetSentinelPush = {
+    enable = true;
+    generationMaxAgeHours = 30.0;
+    watchUserUnits = [
+      "lumi-home-manager-update.service"
+      "lumi-home-manager-gc.service"
+      "lumi-vault-sync.service"
+      "lumi-memory-sync.service"
+      "lumi-maintenance-report.service"
+    ];
+  };
+
   systemd.user.services.traefik = {
     Unit = {
       Description = "Traefik edge proxy for lumi.bountystash.com";

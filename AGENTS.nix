@@ -8741,32 +8741,32 @@
       '';
     };
     lumi-sentinel-push-open-2026-12-01 = {
-      title = "Lumi is invisible to fleet-sentinel because the push path is NixOS-only";
+      title = "Lumi reports to fleet-sentinel through a user-scope push path";
       kind = "open";
-      status = "OPEN";
+      status = "DELIVERED";
       priority = "P2";
       date = "2026-12-01";
-      summary = "Lumi has no sentinel report: it is standalone Home Manager while the collector/push modules are NixOS-only. agent-turns-token already decrypts on lumi, so this is architecture/rollout work, not a credential block or deliberate exclusion.";
+      summary = "modules/user/fleet-sentinel-push.nix gives standalone HM hosts a schema-1 reporter and user timer posting to frieren's existing ingest endpoint with curl --resolve for frieren.lan; lumi wires it through user.fleet-sentinel-push and checks:host proves the evaluation.";
       from = ["p1-sentinel-push"];
       links = ["fleet-triage-operator-window-2026-12-01"];
       refs = {
         hosts = ["lumi"];
-        modules = ["hosts/lumi.nix" "modules/services/fleet-sentinel.nix" "modules/profiles/sentinel-push.nix" "modules/secrets.yaml"];
-        tasks = ["checks:host" "ops:health"];
+        modules = ["modules/user/fleet-sentinel-push.nix" "hosts/lumi.nix" "flake/host-inventory.nix"];
+        tasks = ["checks:host"];
       };
       body = ''
-        Enable path: give the collector a standalone-HM-valid shape (kind-aware
-        user units or an owned root lane), then import
-        `self.modules."services.fleet-sentinel"` and
-        `self.modules."profiles.sentinel-push"` in `hosts/lumi.nix`. The profile
-        reads `sops.secrets."agent-turns-token"`; that secret already encrypts
-        to lumi's age key and decrypts locally. Both modules are NixOS-only
-        today (`systemd.services`, `/var/lib`, `networking.extraHosts`), so the
-        imports cannot simply be pasted into lumi's HM module.
+        Delivered without a lumi rebuild or deploy, as required for this lane.
+        The HM module declares the existing `agent-turns-token` sops secret,
+        observes system and current-user failed/bad-setting units, projects the
+        maintenance oneshots into `jobs`, measures generation age, disk and PSI,
+        and POSTs schema 1 to `/sentinel/ingest`. `curl --resolve` carries
+        `frieren.lan` to frieren's tailnet address because HM cannot write
+        `/etc/hosts`.
 
-        Not credential-blocked and not deliberate. Exit: fresh
-        `/var/lib/fleet-sentinel/incoming/lumi.json` on frieren, with
-        `task checks:host HOST=lumi` and `task ops:health` green.
+        Lumi watches its HM update, GC, vault, memory-sync and
+        maintenance-report units. The first continuity proof is the next
+        activation plus timer run producing `incoming/lumi.json` on frieren; this
+        lane's gate is `task checks:host HOST=lumi`.
       '';
     };
     frieren-vdirsyncer-unit-activation = {

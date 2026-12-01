@@ -284,6 +284,7 @@
     "checks:ups:drill" = "leaf";
     "checks:wrangler" = "leaf";
     "checks:wrangler:test" = "leaf";
+    "checks:xs-turn-list:test" = "leaf";
     "checks:xs-turn-post:test" = "leaf";
     "checks:yaml:lint" = "leaf";
     "checks:yaml:lint:test" = "leaf";

@@ -86,6 +86,7 @@ tasks:
       - task: checks:pane-nudge:test
       - task: checks:pane-watch:test
       - task: checks:xs-turn-post:test
+      - task: checks:xs-turn-list:test
       - task: checks:yaml:lint
       - task: checks:yaml:lint:test
       - task: checks:toml:lint:test
@@ -1781,6 +1782,21 @@ tasks:
       caller must not pipe the post before checking it.
     cmds:
       - bash tests/xs-turn-post/run.sh
+
+  checks:xs-turn-list:test:
+    desc: "Regression fixture for xs-turn-list SUBJECT passthrough in env, positional and go-task forms"
+    summary: >
+      Stubs the xs endpoint and answers one event only when the URL query
+      carries `subject=nixconfig%3Aexact`, then reads through three surfaces:
+      `SUBJECT=... bash scripts/task/xs-turn-list.sh`, positional
+      `SUBJECT=...` arguments on the same script, and
+      `task agents:xs:list SUBJECT=...`. A dropped filter therefore returns
+      zero rows instead of passing by coincidence. Also pins that an unknown
+      positional word exits 2 rather than being silently ignored. No tailnet,
+      token, secret or real xs write is involved. Exit 0 = all three forms
+      carry the exact subject, 1 = one does not, 2 = fixture cannot run.
+    cmds:
+      - bash tests/xs-turn-list/run.sh
 
   checks:kg:test:
     desc: "Regression fixture for checks:kg (mutated graph via KG_GRAPH)"

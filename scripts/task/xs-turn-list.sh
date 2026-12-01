@@ -28,6 +28,31 @@ stale_days=${STALE_DAYS:-7}
 live_only=${LIVE:-}
 # TOON is the default because the reader is an agent; a person asks for text.
 format=${FORMAT:-toon}
+
+# Go-task passes these through the environment. The script also accepts the
+# same KEY=VALUE words positionally, because `bash xs-turn-list.sh SUBJECT=x`
+# otherwise drops the filter silently and reads as an empty exact-subject scan.
+for arg in "$@"; do
+  key=${arg%%=*}
+  value=${arg#*=}
+  case $key in
+  REPO) repo=$value ;;
+  SUBJECT) subject=$value ;;
+  SOURCE) source_name=$value ;;
+  Q) q=$value ;;
+  ID) id=$value ;;
+  LIMIT) limit=$value ;;
+  CLAIM) claim=$value ;;
+  STALE_DAYS) stale_days=$value ;;
+  LIVE) live_only=$value ;;
+  FORMAT) format=$value ;;
+  *)
+    printf 'xs-list: unknown argument (use KEY=VALUE with REPO, SUBJECT, SOURCE, Q, ID, LIMIT, CLAIM, STALE_DAYS, LIVE or FORMAT): %s\n' "$arg" >&2
+    exit 2
+    ;;
+  esac
+done
+
 # The scan is the endpoint's cap, not the display limit: a turn from last month
 # is exactly the one that is missed. LIMIT= is how many rows to show.
 scan=200

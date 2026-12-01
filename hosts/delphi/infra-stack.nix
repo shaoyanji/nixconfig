@@ -340,6 +340,11 @@ in {
         unit = "gemini-tailnet-cert.service";
         reason = "Daily TLS issue for the Gemini capsule; a boot run that answers 'no netmap available' leaves the old cert in place until the next day.";
       }
+      {
+        unit = "nixcache-sync.service";
+        user = user.name;
+        reason = "Monthly edge-cache sync for delphi and minyx; it is a user unit because it decrypts with devji's age key, so the system manager reads not-found and its Result was never recorded.";
+      }
     ];
     # User units are where the 2026-11-15 outages lived: a vdirsyncer timer that
     # failed every 15 minutes for three days and a keepalive that failed 104

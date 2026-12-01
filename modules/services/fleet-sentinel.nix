@@ -7,7 +7,10 @@
 }: let
   cfg = config.services.fleetSentinel;
 
-  watchedUnits = map (u: u.unit) cfg.watchUnits;
+  systemWatched = map (u: u.unit) (builtins.filter (u: u.user == null) cfg.watchUnits);
+  userWatched = builtins.filter (u: u.user != null) cfg.watchUnits;
+  watchUsers = lib.unique (map (u: u.user) userWatched);
+  watchedUnits = systemWatched ++ map (u: "user@${u.user}:${u.unit}") userWatched;
 
   # Space-delimited for the shell loop below; empty is harmless (`case " " in`).
   IGNORE = lib.concatStringsSep " " cfg.ignoreFailedUnits;
@@ -174,8 +177,42 @@
               LoadState=*) load="''${line#LoadState=}" ;;
               Result=*) result="''${line#Result=}" ;;
             esac
-          done < <(sctl show ${lib.escapeShellArgs watchedUnits} -p Id,LoadState,Result --no-pager 2>/dev/null || true)
+          done < <(sctl show ${lib.escapeShellArgs systemWatched} -p Id,LoadState,Result --no-pager 2>/dev/null || true)
           remember_unit_state "$unit" "$load" "$result"
+        fi
+      ''}
+      ${lib.optionalString (userWatched != []) ''
+        remember_user_state() {
+          local who="$1" unit="$2" load="$3" result="$4"
+          [ -n "$unit" ] || return 0
+          if [ "$load" = "not-found" ]; then
+            UNIT_RESULTS["user@$who:$unit"]="absent"
+          elif [ -n "$result" ]; then
+            UNIT_RESULTS["user@$who:$unit"]="$result"
+          else
+            UNIT_RESULTS["user@$who:$unit"]="unknown"
+          fi
+        }
+        if [ "$UNIT_OBSERVER" = "systemd" ]; then
+          ${lib.concatMapStringsSep "\n" (who: ''
+            unit=""
+            load=""
+            result=""
+            while IFS= read -r line; do
+              case "$line" in
+                Id=*)
+                  remember_user_state "${who}" "$unit" "$load" "$result"
+                  unit="''${line#Id=}"
+                  load=""
+                  result=""
+                  ;;
+                LoadState=*) load="''${line#LoadState=}" ;;
+                Result=*) result="''${line#Result=}" ;;
+              esac
+            done < <(sctl --user -M "${who}@.host" show ${lib.escapeShellArgs (map (u: u.unit) (builtins.filter (u: u.user == who) userWatched))} -p Id,LoadState,Result --no-pager 2>/dev/null || true)
+            remember_user_state "${who}" "$unit" "$load" "$result"
+          '')
+          watchUsers}
         fi
       ''}
 
@@ -647,6 +684,23 @@ in {
           unit = lib.mkOption {
             type = lib.types.str;
             description = "Oneshot/timer service whose `Result` property is recorded.";
+          };
+          user = lib.mkOption {
+            type = lib.types.nullOr lib.types.str;
+            default = null;
+            description = ''
+              Account whose user manager holds the unit; null asks the system
+              manager. A watched user unit is recorded as
+              `user@<account>:<unit>`, the form
+              {option}`ignoreFailedUnits` already matches.
+              The system manager answers not-found for `~/.config/systemd/user`,
+              and recording that as `absent` would claim neutral evidence about
+              a unit nothing ever asked about, so the entry is asked of
+              `<account>@.host` the way {option}`collectUserUnits` already
+              queries. One query per account, and a manager that is not running
+              answers nothing: those units read `unknown` and degrade by name
+              rather than passing as absent.
+            '';
           };
           reason = lib.mkOption {
             type = lib.types.str;

@@ -3727,34 +3727,14 @@
         docs = [".agents/skills/calendar/SKILL.md"];
       };
       body = ''
-        **What the number means.** The grant re-consented on 2026-11-15 22:20 carries
-        `refresh_token_expires_in` = 604799, seven days minus a second. The grant that broke on
-        13 Nov carried the same field as 52 s: the same seven-day window, consented inside its
-        last minute. So the token was never merely stale — it had a birth defect with a known
-        date. vdirsyncer is not at fault; `google.py` already asks for `access_type=offline`.
-
-        **Why it cost three days.** When the window closes, every collection logs "Server
-        disconnected" and the reason appears once per run as `(invalid_grant)`. 1616 error lines
-        got read as a network fault. `checks:gcal` now puts the fact in one request and prints the
-        moment the grant stops working, so the next death is read rather than inferred.
-
-        **What the browser consent changed.** 2026-11-15 22:45, a consent driven through real
-        Chromium under Xvfb returned a token with no `refresh_token_expires_in` at all, and
-        `checks:gcal` reads it as a permanent grant. The same app, forty minutes earlier, produced
-        604799 s through a hand-built code exchange — so the seven-day cap tracked the exchange
-        path, not the publishing status alone. Publishing the consent screen stays a sensible
-        recommendation; it is no longer the only cure, and `calendar-auth.sh` still refuses a
-        time-based grant at consent time.
-
-        **For the next re-consent.** `--headless=new` is refused ("This browser or app may not be
-        secure"); the same binary under `xvfb-run` is not, driven by CDP over node's `WebSocket`.
-        This account answers with a passkey, so one phone approval is required, and the TOTP comes
-        from `cloak view google`. Keep the `--user-data-dir` profile at
-        `~/.local/state/cdp-prof-headed` — a Google session is a cookie jar, so the profile is the
-        credential and `/tmp` was the wrong home for it. Method recorded in the `calendar` skill.
-
-        Settled 2026-11-30: `checks:gcal` reports a permanent grant (refresh accepted, access
-        3599 s) past the 11-22 checkpoint: the cap tracked the exchange path, not the screen.
+        The 2026-11-15 22:20 grant carried `refresh_token_expires_in` 604799;
+        the grant that broke on 13 Nov carried the same field as 52 s, so the
+        failure was a seven-day birth defect, not vdirsyncer or the network.
+        A real-Chromium/Xvfb consent at 22:45 returned no expiry while the
+        same app forty minutes earlier produced 604799 s through a hand-built
+        exchange: the cap tracked the exchange path. `checks:gcal` reads the
+        grant state directly; browser consent mechanics live in the calendar
+        skill. Settled 2026-11-30: permanent grant past the 11-22 checkpoint.
       '';
     };
 
@@ -8758,6 +8738,35 @@
         Then: resolve checkout-ff divergence, rerun or await restic-burgernas,
         drain delphi queue 44/45. Lumi has no sentinel push; the collector is
         NixOS-only.
+      '';
+    };
+    lumi-sentinel-push-open-2026-12-01 = {
+      title = "Lumi is invisible to fleet-sentinel because the push path is NixOS-only";
+      kind = "open";
+      status = "OPEN";
+      priority = "P2";
+      date = "2026-12-01";
+      summary = "Lumi has no sentinel report: it is standalone Home Manager while the collector/push modules are NixOS-only. agent-turns-token already decrypts on lumi, so this is architecture/rollout work, not a credential block or deliberate exclusion.";
+      from = ["p1-sentinel-push"];
+      links = ["fleet-triage-operator-window-2026-12-01"];
+      refs = {
+        hosts = ["lumi"];
+        modules = ["hosts/lumi.nix" "modules/services/fleet-sentinel.nix" "modules/profiles/sentinel-push.nix" "modules/secrets.yaml"];
+        tasks = ["checks:host" "ops:health"];
+      };
+      body = ''
+        Enable path: give the collector a standalone-HM-valid shape (kind-aware
+        user units or an owned root lane), then import
+        `self.modules."services.fleet-sentinel"` and
+        `self.modules."profiles.sentinel-push"` in `hosts/lumi.nix`. The profile
+        reads `sops.secrets."agent-turns-token"`; that secret already encrypts
+        to lumi's age key and decrypts locally. Both modules are NixOS-only
+        today (`systemd.services`, `/var/lib`, `networking.extraHosts`), so the
+        imports cannot simply be pasted into lumi's HM module.
+
+        Not credential-blocked and not deliberate. Exit: fresh
+        `/var/lib/fleet-sentinel/incoming/lumi.json` on frieren, with
+        `task checks:host HOST=lumi` and `task ops:health` green.
       '';
     };
     frieren-vdirsyncer-unit-activation = {

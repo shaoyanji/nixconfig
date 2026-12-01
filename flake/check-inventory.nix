@@ -168,6 +168,7 @@
     "checks:push-guard" = "leaf";
     "checks:push-guard:callers" = "leaf";
     "checks:lumi-vault-sync" = "leaf";
+    "checks:lumi-sudoers" = "leaf";
     "checks:lumi-hm-update" = "leaf";
     "checks:qmd:docs" = "leaf";
     "checks:qmd:vault" = "leaf";

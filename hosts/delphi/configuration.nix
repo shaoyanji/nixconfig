@@ -552,7 +552,7 @@ in {
 
   # --- Fleet monitors, from OUTSIDE the LAN ---------------------------------
   # The other vantage point: an internet-path fact, not a LAN one — frieren's own gatus only
-  # probes loopback. Mechanism: modules/services/fleet-monitors.nix; alerting off, no SimpleX daemon here.
+  # probes loopback. Mechanism: modules/services/fleet-monitors.nix; alerts post to frieren's bridge over the tailnet.
   services.fleetMonitors = {
     enable = true;
     # Monitors reach delphi via its tailnet address; they cannot probe 10.99.0.53 — that sits behind the failover pair (Fact: inventory.toml).

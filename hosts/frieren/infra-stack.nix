@@ -977,6 +977,9 @@ in {
         # `+` runs this as root, before the service user is switched to.
         ollama.serviceConfig.ExecStartPre = "+${pkgs.coreutils}/bin/chown -R ollama:ollama /Volumes/data/ollama";
       }
+      {
+        influxdb2.serviceConfig.TimeoutStartSec = "5min";
+      }
     ]
     |> lib.mergeAttrsList;
   systemd.timers = scheduledJobs |> lib.mapAttrs (_: job: job.timer);

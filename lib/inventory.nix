@@ -356,7 +356,7 @@
     user =
       if host == "" || h.users == []
       then "devji"
-      else lib.head h.users;
+      else builtins.head h.users;
     natPort =
       if host == "" || net.nat_ssh_port == null
       then 22
@@ -432,7 +432,7 @@
     jumpUser =
       if jumpRow == null || jumpRow.users == []
       then "devji"
-      else lib.head jumpRow.users;
+      else builtins.head jumpRow.users;
     aliasPort =
       if win.alias_port == null
       then 0
@@ -533,7 +533,7 @@
   # ONE answer instead of each re-deriving it — the bug that gated a cloud host on
   # a LAN cache it cannot reach.
   cachePolicy = import ./cache-policy.nix {inherit lib;};
-  names = hosts |> lib.attrNames;
+  names = hosts |> builtins.attrNames;
 
   isNixHost = host: host.kind != "external";
 
@@ -550,8 +550,8 @@
     activeExternal = count (h: h.status == "active" && !isNixHost h);
     wip = count (h: h.status == "wip");
     preserved = count (h: h.status == "preserved");
-    nix = nixHosts |> lib.attrNames |> lib.length;
-    external = externalHosts |> lib.attrNames |> lib.length;
+    nix = nixHosts |> builtins.attrNames |> lib.length;
+    external = externalHosts |> builtins.attrNames |> lib.length;
   };
 
   declaredCounts = {

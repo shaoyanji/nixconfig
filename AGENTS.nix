@@ -34,35 +34,38 @@
         docs = ["docs/history/lumi-security-audit-2026-12-01.md"];
       };
       body = ''
-        Audit 2026-12-01: sshd key-only + fleet CA, ufw DROP with only 22/tcp,
-        unattended-upgrades current, services loopback/tailnet-bound, root
-        locked — posture sound; brute-force noise cosmetic under key-only auth.
-        Item 2 CLOSED (59a64389): devji sudo is the pinned apt lane, verified
-        both directions, pinned by checks:lumi-sudoers.
-        D1 — kernel reboot. Running 6.1.0-28 (upstream 6.1.119, built 2024-11);
-        installed linux-image-6.1.0-57-amd64 6.1.192-3 since 2026-11-26. Gap is
-        a year of stable fixes, mostly local privilege escalation: key-only ssh
-        makes remote exploit unlikely, but any userspace service plus a stale
-        kernel is root. Approve = reboot outside 03:00-05:30; reject = accept
-        exposure until next release.
-        D2 — administrator. Population: root (locked, PermitRootLogin no — keep)
-        devji (pinned lane; %sudo dead while locked). administrator (uid 1000,
-        sudo, password SET, last changed 2026-11-27 — same day devji locked; 16
-        wtmp logins: provisioning Dec 2024, serial May 2026, one zero-minute
-        ssh Nov 27 from a Telekom residential IP). Readings: deliberate Nov 27
-        breakglass, or legacy provider surface. Key material unresolvable here
-        — ~/.ssh 0700, no root read, correctly. Approve = documented breakglass
-        + one-time root review of authorized_keys; reject = usermod -L.
-        Also: NAT forward 93.127.139.146:10033 was REFUSED mid-audit though public logins succeeded that morning — provider flakiness.
-        Verdicts 2026-12-01: both APPROVED.
-        D1 CLOSED 10:53 CST: operator rebooted; uname 6.1.0-57-amd64, zero
-        failed units, five user services active with pre-reboot sockets,
-        health endpoints ok, tailscale + vera chain live.
-        D2 CLOSED 11:05 CST, operator-attested at the serial console:
-        authorized_keys is exactly one key, comment devji@delphi, no foreign
-        material — breakglass verdict confirmed. Divergence: NOT the fleet
-        devji@delphi key — rotation residue or second keypair; inventory
-        correction queued to operator. Both decisions closed; note closes.
+        Posture sound: key-only ssh + fleet CA, ufw DROP but 22/tcp, services
+        loopback/tailnet-bound, root locked. sudo lane CLOSED at 59a64389,
+        pinned by checks:lumi-sudoers. D1 kernel reboot APPROVED, executed
+        10:53 CST (6.1.0-57 live, zero failed units). D2 administrator
+        APPROVED as documented breakglass; the serial-console review at 11:05
+        CST found exactly one key, not the fleet devji@delphi key — the
+        inventory correction is the operator's queue. Detail: history doc in refs.
+      '';
+    };
+    lumi-iets-threadspawn-open-2026-12-01 = {
+      title = "iets cannot spawn its evaluator thread on lumi; the nix fallback carries every eval gate";
+      kind = "open";
+      status = "OPEN";
+      priority = "P2";
+      date = "2026-12-01";
+      summary = "Lumi checkout state: clean on origin/main, checks:quick and checks:host green after 86466a60. Open underneath: the iets evaluator thread cannot spawn on lumi — EAGAIN 10/10 even for '1+2' with memory free — so the probe fails and every eval gate silently pays full nix eval. bde14924 made the iets path load-bearing in quick; the spawn failure itself is unrooted.";
+      refs = {
+        hosts = ["lumi"];
+        modules = ["scripts/task/lib/iets.sh" "tests/nix-comments/run.sh"];
+        tasks = ["checks:quick" "checks:nix:comments:test"];
+      };
+      body = ''
+        State 2026-12-01: HEAD == origin/main, tree clean; checks:quick PASS
+        rc=0 at 86466a60; checks:host HOST=lumi 249 assertions, 22 live units
+        clean. Open failure: `iets eval -E '1+2'` aborts 10/10 on lumi
+        (spawn evaluator thread, EAGAIN) while python spawns 50 threads and
+        ulimit -u 3635 / threads-max 7271 sit at 105 in use — not a count
+        limit; whether it ever ran on lumi is unmeasured. Probe failure does
+        fall back to nix eval correctly, so gates stay green but uncached.
+        Exit: `iets eval -E '1+2'` prints 3 on lumi and quick stays green,
+        or the fallback is declared the permanent small-host shape and this
+        note becomes the decision.
       '';
     };
     flake-projection-audit-2026-11-28 = {

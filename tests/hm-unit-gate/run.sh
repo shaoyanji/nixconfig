@@ -119,6 +119,45 @@ live_good_out="$tmp/live-good.out"
 bash "$gate" --live "$units" >"$live_good_out" 2>&1 || { echo "FAIL: fixed unit should pass live mode" >&2; cat "$live_good_out" >&2; exit 1; }
 echo "ok: one-line vdirsyncer.service passes live mode after the fix"
 
+# Live mode copies each installed unit so an unrelated bad sibling cannot contaminate
+# it, but a declared activated dependency still has to be copied with it. Otherwise
+# systemd-analyze reports a false missing unit, exactly the lumi-memory-sync ->
+# lumi-vault-sync warning.
+dep_units="$tmp/dependency-units"
+mkdir -p "$dep_units"
+cat >"$dep_units/lumi-vault-sync.service" <<SERVICE
+[Unit]
+Description=vault dependency
+
+[Service]
+Type=oneshot
+ExecStart=$shell_path -c 'exit 0'
+SERVICE
+cat >"$dep_units/lumi-memory-sync.service" <<SERVICE
+[Unit]
+Description=memory sync
+Requires=lumi-vault-sync.service
+After=lumi-vault-sync.service
+
+[Service]
+Type=oneshot
+ExecStart=$shell_path -c 'exit 0'
+SERVICE
+dep_out="$tmp/dependency.out"
+bash "$gate" --live "$dep_units" >"$dep_out" 2>&1
+dep_rc=$?
+if [ "$dep_rc" -ne 0 ]; then
+  echo "FAIL: an installed dependency closure should pass live mode" >&2
+  cat "$dep_out" >&2
+  exit 1
+fi
+if grep -q 'Unit lumi-vault-sync.service not found' "$dep_out" || grep -q '^WARN lumi-memory-sync.service' "$dep_out"; then
+  echo "FAIL: live mode falsely isolated a declared dependency" >&2
+  cat "$dep_out" >&2
+  exit 1
+fi
+echo "ok: live mode resolves an activated dependency without a false warning"
+
 # `--live` with no DIR is the operator form: it reads the caller's default
 # XDG user-unit directory. Keep that hermetic by giving it a temporary HOME.
 default_home="$tmp/default-home"

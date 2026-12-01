@@ -11,9 +11,9 @@
 # generated unit itself was clean).
 #
 # `--live DIR` is the deliberate exception: it reads the installed user units.
-# Each one is copied into an otherwise empty temporary directory before
-# verification so one bad activated sibling cannot make every live unit look
-# unparsable; the bytes under test are still exactly the installed unit bytes.
+# Each one is copied with its activated dependency closure before verification
+# so one unrelated bad sibling cannot make every live unit look unparsable; the
+# bytes under test are still exactly the installed unit bytes.
 #
 # The activation package is resolved from the host's `inventory.toml` kind, not
 # assumed: an embedded nixos/darwin host carries Home Manager as a module, while a
@@ -139,6 +139,38 @@ print_diag() {
   sed -n '1,20p' "$1" | sed 's/^/  /'
 }
 
+copy_unit_closure() { # SOURCE_DIR TARGET_DIR UNIT — copy UNIT plus activated units it names
+  local source_dir=$1 target_dir=$2 initial=$3
+  local copied current dep
+  local -a pending=("$initial")
+  copied=" "
+
+  while [ "${#pending[@]}" -gt 0 ]; do
+    current=${pending[0]}
+    pending=("${pending[@]:1}")
+    case "$copied" in
+      *" $current "*) continue ;;
+    esac
+    if [ ! -e "$source_dir/$current" ] && [ ! -L "$source_dir/$current" ]; then
+      continue
+    fi
+    if ! cp -L "$source_dir/$current" "$target_dir/$current"; then
+      return 1
+    fi
+    copied+="$current "
+
+    while IFS= read -r dep; do
+      [ "$dep" = "$current" ] && continue
+      case "$copied" in
+        *" $dep "*) continue ;;
+      esac
+      if [ -e "$source_dir/$dep" ] || [ -L "$source_dir/$dep" ]; then
+        pending+=("$dep")
+      fi
+    done < <(grep -Eo '[[:alnum:]_.@-]+\.(service|timer|socket|target|path|mount|automount|swap|device|scope|slice)' "$target_dir/$current" 2>/dev/null | sort -u)
+  done
+}
+
 verify_units() {
   unit_dir=$1
   label=$2
@@ -164,7 +196,7 @@ verify_units() {
     if [ "$copy_units" = copy ]; then
       isolated="$tmp/isolated-$count"
       mkdir -p "$isolated"
-      if ! cp -L "$unit" "$isolated/$base"; then
+      if ! copy_unit_closure "$unit_dir" "$isolated" "$base"; then
         failures=$((failures + 1))
         echo "FAIL $base: could not copy the installed unit for verification"
         continue

@@ -8126,13 +8126,9 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-        Landed 2026-11-27 in `5ff0947f`; the letter, the packet and its rendered
-        PDFs live under `~/.local/state/appflow/` (submissions-are-private-state),
-        so the record keeps the two traps: never `matt:gist:sync-de` (it overwrites
-        the PII block the packet renders), and `lebenslauf.json` with
-        `cv-software.de.json` move in lockstep or `cv-variant: not in the de corpus`
-        fails the build. The gate this note hit is now the shrink-only ceiling in
-        `scripts/task/repo-blobs.sh`.
+        Landed 2026-11-27 in `5ff0947f`; PDFs under `~/.local/state/appflow/`.
+        Traps: never `matt:gist:sync-de` (overwrites PII), and `lebenslauf.json`
+        with `cv-software.de.json` move in lockstep or `cv-variant: not in de corpus`.
       '';
     };
     strata-inkling-mini-2-eisen = {

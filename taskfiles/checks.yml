@@ -85,6 +85,7 @@ tasks:
       - task: checks:pane-backoff:test
       - task: checks:pane-nudge:test
       - task: checks:pane-watch:test
+      - task: checks:xs-turn-post:test
       - task: checks:yaml:lint
       - task: checks:yaml:lint:test
       - task: checks:toml:lint:test
@@ -1766,6 +1767,20 @@ tasks:
       is one UNKNOWN line at exit 0. Stubbed tmux, so no live session is touched.
     cmds:
       - bash tests/pane-watch/run.sh
+
+  checks:xs-turn-post:test:
+    desc: "Regression fixture for xs-turn-post (exit codes a caller trusts: 2 bad input, 5 shim rejected, 4 queued, 0 stored)"
+    summary: >
+      Pins what a caller reading only the exit status learns, against a stub
+      shim on loopback: an oversize ACTION exits 2 and never reaches the wire,
+      a 400 or 401 exits 5 with the shim's reason on stderr and does NOT queue
+      the turn (a 400 is replay poison), an unreachable endpoint exits 4 and
+      queues the body exactly once so nothing is lost, and a stored turn exits
+      0 reporting 201. The header also records the pipeline trap that made a
+      rejection read as success: `script | tail` returns tail's status, so a
+      caller must not pipe the post before checking it.
+    cmds:
+      - bash tests/xs-turn-post/run.sh
 
   checks:kg:test:
     desc: "Regression fixture for checks:kg (mutated graph via KG_GRAPH)"

@@ -31,12 +31,69 @@ fi
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
+# config.systemd.units is a NixOS option set. A standalone home host has only
+# user units (checks:units:home), and darwin has launchd rather than systemd;
+# both are valid hosts but not targets of this gate. Read the compiled
+# inventory first so those shapes are an explicit not-applicable pass instead
+# of an attribute error dressed up as an eval failure.
+inventory=${UNIT_GATE_INVENTORY:-$root/inventory.toml}
+case "$host" in
+  *[!A-Za-z0-9._-]*)
+    echo "unit-gate: host contains unsafe characters: '$host'" >&2
+    exit 2
+    ;;
+esac
+
+host_kind() { # HOST -> kind on stdout; 2 = not in the inventory, or unreadable
+  python3 - "$inventory" "$1" <<'PY'
+import sys
+import tomllib
+
+inventory, host = sys.argv[1], sys.argv[2]
+try:
+    with open(inventory, "rb") as f:
+        hosts = tomllib.load(f).get("hosts", {})
+except (OSError, tomllib.TOMLDecodeError) as exc:
+    print(f"unit-gate: cannot read {inventory}: {exc}", file=sys.stderr)
+    sys.exit(2)
+kind = (hosts.get(host) or {}).get("kind")
+if not kind:
+    print(f"unit-gate: host {host} is not in {inventory}", file=sys.stderr)
+    sys.exit(2)
+print(kind)
+PY
+}
+
+command -v python3 >/dev/null 2>&1 || {
+  echo "unit-gate: python3 is required to read the host kind from $inventory" >&2
+  exit 2
+}
+kind=$(host_kind "$host")
+kind_rc=$?
+[ "$kind_rc" -eq 0 ] || exit "$kind_rc"
+
+case "$kind" in
+  nixos) ;;
+  home)
+    printf 'unit-gate: %s — kind=home, no NixOS system units; not applicable here (user units: task checks:units:home HOST=%s)\n' "$host" "$host"
+    exit 0
+    ;;
+  darwin)
+    printf 'unit-gate: %s — kind=darwin, launchd rather than systemd; not applicable here\n' "$host"
+    exit 0
+    ;;
+  *)
+    echo "unit-gate: $host has unsupported kind '$kind' — this gate evaluates only NixOS system units" >&2
+    exit 2
+    ;;
+esac
+
 # One eval, one process, under the watchdog: config.systemd.units is the module
 # system's own answer (35 s / 2.6 GiB on delphi), far more than a leaf read and
 # far less than a toplevel force.
 raw="$tmp/eval.out"
 if ! bash scripts/task/oom-guard.sh --timeout "$timeout" -- \
-  nix eval --json ".?submodules=1#nixosConfigurations.$host.config.systemd.units" \
+  nix eval --json ".?submodules=1#nixosConfigurations.\"$host\".config.systemd.units" \
   --apply 'us: builtins.mapAttrs (n: u: u.text) us' >"$raw" 2>"$tmp/eval.err"; then
   echo "unit-gate: $host does not evaluate — this is an eval failure, not a unit failure" >&2
   tail -5 "$tmp/eval.err" >&2

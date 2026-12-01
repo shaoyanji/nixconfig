@@ -79,6 +79,7 @@ tasks:
       - task: checks:prose:test
       - task: checks:infron
       - task: checks:infron:test
+      - task: checks:units:test
       - task: checks:units:home:test
       - task: checks:pane-backoff:test
       - task: checks:pane-nudge:test
@@ -1490,8 +1491,8 @@ tasks:
 
       One host eval (~36 s on delphi), so a pre-switch instrument: it proves the
       FILE, and the switch proves the start. Fragments and microVM units are
-      skipped. Vars: HOST= (required), EVAL_TIMEOUT=240. Exit 0 = clean, 1 = a
-      problem, 2 = the host did not evaluate.
+      skipped. Vars: HOST= (required), EVAL_TIMEOUT=240. Exit 0 = clean or
+      non-NixOS skip, 1 = a problem, 2 = gate/eval error.
     vars:
       HOST: '{{.HOST}}'
     cmds:
@@ -1502,6 +1503,17 @@ tasks:
           exit 2
         fi
         HOST="{{.HOST}}" bash scripts/task/unit-gate.sh
+
+  checks:units:test:
+    desc: "Fixture for checks:units (home skips the NixOS eval; nixos verifies)"
+    summary: >
+      Fake nix and systemd-analyze drive scripts/task/unit-gate.sh without a
+      host eval: standalone home and darwin hosts exit 0 before
+      nixosConfigurations is asked, an unsupported kind exits 2, and a nixos host
+      evaluates the quoted system-unit attribute for a hyphenated name and
+      verifies one seeded unit. Exit 0 = every case behaves. ~1 s.
+    cmds:
+      - bash tests/unit-gate/run.sh
 
   checks:units:home:
     desc: "[gate] Home Manager user units generated for ONE host parse under systemd-analyze (HOST=name)"

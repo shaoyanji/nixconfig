@@ -12,7 +12,6 @@ keys:
   - &leakynose age1jykxrxauzv92xk0rscav5pd52dhzegzuxrha3c8unx2x7ktsm52s0tlfqk
   - &schneeeulehost age103h35vrcud7a8mk0fzegzlyazq0qtsgggnzyxf4vf3z2qdspxgvs9zhdy5
   - &acersops age15mzmhlt5hh5z94843e27rqev4955v3gkcwqacr4ueyxegzav94kqvz0c43
-  - &acersopshost age15mzmhlt5hh5z94843e27rqev4955v3gkcwqacr4ueyxegzav94kqvz0c43
   - &ares age1nqdx5a80wy6d3hjsldhhe5y4ltrfv3zr9m3cdrekcxha0hg7g5usxj482d
   - &areshost age12gezpwjwq0ln36gt22h3hp6v2tsf5df4sgrr7x4g57sa83dc6unsft55zx
   - &ancientacehost age1ageqwpdaf0zkkkc3xqf3qag577fm80cf8vqc5glkz6fqjjp7jpss8t590l
@@ -24,7 +23,6 @@ keys:
   - &applevalley age1afuz306fl0vcp9lje6exyczwncnw5rklef3kq5d5mfmpy7f68ejsp99v69
   - &kali age1cmnqfeym553nxncm8vgcuml5cxjg2kn525ezqgfqucutuc5heu9q0wsexz
   - &penguin age1lxkrls0zrq24c3crg3ffpsllk30tu6amk5munfmfcw3rhev9ppvsatm0vh
-  - &garnix age1uljtkrhrwtq9w5lfk75e9dpaclyysr9mjtprkpfjnd5s08wg9d6sx5g55w
   - &kellerbenchhost age1dpwa9pdgmgr7as0dz6688vwpuf9y9dmrrsjvzrq8avm0vnhsff8schdlgv
   - &kellerbench age1dq9h7xwslw6dct6x6y4xx867vjk88xfutza6nyzavude3k7a7qsqvrwlnf
   - &aristotle age1qazayya08femmfghysu03mx9t05ftj5gj0jq62gju3gaymkkedtqnp0x0f
@@ -68,7 +66,6 @@ creation_rules:
           - *leakynose
           - *schneeeulehost
           - *acersops
-          - *acersopshost
           - *areshost
           - *ancientace
           - *ancientacehost

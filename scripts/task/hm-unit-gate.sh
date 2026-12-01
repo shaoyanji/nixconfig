@@ -131,9 +131,10 @@ fi
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-mkdir -p "$tmp/xdg"
+mkdir -p "$tmp/xdg" "$tmp/runtime"
+chmod 700 "$tmp/runtime"
 
-bad_re='Unbalanced quoting|fatal error|bad unit file setting|bad-setting|Failed to parse|Invalid section header|Unknown key|Unknown section|Unknown lvalue|Unknown assignment'
+bad_re='Unbalanced quoting|fatal error|bad unit file setting|bad-setting|Failed to parse|Invalid section header|Unknown key|Unknown section|Unknown lvalue|Unknown assignment|Failed to initialize manager|Failed to lookup RuntimeDirectory path'
 
 print_diag() {
   sed -n '1,20p' "$1" | sed 's/^/  /'
@@ -204,7 +205,7 @@ verify_units() {
       verify_path="$isolated/$base"
     fi
 
-    XDG_CONFIG_HOME="$xdg_home" systemd-analyze --user verify "$verify_path" >"$out" 2>&1
+    XDG_CONFIG_HOME="$xdg_home" XDG_RUNTIME_DIR="$tmp/runtime" systemd-analyze --user verify "$verify_path" >"$out" 2>&1
     rc=$?
 
     if grep -Eqi "$bad_re" "$out"; then

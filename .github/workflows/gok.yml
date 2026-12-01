@@ -1,4 +1,6 @@
 name: gok
+permissions:
+  contents: read
 
 # BUILD ONLY. Any host edits the instance and pushes; the runner compiles it and
 # keeps the artifact. Delivery to delphi is deliberately not in this job yet:

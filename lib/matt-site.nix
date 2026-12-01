@@ -989,32 +989,32 @@
     {
       name = "cv.pdf";
       src = cv;
-      record = cv.record;
+      inherit (cv) record;
     }
     {
       name = "cv-de.pdf";
       src = cvDe;
-      record = cvDe.record;
+      inherit (cvDe) record;
     }
     {
       name = "cv-energy.pdf";
       src = cvEnergy;
-      record = cvEnergy.record;
+      inherit (cvEnergy) record;
     }
     {
       name = "cv-energy-de.pdf";
       src = cvEnergyDe;
-      record = cvEnergyDe.record;
+      inherit (cvEnergyDe) record;
     }
     {
       name = "cv-software.pdf";
       src = cvSoftware;
-      record = cvSoftware.record;
+      inherit (cvSoftware) record;
     }
     {
       name = "cv-software-de.pdf";
       src = cvSoftwareDe;
-      record = cvSoftwareDe.record;
+      inherit (cvSoftwareDe) record;
     }
   ];
 

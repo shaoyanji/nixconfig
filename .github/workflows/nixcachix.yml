@@ -1,4 +1,6 @@
 name: nixcachix
+permissions:
+  contents: read
 # One run per ref. Without this, a burst of pushes starts a build per commit and
 # they queue behind each other (measured 2026-10-30: eleven runs in flight), so a
 # superseded build can occupy a runner for hours before it is cancelled. A new
@@ -67,7 +69,6 @@ jobs:
           submodules: recursive
           token: "${{ secrets.GH_PAT }}"
       - name: Check sops recipient drift
-        continue-on-error: true
         run: bash scripts/task/sops-drift-check.sh --repo-only
       # The cheap gates run here, on every push — doc-only pushes allocate
       # zero build runners (the detector ignores *.md), so a job with no `if:`

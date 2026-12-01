@@ -26,7 +26,7 @@
         systemdJobs = import self.nixFiles.lib."systemd-jobs.nix" {inherit lib;};
       };
     }
-    # `nvidiaPkgs`/`nginxPkgs`: second pkgs sets, lazy via `_module.args`.
+    # `nvidiaPkgs`: second pkgs set, lazy via `_module.args`.
     ({
       pkgs,
       config,
@@ -42,7 +42,6 @@
           problems = config.nixpkgs.config.problems or {};
         };
       };
-      _module.args.nginxPkgs = inputs.nixpkgs-nginx.legacyPackages.${pkgs.stdenv.hostPlatform.system};
     })
     {
       options.fleet.inventory = lib.mkOption {

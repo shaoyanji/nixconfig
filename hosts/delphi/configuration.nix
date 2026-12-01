@@ -7,7 +7,6 @@
   config,
   lib,
   user,
-  nginxPkgs,
   ...
 }: let
   # The tailnet's DNS address: an active/passive /32 failover pair with frieren — subnet routes
@@ -705,9 +704,6 @@ in {
 
   services.nginx = {
     enable = true;
-    # 1.30.7 from the nixpkgs-nginx pin — the CVE-2026-123007/123633 fix while
-    # the fleet nixpkgs holds (Story: note delphi-ops-traps).
-    package = nginxPkgs.nginx;
     recommendedOptimisation = true;
     recommendedGzipSettings = true;
 

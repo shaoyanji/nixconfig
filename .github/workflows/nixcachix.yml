@@ -164,20 +164,17 @@ jobs:
         with:
           python-version: "3.12"
 
+      # One command, no branch: the dispatch input, the shared-change strategy,
+      # the path rules and the `GITHUB_OUTPUT` lines all live in the script, so
+      # `task checks:ci:affected` proves the code this step runs instead of a
+      # second copy of it. An empty `host` (a push) is "auto", and an empty
+      # strategy is the anchor default.
       - name: Detect affected hosts
         id: detect
         run: |
-          STRATEGY="${{ inputs.shared_strategy }}"
-          STRATEGY="${STRATEGY:-anchor}"
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.host }}" != "auto" ]; then
-            if [ "${{ inputs.host }}" = "all" ]; then
-              python3 scripts/ci/detect-affected-hosts.py --ci --commit-msg "[ci all]"
-            else
-              python3 scripts/ci/detect-affected-hosts.py --ci --commit-msg "[ci ${{ inputs.host }}]"
-            fi
-          else
-            python3 scripts/ci/detect-affected-hosts.py --ci --shared-strategy "$STRATEGY"
-          fi
+          python3 scripts/task/ci-affected-hosts.py --ci \
+            --dispatch-host "${{ inputs.host }}" \
+            --shared-strategy "${{ inputs.shared_strategy }}"
 
       # The boot canary is scoped to a path class, not to every push: it boots a
       # full VM per host, which is minutes, while a normal host build is the gate
@@ -372,6 +369,15 @@ jobs:
       # ran, so it was not actually enforced automatically.
       - name: Per-host eval + assertion gate
         if: matrix.kind == 'nixos'
+        run: nix build -L .?submodules=1#hostChecks.${{ matrix.arch }}.${{ matrix.host }}
+
+      # A standalone home config is the same gate — `flake/host-checks.nix`
+      # picks `home` configs too — but this job only ran it under
+      # `kind == 'nixos'`, so lumi's activationPackage could be built with
+      # nothing proving its module system. Its own step, because its failure
+      # names a different half of the fleet.
+      - name: Home-kind eval + assertion gate
+        if: matrix.kind == 'home'
         run: nix build -L .?submodules=1#hostChecks.${{ matrix.arch }}.${{ matrix.host }}
 
 

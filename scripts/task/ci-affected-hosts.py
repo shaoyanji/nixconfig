@@ -1,20 +1,34 @@
 #!/usr/bin/env python3
 """
-detect-affected-hosts.py - Multi-architecture CI change detection based on git diff & inventory.toml.
+ci-affected-hosts.py - which hosts this push builds, and on which runner.
 
-Maps changed paths to affected fleet hosts across all architectures and kinds (NixOS, Darwin, Home-Manager).
-Automatically routes each host to its corresponding GitHub Actions runner:
+This is the whole of `.github/workflows/nixcachix.yml`'s `Detect affected hosts`
+step: the dispatch branch, the path rules, the shared-change strategy and the
+`GITHUB_OUTPUT` lines. The workflow calls it in one command so `task
+checks:ci:affected` proves the code CI runs, not a copy of it.
+
+Maps changed paths to fleet hosts across all kinds (nixos, darwin, home) and
+architectures, and routes each host to its runner:
   x86_64-linux   -> ubuntu-latest
   aarch64-linux  -> ubuntu-24.04-arm
   aarch64-darwin -> macos-latest
+  x86_64-darwin  -> macos-13
 
-Respects 'ci = false' in inventory.toml (e.g. unfree NVIDIA 580 on stark/kellerbench
-which are built on frieren NAS / local machines).
+Eligibility is `inventory.toml`, never a list in here: `status = "active"` and
+`ci = false` decide, and a host that is neither is not a check target.
 
-Supports commit message directives:
-  [skip ci] / [ci skip]       -> Skip all host builds
-  [ci all]                   -> Build all active CI-eligible hosts
-  [ci host1,host2]           -> Build specific active hosts (even if excluded by default)
+A shared-Nix change (`modules/`, `flake/`, `lib/`, ...) has three strategies:
+  anchor (default) - one host per runner SHAPE `(kind, arch)`, because the shape
+                     is what a runner proves. Anchoring to frieren alone left
+                     delphi's aarch64 module graph unproven on every `modules/`
+                     fix. A `home` config is its own shape: `homeConfigurations.
+                     <host>` is one user's graph with no system layer under it,
+                     so no other home entry stands in for it.
+  all              - every CI-eligible active host
+  none             - only the hosts whose own `hosts/<name>/` was touched
+
+Offline inputs for the fixture: `--inventory PATH` and `--files-from PATH`
+replace `inventory.toml` and `git diff`, so no eval, git or network is needed.
 """
 
 import argparse
@@ -62,7 +76,6 @@ SHARED_NIX_PATTERNS = [
 ]
 
 
-
 def get_flake_attr(kind, name):
     if kind == "nixos":
         return f"nixosConfigurations.{name}.config.system.build.toplevel"
@@ -86,18 +99,19 @@ def get_flake_attrs(kind, name, category):
     return [primary] if primary else []
 
 
-def load_fleet_hosts():
-    if not INVENTORY_FILE.exists():
+def load_fleet_hosts(inventory_file=None):
+    inventory_file = Path(inventory_file) if inventory_file else INVENTORY_FILE
+    if not inventory_file.exists():
         fallback_host = {
             "host": "frieren",
             "kind": "nixos",
             "arch": "x86_64-linux",
             "os": "ubuntu-latest",
-            "attr": "nixosConfigurations.frieren.config.system.build.toplevel"
+            "attr": "nixosConfigurations.frieren.config.system.build.toplevel",
         }
         return {"frieren": fallback_host}, {"frieren": fallback_host}, set()
 
-    with open(INVENTORY_FILE, "rb") as f:
+    with open(inventory_file, "rb") as f:
         inv = tomllib.load(f)
 
     hosts = inv.get("hosts", {})
@@ -141,7 +155,7 @@ def run_git_cmd(cmd):
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
-            check=True
+            check=True,
         )
         return res.stdout.strip()
     except subprocess.CalledProcessError:
@@ -150,6 +164,11 @@ def run_git_cmd(cmd):
 
 def get_commit_message():
     return run_git_cmd(["git", "log", "-1", "--pretty=%B"])
+
+
+def read_file_list(path):
+    with open(path, encoding="utf-8") as f:
+        return [line.strip() for line in f if line.strip()]
 
 
 def get_changed_files(base=None, head=None, working_tree=False):
@@ -208,6 +227,47 @@ def parse_commit_directives(msg, active_hosts, all_nix_hosts=None):
     return None, None
 
 
+def dispatch_targets(host_input, active_hosts, all_nix_hosts):
+    """`workflow_dispatch host=` — the one path that bypasses the diff entirely.
+
+    Empty or `auto` is not a dispatch. `all` stays active-only: a sweep must not
+    brush dormant configs. A named host is deliberate, so it is honoured for
+    anything the flake still builds, `ci = false` included — that is how the Pi's
+    aarch64 closure is rebuilt on purpose.
+    """
+    value = (host_input or "").strip()
+    if not value or value.lower() == "auto":
+        return None, None
+    if value.lower() == "all":
+        return sorted(list(active_hosts.keys())), "Explicit host=all dispatch (every active host)"
+    requested = [h.strip() for h in value.split(",") if h.strip()]
+    valid = [h for h in requested if h in all_nix_hosts]
+    if not valid:
+        return [], f"Dispatch named no host the flake builds: {value}"
+    return valid, f"Explicit host dispatch: {', '.join(valid)}"
+
+
+def anchor_targets(eligible_hosts, anchor_host="frieren"):
+    """One anchor per runner shape, where a shape is what a runner proves.
+
+    `(kind, arch)` is the shape a nixos or darwin host shares with its peers: the
+    module graph behind `nixosConfigurations.<h>` is evaluated with that arch's
+    pkgs, so one host proves the shape. `home` is per-host, because a standalone
+    home configuration is one user's graph and carries no system layer another
+    home entry can stand in for.
+    """
+    shapes = {}
+    for name, info in eligible_hosts.items():
+        shape = (info["kind"], info["arch"])
+        if info["kind"] == "home":
+            shape = shape + (name,)
+        shapes.setdefault(shape, []).append(name)
+    picked = set()
+    for names in shapes.values():
+        picked.add(anchor_host if anchor_host in names else sorted(names)[0])
+    return picked
+
+
 def analyze_changed_files(files, active_hosts, all_nix_hosts, ci_excluded, shared_strategy="anchor", anchor_host="frieren"):
     if not files:
         return [], "No files changed"
@@ -248,16 +308,16 @@ def analyze_changed_files(files, active_hosts, all_nix_hosts, ci_excluded, share
             has_shared_changes = True
 
     if has_shared_changes:
-        eligible_active = [h for h in active_hosts.keys() if h not in ci_excluded]
+        eligible_active = {h: i for h, i in active_hosts.items() if h not in ci_excluded}
         if shared_strategy == "all":
             return sorted(eligible_active), "Shared Nix modules modified (strategy: all CI-eligible active hosts)"
         elif shared_strategy == "none":
             return sorted(list(affected_hosts)), "Shared Nix modules modified (strategy: none; host-specific only)"
         else:
-            targets = set(affected_hosts)
-            if anchor_host in eligible_active:
-                targets.add(anchor_host)
-            return sorted(list(targets)), f"Shared Nix modules modified (strategy: anchor to {anchor_host})"
+            targets = set(affected_hosts) | anchor_targets(eligible_active, anchor_host)
+            shapes = sorted({(i["kind"], i["arch"]) for i in eligible_active.values()})
+            rendered = ", ".join(f"{k}/{a}" for k, a in shapes)
+            return sorted(targets), f"Shared Nix modules modified (strategy: anchor; one host per runner shape [{rendered}])"
 
     if affected_hosts:
         msg = f"Host-specific changes detected: {', '.join(sorted(affected_hosts))}"
@@ -276,10 +336,14 @@ def main():
     parser.add_argument("--base", help="Git base ref (e.g. origin/main, HEAD~1)")
     parser.add_argument("--head", default="HEAD", help="Git head ref")
     parser.add_argument("--working-tree", action="store_true", help="Inspect local uncommitted changes")
+    parser.add_argument("--files-from", help="Read the changed paths from this file instead of git")
+    parser.add_argument("--inventory", help="Read the fleet from this inventory.toml instead of the repo's")
     parser.add_argument("--commit-msg", help="Commit message to inspect for directives")
-    parser.add_argument("--shared-strategy", choices=["anchor", "all", "none"], default="anchor",
-                        help="How to handle shared module changes (default: anchor to frieren)")
-    parser.add_argument("--anchor-host", default="frieren", help="Anchor host to build on shared changes")
+    parser.add_argument("--dispatch-host",
+                        help="workflow_dispatch host= input: 'auto' (default), 'all', or comma-separated names")
+    parser.add_argument("--shared-strategy", choices=["anchor", "all", "none"], default=None,
+                        help="How to handle shared module changes (default: anchor, one host per runner shape)")
+    parser.add_argument("--anchor-host", default="frieren", help="Preferred anchor for its own runner shape")
     parser.add_argument("--format", choices=["table", "json", "names"], default="table",
                         help="Output format (default: table)")
     parser.add_argument("--ci", action="store_true",
@@ -287,23 +351,30 @@ def main():
 
     args = parser.parse_args()
 
-    all_nix_hosts, active_hosts, ci_excluded = load_fleet_hosts()
-    commit_msg = args.commit_msg or get_commit_message()
+    all_nix_hosts, active_hosts, ci_excluded = load_fleet_hosts(args.inventory)
+    strategy = args.shared_strategy or "anchor"
 
-    directed_hosts, directive_reason = parse_commit_directives(commit_msg, active_hosts, all_nix_hosts)
+    directed_hosts, directive_reason = dispatch_targets(args.dispatch_host, active_hosts, all_nix_hosts)
+    if directed_hosts is None:
+        commit_msg = args.commit_msg or get_commit_message()
+        directed_hosts, directive_reason = parse_commit_directives(commit_msg, active_hosts, all_nix_hosts)
+
     if directed_hosts is not None:
         targets = directed_hosts
         reason = directive_reason
         files = []
     else:
-        files = get_changed_files(base=args.base, head=args.head, working_tree=args.working_tree)
+        if args.files_from:
+            files = read_file_list(args.files_from)
+        else:
+            files = get_changed_files(base=args.base, head=args.head, working_tree=args.working_tree)
         targets, reason = analyze_changed_files(
             files,
             active_hosts,
             all_nix_hosts=all_nix_hosts,
             ci_excluded=ci_excluded,
-            shared_strategy=args.shared_strategy,
-            anchor_host=args.anchor_host
+            shared_strategy=strategy,
+            anchor_host=args.anchor_host,
         )
 
     has_machines = len(targets) > 0
@@ -313,8 +384,7 @@ def main():
     # produced an empty matrix, exited green, and warmed nothing — the reason the
     # Pi's closure never existed in any cache. The default sweep still selects from
     # active_hosts minus ci_excluded (above); this only makes naming a host mean
-    # something, so delphi's keeper stays the routine path and a runner remains
-    # available when the whole aarch64 closure has to be rebuilt.
+    # something.
     matrix_include = [all_nix_hosts[h] for h in targets if h in all_nix_hosts]
     matrix = {"include": matrix_include}
 
@@ -330,7 +400,7 @@ def main():
             "has_machines": has_machines,
             "affected_hosts": targets,
             "matrix": matrix,
-            "reason": reason
+            "reason": reason,
         }, indent=2))
         return
 
@@ -341,7 +411,7 @@ def main():
             "ci_excluded_hosts": sorted(list(ci_excluded)),
             "matrix": matrix,
             "reason": reason,
-            "changed_files_count": len(files)
+            "changed_files_count": len(files),
         }, indent=2))
     elif args.format == "names":
         print(" ".join(targets))

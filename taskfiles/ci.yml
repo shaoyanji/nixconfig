@@ -1,0 +1,21 @@
+version: "3"
+
+# The CI pipeline's own decisions, extracted from the workflow so the step and
+# its proof run one implementation. `.github/workflows/nixcachix.yml` calls
+# scripts/task/ci-affected-hosts.py; this shard's gate feeds that script a
+# scratch inventory and changed-path list and asserts the matrix it emits, plus
+# the workflow gates that must admit every kind it emits.
+tasks:
+  checks:ci:affected:
+    desc: "[gate] CI host detection anchors every runner shape and gates every kind it emits"
+    summary: >
+      Runs tests/ci-affected/run.sh against scripts/task/ci-affected-hosts.py,
+      the script the nixcachix workflow runs to fill affected_hosts. Offline: a
+      scratch inventory.toml and changed-path files, so no git, no eval and no
+      network. It fails when a shared modules/ change anchors to frieren alone
+      (delphi's aarch64 graph then reaches no runner), when a home config is
+      emitted but no build-machines step's `if:` admits kind home (lumi was
+      skipped by construction), and when the emitted matrix and the workflow's
+      hostChecks steps disagree. ~1 s.
+    cmds:
+      - bash tests/ci-affected/run.sh

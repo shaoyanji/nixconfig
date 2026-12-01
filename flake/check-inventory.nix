@@ -22,6 +22,7 @@
     "checks:build:route" = "cache";
     "checks:caldav" = "leaf";
     "checks:career" = "leaf";
+    "checks:ci:affected" = "leaf";
     "checks:closure:budget" = "cache";
     "checks:sentinel:ledger" = "leaf";
     "checks:resolver:health" = "leaf";

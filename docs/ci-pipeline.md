@@ -8,8 +8,10 @@ published CV links in a browser on a schedule.
 
 ## What decides
 
-`scripts/ci/detect-affected-hosts.py` maps the changed paths to hosts, then to a
-runner; the workflow dispatches one job per affected host.
+`scripts/task/ci-affected-hosts.py` maps the changed paths to hosts, then to a
+runner; the workflow dispatches one job per affected host. The script is the
+whole step — dispatch input, strategy and `GITHUB_OUTPUT` — so
+`task checks:ci:affected` proves what CI runs.
 
 | Field in `inventory.toml` | Becomes                                                                |
 | :------------------------ | :--------------------------------------------------------------------- |
@@ -24,8 +26,11 @@ Path rules:
   build** runners. The `hygiene` job is not in the matrix and runs anyway, so
   a doc-only push still has a gate.
 - `hosts/<host>/**` builds that host only, on its own architecture.
-- Shared Nix (`modules/**`, `flake.lock`) anchors to `frieren` by default; the
-  manual dispatch input `shared_strategy` switches to `all` or `none`.
+- Shared Nix (`modules/**`, `flake.lock`) anchors one host per runner shape
+  `(kind, arch)` — `frieren` for x86_64 NixOS, `delphi` for aarch64, each
+  standalone home config on its own — so a module fix cannot reach delphi with
+  only frieren's graph proven. The manual dispatch input `shared_strategy`
+  switches to `all` or `none`.
 
 Commit-message overrides, checked before anything else: `[skip ci]` / `[ci skip]`
 builds nothing, `[ci all]` builds every CI-eligible active host, `[ci h1,h2]`

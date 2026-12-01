@@ -963,12 +963,12 @@ tasks:
   dev:ci:plan:
     desc: Analyze git diff against origin/main to show affected hosts for CI
     cmds:
-      - nix-shell -p python3 --run "python3 scripts/ci/detect-affected-hosts.py"
+      - nix-shell -p python3 --run "python3 scripts/task/ci-affected-hosts.py"
 
   dev:ci:plan:worktree:
     desc: Analyze local uncommitted working tree changes for CI impact
     cmds:
-      - nix-shell -p python3 --run "python3 scripts/ci/detect-affected-hosts.py --working-tree"
+      - nix-shell -p python3 --run "python3 scripts/task/ci-affected-hosts.py --working-tree"
 
   dev:ci:wait:
     desc: Block until CI for a commit is finished; 0 green, 1 failed, 124 timeout

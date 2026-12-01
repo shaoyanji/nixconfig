@@ -1088,7 +1088,7 @@
       rule = "CI eligibility is `inventory.toml`; a task that edits a build matrix, or a workflow matrix list, is editing something the pipeline does not read.";
       proof = ".github/workflows/nixcachix.yml (calls the detector, has no `machine:` list), taskfiles/*.yml";
       holds =
-        has ".github/workflows/nixcachix.yml" "detect-affected-hosts.py"
+        has ".github/workflows/nixcachix.yml" "ci-affected-hosts.py"
         && !(anyLine ".github/workflows/nixcachix.yml" (l: l |> builtins.match "[[:space:]]*machine:.*" |> (m: m != null)))
         && (taskfiles |> lib.all (f: !(has f "lifecycle:ci:enable-host")));
       detail = "the workflow stopped being inventory-driven, or a task went back to editing a matrix";
@@ -1096,10 +1096,10 @@
 
     ci-dormant-hosts-excluded = {
       rule = "Dormant and `ci = false` hosts are excluded by the detector, not by a comment in the workflow.";
-      proof = "scripts/ci/detect-affected-hosts.py";
+      proof = "scripts/task/ci-affected-hosts.py";
       holds =
-        has "scripts/ci/detect-affected-hosts.py" ''status") == "active"''
-        && has "scripts/ci/detect-affected-hosts.py" "ci_excluded";
+        has "scripts/task/ci-affected-hosts.py" ''status") == "active"''
+        && has "scripts/task/ci-affected-hosts.py" "ci_excluded";
       detail = "the detector stopped selecting active hosts only, or stopped honouring the per-host ci flag";
     };
 

@@ -84,6 +84,10 @@ includes:
         taskfile: taskfiles/checks.yml
         dir: .
         flatten: true
+    ci:
+        taskfile: taskfiles/ci.yml
+        dir: .
+        flatten: true
     codespace:
         taskfile: taskfiles/codespace.yml
         dir: .

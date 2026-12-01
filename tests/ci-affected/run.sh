@@ -1,0 +1,212 @@
+#!/usr/bin/env bash
+# Regression fixture for `checks:ci:affected` (scripts/task/ci-affected-hosts.py).
+#
+# The two gaps it exists for, measured at 8b85195a:
+#   1. a `modules/` change under the default `shared_strategy=anchor` built
+#      frieren and nothing else, so a shared module could reach delphi with only
+#      one runner shape's module graph proven;
+#   2. lumi (kind=home, `homeConfigurations.lumi`) was skipped by construction,
+#      because build-machines' per-host hostChecks step carried
+#      `if: matrix.kind == 'nixos'`.
+#
+# The proof and the pipeline are one thing: this feeds the detector the same
+# scratch inventory and changed-path list CI would derive (no git, no eval, no
+# network), then reads the workflow the detector feeds and asks whether some
+# build-machines step admits every kind in the emitted matrix. The old logic
+# fails both cases — delphi is absent from the shared matrix, and no hostChecks
+# step admits kind home.
+#
+# Exit: 0 every case behaves, 1 a case regressed, 2 the fixture cannot run.
+set -uo pipefail
+
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+repo="$(cd "$here/../.." && pwd)"
+script="$repo/scripts/task/ci-affected-hosts.py"
+wf="$repo/.github/workflows/nixcachix.yml"
+
+[ -f "$script" ] || {
+  echo "fixture: no detector at $script" >&2
+  exit 2
+}
+[ -f "$wf" ] || {
+  echo "fixture: no workflow at $wf" >&2
+  exit 2
+}
+for tool in python3 jq yq; do
+  command -v "$tool" >/dev/null || {
+    echo "fixture: no $tool" >&2
+    exit 2
+  }
+done
+
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+
+inv="$tmp/inventory.toml"
+cat >"$inv" <<'TOML'
+[hosts.frieren]
+status = "active"
+kind = "nixos"
+arch = "x86_64-linux"
+
+[hosts.delphi]
+status = "active"
+kind = "nixos"
+arch = "aarch64-linux"
+
+[hosts.clanker]
+status = "active"
+kind = "home"
+arch = "x86_64-linux"
+
+[hosts.lumi]
+status = "active"
+kind = "home"
+arch = "x86_64-linux"
+
+[hosts.cassini]
+status = "preserved"
+kind = "darwin"
+arch = "aarch64-darwin"
+
+[hosts.stark]
+status = "active"
+kind = "nixos"
+arch = "x86_64-linux"
+ci = false
+TOML
+
+printf 'modules/services/foo.nix\n' >"$tmp/shared.txt"
+printf 'docs/x.md\ntaskfiles/ci.yml\n' >"$tmp/docs.txt"
+printf 'hosts/lumi/home.nix\n' >"$tmp/home.txt"
+printf 'hosts/cassini/configuration.nix\n' >"$tmp/preserved.txt"
+printf 'hosts/stark/gaming.nix\n' >"$tmp/excluded.txt"
+
+fail=0
+check() { # label expected actual
+  if [ "$2" = "$3" ]; then
+    printf 'ok   %s\n' "$1"
+  else
+    printf 'FAIL %s\n  want: %s\n  got:  %s\n' "$1" "$2" "$3"
+    fail=1
+  fi
+}
+report() { # label detail
+  printf 'FAIL %s\n' "$1"
+  printf '%s\n' "$2" | tail -8
+  fail=1
+}
+detect() { python3 "$script" --inventory "$inv" "$@" 2>&1; }
+names() { jq -r '.affected_hosts | sort | join(",")'; }
+
+# A kind is gated when a build-machines step that runs hostChecks admits it: no
+# `if:` at all, or one that names `matrix.kind == '<kind>'`.
+gate_missing() { # matrix-file
+  out=$(python3 - "$1" "$wf" <<'PY'
+import json
+import re
+import subprocess
+import sys
+
+matrix = json.load(open(sys.argv[1]))["matrix"]
+doc = json.loads(subprocess.run(["yq", "-o=json", ".", sys.argv[2]],
+                                capture_output=True, text=True, check=True).stdout)
+steps = doc["jobs"]["build-machines"]["steps"]
+gates = [s.get("if") or "" for s in steps if "hostChecks." in (s.get("run") or "")]
+missing = sorted({
+    h["kind"] for h in matrix["include"]
+    if not any(g == "" or re.search(r"matrix\.kind\s*==\s*['\"]" + re.escape(h["kind"]) + r"['\"]", g)
+               for g in gates)
+})
+print(",".join(missing))
+PY
+  ) || out="gate-check-error"
+  printf '%s' "$out"
+}
+
+# --- case A: a shared Nix change -------------------------------------------
+shared_out=$(detect --files-from "$tmp/shared.txt" --format json)
+rc=$?
+check "a shared change is detected" 0 "$rc"
+if ! jq -e . >/dev/null 2>&1 <<<"$shared_out"; then
+  report "shared: the detector did not answer JSON" "$shared_out"
+  shared_out='{"affected_hosts":[],"matrix":{"include":[]}}'
+fi
+check "a shared change anchors one host per runner shape" \
+  "clanker,delphi,frieren,lumi" "$(names <<<"$shared_out")"
+check "delphi (aarch64 nixos) is in the shared matrix" "delphi" \
+  "$(jq -r '[.affected_hosts[] | select(. == "delphi")] | join("")' <<<"$shared_out")"
+check "a home config (lumi) is in the shared matrix" "lumi" \
+  "$(jq -r '[.affected_hosts[] | select(. == "lumi")] | join("")' <<<"$shared_out")"
+check "delphi routes to the arm runner" "aarch64-linux ubuntu-24.04-arm" \
+  "$(jq -r '.matrix.include[] | select(.host == "delphi") | "\(.arch) \(.os)"' <<<"$shared_out")"
+check "delphi carries its toplevel attribute" "nixosConfigurations.delphi.config.system.build.toplevel" \
+  "$(jq -r '.matrix.include[] | select(.host == "delphi") | .attr' <<<"$shared_out")"
+check "lumi carries a home attribute" "homeConfigurations.lumi.activationPackage" \
+  "$(jq -r '.matrix.include[] | select(.host == "lumi") | .attr' <<<"$shared_out")"
+
+# --- case B: the home config a shared change now reaches --------------------
+home_out=$(detect --files-from "$tmp/home.txt" --format json)
+rc=$?
+check "a home-only change is detected" 0 "$rc"
+check "a home-only change builds that config" "lumi" "$(names <<<"$home_out")"
+printf '%s' "$home_out" >"$tmp/home-matrix.json"
+check "kind home reaches a hostChecks gate" "" "$(gate_missing "$tmp/home-matrix.json")"
+printf '%s' "$shared_out" >"$tmp/shared-matrix.json"
+check "every kind in the shared matrix reaches a hostChecks gate" "" \
+  "$(gate_missing "$tmp/shared-matrix.json")"
+
+# --- the strategy knob ------------------------------------------------------
+check "strategy none keeps host-specific only" "" \
+  "$(detect --files-from "$tmp/shared.txt" --shared-strategy none --format names)"
+check "strategy all is every CI-eligible active host" "clanker delphi frieren lumi" \
+  "$(detect --files-from "$tmp/shared.txt" --shared-strategy all --format names)"
+
+# --- what is not a build ----------------------------------------------------
+docs_out=$(detect --files-from "$tmp/docs.txt" --format json)
+check "documentation alone builds nothing" "false" "$(jq -r '.has_machines' <<<"$docs_out")"
+check "documentation alone names no host" "" "$(names <<<"$docs_out")"
+check "a preserved host is ignored" "" \
+  "$(detect --files-from "$tmp/preserved.txt" --format names)"
+excluded_out=$(detect --files-from "$tmp/excluded.txt" --format json)
+check "a ci = false host is excluded" "" \
+  "$(jq -r '.affected_hosts | join(",")' <<<"$excluded_out")"
+case "$(jq -r '.reason' <<<"$excluded_out")" in
+*"ci = false"*) printf 'ok   the reason names the ci policy rather than going quiet\n' ;;
+*)
+  report "the ci = false exclusion is not explained" "$excluded_out"
+  ;;
+esac
+
+# --- the dispatch input -----------------------------------------------------
+check "host=delphi is a deliberate request" "delphi" \
+  "$(detect --dispatch-host delphi --files-from "$tmp/docs.txt" --format names)"
+check "host=all ignores the diff and keeps ci = false reachable" "clanker delphi frieren lumi stark" \
+  "$(detect --dispatch-host all --files-from "$tmp/docs.txt" --format names)"
+check "host=auto falls back to the diff" "" \
+  "$(detect --dispatch-host auto --files-from "$tmp/docs.txt" --format names)"
+
+# --- the GitHub step contract ----------------------------------------------
+: >"$tmp/gh"
+GITHUB_OUTPUT="$tmp/gh" python3 "$script" --inventory "$inv" \
+  --files-from "$tmp/shared.txt" --ci >/dev/null 2>&1
+check "the step writes has_machines" "has_machines=true" "$(grep '^has_machines=' "$tmp/gh")"
+check "the step writes affected_hosts" "affected_hosts=clanker,delphi,frieren,lumi" \
+  "$(grep '^affected_hosts=' "$tmp/gh")"
+
+# --- the workflow runs this script, not a second copy -----------------------
+detect_step_run=$(yq -o=json '.' "$wf" |
+  jq -r '[.jobs.plan.steps[] | select(.id == "detect") | .run] | join(" ")')
+case "$detect_step_run" in
+*scripts/task/ci-affected-hosts.py*) printf 'ok   the detect step calls the script the fixture proves\n' ;;
+*)
+  report "the detect step does not call scripts/task/ci-affected-hosts.py" "$detect_step_run"
+  ;;
+esac
+
+if [ "$fail" -eq 0 ]; then
+  printf 'ci-affected:test: all cases pass\n'
+else
+  printf 'ci-affected:test: FAILED\n' >&2
+fi
+exit "$fail"

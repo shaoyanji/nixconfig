@@ -510,6 +510,17 @@ model_dir() {
   [ "$markers" -ge 2 ]
 }
 
+# Metadata that only describes a model's shape. Every model ships files with
+# these names, so a tokenizer alone is model data, not an application config:
+# software/ already holds one model's tokenizer.json, and the extension rule put
+# a second model's tokenizer on top of it.
+model_metadata() {
+  case "$(basename "$1" | tr '[:upper:]' '[:lower:]')" in
+    tokenizer.json | tokenizer_config.json | special_tokens_map.json | generation_config.json) return 0 ;;
+  esac
+  return 1
+}
+
 classify() {
   local item=$1 file lname ext rel out guessed label child placed
 
@@ -554,6 +565,14 @@ classify() {
     else
       say "UNKNOWN  $item — empty or unreadable directory"
       unknown=$((unknown + 1))
+    fi
+    return 0
+  fi
+  if model_metadata "$file"; then
+    if [ -d "$item" ]; then
+      place_dir "$item" "$MODELS_DIR/$(basename "$item")" other
+    else
+      place "$file" "$MODELS_DIR/$(basename "$file")" 0644 other
     fi
     return 0
   fi
@@ -736,6 +755,20 @@ for item in "$DOWNLOADS"/*; do
     # sorter — the same failure it would report for a real download, once.
     say "STALLED  $name — control file with no aria2 record; the download died"
     stale=$((stale + 1))
+    continue
+  fi
+  # A multi-file download keeps its control files inside the item directory, so
+  # the check above never sees them. Peeling the payload out of a directory
+  # aria2 is still writing to leaves a half-written model on the shelf, a file
+  # per run: one 16B model lost its five shards an hour at a time that way.
+  if [ -d "$item" ] && find "$item" -maxdepth 2 -name '*.aria2' -print -quit | grep -q .; then
+    if [ "$held" = 1 ]; then
+      say "INFLIGHT $name — aria2 still holds a file inside it; stop the task first"
+      inflight=$((inflight + 1))
+    else
+      say "STALLED  $name — an .aria2 control file inside it outlived its download"
+      stale=$((stale + 1))
+    fi
     continue
   fi
   if [ "$held" = 1 ]; then

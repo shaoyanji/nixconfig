@@ -41,6 +41,7 @@ usage: clanker.sh <command> [args]
   wait <id> [seconds]    poll until the job exits, return its status
   result <id> [path]     tar a job's out/ (or an absolute path) back here
   cancel <id>            terminate a job and wait for its exit state
+  janitor                prune completed jobs' reproducible trees and scratch
   run -- <cmd>           send the tree, run a command in that checkout on the box
   nix <attr> [--wait]    send the tree, `nix build .#<attr>` on the box, print the path
   closure <attr>         trusted-producer build on the box, export/import its closure
@@ -340,6 +341,10 @@ done'
     require_id "${1:-}"
     api_put "$here/clanker-cancel.sh" /data/clanker-cancel.sh 0700 || die "could not upload the cancellation helper"
     INSTABOX_EXEC_TIMEOUT=30 api_exec "bash /data/clanker-cancel.sh $(shq "$1") $(shq "$JOBS") $(shq "$STATUS")"
+    ;;
+  janitor)
+    api_put "$here/clanker-janitor.sh" /data/clanker-janitor.sh 0700 || die "could not upload the cleanup janitor"
+    INSTABOX_EXEC_TIMEOUT=120 api_exec "bash /data/clanker-janitor.sh"
     ;;
   clean-overlay)
     [ "${1:-}" = "--yes" ] || die "clean-overlay deletes the reproducible overlay caches; pass --yes"

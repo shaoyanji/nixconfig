@@ -49,6 +49,7 @@ require(janitor_text, 'remove_tree "$job/tmp"', 'janitor no longer removes job t
 require(janitor_text, 'remove_tree "$job/build"', 'janitor no longer removes job build scratch')
 require(janitor_text, 'if [ -f "$sdir/out.fetched" ]; then', 'janitor no longer preserves unfetched job output')
 require(janitor_text, 'remove_tree "$job/out"', 'janitor never removes fetched job output')
+require(janitor_text, '"$status"/*', 'janitor cannot clear stale fetch markers inside the status boundary')
 
 require(adapter_text, 'runtime="/data/tmp/clanker-browser-$session"', 'legacy adapter does not allocate a session runtime under /data/tmp')
 require(adapter_text, 'AGENT_BROWSER_SESSION', 'legacy adapter does not name its agent-browser session')

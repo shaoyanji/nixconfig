@@ -94,6 +94,28 @@ else
 fi
 
 cp "$repo/scripts/task/clanker-janitor.sh" "$tmp/wt/scripts/task/clanker-janitor.sh"
+if ! python3 - "$tmp/wt/scripts/task/clanker-janitor.sh" <<'SEED'
+import sys
+path = sys.argv[1]
+s = open(path).read()
+needle = '"$jobs"/*|"$srcroot"/*|"$status"/*'
+assert needle in s, 'status boundary anchor missing — reseed the fixture'
+s = s.replace(needle, '"$jobs"/*|"$srcroot"/*', 1)
+open(path, 'w').write(s)
+SEED
+then
+  echo "fixture: seeding status-boundary case failed" >&2
+  exit 2
+fi
+
+out=$(cd "$tmp/wt" && bash scripts/task/clanker-browser-hygiene-check.sh 2>&1); rc=$?
+if [ $rc -eq 1 ] && grep -q 'status boundary' <<<"$out" ; then
+  echo "ok   seeded status-boundary regression refused, exit 1"
+else
+  echo "FAIL status-boundary seed: rc=$rc — expected exit 1 naming the status boundary"; echo "$out" | tail -8; fail=1
+fi
+
+cp "$repo/scripts/task/clanker-janitor.sh" "$tmp/wt/scripts/task/clanker-janitor.sh"
 out=$(bash "$repo/scripts/task/clanker-browser-hygiene-check.sh" 2>&1); rc=$?
 if [ $rc -eq 0 ]; then
   echo "ok   HEAD passes"

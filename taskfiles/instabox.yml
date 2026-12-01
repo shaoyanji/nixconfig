@@ -142,6 +142,17 @@ tasks:
     cmds:
       - bash scripts/task/clanker.sh status
 
+  clanker:janitor:
+    desc: Prune completed clanker jobs' reproducible trees and scratch
+    summary: >
+      Runs the same boundary-checked janitor that tree-uploading jobs run. It
+      skips running jobs, refuses paths outside /data/jobs, /data/src and
+      /data/job-status, preserves unfetched output, and removes only
+      reproducible source trees, scratch, fetched output and temporary archives.
+      Overlay caches are the separate explicit `clanker:clean-overlay` lane.
+    cmds:
+      - bash scripts/task/clanker.sh janitor
+
   clanker:profile:
     desc: Build and activate the lean home-manager profile on clanker
     summary: >

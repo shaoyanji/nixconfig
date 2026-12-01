@@ -16,7 +16,7 @@ warn() {
 
 safe_job_path() {
   case "$1" in
-    "$jobs"/*|"$srcroot"/*) return 0 ;;
+    "$jobs"/*|"$srcroot"/*|"$status"/*) return 0 ;;
   esac
   warn "refusing path outside the job boundary: $1"
   return 1

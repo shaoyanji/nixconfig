@@ -46,7 +46,7 @@
       # person and the feed rule may not close it.
       pointers = ["gumball@gumloop.ai"];
       secondBackend = "openai";
-      secondModel = "deepseek/deepseek-v4-flash-0731:free";
+      secondModel = "moonshotai/kimi-k3.1-pro:free";
       secondFallbackModel = "qwen/qwen3.8-27b:free";
     };
   };

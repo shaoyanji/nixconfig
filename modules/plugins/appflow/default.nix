@@ -227,6 +227,25 @@ in {
           tier = "digest";
           owner = "none";
         }
+        {
+          subjects = [
+            "bewerber"
+            "freiberufler"
+            "freelance"
+            "interview"
+            "job fair"
+            "jobmesse"
+            "vollzeitstelle"
+            "du wirst gesucht"
+          ];
+          tier = "action";
+          owner = "agent:apps";
+        }
+        {
+          subjects = ["we're interested in hiring"];
+          tier = "digest";
+          owner = "none";
+        }
       ];
     };
 

@@ -683,7 +683,7 @@ in {
 
       secondModel = lib.mkOption {
         type = lib.types.str;
-        default = "deepseek/deepseek-v4-flash-0731:free";
+        default = "moonshotai/kimi-k3.1-pro:free";
         description = "Model id for the remote second opinion; must end in `:free`.";
       };
 

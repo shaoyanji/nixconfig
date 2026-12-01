@@ -232,6 +232,31 @@ EPHEMERAL_SIGNALS = (
     "confirmation",
 )
 
+# Calendar notifications and auto-replies are events in a calendar, not work in
+# a queue: vdirsyncer already carries the invitation (modules/calendar.nix), and
+# a vacation bounce has nobody behind it. Matched on the subject prefix because
+# that is exactly how a calendar client writes them.
+CALENDAR_PREFIXES = (
+    "invitation:",
+    "updated invitation:",
+    "accepted:",
+    "declined:",
+    "tentative:",
+    "canceled event:",
+    "cancelled event:",
+    "new event:",
+)
+
+AUTOREPLY_SIGNALS = (
+    "vacation re:",
+    "automatic reply",
+    "auto-reply",
+    "autoreply",
+    "out of office",
+    "abwesenheit",
+    "abwesend",
+)
+
 # The signals a second model may not close: an application is the pipeline's
 # whole input, and a deadline is the one thing whose expiry has consequences.
 # Everything else is fair game, in either direction.
@@ -396,6 +421,14 @@ def classify_rules(
             marker in low_subject for marker in plugin["subjects"]
         ):
             return plugin["tier"], plugin["owner"], f"plugin {plugin['name']}", 0.9
+
+    # Before the bulk and deadline lists: neither describes a calendar RSVP, and
+    # a bounce is over the moment it lands.
+    if low_subject.startswith(CALENDAR_PREFIXES):
+        return "robot", "none", "calendar notification", 0.9
+    hit = next((signal for signal in AUTOREPLY_SIGNALS if signal in low_subject), None)
+    if hit:
+        return "robot", "none", f"auto-reply: {hit}", 0.9
 
     hit = next((signal for signal in BULK_SIGNALS if signal in low_subject), None)
     if hit:
@@ -645,6 +678,8 @@ def second_pass(
     model: str = "",
     fallback_model: str = "",
     api_key: str = "",
+    plugins: list[dict] | None = None,
+    vip: set[str] | None = None,
 ) -> tuple[int, int, int, int]:
     """Ask the second model about unresolved human mail.
 
@@ -654,6 +689,7 @@ def second_pass(
     `review` is for a message neither model can place, not a parking spot.
     """
     pointers = pointers or set()
+    vip = vip or set()
     if backend == "openai":
         if not api_key:
             print("triage: no key for the remote second opinion; pass skipped", file=sys.stderr)
@@ -693,7 +729,15 @@ def second_pass(
 
     closed = reopened = kept = skipped = 0
     for message in targets:
-        if backend == "openai":
+        # The rules are the host's own router, so they answer before a model does.
+        # Without this the pass was the one place a pipeline claim was overridden:
+        # a free model calls every recruiter reply `person`, and the mail that the
+        # first pass had already routed to the plugin paid for it with a place in
+        # the human queue.
+        rule = classify_rules(message, vip, plugins, pointers)
+        if rule is not None:
+            verdict = rule
+        elif backend == "openai":
             verdict = classify_remote(message, base_url, model, api_key, fallback_model)
         else:
             verdict = classify_engine(message, engine_url, margin)
@@ -701,6 +745,8 @@ def second_pass(
             skipped += 1
             continue
         tier, owner, reason, confidence = verdict
+        if rule is not None:
+            reason = f"rule: {reason}"
 
         subject = (message.get("subject") or "").lower()
         addr = address(message.get("sender"))
@@ -741,7 +787,7 @@ def second_pass(
                 "classifier": classifier,
                 "tier": new_tier,
                 "owner": new_owner,
-                "reason": f"second model: {reason}",
+                "reason": reason if reason.startswith("rule: ") else f"second model: {reason}",
                 "confidence": confidence,
             },
         )
@@ -935,6 +981,8 @@ def main() -> int:
             model=args.second_model,
             fallback_model=args.second_fallback_model,
             api_key=api_key,
+            plugins=plugins,
+            vip=vip,
         )
         print(
             f"second pass: {closed} closed, {reopened} moved to a person, "

@@ -31,7 +31,7 @@
       refs = {
         modules = ["hosts/lumi.nix" "modules/user/ssh-fleet.nix"];
         tasks = ["lumi:debian:status" "lumi:maintenance:report"];
-        docs = [];
+        docs = ["docs/history/lumi-security-audit-2026-12-01.md"];
       };
       body = ''
         Audit 2026-12-01: sshd key-only + fleet CA, ufw DROP with only 22/tcp,

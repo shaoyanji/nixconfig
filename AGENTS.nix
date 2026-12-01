@@ -5077,7 +5077,7 @@
       status = "OPEN";
       priority = "P2";
       date = "2026-11-29";
-      summary = "The activated generation is built from the checkout now (generation 340, 8fa052a7, one notes commit behind origin/main). The root clone of October history is still on the host, and a hand-run `nixos-rebuild --flake` against it rebuilds October.";
+      summary = "The activated generation is built from the checkout now (generation 345, c91730ad, one docs commit behind origin/main). The root clone of October history is still on the host, and a hand-run `nixos-rebuild --flake` against it rebuilds October.";
       refs = {
         hosts = ["delphi"];
         modules = ["hosts/delphi/infra-stack.nix"];
@@ -5085,16 +5085,16 @@
         docs = [".agents/deploy/hosts/delphi.md"];
       };
       body = ''
-        Working checkout, measured 2026-11-30 with `nixos-rebuild
-        list-generations`: generation 340, built 18:55 from 8fa052a7, while
-        `~/Documents/nixconfig` sits at a9cbc481 — one notes-only commit ahead.
+        Working checkout, measured 2026-12-01 with `nixos-rebuild
+        list-generations`: generation 345, built 21:42 from c91730ad, while
+        `~/Documents/nixconfig` sits at ed629462 — one docs-only commit ahead.
         The switch that built it ran from this checkout, so the deployed tree is
         the tracked tree and the 33-commit gap that f0a527ff reached alone is
         closed. Keep reading `git rev-list --count <gen-sha>..HEAD`: a clean
         `git status` and a green `checks:host` never proved the host was running
         the tree.
 
-        Root clone, still present 2026-11-30: `sudo git -C
+        Root clone, still present 2026-12-01: `sudo git -C
         /root/Documents/nixconfig log -1` reads main at e1216fa2 (2026-10-26),
         clean, `modules/secrets` uninitialised. It is a different history, not an
         older copy, and no unit or `/etc/nixos` file names it — the trap is a

@@ -177,6 +177,15 @@ Named buffers, the tmux 3.8 client-target trap, and agy's vim editor on Enter:
   with no such line. A stale large timer (`working… 4m 43s`) is not proof of BUSY.
 - **A freebuff "Submit" dialog needs `Enter` to confirm the task.** Pasted text
   with a `Submit` modal is not accepted until Enter; press it again if it persists.
+- **`pane-watch.sh` reads a *working* pane as IDLE when the busy marker is one
+  its regex does not know.** Verified 2026-12-01: a devin pane running tool calls
+  reported IDLE, and an agy pane mid-command (`Running command... 1s` under
+  `Working...`) reported UNKNOWN, because only `working...` / `Thinking ·` /
+  `Running tools ·` were matched. Before pasting a fresh brief into a pane the
+  watcher calls IDLE, grep the capture for the full marker set — `working...`,
+  `thinking...`, `Working...`, `Thinking ·`, `Running tools ·`, `Running
+  command`, `❭ Allow` — and treat any hit as BUSY. Pasting a brief into a working
+  pane queues a second task; that costs more than the extra capture.
 - **The pre-run snapshot is minutes stale: re-run `pane-watch.sh` right before acting, and again ~20 s after a paste.** One tick had three panes finish their turns (done rows naming commits and gates) while the snapshot still said BUSY; only the re-checks caught the two that had gone idle. Never drive from the snapshot alone.
 - **Devin's slash palette opens on the first `/` keystroke, and `Escape` closes it leaving `/cmd` in the composer.** Clear with `C-u` before pasting a brief, and do not press Enter on the palette to learn the mode: its description reads "Switch to bypass mode" whichever way the toggle will go, so it cannot tell you whether the command turns bypass on or off.
 - **A released session is not a dead pane.** Enter retries, `Esc` cancels. Wait

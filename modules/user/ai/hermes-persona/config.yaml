@@ -36,7 +36,7 @@ providers:
     discover_models: false
     models:
       - qwen/qwen3.8-27b:free
-      # - deepseek/deepseek-v4-flash-0731:free
+      # - moonshotai/kimi-k3.1-pro:free
   hiapi:
     api: https://api.hiapi.ai/v1
     key_env: HIAPI_API_KEY

@@ -43,27 +43,25 @@
         installed linux-image-6.1.0-57-amd64 6.1.192-3 since 2026-11-26. Gap is
         a year of stable fixes, mostly local privilege escalation: key-only ssh
         makes remote exploit unlikely, but any userspace service plus a stale
-        kernel is root. Cost is minutes of tunnel/agent downtime; recovery is
-        proven shape (units enabled, linger on, timers Persistent, no state to
-        lose). Approve = reboot outside 03:00-05:30; reject = accept exposure
-        in writing until next release.
-        D2 — administrator. Population: root (locked, PermitRootLogin no, inert
-        provisioning keys — keep). devji (pinned lane; %sudo dead while locked).
-        administrator (uid 1000, sudo, password SET, last changed 2026-11-27 —
-        same day devji locked; 16 wtmp logins: provisioning Dec 2024, serial
-        May 2026, one zero-minute ssh Nov 27 from a Telekom residential IP).
-        Readings: deliberate Nov 27 breakglass, or legacy provider surface. Key
-        material unresolvable here — ~/.ssh 0700, no root read, correctly.
-        Approve = documented breakglass + one-time root review of its
-        authorized_keys; reject = usermod -L administrator.
+        kernel is root. Approve = reboot outside 03:00-05:30; reject = accept
+        exposure in writing until next release.
+        D2 — administrator. Population: root (locked, PermitRootLogin no — keep)
+        devji (pinned lane; %sudo dead while locked). administrator (uid 1000,
+        sudo, password SET, last changed 2026-11-27 — same day devji locked; 16
+        wtmp logins: provisioning Dec 2024, serial May 2026, one zero-minute
+        ssh Nov 27 from a Telekom residential IP). Readings: deliberate Nov 27
+        breakglass, or legacy provider surface. Key material unresolvable here
+        — ~/.ssh 0700, no root read, correctly. Approve = documented breakglass
+        + one-time root review of authorized_keys; reject = usermod -L.
         Also: NAT forward 93.127.139.146:10033 was REFUSED during the audit
         though public logins succeeded that morning — provider flakiness.
-        Verdicts 2026-12-01 (operator, one line each): D1 APPROVED — reboot
-        executed 10:10 CST via logind, post-boot kernel evidence in xs. D2
-        APPROVED — documented breakglass; the one-time authorized_keys review
-        is a deliberate root act outside devji's pinned lane by design, so it
-        is the operator's hand or a root lane, never a devji process. Closes
-        when post-boot kernel and key-review evidence land here.
+        Verdicts 2026-12-01 (operator, one line each): D1 APPROVED, D2 APPROVED
+        as documented breakglass — its key review is a deliberate root act
+        outside devji's pinned lane by design, so it is the operator's hand or
+        a root lane, never a devji process.
+        D1 CLOSED 10:53 CST: operator rebooted; uname 6.1.0-57-amd64, zero
+        failed units, five user services active with pre-reboot sockets,
+        health endpoints ok, tailscale + vera chain live. D2 evidence pending.
       '';
     };
     flake-projection-audit-2026-11-28 = {

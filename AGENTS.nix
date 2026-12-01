@@ -8,7 +8,7 @@
       status = "OPEN";
       priority = "P2";
       date = "2026-12-01";
-      summary = "Live audit of lumi: sshd/ufw/unattended-upgrades/tunnel posture sound. sudo item CLOSED 2026-12-01 (pinned apt lane, 59a64389). Decision-ready: kernel reboot (running 6.1.119 vs installed 6.1.192) and the administrator account verdict (breakglass or lock) — one-line approve/reject each.";
+      summary = "Live audit of lumi: posture sound; sudo item CLOSED (pinned apt lane, 59a64389). Verdicts 2026-12-01: D1 kernel reboot APPROVED + executed, D2 administrator APPROVED as documented breakglass with the key review a deliberate root act. Closes on post-boot + review evidence.";
       refs = {
         modules = ["hosts/lumi.nix" "modules/user/ssh-fleet.nix"];
         tasks = ["lumi:debian:status" "lumi:maintenance:report"];
@@ -19,18 +19,15 @@
         unattended-upgrades current, services loopback/tailnet-bound, root
         locked — posture sound; brute-force noise cosmetic under key-only auth.
         Item 2 CLOSED (59a64389): devji sudo is the pinned apt lane, verified
-        both directions, pinned by checks:lumi-sudoers. D1/D3 decision-ready;
-        approve or reject each in one line.
-
+        both directions, pinned by checks:lumi-sudoers.
         D1 — kernel reboot. Running 6.1.0-28 (upstream 6.1.119, built 2024-11);
         installed linux-image-6.1.0-57-amd64 6.1.192-3 since 2026-11-26. Gap is
         a year of stable fixes, mostly local privilege escalation: key-only ssh
         makes remote exploit unlikely, but any userspace service plus a stale
         kernel is root. Cost is minutes of tunnel/agent downtime; recovery is
         proven shape (units enabled, linger on, timers Persistent, no state to
-        lose). Approve = reboot at an operator-chosen moment outside
-        03:00-05:30; reject = accept exposure in writing until next release.
-
+        lose). Approve = reboot outside 03:00-05:30; reject = accept exposure
+        in writing until next release.
         D2 — administrator. Population: root (locked, PermitRootLogin no, inert
         provisioning keys — keep). devji (pinned lane; %sudo dead while locked).
         administrator (uid 1000, sudo, password SET, last changed 2026-11-27 —
@@ -40,11 +37,14 @@
         material unresolvable here — ~/.ssh 0700, no root read, correctly.
         Approve = documented breakglass + one-time root review of its
         authorized_keys; reject = usermod -L administrator.
-
         Also: NAT forward 93.127.139.146:10033 was REFUSED during the audit
-        though public logins succeeded that morning — provider flakiness the
-        lumi.bountystash.com fallback inherits. Exit: one line per decision
-        recorded here, then the note closes.
+        though public logins succeeded that morning — provider flakiness.
+        Verdicts 2026-12-01 (operator, one line each): D1 APPROVED — reboot
+        executed 10:10 CST via logind, post-boot kernel evidence in xs. D2
+        APPROVED — documented breakglass; the one-time authorized_keys review
+        is a deliberate root act outside devji's pinned lane by design, so it
+        is the operator's hand or a root lane, never a devji process. Closes
+        when post-boot kernel and key-review evidence land here.
       '';
     };
     flake-projection-audit-2026-11-28 = {

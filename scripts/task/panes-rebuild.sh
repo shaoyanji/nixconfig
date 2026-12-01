@@ -6,7 +6,9 @@
 # agent each window runs, the host it runs on, and — for a remote window — the
 # tmux session to attach-or-create. No address is spelled anywhere in this
 # script: the ssh target and port come off the host row, so a moved host is one
-# inventory edit and the session follows.
+# inventory edit and the session follows. A window whose host is only reachable
+# through another host carries `via` plus the `alias` that resolves there, and
+# the command becomes two hops instead of one guessed address.
 #
 #   panes-rebuild.sh [plan|apply]     # default plan; APPLY=1 also means apply
 #
@@ -87,14 +89,34 @@ for w in "${windows[@]}"; do
     remote_session=$(jq -r '.session // ""' <<<"$w")
     [ -n "$remote_session" ] ||
       die "window $idx ('$name') is on $host but names no remote tmux session"
+    rw=$(jq -r '.remote_window // ""' <<<"$w")
     port=$(jq -r '.port // 0' <<<"$w")
-    ssh_argv=(ssh -t)
-    [ "$port" = "0" ] || ssh_argv+=(-p "$port")
-    ssh_argv+=("$(jq -r '.ssh' <<<"$w")" tmux new-session -A -s "$remote_session" -c "$dir" "$cmd")
-    if [ "$port" = "0" ]; then
-      disp="ssh -t $(jq -r '.ssh' <<<"$w") tmux new-session -A -s $remote_session -c $dir '$cmd'"
+    via=$(jq -r '.via // ""' <<<"$w")
+    hop=$(jq -r '.ssh' <<<"$w")
+    rhop=$(jq -r '.ssh_remote // ""' <<<"$w")
+    # The attach itself: create-or-attach the named session, then select the
+    # named window when the roster records one, so a restart lands on the lane
+    # the roster means rather than on whatever tmux last showed.
+    tmux_argv=(tmux new-session -A -s "$remote_session" -c "$dir" "$cmd")
+    tmux_disp="tmux new-session -A -s $remote_session -c $dir '$cmd'"
+    if [ -n "$rw" ]; then
+      tmux_argv+=(';' select-window -t "$remote_session:$rw")
+      tmux_disp="$tmux_disp \\; select-window -t $remote_session:$rw"
+    fi
+    pflag=""
+    [ "$port" = "0" ] || pflag=" -p $port"
+    if [ -n "$via" ]; then
+      via_port=$(jq -r '.via_port // 0' <<<"$w")
+      vflag=""
+      [ "$via_port" = "0" ] || vflag=" -p $via_port"
+      inner=(ssh -t${pflag} "$rhop" "${tmux_argv[@]}")
+      innerstr=$(printf '%q ' "${inner[@]}")
+      innerstr=${innerstr% }
+      ssh_argv=(ssh -t${vflag} "$hop" "$innerstr")
+      disp="ssh -t$vflag $hop \"ssh -t$pflag $rhop $tmux_disp\""
     else
-      disp="ssh -t -p $port $(jq -r '.ssh' <<<"$w") tmux new-session -A -s $remote_session -c $dir '$cmd'"
+      ssh_argv=(ssh -t${pflag} "$hop" "${tmux_argv[@]}")
+      disp="ssh -t$pflag $hop $tmux_disp"
     fi
     cmdstr=$(printf '%q ' "${ssh_argv[@]}")
     cmdstr=${cmdstr% }
@@ -148,12 +170,33 @@ fi
 # Identity, before the session: an address is only trusted once the box behind
 # it answers with the hostname the roster recorded, so a shared endpoint that
 # flips hosts fails here instead of producing a session on the wrong machine.
+# A jump window is probed through its jump, because the alias resolves there.
+probe_remote() {
+  local winj=$1
+  shift
+  local hop rport rvia rvia_port rinner
+  hop=$(jq -r '.ssh' <<<"$winj")
+  rport=$(jq -r '.port // 0' <<<"$winj")
+  rvia=$(jq -r '.via // ""' <<<"$winj")
+  rvia_port=$(jq -r '.via_port // 0' <<<"$winj")
+  local base=(ssh -t -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=8)
+  if [ -z "$rvia" ]; then
+    [ "$rport" = "0" ] || base+=(-p "$rport")
+    "${base[@]}" "$hop" "$@"
+    return
+  fi
+  local inner=(ssh -t -o BatchMode=yes -o ConnectTimeout=8)
+  [ "$rport" = "0" ] || inner+=(-p "$rport")
+  inner+=("$(jq -r '.ssh_remote' <<<"$winj")" "$@")
+  rinner=$(printf '%q ' "${inner[@]}")
+  rinner=${rinner% }
+  [ "$rvia_port" = "0" ] || base+=(-p "$rvia_port")
+  "${base[@]}" "$hop" "$rinner"
+}
 for p in "${plan[@]}"; do
   IFS='|' read -r idx name host _dir status _target _disp _cmdstr <<<"$p"
   [ "$status" = ssh ] || continue
-  seen=$(ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=8 \
-    "$(jq -r '.ssh' <<<"$(jq -c --argjson i "$idx" '.windows[] | select(.window == $i)' <<<"$roster")")" \
-    hostname 2>/dev/null) || seen=""
+  seen=$(probe_remote "$(jq -c --argjson i "$idx" '.windows[] | select(.window == $i)' <<<"$roster")" hostname 2>/dev/null) || seen=""
   if [ "$seen" != "$host" ]; then
     printf 'panes-rebuild: window %s target answers hostname=%s, roster says %s; refusing to attach\n' \
       "$idx" "${seen:-nothing}" "$host" >&2

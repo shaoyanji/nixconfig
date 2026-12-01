@@ -50,7 +50,7 @@ reads `hosts.<h>.network.mac` from the compiled artifact.
 | `[[hosts.<name>.network.links]]` | `label`, `port`, `scheme` (`http`/`https`, default `https`), `path`, `note` — a clickable tailnet endpoint |
 | `[hosts.<name>.software]` | `module_chain`, `impermanence`, `key_services`, `traits` |
 | `[hosts.<name>.persona]` | `title`, `system_prompt_hint`, `compute_tier`, `allowed_tasks`, `constraints` |
-| `[panes]` | `host` (the box that owns the session), `session`, `workdir`, and `[[panes.windows]]` rows: `window`, `name`, `agent`, `host`, `session`, `dir`, `command`, `note` |
+| `[panes]` | `host` (the box that owns the session), `session`, `workdir`, and `[[panes.windows]]` rows: `window`, `name`, `agent`, `host`, `via`, `alias`, `alias_port`, `session`, `remote_window`, `dir`, `command`, `note` |
 
 A `network.links` row is what the docs site and the service portal render as a
 clickable card; the URL is compiled from `tailscale_hostname` + `tailnet_domain` +
@@ -66,15 +66,22 @@ session and is the only box `task agents:panes:rebuild` will apply on, and each
 window on another host, that `host` and the tmux `session` to attach-or-create.
 A window's ssh target and port are compiled from its host row, so the roster
 never spells an address and a moved host is one edit. An address becomes a
-target only when exactly one host claims it: `93.127.139.146:10033` is declared
-by both lumi and the preserved zeno, so it is never used, and a window whose
-host has no unclaimed address compiles to `unproven` and prints its `why`
-instead of an address — `agents:panes:rebuild` refuses to apply one. A window
-with no `host` at all must carry `why` for the same reason. An address is not
-proof of the filesystem behind it: the forward on lumi's endpoint presents
-lumi's own host keys while the lane it reaches holds neither lumi's tmux session
-nor its checkout, so an unnamed lane stays `unproven` instead of acquiring a
-plausible host. Like `[repos.*]` it
+target only when exactly one host claims it, and a window whose host has no
+unclaimed address compiles to `unproven` and prints its reason instead of an
+address — `agents:panes:rebuild` refuses to apply one. A window with no `host`
+at all must carry `why` for the same reason.
+
+A host reachable only through another host is declared, not guessed: `via` names
+the host that carries the forward, `alias` is the address that resolves *there*
+(plus `alias_port` when it is not 22), `session` and `remote_window` name what
+to attach. Vera is the case this exists for — it holds no address this fleet can
+reach, and `vera-elven-goddess.lt.internal` resolves only inside lumi's
+generated config, so window 3 compiles to `lumi → dev@vera-elven-goddess.lt.internal`
+and runs as two hops. The jump itself must resolve by the same uniqueness rule,
+and the window still claims no direct reachability: a `via` window is proven as
+a path, not as an address. An address is also not proof of the filesystem
+behind it: `93.127.139.146:10033` presents lumi's own host keys while the lane
+behind it is vera's, which is why that endpoint is claimed by no host row. Like `[repos.*]` it
 is a registry, not a device: no derived count, catalog row, deploy or warm path.
 
 `builder` names the one host allowed to build and deploy this one, by hostname.

@@ -202,6 +202,16 @@
       name = mkOption {type = types.str;};
       agent = str "";
       host = str "";
+      via = str "";
+      alias = str "";
+      alias_port = mkOption {
+        type = types.nullOr types.int;
+        default = null;
+      };
+      remote_window = mkOption {
+        type = types.nullOr types.int;
+        default = null;
+      };
       session = str "";
       dir = str "";
       command = mkOption {type = types.str;};
@@ -372,16 +382,8 @@
       if unique == []
       then null
       else builtins.head unique;
-    because =
-      if host == ""
-      then
-        "no roster host names this lane"
-        + (
-          if win.why != ""
-          then ": ${win.why}"
-          else ""
-        )
-      else if candidates == []
+    directWhy =
+      if candidates == []
       then "'${host}' declares no reachable address (no tailscale_ip, lan_ip or nat_ip), so only a forward reaches it"
       else
         "every address of '${host}' is also claimed by another host ("
@@ -389,32 +391,121 @@
           |> map (c: "${c.address} = ${builtins.concatStringsSep "/" (hostsClaiming c.address)}")
           |> builtins.concatStringsSep ", ")
         + ")";
+
+    jump = win.via;
+    jumpRow =
+      if jump == ""
+      then null
+      else hosts.${jump}
+        or (throw "panes: window ${toString win.window} ('${win.name}') names jump host '${jump}', which inventory.toml does not carry");
+    jumpNet =
+      if jumpRow == null
+      then null
+      else jumpRow.network;
+    jumpPort =
+      if jumpNet == null || jumpNet.nat_ssh_port == null
+      then 22
+      else jumpNet.nat_ssh_port;
+    jumpCandidates =
+      if jumpRow == null
+      then []
+      else
+        lib.optional (jumpNet.tailscale_ip != "") {
+          address = jumpNet.tailscale_ip;
+          port = 0;
+        }
+        ++ lib.optional (jumpNet.lan_ip != "") {
+          address = jumpNet.lan_ip;
+          port = 0;
+        }
+        ++ lib.optional (jumpNet.nat_ip != "") {
+          address = "${jumpNet.nat_ip}:${toString jumpPort}";
+          port = jumpPort;
+        };
+    jumpUnique =
+      jumpCandidates
+      |> builtins.filter (c: hostsClaiming c.address == [jump]);
+    jumpChosen =
+      if jumpUnique == []
+      then null
+      else builtins.head jumpUnique;
+    jumpUser =
+      if jumpRow == null || jumpRow.users == []
+      then "devji"
+      else lib.head jumpRow.users;
+    aliasPort =
+      if win.alias_port == null
+      then 0
+      else win.alias_port;
+    problem =
+      if local
+      then ""
+      else if jump != ""
+      then
+        (
+          if jumpChosen == null
+          then "'${jump}' carries the forward for this window but declares no reachable address of its own"
+          else ""
+        )
+        + (
+          if win.alias == ""
+          then
+            (
+              if jumpChosen == null
+              then "; "
+              else ""
+            )
+            + "window names jump '${jump}' but no alias to reach on it"
+          else ""
+        )
+      else if host == ""
+      then
+        "no roster host names this lane"
+        + (
+          if win.why != ""
+          then ": ${win.why}"
+          else ""
+        )
+      else if chosen == null
+      then directWhy
+      else "";
   in
     win
     // {
-      inherit host user local;
+      inherit host user local jump;
       dir =
         if win.dir != ""
         then win.dir
         else panesRaw.workdir;
-      unproven = !local && chosen == null;
-      because =
-        if local || chosen != null
-        then ""
-        else because;
+      unproven = problem != "";
+      because = problem;
       port =
-        if chosen == null
+        if local || problem != ""
         then 0
+        else if jump != ""
+        then aliasPort
         else chosen.port;
+      via_port =
+        if jump != "" && problem == ""
+        then jumpChosen.port
+        else 0;
       ssh =
-        if local || chosen == null
+        if problem != "" || local
         then ""
+        else if jump != ""
+        then "${jumpUser}@${jumpChosen.address}"
         else "${user}@${chosen.address}";
+      ssh_remote =
+        if jump != "" && problem == ""
+        then "${user}@${win.alias}"
+        else "";
       target =
         if local
         then "${panesRaw.host} (local)"
-        else if chosen == null
+        else if problem != ""
         then "unproven"
+        else if jump != ""
+        then "${jump} → ${user}@${win.alias}"
         else "${user}@${chosen.address}";
     };
 

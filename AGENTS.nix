@@ -2,6 +2,46 @@
 {
   schemaVersion = 1;
   notes = {
+    lumi-security-audit-2026-12-01 = {
+      title = "lumi security audit: kernel 29 releases stale, NOPASSWD sudo, administrator account unreviewed";
+      kind = "open";
+      status = "OPEN";
+      priority = "P2";
+      date = "2026-12-01";
+      summary = "Live audit of lumi: sshd/ufw/unattended-upgrades/tunnel posture is sound, but the running kernel is 6.1.0-28 while 6.1.0-57 sits installed (reboot pending, a year of kernel CVEs), devji holds NOPASSWD:ALL sudo on an internet-facing box, and the uid-1000 administrator account (sudo member, password set) has never been reviewed.";
+      refs = {
+        modules = ["hosts/lumi.nix" "modules/user/ssh-fleet.nix"];
+        tasks = ["lumi:debian:status" "lumi:maintenance:report"];
+        docs = [];
+      };
+      body = ''
+        Measured on lumi 2026-12-01. Sound: sshd key-only with the fleet user
+        CA trusted, ufw active (INPUT DROP, only 22/tcp), no failed units,
+        unattended-upgrades current with zero pending upgrades, cloudflared
+        token env-only, all user services loopback or tailnet-bound, root
+        locked, no empty passwords, no tailscale serve/funnel exposure.
+        Brute-force noise on the NAT port is cosmetic under key-only auth.
+
+        Three operator decisions, in order:
+        1. REBOOT for the kernel. 6.1.0-28 (2024-11) running, 6.1.0-57
+           installed. unattended-upgrades cannot activate a kernel; until the
+           reboot every CVE fixed in those 29 point releases is live.
+        2. Scope /etc/sudoers.d/90-devji. NOPASSWD:ALL means any devji process
+           (zeroclaw, an agent pane, a hijacked user unit) is one command from
+           root. lumi-control debian-update only needs apt; a Cmnd spec
+           covers it. It is imperative Debian state — HM cannot declare it.
+        3. Review the administrator account: password set, sudo member, last
+           login 2026-11-27, its ~/.ssh unreadable even to devji. Keep and
+           audit it, or lock it; a second unreviewed sudoer is pure surface.
+
+        Also noted: NAT forward 93.127.139.146:10033 was REFUSED during the
+          audit although public-key logins from a public IP succeeded the same
+          morning — the provider forward is flaky or source-filtered, so the
+          lumi.bountystash.com ssh fallback in user.ssh-fleet inherits that
+          flakiness. Exit: reboot lands, sudoers scoped or explicitly accepted,
+          administrator decision recorded here.
+      '';
+    };
     flake-projection-audit-2026-11-28 = {
       title = "All 32 projected host configurations evaluate; the monolithic check stays refused";
       kind = "open";

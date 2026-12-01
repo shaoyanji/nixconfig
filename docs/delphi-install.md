@@ -225,9 +225,10 @@ curl -sS --resolve delphi.bountystash.com:443:92.5.115.103 \
   -o /dev/null -w '%{http_code} verify=%{ssl_verify_result}\n' https://delphi.bountystash.com/healthz
 ```
 
-`task checks:dns:failover` does **not** cover this host: it reads the LAN `resolvers`
-group out of frieren's declaration and probes a LAN zone. The tailnet group is verified
-with `dig` against `10.99.0.53`.
+`task checks:dns:failover` covers this host's client fallback: delphi declares its local
+resolver first and frieren's tailnet node second, while frieren declares delphi after its
+VRRP resolver. The LAN group and VIP ownership still come from frieren's declaration. The
+tailnet group is verified with `dig` against `10.99.0.53`.
 
 ## DoT upstreams (2026-11-05)
 

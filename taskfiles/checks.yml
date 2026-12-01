@@ -2399,16 +2399,16 @@ tasks:
     desc: Verify the DNS resolver group answers the wildcard zone and can fail over (HC-3)
     summary: >
       Reads profiles.dnsFailover from HOST (frieren), digs the wildcard zone at
-      every resolver, and proves the VIP has one owner (two MACs, or a duplicate);
-      one copy here is healthy, a second fails. The fixture replays a two-owner
-      state (exit 1, both named) and a single-owner state (exit 0) offline first.
-      The client half reads profiles.dnsClient from CLIENT and proves libc falls
-      over a blackholed first server, with a control. Exit 0 = clean, 1 = duplicate,
-      resolver or client failure, 2 = unevaluable.
-      Vars: HOST=, RESOLVERS=, NAME=, VIP=, CLIENT=.
+      every resolver, and proves the VIP has one owner; the offline fixture
+      replays duplicate and single-owner states first. The client half reads
+      networking.nameservers for CLIENTS (default frieren delphi), requires an
+      independent resolver and a zone answer, probes every entry, and proves
+      libc falls past a blackholed first server through the declared chain,
+      with a control. Exit 0 clean, 1 drift, 2 unevaluable. Vars: HOST=,
+      RESOLVERS=, NAME=, VIP=, CLIENTS=, CLIENT=.
     cmds:
       - bash tests/dns-failover/run.sh
-      - HOST={{.HOST | default "frieren"}} RESOLVERS="{{.RESOLVERS | default ""}}" NAME="{{.NAME | default ""}}" IFACE={{.IFACE | default ""}} CLIENT="{{.CLIENT | default ""}}" bash scripts/task/dns-failover-check.sh
+      - HOST={{.HOST | default "frieren"}} RESOLVERS="{{.RESOLVERS | default ""}}" NAME="{{.NAME | default ""}}" IFACE={{.IFACE | default ""}} CLIENTS="{{.CLIENTS | default ""}}" CLIENT="{{.CLIENT | default ""}}" bash scripts/task/dns-failover-check.sh
 
   checks:dns:pool:
     desc: Fail when a declared DNS resolver address sits inside the LAN DHCP pool

@@ -188,78 +188,117 @@ done
 echo
 
 # --- client-side failover: the property the group exists to provide -----------
-CLIENT="${CLIENT:-aristotle}"
+CLIENTS="${CLIENTS:-${CLIENT:-frieren delphi}}"
 # RFC 5737 TEST-NET-1: a server that can never answer, so the first entry the
 # client is handed is dead by construction and no live service is touched.
 BLACKHOLE="${BLACKHOLE:-192.0.2.1}"
 client_fail=""
 client_note=""
-client_zone_ok=0
-client_resolvers=()
-if client_json="$(nix eval --json --extra-experimental-features 'nix-command flakes' \
-    ".?submodules=1#nixosConfigurations.${CLIENT}.config.profiles.dnsClient" 2>/dev/null)"; then
-  if [ "$(jq -r '.enable // false' <<<"$client_json")" = "true" ]; then
-    mapfile -t client_resolvers < <(jq -r '.resolvers[]?' <<<"$client_json")
-  else
-    client_note="${CLIENT} does not enable profiles.dnsClient"
-  fi
-else
-  client_note="${CLIENT} did not evaluate"
-fi
+
+is_loopback() {
+  case "$1" in
+    127.* | ::1) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+inventory_json="$(nix eval --json --extra-experimental-features 'nix-command flakes' '.#inventory.hosts' 2>/dev/null || printf '{}')"
 
 if [ "$SKIP_CLIENT" = "1" ]; then
   echo "NOTE  client half skipped (SKIP_CLIENT=1)"
-elif [ "${#client_resolvers[@]}" -gt 0 ]; then
-  echo "client ${CLIENT}: ${client_resolvers[*]}"
-  for r in "${client_resolvers[@]}"; do
-    query="$r"
-    is_local "$r" && query=127.0.0.1
-    pub="$(dig +short +time=2 +tries=1 -4 "@${query}" one.one.one.one A 2>/dev/null | grep -E '^[0-9.]+$' | head -n1)"
-    zone_answer="$(dig +short +time=2 +tries=1 -4 "@${query}" "${probe}" A 2>/dev/null | grep -E '^[0-9.]+$' | head -n1)"
-    if [ "$zone_answer" = "$expect" ]; then client_zone_ok=$((client_zone_ok + 1)); fi
-    if [ -z "$pub" ]; then
-      echo "FAIL  client entry ${r} answers no public name — a resolver the client cannot use"
-      client_fail="${client_fail}${r}:public "
-    elif [ "$zone_answer" = "$expect" ]; then
-      echo "OK    client entry ${r} answers public names and the zone"
+else
+  for client in $CLIENTS; do
+    client_resolvers=()
+    if client_json="$(nix eval --json --extra-experimental-features 'nix-command flakes' \
+        ".?submodules=1#nixosConfigurations.${client}.config.networking.nameservers" 2>/dev/null)"; then
+      mapfile -t client_resolvers < <(jq -r '.[]?' <<<"$client_json")
     else
-      echo "NOTE  client entry ${r} answers public names but not ${probe} — a fallback that silently drops every .lan name"
+      client_note="${client_note:+${client_note}; }${client} did not evaluate"
+      echo "WARN  client ${client} did not evaluate"
+      continue
+    fi
+
+    echo "client ${client}: ${client_resolvers[*]:-<none declared>}"
+    if [ "${#client_resolvers[@]}" -eq 0 ]; then
+      echo "FAIL  client ${client} declares no resolvers"
+      client_fail="${client_fail}${client}:none "
+      continue
+    fi
+
+    client_zone_ok=0
+    client_independent=""
+    client_tailnet_ip="$(jq -r --arg client "$client" '.[$client].network.tailscale_ip // empty' <<<"$inventory_json")"
+    for r in "${client_resolvers[@]}"; do
+      if ! is_loopback "$r" && [ "$r" != "$client_tailnet_ip" ]; then
+        client_independent="${client_independent}${r} "
+      fi
+      query="$r"
+      probe_as=""
+      if is_loopback "$r"; then
+        if [ "$client" = "$(hostname)" ]; then
+          query=127.0.0.1
+        elif [ -n "$client_tailnet_ip" ]; then
+          query="$client_tailnet_ip"
+          probe_as=" (loopback on ${client}, probed as ${query})"
+        fi
+      elif is_local "$r"; then
+        query=127.0.0.1
+      fi
+      pub="$(dig +short +time=2 +tries=1 -4 "@${query}" one.one.one.one A 2>/dev/null | grep -E '^[0-9.]+$' | head -n1)"
+      zone_answer="$(dig +short +time=2 +tries=1 -4 "@${query}" "${probe}" A 2>/dev/null | grep -E '^[0-9.]+$' | head -n1)"
+      if [ "$zone_answer" = "$expect" ]; then client_zone_ok=$((client_zone_ok + 1)); fi
+      if [ -z "$pub" ]; then
+        echo "FAIL  ${client} entry ${r} answers no public name — a resolver the client cannot use${probe_as}"
+        client_fail="${client_fail}${client}:${r}:public "
+      elif [ "$zone_answer" = "$expect" ]; then
+        echo "OK    ${client} entry ${r} answers public names and the zone${probe_as}"
+      else
+        echo "NOTE  ${client} entry ${r} answers public names but not ${probe} — a fallback that silently drops every .lan name${probe_as}"
+      fi
+    done
+
+    if [ "${#client_resolvers[@]}" -lt 2 ]; then
+      echo "FAIL  client ${client} declares one resolver — one address to lose is a single point, not failover"
+      client_fail="${client_fail}${client}:single "
+    fi
+    if [ -z "$client_independent" ]; then
+      echo "FAIL  client ${client} has no independent resolver entry — loopback and its own node address are the same service it can lose"
+      client_fail="${client_fail}${client}:no-independent "
+    fi
+    if [ "$client_zone_ok" -eq 0 ]; then
+      echo "FAIL  no entry ${client} declares answers the zone — a client that falls over loses every .lan name"
+      client_fail="${client_fail}${client}:no-zone "
+    fi
+
+    if [ "${#client_resolvers[@]}" -ge 2 ] && [ -n "$client_independent" ]; then
+      if command -v unshare >/dev/null 2>&1 && command -v getent >/dev/null 2>&1; then
+        nss="$(mktemp)"
+        rc_dead="$(mktemp)"
+        rc_pair="$(mktemp)"
+        printf 'hosts: files dns\n' >"$nss"
+        printf 'nameserver %s\noptions timeout:1 attempts:1\n' "$BLACKHOLE" >"$rc_dead"
+        printf 'nameserver %s\n' "$BLACKHOLE" >"$rc_pair"
+        for r in "${client_resolvers[@]:1}"; do
+          printf 'nameserver %s\n' "$r" >>"$rc_pair"
+        done
+        printf 'options timeout:1 attempts:1\n' >>"$rc_pair"
+        if ! timeout 15 unshare -rm bash -c "mount --bind '$nss' /etc/nsswitch.conf && mount --bind '$rc_dead' /etc/resolv.conf && echo ns-ok" 2>/dev/null | grep -q ns-ok; then
+          client_note="${client_note:+${client_note}; }cannot mount a private resolv.conf here, client failover unproven"
+        elif timeout 15 unshare -rm bash -c "mount --bind '$nss' /etc/nsswitch.conf && mount --bind '$rc_dead' /etc/resolv.conf && getent -s dns hosts one.one.one.one" >/dev/null 2>&1; then
+          echo "FAIL  the blackhole control answered — the failover proof would be empty"
+          client_fail="${client_fail}control "
+        elif answer="$(timeout 15 unshare -rm bash -c "mount --bind '$nss' /etc/nsswitch.conf && mount --bind '$rc_pair' /etc/resolv.conf && getent -s dns hosts one.one.one.one" 2>/dev/null)" && [ -n "$answer" ]; then
+          echo "OK    client ${client} handed ${BLACKHOLE} first still resolves through its declared fallback chain"
+        else
+          echo "FAIL  client ${client} did not fall over from ${BLACKHOLE} through its declared fallback chain"
+          client_fail="${client_fail}${client}:nofallback "
+        fi
+        rm -f "$nss" "$rc_dead" "$rc_pair"
+      else
+        client_note="${client_note:+${client_note}; }unshare or getent unavailable, client failover unproven"
+      fi
     fi
   done
-  if [ "${#client_resolvers[@]}" -lt 2 ]; then
-    echo "FAIL  client ${CLIENT} declares one resolver — one address to lose is a single point, not failover"
-    client_fail="${client_fail}${CLIENT}:single "
-  fi
-  if [ "$client_zone_ok" -eq 0 ]; then
-    echo "FAIL  no entry ${CLIENT} declares answers the zone — a client that falls over loses every .lan name"
-    client_fail="${client_fail}${CLIENT}:no-zone "
-  fi
-
-  last="${client_resolvers[${#client_resolvers[@]} - 1]}"
-  if command -v unshare >/dev/null 2>&1 && command -v getent >/dev/null 2>&1; then
-    nss="$(mktemp)"
-    rc_dead="$(mktemp)"
-    rc_pair="$(mktemp)"
-    printf 'hosts: files dns\n' >"$nss"
-    printf 'nameserver %s\noptions timeout:1 attempts:1\n' "$BLACKHOLE" >"$rc_dead"
-    printf 'nameserver %s\nnameserver %s\noptions timeout:1 attempts:1\n' "$BLACKHOLE" "$last" >"$rc_pair"
-    if ! timeout 15 unshare -rm bash -c "mount --bind '$nss' /etc/nsswitch.conf && mount --bind '$rc_dead' /etc/resolv.conf && echo ns-ok" 2>/dev/null | grep -q ns-ok; then
-      client_note="${client_note:+${client_note}; }cannot mount a private resolv.conf here, client failover unproven"
-    elif timeout 15 unshare -rm bash -c "mount --bind '$nss' /etc/nsswitch.conf && mount --bind '$rc_dead' /etc/resolv.conf && getent -s dns hosts one.one.one.one" >/dev/null 2>&1; then
-      echo "FAIL  the blackhole control answered — the failover proof would be empty"
-      client_fail="${client_fail}control "
-    elif answer="$(timeout 15 unshare -rm bash -c "mount --bind '$nss' /etc/nsswitch.conf && mount --bind '$rc_pair' /etc/resolv.conf && getent -s dns hosts one.one.one.one" 2>/dev/null)" && [ -n "$answer" ]; then
-      echo "OK    a client handed ${BLACKHOLE} first and ${last} second still resolves — libc fell over"
-    else
-      echo "FAIL  a client did not fall over from ${BLACKHOLE} to ${last}"
-      client_fail="${client_fail}${last}:nofallback "
-    fi
-    rm -f "$nss" "$rc_dead" "$rc_pair"
-  else
-    client_note="${client_note:+${client_note}; }unshare or getent unavailable, client failover unproven"
-  fi
-elif [ -n "$client_note" ]; then
-  echo "WARN  client half skipped: ${client_note}"
 fi
 echo
 

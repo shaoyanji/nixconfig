@@ -134,7 +134,8 @@ conventions:
 5. **Not leasable.** A DHCP lease on the VIP is an owner, and Nix cannot revoke it:
    measured 2026-11-29, keepalived held `.50/32` on `enp1s0` while the Wi-Fi profile
    (`ipv4.method=auto`) leased `.50/24` to `wlp2s0`, so this host answered ARP for its
-   own VIP twice. The check reads `ip` for that duplicate; `arping` cannot see it.
+   own VIP twice. The Wi-Fi profile is manual `.98/24`; the dispatcher still removes a
+   duplicate if one appears. The check reads `ip` for that duplicate; `arping` cannot see it.
 
 With the pool at `.100`–`.200`, `.25`, `.9` and `.50` all sit in the static block
 and the gate passes; the same command with `POOL=192.168.3.20-192.168.3.200` exits 1
@@ -244,9 +245,10 @@ dnsmasq's `interface=enp1s0` scoping drops it.
 The priorities are arithmetic: the track script takes 60 off a failing node, so a
 demoted primary must land **below** the secondary (`primaryPriority - 60 <
 secondaryPriority`); frieren at 150 drops to 90, under minyx's 100, and at minyx's
-old 1 nothing moved. The client half is proven too: `checks:dns:failover` gives
-libc a blackholed server first and the last entry second (private namespace, with
-a control), and names an entry that answers public names but not the zone.
+old 1 nothing moved. The client half is proven too: `checks:dns:failover` reads
+`networking.nameservers` for frieren and delphi, requires independent and zone-capable
+entries, probes each, and gives libc a blackholed first server plus the declared chain
+(private namespace, with a control). Public-only fallback is named, not zone coverage.
 
 "It built" and "it was declared" are not failover. The takeover must be observed in
 both directions — a VIP that moves out and stays out is half a failover:
@@ -390,9 +392,7 @@ consistent by accident rather than by configuration.
 * `modules/net/dns/failover.nix` — the module
 * `modules/net/dns/tailnet-address.nix` — the `lo` bind + composed advertisement
 * `modules/config/tailnet-policy.hujson` — the tailnet policy mirror (`autoApprovers`)
-* `scripts/task/tailnet-routes.sh` — `ops:tailnet:routes` / `ops:tailnet:approve`
-* `scripts/task/tailnet-policy.sh` — `ops:tailnet:policy` / `ops:tailnet:policy:apply`
-* `scripts/task/tailnet-dns.sh` — `ops:tailnet:dns` (nameserver set, classification, probes)
+* `scripts/task/tailnet-{routes,policy,dns}.sh` — route, policy and nameserver gates
 * `scripts/task/lib/tailnet-api.sh` — token resolution shared by all three
 * `scripts/task/dns-failover-check.sh` — the check behind `checks:dns:failover`
 * `scripts/task/dns-pool-check.sh` — the check behind `checks:dns:pool`

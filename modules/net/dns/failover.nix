@@ -36,7 +36,7 @@
   # assertion below proves the subtraction actually crosses the peer.
   demoteWeight = 60;
 
-  hostServers = lib.unique (["127.0.0.1"] ++ cfg.resolvers ++ lib.optional (cfg.virtualIp != null) cfg.virtualIp);
+  hostServers = lib.unique (["127.0.0.1"] ++ cfg.resolvers ++ lib.optional (cfg.virtualIp != null) cfg.virtualIp ++ cfg.hostFallbackResolvers);
 in {
   options.profiles.dnsFailover = {
     enable = lib.mkEnableOption "the role-based DNS resolver stack (HC-3)";
@@ -100,6 +100,17 @@ in {
         Ordered resolver addresses clients should be configured with, primary
         first. Advisory: the module does not push these to clients. They exist so
         the runbook and `checks:dns:failover` read the group from one place.
+      '';
+    };
+
+    hostFallbackResolvers = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [];
+      example = ["100.123.145.53"];
+      description = ''
+        Resolver addresses this host itself uses after its own listener and the
+        client-facing group. These are for the host as a DNS client, so they are
+        not handed to LAN clients and do not need to answer {option}`zone`.
       '';
     };
 

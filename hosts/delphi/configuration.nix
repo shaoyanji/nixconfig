@@ -684,7 +684,7 @@ in {
   networking.networkmanager.dns = lib.mkForce "none";
   networking.nameservers = [
     "127.0.0.1"
-    "::1"
+    config.fleet.inventory.hosts.frieren.network.tailscale_ip
   ];
 
   # No client can prelogin at the vault's own port: cli refuses http, the *.frieren.lan cert lives on

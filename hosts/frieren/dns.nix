@@ -34,8 +34,8 @@
   # stops answering the zone — the probe's -60 drops this node to 90, under minyx's 100. Both halves must deploy together — the 2026-10-27 outage was one half
   # live on an address nobody had reserved. `192.168.3.50` is not this host's `.25` and not minyx's
   # `.9`: a VIP duplicating an address already on the wire is a duplicate, not redundancy, and a
-  # lease naming it is an owner too — the router leases `.50` to `wlp2s0`, so nor is it outside the
-  # pool. Unicast peers; `checks:dns:failover` and docs/dns-failover.md (§Choosing the VIP).
+  # lease naming it is an owner too — `.98` is the Wi-Fi identity, so `.50` must never appear there.
+  # Unicast peers; `checks:dns:failover` and docs/dns-failover.md (§Choosing the VIP).
   profiles.dnsFailover = {
     enable = true;
     role = "primary";
@@ -45,6 +45,7 @@
     # The VIP is the only resolver clients are configured with; `.25` stays what
     # every *.frieren.lan record points at.
     resolvers = ["192.168.3.50"];
+    hostFallbackResolvers = [config.fleet.inventory.hosts.delphi.network.tailscale_ip];
     virtualIp = "192.168.3.50";
     virtualRouterId = 50;
     unicastPeers = ["192.168.3.3"];

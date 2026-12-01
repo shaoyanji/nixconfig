@@ -13,6 +13,41 @@
   fleetMenu = import self.modules."scripts.fleet-menu" {inherit pkgs;};
   appimageMenu = import self.modules."scripts.appimage-menu" {inherit pkgs;};
 
+  screenshot = pkgs.writeShellApplication {
+    name = "dwl-screenshot";
+    runtimeInputs = with pkgs; [
+      coreutils
+      grim
+      libnotify
+      slurp
+      wl-clipboard
+    ];
+    text = ''
+      set -euo pipefail
+
+      mode="''${1:-region}"
+      dir="''${SCREENSHOT_DIR:-$HOME/Pictures/Screenshots}"
+      mkdir -p "$dir"
+      file="$dir/$(date +%Y-%m-%d-%H%M%S).png"
+
+      case "$mode" in
+        screen) grim "$file" ;;
+        region)
+          geometry="$(slurp)" || exit 0
+          [ -n "$geometry" ] || exit 0
+          grim -g "$geometry" "$file"
+          ;;
+        *)
+          echo "usage: dwl-screenshot [region|screen]" >&2
+          exit 2
+          ;;
+      esac
+
+      wl-copy <"$file"
+      notify-send -a screenshot -i "$file" "Screenshot" "$(basename "$file") is on the clipboard"
+    '';
+  };
+
   clamshellScript = pkgs.writeShellApplication {
     name = "dwl-clamshell";
     runtimeInputs = with pkgs; [
@@ -269,6 +304,7 @@ in {
         pkgs.foot
         pkgs.grim
         pkgs.imv
+        screenshot
         pkgs.playerctl
         pkgs.slurp
         pkgs.swayidle

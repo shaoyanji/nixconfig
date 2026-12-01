@@ -1,20 +1,22 @@
 #!/usr/bin/env bash
 # Regression fixture for `checks:ci:affected` (scripts/task/ci-affected-hosts.py).
 #
-# The two gaps it exists for, measured at 8b85195a:
+# The three gaps it exists for, measured at 8b85195a:
 #   1. a `modules/` change under the default `shared_strategy=anchor` built
 #      frieren and nothing else, so a shared module could reach delphi with only
 #      one runner shape's module graph proven;
 #   2. lumi (kind=home, `homeConfigurations.lumi`) was skipped by construction,
 #      because build-machines' per-host hostChecks step carried
-#      `if: matrix.kind == 'nixos'`.
+#      `if: matrix.kind == 'nixos'`;
+#   3. a darwin host in the matrix (cassini, `darwinConfigurations.cassini`) was
+#      skipped by the same condition, so its assertions were never proven.
 #
 # The proof and the pipeline are one thing: this feeds the detector the same
 # scratch inventory and changed-path list CI would derive (no git, no eval, no
 # network), then reads the workflow the detector feeds and asks whether some
 # build-machines step admits every kind in the emitted matrix. The old logic
-# fails both cases — delphi is absent from the shared matrix, and no hostChecks
-# step admits kind home.
+# fails all three — delphi is absent from the shared matrix, and no hostChecks
+# step admits kind home or kind darwin.
 #
 # Exit: 0 every case behaves, 1 a case regressed, 2 the fixture cannot run.
 set -uo pipefail
@@ -65,9 +67,14 @@ kind = "home"
 arch = "x86_64-linux"
 
 [hosts.cassini]
-status = "preserved"
+status = "active"
 kind = "darwin"
 arch = "aarch64-darwin"
+
+[hosts.mtfuji]
+status = "preserved"
+kind = "nixos"
+arch = "x86_64-linux"
 
 [hosts.stark]
 status = "active"
@@ -79,7 +86,19 @@ TOML
 printf 'modules/services/foo.nix\n' >"$tmp/shared.txt"
 printf 'docs/x.md\ntaskfiles/ci.yml\n' >"$tmp/docs.txt"
 printf 'hosts/lumi/home.nix\n' >"$tmp/home.txt"
-printf 'hosts/cassini/configuration.nix\n' >"$tmp/preserved.txt"
+printf 'hosts/mtfuji/configuration.nix\n' >"$tmp/preserved.txt"
+printf 'hosts/cassini/configuration.nix\n' >"$tmp/darwin.txt"
+cat >"$tmp/inv-dormant.toml" <<'TOML'
+[hosts.frieren]
+status = "active"
+kind = "nixos"
+arch = "x86_64-linux"
+
+[hosts.cassini]
+status = "preserved"
+kind = "darwin"
+arch = "aarch64-darwin"
+TOML
 printf 'hosts/stark/gaming.nix\n' >"$tmp/excluded.txt"
 
 fail=0
@@ -133,11 +152,15 @@ if ! jq -e . >/dev/null 2>&1 <<<"$shared_out"; then
   shared_out='{"affected_hosts":[],"matrix":{"include":[]}}'
 fi
 check "a shared change anchors one host per runner shape" \
-  "clanker,delphi,frieren,lumi" "$(names <<<"$shared_out")"
+  "cassini,clanker,delphi,frieren,lumi" "$(names <<<"$shared_out")"
 check "delphi (aarch64 nixos) is in the shared matrix" "delphi" \
   "$(jq -r '[.affected_hosts[] | select(. == "delphi")] | join("")' <<<"$shared_out")"
 check "a home config (lumi) is in the shared matrix" "lumi" \
   "$(jq -r '[.affected_hosts[] | select(. == "lumi")] | join("")' <<<"$shared_out")"
+check "a darwin host (cassini) is in the shared matrix" "cassini" \
+  "$(jq -r '[.affected_hosts[] | select(. == "cassini")] | join("")' <<<"$shared_out")"
+check "cassini routes to a macOS runner" "aarch64-darwin macos-latest" \
+  "$(jq -r '.matrix.include[] | select(.host == "cassini") | "\(.arch) \(.os)"' <<<"$shared_out")"
 check "delphi routes to the arm runner" "aarch64-linux ubuntu-24.04-arm" \
   "$(jq -r '.matrix.include[] | select(.host == "delphi") | "\(.arch) \(.os)"' <<<"$shared_out")"
 check "delphi carries its toplevel attribute" "nixosConfigurations.delphi.config.system.build.toplevel" \
@@ -156,10 +179,33 @@ printf '%s' "$shared_out" >"$tmp/shared-matrix.json"
 check "every kind in the shared matrix reaches a hostChecks gate" "" \
   "$(gate_missing "$tmp/shared-matrix.json")"
 
+# --- case C: the darwin config a shared change now reaches --------------
+darwin_out=$(detect --files-from "$tmp/darwin.txt" --format json)
+rc=$?
+check "a darwin-only change is detected" 0 "$rc"
+check "a darwin-only change builds that config" "cassini" "$(names <<<"$darwin_out")"
+check "darwin carries its toplevel attribute" \
+  "darwinConfigurations.cassini.config.system.build.toplevel" \
+  "$(jq -r '.matrix.include[] | select(.host == "cassini") | .attr' <<<"$darwin_out")"
+printf '%s' "$darwin_out" >"$tmp/darwin-matrix.json"
+check "kind darwin reaches a hostChecks gate" "" "$(gate_missing "$tmp/darwin-matrix.json")"
+
+# --- a kind with no eligible host is named, not silently dropped ----------
+dormant_out=$(python3 "$script" --inventory "$tmp/inv-dormant.toml" \
+  --files-from "$tmp/shared.txt" --format json 2>&1)
+case "$(jq -r '.reason' <<<"$dormant_out" 2>/dev/null)" in
+*"no CI-eligible host for kind: darwin"*)
+  printf 'ok   a dormant kind is named in the reason\n'
+  ;;
+*)
+  report "a dormant kind is absent from the matrix without explanation" "$dormant_out"
+  ;;
+esac
+
 # --- the strategy knob ------------------------------------------------------
 check "strategy none keeps host-specific only" "" \
   "$(detect --files-from "$tmp/shared.txt" --shared-strategy none --format names)"
-check "strategy all is every CI-eligible active host" "clanker delphi frieren lumi" \
+check "strategy all is every CI-eligible active host" "cassini clanker delphi frieren lumi" \
   "$(detect --files-from "$tmp/shared.txt" --shared-strategy all --format names)"
 
 # --- what is not a build ----------------------------------------------------
@@ -181,7 +227,7 @@ esac
 # --- the dispatch input -----------------------------------------------------
 check "host=delphi is a deliberate request" "delphi" \
   "$(detect --dispatch-host delphi --files-from "$tmp/docs.txt" --format names)"
-check "host=all ignores the diff and keeps ci = false reachable" "clanker delphi frieren lumi stark" \
+check "host=all ignores the diff and keeps ci = false reachable" "cassini clanker delphi frieren lumi stark" \
   "$(detect --dispatch-host all --files-from "$tmp/docs.txt" --format names)"
 check "host=auto falls back to the diff" "" \
   "$(detect --dispatch-host auto --files-from "$tmp/docs.txt" --format names)"
@@ -191,7 +237,7 @@ check "host=auto falls back to the diff" "" \
 GITHUB_OUTPUT="$tmp/gh" python3 "$script" --inventory "$inv" \
   --files-from "$tmp/shared.txt" --ci >/dev/null 2>&1
 check "the step writes has_machines" "has_machines=true" "$(grep '^has_machines=' "$tmp/gh")"
-check "the step writes affected_hosts" "affected_hosts=clanker,delphi,frieren,lumi" \
+check "the step writes affected_hosts" "affected_hosts=cassini,clanker,delphi,frieren,lumi" \
   "$(grep '^affected_hosts=' "$tmp/gh")"
 
 # --- the workflow runs this script, not a second copy -----------------------

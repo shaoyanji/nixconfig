@@ -23,7 +23,9 @@ A shared-Nix change (`modules/`, `flake/`, `lib/`, ...) has three strategies:
                      delphi's aarch64 module graph unproven on every `modules/`
                      fix. A `home` config is its own shape: `homeConfigurations.
                      <host>` is one user's graph with no system layer under it,
-                     so no other home entry stands in for it.
+                     so no other home entry stands in for it. A kind the fleet
+                     has but no eligible host for is named in the reason rather
+                     than dropped silently.
   all              - every CI-eligible active host
   none             - only the hosts whose own `hosts/<name>/` was touched
 
@@ -317,7 +319,14 @@ def analyze_changed_files(files, active_hosts, all_nix_hosts, ci_excluded, share
             targets = set(affected_hosts) | anchor_targets(eligible_active, anchor_host)
             shapes = sorted({(i["kind"], i["arch"]) for i in eligible_active.values()})
             rendered = ", ".join(f"{k}/{a}" for k, a in shapes)
-            return sorted(targets), f"Shared Nix modules modified (strategy: anchor; one host per runner shape [{rendered}])"
+            reason = f"Shared Nix modules modified (strategy: anchor; one host per runner shape [{rendered}])"
+            # A kind the fleet has but no eligible host for is absent from the
+            # matrix by inventory, not by neglect: name it, or the shape list reads
+            # as if the fleet had no darwin host at all.
+            dormant = sorted({i["kind"] for i in all_nix_hosts.values()} - {k for k, _ in shapes})
+            if dormant:
+                reason += f"; no CI-eligible host for kind: {', '.join(dormant)}"
+            return sorted(targets), reason
 
     if affected_hosts:
         msg = f"Host-specific changes detected: {', '.join(sorted(affected_hosts))}"

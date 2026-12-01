@@ -367,8 +367,13 @@ jobs:
       # assertion (services.go-backend must be enabled by no host) was reachable
       # only from `nix flake check` and `task checks:quick`, neither of which CI
       # ran, so it was not actually enforced automatically.
-      - name: Per-host eval + assertion gate
-        if: matrix.kind == 'nixos'
+      # nixos and darwin are both system configs with `config.assertions`, and
+      # `flake/host-checks.nix` builds the same arch-pinned attribute for either;
+      # the condition used to name only nixos, so a darwin host in the matrix was
+      # built without its assertions proven. `home` is not a system, hence its own
+      # step below.
+      - name: System eval + assertion gate (nixos, darwin)
+        if: matrix.kind == 'nixos' || matrix.kind == 'darwin'
         run: nix build -L .?submodules=1#hostChecks.${{ matrix.arch }}.${{ matrix.host }}
 
       # A standalone home config is the same gate — `flake/host-checks.nix`

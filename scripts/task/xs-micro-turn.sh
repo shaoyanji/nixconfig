@@ -39,6 +39,42 @@ fi
 ROOT=$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "$ROOT"
 
+# A route claim for work a done turn already names is a phantom row: the pane's
+# done supersedes the claim, but until it does the ledger reads as a lane nobody
+# is driving (measured 2026-12-01: a p2-1153 route claim outlived the pane's done
+# on the same subject). So the claim is posted only while the lane is unlanded.
+# "Names the lane" is the same task number on a done turn whose words all appear
+# in the id, or that number with today's claims overlapping CLAIM=. The number is
+# what keeps a sibling lane apart: p3-1153-lumi-sync is not the delphi lane. The
+# read is unfiltered by this turn's own SUBJECT, or it would find only itself.
+lane_landed() {
+  local json
+  json=$(SUBJECT= Q= ID= REPO="${subject%%:*}" LIMIT=50 FORMAT=json task agents:xs:list 2>/dev/null) || return 1
+  printf '%s' "$json" | jq -r --arg id "${subject#*:}" --arg claim "$claim" \
+    --arg today "$(date -u +%Y-%m-%d)" '
+    def toks: [splits("-") | select(length >= 2)];
+    def words: [toks[] | select(test("^[0-9]+$") | not) | select(length >= 3)];
+    def nums: [toks[] | select(test("^[0-9]+$"))];
+    ($id | words) as $w | ($id | nums) as $n
+    | [ .turns[]?
+        | select(.out == "done")
+        | (.subj | words) as $tw | (.subj | nums) as $tn
+        | select(
+            ([$n[] as $x | $tn[] | select(. == $x)] | length) >= 1
+            and (((($w | length) > 0)
+                  and ([$w[] as $x | $tw[] | select(. == $x)] | length) == ($w | length))
+                 or ($claim != "" and .ts[0:10] == $today
+                     and ((.claims // "") | ascii_downcase | contains($claim | ascii_downcase)))))
+        | "\(.ts) \(.subj) \(.id)" ]
+    | first // ""
+  ' 2>/dev/null
+}
+
+if [ "$outcome" = "in_progress" ] && landed=$(lane_landed) && [ -n "$landed" ]; then
+  printf 'xs-micro-turn: claim skipped — a done turn already names %s: %s\n' "$subject" "$landed" >&2
+  exit 0
+fi
+
 SUBJECT="$subject" ACTION="$action" OUTCOME="$outcome" SOURCE="$source_name" \
   CLAIMS="$claim" RATIONALE="$rationale" \
   exec task agents:xs:post

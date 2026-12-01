@@ -222,7 +222,8 @@
       }
 
       # A unit that has never run reports "success" with no timestamp. Absence
-      # is explicit neutral evidence; an unknown result degrades by name below.
+      # is explicit neutral evidence, and so is `unknown`: an entry a rebuild
+      # just added, or a user manager that has not started, has no run to judge.
       WATCH_JSON="{}"
       # `-` is a no-op sentinel so an empty watchUnits list cannot emit the
       # invalid shell `for u in ; do`.
@@ -230,10 +231,12 @@
         [ "$u" = "-" ] && continue
         r="$(unit_result "$u")"
         case "$r" in
-          # `absent` is an explicit neutral answer and `unobservable` is reported
-          # once above; an unknown result cannot mean success, so it degrades.
-          success) ;;
-          absent|unobservable) ;;
+          # Only a Result systemd actually recorded can convict a unit. `absent`
+          # is a positive not-found, `unobservable` is reported once above, and
+          # `unknown` is what an entry reads until the observer answers for it:
+          # a unit a rebuild just added must not page as failed before it has
+          # had a chance to run.
+          success|absent|unobservable|unknown) ;;
           *) REASONS+=("unit-failed:$u:$r") ;;
         esac
         WATCH_JSON="$(printf '%s' "$WATCH_JSON" | jq -c --arg k "$u" --arg v "$r" '. + {($k): $v}')"
@@ -594,12 +597,16 @@ in {
 
     auditFailOutcomes = lib.mkOption {
       type = lib.types.listOf lib.types.str;
-      default = ["fallback" "skipped"];
+      default = ["fallback"];
       description = ''
         Outcomes that degrade the sentinel when they are the newest record. The
-        producer decides the vocabulary; the defaults name the cases where the
-        job finished without doing its work, whether its cascade fell back or
-        its input was absent and it skipped the audit.
+        producer decides the vocabulary, and only an outcome that means the job
+        ran and did not do its work belongs here: `fallback` is a cascade that
+        tried every tier and failed. `skipped` is deliberately not a default —
+        a job with no input has not run, so its record is a report rather than a
+        failure, and the same rule keeps a unit a rebuild just added from
+        paging before its first run. A host that wants a skip to page lists it
+        here by name.
       '';
     };
 
@@ -698,8 +705,8 @@ in {
               a unit nothing ever asked about, so the entry is asked of
               `<account>@.host` the way {option}`collectUserUnits` already
               queries. One query per account, and a manager that is not running
-              answers nothing: those units read `unknown` and degrade by name
-              rather than passing as absent.
+              answers nothing: those units read `unknown`, which `jobs` names
+              without claiming a failure systemd never recorded.
             '';
           };
           reason = lib.mkOption {
@@ -713,9 +720,12 @@ in {
       description = ''
         Jobs whose last result should degrade the sentinel when not `success`.
         `absent` is recorded only when systemd positively answers not-found and
-        is neutral because the host proved the unit is not installed. A manager
-        that cannot prove that records `unknown` and degrades; a host with no
-        systemd manager records `unobservable` as `unit-status-unobservable`.
+        is neutral because the host proved the unit is not installed. `unknown`
+        is neutral for the same reason: it is what any entry reads until the
+        observer has answered for it once, so a unit a rebuild adds is never
+        convicted before its first run. Only a Result systemd recorded as
+        something other than `success` degrades. A host with no systemd manager
+        records `unobservable` as `unit-status-unobservable`.
       '';
     };
 

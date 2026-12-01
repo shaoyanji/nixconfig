@@ -68,16 +68,20 @@
       TimeoutStartSec = 150;
       ExecStartPre = pkgs.writeShellScript "gemini-tailnet-cert-wait" ''
         set -euo pipefail
+        # `tailscale cert` needs the netmap, and BackendState reaches Running
+        # before the node joins it: the 04:35 boot run passed this wait and then
+        # answered 500 "no netmap available". `.Self` exists only once the netmap
+        # is applied, so that is the readiness signal, not the backend state.
         state=NoState
         for _ in $(seq 1 60); do
           state=$(${lib.getExe config.services.tailscale.package} status --json 2>/dev/null |
-            ${lib.getExe pkgs.jq} -r '.BackendState // "NoState"' 2>/dev/null || echo NoState)
-          if [ "$state" = Running ]; then
+            ${lib.getExe pkgs.jq} -r 'if (.BackendState // "NoState") == "Running" and ((.Self.ID // "") != "") then "Running+netmap" else (.BackendState // "NoState") end' 2>/dev/null || echo NoState)
+          if [ "$state" = "Running+netmap" ]; then
             exit 0
           fi
           sleep 2
         done
-        echo "gemini-tailnet-cert: tailscaled not Running after 120s (last: $state)" >&2
+        echo "gemini-tailnet-cert: no tailnet netmap after 120s (last: $state)" >&2
         exit 1
       '';
       ExecStart = lib.escapeShellArgs [

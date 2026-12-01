@@ -4,6 +4,7 @@
   self,
   lib,
   config,
+  pkgs,
   systemdJobs,
   nginxPkgs,
   ...
@@ -27,8 +28,51 @@
   tailnetCertificateKey = "${tailnetCertDir}/${tailnetName}.key";
 
   # Served from a MUTABLE path: a store path in this closure means a markdown edit forces a frieren
-  # rebuild. `task dev:site:deploy` renames the symlink; the build stays Nix, only delivery is transient.
+  # rebuild. `task dev:site:deploy` renames the symlink; the timer below roots its target against GC.
   docsRoot = "/var/lib/fleet-docs-site/current";
+
+  fleetDocsGcRoot = pkgs.writeShellScript "fleet-docs-gc-root" ''
+    set -eu
+    link=${lib.escapeShellArg docsRoot}
+    target="$(${pkgs.coreutils}/bin/readlink -f "$link" 2>/dev/null || true)"
+    if [ -z "$target" ] || [ ! -d "$target" ]; then
+      echo "fleet-docs-gc-root: $link has no readable target; nothing to root"
+      exit 0
+    fi
+    case "$target" in
+      /nix/store/*) ;;
+      *)
+        echo "fleet-docs-gc-root: $target is outside the Nix store; nothing to root"
+        exit 0
+        ;;
+    esac
+    rootdir=/nix/var/nix/gcroots/fleet-docs-site
+    name="$(${pkgs.coreutils}/bin/basename "$target")"
+    root="$rootdir/$name"
+    ${pkgs.coreutils}/bin/mkdir -p "$rootdir"
+    if [ ! -L "$root" ]; then
+      ${config.nix.package}/bin/nix-store --add-root "$root" --indirect --realise "$target" >/dev/null
+    fi
+    for old in "$rootdir"/*; do
+      [ -L "$old" ] || continue
+      [ "$old" = "$root" ] || ${pkgs.coreutils}/bin/rm -f "$old"
+    done
+    echo "fleet-docs-gc-root: rooted $target"
+  '';
+
+  fleetDocsGcRootJob = systemdJobs.mkTimerJob {} {
+    description = "Root the deployed fleet docs site against garbage collection";
+    serviceConfig = {
+      Type = "oneshot";
+      ExecStart = "${fleetDocsGcRoot}";
+      TimeoutStartSec = "2min";
+      Nice = 15;
+      IOSchedulingClass = "idle";
+    };
+    timerDescription = "Keep the deployed fleet docs site out of the garbage collector";
+    onCalendar = "hourly";
+    randomizedDelaySec = "2min";
+  };
 
   # The cache policy for compiled static trees, shared with the UDS bridge (modules/config/nginx-static-cache.nix) so the two servers cannot disagree.
   staticCache = import ../../modules/config/nginx-static-cache.nix;
@@ -103,6 +147,14 @@ in {
   systemd.tmpfiles.rules = [
     "d /var/lib/fleet-docs-site 0775 root users -"
   ];
+
+  systemd.services.fleet-docs-gc-root = fleetDocsGcRootJob.service;
+  systemd.timers.fleet-docs-gc-root = fleetDocsGcRootJob.timer;
+  systemd.paths.fleet-docs-gc-root = {
+    description = "Root a newly published fleet docs site";
+    wantedBy = ["multi-user.target"];
+    pathConfig.PathChanged = "/var/lib/fleet-docs-site";
+  };
 
   # EXP-024: serve the same compiled site the vhost serves, over a UNIX socket. The bridge takes the site as a value, so one eval instantiates it once.
   services.udsStaticBridge = {

@@ -348,6 +348,9 @@ in {
   # Prose budgets as data (flake/prose-budget.nix), gated by #agent-prose-budget.
   proseBudget = import ./prose-budget.nix {inherit lib;};
 
+  # `.#liveLegCoverage` — which hosts proved the live HM leg on themselves (flake/live-leg.nix).
+  liveLegCoverage = import ./live-leg.nix {inherit inventory;};
+
   # The memory/recall layer map (flake/memory.nix): the table HOME-PREAMBLE.md
   # restates in prose. `nix eval .#memoryLayers` is the compile/consistency gate.
   memoryLayers = import ./memory.nix {inherit lib;};

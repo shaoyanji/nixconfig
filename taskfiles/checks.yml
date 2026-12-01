@@ -86,6 +86,7 @@ tasks:
       - task: checks:pane-nudge:test
       - task: checks:pane-watch:test
       - task: checks:pre-push:test
+      - task: checks:live-leg
       - task: checks:xs-turn-post:test
       - task: checks:xs-turn-list:test
       - task: checks:yaml:lint
@@ -1730,6 +1731,20 @@ tasks:
       then a marker-less id. Both must refuse, id named; HEAD stays clean.
     cmds:
       - bash tests/infron/run.sh
+
+  checks:live-leg:
+    desc: "[gate] live HM leg coverage: every inventory host measured or unproven, never silently passing"
+    summary: >
+      checks:host ends with hm-unit-gate --live-if-host, which reads installed
+      units and therefore only where it runs; elsewhere it prints SKIP and exits
+      0, so a green remote eval gate was indistinguishable from a proven live
+      leg. flake/live-leg.nix carries the measurement events and this gate joins
+      them against inventory.toml: one row per host, measured or unproven, the
+      two partitioning the fleet, a row's state following its measurement and
+      nothing else, and a measurement naming an undeclared host throwing at
+      eval. Two leaf evals, no build. Exit 0 = the surface agrees with the fleet.
+    cmds:
+      - bash scripts/task/live-leg-check.sh
 
   checks:pre-push:test:
     desc: "Regression fixture for the shared-checkout guard in .githooks/pre-push"

@@ -48,9 +48,11 @@ one bounded ssh:
 `ssh -o BatchMode=yes -o ConnectTimeout=10 devji@<tailscale ip> 'cd ~/Documents/nixconfig && bash scripts/task/hm-unit-gate.sh --live-if-host <host>'`
 
 Its `hm-unit-gate[live]: N unit file(s), 0 parse failure(s)` line is the proof it
-ran. Measured on themselves 2026-12-01: delphi 13 unit files, lumi 22, frieren 20,
-zero parse failures. MagicDNS is off on this tailnet, so `ssh lumi` does not
-resolve — lumi is `100.110.93.14`; frieren resolves by name.
+ran. Which hosts have one is compiled, not prose: `task checks:live-leg` joins
+`flake/live-leg.nix` against `inventory.toml` and reports every host as measured
+or unproven — a host with no recorded measurement reads unproven, never passing.
+MagicDNS is off on this tailnet, so `ssh lumi` does not resolve — lumi is
+`100.110.93.14`; frieren resolves by name.
 
 ## Three verbs over one table
 

@@ -149,6 +149,7 @@
     "checks:ontology" = "leaf";
     "checks:ops:health" = "leaf";
     "checks:pane-backoff:test" = "leaf";
+    "checks:live-leg" = "leaf";
     "checks:pre-push:test" = "leaf";
     "checks:pane-nudge:test" = "leaf";
     "checks:pane-watch:test" = "leaf";

@@ -20,13 +20,13 @@ in {
 
     ip = lib.mkOption {
       type = lib.types.str;
-      default = "192.168.3.25";
+      default = config.fleet.inventory.hosts.frieren.network.lan_ip;
       description = "Primary LAN IP address or FQDN for server TLS certificate generation.";
     };
 
     tailscaleIp = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
-      default = "100.97.61.65";
+      default = config.fleet.inventory.hosts.frieren.network.tailscale_ip;
       description = "Tailscale IPv4 address for remote access over Tailnet.";
     };
 
@@ -104,6 +104,13 @@ in {
         WorkingDirectory = "/var/lib/simplex";
         StandardOutput = "journal";
         StandardError = "journal";
+        NoNewPrivileges = true;
+        ProtectSystem = "strict";
+        ProtectHome = true;
+        PrivateTmp = true;
+        CapabilityBoundingSet = "";
+        ReadWritePaths = ["/etc/opt/simplex" "/var/opt/simplex" "/var/lib/simplex"];
+        MemoryMax = "512M";
       };
     };
 

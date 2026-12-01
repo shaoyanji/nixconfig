@@ -1,4 +1,6 @@
 name: cv-links-live
+permissions:
+  contents: read
 # The CV links, judged by a real download against the published site.
 #
 # This cannot ride a push: `matt:deploy:prod` publishes by hand, so the tree CI

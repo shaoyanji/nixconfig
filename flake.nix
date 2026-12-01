@@ -44,8 +44,6 @@
     # kernel+driver pin via `nvidiaPkgs` (flake/module-sets.nix): bump with
     # `nix flake update nixpkgs-nvidia`; pinned at the rev the fleet ran.
     nixpkgs-nvidia.url = "github:NixOS/nixpkgs/e21fec321d73511849707a7585e4ea155ee4bf40";
-    # nginx 1.30.7 CVE pin while `nixpkgs` < fix (hosts/*/reverse-proxy.nix).
-    nixpkgs-nginx.url = "github:NixOS/nixpkgs/93a9ed0a866099a230ed5146a5bb7d16fd5c9b14";
     # Netbook's nixpkgs pin, revived: scripted initrd was REMOVED upstream
     # (`boot.initrd.systemd.enable` is now mkRemovedOptionModule), and the
     # scripted stage-1 is the only variant this eMMC boots (gen 50 vs 51 in
@@ -106,6 +104,7 @@
     };
     zen-browser.url = "github:0xc000022070/zen-browser-flake";
     zen-browser.inputs.nixpkgs.follows = "nixpkgs";
+    zen-browser.inputs.home-manager.follows = "home-manager";
     firefox-addons = {
       url = "gitlab:rycee/nur-expressions?dir=pkgs/firefox-addons";
       inputs.nixpkgs.follows = "nixpkgs";

@@ -209,7 +209,7 @@ in {
       # a oneshot otherwise never re-runs across switches (the state dir
       # keeps serving the stale copy).
       restartTriggers = [ariang ariangConfigTemplate];
-      path = with pkgs; [coreutils gnused];
+      path = with pkgs; [coreutils findutils gnused];
       serviceConfig = {
         Type = "oneshot";
         # Stay "active (exited)" after rendering: switch-to-configuration only
@@ -218,18 +218,23 @@ in {
         RemainAfterExit = true;
         StateDirectory = "ariang-site";
         LoadCredential = "rpcsecret:${cfg.rpcSecretFile}";
+        NoNewPrivileges = true;
+        ProtectSystem = "strict";
+        ProtectHome = true;
+        PrivateTmp = true;
       };
       script = ''
         set -euo pipefail
         site="$STATE_DIRECTORY"
-        rm -rf "$site.tmp"
-        cp -rT ${ariang} "$site.tmp"
-        chmod -R u+w "$site.tmp"
-        sed -i 's#</head>#<script src="config.js"></script></head>#' "$site.tmp/index.html"
+        tmp_dir="$(mktemp -d)"
+        trap 'rm -rf "$tmp_dir"' EXIT
+        cp -rT ${ariang} "$tmp_dir"
+        chmod -R u+w "$tmp_dir"
+        sed -i 's#</head>#<script src="config.js"></script></head>#' "$tmp_dir/index.html"
         secret_b64="$(base64 -w0 "$CREDENTIALS_DIRECTORY/rpcsecret")"
-        sed "s#__ARIA2_RPC_SECRET_B64__#$secret_b64#" ${ariangConfigTemplate} > "$site.tmp/config.js"
-        rm -rf "$site"
-        mv "$site.tmp" "$site"
+        sed "s#__ARIA2_RPC_SECRET_B64__#$secret_b64#" ${ariangConfigTemplate} > "$tmp_dir/config.js"
+        find "$site" -mindepth 1 -delete
+        cp -rT "$tmp_dir" "$site"
       '';
     };
 

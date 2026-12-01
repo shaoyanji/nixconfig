@@ -80,6 +80,10 @@ fi
 
 secrets=$(apikeys_file) || exit 1
 
+if ! command -v sops >/dev/null 2>&1; then
+  echo "wrangler.sh: sops is not on PATH" >&2
+  exit 1
+fi
 token="$(sops -d --extract '["CLOUDFLARE"]["API"]["TOKEN"]' "$secrets")"
 if [ -z "$token" ]; then
   echo "wrangler.sh: CLOUDFLARE.API.TOKEN is empty" >&2

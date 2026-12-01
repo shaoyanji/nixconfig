@@ -125,6 +125,12 @@ printf '%s' "$code"
 EOF
 chmod +x "$stub/curl"
 
+cat >"$stub/sops" <<'EOF'
+#!/usr/bin/env bash
+printf 'stub-cf-token\n'
+EOF
+chmod +x "$stub/sops"
+
 printf 'built\n' >"$tmp/tree/index.html"
 cp -a "$tmp/tree/." "$tmp/hand/"
 cp -a "$tmp/tree/." "$tmp/hand-diff/"

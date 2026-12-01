@@ -14,5 +14,5 @@
     "services.linkVault.enable"
   ];
   umbrellaFamilies = ["checks:appflow"];
-  sopsAnchorExceptions = ["garnix"];
+  sopsAnchorExceptions = [];
 }

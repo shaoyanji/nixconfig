@@ -324,7 +324,7 @@
   # Contract: scripts/task/panes-rebuild.sh, docs/inventory-schema.md.
   addressClaims =
     hosts
-    |> lib.attrNames
+    |> builtins.attrNames
     |> lib.concatMap (name: let
       net = hosts.${name}.network;
       natPort =
@@ -381,7 +381,7 @@
     chosen =
       if unique == []
       then null
-      else lib.head unique;
+      else builtins.head unique;
     directWhy =
       if candidates == []
       then "'${host}' declares no reachable address (no tailscale_ip, lan_ip or nat_ip), so only a forward reaches it"
@@ -428,7 +428,7 @@
     jumpChosen =
       if jumpUnique == []
       then null
-      else lib.head jumpUnique;
+      else builtins.head jumpUnique;
     jumpUser =
       if jumpRow == null || jumpRow.users == []
       then "devji"

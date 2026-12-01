@@ -85,6 +85,7 @@ tasks:
       - task: checks:pane-backoff:test
       - task: checks:pane-nudge:test
       - task: checks:pane-watch:test
+      - task: checks:pre-push:test
       - task: checks:xs-turn-post:test
       - task: checks:xs-turn-list:test
       - task: checks:yaml:lint
@@ -1729,6 +1730,19 @@ tasks:
       then a marker-less id. Both must refuse, id named; HEAD stays clean.
     cmds:
       - bash tests/infron/run.sh
+
+  checks:pre-push:test:
+    desc: "Regression fixture for the shared-checkout guard in .githooks/pre-push"
+    summary: >
+      This tree is shared by several agent lanes, so a lane can commit and then
+      find the remote moved under it; git refuses the push and the lane rebases
+      blind, because a rejection names no paths. Three local repos seed that: a
+      diverged remote that changed the same file must be refused with the path
+      named, one that changed only other files must be refused without an
+      overlap claim, and a fast-forward must push clean. Every other pre-push
+      gate is stubbed to pass, so the fixture judges the guard alone.
+    cmds:
+      - bash tests/pre-push-lane/run.sh
 
   checks:pane-backoff:test:
     desc: "Regression fixture for pane-backoff (locked state updates, conditional migration, read-only due/status)"

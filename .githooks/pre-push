@@ -25,6 +25,46 @@ cat >"$refs"
 
 status=0
 
+# A shared checkout is one tree, one index, one branch: several agent lanes can
+# edit the same file, and the lane that loses only finds out when git refuses the
+# push — then rebases blind, because the rejection names no paths. The remote sha
+# is already on stdin here (git probed it before calling the hook, so no fetch is
+# needed), which makes this the cheap moment to say what actually collided. It
+# refuses nothing git would accept: a non-fast-forward is refused by the server
+# either way, the difference is the overlap named *before* the conflict.
+while read -r _lref lsha rref rsha; do
+  [ -n "${rsha:-}" ] || continue
+  case "$rsha" in *[!0]*) ;; *) continue ;; esac # a new ref has nothing behind it
+  if git merge-base --is-ancestor "$rsha" "$lsha" 2>/dev/null; then
+    continue
+  fi
+  echo "pre-push: $rref moved while this checkout was held — another lane landed."
+  echo "  remote head: $(git log -1 --format='%h %s' "$rsha" 2>/dev/null || echo "$rsha (not fetched here)")"
+  # Naming the overlap needs the remote lane's commit locally, and a checkout that
+  # has not fetched has no such object. One object, only on the path that would be
+  # refused anyway, and only when the sha is not already here: `FETCH_HEAD` is the
+  # sole side effect, no ref moves. If the fetch is not allowed, the message drops
+  # the overlap and keeps the facts it can prove.
+  base=$(git merge-base "$rsha" "$lsha" 2>/dev/null) || base=
+  if [ -z "$base" ] && git fetch -q --no-tags origin "$rsha" 2>/dev/null; then
+    base=$(git merge-base "$rsha" "$lsha" 2>/dev/null) || base=
+  fi
+  if [ -n "$base" ]; then
+    mine=$(git diff --name-only "$base" "$lsha" | sort -u)
+    theirs=$(git diff --name-only "$base" "$rsha" | sort -u)
+    shared=$(comm -12 <(printf '%s\n' "$mine") <(printf '%s\n' "$theirs"))
+    if [ -n "$shared" ]; then
+      echo "  both sides changed:"
+      printf '%s\n' "$shared" | head -10 | sed 's/^/    /'
+      echo "  Re-read those first: the other lane's fix may already be this work."
+    else
+      echo "  no file is touched on both sides — the rebase only replays your commits."
+    fi
+  fi
+  echo "  Next: git fetch origin, rebase onto it, re-run the gate, push again."
+  status=1
+done <"$refs"
+
 if [ -f scripts/task/docs-budget.sh ]; then
   if ! bash scripts/task/docs-budget.sh >/tmp/pre-push-docs-budget.log 2>&1; then
     echo "pre-push: a living document is over budget:"
@@ -93,8 +133,9 @@ fi
 
 if [ "$status" -ne 0 ]; then
   echo
-  echo "Push refused. This is the same gate CI runs as 'docs-budget'; fixing it here"
-  echo "is one line instead of one failed run. Bypass deliberately with --no-verify."
+  echo "Push refused. The gates above name the reason; answering them here is one line"
+  echo "instead of one failed CI run, and the shared-checkout case is one CI cannot see."
+  echo "Bypass deliberately with --no-verify."
 fi
 
 exit "$status"

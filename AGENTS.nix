@@ -8,38 +8,43 @@
       status = "OPEN";
       priority = "P2";
       date = "2026-12-01";
-      summary = "Live audit of lumi: sshd/ufw/unattended-upgrades/tunnel posture is sound, but the running kernel is 6.1.0-28 while 6.1.0-57 sits installed (reboot pending, a year of kernel CVEs), devji holds NOPASSWD:ALL sudo on an internet-facing box, and the uid-1000 administrator account (sudo member, password set) has never been reviewed.";
+      summary = "Live audit of lumi: sshd/ufw/unattended-upgrades/tunnel posture sound. sudo item CLOSED 2026-12-01 (pinned apt lane, 59a64389). Decision-ready: kernel reboot (running 6.1.119 vs installed 6.1.192) and the administrator account verdict (breakglass or lock) — one-line approve/reject each.";
       refs = {
         modules = ["hosts/lumi.nix" "modules/user/ssh-fleet.nix"];
         tasks = ["lumi:debian:status" "lumi:maintenance:report"];
         docs = [];
       };
       body = ''
-        Measured on lumi 2026-12-01. Sound: sshd key-only with the fleet user
-        CA trusted, ufw active (INPUT DROP, only 22/tcp), no failed units,
-        unattended-upgrades current with zero pending upgrades, cloudflared
-        token env-only, all user services loopback or tailnet-bound, root
-        locked, no empty passwords, no tailscale serve/funnel exposure.
-        Brute-force noise on the NAT port is cosmetic under key-only auth.
+        Audit 2026-12-01: sshd key-only + fleet CA, ufw DROP with only 22/tcp,
+        unattended-upgrades current, services loopback/tailnet-bound, root
+        locked — posture sound; brute-force noise cosmetic under key-only auth.
+        Item 2 CLOSED (59a64389): devji sudo is the pinned apt lane, verified
+        both directions, pinned by checks:lumi-sudoers. D1/D3 decision-ready;
+        approve or reject each in one line.
 
-        Three operator decisions, in order:
-        1. REBOOT for the kernel. 6.1.0-28 (2024-11) running, 6.1.0-57
-           installed. unattended-upgrades cannot activate a kernel; until the
-           reboot every CVE fixed in those 29 point releases is live.
-        2. Scope /etc/sudoers.d/90-devji. NOPASSWD:ALL means any devji process
-           (zeroclaw, an agent pane, a hijacked user unit) is one command from
-           root. lumi-control debian-update only needs apt; a Cmnd spec
-           covers it. It is imperative Debian state — HM cannot declare it.
-        3. Review the administrator account: password set, sudo member, last
-           login 2026-11-27, its ~/.ssh unreadable even to devji. Keep and
-           audit it, or lock it; a second unreviewed sudoer is pure surface.
+        D1 — kernel reboot. Running 6.1.0-28 (upstream 6.1.119, built 2024-11);
+        installed linux-image-6.1.0-57-amd64 6.1.192-3 since 2026-11-26. Gap is
+        a year of stable fixes, mostly local privilege escalation: key-only ssh
+        makes remote exploit unlikely, but any userspace service plus a stale
+        kernel is root. Cost is minutes of tunnel/agent downtime; recovery is
+        proven shape (units enabled, linger on, timers Persistent, no state to
+        lose). Approve = reboot at an operator-chosen moment outside
+        03:00-05:30; reject = accept exposure in writing until next release.
 
-        Also noted: NAT forward 93.127.139.146:10033 was REFUSED during the
-          audit although public-key logins from a public IP succeeded the same
-          morning — the provider forward is flaky or source-filtered, so the
-          lumi.bountystash.com ssh fallback in user.ssh-fleet inherits that
-          flakiness. Exit: reboot lands, sudoers scoped or explicitly accepted,
-          administrator decision recorded here.
+        D2 — administrator. Population: root (locked, PermitRootLogin no, inert
+        provisioning keys — keep). devji (pinned lane; %sudo dead while locked).
+        administrator (uid 1000, sudo, password SET, last changed 2026-11-27 —
+        same day devji locked; 16 wtmp logins: provisioning Dec 2024, serial
+        May 2026, one zero-minute ssh Nov 27 from a Telekom residential IP).
+        Readings: deliberate Nov 27 breakglass, or legacy provider surface. Key
+        material unresolvable here — ~/.ssh 0700, no root read, correctly.
+        Approve = documented breakglass + one-time root review of its
+        authorized_keys; reject = usermod -L administrator.
+
+        Also: NAT forward 93.127.139.146:10033 was REFUSED during the audit
+        though public logins succeeded that morning — provider flakiness the
+        lumi.bountystash.com fallback inherits. Exit: one line per decision
+        recorded here, then the note closes.
       '';
     };
     flake-projection-audit-2026-11-28 = {

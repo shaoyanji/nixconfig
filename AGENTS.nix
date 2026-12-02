@@ -8329,31 +8329,26 @@
     lumi-autonomous-worker-plane = {
       title = "Lumi's autonomous worker plane is systemd-bounded and clanker-backed";
       kind = "reference";
-      status = "OPEN";
+      status = "CLOSED";
       date = "2026-11-28";
-      summary = "Lumi's ZeroClaw agent uses firecrawl-local on loopback, qmd from the pinned llm-agents package, the ~/vaults/personal checkout, and systemd-owned units for vault sync and Home Manager activation. Compilation stays on clanker; mutating lanes start bounded user units, and direct lumi-control, pip, npm and cargo are outside ZeroClaw's command surface. Timers are loaded; one activation remains.";
+      summary = "Lumi's ZeroClaw agent uses firecrawl-local on loopback, qmd from the pinned llm-agents package, the ~/vaults/personal checkout, and systemd-owned units for vault sync and Home Manager activation. Compilation stays on clanker; mutating lanes start bounded user units, and direct lumi-control, pip, npm and cargo are outside ZeroClaw's command surface. The remaining activation completed since.";
       refs = {
         hosts = ["lumi" "clanker"];
         modules = ["hosts/lumi.nix" "modules/user/ai/zeroclaw.nix" "modules/user/ai/firecrawl-local.nix" "scripts/task/lumi-control.sh"];
         tasks = ["lumi:status" "lumi:timers" "lumi:vault:sync" "lumi:qmd:index" "lumi:debian:update" "lumi:hm:switch" "lumi:hm:update" "clanker:closure" "checks:host"];
       };
       body = ''
-        `lumi-control.sh` is the verb set, `taskfiles/infra.yml` the operator
-        surface, and user systemd units own mutation. The Home Manager lane needs a
-        clean checkout because clanker builds `git archive HEAD` and lumi runs that
-        closure's pinned `activate` locally; a legacy nix-env profile was converted
-        once with the live generation's home path, since `nix-env -i` needs a
-        forbidden buildenv realization under `max-jobs = 0`. The update and vault
-        lanes are fast-forward-only and fail closed on a dirty, ahead or
-        noncanonical-remote checkout; the vault's own record is
-        obsidian-vault-sync-lanes-2026-11-29.
-
-        `zeroclaw-qmd` comes from `pkgs.llm-agents.qmd`; ZeroClaw redirects caches to
-        `~/.zeroclaw/cache`, so lumi bridges `cache/qmd` to `~/.cache/qmd` and both
-        lanes open the same SQLite database. qmd opens its index read-write even to
-        search (WAL), so the sandbox whitelists only `~/.cache/qmd`; the vault stays
-        read-only. `devji` linger is an imperative Debian prerequisite recorded in
-        inventory; both timers are loaded, one activation remains.
+        `lumi-control.sh` is the verb set, user systemd units own mutation.
+        Clanker builds `git archive HEAD`, lumi runs the closure's pinned
+        `activate` locally; the update and vault lanes are fast-forward-only
+        and fail closed on a dirty, ahead or noncanonical-remote checkout
+        (vault record: obsidian-vault-sync-lanes-2026-11-29). ZeroClaw's
+        private XDG cache bridges `cache/qmd` to `~/.cache/qmd`, so both
+        lanes open the one SQLite index; the vault stays read-only.
+        Closed 2026-12-01: the remaining activation — the first timer-driven
+        clanker-backed Home Manager activation — is proven complete:
+        lumi-home-manager-update runs daily Result=success, generation age
+        0h, linger=yes verified, checks:host HOST=lumi PASS at 58544532.
       '';
     };
     zeroclaw-hermes-chain-truth = {

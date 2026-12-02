@@ -962,7 +962,9 @@ in {
       "--keep-monthly 6"
     ];
     backupPrepareCommand = ''
-      ${pkgs.wakeonlan}/bin/wakeonlan -i 192.168.3.255 90:09:D0:06:C1:EE 2>/dev/null         || ${pkgs.wakeonlan}/bin/wakeonlan 90:09:D0:06:C1:EE 2>/dev/null         || echo "WoL send failed — relying on the NAS's own wake"
+      ${pkgs.wakeonlan}/bin/wakeonlan -i 192.168.3.255 90:09:D0:06:C1:EE 2>/dev/null \
+        || ${pkgs.wakeonlan}/bin/wakeonlan 90:09:D0:06:C1:EE 2>/dev/null \
+        || echo "WoL send failed — relying on the NAS's own wake"
       ONLINE=0
       for i in $(seq 1 150); do
         if timeout 3 ${pkgs.bash}/bin/bash -c 'cat < /dev/null > /dev/tcp/192.168.3.92/22' 2>/dev/null; then
@@ -979,7 +981,10 @@ in {
       # Swap only on success, so a dropped stream never snapshots a partial tree.
       rm -rf /run/lumi-pull.new
       mkdir -p /run/lumi-pull.new
-      if ${pkgs.openssh}/bin/ssh -i /home/devji/.ssh/id_ed25519 -o BatchMode=yes -o ConnectTimeout=15           -o StrictHostKeyChecking=accept-new devji@lumi           'sudo -n /usr/bin/tar -cz -C / --ignore-failed-read etc/nix etc/cloudflared etc/ssh/ssh_host_ed25519_key etc/ssh/ssh_host_ed25519_key.pub var/lib/tailscale home/devji/.zeroclaw home/devji/vaults/personal home/devji/.config home/devji/.ssh/authorized_keys'         | tar -xz -C /run/lumi-pull.new; then
+      if ${pkgs.openssh}/bin/ssh -i /home/devji/.ssh/id_ed25519 -o BatchMode=yes -o ConnectTimeout=15 \
+          -o StrictHostKeyChecking=accept-new devji@lumi \
+          'sudo -n /usr/bin/tar -cz -C / --ignore-failed-read etc/nix etc/cloudflared etc/ssh/ssh_host_ed25519_key etc/ssh/ssh_host_ed25519_key.pub var/lib/tailscale home/devji/.zeroclaw home/devji/vaults/personal home/devji/.config home/devji/.ssh/authorized_keys' \
+        | tar -xz -C /run/lumi-pull.new; then
         rm -rf /run/lumi-pull
         mv /run/lumi-pull.new /run/lumi-pull
         echo "lumi pull staged: $(du -sh /run/lumi-pull | cut -f1)"
@@ -989,6 +994,9 @@ in {
         exit 1
       fi
     '';
+    # tmpfs staging is reclaimable the moment the snapshot closes — 20 MiB of
+    # RAM should not sit resident until the next run.
+    backupCleanupCommand = "rm -rf /run/lumi-pull";
   };
 
   # Scheduled jobs: `scheduledJobs` (let block) emits one Type=oneshot service

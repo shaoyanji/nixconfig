@@ -2719,6 +2719,25 @@
         queried from the sandbox microVM, which needs no home bytes at all.
       '';
     };
+    lumi-no-backup-open-2026-12-02 = {
+      title = "lumi has no backup; the documented pull lane is not landed";
+      kind = "open";
+      status = "OPEN";
+      priority = "P2";
+      date = "2026-12-02";
+      summary = "No restic on lumi is correct — hosts/lumi.nix designs a Hermes-VM pull of the small valuable set into encrypted off-VM restic — but nothing implements the pull, so the always-on agent host is unbacked-up.";
+      refs = {
+        hosts = ["lumi"];
+        modules = ["hosts/lumi.nix"];
+      };
+      body = ''
+        Audit 2026-12-02: zero restic units either scope, no binary; the
+        valuable set, preflight (sudoers pin, VM restic creds, tailnet key,
+        one restore drill) and target shape are all in hosts/lumi.nix —
+        this note is the pointer, not the spec. Exit: the pull lane runs
+        on a schedule, drill evidenced, job watched.
+      '';
+    };
     egress-lanes-research = {
       title = "Three egress lanes: delphi for bulk, frieren for identity, lumi for US geo";
       kind = "proposal";

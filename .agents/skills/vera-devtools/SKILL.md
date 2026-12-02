@@ -70,9 +70,11 @@ novelty; `vera:dev:list` says which, with the size.
   fence lane tests first and names the repair: `task vera:dev:userns on`. That
   sysctl is transient — a VPS reboot restores the stricter default, and
   `userns off` reverts it now.
-- **fence runs under `/bin/sh`.** Vera's `.bashrc` sources `~/.nix-profile`, which
-  the sandbox denies, so every bash run leaked `Permission denied` first.
-  `VERA_FENCE_SHELL=/bin/bash` brings bash back and the warning with it.
+- **fence prints one `Permission denied` line first.** At startup it reads vera's
+  `.bashrc`, which sources `~/.nix-profile` — a path the sandbox denies. So every
+  run shows `/home/dev/.bashrc: line 21: … Permission denied` before your own
+  output. It is the sandbox working, not your command failing; `SHELL` and
+  `BASH_ENV` do not move it, and plain argv commands print it too.
 - **A TUI needs `-tt` on both hops.** `ssh -t` only allocates a terminal when
   stdin already is one, which is never true for a piped task; `vera:dev:tty`
   forces it at the lumi hop and at vera.

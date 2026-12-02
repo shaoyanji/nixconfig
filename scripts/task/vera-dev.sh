@@ -28,10 +28,6 @@ vera_sh="$self/vera.sh"
 rev=${LLM_AGENTS_REV:-557a17f7b72887c309f03487a8085bbf349127ba}
 flake=${LLM_AGENTS_FLAKE:-"git+https://github.com/numtide/llm-agents.nix?rev=$rev"}
 min_mib=${VERA_DEV_MIN_MIB:-2048}
-# fence runs the sandboxed command through $SHELL. vera's .bashrc sources
-# ~/.nix-profile, which the sandbox denies, so every bash run leaked
-# "Permission denied" to stderr. /bin/sh reads no rc file at all.
-fence_shell=${VERA_FENCE_SHELL:-/bin/sh}
 
 usage() {
   cat >&2 <<'EOF'
@@ -150,7 +146,7 @@ case ${1:-} in
   run) shift; run_tool "${1:-}" 0 "" "${@:2}" ;;
   tty) shift; run_tool "${1:-}" 1 "" "${@:2}" ;;
   rtk) shift; run_tool rtk 0 "" "$@" ;;
-  fence) shift; run_tool fence 0 "$userns_guard; export SHELL=$fence_shell" "$@" ;;
+  fence) shift; run_tool fence 0 "$userns_guard" "$@" ;;
   userns) shift; cmd_userns "${1:-status}" ;;
   doctor) cmd_doctor ;;
   -h|--help|help) usage ;;

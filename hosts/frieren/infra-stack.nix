@@ -11,11 +11,9 @@
 }: let
   qmdEisenEmbedSync = import ../../modules/scripts/qmd-eisen-embed-sync.nix {inherit pkgs;};
 
-  # The backup whose repository the restore drill below verifies.
   resticBackup = config.services.restic.backups.frieren-local;
 
-  # `restic check` validates repository structure/consistency; the sampled restore proves the
-  # data actually comes back. Fails loudly so a broken repo cannot pass silently. Used by restic-drill.service below.
+  # Structure check plus a sampled restore, so a broken repository cannot pass silently.
   resticDrill = pkgs.writeShellScript "restic-drill" ''
     set -euo pipefail
     export RESTIC_REPOSITORY=${lib.escapeShellArg (toString resticBackup.repository)}
@@ -492,10 +490,7 @@
       exit $rc
     '';
 
-  # The four queue slots as rows — the per-slot values are the time, the
-  # reserve and the description; everything else is the shared wrapper and
-  # job shape. The generated attribute set replaces four hand-written blocks,
-  # so adding a slot is adding a row, not copying ninety lines.
+  # A slot is a row: time, reserve, description; the wrapper stays shared.
   imageDailySlots = [
     {
       n = 1;
@@ -523,8 +518,7 @@
     }
   ];
 
-  # Batch jobs yield to interactive and IO-bound work — one profile, stated
-  # once, shared by the image-daily slots and the Audible window.
+  # Batch jobs yield to interactive work: one profile, shared.
   lowImpactJob = {
     nice = 10;
     ioSchedulingClass = "best-effort";
@@ -607,17 +601,11 @@
     echo "=== [$(date -Is)] Library mirror finished. ==="
   '';
 
-  # The six scheduled jobs below share one skeleton — a Type=oneshot service
-  # driven by a timers.target timer with Persistent — and differ only in the
-  # script, the ordering edges and the calendar. A timer-driven oneshot is
-  # not a daemon: it has no crash-loop class to declare.
+  # One skeleton per job: a Type=oneshot service under a Persistent timer (no daemon, no crash-loop class).
   mkTimerJob = systemdJobs.mkTimerJob {Type = "oneshot";};
 
   scheduledJobs = {
-    # --- BurgerNAS daily power-off safety net (22:45) ---
-    # BurgerNAS shuts down at 04:00 daily via DSM's internal power schedule.
-    # This timer serves as an auxiliary safety net at 22:45 to power off the NAS
-    # if a manual session was forgotten during the day.
+    # Safety net for a forgotten manual session: DSM powers the NAS off at 04:00 on its own.
     burgernas-poweroff = mkTimerJob {
       description = "Power off BurgerNAS if online (daily safety net)";
       timerDescription = "Daily BurgerNAS power-off safety net (22:45)";
@@ -627,11 +615,7 @@
       serviceConfig.ExecStart = burgernasPoweroff;
     };
 
-    # --- BurgerNAS portable-library mirror (weekly Sunday 03:32) ---
-    # The whole tool library crosses the wire while the NAS is powered for its
-    # scheduled window, so a non-Nix machine can pull tools from the NAS without
-    # frieren being up. Rejected (dynamic) downloads are excluded: they are not
-    # library material.
+    # A non-Nix machine reaches the library while frieren is off; rejected downloads are not library material.
     burgernas-library-sync = mkTimerJob {
       description = "Weekly mirror of the portable tool library to BurgerNAS";
       timerDescription = "Weekly mirror of the portable tool library to BurgerNAS";
@@ -645,10 +629,7 @@
       };
     };
 
-    # --- restic restore drill ---
-    # A backup that is never restored is a hypothesis; the script (defined in the
-    # let block) runs `restic check` + a sampled restore. Runs weekly, outside the
-    # nightly backup window, and fails loudly into the journal.
+    # A backup that is never restored is a hypothesis.
     restic-drill = mkTimerJob {
       description = "restic repository check + sampled restore drill";
       timerDescription = "Weekly restic restore drill";
@@ -658,11 +639,7 @@
       serviceConfig.ExecStart = resticDrill;
     };
 
-    # --- QMD Remote Embedding Offload (Monthly, 1st of month at 02:00) ---
-    # Offloads batch vector embeddings from Frieren (15W quad-core NAS) to Eisen
-    # (12-core Xeon workstation) via Wake-on-LAN without LLM assistance.
-    # Runs at 02:00 on the 1st of the month, well clear of the 03:00-05:30 backup window.
-    # A timer-driven oneshot, not a daemon: it has no crash-loop class to declare.
+    # Frieren cannot embed its own index at 15 W, so the monthly batch runs on Eisen.
     qmd-eisen-embed-sync = mkTimerJob {
       description = "Monthly QMD vector embedding synchronization to Eisen via WoL";
       timerDescription = "Monthly QMD vector embedding sync to Eisen";
@@ -736,7 +713,6 @@ in {
     self.modules."services.fleet-governor"
   ];
 
-  # --- monitors as code (HC-6) ---
   # Checks are declarative on delphi since 2026-11-04 (`services.fleetMonitors`
   # in hosts/delphi/configuration.nix); what remains here is the alert sink.
   # Staging is a waiting room: downloads land in /srv/data/downloads and
@@ -801,7 +777,6 @@ in {
     alerting.address = "0.0.0.0";
   };
 
-  # --- SMART monitoring ---
   services.smartd = {
     enable = true;
     autodetect = true;
@@ -824,7 +799,6 @@ in {
   # `vault.frieren.lan` vhost; live data arrives from /srv/backup/offload/vaultwarden.
   # The restore block is one module in that file — .agents/deploy/hosts/delphi.md.
 
-  # --- PostgreSQL daily pg_dump for Immich & Paperless ---
   systemd.tmpfiles.rules = [
     # 0755 (not 0700): the postgres user must be able to TRAVERSE /srv/backup
     # to reach its own 0700 subdirectory, or its backups fail.
@@ -855,12 +829,10 @@ in {
     targetPackage = pkgs.postgresql_19;
   };
 
-  # --- restic secrets (SOPS managed, rendered to /run/secrets/restic-password) ---
   sops.secrets.restic-password = {
     mode = "0400";
   };
 
-  # --- restic local backups ---
   services.restic.backups.frieren-local = {
     initialize = true;
     repository = "/srv/backup/restic";
@@ -897,7 +869,6 @@ in {
     ];
   };
 
-  # --- restic cold vault backup to BurgerNAS ---
   # Pushes encrypted & deduplicated snapshots of Sandy, user documents, and stateful databases
   # to BurgerNAS inside a window frieren itself opens: DSM's power-off is fixed at 04:00, so
   # the unit wakes the NAS over WoL at 02:45 instead of waiting for the 03:25 schedule wake —

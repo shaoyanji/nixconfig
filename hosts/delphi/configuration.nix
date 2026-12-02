@@ -48,9 +48,8 @@
   # cannot disagree on store-path cache lifetime: modules/config/nginx-static-cache.nix.
   staticCache = import ../../modules/config/nginx-static-cache.nix;
 
-  # Command-line clients get the terminal edition (`terminalDoc` in lib/delphi-site.nix) —
-  # a POSITIVE match, never "not Mozilla": inverted, a crawler or unfurler would get plain
-  # text, and those are most of the audience the HTML page exists for.
+  # Command-line clients get the terminal edition (`terminalDoc` in lib/delphi-site.nix) — a POSITIVE match,
+  # never "not Mozilla": inverted, a crawler or unfurler gets plain text, and those are most of the audience.
   terminalClients = [
     "curl"
     "wget"
@@ -113,8 +112,7 @@
     "/recon/" = reconLocation;
     "= /recon".extraConfig = reconRedirect;
   };
-  # Eight explicit hex classes — a {8} quantifier is emitted SPLIT across lines
-  # by the generator and nginx rejects the server (Trap: note delphi-ops-traps).
+  # Eight explicit hex classes — a {8} quantifier is emitted SPLIT across lines by the generator and nginx rejects the server (Trap: note delphi-ops-traps).
   hashedAssets = root: {
     "~* \\.[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]\\.(?:css|js)$" = {
       inherit root;

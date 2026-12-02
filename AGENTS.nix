@@ -14,14 +14,9 @@
         modules = ["scripts/task/pages-deploy.sh"];
       };
       body = ''
-        Executed 2026-12-01. cv-site rebased: by audit time the fleet had
-        absorbed all but one commit — 23/1, the matt-site deploy-probe
-        23e8a7df — rebased clean onto c88a5072 as 54464791 and pushed
-        force-with-lease; no conflict. delphi-pane3, its dated ref and
-        sentinel-bad-setting were already absent from the remote: the
-        abandons had happened, nothing left to delete. Original counts:
-        cv-site 1116/23; delphi-pane3 1582/99, non-submissions diff
-        .gitignore; sentinel 98/1, landed as 38f5cdc0, improved by aed972aa.
+        Original counts: cv-site 1116/23; delphi-pane3 1582/99,
+        non-submissions diff .gitignore; sentinel 98/1, landed as 38f5cdc0,
+        improved by aed972aa.
       '';
     };
     lumi-security-audit-2026-12-01 = {
@@ -5399,23 +5394,12 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-        Task: one more employer-lead sweep of the four families — devops, sre,
-        platform, infrastructure — run from the idle freebuff lane.
-        `task apps:search -- <company>` runs before every `apps:scout`, because
-        a duplicate employer stays one row and a second row closes as a dupe,
-        losing the lead. A dead route is a finding, not a failure.
-
-        Prep-only to 2026-12-07: nothing is sent from this lane, and the hold
-        covers row creation too, so the sweep's evidence lands under
-        `~/.local/state/appflow/followups/` and any `apps:scout` row is written
-        only once the hold lifts. The five ranked packets (netcup 1, Eficode 2,
-        mogenius 3, KHS 4, Advantest 5) stay `stage lead` and stay untouched.
-
-        Ran 2026-11-27: all seven vendor pages re-read live, `apps:search` first
-        for each. No new employer — Giant Swarm and LINBIT state no openings,
-        SUSE's req 71007910 is still live and already carried by the 2026-11-25t
-        file, and B1, Univention, Open-Xchange and Proxmox each hold a tracked
-        row with a stronger live req on the same thread. Verdicts and routes:
+        Ran 2026-11-27 prep-only: all seven vendor pages re-read live,
+        `apps:search` first for each. No new employer — Giant Swarm and LINBIT
+        state no openings, SUSE's req 71007910 is still live and already carried
+        by the 2026-11-25t file, and B1, Univention, Open-Xchange and Proxmox
+        each hold a tracked row with a stronger live req on the same thread.
+        Verdicts and routes:
         `~/.local/state/appflow/followups/2026-11-27-employer-lead-sweep-freebuff.md`.
         Exit met: `checks:quick` green, no row minted, nothing sent.
       '';
@@ -8605,6 +8589,29 @@
         profile. Closure import — local output evaluation, path membership,
         post-import existence, missing-only export, honest stderr caveat;
         content authenticity would cost the offload itself.
+      '';
+    };
+    flake-lock-follows-validation = {
+      title = "CI's nix 2.24.9 misreads the canonical nested-follows lock shape";
+      kind = "proposal";
+      status = "PROPOSED";
+      priority = "P2";
+      date = "2026-12-02";
+      summary = "The census red on main is not a lock defect: nix 2.24.9's nested-follows validation rejects the canonical shape every modern nix writes. Regenerating flake.lock is refuted by experiment; fix by bumping CI's nix or restructuring the kickstart-nixvim input edges.";
+      refs = {
+        modules = [".github/workflows/nixcachix.yml" "flake.nix"];
+      };
+      body = ''
+        Evidence, origin/flakelock-follows c8c3f497: a re-resolved lock fails
+        identically in CI (run 46816504778). Forced relock under nix 2.34/2.36
+        writes the same shape every time — plain 'nixvim' edge, the nixpkgs
+        follows recorded inside the nixvim node, the canonical schema; the
+        tree evals clean under 2.34, 2.36, 2.35.6. Only install-nix-action's
+        default 2.24.9 rejects it. Two fixes, both beyond a lock-only lane:
+        (a) pin a newer nix in install-nix-action — one workflow line,
+        recommended; (b) promote nixvim to a direct root input so the edge
+        becomes a first-class follows array 2.24 accepts — no benefit once
+        (a) lands.
       '';
     };
     xs-action-verb-census = {

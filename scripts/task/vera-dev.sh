@@ -130,7 +130,7 @@ cmd_doctor() {
 cmd_userns() {
   case $1 in
     on)
-      call "sudo -n sysctl -q -w kernel.apparmor_restrict_unprivileged_userns=0 && echo 'userns: enabled — transient; a reboot restores Ubuntu’s default (revert now with userns off)'" 0
+      call "sudo -n sysctl -q -w kernel.apparmor_restrict_unprivileged_userns=0 && echo 'userns: enabled — transient; a reboot restores Ubuntu’s default (revert now with: task vera:dev:userns -- off)'" 0
       ;;
     off)
       call "sudo -n sysctl -q -w kernel.apparmor_restrict_unprivileged_userns=1 && echo 'userns: restriction restored'" 0

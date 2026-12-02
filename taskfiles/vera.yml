@@ -205,11 +205,12 @@ tasks:
       - bash scripts/task/vera-dev.sh fence {{.CLI_ARGS}}
 
   vera:dev:userns:
-    desc: Show, enable or restore unprivileged user namespaces on vera (fence needs them)
+    desc: Show, enable or restore unprivileged user namespaces on vera (task vera:dev:userns -- on|off)
     summary: >
       Ubuntu 24.04 ships kernel.apparmor_restrict_unprivileged_userns=1, which
       stops bwrap from mapping a uid. Enabling it is a transient sysctl: a reboot
-      of the VPS restores the stricter default, and `userns off` reverts it now.
+      of the VPS restores the stricter default, and `-- off` reverts it now. The
+      subcommand needs the `--` separator, or task reads `off` as a task name.
       It widens the kernel's local attack surface on the box that also runs the
       browsing lane, so it is a decision, not a default.
     cmds:

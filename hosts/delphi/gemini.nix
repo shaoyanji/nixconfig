@@ -63,8 +63,7 @@
     wantedBy = ["multi-user.target"];
     serviceConfig = {
       Type = "oneshot";
-      RemainAfterExit = true;
-      # Ordering is not readiness: wait for the netmap (modules/services/service-portal.nix).
+      # Not RemainAfterExit, so the timer can re-run it; ordering is not readiness (modules/services/service-portal.nix).
       TimeoutStartSec = 150;
       ExecStartPre = pkgs.writeShellScript "gemini-tailnet-cert-wait" ''
         set -euo pipefail

@@ -98,6 +98,9 @@ func (s *server) checkXSClaim(bearer, targetPath, callerSubject string) error {
 		return nil
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode == 401 || resp.StatusCode == 403 {
+		return refuse(401, "xs rejected bearer token")
+	}
 	if resp.StatusCode != 200 {
 		return nil
 	}

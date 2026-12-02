@@ -228,14 +228,22 @@ in {
       description = "Zettel reader and vault checkout";
     };
 
-    sops.secrets.${cfg.githubTokenSecret} = {
-      sopsFile = ../../modules/secrets.yaml;
-      key = cfg.githubTokenKey;
-      owner = cfg.user;
-      group = cfg.user;
-      mode = "0400";
-      restartUnits = ["zettel-graph-sync.service"];
-    };
+    sops.secrets =
+      {
+        ${cfg.githubTokenSecret} = {
+          sopsFile = ../../modules/secrets.yaml;
+          key = cfg.githubTokenKey;
+          owner = cfg.user;
+          group = cfg.user;
+          mode = "0400";
+          restartUnits = ["zettel-graph-sync.service"];
+        };
+      }
+      // lib.optionalAttrs cfg.agentTurns.enable (
+        lib.genAttrs cfg.agentTurns.tokenNames (_: {
+          restartUnits = ["zettel-graph.service"];
+        })
+      );
 
     systemd.services.zettel-graph-sync = {
       description = "Fetch the private vault and reader, then rebuild the served tree";

@@ -49,11 +49,15 @@ check() { # label, actual, expected
 
 RUN_OUT=""
 RUN_MS=0
-run() { # $1 = QUIET_WAIT seconds
-  local start end
+RUN_RC=0
+RUN_INTERVAL=1
+run() { # $1 = QUIET_WAIT seconds, remaining = guarded command
+  local start end wait_s=$1
+  shift
   start=$(date +%s%N)
-  RUN_OUT=$(PRESSURE_DIR="$tmp/proc" QUIET_HEADROOM=20 QUIET_INTERVAL=1 QUIET_WAIT="$1" \
-    bash "$guard" --timeout 30 --label quiet-test -- true 2>&1)
+  RUN_OUT=$(PRESSURE_DIR="$tmp/proc" QUIET_HEADROOM=20 QUIET_INTERVAL=1 QUIET_WAIT="$wait_s" \
+    bash "$guard" --timeout 30 --interval "$RUN_INTERVAL" --label quiet-test -- "$@" 2>&1)
+  RUN_RC=$?
   end=$(date +%s%N)
   RUN_MS=$(((end - start) / 1000000))
 }
@@ -62,7 +66,7 @@ count() { printf '%s\n' "$RUN_OUT" | grep -c -- "$1" || true; }
 # Room is already there: the wait must not cost anything, and the label prints
 # `quiet window after 0s` because a wait nobody needed is still a measurement.
 press 5 5
-run 10
+run 10 true
 check "already quiet: no wait" "$(count 'quiet window after 0s')" "1"
 check "already quiet: the command runs" "$(count 'quiet-test')" "1"
 check "already quiet: the run is not slowed (${RUN_MS}ms)" \
@@ -73,7 +77,7 @@ check "already quiet: the run is not slowed (${RUN_MS}ms)" \
 press 55 55
 (sleep 2 && press 5 5) &
 bg=$!
-run 15
+run 15 true
 wait "$bg" 2>/dev/null || true
 bg=""
 check "busy then quiet: the gate waited" "$(count 'quiet window after [1-9]')" "1"
@@ -84,11 +88,41 @@ check "busy then quiet: the command runs" "$(count 'quiet-test')" "1"
 # Never quiet: the wait is bounded and the command still runs, so a saturated
 # host degrades to the old behaviour instead of hanging the gate.
 press 55 55
-run 3
+run 3 true
 check "never quiet: the wait is bounded" "$(count 'no quiet window after')" "1"
 check "never quiet: the command still runs" "$(count 'quiet-test')" "1"
 check "never quiet: it gives up promptly (${RUN_MS}ms)" \
   "$([ "$RUN_MS" -lt 8000 ] && echo bounded || echo slow)" "bounded"
+
+# A single sample above the limit is not a verdict: the 2026-12-02 sweep killed
+# the gate at io 60.71/60.19 (baseline 55.19), 64.69/60.00 and 61.84/60.00, and
+# the next poll read io 9.83 %. A graze that answers itself must not kill; one
+# that is still there at the next sample must.
+# The spike is shorter than one sampling interval, so no two samples can both
+# land inside it: the case tests the rule (one sample is not a verdict) rather
+# than a sampler racing a writer, and its verdict does not depend on the load.
+RUN_INTERVAL=2
+press 10 10
+(sleep 2.2 && press 10 65 && sleep 1 && press 10 5) &
+bg=$!
+run 0 sleep 6
+wait "$bg" 2>/dev/null || true
+bg=""
+RUN_INTERVAL=1
+check "transient graze: the command survives (rc=$RUN_RC)" "$RUN_RC" "0"
+check "transient graze: it was not killed" "$(count 'ABORTED')" "0"
+check "transient graze: it did not trip the held rule" "$(count 'held for a full sample')" "0"
+
+RUN_INTERVAL=2
+press 10 10
+(sleep 1.2 && press 10 65) &
+bg=$!
+run 0 sleep 8
+wait "$bg" 2>/dev/null || true
+bg=""
+check "sustained graze: it still kills (rc=$RUN_RC)" "$RUN_RC" "2"
+check "sustained graze: it held for a full sample" "$(count 'held for a full sample')" "1"
+RUN_INTERVAL=1
 
 [ "$fail" -eq 0 ] && echo "oom-guard-quiet:test: all cases pass"
 exit "$fail"

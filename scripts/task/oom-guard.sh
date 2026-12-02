@@ -144,6 +144,7 @@ pgid=$pid
 
 peak=0
 abort_reason=""
+pending_reason=""
 last_check=0
 
 # Peak of the tree: sum of per-process high-water marks over every member of the
@@ -168,14 +169,38 @@ while kill -0 "$pid" 2>/dev/null; do
     iofull=$(psifull "$PRESSURE_DIR/io"); iofull=${iofull:-0}
     avail=$(avail_mb); avail=${avail:-9999}
 
+    # A PRESSURE SAMPLE IS NOT A VERDICT. The 2026-12-02 sweep aborted at
+    # io 65.08/60.00 (baseline 45.48), 64.69/60.00 (49.95), 60.71/60.19 (55.19)
+    # and 61.84/60.00 (45.16) — every one within 5 points of its limit, and the
+    # next quiet poll after each read io 9.83 %. PSI avg10 is a 10 s window over a
+    # host whose spindle work starts and stops in seconds, so one sample above the
+    # limit is often the tail of somebody else's write, not this command's own
+    # pressure. A PSI breach must therefore hold for the NEXT sample before the
+    # kill: it stays a kill for a sustained runaway, and a graze gets to answer
+    # itself. oom_kill and the MemAvailable drop stay immediate — memory that is
+    # already gone cannot be waited back.
     if [ "$now_oom" -gt "$before_oom" ]; then
       abort_reason="OOM killer fired (/proc/vmstat oom_kill ${before_oom} -> ${now_oom})"
-    elif awk -v a="$mfull" -v b="$mem_limit" 'BEGIN{exit !(a>b)}'; then
-      abort_reason="memory pressure full avg10=${mfull}% > ${mem_limit}% (baseline ${base_mem}%)"
-    elif awk -v a="$iofull" -v b="$io_limit" 'BEGIN{exit !(a>b)}'; then
-      abort_reason="io pressure full avg10=${iofull}% > ${io_limit}% (baseline ${base_io}%)"
     elif [ "$avail" -lt "$MIN_AVAIL_MB" ] && [ $((base_avail - avail)) -gt "$AVAIL_MARGIN_MB" ]; then
       abort_reason="MemAvailable ${avail} MiB < ${MIN_AVAIL_MB} MiB after a $((base_avail - avail)) MiB drop from baseline ${base_avail} MiB (budget ${AVAIL_MARGIN_MB} MiB)"
+    else
+      graze=""
+      awk -v a="$mfull" -v b="$mem_limit" 'BEGIN{exit !(a>b)}' &&
+        graze="memory pressure full avg10=${mfull}% > ${mem_limit}% (baseline ${base_mem}%)"
+      [ -n "$graze" ] || {
+        awk -v a="$iofull" -v b="$io_limit" 'BEGIN{exit !(a>b)}' &&
+          graze="io pressure full avg10=${iofull}% > ${io_limit}% (baseline ${base_io}%)"
+      }
+      if [ -z "$graze" ]; then
+        [ -z "$pending_reason" ] ||
+          echo "oom-guard: pressure cleared before the kill (${pending_reason})" >&2
+        pending_reason=""
+      elif [ "$graze" = "$pending_reason" ]; then
+        abort_reason="$graze — held for a full sample"
+      else
+        pending_reason="$graze"
+        echo "oom-guard: pressure grazed the limit; confirming at the next sample (${graze})" >&2
+      fi
     fi
 
     if [ -n "$abort_reason" ]; then

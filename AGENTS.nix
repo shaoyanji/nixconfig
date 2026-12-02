@@ -912,7 +912,7 @@
       status = "OPEN";
       priority = "P3";
       date = "2026-12-02";
-      summary = "Reproduced in the nightly window at 260acfc6: the seeded-tree case exits rc=2 because oom-guard aborts the eval under frieren's io pressure (io avg10 83%), never because tree or gate are wrong. Both hosts are local evals; eisen is never probed; an eisen-side guard was the wrong read.";
+      summary = "2026-12-02: frieren idles at io full avg10 44-71 % from unrelated store work (a 68-min GC scan), so oom-guard aborts evals that are correct — six `checks:host` runs, one reaching assertions:2344. The guard now waits for a window (QUIET_WAIT); re-run the fixture when quiet.";
       refs = {
         modules = ["scripts/task/kernel-collision-check.sh" "tests/kernel-collision/run.sh" "scripts/task/oom-guard.sh"];
         tasks = ["checks:kernel:collision:test"];

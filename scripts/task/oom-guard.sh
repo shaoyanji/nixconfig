@@ -60,6 +60,13 @@ set -uo pipefail
 TIMEOUT=120
 INTERVAL=10
 LABEL="cmd"
+# Pre-flight quiet window: wait, boundedly, for the ambient pressure this command
+# did not create to leave room for the run. 0 keeps the old behaviour.
+QUIET_WAIT=${QUIET_WAIT:-0}
+QUIET_INTERVAL=${QUIET_INTERVAL:-5}
+QUIET_HEADROOM=${QUIET_HEADROOM:-20}
+# Overridable so the wait itself can be proved without a loaded host.
+PRESSURE_DIR=${PRESSURE_DIR:-/proc/pressure}
 MEM_PRESSURE=${MEM_PRESSURE:-40}
 IO_PRESSURE=${IO_PRESSURE:-60}
 MIN_AVAIL_MB=${MIN_AVAIL_MB:-400}
@@ -71,6 +78,7 @@ while [ $# -gt 0 ]; do
     --timeout) TIMEOUT="$2"; shift 2 ;;
     --interval) INTERVAL="$2"; shift 2 ;;
     --label) LABEL="$2"; shift 2 ;;
+    --wait) QUIET_WAIT="$2"; shift 2 ;;
     --) shift; break ;;
     *) break ;;
   esac
@@ -83,13 +91,42 @@ psifull() { # file, want "avg10" of the `full` line
 avail_mb() { awk '/^MemAvailable/{print int($2/1024)}' /proc/meminfo 2>/dev/null; }
 oom_events() { awk '/^oom_kill/{print $2}' /proc/vmstat 2>/dev/null; }
 
+# A run that starts on a host already saturated is the case that cannot be
+# fixed by killing it: frieren's spindle sits at io full avg10 44-71 % from
+# unrelated store-wide work for hours (2026-11-02: a 68-minute
+# nix-collect-garbage scan and an image-daily publish writing 130 MiB while the
+# gate was retried six times). The gate's own build leg adds ~26 points over
+# 220 s, so started at 45 % ambient it crossed the 60 % ceiling and was killed
+# every time. Wait for ROOM first, bounded by QUIET_WAIT; if it never opens,
+# start anyway and say so — this waits, it never lowers a threshold.
+if [ "$QUIET_WAIT" -gt 0 ]; then
+  quiet_mem=$(awk -v t="$MEM_PRESSURE" -v h="$QUIET_HEADROOM" 'BEGIN{printf "%g", t-h}')
+  quiet_io=$(awk -v t="$IO_PRESSURE" -v h="$QUIET_HEADROOM" 'BEGIN{printf "%g", t-h}')
+  waited=0
+  while :; do
+    q_mem=$(psifull "$PRESSURE_DIR/memory"); q_mem=${q_mem:-0}
+    q_io=$(psifull "$PRESSURE_DIR/io"); q_io=${q_io:-0}
+    if awk -v a="$q_mem" -v b="$quiet_mem" 'BEGIN{exit !(a<=b)}' \
+      && awk -v a="$q_io" -v b="$quiet_io" 'BEGIN{exit !(a<=b)}'; then
+      echo "oom-guard: quiet window after ${waited}s (mem ${q_mem}%, io ${q_io}%; need <= ${quiet_mem}%/${quiet_io}%)"
+      break
+    fi
+    if [ "$waited" -ge "$QUIET_WAIT" ]; then
+      echo "oom-guard: no quiet window after ${waited}s (mem ${q_mem}%, io ${q_io}%; need <= ${quiet_mem}%/${quiet_io}%) — starting anyway" >&2
+      break
+    fi
+    sleep "$QUIET_INTERVAL"
+    waited=$((waited + QUIET_INTERVAL))
+  done
+fi
+
 before_oom=$(oom_events); before_oom=${before_oom:-0}
 
 # Baseline of the pressure this command INHERITS. Sampled before it starts, so the
 # limits below can distinguish "the host was already like this" from "the command
 # is driving it up".
-base_mem=$(psifull /proc/pressure/memory); base_mem=${base_mem:-0}
-base_io=$(psifull /proc/pressure/io); base_io=${base_io:-0}
+base_mem=$(psifull "$PRESSURE_DIR/memory"); base_mem=${base_mem:-0}
+base_io=$(psifull "$PRESSURE_DIR/io"); base_io=${base_io:-0}
 base_avail=$(avail_mb); base_avail=${base_avail:-9999}
 mem_limit=$(awk -v t="$MEM_PRESSURE" -v b="$base_mem" -v m="$PRESSURE_MARGIN" 'BEGIN{l=b+m; if (l<t) l=t; printf "%g", l}')
 io_limit=$(awk -v t="$IO_PRESSURE" -v b="$base_io" -v m="$PRESSURE_MARGIN" 'BEGIN{l=b+m; if (l<t) l=t; printf "%g", l}')
@@ -127,8 +164,8 @@ while kill -0 "$pid" 2>/dev/null; do
   if [ $((now - last_check)) -ge "$INTERVAL" ]; then
     last_check=$now
     now_oom=$(oom_events); now_oom=${now_oom:-0}
-    mfull=$(psifull /proc/pressure/memory); mfull=${mfull:-0}
-    iofull=$(psifull /proc/pressure/io); iofull=${iofull:-0}
+    mfull=$(psifull "$PRESSURE_DIR/memory"); mfull=${mfull:-0}
+    iofull=$(psifull "$PRESSURE_DIR/io"); iofull=${iofull:-0}
     avail=$(avail_mb); avail=${avail:-9999}
 
     if [ "$now_oom" -gt "$before_oom" ]; then

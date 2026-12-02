@@ -76,6 +76,7 @@ tasks:
       - task: checks:services:ports
       - task: checks:services:ports:test
       - task: checks:sentinel:bad-units:test
+      - task: checks:oom-guard:quiet:test
       - task: checks:prose
       - task: checks:prose:test
       - task: checks:infron
@@ -1478,6 +1479,19 @@ tasks:
       for first contact. Exit 0 = all present (peers skip), 1 = missing, 2 = no ledger.
     cmds:
       - bash scripts/task/sentinel-ledger-check.sh
+
+  checks:oom-guard:quiet:test:
+    desc: "Regression fixture for oom-guard's pre-flight quiet window"
+    summary: >
+      frieren's spindle idles at io full avg10 44-71 % from unrelated
+      store-wide work, and the gate's build leg adds ~26 points over 220 s, so
+      `checks:host frieren` was killed six times on its own io ceiling with no
+      assertion failure. The guard now waits, bounded by QUIET_WAIT, for room
+      before starting; the thresholds do not move. A stubbed PRESSURE_DIR proves
+      a quiet start costs nothing, a busy-then-quiet host is waited for, and a
+      never-quiet host degrades to the old behaviour instead of hanging.
+    cmds:
+      - bash tests/oom-guard-quiet/run.sh
 
   checks:sentinel:bad-units:test:
     desc: "Regression fixture for the sentinel's bad-setting verdict"

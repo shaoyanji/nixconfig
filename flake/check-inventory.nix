@@ -26,6 +26,7 @@
     "checks:closure:budget" = "cache";
     "checks:sentinel:ledger" = "leaf";
     "checks:sentinel:bad-units:test" = "leaf";
+    "checks:oom-guard:quiet:test" = "leaf";
     "checks:resolver:health" = "leaf";
     "checks:resolver:loopback" = "leaf";
     "checks:codespace" = "leaf";

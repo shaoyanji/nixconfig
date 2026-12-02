@@ -191,7 +191,8 @@ while read -r kind host; do
     log="$(mktemp)"
     # tee on stdout, not a process substitution: PIPESTATUS gives the guard's
     # status after tee has flushed, so the classification below reads the whole log.
-    bash scripts/task/oom-guard.sh --timeout "$TIMEOUT" --label "host-check ${host}" -- \
+    bash scripts/task/oom-guard.sh --timeout "$TIMEOUT" --label "host-check ${host}" \
+      --wait "${QUIET_WAIT:-180}" -- \
       nix build --no-link -L "${build_flags[@]}" "${REF}?submodules=1#hostChecks.${host_arch}.${host}" 2>&1 | tee "$log" >&2
     rc=${PIPESTATUS[0]}
     # A cache miss and a failed assertion both exit 1; only the first deserves the
@@ -218,7 +219,8 @@ while read -r kind host; do
     # The attr name is quoted because host names may contain hyphens
     # (frieren-canary) and bare Nix attr names may not.
     EXPR=$(printf 'c: let bad = builtins.filter (a: !a.assertion) c.assertions; in if bad != [] then throw ("assertion(s) failed: " + builtins.concatStringsSep " | " (map (a: a.message) bad)) else { hostname = c.fleet.inventory.hosts."%s".hostname; registry = builtins.length (builtins.attrNames c.fleet.inventory.hosts); assertions = builtins.length c.assertions; }' "$host")
-    bash scripts/task/oom-guard.sh --timeout "$TIMEOUT" --label "eval ${host}" -- \
+    bash scripts/task/oom-guard.sh --timeout "$TIMEOUT" --label "eval ${host}" \
+      --wait "${QUIET_WAIT:-180}" -- \
       nix eval --json "${REF}?submodules=1#${attr}.config" --apply "$EXPR"
     rc=$?
   fi

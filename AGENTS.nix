@@ -14,9 +14,7 @@
         modules = ["scripts/task/pages-deploy.sh"];
       };
       body = ''
-        Original counts: cv-site 1116/23; delphi-pane3 1582/99,
-        non-submissions diff .gitignore; sentinel 98/1, landed as 38f5cdc0,
-        improved by aed972aa.
+      Original counts: cv-site 1116/23; delphi-pane3 1582/99, non-submissions diff .gitignore; sentinel 98/1, landed as 38f5cdc0, improved by aed9
       '';
     };
     lumi-security-audit-2026-12-01 = {
@@ -32,13 +30,7 @@
         docs = ["docs/history/lumi-security-audit-2026-12-01.md"];
       };
       body = ''
-        Posture sound: key-only ssh + fleet CA, ufw DROP but 22/tcp, services
-        loopback/tailnet-bound, root locked. sudo lane CLOSED at 59a64389,
-        pinned by checks:lumi-sudoers. D1 kernel reboot APPROVED, executed
-        10:53 CST (6.1.0-57 live, zero failed units). D2 administrator
-        APPROVED as documented breakglass; the serial-console review at 11:05
-        CST found exactly one key, not the fleet devji@delphi key — the
-        inventory correction is the operator's queue. Detail: history doc in refs.
+      Posture sound: key-only ssh + fleet CA, ufw DROP but 22/tcp, services loopback/tailnet-bound, root locked. sudo lane CLOSED at 59a64389, pin
       '';
     };
     lumi-iets-threadspawn-open-2026-12-01 = {
@@ -54,13 +46,7 @@
         tasks = ["checks:quick" "checks:nix:comments:test"];
       };
       body = ''
-        Exit met 2026-12-01 at 3bd8270c. Evidence: strace showed the 4 GiB
-        MAP_STACK mmap ENOMEM under the overcommit heuristic; ulimit and
-        pids were exonerated (python 50 threads, 1 GiB stacks fine).
-        resolve_iets prints 3 through the smallstack copy, registry reads
-        byte-match nix eval, the checks:kg:iets leaf answers at 19 percent
-        of the nix floor — the eval cache is live on lumi — and checks:quick
-        PASS rc=0 at the rebased push.
+      Exit met 2026-12-01 at 3bd8270c. Evidence: strace showed the 4 GiB MAP_STACK mmap ENOMEM under the overcommit heuristic; ulimit and pids wer
       '';
     };
     flake-projection-audit-2026-11-28 = {
@@ -76,14 +62,7 @@
         docs = ["docs/inventory-schema.md" "docs/agent-contract.md"];
       };
       body = ''
-        Audit on frieren at 10a2712f, one configuration per evaluator under
-        `scripts/task/oom-guard.sh`: 32/32 passed, worst peak 1698.9 MiB
-        (ancientace). `task checks:flake` printed its 16 GiB refusal rather
-        than running the one-process check; the bounded substitute was
-        `task checks:hosts HOSTS="<all 32>" MODE=eval` plus
-        `checks:inventory:compiled`. Failing hosts: none. Exit: rerun the named
-        sweep after projection wiring changes; any nonzero host becomes a
-        host-change turn.
+      Audit on frieren at 10a2712f, one configuration per evaluator under `scripts/task/oom-guard.sh`: 32/32 passed, worst peak 1698.9 MiB (ancien
       '';
     };
     kg-zeck-cache = {
@@ -805,30 +784,7 @@
         docs = ["docs/deepseek-v4-flash.md" ".agents/deploy/hosts/eisen.md"];
       };
       body = ''
-        Download done 2026-11-09 through frieren's aria2 RPC, then sorted to
-        /srv/data/software/models: three shards (60.74 GB) plus the 15.8 MB
-        prebuilt llama-server. The HF CDN served eisen at 1.45 MB/s, so the LAN
-        copy to /mnt/storage/models is the route, not a fetch on the host.
-
-        Measured 2026-11-10: REJECTED, on two counts.
-        - The bundled binary never serves a token. It traps `invalid opcode`
-          inside its own text: a `-march=native` Zen 5 build on a Xeon E5-2673
-          v3 with `avx2 bmi2 fma` and no AVX-512. The pack's README carries the
-          `avx512` tag, and its own reference decode is 9.06-10.74 tok/s on 16C
-          Zen 5 / DDR5-5600, so 15 tok/s was already above better silicon.
-        - The source build does run. `synchopate/llama-modchip` clones llama.cpp
-          at d2f83055 and applies its patch; `scripts/build_zen5_llama.sh` reads
-          `/proc/cpuinfo` and leaves AVX-512 off. Load 4 min for 56.57 GiB, then
-          pp 6-7 tok/s over 601 prompt tokens and tg 2.9 tok/s over 128
-          predicted, three runs, `cache_prompt:false`.
-
-        So the pack works on this box at a quarter of Strata's 19.4 tok/s agent
-        session. It stays on disk with its built binary, nothing imported,
-        Strata keeping :8085. Steps and launch line: docs/deepseek-v4-flash.md.
-
-        Exit: a decode rate either justifies a port of its own on eisen.lan and a
-        place in the router (`checks:host HOST=eisen` green), or the note goes
-        REJECTED carrying the measured number.
+      Download done 2026-11-09 through frieren's aria2 RPC, then sorted to /srv/data/software/models: three shards (60.74 GB) plus the 15.8 MB pre
       '';
     };
     qwen38-35b-a3b-eisen = {
@@ -844,30 +800,7 @@
         docs = ["docs/eisen-llm-architecture.md" "hosts/eisen/HANDOFF.md"];
       };
       body = ''
-        Copied 2026-11-10 from frieren's /srv/data/software/models over the LAN at
-        ~78 MB/s; 21,713,462,944 B and sha256 1961032690...cfa5 verified on both
-        ends. It sits at /mnt/storage/models beside the DeepSeek pack.
-
-        The bar was explicit: 50 tok/s would have made it the default agent coder
-        in Strata's place. Measured on the Qwen recipe, not a CPU path —
-        llama-server 0.7.0, Vulkan RADV NAVI10, `-ngl 99 -ot exps=CPU -t 12 -tb 24
-        -c 32768 --flash-attn on`, 3.10 GiB VRAM resident with the experts in host
-        RAM and a 12 s load off page cache:
-        - decode 15.7 / 15.6 / 15.9 tok/s over 128 predicted, three runs,
-          `cache_prompt:false`;
-        - prefill 93-94 tok/s over 601 prompt tokens, 30-32 over 23;
-        - an agent-shaped turn, 18 tokens in and 161 out, decoded at 15.9 tok/s.
-
-        Rejected on two counts. It is a third of the 50 tok/s bar, and it is also
-        below Strata's 19.4 tok/s agent session, so it displaces nothing even if
-        the bar is set aside. Nor is it a tuning miss: ~3 B active parameters at
-        Q4_K_M is ~1.7 GB of expert weights per token, and 25.6 GB/s of DDR3-1600
-        divides into ~15 tok/s. 50 tok/s needs about three times this board's
-        bandwidth, which is a hardware change rather than a flag.
-
-        Exit: a decode rate above 50 tok/s on this box, or the note stays
-        REJECTED. The file stays on disk for a retest, nothing is imported, and
-        Strata keeps :8085.
+      Copied 2026-11-10 from frieren's /srv/data/software/models over the LAN at ~78 MB/s; 21,713,462,944 B and sha256 1961032690...cfa5 verified 
       '';
     };
     doc-budget-ci = {
@@ -883,22 +816,7 @@
         docs = [".agents/SCHEMA.md" "docs/ci-pipeline.md"];
       };
       body = ''
-        Closed 2026-11-19. A `*.md`-only push (`fede3c1b`, `docs/ci-pipeline.md`)
-        ran `docs-budget` green in 51 s while `build-machines` and `boot-canary`
-        were skipped — run 44540530585 — so the gate now fires on exactly the
-        push that allocates no runner.
-
-        The job's later steps cover what the script cannot. `docs-budget.sh`
-        skips `.agents/skills/*` on purpose (their bodies are `lib/skills.nix`'s
-        to compile and `flake/prose-budget.nix`'s to bound), and `checks.policies`
-        compares that record through `agent-prose-budget` — it joined the job on
-        2026-11-17, so a skills-only edit is gated without a host build. Beside
-        it: `prose-tells` for vocabulary, `taskfile-graph` and `nix-comments` for
-        pointers, module edges for imports.
-
-        Why a gate exists here at all: no `if:`, no path filter, and
-        `concurrency` per ref — a run superseded within seconds is cancelled, so
-        the newest commit on the branch is the one that must be green.
+      Closed 2026-11-19. A `*.md`-only push (`fede3c1b`, `docs/ci-pipeline.md`) ran `docs-budget` green in 51 s while `build-machines` and `boot-c
       '';
     };
     kernel-collision-fixture-load-hostage = {
@@ -2234,8 +2152,7 @@
         tasks = ["checks:decision:kiwix"];
       };
       body = ''
-        Never promoted to a reusable option surface. Closed as a completed
-        experiment record.
+      Never promoted to a reusable option surface. Closed as a completed experiment record.
       '';
     };
     exp-076 = {
@@ -2964,29 +2881,7 @@
         docs = ["docs/delphi-runtime.md" ".agents/deploy/hosts/frieren.md" ".agents/deploy/hosts/netbook.md"];
       };
       body = ''
-        **The goal is routing, not deletion.** A comment is not slop because it
-        is long; it is out of place when its kind belongs to another channel.
-        Deleting it loses the reasoning that made a fix correct.
-
-        **Categories, and the channel that owns each.** Policy/trap →
-        `flake/policies.nix` predicate or an option assertion; fleet fact →
-        `inventory.toml` (`dev:inventory:feed`); why/history → an AGENTS.nix
-        note; procedure → `taskfiles/*.yml` or `writeShellApplication`; durable
-        explanation → `docs/` (prose keeps a pointer).
-
-        **Measured** 4169 comment lines 2026-10-21; 7014 by 2026-11-23 when
-        61a1f1ba pruned boilerplate and banners routed durable-why.
-
-        **Cite sweep 2026-11-25**: every `Story:`/`Trap:`/`Fact:` pointer in
-        the five heavy files resolves; `Fact: port map` was dangling — the
-        mount table in `docs/delphi-runtime.md` is it now, and infra-stack's
-        uncited blocks moved to its deploy doc + `image-daily-queue`.
-
-        **Tail sweep, same day** (netbook, outputs.nix, hermes-user): already
-        pointer-form. One dangling cite — netbook's `§"pti=off"…` — got its
-        section in the deploy doc; the stale "newest kernel" claim beside it
-        was corrected to the measured initrd story. Gates: nix-comments rc=0
-        (519 pointers, all task cites resolve), checks:policies PASS. CLOSED.
+      **The goal is routing, not deletion.** A comment is not slop because it is long; it is out of place when its kind belongs to another channel
       '';
     };
     open-minyx-2611 = {
@@ -4394,30 +4289,7 @@
         docs = ["docs/agent-contract.md"];
       };
       body = ''
-        Measured 2026-11-02 on delphi, on the build `modules/scripts/needle-model.nix`
-        pins. `TOOLCALL_SINGLE=1` reproduces:
-
-          surface           engine    top-1   model-exact   answered
-          six typed tools   223 ms    8/11    3/6           6/6
-          one entity tool   171 ms    8/11    3/6           6/6
-
-        **The first run said something else, and it was the wrong engine.** Those
-        numbers were needle-2: 861 ms for six tools, and one tool returning an EMPTY
-        call list for two of three prompts. `*-needle-[0-9]*` matched both builds and
-        `tail -1` picked needle-2, so the rejection was first recorded against a model
-        the tree does not pin.
-
-        **On needle-3 there is nothing to reject.** Both surfaces score the same, and
-        the 4x advantage goes with it: six schemas cost ~50 ms more, not 650. The typed
-        surface still wins on one property the battery cannot see — each tool describes
-        a specific lookup, so the caller's choice is inspectable, while
-        `graph_lookup(entity)` leaves the pattern to the graph.
-
-        Six tools stay. The lesson worth keeping is not about the surface: a
-        measurement is only as good as the binary it ran, and this one ran a stale one.
-        See needle3-resident-at-login for the gate that made it visible.
-
-        `TOOLCALL_SINGLE=1` stays, off by default, as this measurement's recipe.
+      Measured 2026-11-02 on delphi, on the build `modules/scripts/needle-model.nix` pins. `TOOLCALL_SINGLE=1` reproduces: surface engine top-1 mo
       '';
     };
 
@@ -6160,12 +6032,7 @@
         docs = ["docs/appflow-board.md"];
       };
       body = ''
-        Landed: `appflow-board-bearer` in sops, a `map $http_authorization`
-        gate on the two write locations only, key never in the store. Verified
-        live on delphi 2026-11-25: unauth and wrong-key POST 403 on both write
-        routes, the right bearer passes upstream, reads stay open. The full
-        evidence matrix is commit 7571daca; the route contract is
-        docs/appflow-board.md.
+      Landed: `appflow-board-bearer` in sops, a `map $http_authorization` gate on the two write locations only, key never in the store. Verified l
       '';
     };
     devin-lane-image-daily-go-port = {
@@ -6181,24 +6048,7 @@
         tasks = ["checks:image-daily" "checks:images:publish:test" "checks:images" "checks:images:ship:test" "images:gate"];
       };
       body = ''
-        End state (verified 2026-11-25): spend, judge, publish and front-end live in
-        tools/os/internal/image behind .#cli.image.daily, and image-daily-lib.sh
-        resolves the binary via IMAGE_DAILY_BIN, PATH or a one-off `nix build`. Shell
-        keeps dispatch, env resolution and shims; cloudinary.sh is deleted, the last
-        curl.
-
-        Coverage: a 9-assert publish fixture proves every gate arm on 470c9034^ and
-        strip mutations; 28 unit tests pin urls.tsv, skipReason's burn vocabulary, the
-        ffprobe cache, both systemd-run detach vectors, the served poll and
-        cloudinary.go's wire contract — the test files in refs carry the detail.
-
-        Loose thread: stash@{0} "On main: pre-existing changes" is parked from an
-        aborted concurrent-lane rebase — not mine to pop or drop.
-
-        The gate greps symbol NAMES — `modelProvider` + `GEMINI_API_KEY` (gen.go),
-        `unjudgedStreak` (plates.go), `shrinkGuard` (briefs.go). A rename fails the
-        gate with a misleading message; keep the names or update the greps in the
-        same diff.
+      End state (verified 2026-11-25): spend, judge, publish and front-end live in tools/os/internal/image behind .#cli.image.daily, and image-dai
       '';
     };
     devin-lane-refactoring-2026-11-25 = {
@@ -6216,12 +6066,7 @@
         docs = ["docs/delphi-runtime.md" ".agents/deploy/hosts/netbook.md" "docs/appflow-board.md"];
       };
       body = ''
-        Lane close-out 2026-11-25 (devin): both threads CLOSED — image-daily as a Go port behind .#cli.image.daily with engine.sh
-        retired, nix-comment-audit with every Story:/Trap:/Fact: pointer resolving
-        (7259 comment lines, 519 pointers, 54/54 task cites). The appflow tail
-        closed 2026-11-26: the bare-GET 404 was NpgsqlRest refusing a parametrized
-        endpoint called without params, not a missing .sql; docs/appflow-board.md
-        names the trap. Gates green twice, drv-equality 30/30.
+      Lane close-out 2026-11-25 (devin): both threads CLOSED — image-daily as a Go port behind .#cli.image.daily with engine.sh retired, nix-comme
       '';
     };
     shared-worktree-commit-race = {
@@ -6238,14 +6083,7 @@
         docs = ["docs/agent-turns.md" "docs/agent-context/HOME-PREAMBLE.md"];
       };
       body = ''
-        `git commit` records the INDEX, not the author's intent: on 2026-11-25
-        an amend swept a sibling's uncommitted note into my commit, a transient
-        deletion of committed files nearly shipped a wrong "missing endpoint"
-        diagnosis, and a sweep note moving origin/main mid-turn forced a rebase.
-        The rule adopted that day is HOME-PREAMBLE §Agent turns;
-        `push-guard-refuses-stale-push-2026-11-29` carries the push case. The
-        count is xs: a shared-tree incident is a turn on
-        `SUBJECT=<repo>:worktree-race`, zero at adoption.
+      `git commit` records the INDEX, not the author's intent: on 2026-11-25 an amend swept a sibling's uncommitted note into my commit, a transie
       '';
     };
     fleet-hygiene-tailscale-creds-stale = {
@@ -7193,22 +7031,7 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-        Scout 2026-11-25i: germantechjobs answered 586 items with 99 devops/SRE/platform titles at 67
-        employers the 954-row ledger lacks, nearly all in-house Windows administration, so none was filed.
-        The fresh engineering came from the vendor pages the apps skill names as aggregator-free — LINBIT,
-        B1 Systems, Open-Xchange, Univention, Proxmox, Hetzner — and every one already held a row, so one
-        employer keeps one thread. Five rows were filed at scouted, origin scout-2026-11-25i: JACOB
-        Elektronik (Senior Linux Systems Engineer), NT-ware (Linux-Systemadministrator), IPB (Senior Network
-        Engineer), MIWE (Systemarchitekt Cloud/Kubernetes) and Proxmox (IT Infrastructure Allrounder), each
-        stack and gap in its ledger row. Two packets were built from JACOB and NT-ware, a one-page German
-        letter and a two-page CV in each ad's own order. Three were parked: IPB is ISP routing at backbone
-        scale, MIWE is IoT edge architecture and project leadership, Proxmox is Vienna on-site at Allrounder
-        level despite the closest stack match.
-        Caveat: germantechjobs detail pages redirect to the board index, so the ad text is the feed item's
-        own requirement block; the Proxmox ad was read on proxmox.com, and NT-ware's two on-site days are why
-        the letter offers a move. Refused on shape: RockQ, WWK, the Niedersachsen justice IT, LearnWise,
-        BALLY WULFF and the remaining MSP sysadmin rows.
-        Exit: five rows decided, two packets held to 2026-12-07, nothing sent.
+      Scout 2026-11-25i: germantechjobs answered 586 items with 99 devops/SRE/platform titles at 67 employers the 954-row ledger lacks, nearly all
       '';
     };
 
@@ -7261,19 +7084,7 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-        Scout 2026-11-25j: germantechjobs came back byte-identical to the 25i read (sha256 cf313395, 586
-        items), so flat is a hash — 155 in-lane titles at 129 employers left 80 unheld, nearly all in-house
-        Windows or VMware administration. The other boards and the ATS families only held employers, and
-        Stepstone answered this pass with a 301, so nothing here rests on it.
-        Three rows were filed at scouted, origin scout-2026-11-25j — EOS (DevOps), WinValue
-        (IT-Administrator), AND-E (Lead Infrastructure Backup/DR) — and two packets were built from them, a
-        one-page German letter and a two-page CV in each ad's own order, the gaps named in writing in each
-        ledger row. EOS's two-year term is accepted in writing. AND-E was parked: it owns DR governance,
-        BIA, RTO/RPO and exercise running, not building the fleet.
-        Refused on shape: EOS Senior IT Security (assessment, no operational ownership), ProBioGen, 11880,
-        GELITA, ante Holding.
-        Exit: send both packets on 2026-12-07 with 2026-12-21 follow-ups, close AND-E on its condition, and
-        let the next sweep prove or drop the flat-feed claim by hash. Nothing was sent.
+      Scout 2026-11-25j: germantechjobs came back byte-identical to the 25i read (sha256 cf313395, 586 items), so flat is a hash — 155 in-lane tit
       '';
     };
 
@@ -7354,25 +7165,7 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-        Second pass over the six rows filed in job-scout-sweep-2026-11-25j. Dedupe ran over the whole ledger
-        (1,253 rows, 972 employers) with token matching as well as exact names, and two of the six were already
-        answered. Rheinmetall's Senior Platform Engineer - Linux & Container is the requisition already carried
-        by rheinmetall-it-solutions-senior-platform-engineer-linux-container, a live lead at band 3; parent and
-        subsidiary count as one employer under the 180-day rule, so band 5 cannot make it a second application.
-        Schwarz Digits' (Senior) Platform Engineer - STACKIT Control Plane Platform is GT1923, and that row was
-        already closed as a duplicate of stackit-iac, which is applied as of 2026-11-22: nothing at Schwarz
-        Digits reopens before 2027-05-21.
-        Both are parked, not deleted. The posting, the band-5 fit and the URL stay, the status names the row
-        that blocks it, and the next action says what would reopen it.
-        Four rows stand, all band 5 and all in lane: DENIC eG (Frankfurt, Kubernetes and CI/CD for the .de
-        registry), mgm technology partners (Aachen, managed cloud and virtualisation), PROTOS TECHNOLOGIE
-        (Berlin, consultancy DevOps), Viridium Gruppe (Neu-Isenburg, OpenStack and Azure, C2 German). Each
-        keeps the Referer-header caveat and the 2026-12-07 hold in its next action.
-        The finding is the dedupe, not the rows: exact-name comparison cannot reach an employer that sits on
-        the ledger as "STACKIT / Schwarz Digits" or "Rheinmetall IT Solutions". Matching the distinctive word
-        of the employer name caught both. The next sweep runs that match before filing and parks any row whose
-        employer already holds a live application.
-        Exit: no sends, nothing read past the requirement block, hold to 2026-12-07.
+      Second pass over the six rows filed in job-scout-sweep-2026-11-25j. Dedupe ran over the whole ledger (1,253 rows, 972 employers) with token 
       '';
     };
 
@@ -7421,20 +7214,7 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-        The 25s id was claimed by the Stepstone lane while this pass ran, so this is the parallel note for
-        the same cycle: my one row shares origin scout-2026-11-25s with that lane's six. The brief was a
-        fresh board set after 25r, and the honest answer is that this market has no sixth feed waiting: the
-        four families read here are archive-poor or archive-huge, and one ad survived the 45-day rule.
-        Himalayas is a wall rather than a board: it ignores sort, order, q and category, publishes about
-        1,277 postings a day, and the 45-day rule only opens past roughly 57,000 postings — a 2,850-page
-        traversal. A hundred pages were read as a measurement, none eligible, at about one page a second
-        under 429 backoff. Not repeated. Jobicy's europe/engineering archive is 104 postings, newest
-        2026-11-21, all inside the cut; the two November HN threads hold 19 lane posts filed 2026-11-02.
-        The employer feeds were the flat half: 0 of 360 non-ledger names answered on Greenhouse or Lever,
-        Workable timed out unread, Recruitee answered five boards and 48 offers, one in the window.
-        That one is Core-Backbone GmbH, a Nuernberg carrier, Linux IT-Systemadministrator, band 3 through
-        FIT_MAP (58), filed at scout-2026-11-25s with the Recruitee portal as the action after 2026-12-07.
-        Exit: one row and one note. Do not repeat Himalayas without a filter, and finish or drop Workable.
+      The 25s id was claimed by the Stepstone lane while this pass ran, so this is the parallel note for the same cycle: my one row shares origin 
       '';
     };
     kelvion-gcp-lead-verified-2026-11-25 = {
@@ -7519,35 +7299,7 @@
         docs = [".agents/skills/apps/SKILL.md" "docs/task-control-plane.md"];
       };
       body = ''
-        Read on 2026-11-25 in the four families. The 25r id was already claimed in the turn log
-        by another lane, so this pass reads the boards itself and files under its own origin,
-        scout-2026-11-25s, where two lanes cannot write one cycle.
-
-        What each board answered. germantechjobs rss.xml: 4.4 MB, 586 items, sha256 cf313395 —
-        the same hash for the fourth cycle, so the feed is flat, not empty. Stepstone: six lane
-        queries at two pages each, 25 cards a page, 256 unique ads. arbeitnow page one returned
-        300 rows and remoteok 101; both are US-weighted and neither added an employer the
-        ledger lacks.
-
-        The dedupe is the finding. 85 of 256 cards sat at employers already on the ledger, which
-        is why the page reads like a market and is not one. One card proves the house-token
-        rule: Xempus AG carries the same posting as the held Xempus Deutschland GmbH, and an
-        exact-name match would have filed it twice. plusserver, Interhyp, Upvest, KNIME, Diehl
-        Defence, ABOUT YOU and Bundesdruckerei fell to the same read.
-
-        Filed at scout-2026-11-25s, each posting outliving the hold: Delos Cloud SRE (Walldorf,
-        12-15), Next Kraftwerke Team Lead IT Infrastructure (Köln, 12-12), KubeOps DevOps
-        Kubernetes (Balingen, 12-12), Quantum-Systems IT Infrastructure & Security (Gilching,
-        12-21), Trianel Cloud Engineer Azure (Aachen, 12-25), HDI Agentic Platform Engineer
-        (Hannover, 2027-01-02). Fits 5, 5, 4, 4, 4, 4; nothing sends before 2026-12-07.
-
-        Parked, not filed, expiry inside the hold: grinnberg, meinestadt.de, S Rating.
-        Taskfile: apps:scout:sweep carries 25s as its cycle and this pass's numbers,
-        apps:scout:parked the three new dates beside the eleven from 25o.
-
-        Gate: task --list-all parses the shard, apps:scout:sweep prints 25s, apps:scout:parked
-        prints fourteen rows, and the six rows read back from the ledger at origin
-        scout-2026-11-25s.
+      Read on 2026-11-25 in the four families. The 25r id was already claimed in the turn log by another lane, so this pass reads the boards itsel
       '';
     };
     job-lane-scout-2026-11-25 = {
@@ -7709,36 +7461,7 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-        Requested as 2026-11-25q, which is spent: note q plus 18 rows at origin scout-2026-11-25q.
-        So this pass lands as 25w rather than giving an accepted cycle a second meaning.
-
-        Boards, 2026-11-25: germantechjobs 586, WeWorkRemotely 79, RemoteOK 101, Berlin Startup
-        Jobs 12, Ashby 14 boards and 933 postings, Personio 5 boards and 360. That is 1,058.
-        129 carried a lane title, 122 survived name plus title dedupe, 104 matched an existing
-        ledger row by exact normalised name, three were US-only, fifteen employers were unseen.
-
-        Two unseen were not postings and were not filed: LearnWise sells AWS DevOps retraining,
-        Peakwork a dual-study programme. Seven stayed unfiled on merit: team lead, ERP, avionics,
-        network and generalist administrator titles, none platform work.
-
-        Six filed at origin scout-2026-11-25w: CYCAP (4, Azure platform, Personio 2542744),
-        Airbus Defence and Space (4, OpenShift and Kubernetes beside vSphere, 70-100k),
-        DATAGROUP Operations (3, Citrix), Bechtle Bremen (3, network and security), dot-change
-        (3, senior administrator), MUEGGE (3, generalist).
-
-        Four packets, German letters because every ad is German and three require fluency, gaps
-        stated, the same 72,000 EUR ask, the ad copied beside the id, the CV projected onto it.
-        Verified by pdftotext on the store artifacts: letter one page, CV two, subject and
-        closing present.
-
-        Traps. The germantechjobs detail page is a JavaScript shell, 28 to 45 words and no
-        ld+json, so the ad is the feed description CDATA, 262 to 350 words with requirements
-        intact; the detail fetch is the wrong instrument. A Personio row carries the position
-        id, not a URL. Dedupe: a first pass matched the first four-letter token and dropped 108
-        of 122, so the house token is a candidate signal, never a verdict.
-
-        No send: the 2026-12-07 hold stands and none of the six carries an email address.
-        Gate: nix-instantiate --parse, nix eval .#agentsNotes.ok, apps:audit.
+      Requested as 2026-11-25q, which is spent: note q plus 18 rows at origin scout-2026-11-25q. So this pass lands as 25w rather than giving an a
       '';
     };
     job-scout-sweep-2026-11-25q = {
@@ -7755,19 +7478,7 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-        Requested as 2026-11-25j, a closed cycle, so this pass lands as 25q — the same rename 25n took.
-        No rows filed, no origin written. germantechjobs sha256 cf313395 byte-identical, sixth flat hash.
-        Stepstone answered all six lane queries at the same byte lengths as the 25p fetch but different hashes;
-        parsing its 150 cards returned the same 150 ad URLs, so the board rotated content without adding an ad.
-        berlinstartupjobs: 12 feed items, one in lane (DATATRONiQ, Cloud and DevOps, Kubernetes and Edge) and it
-        is already a lead from scout-2026-11-24c; the live listing page's 25 links hold that same single ad.
-        WeWorkRemotely: 77 items, 27 in lane by title, six EU-eligible, and every employer is already on the
-        ledger — Grafana Labs, Wrike, Bloomreach at prep, Smartsheet, Upsun and Platform.sh.
-        RemoteOK: 101 items, almost all US-only; the one Europe in-lane ad is Dropbox's Atlassian Cloud
-        administrator, already a prep row.
-        Zero rows filed: dedupe against the 1,283-row ledger held every candidate first.
-        Exit: the lane is flat for a sixth cycle; read a board none of the five has, or wait for the
-        2026-12-07 hold to lift and work the eight rows from 25p.
+      Requested as 2026-11-25j, a closed cycle, so this pass lands as 25q — the same rename 25n took. No rows filed, no origin written. germantech
       '';
     };
 
@@ -7828,20 +7539,7 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-        Sweep 2026-11-25p, the first run driven by apps:scout:sweep rather than by rereading a note.
-        germantechjobs answered sha256 cf313395, 586 items, byte-identical from 25i through 25o after the
-        www-to-apex redirect, so the feed stayed flat by hash and Stepstone carried the cycle again: six lane
-        queries gave 150 cards, exact-name plus house-token dedupe against the 1,272-row ledger held 73, 32
-        detail pages were read, and Amadeus Fire answered 410 Gone — a closed ad, not an empty board.
-        Eight rows filed at scouted, origin scout-2026-11-25p, every one valid past the 2026-12-07 hold, each
-        carrying its ad's stack in its ledger row. Four parked on the window, not merit.
-        Refused: the masked-employer recruiters, and Hilti on shape (onsite workplace support, not platform).
-        Four house-token holds exact-name matching cannot see: meinestadt.de runs for Schwarz Digits where
-        STACKIT already holds an applied row, Interhyp Gruppe sits as Interhyp AG, Claranet GmbH hides behind
-        a Claranet Italia rejection inside 180 days, Liebherr-Aerospace under Liebherr-Digital.
-        Three rows at the same origin came from a parallel pane, so the ledger holds eleven at 25p.
-        Follow-ups: ten nudge flags went to review_flag, 13 live rows carried a past next-action date.
-        Exit: decide the eight before 2026-12-07 and recheck the parked four as they expire.
+      Sweep 2026-11-25p, the first run driven by apps:scout:sweep rather than by rereading a note. germantechjobs answered sha256 cf313395, 586 it
       '';
     };
     job-scout-sweep-2026-11-25p-supplement = {
@@ -7858,25 +7556,7 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-        One row: Almedia Staff Platform Engineer, Berlin on-site, filed at lead
-        under origin scout-2026-11-25p (prep-only, nothing sent before
-        2026-12-07). Arbeitnow served it as removed (410) while the employer's
-        Ashby board listed it among 40 live requisitions: the employer ATS is the
-        authority and a mirror is a pointer, so 410 closes nothing - reading it as
-        "gone" throws away the one lead, and filing an unverified mirror row
-        (dive solutions, last cycle) is the same error pointing the other way.
-
-        Exact normalized name is not knowing the employer: the germantechjobs
-        BAMF row looked new only because the record spells it Bundesamt fuer
-        Migration und Fluechtlinge, so apps:search with the full name is the
-        check. The almedia-tm GitHub org corroborates a real team (C#, Swift,
-        Android, no infra) and holds platform-engineer-case-26-q2 for prep; the
-        rest were pre-sales, support or delivery leads, or still refused by the
-        aggregator as 25o recorded.
-
-        Two sources stayed unread, not empty: berlinstartupjobs answers
-        Cloudflare 403 on the page and three feed paths, and SmartRecruiters
-        needs a company slug. Neither is evidence the market is closed.
+      One row: Almedia Staff Platform Engineer, Berlin on-site, filed at lead under origin scout-2026-11-25p (prep-only, nothing sent before 2026-
       '';
     };
 
@@ -7894,19 +7574,7 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-        Sweep 2026-11-25q: germantechjobs answered byte-identical at sha256 cf313395 for the third cycle
-        running, so the hash settles nothing and Stepstone was the live board again — six lane queries gave
-        143 unique cards, 101 unheld against the 1,272-row ledger, 22 detail pages read. Eight rows were
-        filed at scouted, origin scout-2026-11-25p, every one closing after the 2026-12-07 window; each ad
-        was read in its own words and its stack sits in the ledger row, not here.
-        A parallel pane pass read the same cycle first: eleven unique rows across both reads, three only
-        there (ALDB, BEW, Elevion) and three only here (Barmenia, essendi, Stadler).
-        Six parked on the window, not merit. The refusals were shape, not skill: SEW-EURODRIVE, Allgeier,
-        the staffing houses (Akkodis, Amadeus Fire, Instaffo, expertplace, grinnberg, OMNIGENA), the
-        plant-engineering and inspection ads, the Windows-first seats and the small-MSP admin ads.
-        The other boards were a dedupe result: eleven in-lane titles at five German employers, every one
-        already a row; Personio answered 302, so its zero is a redirect, not an empty board.
-        Exit: eight to decide before 2026-12-07 while six expire inside it. Nothing was sent.
+      Sweep 2026-11-25q: germantechjobs answered byte-identical at sha256 cf313395 for the third cycle running, so the hash settles nothing and St
       '';
     };
 
@@ -7924,27 +7592,7 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-        This pass ran the o boards before reading the record, which is the mistake worth recording first: the
-        cycle had already landed as job-scout-sweep-2026-11-25o — seven rows at origin scout-2026-11-25n plus
-        three from a parallel pane — so none of that set was refiled and that note stands untouched. This is
-        the supplement, not a rerun.
-        Two employers the seven do not name survived verification. gematik runs its software factory's GCP
-        estate with Kubernetes, Helm and Terraform, in Berlin, on a one-year fixed term stated in the title.
-        ELAC SONAR wants internal LLM and GPU infrastructure under classified-work rules in Kiel, where German
-        and defence are gates rather than preferences. Both were read on the employer's own page and filed at
-        lead with prep-only next actions.
-        Three apparent fits died on employer pages rather than on the boards: KIND is a .NET and Azure
-        release-management role demanding C1 German, WALDNER is SAP Basis over S/4HANA and BTP, alphacaps is
-        Microsoft-only. VP-Systeme is temp staffing and operational services is an admin title. The ledger
-        already holds Kubernauts, EMnify and Datatroniq at lead, BAMF and EOS at prep, FACT-Finder at other and
-        a Cisco Isovalent row; Reddit and Render matched titles but are US-only.
-        dive solutions was filed and downgraded within the same pass: its Personio job 2785181 and the tenant
-        feed both answer 404 and only mirrors claim the role, so the row now says unverified instead of live
-        and its next action is to find the real requisition or withdraw.
-        The Stepstone correction matters more than any row. This pass called the board unreadable on a 403;
-        the cycle's note has it answering 200 on the same host. Re-testing that page with a Referer header still answered 000 0 here, so the difference deserves one probe before any cycle calls the board closed. A board that refuses an anonymous curl is not a
-        board that cannot be read, and the seven rows already filed from it are the proof.
-        Hold: everything here is prep-only, nothing is sent before 2026-12-07.
+      This pass ran the o boards before reading the record, which is the mistake worth recording first: the cycle had already landed as job-scout-
       '';
     };
     job-scout-sweep-2026-11-25o = {
@@ -7961,15 +7609,7 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-        Scout 2026-11-25o, continued from note n. germantechjobs answered 301 at www and byte-identical at
-        the apex (sha256 cf313395, 586 items) — the redirect is the trap: without -L it is a 167-byte body
-        that looks like an empty board. Stepstone: 140 cards, 96 unheld; cards sit in an embedded JSON blob
-        keyed by companyName, no JSON-LD, no anchor hrefs; a detail page needs a Referer header. Seven rows
-        filed at scouted, origin scout-2026-11-25n, inside the 2026-12-07 window, stack in each row.
-        GMX/WEB.DE stayed held by dedupe (ledger holds United Internet). Eleven parked on expiry, not merit;
-        refusals on shape (VMware/Windows MSP, HCI/Veeam, Entra/Intune, Azure, AD core, group IT strategy).
-        A parallel pane pass filed three more rows and owns note n. Exit: decide before 2026-12-07,
-        Stepstone read first.
+      Scout 2026-11-25o, continued from note n. germantechjobs answered 301 at www and byte-identical at the apex (sha256 cf313395, 586 items) — t
       '';
     };
 
@@ -7987,13 +7627,7 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-        Scout 2026-11-25m: germantechjobs byte-identical to 25i at sha256 cf313395 — flat is a hash, not
-        a judgement; its titles were in-house Windows/VMware administration already refused. Stepstone's
-        embedded JSON yielded 24 listings, nine unheld; six survived a full read at scouted under origin
-        scout-2026-11-25m, stack in each ledger row. Refused on shape: Bertrandt (client placement),
-        Bank11 (first experience), Ratbacher (agency), LearnWise (training course), RockQ, alphacaps, sino.
-        Exit: read Stepstone first; a germantechjobs hash match is no evidence either way. The 2026-12-07
-        hold covers all six.
+      Scout 2026-11-25m: germantechjobs byte-identical to 25i at sha256 cf313395 — flat is a hash, not a judgement; its titles were in-house Windo
       '';
     };
 
@@ -8011,15 +7645,7 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-        Sweep 2026-11-25n: the feed flat at sha256 cf313395 again; Stepstone's bytes moved (dc2db6c6)
-        but its listing set did not — and three employers 25m counted as held were not. Three rows land
-        at scouted, origin scout-2026-11-25n: Ehrhardt + Partner (DevOps), Medical AI Analytics (DevOps,
-        GPU Kubernetes), devops excellence (DevOps, client service work). Randstad Digital is refused: the
-        ledger holds Randstad Professional at contacted, which the 180-day rule extends to the group.
-        Dedupe lesson: subset matching on name tokens missed it because the ledger entry carries a
-        different second word; test the house name on its own.
-        Exit: the boards did not move — the 25m gap was bookkeeping, not supply. The 2026-12-07 hold
-        covers all three rows and nothing was sent.
+      Sweep 2026-11-25n: the feed flat at sha256 cf313395 again; Stepstone's bytes moved (dc2db6c6) but its listing set did not — and three employ
       '';
     };
     intent-capability-spec = {
@@ -8060,16 +7686,7 @@
         docs = ["taskfiles/images.yml"];
       };
       body = ''
-        Landed in commit b5920ed6 on origin/main:
-        - `wallpapers/nixconfig-dark.png` (1536x1024 dark Frieren constellation wallpaper)
-        - `lib/image-daily/briefs.json` (`wall-nixconfig-dark` brief)
-        - `lib/image-daily/rotation.json` (`2026-11-26/nixconfig-dark.png` and
-          `2026-11-26/catwoman-dc.png` prepended to `wall.in`)
-
-        Resolved 2026-11-26T22:19+01:00: `task images:publish` succeeded (784/784
-        assets on Cloudinary, including `wall/2026-11-26/nixconfig-dark.png` at
-        `v1795720865`, deployed to `https://07b3aa80.bountystash-assets.pages.dev`
-        with HTTP 200) and `task checks:images` passed (`784 row(s), 784 asset(s)`).
+      Landed in commit b5920ed6 on origin/main: - `wallpapers/nixconfig-dark.png` (1536x1024 dark Frieren constellation wallpaper) - `lib/image-da
       '';
     };
     freebuff-hisolutions-ag-2026-11-27 = {
@@ -8523,12 +8140,7 @@
         docs = ["docs/agent-turns.md"];
       };
       body = ''
-        Red/green twice (xs steward-devin-byteproof-1813/-1827): unpinned drv
-        byte-identical across churn on ares AND delphi. Exit criterion: retire
-        when a byte-proof harness lands in checks:drv-equality or a successor,
-        verifying inventory.toml, flake/host-inventory.nix and
-        flake/module-sets.nix are untouched between the two evals; the
-        nix-index chain question reopens then.
+      Red/green twice (xs steward-devin-byteproof-1813/-1827): unpinned drv byte-identical across churn on ares AND delphi. Exit criterion: retire
       '';
     };
     hm-dead-chain-measurements-2026-11-28 = {
@@ -8545,10 +8157,7 @@
         docs = ["docs/agent-turns.md" "docs/ops/hm-chain-audit.md"];
       };
       body = ''
-                Frames and drv hashes: docs/ops/hm-chain-audit.md and xs
-        steward-devin-byteproof-1813/-1827. Rules: a dead import is provable by
-        subtraction only when the toplevel drv is byte-identical with the
-        quiescence inputs constant; a fixture must red on a file eval reads.
+      Frames and drv hashes: docs/ops/hm-chain-audit.md and xs steward-devin-byteproof-1813/-1827. Rules: a dead import is provable by subtraction
       '';
     };
     lumi-worker-audit-open-2026-11-28 = {
@@ -8565,28 +8174,7 @@
         docs = [".agents/skills/agent-browser/SKILL.md" ".agents/skills/instabox/SKILL.md"];
       };
       body = ''
-        Proven: generation 30; ZeroClaw/firecrawl active; zettel stage passes
-        the vault gates; closure import verifies transport shape. Repaired
-        after audit: authoritative completion outside the job mount,
-        cancellation waits for process-group death, the janitor keeps
-        unfetched output, browser uses /browser tmpfs plus a dedicated
-        serialized overlay. Boundedness re-proven live 2026-12-01: no clanker
-        or janitor daemon units exist (janitor is a post-job hook), zero live
-        clanker processes on lumi, no residue in state/cache/tmp, no
-        unbounded user processes, and lumi-home-manager-update — the one
-        consumer — is Result=success on a sane timer.
-        CLOSED 2026-12-01 on the steward's close-out audit: every residual
-        verified repaired or deliberate. Overlay cleanliness — clean-overlay
-        deletes only the reproducible caches behind --yes, container and
-        clean operations serialize on the overlay lock, browser state is
-        per-job tmpfs. Janitor reach — outputs are operator data removed
-        only after fetch is marked, reproducible trees expire past 3 h,
-        paths stay inside an explicit safe boundary, /data/jobs measured
-        25 MiB. Publication — `--publish` is instruction-gated to explicit
-        operator approval per turn, the deliberate shape of the yolo
-        profile. Closure import — local output evaluation, path membership,
-        post-import existence, missing-only export, honest stderr caveat;
-        content authenticity would cost the offload itself.
+      Proven: generation 30; ZeroClaw/firecrawl active; zettel stage passes the vault gates; closure import verifies transport shape. Repaired aft
       '';
     };
     flake-lock-follows-validation = {

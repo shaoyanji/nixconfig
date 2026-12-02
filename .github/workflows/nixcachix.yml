@@ -92,6 +92,10 @@ jobs:
         # ceiling is in `checks.policies`, but a `task <name>` in a comment is a
         # pointer into `taskfiles/*.yml`, and go-task is the oracle for that set.
         run: nix shell nixpkgs#yq-go -c bash scripts/task/nix-comments.sh
+      - name: AGENTS.nix within its byte ceiling
+        # Client-side hooks are opt-in per clone, so notes commits landed over
+        # ceiling twice in one night (e50a433a, 91c5f278). This is the backstop.
+        run: bash scripts/task/agents-ceiling-check.sh
       - name: Module edges are named, not pathed
         run: bash scripts/task/modules-edges.sh
       - name: Policies hold and classify

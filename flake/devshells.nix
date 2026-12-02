@@ -16,6 +16,11 @@
       # reachable to fix what it finds.
       pkgs.shellcheck
     ];
+    shellHook = ''
+      if git rev-parse --git-dir >/dev/null 2>&1 && ! git config core.hooksPath >/dev/null 2>&1; then
+        git config core.hooksPath .githooks && echo "devshell: installed git hooksPath .githooks"
+      fi
+    '';
   };
 
   # Development shells - each file takes pkgs. Spelled out rather than built from

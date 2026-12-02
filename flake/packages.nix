@@ -7,7 +7,9 @@
   pkgsFor,
   cliFor,
   inventory,
-  docsGen,
+  docsFor,
+  taskListFor,
+  knowledgeGraphFor,
   skillsCtl,
   agentsNotesCtl,
   knowledgeGraphCtl,
@@ -68,7 +70,7 @@ in
         # disagree with the hosts or with the markdown docs built from the same value.
         fleet-docs-site = import ../lib/aki-site.nix {
           inherit pkgs lib inventory;
-          knowledgeGraph = knowledgeGraphCtl;
+          knowledgeGraph = knowledgeGraphFor (taskListFor pkgs.system);
         };
 
         # bountystash.com is the console in `shaoyanji/bountystash-console`, not a
@@ -155,7 +157,8 @@ in
       # `nix build .#artifacts.docs` on an aarch64 host resolve the foreign
       # `legacyPackages.x86_64-linux` attribute and fail for want of an x86 builder:
       # the gate created the failure it was written to prevent.
-      docs = docsGen.mkDocs pkgs;
+      # Per-system task list: flake/outputs.nix#taskListFor
+      docs = (docsFor (taskListFor pkgs.system)).mkDocs pkgs;
 
       # Every skill tree plus the compiled index, for consumers that want one
       # path instead of a directory walk.

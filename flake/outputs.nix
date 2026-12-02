@@ -59,12 +59,14 @@
   # Documentation + site nav generated from the SAME compiled registry the hosts
   # use (lib/docs.nix). Built for one system: it is markdown only, so the
   # output is system-independent and does not need a per-system fan-out.
-  docsGen = import ../lib/docs.nix {
-    inherit lib inventory;
-    notes = agentsNotesCtl.pages;
-    inherit moduleSets hostInventory;
-    tasks = taskList;
-  };
+  # Per-system task list, like `homeAgents` below: flake/outputs.nix#taskListFor
+  docsFor = tasks:
+    import ../lib/docs.nix {
+      inherit lib inventory;
+      notes = agentsNotesCtl.pages;
+      inherit moduleSets hostInventory tasks;
+    };
+
   # Skills are compiled the same way the inventory is: parsed once, validated
   # once, consumed by checks/tasks/bundles. No host config is evaluated.
   skillsCtl = import ../lib/skills.nix {inherit lib;};
@@ -97,8 +99,8 @@
   taskListJson = taskListJsonFor (
     builtins.currentSystem or (builtins.head systems.work)
   );
-  taskList =
-    taskListJson
+  parseTaskList = json:
+    json
     |> builtins.readFile
     |> builtins.fromJSON
     |> map (p: {
@@ -111,6 +113,8 @@
       };
     })
     |> builtins.listToAttrs;
+  taskList = parseTaskList taskListJson;
+  taskListFor = system: parseTaskList (taskListJsonFor system);
   checkInventory = let
     inherit ((import ./check-inventory.nix)) byName;
     rows =
@@ -124,15 +128,16 @@
     names = map (r: r.name) rows;
     tsv = lib.concatMapStrings (r: "${r.kind}\t${r.name}\n") rows;
   };
-  knowledgeGraphCtl = import ../lib/knowledge-graph.nix {
-    inherit lib inventory;
-    skills = skillsCtl;
-    notes = agentsNotesCtl;
-    inherit (policiesCtl) policies;
-    tasks = taskList;
-    intents = intentsCtl;
-    turns = lib.importJSON ../lib/agent-turns/turns.json;
-  };
+  knowledgeGraphFor = tasks:
+    import ../lib/knowledge-graph.nix {
+      inherit lib inventory tasks;
+      skills = skillsCtl;
+      notes = agentsNotesCtl;
+      inherit (policiesCtl) policies;
+      intents = intentsCtl;
+      turns = lib.importJSON ../lib/agent-turns/turns.json;
+    };
+  knowledgeGraphCtl = knowledgeGraphFor taskList;
   # The rules the docs state, as predicates (flake/policies.nix). Compiled once
   # and asserted by `checks.policies`; docs cite an id instead of explaining it.
   policiesCtl = import ./policies.nix {
@@ -167,7 +172,7 @@
     };
 in {
   legacyPackages = import ./packages.nix {
-    inherit lib systems pkgsFor inventory cliFor docsGen skillsCtl agentsNotesCtl knowledgeGraphCtl self;
+    inherit lib systems pkgsFor inventory cliFor docsFor taskListFor knowledgeGraphFor skillsCtl agentsNotesCtl knowledgeGraphCtl self;
   };
 
   # No apps: the CLI tree lives in `legacyPackages.<system>.cli` and `nix run`

@@ -733,7 +733,7 @@
           + "</td></tr>";
       in {
         name = "data/agents-notes/${id}.json";
-        file = pkgs.writeText "agent-note-${nodeSlug id}.json" (builtins.toJSON {
+        file = builtins.toFile "agent-note-${nodeSlug id}.json" (builtins.toJSON {
           "#breadcrumbs" = {textContent = "fleet / notes / ${id}";};
           "#sidebar-pane" = {innerHTML = sidebarButtons;};
           "#detail-pane" = {
@@ -1073,10 +1073,11 @@
       };
     };
 
+  # builtins.toFile: 4 490 writeText derivations overran pages.yml (flake/policies.nix#nix-comments-are-pointers).
   kgSliceFiles =
     map (n: {
       name = sliceRel n;
-      file = pkgs.writeText "kg-slice-${nodeSlug n.id}.json" (kgSlice n);
+      file = builtins.toFile "kg-slice-${nodeSlug n.id}.json" (kgSlice n);
     })
     kg.graph.nodes;
 
@@ -1100,7 +1101,7 @@
   hostJsonFiles =
     map (h: {
       name = "data/host-${h}.json";
-      file = pkgs.writeText "host-${h}.json" (mkHostJson h);
+      file = builtins.toFile "host-${h}.json" (mkHostJson h);
     })
     hostKeys;
 

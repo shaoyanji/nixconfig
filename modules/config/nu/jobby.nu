@@ -137,13 +137,14 @@ export def "jobby resume show" [
   --section: string = "" # optional section: basics, work, skills, projects, education, languages
 ] {
   let repo = (_jobby_nixconfig_root)
-  let filename = if $lang == "de" { "lebenslauf.json" } else { "resume.json" }
-  let path = if (_has_resume_json $filename) {
-    $filename
-  } else if $repo != null and ($"($repo)/lib/matt/($filename)" | path exists) {
-    $"($repo)/lib/matt/($filename)"
+  let local_name = if $lang == "de" { "lebenslauf.json" } else { "resume.json" }
+  let repo_name = if $lang == "de" { "lebenslauf.json" } else { "resume.cv.json" }
+  let path = if (_has_resume_json $local_name) {
+    $local_name
+  } else if $repo != null and ($"($repo)/lib/matt/($repo_name)" | path exists) {
+    $"($repo)/lib/matt/($repo_name)"
   } else {
-    error make { msg: $"Could not find ($filename) in current dir or nixconfig/lib/matt/" }
+    error make { msg: $"Could not find ($local_name) in current dir or ($repo_name) in nixconfig/lib/matt/" }
   }
   let cv = (open $path)
   if $section == "" {
@@ -157,15 +158,15 @@ export def "jobby resume show" [
   }
 }
 
-# Edit canonical nixconfig resume JSON in $EDITOR and validate JSON syntax on exit
+# Edit canonical nixconfig CV JSON in $EDITOR and validate JSON syntax on exit
 export def "jobby resume edit" [
-  --lang: string = "en" # "en" (resume.json) or "de" (lebenslauf.json)
+  --lang: string = "en" # "en" (resume.cv.json) or "de" (lebenslauf.json)
 ] {
   let repo = (_jobby_nixconfig_root)
   if $repo == null {
     error make { msg: "Could not locate nixconfig repo (set NIXCONFIG_DIR)" }
   }
-  let filename = if $lang == "de" { "lebenslauf.json" } else { "resume.json" }
+  let filename = if $lang == "de" { "lebenslauf.json" } else { "resume.cv.json" }
   let target = $"($repo)/lib/matt/($filename)"
   if not ($target | path exists) {
     error make { msg: $"Canonical resume not found: ($target)" }

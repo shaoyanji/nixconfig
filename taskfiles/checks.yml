@@ -772,18 +772,14 @@ tasks:
   checks:policies:fixtures:
     desc: Regression fixture for checks:policies (the predicates, then the gate's throws)
     summary: >
-      Proves the predicates fail on inputs checked out of history: `4831b449^`
-      declares substituter keys without repeating them, `ddb19d1c^` decrypts
-      without the resolver, `eddcd110` records agent-browser at 187 against 201
-      (instabox 167/200), and `9d768615^` still chose a tier by comparing
-      `hostName`. The gate copy must refuse that module, a planted script,
-      stray root markdown, a replayed `b5f50fac^` submissions file, retired
-      docs-site residue, a dangling citation, uncited rule, wrong prose-budget
-      count, dead override and missing class — each by name — and pass restored.
-      Twelve invocations. On a host pinned `max-jobs = 0` with no builders the
-      green witness cannot be realised, so the fixture exits 2 — cannot-tell by
-      the repo convention, the red predicates still proven — and the wrapper
-      reports that loudly instead of failing the tree it never judged.
+      Proves each predicate refuses a past mistake: `4831b449^` declaring
+      substituter keys without repeating them, `ddb19d1c^` decrypting without the
+      resolver, `eddcd110` at agent-browser 187 against 201, `9d768615^` choosing a
+      tier by `hostName`. The gate must refuse each by name — a planted script,
+      stray root markdown, a replayed `b5f50fac^` submissions file, retired docs-site
+      residue, uncited rule, wrong prose-budget count, dead override, missing class —
+      and pass restored. Where `max-jobs = 0` the green witness cannot be realised:
+      it returns 2 (cannot-tell) and the wrapper exits 0.
     cmds:
       - |
         rc=0

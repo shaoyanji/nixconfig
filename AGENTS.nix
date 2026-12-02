@@ -1181,6 +1181,7 @@
         container host has them on PATH and only the directory proves a manager is
         there to answer.
 
+        Gate: `task checks:host HOST=frieren` and `task checks:quick`.
       '';
     };
     semantic-search = {
@@ -7940,17 +7941,27 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-        Ran the o boards before reading the record — the mistake worth recording: the cycle had already
-        landed as job-scout-sweep-2026-11-25o, so nothing was refiled; this is the supplement, not a rerun.
-        gematik: GCP estate with Kubernetes, Helm and Terraform, Berlin, one-year fixed term. ELAC SONAR:
-        internal LLM/GPU infrastructure under classified-work rules in Kiel, German and defence are gates.
-        Both verified on the employer's own page, filed at lead prep-only.
-        Refused on employer pages: KIND (.NET/Azure release management, C1 German), WALDNER (SAP Basis
-        over S/4HANA/BTP), alphacaps (Microsoft-only); VP-Systeme is temp staffing. dive solutions:
-        Personio 2785181 and the tenant feed both 404 — downgraded to unverified within the pass.
-        Stepstone correction: this pass called the board unreadable on a 403 while the cycle's note has
-        it at 200; a Referer header still answered 000 0 here — one probe before any cycle calls the
-        board closed. Hold: prep-only, nothing sent before 2026-12-07.
+        This pass ran the o boards before reading the record, which is the mistake worth recording first: the
+        cycle had already landed as job-scout-sweep-2026-11-25o — seven rows at origin scout-2026-11-25n plus
+        three from a parallel pane — so none of that set was refiled and that note stands untouched. This is
+        the supplement, not a rerun.
+        Two employers the seven do not name survived verification. gematik runs its software factory's GCP
+        estate with Kubernetes, Helm and Terraform, in Berlin, on a one-year fixed term stated in the title.
+        ELAC SONAR wants internal LLM and GPU infrastructure under classified-work rules in Kiel, where German
+        and defence are gates rather than preferences. Both were read on the employer's own page and filed at
+        lead with prep-only next actions.
+        Three apparent fits died on employer pages rather than on the boards: KIND is a .NET and Azure
+        release-management role demanding C1 German, WALDNER is SAP Basis over S/4HANA and BTP, alphacaps is
+        Microsoft-only. VP-Systeme is temp staffing and operational services is an admin title. The ledger
+        already holds Kubernauts, EMnify and Datatroniq at lead, BAMF and EOS at prep, FACT-Finder at other and
+        a Cisco Isovalent row; Reddit and Render matched titles but are US-only.
+        dive solutions was filed and downgraded within the same pass: its Personio job 2785181 and the tenant
+        feed both answer 404 and only mirrors claim the role, so the row now says unverified instead of live
+        and its next action is to find the real requisition or withdraw.
+        The Stepstone correction matters more than any row. This pass called the board unreadable on a 403;
+        the cycle's note has it answering 200 on the same host. Re-testing that page with a Referer header still answered 000 0 here, so the difference deserves one probe before any cycle calls the board closed. A board that refuses an anonymous curl is not a
+        board that cannot be read, and the seven rows already filed from it are the proof.
+        Hold: everything here is prep-only, nothing is sent before 2026-12-07.
       '';
     };
     job-scout-sweep-2026-11-25o = {
@@ -8568,7 +8579,7 @@
       status = "CLOSED";
       priority = "P2";
       date = "2026-11-28";
-      summary = "Generation 30 carries the Nix-managed lumi worker plane, and the late clanker audit repair now makes job completion authoritative, preserves unfetched results, isolates browser state/cache from the closure-build lane, and serializes overlay use. External publication, Cloudflare SSH rotation, disk ownership, and clanker's trusted-producer closure boundary remain explicit.";
+      summary = "Generation 30 carries the Nix-managed lumi worker plane with the late clanker audit repair landed; the 2026-12-01 close-out verified every residual repaired or deliberate. Publication and Cloudflare SSH posture stay operator decisions, not worker-plane defects.";
       refs = {
         hosts = ["lumi"];
         modules = ["hosts/lumi.nix" "modules/user/ai/zeroclaw.nix" "scripts/task/clanker.sh" "scripts/task/clanker-container.sh" "scripts/task/clanker-janitor.sh" "scripts/task/instabox.sh"];
@@ -8587,36 +8598,17 @@
         unbounded user processes, and lumi-home-manager-update — the one
         consumer — is Result=success on a sane timer.
         CLOSED 2026-12-01 on the steward's close-out audit: every residual
-        verified repaired or deliberate — overlay deletion reproducible-only
-        behind --yes and the overlay lock, janitor outputs operator data
-        (post-fetch, 3 h expiry, /data/jobs 25 MiB), `--publish` gated to
-        per-turn operator approval by design, closure import locally
-        evaluated with membership and existence proofs. Authenticity would
-        cost the offload; approval-only lanes and Cloudflare SSH posture
-        are the operator's permanent shape.
-      '';
-    };
-    sentinel-unit-failure-triage-2026-12-02 = {
-      title = "Sentinel unit-failed rows on frieren: designed refusals and environment, zero config defects";
-      kind = "reference";
-      status = "DELIVERED";
-      priority = "P2";
-      date = "2026-12-02";
-      summary = "systemctl --failed reads zero; the three repeating ledger rows — downloads-sort, restic-burgernas, checkout-ff — are designed refusals or environment, never config defects. session-2.scope rows were the classification bug c2adf185 fixed.";
-      refs = {
-        hosts = ["frieren"];
-      };
-      body = ''
-        downloads-sort exits nonzero on one pending plus one unknown staging
-        item by design ("needs a human decision"), green 05:01 once cleared.
-        checkout-ff refuses dirty checkouts and non-fast-forward divergence
-        as designed — correct tonight, another lane holds dirty files.
-        restic-burgernas fails on sftp publickey rejection, auth-side, and
-        the cold vault is asleep outside its WoL window so keys cannot be
-        probed tonight. Single next action: when burgernas is next awake,
-        verify authorized_keys against frieren's id_ed25519 and rerun the
-        backup — the one genuine unresolved failure, operator-owned with
-        the fleet-triage window items.
+        verified repaired or deliberate. Overlay cleanliness — clean-overlay
+        deletes only the reproducible caches behind --yes, container and
+        clean operations serialize on the overlay lock, browser state is
+        per-job tmpfs. Janitor reach — outputs are operator data removed
+        only after fetch is marked, reproducible trees expire past 3 h,
+        paths stay inside an explicit safe boundary, /data/jobs measured
+        25 MiB. Publication — `--publish` is instruction-gated to explicit
+        operator approval per turn, the deliberate shape of the yolo
+        profile. Closure import — local output evaluation, path membership,
+        post-import existence, missing-only export, honest stderr caveat;
+        content authenticity would cost the offload itself.
       '';
     };
     xs-action-verb-census = {

@@ -14,7 +14,7 @@
         modules = ["scripts/task/pages-deploy.sh"];
       };
       body = ''
-      Original counts: cv-site 1116/23; delphi-pane3 1582/99, non-submissions diff .gitignore; sentinel 98/1, landed as 38f5cdc0, improved by aed9
+        Original counts: cv-site 1116/23; delphi-pane3 1582/99, non-submissions diff .gitignore; sentinel 98/1, landed as 38f5cdc0, improved by aed9
       '';
     };
     lumi-security-audit-2026-12-01 = {
@@ -30,7 +30,7 @@
         docs = ["docs/history/lumi-security-audit-2026-12-01.md"];
       };
       body = ''
-      Posture sound: key-only ssh + fleet CA, ufw DROP but 22/tcp, services loopback/tailnet-bound, root locked. sudo lane CLOSED at 59a64389, pin
+        Posture sound: key-only ssh + fleet CA, ufw DROP but 22/tcp, services loopback/tailnet-bound, root locked. sudo lane CLOSED at 59a64389, pin
       '';
     };
     lumi-iets-threadspawn-open-2026-12-01 = {
@@ -46,7 +46,7 @@
         tasks = ["checks:quick" "checks:nix:comments:test"];
       };
       body = ''
-      Exit met 2026-12-01 at 3bd8270c. Evidence: strace showed the 4 GiB MAP_STACK mmap ENOMEM under the overcommit heuristic; ulimit and pids wer
+        Exit met 2026-12-01 at 3bd8270c. Evidence: strace showed the 4 GiB MAP_STACK mmap ENOMEM under the overcommit heuristic; ulimit and pids wer
       '';
     };
     flake-projection-audit-2026-11-28 = {
@@ -62,7 +62,7 @@
         docs = ["docs/inventory-schema.md" "docs/agent-contract.md"];
       };
       body = ''
-      Audit on frieren at 10a2712f, one configuration per evaluator under `scripts/task/oom-guard.sh`: 32/32 passed, worst peak 1698.9 MiB (ancien
+        Audit on frieren at 10a2712f, one configuration per evaluator under `scripts/task/oom-guard.sh`: 32/32 passed, worst peak 1698.9 MiB (ancien
       '';
     };
     kg-zeck-cache = {
@@ -784,7 +784,7 @@
         docs = ["docs/deepseek-v4-flash.md" ".agents/deploy/hosts/eisen.md"];
       };
       body = ''
-      Download done 2026-11-09 through frieren's aria2 RPC, then sorted to /srv/data/software/models: three shards (60.74 GB) plus the 15.8 MB pre
+        Download done 2026-11-09 through frieren's aria2 RPC, then sorted to /srv/data/software/models: three shards (60.74 GB) plus the 15.8 MB pre
       '';
     };
     qwen38-35b-a3b-eisen = {
@@ -800,7 +800,7 @@
         docs = ["docs/eisen-llm-architecture.md" "hosts/eisen/HANDOFF.md"];
       };
       body = ''
-      Copied 2026-11-10 from frieren's /srv/data/software/models over the LAN at ~78 MB/s; 21,713,462,944 B and sha256 1961032690...cfa5 verified 
+        Copied 2026-11-10 from frieren's /srv/data/software/models over the LAN at ~78 MB/s; 21,713,462,944 B and sha256 1961032690...cfa5 verified
       '';
     };
     doc-budget-ci = {
@@ -816,7 +816,7 @@
         docs = [".agents/SCHEMA.md" "docs/ci-pipeline.md"];
       };
       body = ''
-      Closed 2026-11-19. A `*.md`-only push (`fede3c1b`, `docs/ci-pipeline.md`) ran `docs-budget` green in 51 s while `build-machines` and `boot-c
+        Closed 2026-11-19. A `*.md`-only push (`fede3c1b`, `docs/ci-pipeline.md`) ran `docs-budget` green in 51 s while `build-machines` and `boot-c
       '';
     };
     kernel-collision-fixture-load-hostage = {
@@ -2152,7 +2152,7 @@
         tasks = ["checks:decision:kiwix"];
       };
       body = ''
-      Never promoted to a reusable option surface. Closed as a completed experiment record.
+        Never promoted to a reusable option surface. Closed as a completed experiment record.
       '';
     };
     exp-076 = {
@@ -2881,7 +2881,7 @@
         docs = ["docs/delphi-runtime.md" ".agents/deploy/hosts/frieren.md" ".agents/deploy/hosts/netbook.md"];
       };
       body = ''
-      **The goal is routing, not deletion.** A comment is not slop because it is long; it is out of place when its kind belongs to another channel
+        **The goal is routing, not deletion.** A comment is not slop because it is long; it is out of place when its kind belongs to another channel
       '';
     };
     open-minyx-2611 = {
@@ -4289,7 +4289,7 @@
         docs = ["docs/agent-contract.md"];
       };
       body = ''
-      Measured 2026-11-02 on delphi, on the build `modules/scripts/needle-model.nix` pins. `TOOLCALL_SINGLE=1` reproduces: surface engine top-1 mo
+        Measured 2026-11-02 on delphi, on the build `modules/scripts/needle-model.nix` pins. `TOOLCALL_SINGLE=1` reproduces: surface engine top-1 mo
       '';
     };
 
@@ -6032,7 +6032,7 @@
         docs = ["docs/appflow-board.md"];
       };
       body = ''
-      Landed: `appflow-board-bearer` in sops, a `map $http_authorization` gate on the two write locations only, key never in the store. Verified l
+        Landed: `appflow-board-bearer` in sops, a `map $http_authorization` gate on the two write locations only, key never in the store. Verified l
       '';
     };
     devin-lane-image-daily-go-port = {
@@ -6048,7 +6048,7 @@
         tasks = ["checks:image-daily" "checks:images:publish:test" "checks:images" "checks:images:ship:test" "images:gate"];
       };
       body = ''
-      End state (verified 2026-11-25): spend, judge, publish and front-end live in tools/os/internal/image behind .#cli.image.daily, and image-dai
+        End state (verified 2026-11-25): spend, judge, publish and front-end live in tools/os/internal/image behind .#cli.image.daily, and image-dai
       '';
     };
     devin-lane-refactoring-2026-11-25 = {
@@ -6066,7 +6066,7 @@
         docs = ["docs/delphi-runtime.md" ".agents/deploy/hosts/netbook.md" "docs/appflow-board.md"];
       };
       body = ''
-      Lane close-out 2026-11-25 (devin): both threads CLOSED — image-daily as a Go port behind .#cli.image.daily with engine.sh retired, nix-comme
+        Lane close-out 2026-11-25 (devin): both threads CLOSED — image-daily as a Go port behind .#cli.image.daily with engine.sh retired, nix-comme
       '';
     };
     shared-worktree-commit-race = {
@@ -6083,7 +6083,7 @@
         docs = ["docs/agent-turns.md" "docs/agent-context/HOME-PREAMBLE.md"];
       };
       body = ''
-      `git commit` records the INDEX, not the author's intent: on 2026-11-25 an amend swept a sibling's uncommitted note into my commit, a transie
+        `git commit` records the INDEX, not the author's intent: on 2026-11-25 an amend swept a sibling's uncommitted note into my commit, a transie
       '';
     };
     fleet-hygiene-tailscale-creds-stale = {
@@ -7031,7 +7031,7 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-      Scout 2026-11-25i: germantechjobs answered 586 items with 99 devops/SRE/platform titles at 67 employers the 954-row ledger lacks, nearly all
+        Scout 2026-11-25i: germantechjobs answered 586 items with 99 devops/SRE/platform titles at 67 employers the 954-row ledger lacks, nearly all
       '';
     };
 
@@ -7084,7 +7084,7 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-      Scout 2026-11-25j: germantechjobs came back byte-identical to the 25i read (sha256 cf313395, 586 items), so flat is a hash — 155 in-lane tit
+        Scout 2026-11-25j: germantechjobs came back byte-identical to the 25i read (sha256 cf313395, 586 items), so flat is a hash — 155 in-lane tit
       '';
     };
 
@@ -7165,7 +7165,7 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-      Second pass over the six rows filed in job-scout-sweep-2026-11-25j. Dedupe ran over the whole ledger (1,253 rows, 972 employers) with token 
+        Second pass over the six rows filed in job-scout-sweep-2026-11-25j. Dedupe ran over the whole ledger (1,253 rows, 972 employers) with token
       '';
     };
 
@@ -7214,7 +7214,7 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-      The 25s id was claimed by the Stepstone lane while this pass ran, so this is the parallel note for the same cycle: my one row shares origin 
+        The 25s id was claimed by the Stepstone lane while this pass ran, so this is the parallel note for the same cycle: my one row shares origin
       '';
     };
     kelvion-gcp-lead-verified-2026-11-25 = {
@@ -7299,7 +7299,7 @@
         docs = [".agents/skills/apps/SKILL.md" "docs/task-control-plane.md"];
       };
       body = ''
-      Read on 2026-11-25 in the four families. The 25r id was already claimed in the turn log by another lane, so this pass reads the boards itsel
+        Read on 2026-11-25 in the four families. The 25r id was already claimed in the turn log by another lane, so this pass reads the boards itsel
       '';
     };
     job-lane-scout-2026-11-25 = {
@@ -7461,7 +7461,7 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-      Requested as 2026-11-25q, which is spent: note q plus 18 rows at origin scout-2026-11-25q. So this pass lands as 25w rather than giving an a
+        Requested as 2026-11-25q, which is spent: note q plus 18 rows at origin scout-2026-11-25q. So this pass lands as 25w rather than giving an a
       '';
     };
     job-scout-sweep-2026-11-25q = {
@@ -7478,7 +7478,7 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-      Requested as 2026-11-25j, a closed cycle, so this pass lands as 25q — the same rename 25n took. No rows filed, no origin written. germantech
+        Requested as 2026-11-25j, a closed cycle, so this pass lands as 25q — the same rename 25n took. No rows filed, no origin written. germantech
       '';
     };
 
@@ -7539,7 +7539,7 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-      Sweep 2026-11-25p, the first run driven by apps:scout:sweep rather than by rereading a note. germantechjobs answered sha256 cf313395, 586 it
+        Sweep 2026-11-25p, the first run driven by apps:scout:sweep rather than by rereading a note. germantechjobs answered sha256 cf313395, 586 it
       '';
     };
     job-scout-sweep-2026-11-25p-supplement = {
@@ -7556,7 +7556,7 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-      One row: Almedia Staff Platform Engineer, Berlin on-site, filed at lead under origin scout-2026-11-25p (prep-only, nothing sent before 2026-
+        One row: Almedia Staff Platform Engineer, Berlin on-site, filed at lead under origin scout-2026-11-25p (prep-only, nothing sent before 2026-
       '';
     };
 
@@ -7574,7 +7574,7 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-      Sweep 2026-11-25q: germantechjobs answered byte-identical at sha256 cf313395 for the third cycle running, so the hash settles nothing and St
+        Sweep 2026-11-25q: germantechjobs answered byte-identical at sha256 cf313395 for the third cycle running, so the hash settles nothing and St
       '';
     };
 
@@ -7592,7 +7592,7 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-      This pass ran the o boards before reading the record, which is the mistake worth recording first: the cycle had already landed as job-scout-
+        This pass ran the o boards before reading the record, which is the mistake worth recording first: the cycle had already landed as job-scout-
       '';
     };
     job-scout-sweep-2026-11-25o = {
@@ -7609,7 +7609,7 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-      Scout 2026-11-25o, continued from note n. germantechjobs answered 301 at www and byte-identical at the apex (sha256 cf313395, 586 items) — t
+        Scout 2026-11-25o, continued from note n. germantechjobs answered 301 at www and byte-identical at the apex (sha256 cf313395, 586 items) — t
       '';
     };
 
@@ -7627,7 +7627,7 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-      Scout 2026-11-25m: germantechjobs byte-identical to 25i at sha256 cf313395 — flat is a hash, not a judgement; its titles were in-house Windo
+        Scout 2026-11-25m: germantechjobs byte-identical to 25i at sha256 cf313395 — flat is a hash, not a judgement; its titles were in-house Windo
       '';
     };
 
@@ -7645,7 +7645,7 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-      Sweep 2026-11-25n: the feed flat at sha256 cf313395 again; Stepstone's bytes moved (dc2db6c6) but its listing set did not — and three employ
+        Sweep 2026-11-25n: the feed flat at sha256 cf313395 again; Stepstone's bytes moved (dc2db6c6) but its listing set did not — and three employ
       '';
     };
     intent-capability-spec = {
@@ -7686,7 +7686,7 @@
         docs = ["taskfiles/images.yml"];
       };
       body = ''
-      Landed in commit b5920ed6 on origin/main: - `wallpapers/nixconfig-dark.png` (1536x1024 dark Frieren constellation wallpaper) - `lib/image-da
+        Landed in commit b5920ed6 on origin/main: - `wallpapers/nixconfig-dark.png` (1536x1024 dark Frieren constellation wallpaper) - `lib/image-da
       '';
     };
     freebuff-hisolutions-ag-2026-11-27 = {
@@ -8140,7 +8140,7 @@
         docs = ["docs/agent-turns.md"];
       };
       body = ''
-      Red/green twice (xs steward-devin-byteproof-1813/-1827): unpinned drv byte-identical across churn on ares AND delphi. Exit criterion: retire
+        Red/green twice (xs steward-devin-byteproof-1813/-1827): unpinned drv byte-identical across churn on ares AND delphi. Exit criterion: retire
       '';
     };
     hm-dead-chain-measurements-2026-11-28 = {
@@ -8157,7 +8157,7 @@
         docs = ["docs/agent-turns.md" "docs/ops/hm-chain-audit.md"];
       };
       body = ''
-      Frames and drv hashes: docs/ops/hm-chain-audit.md and xs steward-devin-byteproof-1813/-1827. Rules: a dead import is provable by subtraction
+        Frames and drv hashes: docs/ops/hm-chain-audit.md and xs steward-devin-byteproof-1813/-1827. Rules: a dead import is provable by subtraction
       '';
     };
     lumi-worker-audit-open-2026-11-28 = {
@@ -8174,7 +8174,7 @@
         docs = [".agents/skills/agent-browser/SKILL.md" ".agents/skills/instabox/SKILL.md"];
       };
       body = ''
-      Proven: generation 30; ZeroClaw/firecrawl active; zettel stage passes the vault gates; closure import verifies transport shape. Repaired aft
+        Proven: generation 30; ZeroClaw/firecrawl active; zettel stage passes the vault gates; closure import verifies transport shape. Repaired aft
       '';
     };
     flake-lock-follows-validation = {

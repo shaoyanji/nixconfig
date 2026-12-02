@@ -37,6 +37,7 @@ jobs:
       - name: Install Nix
         uses: cachix/install-nix-action@v30
         with:
+          install_url: https://releases.nixos.org/nix/nix-2.34.3/install
           # The tree uses `|>` (modules/global/global.nix enables pipe-operators
           # fleet-wide); a runner with only nix-command+flakes cannot PARSE it.
           # WAN substituters only; the flake's nixConfig is deliberately not
@@ -126,6 +127,7 @@ jobs:
       - name: Install Nix
         uses: cachix/install-nix-action@v30
         with:
+          install_url: https://releases.nixos.org/nix/nix-2.34.3/install
           # Same substituters and keys as the build jobs: WAN only, because the
           # LAN Harmonia cache is unreachable from a runner.
           extra_nix_config: |
@@ -300,6 +302,7 @@ jobs:
       - name: Install Nix
         uses: cachix/install-nix-action@v30
         with:
+          install_url: https://releases.nixos.org/nix/nix-2.34.3/install
           # WAN substituters only; the flake's nixConfig is deliberately not
           # accepted here. flake.nix lists the LAN Harmonia cache, which a GitHub
           # runner cannot reach — accepting it spends a connect-timeout per path on
@@ -456,6 +459,7 @@ jobs:
       - name: Install Nix
         uses: cachix/install-nix-action@v30
         with:
+          install_url: https://releases.nixos.org/nix/nix-2.34.3/install
           # WAN substituters only; the flake's nixConfig is deliberately not
           # accepted here. flake.nix lists the LAN Harmonia cache, which a GitHub
           # runner cannot reach — accepting it spends a connect-timeout per path on

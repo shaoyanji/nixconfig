@@ -224,6 +224,15 @@ echo "== the gate"
 # the build itself in Nix. Without iets, keep the original one-command gate.
 . scripts/task/lib/iets.sh
 iets_bin="$(resolve_iets "$repo" 2>/dev/null || true)"
+
+# A green witness needs a realise; a host pinned max-jobs = 0 with no builders
+# can never provide one (lumi, by deliberate invariant). Detect that once: the
+# red cases still prove themselves — every refusal is an eval-time throw — but
+# each green case becomes cannot-tell rather than a false red.
+host_can_build=1
+if [ "$(nix config show max-jobs 2>/dev/null)" = "0" ] && [ -z "$(nix config show builders 2>/dev/null)" ]; then
+  host_can_build=0
+fi
 gate_in() {
   if [ -n "$iets_bin" ]; then
     drv=$("$iets_bin" eval --raw "path:$1#checks.$system.policies.drvPath") &&
@@ -252,6 +261,9 @@ gate_green_in() { # tree label log
   if gate_in "$1" >"$3" 2>&1; then
     echo "ok   $2"
     return 0
+  elif [ "$host_can_build" -eq 0 ] && grep -q 'local builds are disabled' "$3"; then
+    echo "cannot-tell $2 — host cannot build locally (max-jobs = 0, no builders); the eval-time predicates are proven by the red cases, the green witness needs a realise"
+    return 2
   else
     echo "FAIL $2"
     grep -E 'error:|✗|->' "$3" | sed 's/^/     /' | head -8
@@ -426,14 +438,20 @@ spawn_case final green seed_clean \
   "the tree passes again once every plant is restored" "" ""
 
 wait
+cannot_tell=0
 for key in "${case_keys[@]}"; do
   cat "$tmp/case-$key.out"
   rc="$(cat "$tmp/case-$key.rc" 2>/dev/null || echo 2)"
-  if [ "$rc" -eq 2 ]; then
-    echo "fixture: case $key could not run" >&2
-    exit 2
+  if [ "$rc" -eq 1 ]; then
+    fail=1
+  elif [ "$rc" -eq 2 ]; then
+    if [ "$host_can_build" -eq 0 ] && grep -q '^cannot-tell' "$tmp/case-$key.out"; then
+      cannot_tell=1
+    else
+      echo "fixture: case $key could not run" >&2
+      exit 2
+    fi
   fi
-  [ "$rc" -eq 0 ] || fail=1
 done
 
 if [ "$(cat "$tmp/probe.rc" 2>/dev/null || echo 2)" -ne 0 ]; then
@@ -459,5 +477,9 @@ fi
 if [ "$fail" -ne 0 ]; then
   echo "FAIL: a predicate is not the rule it claims"
   exit 1
+fi
+if [ "$cannot_tell" -ne 0 ]; then
+  echo "CANNOT-TELL: the red predicates are proven, but the green witness needs a realise this host may never perform (max-jobs = 0, no builders)"
+  exit 2
 fi
 echo "PASS: the predicates fail on the past mistake and hold on the tree."

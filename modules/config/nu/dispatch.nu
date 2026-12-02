@@ -31,9 +31,14 @@ def _emit-arg [arg: string] {
 export def nutasks [] {
   scope commands
   | where type == "custom"
-  | get name
-  | where {|n| not ($n | str starts-with "_") }
-  | each {|n| {task: ($n | str replace --all " " ":"), command: $n} }
+  | where {|c| not ($c.name | str starts-with "_") }
+  | each {|c|
+    {
+      task: ($c.name | str replace --all " " ":")
+      command: $c.name
+      description: ($c.description? | default "")
+    }
+  }
   | sort-by task
 }
 

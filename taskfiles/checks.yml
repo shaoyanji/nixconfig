@@ -105,6 +105,7 @@ tasks:
       - task: checks:profiles:retired:test
       - task: checks:repo:blobs:test
       - task: checks:nushell:abi:test
+      - task: checks:nushell:scripts:test
       - task: checks:nixvim:chain
       - task: checks:nixvim:chain:test
       - task: checks:antigravity:chain
@@ -3148,6 +3149,16 @@ tasks:
       2, never the drift code; the live pin passes unshimmed. No eval, ~1 s.
     cmds:
       - bash tests/nushell-abi/run.sh
+
+  checks:nushell:scripts:test:
+    desc: Regression fixture for custom Nushell modules, secrets, and jobby bindings
+    summary: >
+      Parses and sources every tracked .nu file under modules/config/, verifies
+      config.nu merge deep preserves HM hooks/completers, and exercises
+      secrets.nu, jobby.nu, utils.nu, todoist.nu, and mataroa.nu under `alias ls`.
+      Uses $NU or PATH `nu` without spending build budget.
+    cmds:
+      - bash tests/nushell-scripts/run.sh
 
   checks:nixvim:chain:
     desc: "[gate] No embedded chain imports the nixvim input module — the dead-import watch"

@@ -250,6 +250,7 @@
     "checks:json:lint" = "leaf";
     "checks:nushell:abi" = "leaf";
     "checks:nushell:abi:test" = "leaf";
+    "checks:nushell:scripts:test" = "leaf";
     "checks:nixvim:chain" = "leaf";
     "checks:nixvim:chain:test" = "leaf";
     "checks:zed-mcp:chain" = "leaf";

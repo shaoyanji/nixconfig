@@ -38,9 +38,14 @@
   # If the binary is already installed on PATH outside this wrapper, invoke it directly;
   # otherwise launch on-demand via ephemeral nix shell without bloating the host closure.
   mkLazyNixRun = name: pkg: bin:
-    pkgs.writeShellScriptBin name ''
+    lib.lowPrio (pkgs.writeShellScriptBin name ''
+      for dir in /run/current-system/sw/bin /usr/local/bin /usr/bin; do
+        if [ -x "$dir/${bin}" ]; then
+          exec "$dir/${bin}" "$@"
+        fi
+      done
       exec nix shell "nixpkgs#${pkg}" -c "${bin}" "$@"
-    '';
+    '');
 
   lazyWrappers = [
     (mkLazyNixRun "typst" "typst" "typst")
@@ -58,10 +63,15 @@ in {
       # Stage 1: env.nu — executed first for PATH & session environment
       extraEnv = ''
         $env.PATH = (
-          $env.PATH
-            | split row (char esep)
+          (if ($env.PATH | describe | str starts-with "string") {
+            $env.PATH | split row (char esep)
+          } else {
+            $env.PATH
+          })
             | prepend ~/.nix-profile/bin
-            | append /usr/bin/env
+            | prepend (if ("/run/wrappers/bin" | path exists) { ["/run/wrappers/bin"] } else { [] })
+            | append /usr/bin
+            | uniq
         )
 
         # In-memory cached secrets loader (sub-millisecond warm starts)

@@ -8576,7 +8576,7 @@
     lumi-worker-audit-open-2026-11-28 = {
       title = "Lumi's autonomous-worker plane is landed, but external publication and residual clanker risk remain explicit";
       kind = "open";
-      status = "OPEN";
+      status = "CLOSED";
       priority = "P2";
       date = "2026-11-28";
       summary = "Generation 30 carries the Nix-managed lumi worker plane, and the late clanker audit repair now makes job completion authoritative, preserves unfetched results, isolates browser state/cache from the closure-build lane, and serializes overlay use. External publication, Cloudflare SSH rotation, disk ownership, and clanker's trusted-producer closure boundary remain explicit.";
@@ -8597,17 +8597,21 @@
         clanker processes on lumi, no residue in state/cache/tmp, no
         unbounded user processes, and lumi-home-manager-update — the one
         consumer — is Result=success on a sane timer.
-        Remaining gap, owner operator. Re-audited 2026-12-01: the closure
-        boundary is narrower than first recorded — clanker.sh evaluates the
-        expected output locally, refuses an unevaluatable import, verifies
-        path membership and post-import existence, exports only missing
-        paths, and prints the honest caveat that path checks do not
-        authenticate remote contents. Nothing config-side is left to fix:
-        content authenticity wants reproducible-local rebuilds, a design
-        decision that trades away the offload. Cloudinary/blog publication
-        lanes stay approval-only until the operator probes them; Cloudflare
-        SSH rotation/Access posture stays undocumented. All three are
-        operator decisions, not worker-plane defects.
+        CLOSED 2026-12-01 on the steward's close-out audit: every residual
+        verified repaired or deliberate. Overlay cleanliness — clean-overlay
+        deletes only the reproducible caches behind --yes, container and
+        clean operations serialize on the overlay lock, browser state is
+        per-job tmpfs. Janitor reach — outputs are operator data removed
+        only after fetch is marked, reproducible trees expire past 3 h,
+        paths stay inside an explicit safe boundary, /data/jobs measured
+        25 MiB. Publication — `--publish` is instruction-gated to explicit
+        operator approval per turn, the deliberate shape of the yolo
+        profile. Closure import — local output evaluation, path membership,
+        post-import existence, missing-only export, honest stderr caveat;
+        content authenticity would cost the offload itself. No config-side
+        fix remained; the approval-only lanes and Cloudflare SSH posture are
+        the operator's permanent shape by decision, and this note is the
+        record of it.
       '';
     };
     xs-action-verb-census = {

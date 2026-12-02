@@ -501,9 +501,15 @@ def _coverletter_render_typst [
   ^typst compile ...$args
 }
 
+def _jobby_redact_for_llm [cv: record]: nothing -> record {
+  let basics = ($cv | get -o basics | default {} | reject -o email phone location)
+  $cv | upsert basics $basics
+}
+
 # Generate cover letter via LLM + Typst template (with signature)
 export def "jobby coverletter source" []: nothing -> nothing {
   let cv = (jobby importjson)
+  let cv_llm = (_jobby_redact_for_llm $cv)
   let prompt = "Write a job cover letter in German. Compose a brief and impactful cover letter based on the provided job description and resume. The letter should be no longer than three paragraphs and should be written in a professional, yet conversational tone. Avoid using any placeholders, and ensure that the letter flows naturally and is tailored to the job. Introduce the candidate succinctly, aligning their career objectives with the role. Highlight relevant skills and experiences from the resume that directly match the job's demands, using specific examples. Conclude with a strong statement of fit. Format into paragraphs without greeting or signature."
 
   let job_desc = (input "Job Description> ")
@@ -512,7 +518,7 @@ export def "jobby coverletter source" []: nothing -> nothing {
   let company_loc = (input "Company location (city)> ")
   let subject = (input -d 'Bewerbung als ...' "Subject line> ")
 
-  let cover_letter_text = (llm $"($prompt)\n\nResume:\n($cv | to json)\n\nJob Description:\n($job_desc)" | ^fmt -w 72)
+  let cover_letter_text = (llm $"($prompt)\n\nResume:\n($cv_llm | to json)\n\nJob Description:\n($job_desc)" | ^fmt -w 72)
 
   _coverletter_render_typst $cv $company_name $company_dept $company_loc $subject $cover_letter_text
   jobby coverletter render
@@ -562,7 +568,8 @@ export def "jobby coverletter pdfcpu" []: nothing -> nothing {
   let email_y = ($A4_HEIGHT - 5 * $font_size)
 
   let job_desc = (input "Job Description> ")
-  let cover_letter_text = (llm $"($prompt)\n\nResume:\n($cv | to json)\n\nJob Description:\n($job_desc)" | ^fmt -w 72)
+  let cv_llm = (_jobby_redact_for_llm $cv)
+  let cover_letter_text = (llm $"($prompt)\n\nResume:\n($cv_llm | to json)\n\nJob Description:\n($job_desc)" | ^fmt -w 72)
 
   let spec = {
     paper: "A4"

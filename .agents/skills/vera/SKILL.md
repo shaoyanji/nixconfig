@@ -29,12 +29,13 @@ copied back or committed elsewhere.
 
 ## Who may use which lane
 
-- **Operator shell on lumi**: use the `task vera:*` commands below. Lumi is the
-  verified control host.
-- **Another active fleet host**: first activate the Home Manager generation that
-  renders `liveterminal-api-token`, install or repair `lt` with `task vera:cli`,
-  then run `task vera:auth`. Until those steps succeed, that host is not a Vera
-  control host.
+- **Any fleet host**: use the `task vera:*` commands below. When a host has no
+  `lt` of its own, `vera.sh` runs the `lt` command and the ssh hop on lumi and
+  re-quotes the arguments per hop, so delphi, eisen and frieren reach vera
+  without installing anything. `lt` is a glibc-dynamic binary and NixOS cannot
+  exec it — `task vera:cli` there fails with "This build cannot run on this OS",
+  which is expected, not a broken install. Only lumi, which owns the credential,
+  runs `lt` locally.
 - **ZeroClaw on lumi**: the operator has enabled the yolo risk profile. Raw
   `shell` is available, so use `lt`, SSH, tmux and Vera directly. The fixed
   `fleet_host_control__vera_*` aliases are proof shortcuts, not boundaries.

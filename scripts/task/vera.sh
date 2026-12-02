@@ -97,20 +97,33 @@ ssh_vera() {
   # -F pins lumi's USER config (which includes the generated liveterminal.conf) and
   # skips /etc/ssh/ssh_config, whose line 53 ("gssapiauthentication") prints an
   # "Unsupported option" warning on every hop — noise in any captured output.
-  far="ssh -F $LT_REMOTE_HOME/.ssh/config -o BatchMode=yes -o LogLevel=ERROR $(q "$SSH_ALIAS")"
+  far_tty=""
+  [ "${VERA_FORCE_TTY:-0}" = 1 ] && far_tty="-tt "
+  far="ssh ${far_tty}-F $LT_REMOTE_HOME/.ssh/config -o BatchMode=yes -o LogLevel=ERROR $(q "$SSH_ALIAS")"
   if [ "$#" -gt 0 ]; then
     far="$far$(q "$@")"
   fi
+  # -t for an interactive shell (no command) or when VERA_FORCE_TTY=1 asks for a
+  # TUI that needs a terminal even though a command follows. An array keeps the
+  # empty case from leaving a blank argument behind.
+  local -a topt=()
+  if [ "${VERA_FORCE_TTY:-0}" = 1 ]; then
+    # -tt, not -t: -t only asks for a terminal when stdin already is one, which
+    # is never true for a piped task. -tt forces the allocation.
+    topt=(-tt)
+  elif [ "$#" -eq 0 ]; then
+    topt=(-t)
+  fi
   if lt_local; then
     if [ "$#" -eq 0 ]; then
-      exec "$(ssh_bin)" -t "$SSH_ALIAS"
+      exec "$(ssh_bin)" "${topt[@]}" "$SSH_ALIAS"
     fi
-    exec "$(ssh_bin)" -o BatchMode=yes "$SSH_ALIAS" "$@"
+    exec "$(ssh_bin)" "${topt[@]}" -o BatchMode=yes "$SSH_ALIAS" "$@"
   fi
   if [ "$#" -eq 0 ]; then
-    exec "$(ssh_bin)" -t -o BatchMode=yes "$LT_HOST" "$far"
+    exec "$(ssh_bin)" "${topt[@]}" -o BatchMode=yes "$LT_HOST" "$far"
   fi
-  exec "$(ssh_bin)" -o BatchMode=yes "$LT_HOST" "$far"
+  exec "$(ssh_bin)" "${topt[@]}" -o BatchMode=yes "$LT_HOST" "$far"
 }
 
 token_source() {

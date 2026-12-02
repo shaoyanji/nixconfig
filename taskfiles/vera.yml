@@ -153,3 +153,69 @@ tasks:
       it; nothing is sent from here.
     cmds:
       - python3 scripts/task/vera-scout.py {{.CLI_ARGS}}
+
+  vera:dev:list:
+    desc: The llm-agents.nix toolkit vera can run — cost, verdict, and what it is for
+    cmds:
+      - bash scripts/task/vera-dev.sh list
+
+  vera:dev:
+    desc: Run one llm-agents.nix package on vera (task vera:dev TOOL=tuicr -- --help)
+    summary: >
+      The flake is pinned to a rev, not `github:numtide/llm-agents.nix`: the
+      branch form asks GitHub's API for the head on every run and vera's shared
+      IP is rate limited (403), while `git+https://…?rev=` clones. The remote
+      command carries its own disk guard — under 2048 MiB free it exits 9 and
+      names `task vera:gc` instead of failing a fetch halfway. `LLM_AGENTS_REV`,
+      `LLM_AGENTS_FLAKE` and `VERA_DEV_MIN_MIB` override the defaults.
+    cmds:
+      - bash scripts/task/vera-dev.sh run {{.TOOL}} {{.CLI_ARGS}}
+
+  vera:dev:tty:
+    desc: Run a TUI package on vera with a terminal allocated (task vera:dev:tty TOOL=tuicr)
+    summary: >
+      `vera.sh ssh` only allocates a pty when it opens a shell, so a TUI run as a
+      command would see no terminal. This sets VERA_FORCE_TTY, which the hop
+      honours when a command follows.
+    cmds:
+      - bash scripts/task/vera-dev.sh tty {{.TOOL}} {{.CLI_ARGS}}
+
+  vera:rtk:
+    desc: Compress a command's output on vera (task vera:rtk -- git status)
+    summary: >
+      rtk is a set of proxies, not a filter you pipe into: `rtk git status`,
+      `rtk test`, `rtk err <cmd>`, `rtk json <file>`, `rtk deps`, `rtk find`.
+      Run the proxy, not the raw command — that is where the token saving is.
+    cmds:
+      - bash scripts/task/vera-dev.sh rtk {{.CLI_ARGS}}
+
+  vera:fence:
+    desc: Run a command in fence's sandbox on vera, network blocked (task vera:fence -- <cmd>)
+    summary: >
+      fence blocks all network access by default, so a generated script that
+      reaches out fails instead of exfiltrating — measured on vera: a curl inside
+      the sandbox dies `CONNECT tunnel failed, response 403`. It reads
+      fence.jsonc from the cwd or a parent, or a built-in template via -t
+      (npm-install, ai-coding-agents); `-c` allows shell expansion and `-p PORT`
+      exposes a loopback port. Bubblewrap needs unprivileged user namespaces, and
+      Ubuntu 24.04 blocks them by default, so the lane tests that first and fails
+      with a named repair (`task vera:dev:userns on`) instead of a raw uid-map
+      error.
+    cmds:
+      - bash scripts/task/vera-dev.sh fence {{.CLI_ARGS}}
+
+  vera:dev:userns:
+    desc: Show, enable or restore unprivileged user namespaces on vera (fence needs them)
+    summary: >
+      Ubuntu 24.04 ships kernel.apparmor_restrict_unprivileged_userns=1, which
+      stops bwrap from mapping a uid. Enabling it is a transient sysctl: a reboot
+      of the VPS restores the stricter default, and `userns off` reverts it now.
+      It widens the kernel's local attack surface on the box that also runs the
+      browsing lane, so it is a decision, not a default.
+    cmds:
+      - bash scripts/task/vera-dev.sh userns {{.CLI_ARGS}}
+
+  vera:dev:doctor:
+    desc: Disk headroom, nix version and pin resolution for the vera dev toolkit
+    cmds:
+      - bash scripts/task/vera-dev.sh doctor

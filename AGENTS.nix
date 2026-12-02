@@ -8784,22 +8784,31 @@
     delphi-dns-front-not-live = {
       title = "Delphi's DNS front is compiled, not live";
       kind = "open";
-      status = "OPEN";
-      priority = "P1";
+      status = "SUPERSEDED";
       date = "2026-12-02";
-      summary = "51b5424f compiles the LAN zone's second home into hosts/delphi/dns-front.nix and checks:host HOST=delphi passes, but the generation delphi runs predates it: crab-hole still answers NOERROR with no records for the zone. A switch, which this lane did not run, is all that is left.";
+      summary = "51b5424f compiled the zone pre-switch; the dig was empty until the switch.";
       from = ["resolver-independence"];
       refs = {
         hosts = ["delphi"];
-        modules = ["hosts/delphi/dns-front.nix" "modules/net/dns/service-records.nix"];
+        modules = ["hosts/delphi/dns-front.nix"];
         tasks = ["checks:dns:failover"];
-        docs = ["docs/dns-failover.md"];
       };
       body = ''
-        `dig @100.123.145.53 eisen.lan` (and 10.99.0.53) is empty while frieren answers
-        100.119.172.99; public names resolve and the blocklist NXDOMAINs there, so the
-        miss is the zone alone. After the switch the same dig answers 192.168.3.25.
+        Superseded 2026-12-02: `dig @100.123.145.53 eisen.lan` -> NOERROR aa, 100.119.172.99 TTL 0;
+        `nothing-here.frieren.lan` -> 192.168.3.25; crab-hole 5354 is empty.
       '';
+    };
+    delphi-dns-front-live-2026-12-02 = {
+      title = "Delphi DNS front is live";
+      kind = "reference";
+      status = "DELIVERED";
+      date = "2026-12-02";
+      summary = "dnsmasq owns :53 since gen 346; the dig was a pre-switch reading.";
+      supersedes = ["delphi-dns-front-not-live"];
+      refs = {
+        hosts = ["delphi"];
+        modules = ["hosts/delphi/dns-front.nix"];
+      };
     };
   };
 }

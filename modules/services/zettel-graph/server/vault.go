@@ -374,8 +374,13 @@ func (s *server) createNote(spec map[string]any, author, bearer, subject string)
 			return nil, refuse(500, "staging body: %v", err)
 		}
 		defer os.Remove(tmpBody.Name())
-		_, _ = tmpBody.WriteString(content)
-		tmpBody.Close()
+		if _, err := tmpBody.WriteString(content); err != nil {
+			tmpBody.Close()
+			return nil, refuse(500, "staging body: %v", err)
+		}
+		if err := tmpBody.Close(); err != nil {
+			return nil, refuse(500, "staging body: %v", err)
+		}
 		args = append(args, "--content", "@"+tmpBody.Name())
 	}
 	out, errOut, code, err := s.run(s.cfg.python, args, s.cfg.vault, 60*time.Second)

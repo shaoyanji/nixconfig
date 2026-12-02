@@ -78,7 +78,7 @@
     ".agents/skills/task-plane/SKILL.md" = 157;
     ".agents/skills/tmux/SKILL.md" = 147;
     ".agents/skills/tmux-pane-driving/SKILL.md" = 44;
-    ".agents/skills/tmux-pane-steward/SKILL.md" = 206;
+    ".agents/skills/tmux-pane-steward/SKILL.md" = 208;
     ".agents/skills/unslop/SKILL.md" = 69;
     ".agents/skills/vera-job-round/SKILL.md" = 60;
     ".agents/skills/voice-loop/SKILL.md" = 71;
@@ -93,7 +93,7 @@
     "modules/user/ai/skills/wsl-browser-controller/SKILL.md" = 74;
   };
   notes = {
-    ".agents/skills/tmux-pane-steward/SKILL.md" = "Pane steward doctrine: backoff ladder, cron self-driving conversion, standing-goal trigger, codification phase, stuck-cycle recovery, and the full pitfall catalog (detached-session paste drop, devin REPL exit, Enter swallowing). Grew 200->206 with the 2026-12-01 recovery entries; each pitfall is a measured failure mode.";
+    ".agents/skills/tmux-pane-steward/SKILL.md" = "Pane steward doctrine: backoff ladder, cron self-driving conversion, standing-goal trigger, codification phase, stuck-cycle recovery, and the full pitfall catalog (detached-session paste drop, devin REPL exit, Enter swallowing). Grew 200->208 with the 2026-12-01/02 recovery entries (stale brief buffer, context recap); each pitfall is a measured failure mode.";
   };
 in {
   inherit argueAbove pages notes;

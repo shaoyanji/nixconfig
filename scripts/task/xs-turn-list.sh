@@ -81,12 +81,19 @@ esac
 
 # A filtered read is how an old turn is found at all; the shim scans 2000 frames
 # for a query carrying a filter, so pass one even when Q= is the only restriction.
+#
+# SOURCE is deliberately NOT sent: it is a display filter, and sending it would
+# also filter the events the liveness rule reads. The rule needs the newest entry
+# per subject from EVERY source, because the turn that resolves a lane is often
+# posted by someone other than its owner — a lane closed by xs-reap or hermes
+# stayed `in_progress` for seven days when read back through SOURCE=<owner>, and
+# the owner re-issued the same order each tick (measured 2026-12-02 21:30: four
+# route rows, one checkout, every close invisible to the filter that asked).
 query=$(jq -rn \
-  --arg limit "$scan" --arg repo "$repo" --arg subject "$subject" --arg source "$source_name" '
+  --arg limit "$scan" --arg repo "$repo" --arg subject "$subject" '
   "limit=\($limit)"
   + (if $repo != "" then "&repo=\($repo | @uri)" else "" end)
-  + (if $subject != "" then "&subject=\($subject | @uri)" else "" end)
-  + (if $source != "" then "&source=\($source | @uri)" else "" end)')
+  + (if $subject != "" then "&subject=\($subject | @uri)" else "" end)')
 
 . "${BASH_SOURCE[0]%/*}/lib/paths.sh"
 

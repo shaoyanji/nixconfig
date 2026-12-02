@@ -26,9 +26,15 @@ cat >"$work/bin/curl" <<'STUB'
 url=${@: -1}
 printf '%s\n' "$url" >>"${XS_LIST_URL_LOG:?}"
 event='{"id":"11111111-1111-4111-8111-111111111111","ts":"2026-12-01T11:55:00Z","source":"fixture","kind":"turn","subject":"nixconfig:exact","action":"fixture row","rationale":null,"base_commit":null,"branch":null,"files_changed":[],"commits":[],"claims":[],"outcome":"done","_frame":"03fixture000000000000000000"}'
+# One lane, two sources, newest first: fixture-owner claimed it, xs-reap closed it.
+close='{"id":"22222222-2222-4222-8222-222222222222","ts":"2026-12-01T12:00:00Z","source":"xs-reap","kind":"turn","subject":"nixconfig:cross","action":"reaped: abandoned 90m","rationale":null,"base_commit":null,"branch":null,"files_changed":[],"commits":[],"claims":[],"outcome":"done","_frame":"03fixtureclose000000000000"}'
+claim='{"id":"33333333-3333-4333-8333-333333333333","ts":"2026-12-01T11:00:00Z","source":"fixture-owner","kind":"turn","subject":"nixconfig:cross","action":"gate sweep; report","rationale":null,"base_commit":null,"branch":null,"files_changed":[],"commits":[],"claims":[],"outcome":"in_progress","_frame":"03fixtureclaim000000000000"}'
 case $url in
 *subject=nixconfig%3Aexact*)
   printf '{"count":1,"scanned":2000,"truncated":true,"events":[%s]}\n' "$event"
+  ;;
+*subject=nixconfig%3Across*)
+  printf '{"count":2,"scanned":2000,"truncated":true,"events":[%s,%s]}\n' "$close" "$claim"
   ;;
 *)
   printf '{"count":0,"scanned":2000,"truncated":true,"events":[]}\n'
@@ -81,6 +87,31 @@ check_mode env
 check_mode argv
 check_mode task
 
+# A lane's close is often posted by another agent, so liveness must read every
+# source: filtering the events by SOURCE (instead of the display rows only) left
+# the closed lane reading `in_progress` for seven days and the owner re-issued the
+# same order each tick (measured 2026-12-02, an xs-reap close invisible to the
+# owner's own read).
+check_cross_source() {
+  local model
+  : >"$work/urls"
+  model=$(env PATH="$work/bin:$PATH" XS_LIST_URL_LOG="$work/urls" \
+    AGENT_TURNS_TOKEN=dummy-token-for-offline-test-0123456789 \
+    XS_TURNS_URL=http://fixture.invalid \
+    SUBJECT=nixconfig:cross SOURCE=fixture-owner FORMAT=json LIMIT=5 \
+    bash "$script" 2>"$work/cross.err") ||
+    fail "cross-source: reader exited nonzero: $(cat "$work/cross.err")"
+  jq -e '(.live | length) == 0 and .verdict.state == "clear"' <<<"$model" >/dev/null ||
+    fail "cross-source: a done from xs-reap did not resolve the lane; model $(jq -c '{live,verdict}' <<<"$model")"
+  jq -e '.matched == 1 and (.turns | length) == 1 and .turns[0].src == "fixture-owner"' <<<"$model" >/dev/null ||
+    fail "cross-source: SOURCE must still narrow the displayed rows to one fixture-owner turn; model $(jq -c '{matched,turns}' <<<"$model")"
+  ! grep -q 'source=' "$work/urls" ||
+    fail "cross-source: SOURCE reached the endpoint query; the liveness rule cannot see a close from another source"
+  printf 'ok cross-source\n'
+}
+
+check_cross_source
+
 set +e
 env PATH="$work/bin:$PATH" XS_LIST_URL_LOG="$work/urls" \
   AGENT_TURNS_TOKEN=dummy-token-for-offline-test-0123456789 \
@@ -92,4 +123,4 @@ set -e
 grep -q 'unknown argument' "$work/bogus.err" ||
   fail "unknown positional argument did not name the input error"
 
-printf 'xs-list-test: PASS: env, positional and task forms carry SUBJECT; unknown positional input exits 2\n'
+printf 'xs-list-test: PASS: env, positional and task forms carry SUBJECT; a cross-source close resolves the lane; unknown positional input exits 2\n'

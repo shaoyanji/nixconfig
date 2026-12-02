@@ -120,8 +120,14 @@ def score($tokens):
   [weighted[] | . as [$w, $f, $v] | if mentions($v; $tokens) then $w else 0 end]
   | add // 0;
 
-def matches($tokens; $id):
+# SOURCE is a display filter and it is applied HERE, never in the request: the
+# liveness rule below reads the newest entry per subject from every source, so a
+# close posted by another agent (xs-reap, hermes) still resolves the lane. Sent as
+# a query parameter it narrowed the events too, and a lane closed by its reaper
+# read back as `in_progress` through the owner's own filter (measured 2026-12-02).
+def matches($tokens; $id; $src):
   (($tokens | length) == 0 or ((haystack) as $h | all($tokens[]; . as $t | $h | contains($t))))
+  and (($src // "") == "" or ((.source // "") == $src))
   and (($id == "") or (._frame // "" | startswith($id)) or ((.id // "") | startswith($id)));
 
 (.events // []) as $ev
@@ -132,11 +138,11 @@ def matches($tokens; $id):
 | ($newest | map(select(kind as $k | $k == "in_progress" or $k == "blocked" or $k == "failed"))) as $open
 | ($open | map(select(fresh))) as $live
 | ($open | map(select(fresh | not))) as $stale
-| ($ev | map(select(matches($tokens; $id)))) as $hits
+| ($ev | map(select(matches($tokens; $id; ($source // ""))))) as $hits
 # LIVE=1 is the open queue, so it is one row per subject (the newest unresolved
 # turn), not every unresolved turn: an older in_progress a later entry carried
 # forward is history, and printing it twice reads as two live claims.
-| (if $liveonly == "1" then ($live | map(select(matches($tokens; $id)))) else $hits end) as $cand
+| (if $liveonly == "1" then ($live | map(select(matches($tokens; $id; ($source // ""))))) else $hits end) as $cand
 | ($cand | map(. + {score: score($tokens)})) as $scored
 | ($scored
    | sort_by(.score, .ts)

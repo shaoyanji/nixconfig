@@ -906,6 +906,18 @@
         the newest commit on the branch is the one that must be green.
       '';
     };
+    kernel-collision-fixture-load-hostage = {
+      title = "kernel-collision:test is load-hostage via oom-guard";
+      kind = "open";
+      status = "OPEN";
+      priority = "P3";
+      date = "2026-12-02";
+      summary = "Reproduced in the nightly window at 260acfc6: the seeded-tree case exits rc=2 because oom-guard aborts the eval under frieren's io pressure (io avg10 83%), never because tree or gate are wrong. Both hosts are local evals; eisen is never probed; an eisen-side guard was the wrong read.";
+      refs = {
+        modules = ["scripts/task/kernel-collision-check.sh" "tests/kernel-collision/run.sh" "scripts/task/oom-guard.sh"];
+        tasks = ["checks:kernel:collision:test"];
+      };
+    };
     dormant-host-gates = {
       title = "Dormant host gates — minyx and cassini";
       kind = "open";
@@ -963,10 +975,7 @@
         the store and parallelism gains nothing). A preserved host's
         unrelated eval break is a warning, an active one is cannot-tell.
         Exits 0/1/2 per the scripted-checks convention. `REV=`/`HOSTS=`
-        envs serve the fixture: at `45dde4c9^` eisen COLLIDEs naming
-        kernel.nix and base-node.nix while minyx stays clean — `mkDefault`
-        wins outright, so the gate flags ties, not weaker definitions.
-        checks:quick's summary was updated honestly: it is the first dep
+        envs serve the fixture. checks:quick's summary was updated honestly: it is the first dep
         to force a nixosConfiguration attribute; ~50–80 s measured on
         frieren (the tail is build/sops/site work, not this gate).
 
@@ -1813,10 +1822,6 @@
       date = "2026-10-19";
       summary = "Mode: monitor, channel-hopping, passive only. Status: not started. Lowest payoff; recorded because the card supports it and the fleet has an always-on host.";
       body = ''
-        **Mode:** `monitor`, channel-hopping, passive only.
-        **Status:** not started. Lowest payoff; recorded because the card supports it and the fleet has an
-        always-on host.
-
         **Use case.** A cheap wireless IDS sensor on an always-on box: watch for rogue APs, deauth floods and
         unexpected clients near the LAN, and feed alerts into the Home Assistant/MQTT stack that already
         exists rather than inventing a new alerting path.
@@ -2237,13 +2242,12 @@
       status = "CLOSED";
       date = "2026-10-19";
       summary = "Mode: Julia-1 ZIM library catalog audit triggering Nemotron-3-Ultra to synthesize semantic query expansions and cross-index technical manuals with a Strict Zero-Network-Download Guarantee. Status: prototyped & verified live on frieren (Generation 104). Wired to systemone-ensemble kiwix-search and task checks:decision:kiwix. Motivated by Kiwix being strictly…";
+      refs = {
+        tasks = ["checks:decision:kiwix"];
+      };
       body = ''
-        Julia-1 ZIM library catalog audit triggering Nemotron-3-Ultra to synthesize
-        semantic query expansions and cross-index technical manuals under a strict
-        zero-network-download guarantee. Prototyped and verified live on frieren
-        (generation 104); wired to systemone-ensemble kiwix-search and
-        `task checks:decision:kiwix`. Never promoted to a reusable option surface.
-        Closed as a completed experiment record.
+        Never promoted to a reusable option surface. Closed as a completed
+        experiment record.
       '';
     };
     exp-076 = {
@@ -2345,10 +2349,6 @@
       date = "2026-10-19";
       summary = "Mode: Julia-1 disk seek latency and queue depth triage triggering Nemotron-3-Ultra to modulate Btrfs scrub I/O priority via cgroups v2 io.weight. Status: proposed design study. Motivated by monthly Btrfs scrub operations on 2TB spinning HDD causing 300ms read latency spikes and media stutter.";
       body = ''
-        **Mode:** Julia-1 disk seek latency and queue depth triage triggering Nemotron-3-Ultra to modulate Btrfs scrub I/O priority via cgroups v2 `io.weight`.
-        **Status:** proposed design study, motivated by monthly scrubs on the 2TB spinning HDD causing 300 ms read
-        latency spikes and media stutter.
-
         **Use case.** `btrfs scrub start /Volumes/data` reads every block to assert checksums; on spinning disks
         (`/dev/sda`) raw scrub reads starve concurrent NAS shares and Jellyfin streams. `services.btrfsScrubThrottle`:
         * Julia-1 samples `/sys/fs/cgroup/system.slice/btrfs-scrub.service/io.stat` and media playback state every 30 s.

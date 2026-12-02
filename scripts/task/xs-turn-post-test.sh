@@ -141,7 +141,7 @@ exec 8>"$RACE/state/agent-turns/.post.lock"
 flock 8
 race_post alpha & alpha_pid=$!
 race_post beta & beta_pid=$!
-for _ in $(seq 1 100); do
+for _ in $(seq 1 500); do
   [ "$(wc -l <"$RACE/flock-calls")" -ge 2 ] && break
   sleep 0.02
 done

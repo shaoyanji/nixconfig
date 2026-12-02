@@ -13,11 +13,14 @@ permissions:
   pages: write
   id-token: write
 
-# Scoped per ref, so no sibling workflow's group can reach this one; a newer
-# push on the same ref still supersedes its own build instead of queueing behind it.
+# Scoped per ref, so no sibling workflow's group can reach this one. Never
+# cancel: the build is ~17 minutes and the push cadence is faster, so with
+# cancel-in-progress every build died mid-step and the site never deployed;
+# a superseded run finishing costs one artifact upload, never a wrong deploy —
+# the deploy job's own concurrency still serializes the publishes in order.
 concurrency:
   group: pages-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:

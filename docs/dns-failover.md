@@ -82,14 +82,14 @@ fern briefly ran the same stack as `role = "secondary"`; `55c1477c` (2026-10-15)
 removed pihole-ftl, unbound and dns-failover from it, so a roaming laptop stops
 carrying a resolver it cannot serve.
 
-delphi answers DNS at the fleet's shared address (`10.99.0.53` / `100.97.61.65`),
-but with crab-hole, which has no static-record or zone support: it resolves the
-internet and answers every `.lan` name with NOERROR and no records — measured
-2026-11-26, `eisen.lan`, `laya.lan` and `frieren.lan` all came back empty while
-`one.one.one.one` resolved. It fails public names over and nothing else. Closing
-that gap means a front on delphi that holds the zone and forwards the rest,
-because crab-hole cannot; that is a change to the host every tailnet client
-resolves through, not a config tweak.
+delphi answers DNS at the fleet's shared address (`10.99.0.53` / `100.97.61.65`).
+crab-hole alone has no zone support — measured 2026-11-26, `eisen.lan`, `laya.lan`
+and `frieren.lan` all came back empty — so the zone's second home is the dnsmasq
+front in `hosts/delphi/dns-front.nix`: wildcard and static records are local answers,
+the rest forwards to crab-hole retreated to `127.0.0.1#5354`, upstreams and blocklists
+unchanged. Records are single-sourced across all three hosts in `modules/net/dns/service-records.nix`;
+`profiles.dnsClient` hands clients delphi's tailnet address after frieren's; live on delphi's
+next switch — until then `checks:dns:failover` prints the pre-change NOTE.
 
 ### The 2026-10-27 outage
 

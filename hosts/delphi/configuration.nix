@@ -283,6 +283,7 @@
 in {
   imports = [
     ./anki-sync.nix
+    ./dns-front.nix
     ./email-archive.nix
     ./nix-cache-edge.nix
     ./gemini.nix
@@ -459,10 +460,11 @@ in {
     openFirewall = false;
     settings = {
       # UDP only: crab-hole v0.1.12 has no plain tcp downstream — no DNS-over-TCP retry on truncation (Trap: note delphi-ops-traps).
+      # Loopback upstream of the front: hosts/delphi/dns-front.nix owns :53 now.
       downstream = [
         {
-          listen = "0.0.0.0";
-          port = 53;
+          listen = "127.0.0.1";
+          port = 5354;
           protocol = "udp";
         }
       ];

@@ -14,12 +14,16 @@ in {
 
     resolvers = lib.mkOption {
       type = lib.types.listOf lib.types.str;
-      default = ["192.168.3.50" "100.97.61.65"];
+      default = ["192.168.3.50" "100.97.61.65" "100.123.145.53"];
       description = ''
         Fleet resolver addresses, most preferred first: the LAN resolver group's
         VIP (profiles.dnsFailover.resolvers on frieren; the address DHCP hands
-        out) then frieren's tailnet address, which keeps answering a client that
-        has left the LAN but not the tailnet.
+        out), frieren's tailnet address, which keeps answering a client that has
+        left the LAN but not the tailnet, then delphi's — the zone's second home
+        (hosts/delphi/dns-front.nix), so a client whose every frieren path is
+        dead still resolves the static fleet records and public names. delphi is
+        last because frieren is the zone's primary while it answers; ordering,
+        not weighting, is what a fallback chain has.
       '';
     };
 

@@ -36,14 +36,7 @@
     # address on two MACs (frieren, 2026-10-27).
     unicastPeers = ["192.168.3.25"];
 
-    # The same static records frieren answers as `address=` lines, in blocky's
-    # dialect: a failover that NXDOMAINs a name the primary answers is a second,
-    # quieter outage.
-    customRecords = {
-      "eisen.lan" = "100.119.172.99";
-      "laya.lan" = "100.119.172.99";
-      "tts.lan" = "100.119.172.99";
-    };
+    customRecords = import ../../modules/net/dns/service-records.nix;
 
     # Frieren's two lists, verbatim, so a client that falls over keeps blocking.
     blocklists = [

@@ -13,7 +13,9 @@
 # a clone does not check out the secrets gitlink, and these drvs force
 # nothing in it. ~4 s per drv.
 #
-# Exit: 0 every case behaves, 1 a case regressed, 2 the fixture cannot run.
+# Exit: 0 every case behaves, 1 a case regressed, 2 the fixture cannot
+# run — or the host cannot build, in which case the green witness is
+# cannot-tell while the eval-time seeded refusals still stand proven.
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -23,6 +25,14 @@ command -v git >/dev/null && command -v nix >/dev/null ||
   { echo "fixture: need git and nix" >&2; exit 2; }
 sys=$(nix eval --impure --raw --expr builtins.currentSystem) ||
   { echo "fixture: no currentSystem" >&2; exit 2; }
+
+# Case 3 is a green witness — it needs a realise. A host pinned max-jobs = 0
+# with no builders can never provide one (lumi, by deliberate invariant); the
+# seeded refusals above are eval-time throws and prove themselves regardless.
+host_can_build=1
+if [ "$(nix config show max-jobs 2>/dev/null)" = "0" ] && [ -z "$(nix config show builders 2>/dev/null)" ]; then
+  host_can_build=0
+fi
 
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
@@ -62,12 +72,25 @@ else
   echo "FAIL seeded phantom: rc=$rc — expected a coverage refusal"; echo "$out" | tail -6; fail=1
 fi
 
-# 3. The current tree builds all three drvs.
-if (cd "$repo" && nix build --no-link --builders "" ".#checks.${sys}.inventory-schema" ".#checks.${sys}.inventory-hosts" ".#checks.${sys}.inventory-modules" >/dev/null 2>&1); then
+# 3. The current tree builds all three drvs — a green witness, so a buildless
+#    host cannot judge it: cannot-tell there, never a false red.
+cannot_tell=0
+log3="$tmp/head-build.log"
+if (cd "$repo" && nix build --no-link --builders "" ".#checks.${sys}.inventory-schema" ".#checks.${sys}.inventory-hosts" ".#checks.${sys}.inventory-modules" >/dev/null 2>"$log3"); then
   echo "ok   HEAD passes"
+elif [ "$host_can_build" -eq 0 ] && grep -q 'local builds are disabled' "$log3"; then
+  echo "cannot-tell HEAD — host cannot build locally (max-jobs = 0, no builders); the seeded refusals are eval-time and proven, the green witness needs a realise"
+  cannot_tell=1
 else
-  echo "FAIL HEAD: gate refused the live tree"; fail=1
+  echo "FAIL HEAD: gate refused the live tree"; sed 's/^/     /' "$log3" | tail -6; fail=1
 fi
 
-[ $fail -eq 0 ] && echo "inventory-compiled:test: all cases pass"
-exit $fail
+if [ "$fail" -ne 0 ]; then
+  exit 1
+fi
+if [ "$cannot_tell" -ne 0 ]; then
+  echo "CANNOT-TELL: the seeded refusals are proven, but the green witness needs a realise this host may never perform (max-jobs = 0, no builders)"
+  exit 2
+fi
+echo "inventory-compiled:test: all cases pass"
+exit 0

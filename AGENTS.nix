@@ -5,20 +5,23 @@
     branch-audit-2026-12-01 = {
       title = "Four stale remote heads: one rebase, three abandons";
       kind = "open";
-      status = "OPEN";
+      status = "CLOSED";
       priority = "P3";
       date = "2026-12-01";
-      summary = "Verdicts: rebase cv-site-2026-11-26; abandon delphi-pane3, its identical dated ref, and sentinel-bad-setting. Delphi needs private-state salvage first; sentinel landed under other hashes.";
+      summary = "CLOSED 2026-12-01: cv-site-2026-11-26 rebased (23/1 — the fleet had absorbed the rest — clean onto c88a5072 as 54464791, force-with-lease push); delphi-pane3, its dated ref and sentinel-bad-setting were already absent from the remote, the abandons already done.";
       from = ["remote-branch-landing-2026-11-28"];
       refs = {
         modules = ["scripts/task/pages-deploy.sh"];
       };
       body = ''
-        Counts: behind/ahead. cv-site: REBASE — 1116/23, 333cde34
-        +23/-0; scout/CV/deploy-probe work, no PR. delphi-pane3: ABANDON after
-        a3m/kiwigrid salvage — 1582/99, d3b9de4f, +56/-43; non-submissions
-        diff: .gitignore. Its dated ref is the same tip. sentinel: ABANDON —
-        98/1, 71f1a54d; landed as 38f5cdc0, improved by aed972aa.
+        Executed 2026-12-01. cv-site rebased: by audit time the fleet had
+        absorbed all but one commit — 23/1, the matt-site deploy-probe
+        23e8a7df — rebased clean onto c88a5072 as 54464791 and pushed
+        force-with-lease; no conflict. delphi-pane3, its dated ref and
+        sentinel-bad-setting were already absent from the remote: the
+        abandons had happened, nothing left to delete. Original counts:
+        cv-site 1116/23; delphi-pane3 1582/99, non-submissions diff
+        .gitignore; sentinel 98/1, landed as 38f5cdc0, improved by aed972aa.
       '';
     };
     lumi-security-audit-2026-12-01 = {

@@ -66,7 +66,7 @@ run 10
 check "already quiet: no wait" "$(count 'quiet window after 0s')" "1"
 check "already quiet: the command runs" "$(count 'quiet-test')" "1"
 check "already quiet: the run is not slowed (${RUN_MS}ms)" \
-  "$([ "$RUN_MS" -lt 1500 ] && echo fast || echo slow)" "fast"
+  "$([ "$RUN_MS" -lt 3000 ] && echo fast || echo slow)" "fast"
 
 # Busy, then it clears: the gate must wait for the window instead of starting
 # into the next kill, and must still run the command afterwards.

@@ -52,6 +52,12 @@
       TimeoutStartSec = "3h";
       ExecStart = "${pkgs.bash}/bin/bash -lc 'exec ${syncRun}'";
       ExecStopPost = "${syncRecord}";
+      Restart = "on-failure";
+      RestartSec = "2h";
+    };
+    unitConfig = {
+      StartLimitIntervalSec = "12h";
+      StartLimitBurst = 3;
     };
     timerDescription = "Monthly edge-cache sync (delphi + minyx)";
     onCalendar = "monthly";

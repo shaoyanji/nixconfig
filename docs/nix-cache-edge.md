@@ -208,7 +208,8 @@ arch, host→runner mapped from the same inventory.
 
 On delphi the schedule is a **user** unit (`hosts/delphi/nix-cache-edge.nix`),
 because the R2 keys and the signing key are decrypted with the operator's age
-key: `nixcache-sync.timer`, monthly, `Persistent=true`, 3 h start timeout.
+key: `nixcache-sync.timer`, monthly, `Persistent=true`, 3 h start timeout, and a
+failed run restarts after 2 h rather than waiting out the month.
 
 ```bash
 systemctl --user list-timers nixcache-sync.timer

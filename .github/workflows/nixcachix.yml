@@ -275,15 +275,6 @@ jobs:
           echo "Runner OS: ${{ matrix.os }}"
           echo "Flake attribute: ${{ matrix.attr }}"
 
-      # No runner holds a host's activated user units, so the live probe cannot
-      # answer here: `checks:host` is where it runs, on the owning host. What CI
-      # can prove is that the probe fails before it passes — the fixture seeds
-      # the multiline vdirsyncer.service and requires red, then the one-line fix
-      # and requires green — so the live half is not an untested script.
-      - name: Activated user-unit gate fixture
-        if: runner.os == 'Linux'
-        run: bash tests/hm-unit-gate/run.sh
-
       - name: Maximize build disk space (Linux only)
         if: runner.os == 'Linux'
         uses: easimon/maximize-build-space@v10
@@ -330,6 +321,20 @@ jobs:
           persist-credentials: false
           submodules: recursive
           token: "${{ secrets.GH_PAT }}"
+
+      # No runner holds a host's activated user units, so the live probe cannot
+      # answer here: `checks:host` is where it runs, on the owning host. What CI
+      # can prove is that the probe fails before it passes — the fixture seeds
+      # the multiline vdirsyncer.service and requires red, then the one-line fix
+      # and requires green — so the live half is not an untested script.
+      #
+      # It runs AFTER checkout: the fixture is a file in this repository, so a
+      # step above `Sync repository` exits 127 with `bash: tests/hm-unit-gate/
+      # run.sh: No such file or directory` on a fresh runner (run 46819680087,
+      # every build-machines leg).
+      - name: Activated user-unit gate fixture
+        if: runner.os == 'Linux'
+        run: bash tests/hm-unit-gate/run.sh
 
       # Push needs the token; substitution needs only the public cache URL
       # already in extra_nix_config. Skipping the action when the secret is

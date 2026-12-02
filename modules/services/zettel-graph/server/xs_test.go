@@ -100,12 +100,12 @@ func TestBearerAuthAndXSClaimConflict(t *testing.T) {
 		t.Fatalf("expected owning source in 409 body, got: %s", rec2.Body.String())
 	}
 
-	// 3. Same subject but different author -> still 409; same subject AND same author -> passes
+	// 3. Same subject but different author -> still 409; same subject AND owning token -> passes
 	if err := s.checkXSClaim("secret-devin-123", "agent-turns-token-devin", "zettels/contended.md", "obsidian:contended-note"); err == nil {
 		t.Fatalf("expected different author with matching subject to be rejected")
 	}
-	if err := s.checkXSClaim("secret-devin-123", "freebuff", "zettels/contended.md", "obsidian:contended-note"); err != nil {
-		t.Fatalf("expected same subject and owner to pass claim check, got %v", err)
+	if err := s.checkXSClaim("secret-devin-123", "agent-turns-token-freebuff", "zettels/contended.md", "obsidian:contended-note"); err != nil {
+		t.Fatalf("expected owning token secret name to match agent source, got %v", err)
 	}
 
 	// 4. Closed claim -> claim check passes

@@ -80,6 +80,17 @@ type xsEvent struct {
 	FilesChanged []string `json:"files_changed"`
 }
 
+func sourceMatchesAuthor(evSource, author string) bool {
+	if evSource == "" || author == "" {
+		return false
+	}
+	if evSource == author {
+		return true
+	}
+	short := strings.TrimPrefix(author, "agent-turns-token-")
+	return short != "" && short != author && evSource == short
+}
+
 // checkXSClaim queries the local xs shim for live obsidian claims overlapping targetPath.
 func (s *server) checkXSClaim(bearer, author, targetPath, callerSubject string) error {
 	if s.cfg.xsURL == "" || bearer == "" || targetPath == "" {
@@ -121,7 +132,7 @@ func (s *server) checkXSClaim(bearer, author, targetPath, callerSubject string) 
 		if ev.Outcome == "done" {
 			continue
 		}
-		if callerSubject != "" && ev.Subject == callerSubject && ev.Source == author {
+		if callerSubject != "" && ev.Subject == callerSubject && sourceMatchesAuthor(ev.Source, author) {
 			continue
 		}
 		for _, c := range append(ev.Claims, ev.FilesChanged...) {

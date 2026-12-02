@@ -13,8 +13,10 @@ permissions:
   pages: write
   id-token: write
 
+# Scoped per ref, so no sibling workflow's group can reach this one; a newer
+# push on the same ref still supersedes its own build instead of queueing behind it.
 concurrency:
-  group: pages
+  group: pages-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -25,6 +27,9 @@ jobs:
       - name: Install Nix
         uses: cachix/install-nix-action@v30
         with:
+          # Pinned to the same Nix the flake requires (nixcachix.yml): the tree
+          # uses `|>`, which only parses with pipe-operators in this release line.
+          install_url: https://releases.nixos.org/nix/nix-2.34.3/install
           extra_nix_config: |
             experimental-features = nix-command flakes pipe-operators
             substituters = https://shaoyanji.cachix.org https://cache.nixos.org/ https://cache.numtide.com https://install.determinate.systems

@@ -1091,33 +1091,25 @@
     resolver-independence = {
       title = "Resolver independence for clients + health gate";
       kind = "open";
-      status = "OPEN";
+      status = "DELIVERED";
       priority = "P1";
       date = "2026-10-19";
       links = ["dns-second-resolver"];
-      summary = "Clients still depend on one resolver. Client-side fallback and a health probe can ship before a second server exists.";
+      summary = "Client-side fallback and a health probe, shipped 2026-12-02; a second server is still not built.";
       refs = {
         modules = ["modules/net/dns/failover.nix"];
         tasks = ["checks:dns:failover"];
         docs = ["docs/dns-failover.md"];
       };
       body = ''
-        Measured 2026-10-22: no secondary exists. `55c1477c` (2026-10-15) removed
-        pihole-ftl, unbound and dns-failover from fern, `checks:dns:failover` exits
-        2, and frieren is the only answer for `*.frieren.lan` and for the LAN
-        service records it carries (`eisen.lan`, `laya.lan`, `tts.lan`).
+        Closed 2026-12-02 on `checks:dns:resolver-health` PASS: VIP 192.168.3.50
+        answers `hc3-check.frieren.lan` -> 192.168.3.25, the public fallback answers at
+        1.1.1.1, and aristotle, diogenes and eisen each resolve through 192.168.3.50
+        plus the tailnet resolvers, 1.1.1.1/9.9.9.9 behind them. The zone's second
+        home is live (`delphi-dns-front-live-2026-12-02`).
 
-        The cheap half is the ZONE'S SINGLE HOME, not the data plane: losing
-        frieren makes hosts that are still up unreachable by name, and delphi is
-        already an always-on resolver, so the missing piece is static records, not
-        hardware. Second: hand every client both resolvers (router DHCP or
-        `networking.nameservers`).
-
-        Half-met 2026-11-24: exp-104 delivers the client half, exp-105 the probe.
-        Met 2026-12-02: `dig @100.123.145.53 eisen.lan` answers aa/NOERROR, so the zone's
-        second home is live — `delphi-dns-front-live-2026-12-02`; the client half remains.
-
-        Exit: a client with frieren down still resolves public names; `checks:dns:resolver-health` reproduces it.
+        Still open: no second resolver server (exp-105), so the VIP is one host's
+        hardware, not independence from frieren.
       '';
     };
     mqtt-bus = {

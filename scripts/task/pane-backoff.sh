@@ -1,38 +1,55 @@
 #!/usr/bin/env bash
-# pane-backoff — systemd-style escalating backoff for agent panes.
+# pane-backoff — the telescoping poll cadence for agent panes.
 #
-# Each pane keeps its own backoff level. Every time the steward ACTS on a pane
-# that still needs attention (nudge, brief, modal resolution), the level climbs
-# one rung and the wait before the next action grows. The moment the pane goes
-# BUSY, its level resets to zero. This is the systemd RestartSec pattern: a
-# repeatedly-unresponsive unit is tried less often, a healthy one is immediate.
+# A pane that is WORKING is polled less and less often; the moment it is IDLE its
+# cadence snaps back to the bottom rung. The ladder is the Fibonacci sequence in
+# units of 30 s and it telescopes indefinitely, no cap:
 #
-# Ladder (Fibonacci multipliers on the previous wait): 30s -> 60s (x2) ->
-# 180s/3min (x3) -> 900s/15min (x5), capped at 900s.
+#   level  1   2   3   4    5    6     7     8      9      10
+#   wait   30  60  90  150  240  390   630   1020   1650   2670  (seconds)
+#
+# 30 s, 60 s, 90 s, 150 s, 240 s, then 13x30 (the sequence's 13, not 11), 21x30 ...
+#
+# Each pane keeps its own level in one shared state file, so two stewards cannot
+# drift apart. Reading is lock-free when no migration is needed; every write takes
+# the file lock.
 #
 # Usage:
-#   pane-backoff.sh due PANE        # exit 0 = act now, 1 = still waiting; prints remaining
-#   pane-backoff.sh act PANE        # record an action, escalate one rung
-#   pane-backoff.sh reset PANE      # pane went BUSY — clear its backoff
-#   pane-backoff.sh status          # all panes: level, wait, remaining
-#   pane-backoff.sh reset-all       # clear everything
+#   pane-backoff.sh tick PANE busy|idle   # record state: idle resets to 30 s, busy climbs
+#   pane-backoff.sh wait PANE             # sleep this pane's current cadence, then print it
+#   pane-backoff.sh due PANE              # exit 0 = act now, 1 = still waiting
+#   pane-backoff.sh act PANE              # climb one rung after acting on a busy pane
+#   pane-backoff.sh reset PANE            # pane is IDLE — back to 30 s
+#   pane-backoff.sh status                # all panes: level, wait, remaining
+#   pane-backoff.sh reset-all
 #
 # Env: PANE_BACKOFF_STATE (default ~/.local/state/agent-panes/backoff.json)
 set -euo pipefail
 
 STATE=${PANE_BACKOFF_STATE:-$HOME/.local/state/agent-panes/backoff.json}
-RINGS=(30 60 180 900)
-MAX=$(( ${#RINGS[@]} - 1 ))
+BASE=30
 
 mkdir -p "$(dirname "$STATE")"
 
 die() { printf 'pane-backoff: %s\n' "$*" >&2; exit 2; }
 command -v jq >/dev/null || die "jq is not on PATH"
 
+# fib_at n -> 1,2,3,5,8,13,21,34,... (the sequence without its duplicate 1)
+fib_at() {
+  local n=$1 a=1 b=2 i
+  [ "$n" -le 1 ] && { printf '1'; return 0; }
+  for ((i = 1; i < n; i++)); do
+    local c=$((a + b)); a=$b; b=$c
+  done
+  printf '%s' "$a"
+}
+
+wait_for() { printf '%s' $((BASE * $(fib_at "$1"))); }
+
 write_state() {
   local tmp
   tmp=$(mktemp "${STATE}.XXXXXX")
-  cat > "$tmp"
+  cat >"$tmp"
   mv -f "$tmp" "$STATE"
 }
 
@@ -55,7 +72,7 @@ migration_needed() {
 }
 
 # One-time migration: fold any `session:window.pane` keys into `session:window`,
-# keeping the HIGHER level so a pane cannot evade its backoff by the rename. A
+# keeping the HIGHER level so a pane cannot evade its cadence by the rename. A
 # read-only operation must not rewrite a state file that needs no migration.
 if migration_needed; then
   lock_state
@@ -73,17 +90,28 @@ if migration_needed; then
 fi
 
 level_of() { jq -r --arg p "$1" '.[$p].level // 0' "$STATE"; }
-last_of()  { jq -r --arg p "$1" '.[$p].last // 0' "$STATE"; }
-wait_for() { printf '%s' "${RINGS[$1]}"; }
+last_of() { jq -r --arg p "$1" '.[$p].last // 0' "$STATE"; }
 
 now=$(date +%s)
 op=${1:-status}
 pane=${2:-}
 
 # Normalize: pane-watch emits `session:window.pane`, tmux targets use
-# `session:window`. Both name the same pane and must share ONE backoff state.
+# `session:window`. Both name the same pane and must share ONE cadence state.
 normalize() { printf '%s' "${1%%.*}"; }
 pane=$(normalize "$pane")
+
+case "$op" in
+  tick)
+    [ -n "$pane" ] || die "usage: tick PANE busy|idle"
+    state=${3:-}
+    case "$state" in
+      busy) op=act ;;
+      idle) op=reset ;;
+      *) die "tick: state must be busy or idle, got '${state}'" ;;
+    esac
+    ;;
+esac
 
 case "$op" in
   due)
@@ -91,20 +119,27 @@ case "$op" in
     lvl=$(level_of "$pane")
     last=$(last_of "$pane")
     wait=$(wait_for "$lvl")
-    elapsed=$(( now - last ))
+    elapsed=$((now - last))
     if [ "$elapsed" -ge "$wait" ]; then
       printf 'due\n'
       exit 0
     fi
-    printf 'wait %ss\n' "$(( wait - elapsed ))"
+    printf 'wait %ss\n' "$((wait - elapsed))"
     exit 1
+    ;;
+  wait)
+    [ -n "$pane" ] || die "usage: wait PANE"
+    lvl=$(level_of "$pane")
+    wait=$(wait_for "$lvl")
+    sleep "$wait"
+    printf '%s level=%s slept=%ss\n' "$pane" "$lvl" "$wait"
+    exit 0
     ;;
   act)
     [ -n "$pane" ] || die "usage: act PANE"
     lock_state
     lvl=$(level_of "$pane")
-    next=$(( lvl + 1 ))
-    [ "$next" -le "$MAX" ] || next=$MAX
+    next=$((lvl + 1))
     jq --arg p "$pane" --argjson l "$next" --argjson t "$now" \
       '.[$p] = {level: $l, last: $t}' "$STATE" | write_state
     printf '%s level=%s wait=%ss\n' "$pane" "$next" "$(wait_for "$next")"
@@ -113,7 +148,7 @@ case "$op" in
     [ -n "$pane" ] || die "usage: reset PANE"
     lock_state
     jq --arg p "$pane" 'del(.[$p])' "$STATE" | write_state
-    printf '%s reset\n' "$pane"
+    printf '%s reset wait=%ss\n' "$pane" "$(wait_for 0)"
     ;;
   reset-all)
     lock_state
@@ -121,16 +156,13 @@ case "$op" in
     printf 'all reset\n'
     ;;
   status)
-    jq -r --argjson n "$now" '
-      to_entries[] |
-      [ .key, (.value.level|tostring),
-        ([30,60,180,900][.value.level] | tostring),
-        (([30,60,180,900][.value.level]) - ($n - .value.last) | tostring)
-      ] | @tsv' "$STATE" |
-      while IFS=$'\t' read -r p lvl wait rem; do
+    jq -r 'to_entries[] | [.key, (.value.level|tostring), (.value.last|tostring)] | @tsv' "$STATE" |
+      while IFS=$'\t' read -r p lvl last; do
+        wait=$(wait_for "$lvl")
+        rem=$((wait - (now - last)))
         [ "$rem" -le 0 ] && rem=0
         printf '%-18s level=%s wait=%ss remaining=%ss\n' "$p" "$lvl" "$wait" "$rem"
       done
     ;;
-  *) die "usage: pane-backoff.sh due|act|reset|reset-all|status [PANE]" ;;
+  *) die "usage: pane-backoff.sh tick|wait|due|act|reset|reset-all|status [PANE] [busy|idle]" ;;
 esac

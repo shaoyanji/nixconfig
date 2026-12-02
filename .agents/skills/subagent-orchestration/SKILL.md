@@ -54,16 +54,16 @@ Use `-p` ONLY for a one-shot headless call whose output you consume directly
 (and pair it with `--output-format json` if another harness parses the result).
 Interactive pane = no `-p`; one-shot = `-p` (+ `--json`).
 
-## Waiting: systemd-style per-pane backoff, not one fixed 180s
+## Waiting: a Fibonacci telescope, not one fixed interval
 
-Backoff belongs to the pane, not the check. Each pane carries a level that
-climbs every time you act on it while it still needs attention, and resets the
-moment it goes BUSY (the systemd `RestartSec` pattern). Use
-`bash scripts/task/pane-backoff.sh due|act|reset|status [PANE]` — ladder 30 s →
-60 s (×2) → 3 min (×3) → 15 min (×5), capped. Per tick: `pane-watch.sh`, then
-for each pane needing action check `due`; skip those still waiting, act on the
-due ones and immediately `act` them, and `reset` every BUSY pane. Never send a
-second nudge in the same tick — that is what the backoff is for.
+The cadence belongs to the pane, not the check. A WORKING pane is polled on a
+Fibonacci telescope of 30 s — 30, 60, 90, 150, 240, 390, 630, 1020 … — one rung
+per wait, uncapped: the longer a job runs, the fewer reads it costs. An IDLE pane
+snaps back to 30 s, and that discovery is the only thing that resets it. Drive it
+with `bash scripts/task/pane-backoff.sh tick PANE busy|idle`, then `wait PANE`
+(sleeps the rung, prints it). When a rung ends and the pane still is not done,
+route the next move through jev-decide; never invent a shorter wait or a second
+nudge inside one tick.
 
 ## Keep every pane busy
 

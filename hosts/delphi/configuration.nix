@@ -1669,6 +1669,9 @@ in {
   # stays unimported: it bind-mounts /var/log to a NAS path and ships /etc/pihole tmpfiles for a user never created here.
   boot.tmp.cleanOnBoot = true;
 
+  # 2G, not the 300M default: it filled in 50 h while the retention claims a week [[flake/policies.nix#nix-comments-are-pointers]].
+  services.journald.settings.Journal.SystemMaxUse = "2G";
+
   # --- Headless Server Packages & Lightweight Base Closure ---
   # Keep the base closure small: btop and helix instead of baking a heavy Neovim/Nixvim closure into every generation.
   environment.systemPackages = with pkgs; [

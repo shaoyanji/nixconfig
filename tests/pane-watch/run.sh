@@ -49,6 +49,7 @@ a blank wrapper pane with an ssh child uses the remote capture
 a blank ssh tunnel capture at a plain remote shell reads SKIP
 a local shell pane is UNKNOWN, not SKIP
 the persistent footer chrome is not BUSY
+a full-width composer box does not hide the working line
 the Braille header logo is not BUSY
 several panes report in window order
 TMUX_TMPDIR defaults to the server socket dir
@@ -317,6 +318,21 @@ pane footer 'agents:1.0' '  Add to the current task
 SWE-2 High · bypass · 1 shell ↓  ctrl+o to expand edits'
 watch footer
 check "the persistent footer chrome is not BUSY" footer 'IDLE: agents:1.0'
+
+# The box rows are full-width spaces: grep -v '^$' keeps them, so eleven of them
+# push the working line out of the 12-line window and a working pane read IDLE.
+scenario boxchrome
+target boxchrome 'agents:1.0|bash'
+pane boxchrome 'agents:1.0' "$(printf '⠋ working... 12s  ■ Esc\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n  ▍Add to the current task (/ for commands)' \
+  "$(printf '%120s' '')" "$(printf '%120s' '')" "$(printf '%120s' '')" "$(printf '%120s' '')" \
+  "$(printf '%120s' '')" "$(printf '%120s' '')" "$(printf '%120s' '')" "$(printf '%120s' '')" \
+  "$(printf '%120s' '')" "$(printf '%120s' '')" "$(printf '%120s' '')")"
+pane boxchrome 'agents:1.0.2' "$(printf '⠋ working... 14s  ■ Esc\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n  ▍Add to the current task (/ for commands)' \
+  "$(printf '%120s' '')" "$(printf '%120s' '')" "$(printf '%120s' '')" "$(printf '%120s' '')" \
+  "$(printf '%120s' '')" "$(printf '%120s' '')" "$(printf '%120s' '')" "$(printf '%120s' '')" \
+  "$(printf '%120s' '')" "$(printf '%120s' '')" "$(printf '%120s' '')")"
+watch boxchrome
+check "a full-width composer box does not hide the working line" boxchrome 'BUSY: agents:1.0'
 
 scenario logo
 target logo 'agents:1.0|bash'

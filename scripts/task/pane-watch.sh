@@ -34,7 +34,10 @@ if [ -z "$targets" ]; then
 fi
 
 capture_pane() {
-  tmux capture-pane -t "$1" -p 2>/dev/null | grep -v '^$' | tail -n 12
+  # `awk NF`, not `grep -v '^$'`: freebuff's composer box draws full-width rows of
+  # spaces, and those count as non-empty lines for grep — eleven of them push the
+  # `working... Ns` line out of the 12-line window and a working pane reads IDLE.
+  tmux capture-pane -t "$1" -p 2>/dev/null | awk 'NF' | tail -n 12
 }
 
 busy_re='working\.\.\.|working\.\.|■ Esc|esc twice to interrupt|running command|running \(|Thinking ·|Running tools ·|Typing ·|editing files|running tools'

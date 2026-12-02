@@ -218,6 +218,27 @@ export def "jobby resume check" [] {
 # PDF GENERATION - GHOSTSCRIPT (json2pdf)
 # ============================================================================
 
+def _ps_wrap [text: string, width: int = 86]: nothing -> list<string> {
+  let words = ($text | str trim | split row -r '\s+' | where {|w| $w != "" })
+  if ($words | is-empty) { return [""] }
+  mut out = []
+  mut cur = ""
+  for w in $words {
+    if $cur == "" {
+      $cur = $w
+    } else if (($cur | str length) + 1 + ($w | str length)) <= $width {
+      $cur = $"($cur) ($w)"
+    } else {
+      $out = ($out | append $cur)
+      $cur = $w
+    }
+  }
+  if $cur != "" {
+    $out = ($out | append $cur)
+  }
+  $out
+}
+
 export def "jobby json2pdf" []: nothing -> nothing {
   let cv = (jobby importjson)
   let fontsize = 24
@@ -245,13 +266,12 @@ export def "jobby json2pdf" []: nothing -> nothing {
     $"($loc.countryCode? | default '') ($loc.postalCode? | default '')"
   ] | where {|x| ($x | str trim) != "" } | str join " | "
 
-  $lines = ($lines ++ [
-    $"50 ($A4_HEIGHT - 78) moveto"
-    $"/Helvetica ($body) selectfont"
-    $"\((do $ps_escape $contact)\) show"
-  ])
-
-  mut y = $A4_HEIGHT - 110
+  mut y = $A4_HEIGHT - 78
+  for cline in (_ps_wrap $contact 86) {
+    $lines = ($lines ++ [$"50 ($y) moveto", $"/Helvetica ($body) selectfont", $"\((do $ps_escape $cline)\) show"])
+    $y = $y - 12
+  }
+  $y = $y - 16
 
   # Work experience (title, dates, highlights)
   let work = ($cv.work? | default [])
@@ -259,15 +279,20 @@ export def "jobby json2pdf" []: nothing -> nothing {
     $lines = ($lines ++ [$"50 ($y) moveto", $"/Helvetica-Bold ($h2) selectfont", "(Work Experience) show"])
     $y = $y - 18
     for job in $work {
-      if $y < 70 { $lines = ($lines ++ ["showpage"]); $y = $A4_HEIGHT - 50 }
       let dates = $"($job.startDate? | default '') - ($job.endDate? | default 'Present')"
       let heading = $"($job.name? | default '') — ($job.position? | default '') [($dates)]"
-      $lines = ($lines ++ [$"50 ($y) moveto", $"/Helvetica-Bold ($body) selectfont", $"\((do $ps_escape $heading)\) show"])
-      $y = $y - 14
-      for hl in ($job.highlights? | default []) {
+      for wline in (_ps_wrap $heading 82) {
         if $y < 60 { $lines = ($lines ++ ["showpage"]); $y = $A4_HEIGHT - 50 }
-        $lines = ($lines ++ [$"62 ($y) moveto", $"/Helvetica ($body) selectfont", $"\(- (do $ps_escape $hl)\) show"])
-        $y = $y - 12
+        $lines = ($lines ++ [$"50 ($y) moveto", $"/Helvetica-Bold ($body) selectfont", $"\((do $ps_escape $wline)\) show"])
+        $y = $y - 13
+      }
+      for hl in ($job.highlights? | default []) {
+        let wrapped = (_ps_wrap $"- ($hl)" 82)
+        for hline in $wrapped {
+          if $y < 60 { $lines = ($lines ++ ["showpage"]); $y = $A4_HEIGHT - 50 }
+          $lines = ($lines ++ [$"62 ($y) moveto", $"/Helvetica ($body) selectfont", $"\((do $ps_escape $hline)\) show"])
+          $y = $y - 12
+        }
       }
       $y = $y - 4
     }
@@ -280,14 +305,18 @@ export def "jobby json2pdf" []: nothing -> nothing {
     $lines = ($lines ++ [$"50 ($y) moveto", $"/Helvetica-Bold ($h2) selectfont", "(Projects) show"])
     $y = $y - 18
     for proj in $projects {
-      if $y < 70 { $lines = ($lines ++ ["showpage"]); $y = $A4_HEIGHT - 50 }
       let heading = $"($proj.name? | default '') — ($proj.description? | default '')"
-      $lines = ($lines ++ [$"50 ($y) moveto", $"/Helvetica-Bold ($body) selectfont", $"\((do $ps_escape $heading)\) show"])
-      $y = $y - 14
-      for hl in ($proj.highlights? | default []) {
+      for pline in (_ps_wrap $heading 82) {
         if $y < 60 { $lines = ($lines ++ ["showpage"]); $y = $A4_HEIGHT - 50 }
-        $lines = ($lines ++ [$"62 ($y) moveto", $"/Helvetica ($body) selectfont", $"\(- (do $ps_escape $hl)\) show"])
-        $y = $y - 12
+        $lines = ($lines ++ [$"50 ($y) moveto", $"/Helvetica-Bold ($body) selectfont", $"\((do $ps_escape $pline)\) show"])
+        $y = $y - 13
+      }
+      for hl in ($proj.highlights? | default []) {
+        for hline in (_ps_wrap $"- ($hl)" 82) {
+          if $y < 60 { $lines = ($lines ++ ["showpage"]); $y = $A4_HEIGHT - 50 }
+          $lines = ($lines ++ [$"62 ($y) moveto", $"/Helvetica ($body) selectfont", $"\((do $ps_escape $hline)\) show"])
+          $y = $y - 12
+        }
       }
       $y = $y - 4
     }
@@ -300,10 +329,12 @@ export def "jobby json2pdf" []: nothing -> nothing {
     $lines = ($lines ++ [$"50 ($y) moveto", $"/Helvetica-Bold ($h2) selectfont", "(Education) show"])
     $y = $y - 18
     for edu in $education {
-      if $y < 60 { $lines = ($lines ++ ["showpage"]); $y = $A4_HEIGHT - 50 }
       let line = $"($edu.institution? | default '') — ($edu.studyType? | default '') ($edu.area? | default '') [($edu.startDate? | default '') - ($edu.endDate? | default '')]"
-      $lines = ($lines ++ [$"50 ($y) moveto", $"/Helvetica ($body) selectfont", $"\((do $ps_escape $line)\) show"])
-      $y = $y - 14
+      for eline in (_ps_wrap $line 86) {
+        if $y < 60 { $lines = ($lines ++ ["showpage"]); $y = $A4_HEIGHT - 50 }
+        $lines = ($lines ++ [$"50 ($y) moveto", $"/Helvetica ($body) selectfont", $"\((do $ps_escape $eline)\) show"])
+        $y = $y - 13
+      }
     }
   }
 
@@ -314,10 +345,12 @@ export def "jobby json2pdf" []: nothing -> nothing {
     $lines = ($lines ++ [$"50 ($y) moveto", $"/Helvetica-Bold ($h2) selectfont", "(Skills) show"])
     $y = $y - 18
     for sk in $skills {
-      if $y < 60 { $lines = ($lines ++ ["showpage"]); $y = $A4_HEIGHT - 50 }
       let kw = (($sk.keywords? | default []) | str join ", ")
-      $lines = ($lines ++ [$"50 ($y) moveto", $"/Helvetica ($body) selectfont", $"\((do $ps_escape ($sk.name? | default '')): (do $ps_escape $kw)\) show"])
-      $y = $y - 13
+      for sline in (_ps_wrap $"($sk.name? | default ''): ($kw)" 86) {
+        if $y < 60 { $lines = ($lines ++ ["showpage"]); $y = $A4_HEIGHT - 50 }
+        $lines = ($lines ++ [$"50 ($y) moveto", $"/Helvetica ($body) selectfont", $"\((do $ps_escape $sline)\) show"])
+        $y = $y - 12
+      }
     }
   }
 
@@ -327,7 +360,11 @@ export def "jobby json2pdf" []: nothing -> nothing {
     $lines = ($lines ++ [$"50 ($y) moveto", $"/Helvetica-Bold ($h2) selectfont", "(Languages) show"])
     $y = $y - 18
     let lang_line = ($languages | each {|l| $"($l.language? | default '') [($l.fluency? | default '')]" } | str join ", ")
-    $lines = ($lines ++ [$"50 ($y) moveto", $"/Helvetica ($body) selectfont", $"\((do $ps_escape $lang_line)\) show"])
+    for lline in (_ps_wrap $lang_line 86) {
+      if $y < 60 { $lines = ($lines ++ ["showpage"]); $y = $A4_HEIGHT - 50 }
+      $lines = ($lines ++ [$"50 ($y) moveto", $"/Helvetica ($body) selectfont", $"\((do $ps_escape $lline)\) show"])
+      $y = $y - 12
+    }
   }
 
   $lines = ($lines ++ ["showpage"])

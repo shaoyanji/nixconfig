@@ -20,7 +20,10 @@
 # standalone home host (lumi) IS the home configuration. Hardcoding the embedded
 # path made `HOST=lumi` fail with "flake does not provide attribute".
 #
-# Exit: 0 parse-clean, 1 one or more units fail to parse, 2 gate error.
+# Exit: 0 parse-clean, 1 one or more units fail to parse, 2 gate error —
+# including the buildless-host wall, which prints a cannot-tell line naming
+# the unwitnessed parse proof so the task wrapper can tell it from a real
+# gate error.
 set -uo pipefail
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
@@ -327,6 +330,16 @@ echo "hm-unit-gate: building $host/$hm_user Home Manager generation (kind=$kind,
 if ! bash scripts/task/oom-guard.sh --timeout "$timeout" --label "hm-unit-gate $host" -- \
   nix build --builders "" --no-link --print-out-paths "$attr" >"$build_log" 2>&1; then
   rc=$?
+  # The buildless-host wall is not a red unit: eval is already proven (the
+  # derivations were constructed), only the parse witness is unwitnessed. On a
+  # host pinned max-jobs = 0 with no builders every realise is impossible by
+  # deliberate invariant, so report cannot-tell instead of a gate error — the
+  # live mode still proves the installed units parse.
+  if [ "$(nix config show max-jobs 2>/dev/null)" = "0" ] && [ -z "$(nix config show builders 2>/dev/null)" ] \
+    && grep -q 'local builds are disabled' "$build_log"; then
+    echo "hm-unit-gate: cannot-tell — host cannot build locally (max-jobs = 0, no builders); the eval leg is proven, the parse witness needs a realise" >&2
+    exit 2
+  fi
   echo "hm-unit-gate: bounded build failed" >&2
   cat "$build_log" >&2
   exit 2

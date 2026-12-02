@@ -224,11 +224,15 @@ export def "jobby json2pdf" []: nothing -> nothing {
   let fibfont = {|s: int| ($fontsize / ($gr ** $s)) | into int }
   let ps_escape = {|s| ($s | into string | str replace --all '\' '\\' | str replace --all '(' '\(' | str replace --all ')' '\)') }
 
+  let h1 = (do $fibfont 0)
+  let h2 = (do $fibfont 1)
+  let body = (do $fibfont 2)
+
   mut lines = [
     "%!PS-Adobe-3.0"
     $"50 ($A4_HEIGHT - 50) moveto"
-    $"/Helvetica-Bold (do $fibfont 0) selectfont"
-    $"\((do $ps_escape $cv.basics.name)\) show"
+    $"/Helvetica-Bold ($h1) selectfont"
+    $"\((do $ps_escape ($cv.basics.name? | default ''))\) show"
   ]
 
   let loc = ($cv.basics.location? | default {})
@@ -241,20 +245,88 @@ export def "jobby json2pdf" []: nothing -> nothing {
   ] | where {|x| ($x | str trim) != "" } | str join " | "
 
   $lines = ($lines ++ [
-    $"50 ($A4_HEIGHT - 80) moveto"
-    $"/Helvetica (do $fibfont 2) selectfont"
+    $"50 ($A4_HEIGHT - 78) moveto"
+    $"/Helvetica ($body) selectfont"
     $"\((do $ps_escape $contact)\) show"
   ])
 
-  mut y = $A4_HEIGHT - 120
-  for job in ($cv.work? | default []) {
-    if $y < 60 { break }
-    $lines = ($lines ++ [
-      $"50 ($y) moveto"
-      $"/Helvetica-Bold (do $fibfont 1) selectfont"
-      $"\((do $ps_escape ($job.name? | default '')) — (do $ps_escape ($job.position? | default ''))\) show"
-    ])
+  mut y = $A4_HEIGHT - 110
+
+  # Work experience (title, dates, highlights)
+  let work = ($cv.work? | default [])
+  if ($work | is-not-empty) {
+    $lines = ($lines ++ [$"50 ($y) moveto", $"/Helvetica-Bold ($h2) selectfont", "(Work Experience) show"])
     $y = $y - 18
+    for job in $work {
+      if $y < 70 { $lines = ($lines ++ ["showpage"]); $y = $A4_HEIGHT - 50 }
+      let dates = $"($job.startDate? | default '') - ($job.endDate? | default 'Present')"
+      let heading = $"($job.name? | default '') — ($job.position? | default '') [($dates)]"
+      $lines = ($lines ++ [$"50 ($y) moveto", $"/Helvetica-Bold ($body) selectfont", $"\((do $ps_escape $heading)\) show"])
+      $y = $y - 14
+      for hl in ($job.highlights? | default []) {
+        if $y < 60 { $lines = ($lines ++ ["showpage"]); $y = $A4_HEIGHT - 50 }
+        $lines = ($lines ++ [$"62 ($y) moveto", $"/Helvetica ($body) selectfont", $"\(- (do $ps_escape $hl)\) show"])
+        $y = $y - 12
+      }
+      $y = $y - 4
+    }
+  }
+
+  # Projects
+  let projects = ($cv.projects? | default [])
+  if ($projects | is-not-empty) {
+    if $y < 90 { $lines = ($lines ++ ["showpage"]); $y = $A4_HEIGHT - 50 }
+    $lines = ($lines ++ [$"50 ($y) moveto", $"/Helvetica-Bold ($h2) selectfont", "(Projects) show"])
+    $y = $y - 18
+    for proj in $projects {
+      if $y < 70 { $lines = ($lines ++ ["showpage"]); $y = $A4_HEIGHT - 50 }
+      let heading = $"($proj.name? | default '') — ($proj.description? | default '')"
+      $lines = ($lines ++ [$"50 ($y) moveto", $"/Helvetica-Bold ($body) selectfont", $"\((do $ps_escape $heading)\) show"])
+      $y = $y - 14
+      for hl in ($proj.highlights? | default []) {
+        if $y < 60 { $lines = ($lines ++ ["showpage"]); $y = $A4_HEIGHT - 50 }
+        $lines = ($lines ++ [$"62 ($y) moveto", $"/Helvetica ($body) selectfont", $"\(- (do $ps_escape $hl)\) show"])
+        $y = $y - 12
+      }
+      $y = $y - 4
+    }
+  }
+
+  # Education
+  let education = ($cv.education? | default [])
+  if ($education | is-not-empty) {
+    if $y < 90 { $lines = ($lines ++ ["showpage"]); $y = $A4_HEIGHT - 50 }
+    $lines = ($lines ++ [$"50 ($y) moveto", $"/Helvetica-Bold ($h2) selectfont", "(Education) show"])
+    $y = $y - 18
+    for edu in $education {
+      if $y < 60 { $lines = ($lines ++ ["showpage"]); $y = $A4_HEIGHT - 50 }
+      let line = $"($edu.institution? | default '') — ($edu.studyType? | default '') ($edu.area? | default '') [($edu.startDate? | default '') - ($edu.endDate? | default '')]"
+      $lines = ($lines ++ [$"50 ($y) moveto", $"/Helvetica ($body) selectfont", $"\((do $ps_escape $line)\) show"])
+      $y = $y - 14
+    }
+  }
+
+  # Skills & Languages
+  let skills = ($cv.skills? | default [])
+  if ($skills | is-not-empty) {
+    if $y < 90 { $lines = ($lines ++ ["showpage"]); $y = $A4_HEIGHT - 50 }
+    $lines = ($lines ++ [$"50 ($y) moveto", $"/Helvetica-Bold ($h2) selectfont", "(Skills) show"])
+    $y = $y - 18
+    for sk in $skills {
+      if $y < 60 { $lines = ($lines ++ ["showpage"]); $y = $A4_HEIGHT - 50 }
+      let kw = (($sk.keywords? | default []) | str join ", ")
+      $lines = ($lines ++ [$"50 ($y) moveto", $"/Helvetica ($body) selectfont", $"\((do $ps_escape ($sk.name? | default '')): (do $ps_escape $kw)\) show"])
+      $y = $y - 13
+    }
+  }
+
+  let languages = ($cv.languages? | default [])
+  if ($languages | is-not-empty) {
+    if $y < 80 { $lines = ($lines ++ ["showpage"]); $y = $A4_HEIGHT - 50 }
+    $lines = ($lines ++ [$"50 ($y) moveto", $"/Helvetica-Bold ($h2) selectfont", "(Languages) show"])
+    $y = $y - 18
+    let lang_line = ($languages | each {|l| $"($l.language? | default '') [($l.fluency? | default '')]" } | str join ", ")
+    $lines = ($lines ++ [$"50 ($y) moveto", $"/Helvetica ($body) selectfont", $"\((do $ps_escape $lang_line)\) show"])
   }
 
   $lines = ($lines ++ ["showpage"])

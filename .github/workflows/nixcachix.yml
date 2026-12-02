@@ -3,11 +3,12 @@ permissions:
   contents: read
 # One run per ref. Without this, a burst of pushes starts a build per commit and
 # they queue behind each other (measured 2026-10-30: eleven runs in flight), so a
-# superseded build can occupy a runner for hours before it is cancelled. A new
-# push now cancels the run it supersedes instead of racing it.
+# superseded build can occupy a runner for hours before it is cancelled. A branch
+# push cancels the run it supersedes; main queues instead, because a cancelled run
+# on main reads the same as a failure and hides whether the cache kept up.
 concurrency:
   group: nixcachix-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 on:
   push:
   workflow_dispatch:

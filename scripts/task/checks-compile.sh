@@ -79,6 +79,21 @@ if . scripts/task/lib/iets.sh && iets_bin="$(resolve_iets "$PWD" 2>/dev/null)"; 
   fi
   rm -f "$rows"
 fi
+# iets is an eval: a `.drvPath` it renders is not instantiated in the store, so a
+# witness it resolved cannot be realised — `nix-store --realise` then plans a
+# build for a path nobody can build ("don't know how to build these paths").
+# A resolved path the store does not hold sends the whole read back through the
+# nix eval below, which writes the .drv as it resolves.
+if [ -n "$json" ]; then
+  while IFS= read -r drv; do
+    [ -n "$drv" ] || continue
+    if [ ! -e "$drv" ]; then
+      echo "checks-compile: iets rendered a derivation the store does not hold; resolving through nix eval" >&2
+      json=""
+      break
+    fi
+  done < <(printf '%s' "$json" | jq -r '.[]')
+fi
 if [ -z "$json" ]; then
   eval_expr='checks: builtins.listToAttrs (map (name: { inherit name; value = (builtins.getAttr name checks).drvPath; }) [ '"$names_expr"'])'
   if ! json=$(nix eval --json "$flake_ref#checks.$system" --apply "$eval_expr" 2>"$err"); then

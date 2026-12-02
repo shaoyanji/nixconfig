@@ -99,6 +99,7 @@
     "checks:hosts" = "host";
     "checks:hosts:args" = "leaf";
     "checks:hosts:args:test" = "leaf";
+    "checks:iets:stack" = "leaf";
     "checks:image-daily" = "leaf";
     "checks:images" = "leaf";
     "checks:images:publish:test" = "leaf";

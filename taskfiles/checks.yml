@@ -166,6 +166,7 @@ tasks:
       - task: checks:agents:xs-reap
       - task: checks:counts
       - task: checks:counts:test
+      - task: checks:iets:stack
       - task: checks:inventory:compiled:test
       - task: checks:registry:compiled:test
       - task: checks:nix:lint
@@ -1224,6 +1225,20 @@ tasks:
       full evals, no cache on either side), so not in `checks:quick`.
     cmds:
       - bash scripts/task/kg-iets-check.sh
+
+  checks:iets:stack:
+    desc: "[gate] The 256 MiB small-host stack cap fits the smallest host that evaluates nix"
+    summary: >
+      tests/iets-smallstack/run.sh — the evaluator thread reserves 4 GiB and
+      glibc maps thread stacks without MAP_NORESERVE, so any host under 4 GiB of
+      memory plus swap (lumi: 961 MiB) refuses the mmap. The 256 MiB rescue cap
+      is a magic number unless it fits a real host, so this reads the floor from
+      the compiled inventory (smallest `is_nix` hardware.ram) and fails on a cap
+      above it — the old 4 GiB reserve fails. It also proves the rewrite
+      touches only movabs payloads and refuses a binary with no site. Byte
+      fixture, no eval. Exit 0 = ok, 1 = failed, 2 = cannot run.
+    cmds:
+      - bash tests/iets-smallstack/run.sh
 
   checks:kernel:collision:
     desc: "[gate] No host's boot.kernelPackages is a tied merge — the 'defined multiple times' class"

@@ -5065,12 +5065,12 @@
     };
 
     delphi-host-clone-not-authority = {
-      title = "Delphi deploys its checkout; the root clone still shadows it";
+      title = "Delphi deploys its checkout; the October root clone is removed";
       kind = "open";
-      status = "OPEN";
+      status = "DELIVERED";
       priority = "P2";
       date = "2026-11-29";
-      summary = "The activated generation is built from the checkout now (generation 345, c91730ad, one docs commit behind origin/main). The root clone of October history is still on the host, and a hand-run `nixos-rebuild --flake` against it rebuilds October.";
+      summary = "The activated generation is built from the checkout (generation 345, c91730ad), and the October root clone a hand-run `nixos-rebuild --flake` would have rebuilt was removed on 2026-12-02.";
       refs = {
         hosts = ["delphi"];
         modules = ["hosts/delphi/infra-stack.nix"];
@@ -5087,14 +5087,13 @@
         `git status` and a green `checks:host` never proved the host was running
         the tree.
 
-        Root clone, still present 2026-12-01: `sudo git -C
-        /root/Documents/nixconfig log -1` reads main at e1216fa2 (2026-10-26),
-        clean, `modules/secrets` uninitialised. It is a different history, not an
-        older copy, and no unit or `/etc/nixos` file names it — the trap is a
-        hand-run `nixos-rebuild --flake` there rebuilding October.
-
-        Exit: `ssh delphi 'sudo rm -rf /root/Documents/nixconfig'`, then
-        DELIVERED.
+        Root clone removed 2026-12-02: `main` at e1216fa2 (2026-10-26), 4,867
+        commits of a history this tree does not share — neither holds the
+        other's objects — clean, no stash, no linked worktree, `modules/secrets`
+        empty, and no unit, `/etc/nixos` file or profile naming it. Its refs are
+        in `/root/delphi-oct-clone-e1216fa2-20261202.bundle` (11 MB), so a
+        rebuild from that path fails on a missing directory instead of
+        rebuilding October.
       '';
     };
 

@@ -1095,30 +1095,23 @@
         docs = ["docs/dns-failover.md"];
       };
       body = ''
-        Measured 2026-10-22: there is NO secondary. `55c1477c` (2026-10-15) removed
-        pihole-ftl, unbound and dns-failover from fern, and `docs/dns-failover.md`
-        kept claiming fern was the second member until this pass corrected it.
-        `rg 'role = "secondary"' hosts/ modules/` returns nothing, `checks:dns:failover`
-        exits 2, and frieren is the only answer for `*.frieren.lan` AND for the LAN
-        service records it carries (`eisen.lan`, `laya.lan`, `tts.lan`). delphi does
-        answer the shared address, but with crab-hole, which cannot hold a zone: it
-        NXDOMAINs every `.lan` name even though the hosts behind them are up.
+        Measured 2026-10-22: no secondary exists. `55c1477c` (2026-10-15) removed
+        pihole-ftl, unbound and dns-failover from fern, `checks:dns:failover` exits
+        2, and frieren is the only answer for `*.frieren.lan` and for the LAN
+        service records it carries (`eisen.lan`, `laya.lan`, `tts.lan`).
 
-        The dependency worth removing first is the ZONE'S SINGLE HOME, not the data
-        plane: losing frieren makes hosts that are still up (`eisen.lan`,
-        `laya.lan`) unreachable by name, and that is the cheapest to fix because
-        delphi is always-on and already a resolver — the missing piece is static
-        records (a dnsmasq front, or split DNS), not hardware. Second: hand every
-        client both resolvers (router DHCP, or `networking.nameservers`, which only
-        aristotle sets today).
+        The cheap half is the ZONE'S SINGLE HOME, not the data plane: losing
+        frieren makes hosts that are still up unreachable by name, and delphi is
+        already an always-on resolver, so the missing piece is static records, not
+        hardware. Second: hand every client both resolvers (router DHCP or
+        `networking.nameservers`).
 
         Half-met 2026-11-24: `profiles.dnsClient` (exp-104) consolidates the
-        client half — aristotle, diogenes and eisen now declare VIP + tailnet +
+        client half — aristotle, diogenes and eisen declare VIP + tailnet +
         public fallback in one option set — and `checks:dns:resolver-health`
         plus the gatus `dns://` endpoint on delphi (exp-105) probe the resolver
-        as a service. Still open: the zone's second home — the delphi
-        dnsmasq-front / split-DNS piece that answers `.lan` when frieren is
-        down; public names are the covered half.
+        as a service. The zone's second home is compiled but not live:
+        `delphi-dns-front-not-live`.
 
         Exit: a client with frieren down still resolves public names; `checks:dns:resolver-health` reproduces it.
       '';
@@ -3069,26 +3062,21 @@
       };
       body = ''
         **What broke (2026-10-26).** A local `nixos-rebuild switch` on frieren was aborted by the IO
-        watchdog and then failed on a stale `mnt-burgernas-peachcable.mount`; pihole-ftl had already been
+        watchdog and then failed on a stale `mnt-burgernas-peachcable.mount`; pihole-ftl was already
         stopped for the activation, so the LAN had no resolver. Two faults surfaced with it: the portal
-        vhost only listened on :80, so any unmatched `https://` name landed on the first 443 block
-        (Audiobookshelf), and pihole answered NXDOMAIN for every `*.cloudforest-kardashev.ts.net` name, so
-        tailnet URLs never resolved from a LAN browser.
-        **Four fixes, in order of what they protect.** pihole forwards the whole tailnet zone to MagicDNS
-        (`server=/cloudforest-kardashev.ts.net/100.100.100.100`), so tailnet FQDNs resolve for any client of
-        the fleet resolver and follow the node. The portal owns :443 as `default_server` with the LAN
-        wildcard cert, so an unknown Host (the tailnet FQDN, `vault.frieren.lan` upgraded to https) gets the
-        portal instead of whichever vhost serialized first. `dns-resolver-watchdog` asks 127.0.0.1 the
-        question a client asks and restarts pihole-ftl after three failed probes, standing down while a
-        switch is in progress, and `pihole-ftl` itself is `Restart=always`. `infra:switch:<os>` refuses on
-        a host whose `hosts/<host>/dns.nix` declares `profiles.dnsFailover` unless `REMOTE_BUILD=1` (builds
-        with `max-jobs = 0`), and after any switch it proves the resolver answers before exiting 0.
-        **Proven.** 15/15 portal links returned 200 through both entry points (`192.168.3.25` and
-        `frieren.<tailnet>.ts.net`), each resolving through pihole; the guard refuses in 0.1 s before any
-        evaluation; the watchdog has no false positives against live names and fails a nonexistent one.
-        **Exit.** A rebuild of frieren is a rebuild of a peer, not of the fleet's resolver: either the
-        second resolver comment in `hosts/frieren/dns.nix` becomes true (fern runs `role = "secondary"`) or
-        the resolver moves off the host that also runs the storage stack.
+        vhost listened only on :80, so an unmatched `https://` name landed on the first 443 block, and
+        pihole NXDOMAINed every `*.cloudforest-kardashev.ts.net` name, so tailnet URLs never resolved
+        from a LAN browser.
+        **Four fixes.** pihole forwards the tailnet zone to MagicDNS
+        (`server=/cloudforest-kardashev.ts.net/100.100.100.100`). The portal owns :443 as
+        `default_server` with the LAN wildcard cert, so an unknown Host gets the portal instead of
+        whichever vhost serialized first. `dns-resolver-watchdog` asks 127.0.0.1 the question a client
+        asks and restarts pihole-ftl after three failed probes, standing down during a switch;
+        pihole-ftl is `Restart=always`. `infra:switch:<os>` refuses on a host declaring
+        `profiles.dnsFailover` unless `REMOTE_BUILD=1`, and proves the resolver answers before exiting 0.
+        **Proven.** 15/15 portal links returned 200 through both entry points; the guard refuses in 0.1 s
+        before any evaluation; the watchdog fails a nonexistent name and holds no false positive.
+        **Exit.** The resolver moves off the host that also runs the storage stack.
       '';
     };
     open-frieren-offload = {
@@ -3292,11 +3280,9 @@
         enumerating every client, plus `/v1/embeddings`, `/v1/rerank`, `/playground`, `/arena`; it dispatches on
         `<client>:<model>` and 400s an unknown id — local config routing, not passthrough.
 
-        **What is installed on the Steam Link now.** `~/run-aichat.sh` is `export $(age -i key.txt -d .env.age)` then
-        `exec /usr/local/bin/aichat --serve`; the config binds `serve_addr: 0.0.0.0:8000` to one client, `groq`, on
-        `openai/gpt-oss-20b`. `.env.age` carries GROQ, GEMINI, COHERE and GITHUB, `~/.config/aichat/.env` keeps NVIDIA in
-        plaintext, and `key.txt` (0644) is the age identity beside its ciphertext. `age` is not on PATH (it is
-        `/usr/local/bin/age`), the substitution is empty, the service starts keyless: 401 on every request.
+        **What is installed on the Steam Link now.** `~/run-aichat.sh` decrypts `.env.age` with a 0644
+        `key.txt` and execs `aichat --serve`, bound to `0.0.0.0:8000` on one client, `groq`. `age` is not on
+        PATH, so the substitution is empty and the service starts keyless: 401 on every request.
 
         **It does not remove the hop.** Groq's quota is Groq's: a proxy redistributes failures, creates no capacity;
         with one client a 429 stays a 429. It buys one stable base_url for a consumer that cannot hop — a static
@@ -3311,9 +3297,8 @@
         A key beside its identity is storage protection, not host protection; an OpenAI-compatible endpoint is a
         token-spend oracle. Loopback or an authenticating proxy, no Playground.
 
-        **Home fit.** Good: a scheduled curator (a digest of the sentinel ledger, xs turns or the mail archive) and an
-        HA `rest_command` needing a judgement rather than a model. Bad: HA Assist voice — the house runs Parakeet and
-        Qwen locally, and a cloud lane moves the microphone off-premises for no capability gain.
+        **Home fit.** Good: a scheduled curator (sentinel ledger, xs turns, mail archive) and an HA
+        `rest_command` needing a judgement. Bad: HA Assist voice — Parakeet and Qwen run locally.
 
         **Kill measurement.** Count client-side 429/quota errors in the journals over a week against the number of places
         the key is plumbed. Few errors and a stable key list means there is no hop to consolidate: REJECTED.
@@ -8789,6 +8774,32 @@
           task infra:rebuild:nixos
           systemctl --user daemon-reload
           systemctl --user reset-failed vdirsyncer.timer
+      '';
+    };
+    delphi-dns-front-not-live = {
+      title = "Delphi's DNS front is compiled, not live";
+      kind = "open";
+      status = "OPEN";
+      priority = "P1";
+      date = "2026-12-02";
+      summary = "51b5424f compiles the LAN zone's second home into hosts/delphi/dns-front.nix and checks:host HOST=delphi passes, but the generation delphi runs predates it: crab-hole still answers NOERROR with no records for the zone. A switch, which this lane did not run, is all that is left.";
+      from = ["resolver-independence"];
+      refs = {
+        hosts = ["delphi"];
+        modules = ["hosts/delphi/dns-front.nix" "modules/net/dns/service-records.nix"];
+        tasks = ["checks:dns:failover"];
+        docs = ["docs/dns-failover.md"];
+      };
+      body = ''
+        Measured 2026-12-02, read-only: resolv.conf is 127.0.0.1, :53 is crab-hole,
+        dnsmasq inactive, /run/current-system predates 51b5424f. `dig @127.0.0.1`
+        returns NOERROR with ANSWER: 0 for frieren.lan, eisen.lan and
+        photos.frieren.lan, and the same on 100.123.145.53 and 10.99.0.53; public
+        names resolve and the blocklist NXDOMAINs there, so the miss is the zone.
+        frieren still answers it (`@100.97.61.65 eisen.lan` is 100.119.172.99).
+
+        Exit: an operator `task infra:rebuild:nixos` on delphi, then the same dig
+        answers 192.168.3.25. Not run here.
       '';
     };
   };

@@ -95,7 +95,7 @@ add_custom() {
     return 2
   fi
   prompt=$(gum write --width 90 --height 12 \
-    --header "Prompt — who, from where, what they wear, how framed; a face can be `arch:<name>`" \
+    --header "Prompt — who, from where, what they wear, how framed; a face can be \`arch:<name>\`" \
     --placeholder "Name, an adult woman from the game … — hair, eyes, gown and neckline, expression, portrait from the waist up, glamorous and alluring, arch:sultry-siren, 4k, photorealistic, realistic, neumorphism.") || return 2
   prompt=$(printf '%s' "$prompt" | tr '\n' ' ' | sed 's/  */ /g; s/^ //; s/ $//')
   [ -n "$prompt" ] || return 2

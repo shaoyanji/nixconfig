@@ -12,6 +12,35 @@
   # unit would need a second sops plane for the same two secrets.
   repo = "${config.users.users.devji.home}/Documents/nixconfig";
   task = "${pkgs.go-task}/bin/task -t ${repo}/Taskfile.yml";
+
+  # A failed run records itself to disk, not the journal [[flake/policies.nix#nix-comments-are-pointers]].
+  recordDir = "${config.users.users.devji.home}/.local/state/nixcache-sync";
+  syncRun = pkgs.writeShellScript "nixcache-sync-run" ''
+    set -uo pipefail
+    log=${recordDir}/last-run.log
+    mkdir -p ${recordDir}
+    : > "$log"
+    # `tee`: the journal keeps streaming while the copy survives a vacuum.
+    { ${task} dev:nixcache:gc -- --delete && ${task} dev:nixcache:sync -- --hosts delphi,minyx ; } 2>&1 \
+      | ${pkgs.coreutils}/bin/tee "$log"
+  '';
+  syncRecord = pkgs.writeShellScript "nixcache-sync-record" ''
+    set -uo pipefail
+    mkdir -p ${recordDir}
+    log=${recordDir}/last-run.log
+    ledger=${recordDir}/runs.jsonl
+    [ -f "$log" ] || : > "$log"
+    # SERVICE_RESULT/EXIT_CODE/EXIT_STATUS are ExecStopPost-only, so a timeout records as itself.
+    ${pkgs.jq}/bin/jq -cn \
+      --arg ts "$(${pkgs.coreutils}/bin/date -u +%FT%TZ)" \
+      --arg result "''${SERVICE_RESULT:-unknown}" \
+      --arg code "''${EXIT_CODE:-}" \
+      --arg status "''${EXIT_STATUS:-}" \
+      --arg why "$(${pkgs.coreutils}/bin/tail -n 8 "$log" | ${pkgs.coreutils}/bin/tr '\n' ' ' | ${pkgs.coreutils}/bin/cut -c1-400)" \
+      '{ts: $ts, result: $result, exit_code: $code, exit_status: $status, why: $why}' >> "$ledger"
+    ${pkgs.coreutils}/bin/tail -n 50 "$ledger" > "$ledger.tmp" && mv "$ledger.tmp" "$ledger"
+    ${pkgs.coreutils}/bin/tail -c 131072 "$log" > "$log.tmp" && mv "$log.tmp" "$log"
+  '';
   nixcacheSyncJob = systemdJobs.mkTimerJob {} {
     description = "Monthly: collect the edge cache, then build and push the aarch64 delta";
     after = ["network-online.target"];
@@ -21,7 +50,8 @@
       Type = "oneshot";
       WorkingDirectory = repo;
       TimeoutStartSec = "3h";
-      ExecStart = "${pkgs.bash}/bin/bash -lc '${task} dev:nixcache:gc -- --delete && ${task} dev:nixcache:sync -- --hosts delphi,minyx'";
+      ExecStart = "${pkgs.bash}/bin/bash -lc 'exec ${syncRun}'";
+      ExecStopPost = "${syncRecord}";
     };
     timerDescription = "Monthly edge-cache sync (delphi + minyx)";
     onCalendar = "monthly";

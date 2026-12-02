@@ -270,14 +270,15 @@ func (s *server) writeNote(id, text, author, bearer, subject string) (map[string
 	for key, value := range recorded {
 		result[key] = value
 	}
-	if sha, _ := recorded["commit"].(string); bearer != "" && sha != "" {
-		s.postXSTurn(bearer, author, subject, "edited "+relative, relative, sha)
-	}
 	meta, err := s.reexport()
 	if err != nil {
 		return nil, err
 	}
 	result["meta"] = meta
+	pushed, _ := recorded["pushed"].(bool)
+	if sha, _ := recorded["commit"].(string); bearer != "" && sha != "" && (!s.cfg.push || pushed) {
+		s.postXSTurn(bearer, author, subject, "edited "+relative, relative, sha)
+	}
 	return result, nil
 }
 
@@ -425,14 +426,15 @@ func (s *server) createNote(spec map[string]any, author, bearer, subject string)
 	for key, value := range recorded {
 		result[key] = value
 	}
-	if sha, _ := recorded["commit"].(string); bearer != "" && sha != "" {
-		s.postXSTurn(bearer, author, subject, "created "+relative, relative, sha)
-	}
 	meta, err := s.reexport()
 	if err != nil {
 		return nil, err
 	}
 	result["meta"] = meta
+	pushed, _ := recorded["pushed"].(bool)
+	if sha, _ := recorded["commit"].(string); bearer != "" && sha != "" && (!s.cfg.push || pushed) {
+		s.postXSTurn(bearer, author, subject, "created "+relative, relative, sha)
+	}
 
 	// Best-effort surprise-bridge suggestions for the newly created note.
 	if sugOut, _, sugCode, sugErr := s.run(

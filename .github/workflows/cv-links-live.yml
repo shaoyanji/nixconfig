@@ -14,7 +14,7 @@ permissions:
 # the build before it can be published.
 concurrency:
   group: cv-links-live
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 on:
   schedule:
     # Daily is enough for the failure this exists for: a home page that lost its

@@ -101,6 +101,10 @@
         case " $IGNORE_UNITS " in
           *" $unit "*) continue ;;
         esac
+        # A session scope or a slice is a cgroup, not a unit of this config:
+        # nothing in this repo can answer for a login whose process exited
+        # nonzero, and counting it paged on a session that had already ended.
+        failed_unit_candidate "$unit" || continue
         FAILED_UNITS+=("$unit")
       done < <(sctl list-units --state=failed --no-legend --plain --no-pager 2>/dev/null || true)
 
@@ -122,6 +126,7 @@
               *" $uunit "*) continue ;;
               *" user@$who:$uunit "*) continue ;;
             esac
+            failed_unit_candidate "$uunit" || continue
             FAILED_UNITS+=("user@$who:$uunit")
           done < <(sctl --user -M "$who@.host" list-units --state=failed --no-legend --plain --no-pager 2>/dev/null || true)
         done < <(loginctl list-users --no-legend 2>/dev/null | awk '{print $2}' || true)

@@ -123,6 +123,21 @@ for result in exit-code start-limit-hit timeout oom-kill; do
   check "unit result '$result' degrades" "$got" "degrades"
 done
 
+# `session-N.scope` is a login session's cgroup, not a unit of this host's
+# configuration: systemd marks it failed when one of the session's processes
+# exits nonzero, and nothing in this repo can answer for it. 93 ledger rows
+# named `session-2.scope` as a failed unit (last 2026-11-24), which kept the
+# host degraded over a login that had already ended. A slice is a cgroup too;
+# a real unit, a mount included, must still be counted.
+for unit in session-2.scope session-9.scope system.slice -.slice; do
+  if failed_unit_candidate "$unit"; then got=candidate; else got=pseudo; fi
+  check "pseudo-unit '$unit' is not a failed-unit candidate" "$got" "pseudo"
+done
+for unit in downloads-sort.service restic-backups-frieren-burgernas.service mnt-burgernas-peachcable.mount; do
+  if failed_unit_candidate "$unit"; then got=candidate; else got=pseudo; fi
+  check "real unit '$unit' is a failed-unit candidate" "$got" "candidate"
+done
+
 # The fixture would pass on a library nothing calls: hold the wiring too.
 grep -q 'collect_bad_setting_verdict' "$mod" ||
   { echo "FAIL the collector does not call collect_bad_setting_verdict"; fail=1; }
@@ -132,6 +147,13 @@ grep -q 'bad_setting_units' "$mod" ||
   { echo "FAIL the event does not publish bad_setting_units"; fail=1; }
 grep -q 'unit_result_degrades' "$mod" ||
   { echo "FAIL the collector does not use the shared unit-result rule"; fail=1; }
+# Both loops: the system manager and each logged-in user's manager.
+if [ "$(grep -c 'failed_unit_candidate "' "$mod")" -eq 2 ]; then
+  echo "ok   both the system and user loops filter pseudo-units"
+else
+  echo "FAIL the collector does not filter pseudo-units in both loops"
+  fail=1
+fi
 [ "$fail" -eq 0 ] && echo "ok   the collector embeds the scan and publishes the names"
 
 [ "$fail" -eq 0 ] && echo "fleet-sentinel-bad-units:test: all cases pass"

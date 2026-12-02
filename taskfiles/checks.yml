@@ -1487,8 +1487,9 @@ tasks:
       answers empty. vdirsyncer.service sat that way for 8 h on delphi while the
       ledger said `ok`. The fixture sources the scan the collector embeds and
       runs it against a stubbed systemd: the reason fires, an ignore list retires
-      a unit that cannot load by design, a clean host stays `ok`, and the
-      collector is asserted to call it.
+      a unit that cannot load by design, a clean host stays `ok`, a session
+      scope or a slice is never a failed unit, and the collector is asserted to
+      call each rule.
     cmds:
       - bash tests/fleet-sentinel-bad-units/run.sh
 

@@ -78,6 +78,21 @@ unit_result_degrades() {
   return 0
 }
 
+# Whether a failed `systemctl` row names a unit of this host's configuration.
+#
+# A scope or a slice is a cgroup, not a unit anyone can fix here:
+# `session-N.scope` is marked failed when one process in a login session exits
+# nonzero, and no unit file in this repo can answer for it. Read as a failed
+# unit, it kept frieren degraded 93 times (last 2026-11-24) and paged on a login
+# that had already ended — the same phantom class as the `loaded` rows of
+# 2026-10-29, which a column fix removed.
+failed_unit_candidate() {
+  case "$1" in
+    *.scope|*.slice) return 1 ;;
+  esac
+  return 0
+}
+
 # `ok` is a claim that a scan ran and found nothing, so it is exactly the empty
 # reason list; every token is one finding. health.txt mirrors the state so the
 # two endpoints cannot disagree.

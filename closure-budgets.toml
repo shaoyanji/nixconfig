@@ -55,6 +55,10 @@ headroom_pct = 1.0
 bytes = 18457162368
 measured_on = "2026-12-01"
 
+[hosts.eisen.baseline]
+bytes = 23846733584
+measured_on = "2026-12-02"
+
 [hosts.frieren.baseline]
 bytes = 23143196592
 measured_on = "2026-11-27"

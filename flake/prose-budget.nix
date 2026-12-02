@@ -23,7 +23,7 @@
     ".agents/skills/confirm-before-destructive/SKILL.md" = 45;
     ".agents/skills/correct/SKILL.md" = 48;
     ".agents/skills/cpg/SKILL.md" = 198;
-    ".agents/skills/cpg-image-publish/SKILL.md" = 121;
+    ".agents/skills/cpg-image-publish/SKILL.md" = 119;
     ".agents/skills/crush/SKILL.md" = 15;
     ".agents/skills/data/SKILL.md" = 39;
     ".agents/skills/dev/SKILL.md" = 53;

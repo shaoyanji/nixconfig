@@ -198,16 +198,6 @@ host_knobs_menu() {
   done
 }
 
-sync_docs() {
-  # docs/modules-registry.md is NOT generated here any more. lib/docs.nix builds
-  # it (with the fleet inventory and per-host pages) from the compiled metadata,
-  # so the knob table cannot drift from modules.toml. This wrapper keeps
-  # `modules-menu.sh sync` working by driving the ONE generator.
-  echo "Generating docs from modules.toml via lib/docs.nix (nix build .?submodules=1#artifacts.docs)..."
-  # Nothing is copied into the repo any more: the registry is a store path.
-  ( cd "$REPO_ROOT" && task docs:build )
-}
-
 validate_registry() {
   echo "Validating modules.toml syntax and file paths..."
   local errors=0
@@ -254,7 +244,6 @@ main_menu() {
     action=$(printf '%s\n' \
       "knobs: Browse & inspect all modular knobs (${total})" \
       "hosts: Manage control knobs by host" \
-      "sync: Synchronize markdown documentation" \
       "validate: Check registry paths & TOML integrity" \
       "edit: Edit full modules.toml in \$EDITOR" \
       "exit: Quit" | gum choose --header "Select operational mode:")
@@ -284,11 +273,6 @@ main_menu() {
           fi
         done
         ;;
-      "sync"*)
-        sync_docs
-        echo ""
-        read -r -p "Press Enter to continue..." || true
-        ;;
       "validate"*)
         validate_registry || true
         echo ""
@@ -296,7 +280,6 @@ main_menu() {
         ;;
       "edit"*)
         "${EDITOR:-nano}" "$MODULES_FILE"
-        sync_docs
         ;;
       "exit"*)
         exit 0
@@ -305,9 +288,7 @@ main_menu() {
   done
 }
 
-if [ "${1:-}" = "sync" ]; then
-  sync_docs
-elif [ "${1:-}" = "validate" ]; then
+if [ "${1:-}" = "validate" ]; then
   validate_registry
 else
   require_gum

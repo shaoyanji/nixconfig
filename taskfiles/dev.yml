@@ -544,16 +544,6 @@ tasks:
     cmds:
       - bash scripts/task/modules-menu.sh
 
-  dev:modules:sync:
-    desc: Build the generated modules registry (delegates to `task docs:build`)
-    summary: >
-      The knob table is not produced by modules-menu.sh: lib/docs.nix builds it
-      from modules.toml (with the fleet inventory and per-host pages), and it
-      lives only in the store — `nix build .?submodules=1#artifacts.docs`, printed by `task docs:build`.
-      The wrapper stays because `task modules` offers a "sync" action.
-    cmds:
-      - bash scripts/task/modules-menu.sh sync
-
   dev:modules:validate:
     desc: Validate modules.toml syntax and file paths
     cmds:

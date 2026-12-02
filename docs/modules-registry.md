@@ -10,5 +10,4 @@
 > - read it: `task docs:build` prints the store path
 > - interactive manager: `task modules` (`task dev:modules:menu`)
 >
-> Nothing is checked in, so there is nothing to refresh. `task dev:modules:sync`
-> still works — it builds the registry (`task docs:build`).
+> Nothing is checked in, so there is nothing to refresh — `task docs:build` rebuilds it.

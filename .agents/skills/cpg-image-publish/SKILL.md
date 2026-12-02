@@ -1,6 +1,6 @@
 ---
 name: cpg-image-publish
-version: 0.1.0
+version: 0.2.0
 author: Shaoyan Ji (shaoyanji), Hermes Agent
 license: MIT
 description: "Generate via cpg, upload to Cloudinary, deploy to pages."
@@ -12,21 +12,39 @@ metadata:
 
 # cpg-image-publish — image generation and publishing pipeline
 
-Class of work: generate one image via the cpg chatplayground client, upload it to
-Cloudinary, rebuild the `published/urls.tsv` + `manifest.json`, and deploy to
-Cloudflare Pages (bountystash-assets.pages.dev). This is the recurring image
-publish workflow (nightly slots, wallpapers, plates).
+Class of work: generate images via the cpg chatplayground client, upload them to
+Cloudinary, rebuild `published/urls.tsv` + `manifest.json`, and deploy to
+Cloudflare Pages (bountystash-assets.pages.dev) — nightly slots, wallpapers,
+plates. The base `cpg` skill covers Lane 2 and the publish lane at overview level;
+this page carries the procedures and the gotchas that cost time on repeat runs.
 
-The base `cpg` skill covers Lane 2 (image generation) and the publish lane at
-overview level. This skill carries the operational procedures, gotchas, and
-workarounds that cost time on repeat runs.
+## Where the tree lives — frieren, not eisen, not delphi
+
+`IMAGES_ROOT` defaults to `/Volumes/data/pics/generated`. **That tree is on
+frieren**; it does not exist on eisen or delphi. ssh to frieren is permitted, a
+local stand-in path is not.
+
+- Generation and Cloudinary upload are host-independent: the batch script writes
+  PNGs where told and uploads each one, so a run elsewhere still produces real
+  assets. Staging on another host is fine for the render half only.
+- **Never rebuild or deploy `manifest.json` from a staging tree.** `images:publish`
+  derives the manifest from whatever tree it finds and the live gallery carries
+  1000+ assets, so a manifest built from an empty directory publishes an empty
+  gallery and drops every row. This is the one unrecoverable mistake here.
+- Out of reach of the tree: fetch the live `manifest.json`, merge the new rows into
+  it, and redeploy the **whole currently-served file set**. A Pages deploy replaces
+  the deployment, so any file you omit is deleted: this site also serves
+  `robots.txt`, `favicon.ico`, `404.html`, `_headers` and `_redirects`. Enumerate
+  from the live site, upload all of it, then re-assert each pre-existing URL still
+  returns 200 — a dropped file is a failed gate, not cosmetics.
+- Tailscale ssh can demand an interactive browser check ("Tailscale SSH requires an
+  additional check"): report that prerequisite, never substitute a local tree.
 
 ## Routing preference (standing rule)
 
-Use the cpg image route first. The eisen Qwen API (`image-generate` skill) is a
-backup only — use it only when cpg is not viable and eisen is verified online
-(`eisen-service-reachability` skill). Do not power on eisen and do not assume
-it is online; verify reachability before calling it.
+cpg first. The eisen Qwen API (`image-generate`) is a backup only, and only when
+`eisen-service-reachability` verifies eisen online — do not power it on, do not
+assume it is up.
 
 ## Step 1 — authenticate
 
@@ -36,9 +54,8 @@ cpg usage  --json | jq '{prompts: .usage.dailyQueries, images: .usage.images}'
 cpg refresh   # once, if not authenticated
 ```
 
-The Clerk token lives 60 seconds. A 401 / `UNAUTHENTICATED` / `Sign in to continue`
-gets one `cpg refresh` and one retry; a failed refresh needs browser login
-(`chatplayground-go login`).
+The Clerk token lives 60 seconds. A 401 / `UNAUTHENTICATED` gets one `cpg refresh`
+and one retry; a failed refresh needs browser login (`chatplayground-go login`).
 
 ## Step 2 — generate (Lane 2)
 
@@ -46,27 +63,22 @@ gets one `cpg refresh` and one retry; a failed refresh needs browser login
 cpg image --json -o "<out.png>" "<concrete subject and style prompt>"
 ```
 
-- Omit `-m`; the CLI resolves the first free image model from the live catalog.
-  `cpg models --json | jq -r '.[] | select(.group == "image") | .id'`
-- Sizes: `1024x1024`, `1536x1024`, `1024x1536`, `auto`. A 1024×1024 generation
-  takes 13–16 s.
+- Omit `-m`; the CLI resolves the first free image model
+  (`cpg models --json | jq -r '.[] | select(.group == "image") | .id'`).
+- Sizes `1024x1024`, `1536x1024`, `1024x1536`, `auto`; 1024² takes 13–16 s.
 - `-o` is the only way to get a file. The returned URL is session-gated (401 on
-  bare fetch), so upload to Cloudinary before reporting the URL.
-- Returns `{id,url,prompt,model,size,path}`; failure exits 1.
-- Not editing, not typographic, not reproducible — same prompt returns different
-  pixels.
+  bare fetch), so upload to Cloudinary before reporting it.
+- Not editable, not typographic, not reproducible — same prompt, different pixels.
 
 ## Step 3 — rate limiting (429)
 
-A `429 RATE_LIMITED` can arrive with images still left in the daily allowance —
-that is the burst bucket or the ten-minute window, not the day.
+A `429 RATE_LIMITED` can arrive with allowance left: that is the burst bucket or
+the ten-minute window, not the day.
 
-- Read `retryAfterMs` from the error body and wait that window before retrying.
-  Fixed backoffs (60 / 120 / 240 s) are only a fallback.
-- A fourth failure is a spent window; stop and read `cpg usage`.
-- `429 … daily limit of 100` means the day's images are gone; no queue.
-- `429 … reached your daily limit` vs `lookup … no such host` are distinguishable
-  before anything leaves the machine.
+- Wait `retryAfterMs` from the error body; fixed backoffs are only a fallback.
+- A fourth failure is a spent window — stop and read `cpg usage`.
+- `daily limit of 100` means the day is gone; `lookup … no such host` is a different
+  fault and both are visible before anything leaves the machine.
 
 ## Step 4 — upload to Cloudinary
 
@@ -74,11 +86,10 @@ that is the burst bucket or the ten-minute window, not the day.
 bash scripts/task/cloudinary.sh upload <file> --public-id assets/<rel>
 ```
 
-- Credentials come from sops `CLOUDINARY.{NAME,API.KEY,API.SECRET}` via
-  `scripts/task/cloudinary.sh` — no interactive login, same rights unattended.
-- The Cloudinary delivery URL carries the resize (one upload serves card,
-  thumbnail, retina hero). A failed upload is reported, not fatal — the PNG stays
-  on disk and a later publish sends it.
+Credentials come from sops `CLOUDINARY.{NAME,API.KEY,API.SECRET}` via the script —
+no login, same rights unattended. The delivery URL carries the resize (card,
+thumbnail, retina hero). A failed upload is reported, not fatal: the PNG stays on
+disk and a later publish sends it.
 
 ## Step 5 — rebuild manifest (`task images:publish`)
 
@@ -86,44 +97,31 @@ bash scripts/task/cloudinary.sh upload <file> --public-id assets/<rel>
 task images:publish
 ```
 
-- Copies accepted plates into `/Volumes/data/pics/generated/published/`, uploads
-  each to Cloudinary, writes `published/urls.tsv`, rebuilds `manifest.json`.
-- Idempotent per pass; `DRY=1` counts, `FORCE=1` skips merges, `REUPLOAD=1`
-  re-sends.
-- The manifest is the contract — a hand-edited manifest is overwritten by the
-  next publish.
+Copies accepted plates into `published/`, uploads each, writes `urls.tsv`, rebuilds
+`manifest.json`. Idempotent per pass (`DRY=1` counts, `FORCE=1` skips merges,
+`REUPLOAD=1` re-sends). The manifest is the contract — a hand-edited one is
+overwritten by the next publish.
 
-## Step 6 — deploy to Cloudflare Pages (pitfall: wrangler PATH)
-
-```bash
-bash scripts/task/pages-deploy.sh /Volumes/data/pics/generated/site-dist \
-  --project-name=bountystash-assets --branch=main
-```
-
-**Pitfall:** `scripts/task/images-publish.sh` runs `pages-deploy.sh` directly and
-fails with "wrangler is not on PATH and nix could not resolve it" — unlike
-`image-daily.sh`, which wraps the deploy in `nix-shell -p wrangler`. Ensure
-`wrangler` is available before the deploy step:
+## Step 6 — deploy to Cloudflare Pages (wrangler PATH)
 
 ```bash
 nix-shell -p wrangler --run "bash scripts/task/pages-deploy.sh <dir> \
   --project-name=bountystash-assets --branch=main"
 ```
 
-- `pages-deploy.sh` waits until the deployment's own pages.dev hostname serves
-  `/` (wrangler prints "complete" before the asset manifest attaches — that early
-  exit is not proof of success).
-- `wrangler login` is an OAuth device grant whose token lives five minutes and
-  cannot refresh in an unattended shell; use `CLOUDFLARE.API.TOKEN` from sops
-  via `scripts/task/wrangler.sh`.
+`images-publish.sh` calls `pages-deploy.sh` bare and dies with "wrangler is not on
+PATH and nix could not resolve it"; wrap it as above. `pages-deploy.sh` waits until
+the deployment's own pages.dev serves `/` — wrangler's "complete" prints before the
+asset manifest attaches and is not proof. `wrangler login` is a five-minute OAuth
+device grant that cannot refresh unattended; use `CLOUDFLARE.API.TOKEN` from sops
+via `scripts/task/wrangler.sh`.
 
 ## Verification
 
-- Confirm the new asset appears in `published/manifest.json` and
-  `published/urls.tsv`.
-- Confirm the pages.dev hostname serves the image (HTTP 200).
-- A PNG committed to the repo is bytes nobody can resize — never commit the
-  render; publish the Cloudinary delivery URL instead.
+- New asset present in `published/manifest.json` and `urls.tsv`.
+- pages.dev serves the image (HTTP 200).
+- Never commit the render — publish the Cloudinary delivery URL instead; a PNG in
+  the repo is bytes nobody can resize.
 
 Related: `cpg` (overview), `image-generate` (eisen Qwen backup), `bountystash`
 (Cloudflare Pages control), `prove-it-works` (verify against real artifact).

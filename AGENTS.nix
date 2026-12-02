@@ -68,9 +68,9 @@
     kg-zeck-cache = {
       title = "Measure an epoch-scoped incremental graph cache";
       kind = "experiment";
-      status = "IN FLIGHT";
+      status = "REJECTED";
       date = "2026-11-19";
-      summary = "Opt-in one-shot Elixir fragments preserve the Nix graph across doc edits. Latest VM timings including startup: 589 ms incremental versus 562 ms HEAD+diff miss; 761 ms hit versus 35 ms baseline hit. No daemon; default stays unchanged because this sample does not clear the Kelly gate.";
+      summary = "Opt-in one-shot Elixir fragments preserve the Nix graph across doc edits, but the frieren remeasurement (2026-12-02) loses in every docs directory: doc-only misses 3154-3714 ms against 119-2040 ms HEAD+diff, warm hit 1161 ms against 18 ms. Rejected; no p clears the Kelly gate while save < 0.";
       from = ["d4-no-neo4j"];
       refs = {
         modules = ["tools/kg-zeck/kg_zeck.exs" "scripts/task/lib/kg-graph.sh"];
@@ -84,13 +84,22 @@
         Measured on the Ubuntu VM, including BEAM startup: cold leap 2618 ms,
         incremental doc edit 589 ms, warm hit 761 ms. HEAD+diff was 562 ms on
         that edit and 35 ms on a hit. An earlier run saved 286 ms per doc-only
-        miss but cost 358 ms warm. The latest run saves nothing on either read.
-        Exit: checks:kg:zeck stays green, measure the doc-only miss fraction p
-        and end-to-end saved ms per dirty-tree read against HEAD+diff on the
-        intended machine. Use flake/daemons.nix's Kelly expression: require
-        save > 0 and ev > 0, including epoch amortisation. The latest sample
-        fails save > 0, so no p clears it. Keep KG_BACKEND=zeck opt-in
-        until that measurement clears; reject it if startup erases the saving.
+        miss but cost 358 ms warm.
+        Exit taken on frieren 2026-12-02 (8 cores, worktree fe4f6ab8, min of 3
+        distinct edits per docs directory, end to end including BEAM startup):
+        cold leap 3004 ms; doc-only miss zeck vs HEAD+diff, saved ms: docs
+        3154/2030/-1124, docs/history 3655/2040/-1615, docs/agent-context
+        3689/123/-3566, docs/ops 3714/119/-3595; warm hit on a clean tree
+        1161 ms against 18 ms. In-process, without BEAM start: cold leap
+        5476 ms, incremental 1372 ms, warm 1368 ms, HEAD+diff dirty 2622 ms,
+        warm 607 ms. Verdict: rejected. Every doc-only miss is slower than the
+        read it replaces, so save < 0 in all four directories and no p clears
+        flake/daemons.nix's Kelly gate (require save > 0 and ev > 0). The
+        Ubuntu VM sample fails the same way, so this is the cache losing to its
+        counterfactual rather than a slow machine. KG_BACKEND=zeck stays unset;
+        the code stays for the parity gate only. checks:kg:zeck remains green
+        (parity PASS, the one claim left), and the doc-only miss fraction is
+        moot while save < 0.
       '';
     };
     agent-vault-rbw-only = {

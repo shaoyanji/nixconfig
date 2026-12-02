@@ -31,6 +31,8 @@
     ledger=${recordDir}/runs.jsonl
     [ -f "$log" ] || : > "$log"
     # SERVICE_RESULT/EXIT_CODE/EXIT_STATUS are ExecStopPost-only, so a timeout records as itself.
+    # The jq program below is single-quoted on purpose.
+    # shellcheck disable=SC2016
     ${pkgs.jq}/bin/jq -cn \
       --arg ts "$(${pkgs.coreutils}/bin/date -u +%FT%TZ)" \
       --arg result "''${SERVICE_RESULT:-unknown}" \

@@ -6,7 +6,7 @@
 
 ## Where you are
 
-- Repo root: `~/Documents/nixconfig` → `/Volumes/data/projects/nixconfig`.
+- Repo root: `~/Documents/nixconfig` (a `/Volumes/data` symlink only on hosts with the pool).
 - `task` from `$HOME` forwards to `~/Documents/nixconfig/Taskfile.yml`.
 - The full manual is `~/Documents/nixconfig/AGENTS.md`; the rulebook is
   `.agents/SCHEMA.md`; the operator guide is `MANUAL.md`.

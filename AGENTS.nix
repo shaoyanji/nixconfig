@@ -8595,24 +8595,23 @@
         docs = [".agents/skills/agent-browser/SKILL.md" ".agents/skills/instabox/SKILL.md"];
       };
       body = ''
-        Proven: generation 30; ZeroClaw/firecrawl active; paired_tokens survive;
-        qmd BM25 returns a nixconfig result; zettel stage validates through the
-        vault gates; clanker browser job 20261128T215756-ef2422 exits 0 with no
-        persistent browser residue; closure import verifies transport shape.
-        Repaired after audit: new jobs write authoritative completion outside
-        the job mount, cancellation waits for process-group death, the janitor
-        keeps unfetched output and expires preflight orphan trees, browser uses
-        /browser tmpfs plus a dedicated overlay, and container/clean-overlay
-        operations serialize on the overlay lock.
-
-        Exit: operator-approved Cloudinary/blog publication probes or a decision
-        that those lanes stay approval-only; publish-lane proof after stale ready
-        patches are reviewed; Cloudflare SSH rotation/Access posture documented
-        or implemented; clanker non-reproducible disk consumers explicitly
-        owned rather than silently deleted. Closure import remains a trusted
-        producer lane because input-addressed store paths do not authenticate
-        remote output contents; a stronger boundary needs reproducible local
-        verification or a signing key outside clanker.
+        Proven: generation 30; ZeroClaw/firecrawl active; zettel stage passes
+        the vault gates; closure import verifies transport shape. Repaired
+        after audit: authoritative completion outside the job mount,
+        cancellation waits for process-group death, the janitor keeps
+        unfetched output, browser uses /browser tmpfs plus a dedicated
+        serialized overlay. Boundedness re-proven live 2026-12-01: no clanker
+        or janitor daemon units exist (janitor is a post-job hook), zero live
+        clanker processes on lumi, no residue in state/cache/tmp, no
+        unbounded user processes, and lumi-home-manager-update — the one
+        consumer — is Result=success on a sane timer.
+        Remaining gap, owner operator: the residuals are decisions, not
+        worker-plane defects — Cloudinary/blog publication lanes stay
+        approval-only until the operator probes them, Cloudflare SSH
+        rotation/Access posture is undocumented, and clanker disk consumers
+        plus the trusted-producer closure boundary (input-addressed paths do
+        not authenticate remote output) want reproducible-local verification.
+        No unbounded or residue-leaking worker mechanism remains open here.
       '';
     };
     xs-action-verb-census = {

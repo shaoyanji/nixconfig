@@ -2639,6 +2639,27 @@
         hosts = ["lumi" "frieren"];
         modules = ["hosts/lumi.nix" "hosts/frieren/infra-stack.nix"];
       };
+
+      lumi-docs-build-capability-2026-12-02 = {
+        title = "docs:build on lumi is a capability answer: exit 2, no builder configured";
+        kind = "open";
+        status = "OPEN";
+        priority = "P3";
+        date = "2026-12-02";
+        summary = "task docs:build exits 2 on lumi not because the tree is broken but because max-jobs = 0 is a deliberate invariant and no remote builder is configured: builders empty, no /etc/nix/machines, no nixbuild-client. The artifact is substitutable; the answers are build on frieren, DOCS_BUILD_BUILDERS=ssh://host, or the fleet cache.";
+        refs = {
+          hosts = ["lumi"];
+          modules = ["scripts/task/docs-build.sh" "hosts/lumi.nix"];
+        };
+        body = ''
+          Measured 2026-12-02: docs-build.sh exit 2 in 12.6 s at 336 MiB peak —
+          nix refuses task-list.json.drv with local builds disabled, no builder
+          answers, and the script names all three remedies itself. Not a defect:
+          the capability question was asked and answered. Exit: either lumi gains
+          a builder (a nixbuild-client decision the operator owns) or this note
+          stands as the permanent capability answer.
+        '';
+      };
       body = ''
         Landed 2026-12-02: declarative restic job, tmpfs-only staging,
         sentinel watchUnit. Exit: schedule proven by a first snapshot,

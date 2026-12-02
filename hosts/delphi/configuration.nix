@@ -161,8 +161,7 @@
     };
   };
 
-  # Guest removed — A1 has no KVM (Fact: inventory.toml); the dummy keeps
-  # dependents evaluating (Story: note delphi-ops-traps).
+  # A1 has no KVM (Fact: inventory.toml); the dummy keeps dependents evaluating (note delphi-ops-traps).
   microvmGuest = {
     services = [];
     stirlingPath = "/microvm/stirling/";
@@ -196,8 +195,7 @@
         + ''return 301 /microvm/${(lib.head microvmGuest.services).name}/;'';
     };
 
-  # Stirling is tailnet-only on both vhosts; the public name redirects rather than 403ing
-  # a gate no public client satisfies. Its prefix (SERVER_SERVLET_CONTEXT_PATH) passes through unchanged.
+  # Stirling is tailnet-only on both vhosts; the public name redirects rather than 403ing a gate no client satisfies.
   stirlingTailnetUrl = "http://${tailnetHost}${microvmGuest.stirlingPath}/";
   stirlingProxyLocations = lib.optionalAttrs (microvmGuest.stirling != null) {
     "${microvmGuest.stirlingPath}/" = {
@@ -880,21 +878,16 @@ in {
             // microvmProxyLocations false
             // stirlingPublicRedirect
             // lib.optionalAttrs slidesEnabled (slideshowLocations false);
-          # No harness location — the worker retired to the shadow file (Story: note
-          # delphi-ops-traps); the fallback JSON route stays for manual checks.
+          # The fallback JSON route stays for manual checks; the worker retired (note delphi-ops-traps).
         };
       };
   };
 
-  # dsh-web retired to hosts/delphi/dsh-web.shadow.nix; the import stays for a
-  # one-uncomment revive (Story: note delphi-ops-traps).
+  # dsh-web retired to hosts/delphi/dsh-web.shadow.nix; the import stays for a revive.
 
   # --- System One decision engine (Julia-1 / Laya) ----------------------------
-  # The engine is stdlib Python (no torch, no model weights at runtime): its
-  # profiles describe the architectures, and `query`/`triage-*` answer locally in
-  # milliseconds. That is why it belongs on an aarch64 2-core VM as much as on
-  # eisen: fleet decisions stay available when the home hosts are busy or asleep.
-  # exp-120 carries the missing piece (a serve mode for other agents).
+  # Stdlib Python, no weights: `query`/`triage-*` answer in milliseconds, so a 2-core VM keeps
+  # fleet decisions available while the home hosts sleep. exp-120 adds a serve mode for agents.
   services.systemoneDecision = {
     enable = true;
     defaultModel = "julia-1";
@@ -905,9 +898,7 @@ in {
     };
   };
 
-  # Native, not the guest: A1 has no KVM and a JVM under TCG starved the 2-OCPU
-  # box (Story: note delphi-ops-traps). The empty guest-path fragments below
-  # stay for the flag-flip.
+  # Native, not the guest: a JVM under TCG starved the 2-OCPU box (note delphi-ops-traps); the guest-path fragments stay for the flag-flip.
   services.stirling-pdf = {
     enable = true;
     environment = {
@@ -942,10 +933,8 @@ in {
   # uptime-kuma retired 2026-11-26: zero monitors; the :8448 mount is free — docs/delphi-runtime.md.
 
   # --- Miniflux: the reading, not the mail queue -----------------------------
-  # Every newsletter with a feed belongs here instead of the inbox: subscribing is a click,
-  # unsubscribing a sender gone from the list, nothing arrives to triage. BASE_URL is the tailnet
-  # origin (not loopback) because Miniflux puts it in feed URLs and login links. The module creates
-  # the database (`createDatabaseLocally`) on the postgres this host already runs for the mail archive.
+  # Every newsletter with a feed belongs here instead of the inbox. BASE_URL is the tailnet origin
+  # (not loopback) because Miniflux puts it in feed URLs; the database is created locally.
   sops.secrets."miniflux/admin_password" = {
     sopsFile = ../../modules/secrets.yaml;
     mode = "0400";
@@ -970,8 +959,7 @@ in {
   };
 
   # --- Umami: first-party analytics for the fleet's own pages ----------------
-  # Small enough to sit beside the other tailnet services, and it replaces a third-party script on
-  # pages we own. APP_SECRET signs sessions; a sops secret, not a literal, so the store never holds it.
+  # Replaces a third-party script on pages we own. APP_SECRET signs sessions; a sops secret, never a literal.
   sops.secrets."umami/app-secret" = {
     sopsFile = ../../modules/secrets.yaml;
     mode = "0400";
@@ -988,9 +976,8 @@ in {
   };
 
   # --- Radicale: calendar and contacts without a third-party token -----------
-  # vdirsyncer, khal and DAVx5 speak CalDAV, so this replaces the Google OAuth round trip;
-  # `owner_only` scopes each principal, htpasswd from sops. Client end: `modules/calendar.nix`
-  # and DAVx5 at the tailnet origin — a server nobody subscribes to is the failure written against.
+  # vdirsyncer, khal and DAVx5 speak CalDAV, replacing the Google OAuth round trip; `owner_only`
+  # scopes each principal. Client end: modules/calendar.nix.
   sops.secrets."radicale/password" = {
     sopsFile = ../../modules/secrets.yaml;
     mode = "0400";
@@ -1095,8 +1082,7 @@ in {
 
   # --- Vikunja: tasks, with an API the agents can drive ---------------------
   # Replaces a paid subscription and speaks CalDAV, so due dates sit beside the events in one client.
-  # SQLite on the service's own state directory; the JWT secret is an environment file because
-  # `settings` renders into the world-readable store.
+  # SQLite on its own state dir; the JWT secret is an EnvironmentFile, never the world-readable store.
   sops.secrets."vikunja/jwt-secret" = {
     sopsFile = ../../modules/secrets.yaml;
     mode = "0400";
@@ -1127,9 +1113,8 @@ in {
   # One summary per turn, so a claim can be checked before a parallel edit; the mount below is the
   # store's entire exposure — docs/agent-turns.md.
   services.agentTurns.enable = true;
-  # The outcome lane out of the log: a minutely watcher pushes changed outcomes to the operator on
-  # Telegram (token is the `hermes` sops key, aliased — delphi's own bot keeps `delphi-telegram`).
-  # The shim is loopback here, so the poll needs no TLS or tailnet hop.
+  # The outcome lane out of the log: a minutely watcher pushes changed outcomes to Telegram (`hermes`
+  # sops key; this host's bot keeps `delphi-telegram`). Loopback, so the poll needs no TLS.
   services.xsNotify = {
     enable = true;
     url = "http://127.0.0.1:${toString config.services.agentTurns.port}/v1/events";
@@ -1155,9 +1140,8 @@ in {
   # Public mount OFF: the exploration-phase demo, not a requirement. 8070 brings back the unit and its nginx location together.
   # [[docs/turns-dashboard.md]]
   services.turnsDashboard.publicPort = null;
-  # The store is the fleet's shared memory and lives only here, so it gets a nightly dump off the
-  # host. 03:05 is inside frieren's maintenance window ahead of its 03:28 BurgerNAS and 03:30 local
-  # restic snapshots — those carry the dumps off the box, this only lands them.
+  # The store lives only here, so it gets a nightly dump off the host: 03:05 sits inside frieren's
+  # maintenance window ahead of its 03:28 BurgerNAS and 03:30 restic snapshots, which carry it off.
   services.agentTurns.backup = {
     enable = true;
     pushTo = "${user.name}@${config.fleet.inventory.hosts.frieren.network.tailscale_hostname}:/srv/backup/agent-turns/";
@@ -1224,10 +1208,8 @@ in {
     subtitle = "OCI Ampere A1 · aarch64-linux · NixOS · tailnet DNS 10.99.0.53";
     groups = ["Tailnet services"];
     inherit tailnetHost;
-    # The exposure registry above is the firewall surface, not a card source:
-    # those ports are reached by frieren's nginx under the `*.frieren.lan`
-    # names, while the cards here are the `tailscale serve` mounts. Different
-    # audiences, so no card is derived from the registry.
+    # The exposure registry above is the firewall surface, not a card source: frieren's nginx reaches
+    # those ports under `*.frieren.lan`, while the cards here are the `tailscale serve` mounts.
     includeExposure = false;
     telemetry = {
       enable = true;

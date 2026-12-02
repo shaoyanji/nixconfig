@@ -87,10 +87,20 @@ def _safe_save [data: any, path: string, --force(-f)]: nothing -> nothing {
 # CORE & NIXCONFIG RESUME COMMANDS
 # ============================================================================
 
-# Import resume JSON from local cache, canonical nixconfig lib/matt/, or gist
+def _jobby_appflow_resume [lang: string = "en"] {
+  if $lang == "de" {
+    let p = ($env.APPFLOW_LEBENSLAUF? | default $"($env.HOME)/.config/appflow/lebenslauf.json")
+    if ($p | path exists) { $p } else { null }
+  } else {
+    let p = ($env.APPFLOW_RESUME? | default $"($env.HOME)/.config/appflow/resume.json")
+    if ($p | path exists) { $p } else { null }
+  }
+}
+
+# Import resume JSON from local cache, private AppFlow resume, canonical nixconfig lib/matt/, or gist
 export def "jobby importjson" [
   --lang: string = "en" # "en" (resume.json) or "de" (lebenslauf.json)
-  --from-gist # force fetching from GitHub gist instead of local nixconfig
+  --from-gist # force fetching from GitHub gist instead of local files
 ]: nothing -> record {
   let filename = if $lang == "de" { "lebenslauf.json" } else { "resume.json" }
   if (not $from_gist) and (_has_resume_json $filename) {
@@ -98,10 +108,18 @@ export def "jobby importjson" [
     return (open $filename)
   }
 
+  let private_copy = (_jobby_appflow_resume $lang)
+  if (not $from_gist) and ($private_copy != null) {
+    print -e $"using private ($private_copy)"
+    cp $private_copy $filename
+    return (open $filename)
+  }
+
   let repo = (_jobby_nixconfig_root)
-  let canonical = if $repo != null { $"($repo)/lib/matt/($filename)" } else { "" }
+  let repo_file = if $lang == "de" { "lebenslauf.json" } else { "resume.cv.json" }
+  let canonical = if $repo != null { $"($repo)/lib/matt/($repo_file)" } else { "" }
   if (not $from_gist) and ($canonical != "") and ($canonical | path exists) {
-    print -e $"using canonical ($canonical)"
+    print -e $"using public repo projection ($canonical) — set APPFLOW_RESUME for full private contact details"
     cp $canonical $filename
     return (open $filename)
   }

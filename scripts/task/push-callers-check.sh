@@ -61,12 +61,14 @@ fi
 hits="$(
   {
     for f in scripts/task/*.sh; do
+      [ -e "$f" ] || continue
       case "$f" in
       scripts/task/git-push.sh | scripts/task/push-guard.sh | scripts/task/push-callers-check.sh) continue ;;
       esac
       awk -v F="$f" '!/^[[:space:]]*#/ && /(^|[;&|()])[[:space:]]*(-[[:space:]]+)?git push/ { print F "\t" FNR }' "$f"
     done
     for f in taskfiles/*.yml; do
+      [ -e "$f" ] || continue
       awk -v F="$f" '!/^[[:space:]]*#/ && /(^|[;&|()])[[:space:]]*(-[[:space:]]+)?git push/ { print F "\t" FNR }' "$f"
     done
   } | sort

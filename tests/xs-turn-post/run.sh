@@ -88,12 +88,12 @@ PY
 python3 "$site/shim.py" "$site" &
 server_pid=$!
 port=
-for _ in $(seq 1 50); do
+for _ in $(seq 1 150); do
   if [ -s "$site/port" ]; then port=$(cat "$site/port"); break; fi
   sleep 0.1
 done
 if [ -z "$port" ]; then
-  echo "fixture: the stub shim never bound a port" >&2
+  echo "fixture: the stub shim never bound a port in 15 s" >&2
   exit 2
 fi
 token=$(printf 'x%.0s' $(seq 40))

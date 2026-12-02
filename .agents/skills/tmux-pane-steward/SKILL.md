@@ -201,6 +201,10 @@ Named buffers, the tmux 3.8 client-target trap, and agy's vim editor on Enter:
   `steward-p<N>-…` row collides with any devin brief naming it — close it as `done`
   (pane subject + commit + gate) or, for a route that never landed,
   `OUTCOME="failed: superseded by <new-subject>; route row, no commit"`.
+  **A route whose host is already at the tip is not `failed`**: `HEAD` == `origin/main`
+  with nothing unpushed is a no-op, so close `done` naming that tip commit and the
+  gate run on it — `failed` reads as outstanding work and re-issues the row every
+  ~11 min (measured 2026-12-02 18:23→19:29, four rows, one checkout).
   **`closed:` is not a valid OUTCOME**: `xs-turn-post.sh` accepts only `done`,
   `in_progress`, `blocked: <why>`, `failed: <why>` and aborts the post otherwise
   (verified 2026-12-01 — sixteen lease closes failed on it first). `pane-poll.sh`

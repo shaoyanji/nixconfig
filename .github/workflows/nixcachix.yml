@@ -68,6 +68,12 @@ jobs:
           persist-credentials: false
           submodules: recursive
           token: "${{ secrets.GH_PAT }}"
+      - name: AGENTS.nix within its byte ceiling
+        # First gate in the job: steps after a failure never run, and the comment
+        # census step already skipped this one once on a red it did not cause.
+        # Client-side hooks are opt-in per clone, so notes commits landed over
+        # ceiling twice in one night (e50a433a, 91c5f278). This is the backstop.
+        run: bash scripts/task/agents-ceiling-check.sh
       - name: Check sops recipient drift
         run: bash scripts/task/sops-drift-check.sh --repo-only
       # The cheap gates run here, on every push — doc-only pushes allocate
@@ -92,10 +98,6 @@ jobs:
         # ceiling is in `checks.policies`, but a `task <name>` in a comment is a
         # pointer into `taskfiles/*.yml`, and go-task is the oracle for that set.
         run: nix shell nixpkgs#yq-go -c bash scripts/task/nix-comments.sh
-      - name: AGENTS.nix within its byte ceiling
-        # Client-side hooks are opt-in per clone, so notes commits landed over
-        # ceiling twice in one night (e50a433a, 91c5f278). This is the backstop.
-        run: bash scripts/task/agents-ceiling-check.sh
       - name: Module edges are named, not pathed
         run: bash scripts/task/modules-edges.sh
       - name: Policies hold and classify

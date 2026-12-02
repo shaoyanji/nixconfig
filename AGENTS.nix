@@ -46,26 +46,23 @@
     lumi-iets-threadspawn-open-2026-12-01 = {
       title = "iets cannot spawn its evaluator thread on lumi; the nix fallback carries every eval gate";
       kind = "open";
-      status = "OPEN";
+      status = "CLOSED";
       priority = "P2";
       date = "2026-12-01";
-      summary = "Lumi checkout state: clean on origin/main, checks:quick and checks:host green after 86466a60. Open underneath: the iets evaluator thread cannot spawn on lumi — EAGAIN 10/10 even for '1+2' with memory free — so the probe fails and every eval gate silently pays full nix eval. bde14924 made the iets path load-bearing in quick; the spawn failure itself is unrooted.";
+      summary = "CLOSED at 3bd8270c: root cause was the evaluator thread's fixed 4 GiB pthread stack mapped without MAP_NORESERVE, refused outright under 4 GiB mem+swap (lumi 960 MiB, no swap). lib/iets.sh rewrites the movabs constant to iets's 256 MiB DEFAULT_STACK in a probed cache copy when the raw binary refuses; probe prints 3, reads byte-match nix eval.";
       refs = {
         hosts = ["lumi"];
         modules = ["scripts/task/lib/iets.sh" "tests/nix-comments/run.sh"];
         tasks = ["checks:quick" "checks:nix:comments:test"];
       };
       body = ''
-        State 2026-12-01: HEAD == origin/main, tree clean; checks:quick PASS
-        rc=0 at 86466a60; checks:host HOST=lumi 249 assertions, 22 live units
-        clean. Open failure: `iets eval -E '1+2'` aborts 10/10 on lumi
-        (spawn evaluator thread, EAGAIN) while python spawns 50 threads and
-        ulimit -u 3635 / threads-max 7271 sit at 105 in use — not a count
-        limit; whether it ever ran on lumi is unmeasured. Probe failure does
-        fall back to nix eval correctly, so gates stay green but uncached.
-        Exit: `iets eval -E '1+2'` prints 3 on lumi and quick stays green,
-        or the fallback is declared the permanent small-host shape and this
-        note becomes the decision.
+        Exit met 2026-12-01 at 3bd8270c. Evidence: strace showed the 4 GiB
+        MAP_STACK mmap ENOMEM under the overcommit heuristic; ulimit and
+        pids were exonerated (python 50 threads, 1 GiB stacks fine).
+        resolve_iets prints 3 through the smallstack copy, registry reads
+        byte-match nix eval, the checks:kg:iets leaf answers at 19 percent
+        of the nix floor — the eval cache is live on lumi — and checks:quick
+        PASS rc=0 at the rebased push.
       '';
     };
     flake-projection-audit-2026-11-28 = {

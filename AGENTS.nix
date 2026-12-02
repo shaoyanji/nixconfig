@@ -2712,22 +2712,20 @@
       '';
     };
     lumi-no-backup-open-2026-12-02 = {
-      title = "lumi has no backup; the documented pull lane is not landed";
+      title = "lumi backup pull lane landed; drill and sudoers-apply remain";
       kind = "open";
       status = "OPEN";
       priority = "P2";
       date = "2026-12-02";
-      summary = "No restic on lumi is correct — hosts/lumi.nix designs a Hermes-VM pull of the small valuable set into encrypted off-VM restic — but nothing implements the pull, so the always-on agent host is unbacked-up.";
+      summary = "frieren's restic-backups-lumi-offsite now pulls lumi's small valuable set over tailscale ssh at 02:30 daily into encrypted off-VM restic on BurgerNAS, sentinel-watched; the pin is in lumi-control sudoers-spec. Operator preflight left: sudoers-apply on lumi, key check, one restore drill.";
       refs = {
-        hosts = ["lumi"];
-        modules = ["hosts/lumi.nix"];
+        hosts = ["lumi" "frieren"];
+        modules = ["hosts/lumi.nix" "hosts/frieren/infra-stack.nix"];
       };
       body = ''
-        Audit 2026-12-02: zero restic units either scope, no binary; the
-        valuable set, preflight (sudoers pin, VM restic creds, tailnet key,
-        one restore drill) and target shape are all in hosts/lumi.nix —
-        this note is the pointer, not the spec. Exit: the pull lane runs
-        on a schedule, drill evidenced, job watched.
+        Landed 2026-12-02: declarative restic job, tmpfs-only staging,
+        sentinel watchUnit. Exit: schedule proven by a first snapshot,
+        drill evidenced.
       '';
     };
     egress-lanes-research = {

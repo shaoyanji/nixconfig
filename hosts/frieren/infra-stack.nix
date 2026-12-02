@@ -906,6 +906,15 @@ in {
       "--keep-monthly 6"
       "--keep-yearly 2"
     ];
+
+  # The lumi backup pull lane (hosts/lumi.nix "Backup feasibility"): lumi is a small
+  # Debian VPS whose valuable set is ~15-20 MiB, so frieren pulls a tar stream over
+  # tailscale ssh with the already-authorized hermes@managed-instance key and writes
+  # encrypted snapshots here, to its own repository on the same off-VM vault. The
+  # staging tree is /run — tmpfs, never written to disk — because lumi's ~/.config
+  # carries sops material and secrets may enter only the encrypted repository. The
+  # pinned sudo tar command on lumi is the exact spec scripts/task/lumi-control.sh
+  # sudoers-spec renders; the two must move together.
     backupPrepareCommand = ''
       # Wake the vault over WoL — this unit fires at 02:45, ahead of the DSM
       # 03:25 schedule wake, so a run that outgrew the old 32-minute window
@@ -938,6 +947,55 @@ in {
     '';
     backupCleanupCommand = ''
       echo "=== [$(date)] BurgerNAS backup finished. NAS will shut down at DSM scheduled 04:00. ==="
+    '';
+  };
+
+  services.restic.backups.lumi-offsite = {
+    initialize = true;
+    repository = "sftp:devji@192.168.3.92:/volume1/backup/lumi/restic";
+    passwordFile = config.sops.secrets.restic-password.path;
+    extraOptions = [
+      "sftp.command=${burgernasSftp}"
+    ];
+    paths = ["/run/lumi-pull"];
+    timerConfig = {
+      OnCalendar = "*-*-* 02:30:00";
+      Persistent = true;
+    };
+    pruneOpts = [
+      "--keep-daily 7"
+      "--keep-weekly 4"
+      "--keep-monthly 6"
+    ];
+    backupPrepareCommand = ''
+      # Wake the vault ahead of the 02:45 job — same window, same reasoning.
+      ${pkgs.wakeonlan}/bin/wakeonlan -i 192.168.3.255 90:09:D0:06:C1:EE 2>/dev/null         || ${pkgs.wakeonlan}/bin/wakeonlan 90:09:D0:06:C1:EE 2>/dev/null         || echo "WoL send failed — relying on the NAS's own wake"
+      ONLINE=0
+      for i in $(seq 1 150); do
+        if timeout 3 ${pkgs.bash}/bin/bash -c 'cat < /dev/null > /dev/tcp/192.168.3.92/22' 2>/dev/null; then
+          ONLINE=1
+          break
+        fi
+        sleep 2
+      done
+      if [ "$ONLINE" -ne 1 ]; then
+        echo "ERROR: BurgerNAS SSH unreachable within 300s" >&2
+        exit 1
+      fi
+
+      # Pull lumi's valuable set as one tar stream. Unpack beside the live staging
+      # and swap only on success, so a dropped stream never snapshots a partial tree.
+      rm -rf /run/lumi-pull.new
+      mkdir -p /run/lumi-pull.new
+      if ${pkgs.openssh}/bin/ssh -i /home/devji/.ssh/id_ed25519 -o BatchMode=yes -o ConnectTimeout=15           -o StrictHostKeyChecking=accept-new devji@lumi           'sudo -n /usr/bin/tar -cz -C / --ignore-failed-read etc/nix etc/cloudflared etc/ssh/ssh_host_ed25519_key etc/ssh/ssh_host_ed25519_key.pub var/lib/tailscale home/devji/.zeroclaw home/devji/vaults/personal home/devji/.config home/devji/.ssh/authorized_keys'         | tar -xz -C /run/lumi-pull.new; then
+        rm -rf /run/lumi-pull
+        mv /run/lumi-pull.new /run/lumi-pull
+        echo "lumi pull staged: $(du -sh /run/lumi-pull | cut -f1)"
+      else
+        echo "ERROR: lumi tar pull failed — snapshot aborted, staging untouched" >&2
+        rm -rf /run/lumi-pull.new
+        exit 1
+      fi
     '';
   };
 

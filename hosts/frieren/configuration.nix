@@ -210,6 +210,7 @@ in {
       {unit = "fleet-classification-gate.service";}
       {unit = "kg-ontology-check.service";}
       {unit = "restic-backups-frieren-local.service";}
+      {unit = "restic-backups-lumi-offsite.service";}
       {unit = "restic-backups-frieren-burgernas.service";}
       {unit = "restic-drill.service";}
       {unit = "postgresqlBackup-immich.service";}

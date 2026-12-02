@@ -150,14 +150,16 @@ cmd_debian_status() {
 # absent from the grant: permitting /usr/bin/env under sudo is a full root
 # shell. DEBIAN_FRONTEND crosses env_reset through the env_keep line instead.
 # /usr/bin/true keeps `sudo -n true` a truthful probe of the lane; it
-# escalates nothing. Arguments are pinned verbatim — apt's own options
+# escalates nothing. The pinned tar is the lumi backup pull lane (hosts/lumi.nix
+# "Backup feasibility"): frieren runs it over ssh and the stream lands only in
+# the encrypted restic repository. Arguments are pinned verbatim — apt's own options
 # (APT::Update::Pre-Invoke and friends) are shell-as-root otherwise.
 sudoers_spec() {
   cat <<'SPEC'
 # devji's passwordless sudo is exactly lumi-control's Debian maintenance lane.
 # Canonical source: nixconfig scripts/task/lumi-control.sh (sudoers-spec) —
 # never hand-edit; install with `lumi-control sudoers-apply`.
-devji ALL=(root) NOPASSWD: /usr/bin/true, /usr/bin/apt-get update, /usr/bin/apt-get -y -o Dpkg\:\:Options\:\:\=--force-confdef -o Dpkg\:\:Options\:\:\=--force-confold upgrade, /usr/bin/apt-get -y autoremove
+devji ALL=(root) NOPASSWD: /usr/bin/true, /usr/bin/apt-get update, /usr/bin/apt-get -y -o Dpkg\:\:Options\:\:\=--force-confdef -o Dpkg\:\:Options\:\:\=--force-confold upgrade, /usr/bin/apt-get -y autoremove, /usr/bin/tar -cz -C / --ignore-failed-read etc/nix etc/cloudflared etc/ssh/ssh_host_ed25519_key etc/ssh/ssh_host_ed25519_key.pub var/lib/tailscale home/devji/.zeroclaw home/devji/vaults/personal home/devji/.config home/devji/.ssh/authorized_keys
 Defaults:devji env_keep += "DEBIAN_FRONTEND"
 SPEC
 }

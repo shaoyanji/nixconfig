@@ -47,6 +47,13 @@ tasks:
 
   vera:ssh:
     desc: Open a shell on vera, or run one command with `task vera:ssh -- '<cmd>'`
+    summary: >
+      Works from ANY fleet host. Vera has no Tailscale and no public ssh, and the
+      `lt` CLI that reaches it is a glibc binary NixOS cannot exec, so `vera.sh`
+      runs the lt command and the ssh hop itself on lumi and re-quotes the
+      arguments per hop. On lumi it runs locally. Repairs are two and both are in
+      the `vera-access` skill: refresh the sops token when `vera:status` shows the
+      credential expired, and re-provision when the one-year VPS term lapses.
     cmds:
       - bash scripts/task/vera.sh ssh {{.CLI_ARGS}}
 

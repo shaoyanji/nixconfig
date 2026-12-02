@@ -145,14 +145,38 @@ func (s *server) push() (bool, string) {
 		return false, "no github-token credential"
 	}
 	defer os.Remove(creds)
+	authArgs := []string{"-C", s.cfg.vault, "-c", "credential.helper=store --file=" + creds}
 	out, errOut, code, err := s.run(
 		s.cfg.git,
-		[]string{"-C", s.cfg.vault, "-c", "credential.helper=store --file=" + creds,
-			"push", "--quiet", "origin", "HEAD:refs/heads/" + s.cfg.ref},
+		append(append([]string{}, authArgs...), "push", "--quiet", "origin", "HEAD:refs/heads/"+s.cfg.ref),
 		"", 120*time.Second,
 	)
 	if err == nil && code == 0 {
 		return true, ""
+	}
+	// One rebase-retry for concurrent disjoint commits on origin.
+	if _, _, fCode, fErr := s.run(
+		s.cfg.git,
+		append(append([]string{}, authArgs...), "fetch", "--quiet", "origin", s.cfg.ref),
+		"", 60*time.Second,
+	); fErr == nil && fCode == 0 {
+		if _, _, rCode, rErr := s.run(
+			s.cfg.git,
+			[]string{"-C", s.cfg.vault, "rebase", "--quiet", "FETCH_HEAD"},
+			"", 60*time.Second,
+		); rErr == nil && rCode == 0 {
+			out2, errOut2, code2, err2 := s.run(
+				s.cfg.git,
+				append(append([]string{}, authArgs...), "push", "--quiet", "origin", "HEAD:refs/heads/"+s.cfg.ref),
+				"", 120*time.Second,
+			)
+			if err2 == nil && code2 == 0 {
+				return true, ""
+			}
+			out, errOut = out2, errOut2
+		} else {
+			_, _, _, _ = s.run(s.cfg.git, []string{"-C", s.cfg.vault, "rebase", "--abort"}, "", 30*time.Second)
+		}
 	}
 	message := strings.TrimSpace(errOut)
 	if message == "" {
@@ -164,11 +188,14 @@ func (s *server) push() (bool, string) {
 	return false, message
 }
 
-// record commits one path and pushes, unless the host was configured otherwise.
-func (s *server) record(relative, message string) (map[string]any, error) {
+// record commits one path under the caller's audit identity and pushes.
+func (s *server) record(relative, message, author string) (map[string]any, error) {
 	result := map[string]any{"committed": false, "pushed": false}
 	if !s.cfg.commit {
 		return result, nil
+	}
+	if author == "" {
+		author = "zettel-graph"
 	}
 	if _, _, err := s.git("add", "--", relative); err != nil {
 		return nil, refuse(500, "commit failed: %v", err)
@@ -181,7 +208,7 @@ func (s *server) record(relative, message string) (map[string]any, error) {
 	out, errOut, code, err := s.run(
 		s.cfg.git,
 		[]string{"-C", s.cfg.vault,
-			"-c", "user.name=zettel-graph", "-c", "user.email=zettel-graph@localhost",
+			"-c", "user.name=" + author, "-c", "user.email=" + author + "@localhost",
 			"commit", "--quiet", "--only", "-m", message, "--", relative},
 		"", 60*time.Second,
 	)
@@ -196,6 +223,9 @@ func (s *server) record(relative, message string) (map[string]any, error) {
 		return nil, refuse(500, "commit failed: %s", tail)
 	}
 	result["committed"] = true
+	if sha, code, err := s.git("rev-parse", "--short", "HEAD"); err == nil && code == 0 {
+		result["commit"] = strings.TrimSpace(sha)
+	}
 	if s.cfg.push {
 		pushed, pushErr := s.push()
 		result["pushed"] = pushed
@@ -206,9 +236,12 @@ func (s *server) record(relative, message string) (map[string]any, error) {
 	return result, nil
 }
 
-func (s *server) writeNote(id, text string) (map[string]any, error) {
+func (s *server) writeNote(id, text, author, bearer, subject string) (map[string]any, error) {
 	relative, file, err := s.noteFile(id)
 	if err != nil {
+		return nil, err
+	}
+	if err := s.checkXSClaim(bearer, relative, subject); err != nil {
 		return nil, err
 	}
 	info, statErr := os.Stat(file)
@@ -229,13 +262,16 @@ func (s *server) writeNote(id, text string) (map[string]any, error) {
 		return nil, refuse(500, "writing %s: %v", relative, err)
 	}
 
-	result := map[string]any{"id": relative, "bytes": len([]byte(text))}
-	recorded, err := s.record(relative, "zettel-graph: edit "+relative)
+	result := map[string]any{"id": relative, "bytes": len([]byte(text)), "author": author}
+	recorded, err := s.record(relative, author+": edit "+relative, author)
 	if err != nil {
 		return nil, err
 	}
 	for key, value := range recorded {
 		result[key] = value
+	}
+	if sha, _ := recorded["commit"].(string); bearer != "" && sha != "" {
+		s.postXSTurn(bearer, author, subject, "edited "+relative, relative, sha)
 	}
 	meta, err := s.reexport()
 	if err != nil {
@@ -267,7 +303,36 @@ func (s *server) reexport() (map[string]any, error) {
 	return readMeta(www), nil
 }
 
-func (s *server) createNote(spec map[string]any) (map[string]any, error) {
+func (s *server) handleContext(w http.ResponseWriter, r *http.Request) error {
+	query := strings.TrimSpace(r.URL.Query().Get("q"))
+	if query == "" {
+		return refuse(400, "q parameter is required")
+	}
+	k := 6
+	if rawK := strings.TrimSpace(r.URL.Query().Get("k")); rawK != "" {
+		if parsed, err := strconv.Atoi(rawK); err == nil && parsed >= 1 && parsed <= 20 {
+			k = parsed
+		}
+	}
+	format := strings.TrimSpace(r.URL.Query().Get("format"))
+	args := []string{"scripts/vault_context.py", "--root", ".", "context", query, "-k", strconv.Itoa(k)}
+	ctype := "text/plain; charset=utf-8"
+	if format == "json" {
+		args = append(args, "--json")
+		ctype = "application/json"
+	}
+	out, errOut, code, err := s.run(s.cfg.python, args, s.cfg.vault, 30*time.Second)
+	if err != nil || code != 0 {
+		msg := strings.TrimSpace(errOut)
+		if msg == "" {
+			msg = strings.TrimSpace(out)
+		}
+		return refuse(500, "context query failed: %s", msg)
+	}
+	return sendBytes(w, []byte(out), ctype)
+}
+
+func (s *server) createNote(spec map[string]any, author, bearer, subject string) (map[string]any, error) {
 	title := strings.Join(strings.Fields(specString(spec, "title")), " ")
 	if title == "" {
 		return nil, refuse(400, "a note needs a title")
@@ -289,10 +354,28 @@ func (s *server) createNote(spec map[string]any) (map[string]any, error) {
 		return nil, refuse(400, "type is one of ['zettel', 'moc']")
 	}
 	tags := strings.Join(strings.Fields(strings.ReplaceAll(specString(spec, "tags"), ",", " ")), " ")
+	moc := strings.TrimSpace(specString(spec, "moc"))
+	content := specString(spec, "content")
 
 	args := []string{"scripts/create_note.py", "--title", title, "--type", kind, "--root", "."}
 	if tags != "" {
 		args = append(args, "--tags", strings.ReplaceAll(tags, " ", ","))
+	}
+	if moc != "" {
+		args = append(args, "--moc", moc, "--defer-moc")
+	}
+	if author != "" && author != "zettel-graph" {
+		args = append(args, "--author", author)
+	}
+	if strings.TrimSpace(content) != "" {
+		tmpBody, err := os.CreateTemp("", "zettel-body-*.md")
+		if err != nil {
+			return nil, refuse(500, "staging body: %v", err)
+		}
+		defer os.Remove(tmpBody.Name())
+		_, _ = tmpBody.WriteString(content)
+		tmpBody.Close()
+		args = append(args, "--content", "@"+tmpBody.Name())
 	}
 	out, errOut, code, err := s.run(s.cfg.python, args, s.cfg.vault, 60*time.Second)
 	if err != nil || code != 0 {
@@ -331,21 +414,37 @@ func (s *server) createNote(spec map[string]any) (map[string]any, error) {
 		return nil, refuse(500, "create_note.py reported %s, which is not there", relative)
 	}
 
+	noteID := strings.TrimSuffix(relative, ".md")
 	result := map[string]any{
-		"path": relative, "id": strings.TrimSuffix(relative, ".md"), "bytes": info.Size(),
+		"path": relative, "id": noteID, "bytes": info.Size(), "author": author,
 	}
-	recorded, err := s.record(relative, "zettel-graph: add "+relative)
+	recorded, err := s.record(relative, author+": add "+relative, author)
 	if err != nil {
 		return nil, err
 	}
 	for key, value := range recorded {
 		result[key] = value
 	}
+	if sha, _ := recorded["commit"].(string); bearer != "" && sha != "" {
+		s.postXSTurn(bearer, author, subject, "created "+relative, relative, sha)
+	}
 	meta, err := s.reexport()
 	if err != nil {
 		return nil, err
 	}
 	result["meta"] = meta
+
+	// Best-effort surprise-bridge suggestions for the newly created note.
+	if sugOut, _, sugCode, sugErr := s.run(
+		s.cfg.python,
+		[]string{"scripts/vault_context.py", "--root", ".", "suggest", "--note", noteID, "-k", "3", "--json"},
+		s.cfg.vault, 20*time.Second,
+	); sugErr == nil && sugCode == 0 {
+		var suggested any
+		if json.Unmarshal([]byte(sugOut), &suggested) == nil {
+			result["suggested_links"] = suggested
+		}
+	}
 	return result, nil
 }
 

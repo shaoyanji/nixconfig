@@ -52,11 +52,27 @@
     "/api/graph.json": {
       "get": {
         "summary": "The export the page renders",
-        "description": "Produced by the vault's export_graph.py: nodes, links and meta. A failed export keeps the previous file, so this always describes a real tree.",
+        "description": "Produced by the vault's export_graph.py: nodes, links, suggested_links, radar and meta. A failed export keeps the previous file, so this always describes a real tree.",
         "operationId": "graph",
         "responses": {
           "200": {"description": "The graph export", "content": {"application/json": {"schema": {"type": "object"}}}},
           "404": {"description": "No export has been written yet", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        }
+      }
+    },
+    "/api/context": {
+      "get": {
+        "summary": "BM25 + degree-damped Personalized PageRank context pack",
+        "description": "Returns a compact TOON (default) or JSON context pack seeded by BM25 and expanded 2 hops over the wikilink graph.",
+        "operationId": "context",
+        "parameters": [
+          {"name": "q", "in": "query", "required": true, "schema": {"type": "string"}},
+          {"name": "k", "in": "query", "required": false, "schema": {"type": "integer", "default": 6}},
+          {"name": "format", "in": "query", "required": false, "schema": {"type": "string", "enum": ["toon", "json"], "default": "toon"}}
+        ],
+        "responses": {
+          "200": {"description": "Context pack in TOON or JSON"},
+          "400": {"description": "Missing q parameter", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
         }
       }
     },

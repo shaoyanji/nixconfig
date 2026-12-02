@@ -38,6 +38,57 @@ iets_probe() {
   : >"$marker"
 }
 
+# The evaluator thread asks pthread for MAIN_STACK, a fixed 4 GiB. The room is
+# virtual — evaluation only ever commits touched pages — but glibc maps thread
+# stacks without MAP_NORESERVE, so the overcommit heuristic refuses the mmap
+# outright on a host whose memory + swap is under 4 GiB (lumi: 960 MiB, no
+# swap) however much is free. The constant reaches pthread as a movabs
+# immediate; rewriting every materialisation to 256 MiB (iets's own
+# DEFAULT_STACK, so the fiber accounting stays consistent) is the small-host
+# rescue, and the probe still proves the copy before anything trusts it.
+_iets_patch_smallstack() {
+  local src="$1" dst="$2"
+  command -v python3 >/dev/null 2>&1 || return 1
+  python3 - "$src" "$dst" <<'PY' 2>/dev/null
+import os, sys
+data = bytearray(open(sys.argv[1], 'rb').read())
+needle = b'\x00\x00\x00\x00\x01\x00\x00\x00'  # 4 GiB u64 LE — MAIN_STACK
+repl = (256 << 20).to_bytes(8, 'little')
+sites, i = 0, 0
+while True:
+    j = bytes(data).find(needle, i)
+    if j < 0:
+        break
+    i = j + 1
+    if j >= 2 and data[j - 2] == 0x48 and 0xB8 <= data[j - 1] <= 0xBF:  # movabs r64, imm64
+        data[j:j + 8] = repl
+        sites += 1
+if sites == 0:
+    sys.exit(1)
+tmp = sys.argv[2] + '.tmp'
+open(tmp, 'wb').write(bytes(data))
+os.chmod(tmp, 0o755)
+os.replace(tmp, sys.argv[2])
+PY
+}
+
+# iets_smallstack BIN — the probe failed for the store binary: hand back a
+# 256 MiB-stack copy from the cache when it passes the same probe, fail
+# otherwise. Only ever asked after the real binary refused, so big hosts never
+# pay for it.
+iets_smallstack() {
+  local bin="$1" resolved key patched
+  resolved=$(readlink -f "$bin" 2>/dev/null || printf '%s' "$bin")
+  key=$(printf '%s' "$resolved" | sha1sum | awk '{print $1}')
+  patched="$IETS_CACHE/smallstack-$key"
+  if [ ! -x "$patched" ]; then
+    mkdir -p "$IETS_CACHE" || return 1
+    _iets_patch_smallstack "$resolved" "$patched" || return 1
+  fi
+  iets_probe "$patched" || return 1
+  printf '%s\n' "$patched"
+}
+
 resolve_iets() {
   local repo="${1:-${REPO:-}}" bin
   if [ -n "${IETS_BIN:-}" ]; then
@@ -65,7 +116,10 @@ resolve_iets() {
   fi
   bin="$IETS_CACHE/iets/bin/iets"
   [ -x "$bin" ] || return 1
-  iets_probe "$bin" || return 1
+  if ! iets_probe "$bin"; then
+    iets_smallstack "$bin" || return 1
+    return 0
+  fi
   printf '%s\n' "$bin"
 }
 

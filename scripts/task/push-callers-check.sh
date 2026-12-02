@@ -147,6 +147,7 @@ replay() {
   fi
   if ! printf '%s' "$out" | grep -q -- "$path"; then
     echo "FAIL the replay refused without naming $path" >&2
+    printf '%s\n' "$out" | sed 's/^/    /' >&2
     return 1
   fi
   echo "ok   the past mistake is refused: $sha:$path pushed directly and is named"

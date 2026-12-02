@@ -247,6 +247,15 @@ fallback_providers:
     model: z-ai/glm-5.3:free
     base_url: https://llm.onerouter.pro/v1
     key_env: INFRON_API_KEY
+  # cheapllm sits just above the crowllm lanes (2026-12-01): a PONG completion
+  # answered HTTP 200 in 1.1 s on deepseek-v4.1-flash-1017, the same model id
+  # the other deepseek lanes serve, so it earns a slot ahead of the smaller
+  # crowllm models. The key lives in ai-services-shared-env, mirrored into
+  # modules/secrets.yaml so the drift gate stays green.
+  - provider: custom
+    model: deepseek-v4.1-flash-1017
+    base_url: https://cheapllm.shop/v1
+    key_env: CHEAPLLM_API_KEY
   - provider: custom
     model: nemotron-3-ultra-550b-a55b-uncensored:free
     base_url: https://crowllm.com/v1

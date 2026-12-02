@@ -1,6 +1,6 @@
 ---
 name: cpg-image-publish
-version: 0.2.0
+version: 0.3.0
 author: Shaoyan Ji (shaoyanji), Hermes Agent
 license: MIT
 description: "Generate via cpg, upload to Cloudinary, deploy to pages."
@@ -12,25 +12,23 @@ metadata:
 
 # cpg-image-publish — image generation and publishing pipeline
 
-Class of work: generate images via the cpg chatplayground client, upload them to
-Cloudinary, rebuild `published/urls.tsv` + `manifest.json`, and deploy to
-Cloudflare Pages (bountystash-assets.pages.dev) — nightly slots, wallpapers,
-plates. The base `cpg` skill covers Lane 2 and the publish lane at overview level;
-this page carries the procedures and the gotchas that cost time on repeat runs.
+Class of work: generate via the cpg chatplayground client, upload to Cloudinary,
+rebuild `published/urls.tsv` + `manifest.json`, deploy to Cloudflare Pages
+(bountystash-assets.pages.dev). The base `cpg` skill is the overview; this page is
+the procedure and the gotchas that cost time on repeat runs.
 
 ## Where the tree lives — frieren, not eisen, not delphi
 
 `IMAGES_ROOT` defaults to `/Volumes/data/pics/generated`. **That tree is on
-frieren**; it does not exist on eisen or delphi. ssh to frieren is permitted, a
-local stand-in path is not.
+frieren**, not eisen and not delphi. ssh to frieren is permitted; a stand-in is not.
 
 - Generation and Cloudinary upload are host-independent: the batch script writes
   PNGs where told and uploads each one, so a run elsewhere still produces real
   assets. Staging on another host is fine for the render half only.
-- **Never rebuild or deploy `manifest.json` from a staging tree.** `images:publish`
-  derives the manifest from whatever tree it finds and the live gallery carries
-  1000+ assets, so a manifest built from an empty directory publishes an empty
-  gallery and drops every row. This is the one unrecoverable mistake here.
+- **Never build the manifest from a staging tree.** `images:publish` has a shrink
+  guard, but it compares against the LOCAL `published/manifest.json`, not the live
+  one — an empty tree makes the previous count 0 and the guard waves a collapse
+  through. Seed staging with the fetched live manifest or it protects nothing.
 - Out of reach of the tree: fetch the live `manifest.json`, merge the new rows into
   it, and redeploy the **whole currently-served file set**. A Pages deploy replaces
   the deployment, so any file you omit is deleted: this site also serves
@@ -40,11 +38,25 @@ local stand-in path is not.
 - Tailscale ssh can demand an interactive browser check ("Tailscale SSH requires an
   additional check"): report that prerequisite, never substitute a local tree.
 
+## Titles and tags — the filename IS the taxonomy
+
+`images:publish` sets `title = titleCase(filename)` and builds `tags` by splitting
+the asset path on `/`, `-` and `_`, keeping every token longer than two characters
+(`tagsFor` in `tools/os/internal/image/main.go`). No separate metadata field exists:
+the filename silently becomes both, so naming is the whole taxonomy.
+
+- Name for the taxonomy, never the prompt: `<character>-<scene>-<palette>-<nn>` →
+  "Rei Ayanami Neon Tokyo 01" from `rei-ayanami-neon-tokyo-01.png`, tags `rei,
+  ayanami, neon, tokyo`. Prompt prose in a name yields tag soup — 1345 distinct tags.
+- Three to five tokens, lowercase, ≤ 50 chars, character slug first so one chip finds
+  a whole series. Reuse palette and franchise words verbatim or nothing clusters.
+- Rename BEFORE upload: `cloudinary.sh upload <f> --public-id assets/<lane>/<day>/<slug>`
+  sets the served path, so a late rename leaves URL and title disagreeing.
+
 ## Routing preference (standing rule)
 
-cpg first. The eisen Qwen API (`image-generate`) is a backup only, and only when
-`eisen-service-reachability` verifies eisen online — do not power it on, do not
-assume it is up.
+cpg first. The eisen Qwen API (`image-generate`) is a backup only, gated on
+`eisen-service-reachability` — do not power it on, do not assume it is up.
 
 ## Step 1 — authenticate
 
@@ -70,37 +82,27 @@ cpg image --json -o "<out.png>" "<concrete subject and style prompt>"
   bare fetch), so upload to Cloudinary before reporting it.
 - Not editable, not typographic, not reproducible — same prompt, different pixels.
 
-## Step 3 — rate limiting (429)
+## Step 3 — rate limiting and the hard cap
 
-A `429 RATE_LIMITED` can arrive with allowance left: that is the burst bucket or
-the ten-minute window, not the day.
-
-- Wait `retryAfterMs` from the error body; fixed backoffs are only a fallback.
-- A fourth failure is a spent window — stop and read `cpg usage`.
-- `daily limit of 100` means the day is gone; `lookup … no such host` is a different
-  fault and both are visible before anything leaves the machine.
+A `429` can be the burst bucket, so wait `retryAfterMs` first — but the hard cap is
+**100 images/day**, enforced as `429 QUOTA_EXCEEDED` at exactly 100 while `cpg usage`
+still reports `images.limit: "unlimited"`. Trust `used`, not the limit field. It
+resets 00:00 UTC and does not carry over.
 
 ## Step 4 — upload to Cloudinary
 
-```bash
-bash scripts/task/cloudinary.sh upload <file> --public-id assets/<rel>
-```
-
-Credentials come from sops `CLOUDINARY.{NAME,API.KEY,API.SECRET}` via the script —
-no login, same rights unattended. The delivery URL carries the resize (card,
-thumbnail, retina hero). A failed upload is reported, not fatal: the PNG stays on
-disk and a later publish sends it.
+There is **no upload wrapper script**: `image-gen.sh --batch` reaches
+`image_daily_cli gen-batch`, which uploads each render as it draws it and emits
+`.url`. Credentials are sops `CLOUDINARY.{NAME,API.KEY,API.SECRET}`. A render whose
+`.url` is empty was never uploaded. A hand upload means signing it yourself (sha1
+over the params plus api_secret), and its URL must answer 200 before you count it.
 
 ## Step 5 — rebuild manifest (`task images:publish`)
 
-```bash
-task images:publish
-```
-
 Copies accepted plates into `published/`, uploads each, writes `urls.tsv`, rebuilds
-`manifest.json`. Idempotent per pass (`DRY=1` counts, `FORCE=1` skips merges,
-`REUPLOAD=1` re-sends). The manifest is the contract — a hand-edited one is
-overwritten by the next publish.
+`manifest.json`. Idempotent per pass (`DRY=1` counts, `FORCE=1` skips the shrink
+guard, `REUPLOAD=1` re-sends). The manifest is derived every time — a hand-edited
+one is overwritten by the next publish.
 
 ## Step 6 — deploy to Cloudflare Pages (wrangler PATH)
 
@@ -109,22 +111,21 @@ nix-shell -p wrangler --run "bash scripts/task/pages-deploy.sh <dir> \
   --project-name=bountystash-assets --branch=main"
 ```
 
-`images-publish.sh` calls `pages-deploy.sh` bare and dies with "wrangler is not on
-PATH and nix could not resolve it"; wrap it as above. `pages-deploy.sh` waits until
-the deployment's own pages.dev serves `/` — wrangler's "complete" prints before the
-asset manifest attaches and is not proof. `wrangler login` is a five-minute OAuth
-device grant that cannot refresh unattended; use `CLOUDFLARE.API.TOKEN` from sops
-via `scripts/task/wrangler.sh`.
+`images-publish.sh` calls `pages-deploy.sh` bare and dies without wrangler on PATH;
+wrap it as above. The script waits until pages.dev serves `/` — wrangler's "complete"
+prints before the asset manifest attaches, so it is not proof. `wrangler login` is a
+device grant that cannot refresh unattended: use `CLOUDFLARE.API.TOKEN` from sops.
 
 ## Verification
 
-- New asset present in `published/manifest.json` and `urls.tsv`.
-- pages.dev serves the image (HTTP 200).
-- Never commit the render — publish the Cloudinary delivery URL instead; a PNG in
-  the repo is bytes nobody can resize.
+- New asset in `manifest.json` and `urls.tsv`, count grew and never fell; pages.dev
+  serves it and every pre-existing path still answers 200.
+- Titles prose-free, distinct-tag count flat, the series findable by one chip.
+- Never commit the render — publish the Cloudinary delivery URL instead.
 
 Related: `cpg` (overview), `image-generate` (eisen Qwen backup), `bountystash`
 (Cloudflare Pages control), `prove-it-works` (verify against real artifact).
 
 Truth: `scripts/task/images-publish.sh`, `scripts/task/pages-deploy.sh`,
-`taskfiles/images.yml` — the publish lane; this page is the procedure.
+`taskfiles/images.yml`, `tools/os/internal/image/main.go` — the publish lane and
+the tagging rules; this page is the procedure.

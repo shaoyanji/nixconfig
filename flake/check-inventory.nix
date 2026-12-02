@@ -72,6 +72,7 @@
     "checks:docs:egress" = "leaf";
     "checks:docs:egress:test" = "leaf";
     "checks:docs:links" = "leaf";
+    "checks:docs-build:test" = "leaf";
     "checks:docs:links:test" = "leaf";
     "checks:drv-equality" = "host";
     "checks:drv-equality:test" = "leaf";

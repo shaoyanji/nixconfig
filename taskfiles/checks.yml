@@ -153,6 +153,7 @@ tasks:
       - task: checks:nix:comments
       - task: checks:nix:comments:test
       - task: checks:pins:test
+      - task: checks:docs-build:test
       - task: checks:skills:mirror
       - task: checks:skills:mirror:test
       # `checks:kg:iets` stays out on purpose: it is two uncached full evals
@@ -2785,6 +2786,20 @@ tasks:
       with the refreshed bytes; `--commit` commits the pin paths alone.
     cmds:
       - bash tests/pins/run.sh
+
+  checks:docs-build:test:
+    desc: "Regression fixture for docs-build.sh (exit 2/3/4 keep their names and messages)"
+    summary: >
+      `task docs:build` was a bare `nix build`, so a host without build capacity
+      failed with nix's own line and go-task flattened everything to 201. The
+      fixture stubs `nix` for each failure shape — the max-jobs refusal, a run
+      past DOCS_BUILD_TIMEOUT, an unrelated error, a success — and asserts the
+      script answers exit 2, 3, 4 and 0 with its message; a bare-form control
+      fed the same input must produce neither, so the gate fails the day the
+      script is reverted. Offline, no eval; the bound case costs the guard's
+      own timeout (two seconds) plus slack.
+    cmds:
+      - bash tests/docs-build/run.sh
 
   checks:nix:shell:
     desc: "[gate] Shell inside Nix strings: no expansion read as interpolation, shellcheck clean"

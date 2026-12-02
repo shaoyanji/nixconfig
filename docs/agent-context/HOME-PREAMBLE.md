@@ -104,6 +104,10 @@ task agents:xs:post SUBJECT=<repo>:<task-id> ACTION="landed: ... | gate: checks:
   else's work. A lane with sustained repo work gets its own `git worktree add`.
   A shared-tree incident is an xs turn on `SUBJECT=<repo>:worktree-race`;
   `xs:list` on that subject is the running count.
+  The main checkout is a fast-forward mirror: `task checks:pending-files` (in
+  `checks:quick`) reddens on any untracked, modified or staged path and prints
+  each one, so residue is a leaked lane rather than a slow one. A census exactly
+  at its ceiling is the ratchet's steady state, not residue.
 
 ## Closed loop (run this before blaming the config)
 

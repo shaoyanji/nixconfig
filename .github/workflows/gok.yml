@@ -93,6 +93,7 @@ jobs:
       # minutes of silence and then exit 124, twice. Same rule as nixcachix.yml.
       - uses: cachix/install-nix-action@v30
         with:
+          install_url: https://releases.nixos.org/nix/nix-2.34.3/install
           extra_nix_config: |
             experimental-features = nix-command flakes pipe-operators
             accept-flake-config = false

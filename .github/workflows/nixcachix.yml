@@ -111,6 +111,14 @@ jobs:
         # secrets path. Cheap: policies evaluate from tracked text alone, and the
         # artifact is three lines.
         run: nix build -L .?submodules=1#checks.x86_64-linux.policies
+      - name: Script fixtures pin their named contracts
+        # docs-build.sh's exit codes (2 capacity, 3 bound, 4 nix error) and
+        # pane-watch.sh's pane-state classification are quick-sweep fixtures a
+        # runner can prove offline — both stub what they measure and never eval.
+        # Same shape as the hm-unit-gate fixture below: bare bash after checkout.
+        run: |
+          bash tests/docs-build/run.sh
+          bash tests/pane-watch/run.sh
 
   # The CV link gate, build half. The assertion lives inside the `matt-site`
   # derivation (lib/matt-site.nix): `site-links.sh --gap` then the full pass,

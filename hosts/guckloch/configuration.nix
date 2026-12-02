@@ -8,8 +8,22 @@
 }: {
   imports = [
     self.modules."profiles.sshfs-nas-client"
+    self.modules."profiles.firewall-baseline"
     self.modules."config.authorized-keys"
+    self.modules."ssh-ca"
   ];
+
+  ssh.ca.enable = true;
+
+  services.openssh = {
+    enable = true;
+    settings = {
+      X11Forwarding = false;
+      PermitRootLogin = "no";
+      PasswordAuthentication = false;
+      KbdInteractiveAuthentication = false;
+    };
+  };
 
   wsl.enable = true;
   wsl.defaultUser = user.name;

@@ -47,8 +47,23 @@ q() {
   printf "'%s'" "${1//\'/\'\\\'\'}"
 }
 
+# The jump is lumi by default; when this host IS lumi the hop is a loopback
+# that fails on keys and host keys (measured: `task vera:tools` on lumi dies
+# with host key verification before reaching vera). Compare the jump target
+# against this machine's own tailscale address and skip the hop entirely.
+jump_host=${jump#*@}
+jump_is_self=0
+if [ -n "$jump_host" ] && [ "$(tailscale ip -4 2>/dev/null | head -n 1)" = "$jump_host" ]; then
+  jump_is_self=1
+fi
+
 ssh_lumi() {
-  ssh -o BatchMode=yes -o ConnectTimeout=15 "$jump" "$@"
+  if [ "$jump_is_self" = 1 ]; then
+    # ssh joins argv with spaces into one command string; reproduce that here.
+    bash -c "$*"
+  else
+    ssh -o BatchMode=yes -o ConnectTimeout=15 "$jump" "$@"
+  fi
 }
 
 # Every remote program is handed stdin as a bash script and its arguments

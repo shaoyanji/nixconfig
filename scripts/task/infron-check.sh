@@ -239,8 +239,10 @@ else
       # credential expires 2026-12-31, so the lane is revisited that week. A
       # lane here is the spend decision itself; cantrust.ai is deliberately
       # absent — its completion answers 402 "Insufficient balance", a payment
-      # wall (xpl precedent).
-      *openference.com*DeepSeek-V4.1-Flash-1017-Free |       *runcrate.ai*deepseek-ai/DeepSeek-V4.1-Flash |       *lebrel.ai*lebrel/deepseek-v4.1-flash-uncensored |       *experientiallabs.ai*gpt-6-luna |       *tokenrouter.com*deepseek/deepseek-v4.1-flash-1017-free |       *aihubmix.com*xiaomi-mimo-v2.6-pro-free |       *orcarouter.ai*deepseek/deepseek-v4.1-flash-free |       *orcarouter.ai*orcarouter/free)
+      # wall (xpl precedent). cheapllm.shop's PONG came 2026-12-01, and its
+      # terms charge nothing without a card (free beta; a permanent hourly free
+      # tier after it), so a key there holds no balance to spend.
+      *openference.com*DeepSeek-V4.1-Flash-1017-Free |       *cheapllm.shop*deepseek-v4.1-flash-1017 |       *runcrate.ai*deepseek-ai/DeepSeek-V4.1-Flash |       *lebrel.ai*lebrel/deepseek-v4.1-flash-uncensored |       *experientiallabs.ai*gpt-6-luna |       *tokenrouter.com*deepseek/deepseek-v4.1-flash-1017-free |       *aihubmix.com*xiaomi-mimo-v2.6-pro-free |       *orcarouter.ai*deepseek/deepseek-v4.1-flash-free |       *orcarouter.ai*orcarouter/free)
         ok "fallback $fb_provider/$fb_model is a declared free lane (completion-probed; the declaration above carries each date)"
         continue ;;
     esac

@@ -8738,19 +8738,28 @@
         tasks = ["checks:host"];
       };
       body = ''
-        Delivered without a lumi rebuild or deploy, as required for this lane.
         The HM module declares the existing `agent-turns-token` sops secret,
         observes system and current-user failed/bad-setting units, projects the
         maintenance oneshots into `jobs`, measures generation age, disk and PSI,
         and POSTs schema 1 to `/sentinel/ingest`. `curl --resolve` carries
         `frieren.lan` to frieren's tailnet address because HM cannot write
-        `/etc/hosts`.
-
-        Lumi watches its HM update, GC, vault, memory-sync and
-        maintenance-report units. The first continuity proof is the next
-        activation plus timer run producing `incoming/lumi.json` on frieren; this
-        lane's gate is `task checks:host HOST=lumi`.
+        `/etc/hosts`. Continuity proven: `incoming/lumi.json` updates on cadence.
       '';
+    };
+    sentinel-push-eisen-poseidon-never-arrived = {
+      title = "eisen and poseidon are push-wired but no row has ever arrived";
+      kind = "open";
+      status = "BLOCKED";
+      priority = "P2";
+      date = "2026-12-02";
+      summary = "profiles.sentinel-push landed for both 2026-11-27; incoming/ holds only delphi, lumi, frieren. poseidon is offline 37d per tailscale — host state, explained. eisen's absence is unresolved, possibly booted off-NixOS. delphi+lumi prove ingest works, so this is rollout state, never a ledger defect.";
+      from = ["p1-sentinel-push"];
+      links = ["lumi-sentinel-push-open-2026-12-01"];
+      refs = {
+        hosts = ["eisen" "poseidon"];
+        modules = ["modules/profiles/sentinel-push.nix" "hosts/eisen/configuration.nix" "hosts/poseidon/configuration.nix"];
+        tasks = ["ops:health"];
+      };
     };
     frieren-vdirsyncer-unit-activation = {
       title = "frieren's vdirsyncer unit waits on a switch";

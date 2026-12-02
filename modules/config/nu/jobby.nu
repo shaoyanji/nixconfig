@@ -88,11 +88,12 @@ def _safe_save [data: any, path: string, --force(-f)]: nothing -> nothing {
 # ============================================================================
 
 def _jobby_appflow_resume [lang: string = "en"] {
+  let cfg_dir = ($env.APPFLOW_CONFIG? | default $"($env.HOME)/.config/appflow")
   if $lang == "de" {
-    let p = ($env.APPFLOW_LEBENSLAUF? | default $"($env.HOME)/.config/appflow/lebenslauf.json")
+    let p = ($env.APPFLOW_LEBENSLAUF? | default $"($cfg_dir)/lebenslauf.json")
     if ($p | path exists) { $p } else { null }
   } else {
-    let p = ($env.APPFLOW_RESUME? | default $"($env.HOME)/.config/appflow/resume.json")
+    let p = ($env.APPFLOW_RESUME? | default $"($cfg_dir)/resume.json")
     if ($p | path exists) { $p } else { null }
   }
 }

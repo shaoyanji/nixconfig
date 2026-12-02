@@ -994,8 +994,6 @@ in {
         exit 1
       fi
     '';
-    # tmpfs staging is reclaimable the moment the snapshot closes — 20 MiB of
-    # RAM should not sit resident until the next run.
     backupCleanupCommand = "rm -rf /run/lumi-pull";
   };
 

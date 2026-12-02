@@ -103,19 +103,22 @@ mkdir -p "$tmp/jobby"
 )
 echo "ok   jobby.nu canonical resume show/importjson pass with ls alias"
 
-# 5. Clean error messages + qrdecode url
+# 5. Clean error messages, qrdecode url, and pancakes --max_iters 0 guard
 "$nu_bin" --no-config-file -c "
   use std/assert
   source $repo/modules/config/nu/utils.nu
   source $repo/modules/config/nu/todoist.nu
   source $repo/modules/config/nu/mataroa.nu
+  source $repo/modules/config/nu/llm.nu
   let e1 = (try { improvmx get; \"no-err\" } catch {|e| \$e.msg })
   assert (\$e1 | str contains \"IMPROVMX_API_KEY is required\")
   let e2 = (try { todoist get; \"no-err\" } catch {|e| \$e.msg })
   assert (\$e2 | str contains \"TODOIST_API_TOKEN is not set\")
   let e3 = (try { mget; \"no-err\" } catch {|e| \$e.msg })
   assert (\$e3 | str contains \"MATAROA_BEARER_TOKEN is not set\")
+  let e4 = (try { pancakes \"echo hi\" --max_iters 0; \"no-err\" } catch {|e| \$e.msg })
+  assert (\$e4 | str contains \"--max_iters must be >= 1\")
   let parsed = (\"https://example.com/path?a=1\" | qrdecode url)
   assert (\$parsed.host == \"example.com\")
 "
-echo "ok   utils/todoist/mataroa error guards and qrdecode url pass"
+echo "ok   utils/todoist/mataroa/llm error guards and qrdecode url pass"

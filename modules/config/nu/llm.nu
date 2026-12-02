@@ -660,6 +660,9 @@ export def pancakes [
   --provider: string = "",
   --interpreter: string = ""
 ] {
+  if $max_iters <= 0 {
+    error make {msg: "pancakes: --max_iters must be >= 1"}
+  }
   mut prompt = $"Task: ($task). Write a bash script that does this. Use real bash commands like ls, echo, cat."
 
   for iter in 1..$max_iters {

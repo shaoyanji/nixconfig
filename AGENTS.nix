@@ -2758,6 +2758,11 @@
         51, `us` 34 then 38, `local` 18.3 then 18.6; four streams give 51, 41, 18,
         so the lane is the ceiling. Two mirrors from delphi's own NIC hold 43-52
         at one and at four streams: bulk is a ~50 Mbps line, not gigabit.
+        **US lane measured (2026-12-02, lumi).** Validator first: healthz ok,
+        checks:egress:lanes + broker PASS. POST /v1/fetch lane=us cache off
+        answered upstream_lane=us, no fallback — exit 93.127.139.146, Kansas
+        City US, AS401479 — 1.28 s end to end through delphi:8469; the
+        lane leaves by the exit it names.
       '';
     };
     egress-architecture = {

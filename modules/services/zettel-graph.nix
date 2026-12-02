@@ -387,6 +387,16 @@ in {
           echo "zettel-graph-turns-sync: vault missing sync_agent_turns.py or MOC - Agent Turns.md; skipping"
           exit 0
         fi
+        creds="$(mktemp)"
+        trap 'rm -f "$creds"' EXIT
+        chmod 600 "$creds"
+        printf 'https://x-access-token:%s@github.com\n' "$(cat "$CREDENTIALS_DIRECTORY/github-token")" > "$creds"
+        AUTH=(-c "credential.helper=store --file=$creds")
+        if git -C "${vaultDir}" "''${AUTH[@]}" fetch --quiet origin "${cfg.vault.ref}"; then
+          if git -C "${vaultDir}" merge-base --is-ancestor HEAD FETCH_HEAD; then
+            git -C "${vaultDir}" merge --ff-only --quiet FETCH_HEAD || true
+          fi
+        fi
         (cd "${vaultDir}" && ${python}/bin/python3 scripts/sync_agent_turns.py \
           --root . \
           --url "${cfg.agentTurns.url}/v1/events?limit=200" \
@@ -395,13 +405,15 @@ in {
         if [ -n "$(git -C "${vaultDir}" status --porcelain -- "010 - MOCs/MOC - Agent Turns.md")" ]; then
           git -C "${vaultDir}" add -- "010 - MOCs/MOC - Agent Turns.md"
           git -C "${vaultDir}" -c user.name=zettel-graph -c user.email=zettel-graph@localhost \
-            commit --quiet -m "zettel-graph: daily agent turns sync"
-          creds="$(mktemp)"
-          trap 'rm -f "$creds"' EXIT
-          chmod 600 "$creds"
-          printf 'https://x-access-token:%s@github.com\n' "$(cat "$CREDENTIALS_DIRECTORY/github-token")" > "$creds"
-          git -C "${vaultDir}" -c "credential.helper=store --file=$creds" \
-            push --quiet origin "HEAD:refs/heads/${cfg.vault.ref}" || true
+            commit --quiet --only -m "zettel-graph: daily agent turns sync" -- "010 - MOCs/MOC - Agent Turns.md"
+          if ! git -C "${vaultDir}" "''${AUTH[@]}" push --quiet origin "HEAD:refs/heads/${cfg.vault.ref}"; then
+            if git -C "${vaultDir}" "''${AUTH[@]}" fetch --quiet origin "${cfg.vault.ref}" \
+              && git -C "${vaultDir}" rebase --quiet FETCH_HEAD; then
+              git -C "${vaultDir}" "''${AUTH[@]}" push --quiet origin "HEAD:refs/heads/${cfg.vault.ref}" || true
+            else
+              git -C "${vaultDir}" rebase --abort || true
+            fi
+          fi
           curl -fsS -X POST -H "X-Zettel-Write: 1" "http://127.0.0.1:${toString cfg.port}/api/reload" >/dev/null || true
         fi
       '';

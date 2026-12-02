@@ -1119,7 +1119,8 @@
         `networking.nameservers`).
 
         Half-met 2026-11-24: exp-104 delivers the client half, exp-105 the probe.
-        The zone's second home is compiled but not live: `delphi-dns-front-not-live`.
+        Met 2026-12-02: `dig @100.123.145.53 eisen.lan` answers aa/NOERROR, so the zone's
+        second home is live — `delphi-dns-front-live-2026-12-02`; the client half remains.
 
         Exit: a client with frieren down still resolves public names; `checks:dns:resolver-health` reproduces it.
       '';

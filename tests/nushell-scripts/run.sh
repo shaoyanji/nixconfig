@@ -79,6 +79,8 @@ XDG_RUNTIME_DIR="$tmp" NIXCONFIG_DIR="$repo" "$nu_bin" --no-config-file -c "
   assert (\$missing_err | str contains \"is not set\")
   secrets clear
   assert (not (\$st.cache_file | path exists))
+  assert (\$env.GROQ_API_KEY? == null)
+  assert (\$env.TODOIST_API_TOKEN? == null)
 "
 echo "ok   secrets.nu cache/status/list/get/clear pass with ls alias"
 

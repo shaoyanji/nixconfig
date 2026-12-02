@@ -238,12 +238,22 @@ def --env _load_all_secrets [force_refresh: bool = false] {
   }
 }
 
+def --env _secrets_unset_all [] {
+  let all_keys = (($_SECRETS_YAML_MAP | columns) ++ ($_SOPS_NIX_REL_MAP | columns) | uniq)
+  for k in $all_keys {
+    hide-env --ignore-errors $k
+  }
+  hide-env --ignore-errors NU_SECRETS_LOADED
+  hide-env --ignore-errors NU_SECRETS_STAMP
+}
+
 # Invalidate tmpfs cache and reload secrets into the current shell
 export def --env reload-secrets [] {
   let cache_file = (_secrets_cache_file)
   if ($cache_file | path exists) {
     try { rm -f $cache_file }
   }
+  _secrets_unset_all
   _load_all_secrets true
 }
 
@@ -319,14 +329,13 @@ export def --env "secrets edit" [] {
   reload-secrets
 }
 
-# Remove the tmpfs secrets cache and reset load markers in this shell
+# Remove the tmpfs secrets cache and unset tracked secrets in this shell
 export def --env "secrets clear" [] {
   let cache_file = (_secrets_cache_file)
   if ($cache_file | path exists) {
     rm -f $cache_file
   }
-  hide-env --ignore-errors NU_SECRETS_LOADED
-  hide-env --ignore-errors NU_SECRETS_STAMP
+  _secrets_unset_all
 }
 
 export-env {

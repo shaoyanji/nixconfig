@@ -4991,24 +4991,29 @@
       '';
     };
     delphi-email-archive-retry-switch = {
-      title = "delphi email-archive-import stays red until a switch lands the retry";
+      title = "delphi email-archive-import: the retry landed, nothing left red";
       kind = "open";
-      status = "BLOCKED";
+      status = "DELIVERED";
       priority = "P3";
       date = "2026-11-30";
-      summary = "905bf571 landed the retry ladder, but generation 342 still runs the old importer; only a delphi switch can turn the unit green.";
+      summary = "CLOSED 2026-12-02: generation 345 runs the retried importer; 28 hourly runs green since 2026-11-30 23:05, 0 failures.";
       refs = {
         hosts = ["delphi"];
         modules = ["modules/services/email-archive.nix"];
         tasks = ["checks:host"];
       };
       body = ''
-        `email-archive-import.service` failed on silent transient IMAP reads;
-        hand probes were clean. 905bf571 widened retries, but generation 342
-        still runs the old importer.
+        Last red run was 22:06:51 on 2026-11-30; the switch after it carried
+        b7bbdfcd + 905bf571. The running `.py` shows `RETRY_DELAY_SECONDS` and
+        `attempts=3` on list and read, the sent importer shares that build, and
+        28 runs since are green with `systemctl --failed` empty.
 
-        Exit: `task infra:deploy:host:delphi`, one hourly `Result=success`,
-        then reset-failed.
+        The night's other reds, all already fixed in gen 345: mail-atlas-drain
+        and gemini-tailnet-cert now wait for readiness (d8b4bb18, 1c9b08c4);
+        the 16:40 cluster was one DNS outage under a switch that exited 4;
+        keyd/tika reds are SIGTERM on shutdown.
+
+        Exit: no switch-only residue; re-open only if a run reds again.
       '';
     };
     frieren-postgres-19-readiness = {

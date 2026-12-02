@@ -26,4 +26,6 @@ in {
       cache-size = 1000;
     };
   };
+
+  systemd.services.dnsmasq.after = ["crab-hole.service"];
 }

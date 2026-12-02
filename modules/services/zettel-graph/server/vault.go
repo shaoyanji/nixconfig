@@ -241,7 +241,7 @@ func (s *server) writeNote(id, text, author, bearer, subject string) (map[string
 	if err != nil {
 		return nil, err
 	}
-	if err := s.checkXSClaim(bearer, relative, subject); err != nil {
+	if err := s.checkXSClaim(bearer, author, relative, subject); err != nil {
 		return nil, err
 	}
 	info, statErr := os.Stat(file)

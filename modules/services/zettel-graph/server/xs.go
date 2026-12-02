@@ -81,7 +81,7 @@ type xsEvent struct {
 }
 
 // checkXSClaim queries the local xs shim for live obsidian claims overlapping targetPath.
-func (s *server) checkXSClaim(bearer, targetPath, callerSubject string) error {
+func (s *server) checkXSClaim(bearer, author, targetPath, callerSubject string) error {
 	if s.cfg.xsURL == "" || bearer == "" || targetPath == "" {
 		return nil
 	}
@@ -121,7 +121,7 @@ func (s *server) checkXSClaim(bearer, targetPath, callerSubject string) error {
 		if ev.Outcome == "done" {
 			continue
 		}
-		if callerSubject != "" && ev.Subject == callerSubject {
+		if callerSubject != "" && ev.Subject == callerSubject && ev.Source == author {
 			continue
 		}
 		for _, c := range append(ev.Claims, ev.FilesChanged...) {

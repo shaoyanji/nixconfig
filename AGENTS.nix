@@ -1109,12 +1109,8 @@
         hardware. Second: hand every client both resolvers (router DHCP or
         `networking.nameservers`).
 
-        Half-met 2026-11-24: `profiles.dnsClient` (exp-104) consolidates the
-        client half — aristotle, diogenes and eisen declare VIP + tailnet +
-        public fallback in one option set — and `checks:dns:resolver-health`
-        plus the gatus `dns://` endpoint on delphi (exp-105) probe the resolver
-        as a service. The zone's second home is compiled but not live:
-        `delphi-dns-front-not-live`.
+        Half-met 2026-11-24: exp-104 delivers the client half, exp-105 the probe.
+        The zone's second home is compiled but not live: `delphi-dns-front-not-live`.
 
         Exit: a client with frieren down still resolves public names; `checks:dns:resolver-health` reproduces it.
       '';
@@ -4988,17 +4984,11 @@
         tasks = ["checks:host"];
       };
       body = ''
-        Last red run was 22:06:51 on 2026-11-30; the switch after it carried
-        b7bbdfcd + 905bf571. The running `.py` shows `RETRY_DELAY_SECONDS` and
-        `attempts=3` on list and read, the sent importer shares that build, and
-        28 runs since are green with `systemctl --failed` empty.
-
-        The night's other reds, all already fixed in gen 345: mail-atlas-drain
-        and gemini-tailnet-cert now wait for readiness (d8b4bb18, 1c9b08c4);
-        the 16:40 cluster was one DNS outage under a switch that exited 4;
-        keyd/tika reds are SIGTERM on shutdown.
-
-        Exit: no switch-only residue; re-open only if a run reds again.
+        Last red run 22:06:51 on 2026-11-30; the switch after it carried b7bbdfcd +
+        905bf571 (`RETRY_DELAY_SECONDS`, `attempts=3`). The night's other reds were
+        fixed in the same generation: mail-atlas-drain and gemini-tailnet-cert
+        readiness waits (d8b4bb18, 1c9b08c4), the 16:40 cluster one DNS outage,
+        keyd/tika SIGTERM on shutdown. Re-open only if a run reds again.
       '';
     };
     frieren-postgres-19-readiness = {
@@ -8759,10 +8749,10 @@
     frieren-vdirsyncer-unit-activation = {
       title = "frieren's vdirsyncer unit waits on a switch";
       kind = "open";
-      status = "BLOCKED";
+      status = "SUPERSEDED";
       priority = "P1";
       date = "2026-12-01";
-      summary = "dd886a2f made the ExecStart one line, but the activated 2026-11-30 generation still carries the multiline bash -c, so checks:host HOST=frieren stays red until a switch; the Oct 27 ExecStart drop-in must go with it.";
+      summary = "Claimed the live unit still carried the multiline bash -c and the gate stayed red; the 2026-12-02 audit disproves both. The Oct 27 drop-in removal and switch are the real residue.";
       links = ["delphi-email-archive-retry-switch"];
       refs = {
         hosts = ["frieren"];
@@ -8776,6 +8766,20 @@
           systemctl --user daemon-reload
           systemctl --user reset-failed vdirsyncer.timer
       '';
+    };
+    frieren-vdirsyncer-audit-2026-12-02 = {
+      title = "Audit: vdirsyncer's multiline defect is fixed live; only the Oct 27 drop-in remains";
+      kind = "decision";
+      status = "DELIVERED";
+      date = "2026-12-02";
+      summary = "Live-verified 2026-12-02: the installed unit shows zero bash -c lines and dd886a2f's store path as its base ExecStart, and checks:host HOST=frieren passes — both defect claims stale. Remaining blocker: override.conf still re-points ExecStart at the workaround; removal plus the frieren switch follow the superseded runbook, owned by fleet-triage-operator-window-2026-12-01.";
+      supersedes = ["frieren-vdirsyncer-unit-activation"];
+      links = ["fleet-triage-operator-window-2026-12-01"];
+      refs = {
+        hosts = ["frieren"];
+        modules = ["modules/calendar.nix"];
+        tasks = ["checks:host" "checks:units:home:live"];
+      };
     };
     delphi-dns-front-not-live = {
       title = "Delphi's DNS front is compiled, not live";
@@ -8792,15 +8796,9 @@
         docs = ["docs/dns-failover.md"];
       };
       body = ''
-        Measured 2026-12-02, read-only: resolv.conf is 127.0.0.1, :53 is crab-hole,
-        dnsmasq inactive, /run/current-system predates 51b5424f. `dig @127.0.0.1`
-        returns NOERROR with ANSWER: 0 for frieren.lan, eisen.lan and
-        photos.frieren.lan, and the same on 100.123.145.53 and 10.99.0.53; public
-        names resolve and the blocklist NXDOMAINs there, so the miss is the zone.
-        frieren still answers it (`@100.97.61.65 eisen.lan` is 100.119.172.99).
-
-        Exit: an operator `task infra:rebuild:nixos` on delphi, then the same dig
-        answers 192.168.3.25. Not run here.
+        `dig @100.123.145.53 eisen.lan` (and 10.99.0.53) is empty while frieren answers
+        100.119.172.99; public names resolve and the blocklist NXDOMAINs there, so the
+        miss is the zone alone. After the switch the same dig answers 192.168.3.25.
       '';
     };
   };

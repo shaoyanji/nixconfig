@@ -162,6 +162,8 @@
     "checks:ports" = "leaf";
     "checks:ports:test" = "leaf";
     "checks:pins:test" = "leaf";
+    "checks:pending-files" = "leaf";
+    "checks:pending-files:test" = "leaf";
     "checks:policies" = "leaf";
     "checks:policies:fixtures" = "leaf";
     "checks:postgres:drill" = "leaf";

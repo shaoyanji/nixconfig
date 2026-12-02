@@ -153,6 +153,8 @@ tasks:
       - task: checks:nix:comments
       - task: checks:nix:comments:test
       - task: checks:pins:test
+      - task: checks:pending-files
+      - task: checks:pending-files:test
       - task: checks:docs-build:test
       - task: checks:skills:mirror
       - task: checks:skills:mirror:test
@@ -2795,6 +2797,29 @@ tasks:
       with the refreshed bytes; `--commit` commits the pin paths alone.
     cmds:
       - bash tests/pins/run.sh
+
+  checks:pending-files:
+    desc: "[gate] The checkout carries no uncommitted residue — untracked, modified or staged"
+    summary: >
+      The 2026-12-02 incident: a foreign, unowned file sat untracked in the main
+      checkout for hours while checks:quick ran green — every other gate judges
+      the git tree, so a pending file is invisible to the sweep while `task`
+      executes it. The invariant: the main checkout is a fast-forward mirror,
+      a lane edits in a worktree or commits. Exit 0 clean, 1 residue with each
+      path named. Fixture: tests/pending-files/run.sh — clean passes, the
+      foreign-file tree goes red.
+    cmds:
+      - bash scripts/task/pending-files-check.sh
+
+  checks:pending-files:test:
+    desc: "Regression fixture for checks:pending-files (the foreign-file tree must go red)"
+    summary: >
+      Reproduces the 2026-12-02 tree in a clone of HEAD: the foreign untracked
+      file must fail the gate with its path named, as must a modified tracked
+      file and staged-not-committed bytes, while the clean mirror passes — a
+      gate red on clean would be noise, a gate green on residue is blind.
+    cmds:
+      - bash tests/pending-files/run.sh
 
   checks:docs-build:test:
     desc: "Regression fixture for docs-build.sh (exit 2/3/4 keep their names and messages)"

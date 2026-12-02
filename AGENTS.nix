@@ -8597,13 +8597,17 @@
         clanker processes on lumi, no residue in state/cache/tmp, no
         unbounded user processes, and lumi-home-manager-update — the one
         consumer — is Result=success on a sane timer.
-        Remaining gap, owner operator: the residuals are decisions, not
-        worker-plane defects — Cloudinary/blog publication lanes stay
-        approval-only until the operator probes them, Cloudflare SSH
-        rotation/Access posture is undocumented, and clanker disk consumers
-        plus the trusted-producer closure boundary (input-addressed paths do
-        not authenticate remote output) want reproducible-local verification.
-        No unbounded or residue-leaking worker mechanism remains open here.
+        Remaining gap, owner operator. Re-audited 2026-12-01: the closure
+        boundary is narrower than first recorded — clanker.sh evaluates the
+        expected output locally, refuses an unevaluatable import, verifies
+        path membership and post-import existence, exports only missing
+        paths, and prints the honest caveat that path checks do not
+        authenticate remote contents. Nothing config-side is left to fix:
+        content authenticity wants reproducible-local rebuilds, a design
+        decision that trades away the offload. Cloudinary/blog publication
+        lanes stay approval-only until the operator probes them; Cloudflare
+        SSH rotation/Access posture stays undocumented. All three are
+        operator decisions, not worker-plane defects.
       '';
     };
     xs-action-verb-census = {

@@ -358,7 +358,7 @@ being an eval: `taskfile_graph.py report` is 0.6 s cold, reading only the shards
 | :--- | :--- | ---: | :--- |
 | `kg-graph.sh` file | `HEAD` + `sha1(git diff HEAD)` | ~53 ms with jq | same tree content |
 | `iets` tracing cache | the files an eval read | ~16 ms warm | none of them changed |
-| `KG_BACKEND=zeck` (opt-in) | epoch + Fibonacci doc segments | 589 ms edit / 761 ms hit | only eligible docs changed |
+| `KG_BACKEND=zeck` (rejected) | epoch + Fibonacci doc segments | slower than HEAD+diff on every miss | only eligible docs changed |
 | a resident daemon | the committed graph | ~28 ms | never, on a dirty tree |
 
 The last row is why the daemon went: it could not answer for the tree you are
@@ -366,9 +366,12 @@ editing, which is what the file cache exists for. The middle row is why that fil
 cache stays: one eval serves every caller.
 
 Zeck is a one-shot Elixir CLI, not a daemon; writer locking requires `flock` on PATH.
-Ubuntu VM, 2026-11-19: cold leap 2618 ms; incremental doc edit 589 ms; warm hit 761 ms
-(including BEAM startup). HEAD+diff took 562 ms on that edit and 35 ms warm. `task
-checks:kg:zeck` repeats parity and timings in a disposable worktree. `task ops:kg:zeck`
+It lost its gate: on frieren 2026-12-02 a doc-only miss cost 3154-3714 ms against
+119-2040 ms for HEAD+diff, and a warm hit 1161 ms against 18 ms (Ubuntu VM, 2026-11-19:
+589 ms edit against 562 ms, 761 ms hit against 35 ms — the same loss). `save` is negative
+in every directory, so no `p` clears the Kelly gate and `KG_BACKEND` stays unset; the
+note `kg-zeck-cache` holds the table. `task checks:kg:zeck` still repeats parity and
+timings in a disposable worktree — the one claim the code keeps. `task ops:kg:zeck`
 reports the epoch; `KG_ZECK_EPOCH=10` sets its Fibonacci threshold (55 docs). Core
 changes, doc membership or citation-set changes leap; skills, ideas and the playbook
 stay core.

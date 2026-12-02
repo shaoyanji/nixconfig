@@ -7382,34 +7382,18 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-        Ran the open note as cycle 2026-11-25t, prep-only: no row minted, nothing sent, evidence in
-        ~/.local/state/appflow/followups/2026-11-25-employer-lead-sweep-freebuff.md.
+        Cycle 2026-11-25t, prep-only: no row minted, nothing sent. Per-board counts, the card lists and
+        the ranked leads are in ~/.local/state/appflow/followups/2026-11-25-employer-lead-sweep-freebuff.md.
 
-        Vendor pages first, since the last round read ATS APIs only. Giant Swarm states it has no
-        open positions, so that recheck is a finding. SUSE is on Workday
-        (suse.wd3.myworkdayjobs.com/Jobsatsuse; suse.com/careers is a landing page,
-        jobs.jobvite.com/suse is Jobvite's own vendor page): 17 postings, one in Germany — Premium
-        Support Engineer, posted 2026-11-20. LINBIT's /jobs/ is a stub, two lorem-ipsum cards above
-        a no-openings notice; the prep row blocked on that JD chases placeholder copy.
+        Vendor pages, where the last round read ATS APIs only: Giant Swarm has no open positions; SUSE
+        is on Workday, 17 postings with one German seat (Premium Support Engineer, 2026-11-20);
+        LINBIT's /jobs/ is placeholder copy above a no-openings notice. The four tracked vendors each
+        posted a second req rather than a new employer: B1 Systems, Univention (IT Consultant replaces
+        the tracked role), Open-Xchange, and Proxmox whose new seats are Vienna on-site.
 
-        The four tracked vendors each answered with a second req, not a new employer: B1 Systems
-        lists its Entwickler role alongside Senior Admin Linux/Open Source; Univention's tracked
-        Open Source Software Engineer is gone, IT Consultant replaces it; Open-Xchange publishes
-        Senior DevOps Engineer; Proxmox's new kernel, SDN and support seats are Vienna on-site,
-        the place rule that already parked its Allrounder.
-
-        Stepstone, six lanes one page each: 138 unique ads, 26 at employers the ledger holds by
-        house token (plusserver, Bundesdruckerei, Interhyp, GMX/WEB.DE as the 1&1 mail subsidiary,
-        HxGN, Diehl Defence, ABOUT YOU, Upvest, novomind, STULZ, EWE NETZ, LAIQON, AUGENTIC,
-        BIOTRONIK, Claranet, Pradtke, grinnberg, meinestadt.de, S Rating), plus 17 cards that are
-        staffing firms naming a client.
-
-        New, read in full, minted at scout-2026-11-25t when the hold lifts: GOLDBECK Technologies
-        Platform Engineer (Azure/Kubernetes/Terraform, fit 4, 12-08), EDEKABANK (Senior) DevOps
-        (GCP/Helm/ArgoCD, fit 4, 12-20), SUSS MicroTec Infrastructure & Platform Engineer
-        (HCI/Veeam/MS-SQL, fit 2, 12-17), SCHIFFL IT Cloud Infrastructure Engineer
-        (vSphere/Windows, fit 2, 12-23), SUSE (fit 3). Fabasoft's Kubernetes Consultant is the
-        pass's closest stack match; closes 12-05, inside the hold.
+        Filed at scout-2026-11-25t for minting after the 2026-12-07 hold: GOLDBECK (fit 4, 12-08),
+        EDEKABANK (4, 12-20), SUSS MicroTec (2, 12-17), SCHIFFL (2, 12-23), SUSE (3). Fabasoft closes
+        12-05, inside the hold.
 
         Exit: checks:quick green; the rows land after 2026-12-07.
       '';

@@ -40,7 +40,7 @@
     ".agents/skills/image-generate/SKILL.md" = 58;
     ".agents/skills/infra/SKILL.md" = 61;
     ".agents/skills/instabox/SKILL.md" = 200;
-    ".agents/skills/vera/SKILL.md" = 200;
+    ".agents/skills/vera/SKILL.md" = 190;
     ".agents/skills/vera-devtools/SKILL.md" = 74;
     ".agents/skills/iventoy/SKILL.md" = 110;
     ".agents/skills/job-scout-lane/SKILL.md" = 84;
@@ -67,7 +67,7 @@
     ".agents/skills/philips-tv-cast/SKILL.md" = 135;
     ".agents/skills/pipe-loop/SKILL.md" = 60;
     ".agents/skills/prove-it-works/SKILL.md" = 35;
-    ".agents/skills/qdrant-fleet/SKILL.md" = 89;
+    ".agents/skills/qdrant-fleet/SKILL.md" = 100;
     ".agents/skills/qmd/SKILL.md" = 155;
     ".agents/skills/reasonix/SKILL.md" = 68;
     ".agents/skills/router/SKILL.md" = 68;

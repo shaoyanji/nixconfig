@@ -8535,43 +8535,23 @@
       refs = {
         modules = ["flake/intents.nix" "lib/agent-turns/turns.json" "tests/intents/run.sh"];
         tasks = ["checks:intents" "checks:intents:test"];
-        docs = ["docs/agent-turns.md"];
+        docs = ["docs/agent-turns.md" "docs/action-verbs.md"];
       };
       body = ''
-        Classify before naming a verb (source: `.#intents.gateReport`):
+        Distilled 2026-12-03: the classification table, the per-class folds and
+        the ratchet's cases live in `docs/action-verbs.md`; this body keeps the
+        residual, the ceiling and how it is measured.
 
-        | Class | Prefixes | Normalizes to |
-        | :--- | :--- | :--- |
-        | read/verify | gates, run, bounded | `verified` |
-        | read/verify | level, at, probed, research | `audited` |
-        | outcome | report, diagnosis, premise, close-out | `audit`, `incident`, `no` |
-        | movement | sync, fast-forward, ff, rebase | unassigned |
-        | authority | authorize, authorized | `landed` |
-        | sweep | sweep | `audit` |
-        | noun-first work | prose-change, bug-fix, host-gate | `amended`, `incident`, `verified` |
-        | noun-first work | novel, task-change | kinds, not verbs |
-        | source label | delphi | already a capability |
         Measured, not assumed: `nix eval --impure --json` on `.#intents.gateReport`
-        prints the list; `nix eval --json .#intents.verbs` stays closed at 15.
+        prints the list; `nix eval --json .#intents.verbs` stays closed — no new
+        verb was opened to name a spelling the table already carried.
 
-        Landed 2026-12-03: the ceiling with the census in `flake/intents.nix`,
-        `verbCeilingBroken` naming the failure above it, and the gate printing
-        the ceiling it reads — one number, never two. `checks:intents:test`
-        proves one case per alias, one unnamed prefix, and the ratchet from the
-        census: exactly the ceiling is ok, one above fails naming it.
+        Folded 2026-12-03: `sweep` into `audit`, `authorize` into `landed`, and
+        the noun-first `prose-change`/`bug-fix`/`host-gate` rows into `amended`,
+        `incident` and `verified` — 7 -> 2. `novel` and `task-change` stay kinds.
 
-        Folded the read/verify class: `gates`, `run`, `bounded` into `verified`,
-        `level`, `at`, `probed`, `research` into `audit` — 25 -> 18. Folded the
-        outcome class: `report` into `audit`, `diagnosis` into `incident`,
-        `premise` and `close-out` into `no` — 18 -> 14. The ceiling follows the
-        measured residual each time and is never raised.
-
-        Folded 2026-12-03: `sweep` into `audit`, `authorize` into `landed`,
-        and the noun-first `prose-change`/`bug-fix`/`host-gate` rows into
-        `amended`, `incident` and `verified` — 7 -> 2. Missing: `novel` and
-        `task-change` are noun-first work, so they need kinds, not verbs;
-        `route` has no observed row.
-        Exit met 2026-12-03: 14 at the ceiling 14, strictly below 25; the ratchet never rises.
+        Exit met 2026-12-03: 2 at the ceiling 2, strictly below 25; the ceiling
+        follows each measured residual and is never raised.
       '';
     };
     delphi-dns-front-live-2026-12-02 = {

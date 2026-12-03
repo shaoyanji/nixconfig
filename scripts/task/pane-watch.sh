@@ -26,6 +26,22 @@ export TMUX_TMPDIR="${TMUX_TMPDIR:-/run/user/1000}"
 
 ROOT=$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
 
+# This script reads the LOCAL tmux server, so it only tells the truth on the
+# host the roster names. `[panes]` in inventory.toml is the single declaration
+# (compiled to .#inventory.panes); a copy of the steward cron on another host
+# reports that host's panes as absent and drives nothing. Read straight from the
+# TOML so the guard costs no eval; STRICT=1 turns the warning into a stop for a
+# scheduled job.
+roster_host=$(awk '
+  /^\[panes\]/{f=1; next} /^\[/{f=0}
+  f && /^host[[:space:]]*=/{v=$3; gsub(/"/, "", v); print v; exit}' "$ROOT/inventory.toml" 2>/dev/null || true)
+me=$(hostname -s 2>/dev/null || hostname)
+if [ -n "$roster_host" ] && [ "$roster_host" != "$me" ]; then
+  printf 'pane-watch: the roster [panes] belongs to %s, this is %s — reading the wrong tmux server\n' \
+    "$roster_host" "$me" >&2
+  [ "${STRICT:-0}" = "1" ] && exit 4
+fi
+
 targets=$(tmux list-windows -a -F '#{session_name}:#{window_index}.#{pane_index}|#{pane_current_command}|#{pane_pid}' 2>/dev/null)
 
 if [ -z "$targets" ]; then

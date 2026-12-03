@@ -36,12 +36,20 @@ user. A chat ping of "X is idle / Y needs attention" is the steward slacking.
 
 ## The pane-idle-watch example
 
-`pane-idle-watch` (29bb63f1e2e1, every 2m) runs `pane-watch.sh` and reports each
-pane `BUSY` / `IDLE` / `UNKNOWN`. Converted from `no_agent` script → self-driving
-agent job. Its prompt runs `pane-watch.sh`, routes each IDLE pane's next task
-through `jev-decide classify --provider typesafe`, sends via load-buffer/paste-
-buffer/Enter, lands an xs post, and outputs nothing when all panes are BUSY. It
-loads `tmux-pane-steward`, `agent-pane-session-recovery`, and `jevdecide`.
+`pane-idle-watch` (every 5m) runs `pane-watch.sh` and reports each pane `BUSY` /
+`IDLE` / `UNKNOWN`. Converted from `no_agent` script → self-driving agent job. Its
+prompt reads the roster (`.#inventory.panes`), runs `pane-watch.sh`, routes each
+IDLE pane's next task through `jev-decide`, sends via load-buffer/paste-buffer/
+Enter, lands an xs post, and outputs nothing when all panes are BUSY. It loads
+`tmux-pane-steward`, `agent-pane-session-recovery`, and `jevdecide`.
+
+**The job belongs on the roster's host.** `[panes]` in inventory.toml names one
+host and one session (delphi / `agents` today), and `pane-watch.sh` reads only
+the local tmux server. A copy of the job on any other host stewards that host's
+operator layout instead — measured 2026-12-03: a frieren copy hardcoded
+`ssh-hosts:1–4` and told the agent to ignore `agents:2`/`agents:3`, while delphi,
+the declared host, had no job at all. Derive host and windows from the roster in
+the prompt; never type a window list into it.
 
 ## Updating a steward's prompt in place
 
@@ -94,8 +102,13 @@ or re-schedule the job; the schedule is intact, only the execution row was wedge
   leaves it unable to drive the fix.
 - **Empty output when nothing needs doing.** No condition met, no output — the
   job does not generate noise.
-- **`TMUX_TMPDIR` must be exported in `pane-watch.sh`.** A cron does not
-  inherit it, so `tmux` finds no socket and every pane reports `UNKNOWN`:
+- **The steward cron must live on the roster host.** `pane-watch.sh` warns on
+  stderr when `[panes].host` is not this machine, and `STRICT=1` (what the job
+  uses) exits 4. Reading another host's panes needs that host's tmux server, and
+  an agent that drives a session it cannot see types into nothing.
+- **`TMUX_TMPDIR` must be exported in `pane-watch.sh` and `agents-tmux.sh`.** A
+  cron does not inherit it, so `tmux` finds no socket and every pane reports
+  `UNKNOWN`:
 
   ```bash
   export TMUX_TMPDIR="${TMUX_TMPDIR:-/run/user/1000}"

@@ -14,6 +14,10 @@ set -euo pipefail
 die() { printf 'agents-tmux: %s\n' "$*" >&2; exit 2; }
 command -v tmux >/dev/null || die "tmux is not on PATH"
 
+# A cron or tool shell inherits no TMUX_TMPDIR, and without it tmux looks in
+# /tmp/tmux-<uid> and reports "no tmux server" while the session is alive.
+export TMUX_TMPDIR="${TMUX_TMPDIR:-/run/user/1000}"
+
 # name → session:window_id, matching pane_title (with or without the `~>`
 # prefix the panes here carry) first, then window_name.
 resolve() {

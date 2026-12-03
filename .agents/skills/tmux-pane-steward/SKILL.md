@@ -33,10 +33,19 @@ nudge inside one tick.
 
 ## The pane-idle-watch cron — now a self-driving steward agent job
 
-`pane-idle-watch` (~every 2m) runs `pane-watch.sh` and reports each pane `BUSY` /
+`pane-idle-watch` (every 5m) runs `pane-watch.sh` and reports each pane `BUSY` /
 `IDLE` / `UNKNOWN`. It is a self-driving agent job, not a `no_agent` script: on an
 `IDLE` pane it routes the next task through jev-decide, drives the pane, lands an
 xs post, and delivers to `local` — it does not ping the user.
+
+**It runs on the roster's host, nowhere else.** `[panes]` in inventory.toml
+(compiled to `.#inventory.panes`) declares `host` and `session`; today that is
+delphi / `agents`. `pane-watch.sh` reads the LOCAL tmux server, so a copy of the
+job on another host reports that host's panes as absent and drives nothing —
+frieren carried exactly such a copy on 2026-12-03, with a prompt naming
+`ssh-hosts:1–4` while the roster said delphi. The job's prompt derives the panes
+and the host from the roster and runs `STRICT=1 pane-watch.sh` so a wrong host
+stops instead of reporting.
 
 **Convert pattern** for any `no_agent` monitor: `no_agent=false`, give the cron a
 prompt that calls the monitor and acts, add the relevant skills
@@ -61,10 +70,11 @@ one-line nudges, one consolidated poll; the pane pulls detail from xs itself):
 4. Deliver the routed coordinate, never the task prose: `TARGET=<target>
    SUBJECT=<id> CLAIM=<paths> ACTION=<line> bash scripts/task/pane-nudge.sh`.
    Targets are discovered, never hardcoded: `task agents:tmux` prints the map
-   across both sessions (`agents`, `ssh-hosts`), and a query scoped to one
-   session hides the other's panes. The script clears half-typed input, then
-   load-buffer, paste-buffer, one Enter. This is a *new direction* fed to a pane
-   with no live objective — it is not a nudge (see standing-goal path).
+   for the roster's session (`agents`), and a query scoped to one session hides
+   any other. frieren's `ssh-hosts` session is the operator's own layout, not a
+   steward target. The script clears half-typed input, then load-buffer,
+   paste-buffer, one Enter. This is a *new direction* fed to a pane with no live
+   objective — it is not a nudge (see standing-goal path).
 5. Verify with one consolidated poll: `bash scripts/task/pane-poll.sh` — a single
    `agents:xs:list LIVE=1`, one row per live subject and its age. A pane's newest
    turn is its state; a quiet pane proves nothing either way.

@@ -67,6 +67,7 @@
     ".agents/skills/philips-tv-cast/SKILL.md" = 135;
     ".agents/skills/pipe-loop/SKILL.md" = 60;
     ".agents/skills/prove-it-works/SKILL.md" = 35;
+    ".agents/skills/qdrant-fleet/SKILL.md" = 89;
     ".agents/skills/qmd/SKILL.md" = 155;
     ".agents/skills/reasonix/SKILL.md" = 68;
     ".agents/skills/router/SKILL.md" = 68;

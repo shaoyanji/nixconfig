@@ -27,6 +27,23 @@ exceed lumi's 961 MiB RAM or spend clanker's limited storage. The repo, caches
 and fleet hosts remain the source of truth; a result leaves Vera only when
 copied back or committed elsewhere.
 
+## What vera is for — the offload doctrine (operator-set 2026-12-03)
+
+Vera is the fleet's **stateless batch and browser plane**, never a service
+host: 20 GB ephemeral disk owns nothing durable, but tailnet membership
+(2026-12-03) lets it read and write the tailnet APIs directly.
+
+1. **Browser automation for lumi and delphi's stack and workflow** — the
+   primary role. Chrome-class memory cannot run on lumi's 961 MiB or
+   delphi's 2 OCPU, so any agent-browser/firecrawl need those hosts meet —
+   job boards today, their general web workflows as they grow — runs here.
+2. **Mail triage batch passes** — approved: scoring/linking sweeps over
+   `delphi:8450` (jev-email-cleansing shape, appflow linking) run here
+   instead of on delphi.
+3. **qdrant-fleet weekly email sync** — deployed, see the qdrant-fleet skill.
+4. **Nix builds: strict fallback only** — nixbuild.net is the build plane;
+   vera builds only when that is unavailable.
+
 ## Who may use which lane
 
 - **Any fleet host**: use the `task vera:*` commands below. When a host has no

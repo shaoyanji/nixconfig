@@ -171,7 +171,7 @@ lib.genAttrs systems.work (
       policySoft = id: policiesCtl.policies.${id}.soft or false;
       policyFailing = policiesCtl.ids |> builtins.filter (id: !policiesCtl.policies.${id}.holds && !(policySoft id));
       policySoftFailing = policiesCtl.ids |> builtins.filter (id: !policiesCtl.policies.${id}.holds && policySoft id);
-      policyFailures = epistemicsCtl.overturns policyFailing;
+      policyFailures = epistemicsCtl.inForce policyFailing;
       softReport =
         policySoftFailing
         |> lib.concatMapStrings (
@@ -381,7 +381,7 @@ lib.genAttrs systems.work (
               |> builtins.filter (k: !(builtins.elem k knownKinds))
               |> map (k: "${n}.settles names unknown kind '${k}'")
           );
-        badStanding = declaredSources |> builtins.filter (n: !(builtins.elem epistemicsCtl.sources.${n}.standing ["authored" "snapshot" "unvetted"]));
+        badStanding = declaredSources |> builtins.filter (n: !(builtins.elem epistemicsCtl.sources.${n}.standing ["authored" "recorded" "snapshot" "unvetted"]));
         unreadable = knownKinds |> builtins.filter (k: epistemicsCtl.table.${k}.read == null);
         unlisted =
           (epistemicsCtl.sourceIds |> lib.subtractLists declaredSources)
@@ -440,7 +440,33 @@ lib.genAttrs systems.work (
           else kellyGood.ev;
         kellyIssues =
           lib.optional (kelly.ev == null || kellyEv >= 0.0) "the measured 0.7% shelf hit rate must produce a NEGATIVE Kelly ev; got ${lib.strings.floatToString kellyEv}"
-          ++ lib.optional (kellyGood.ev == null || kellyGoodEv <= 0.0) "the 50% software-behaviour rate must produce a POSITIVE Kelly ev; got ${lib.strings.floatToString kellyGoodEv}";
+          ++ lib.optional (kellyGood.ev == null || kellyGoodEv <= 0.0) "the 50% software-behaviour measurement must produce a POSITIVE Kelly ev ceiling; got ${lib.strings.floatToString kellyGoodEv}"
+          ++ lib.optional kellyGood.go "the biased-high shelf measurement must still REFUSE the spend — a ceiling cannot license Kelly (flake/epistemics.nix bias)"
+          # zim-shelf claims no authority over personal-method, yet the refusal must name the arithmetic — the measurement is why the authority is absent.
+          ++ lib.optional (!(lib.strings.hasInfix "kelly" kelly.why)) "judge personal-method zim-shelf must refuse with the measured Kelly reason, not 'no authority' — a measurement outranks a declaration";
+        # settles vs measurements, both directions: positive ev without authority
+        # or negative ev with it means one is wrong. Biased bounds exempt from the positive half.
+        spendConsistency =
+          epistemicsCtl.spend
+          |> builtins.attrNames
+          |> lib.concatMap (n: let
+            rows = epistemicsCtl.spend.${n};
+          in
+            rows
+            |> builtins.attrNames
+            |> lib.concatMap (k: let
+              row = rows.${k};
+              j = epistemicsCtl.judge k n;
+              settles = builtins.elem k epistemicsCtl.sources.${n}.settles;
+              biased = (row.bias or null) != null;
+            in
+              lib.optional (j.ev != null && j.ev > 0.0 && !biased && !settles) "spend.${n}.${k} measures a POSITIVE ev but ${n} claims no authority over ${k} — either the measurement or the settles list is wrong"
+              ++ lib.optional (j.ev != null && j.ev <= 0.0 && settles) "spend.${n}.${k} measures a NEGATIVE ev but ${n} still claims authority over ${k} — the arithmetic withdrew it, strike the settles entry"));
+        # A frozen source without `vintage` refuses with a hole in the sentence.
+        vintageIssues =
+          declaredSources
+          |> builtins.filter (n: epistemicsCtl.sources.${n}.volatility == "frozen" && !(epistemicsCtl.sources.${n} ? vintage))
+          |> map (n: "${n} is frozen but carries no vintage — when does its silence stop meaning anything?");
         persistIssues = epistemicsCtl.persistable |> map (k: "${k}.persist is empty — an answer with nowhere to live is researched forever");
         evIssues =
           (
@@ -454,6 +480,7 @@ lib.genAttrs systems.work (
                 ++ lib.optional (e.cannot or "" == "") "evidence.${t}.cannot is empty — say what the tier does not prove"
                 ++ lib.optional (e.promote or "" == "") "evidence.${t}.promote is empty — say what would raise it"
                 ++ lib.optional (!(builtins.elem (e.producedBy or "") ["person" "compiler" "machine"])) "evidence.${t}.producedBy must be person/compiler/machine"
+                ++ lib.optional (!(e ? axes) || !builtins.isList e.axes || builtins.any (a: !(builtins.elem a ["existence" "intent"])) e.axes) "evidence.${t}.axes must be a list drawn from existence/intent — the lattice is read off it"
             )
           )
           ++ (
@@ -490,12 +517,14 @@ lib.genAttrs systems.work (
           ++ lib.optional (!(epistemicsCtl.carries "fleet-fact" "resolved")) "a resolved lookup must carry a fleet fact";
         issues =
           badSettles
-          ++ (badStanding |> map (n: "${n}.standing is not authored/snapshot/unvetted"))
+          ++ (badStanding |> map (n: "${n}.standing is not authored/recorded/snapshot/unvetted"))
           ++ (unreadable |> map (k: "no declared source may settle '${k}' — every kind needs an authority, even if it is 'ask a person'"))
           ++ (unlisted |> map (n: "${n} is missing from sourceIds (or declared twice) — ordering would be undefined"))
           ++ routeIssues
           ++ spendIssues
           ++ kellyIssues
+          ++ spendConsistency
+          ++ vintageIssues
           ++ persistIssues
           ++ evIssues
           ++ floorIssues

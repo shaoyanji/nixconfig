@@ -3,21 +3,31 @@
 # reader `task ops:claim:check`, gate `checks.<system>.epistemics`.
 {
   lib,
-  # Where a snapshot was cut. A frozen source's ability to settle a claim about
-  # "now" ends here, and that is a property of the archive, not of the question.
-  asOf ? "2026-11-04",
-  # The Kelly arithmetic is not restated here: flake/daemons.nix owns the formula
-  # and this is its second consumer. Same expression, different unit (tokens
-  # earned against tokens spent, where a daemon earns seconds).
+  # Kelly formula owner: flake/daemons.nix — same expression, tokens here vs seconds there.
   daemons ? import ./daemons.nix {inherit lib;},
 }: let
+  # `vintage` is load-bearing on frozen sources only (a live source's is "now"); the gate in checks.<system>.epistemics refuses a frozen source without one.
   sources = {
+    "fleet-compiled" = {
+      what = "the compiled fleet — .#inventory, the knowledge graph, the module chains as the compiler evaluates them, never a prose copy";
+      standing = "authored";
+      volatility = "live";
+      settles = ["fleet-fact"];
+      routes = {
+        eval = {
+          how = "nix eval --json .#inventory.hosts | jq, or task ops:kg:<noun> for what-touches-what — ask the compiler; grep finds the prose copies this source exists to outrank";
+          cost = 100;
+          offline = true;
+          metered = "none";
+          fanout = true;
+        };
+      };
+    };
     "repo-docs" = {
       what = "this tree — docs/, skills, AGENTS.nix, modules/*.nix";
       standing = "authored";
       volatility = "live";
-      vintage = asOf;
-      settles = ["fleet-fact" "procedure" "decision" "software-behaviour"];
+      settles = ["procedure" "decision" "software-behaviour"];
       routes = {
         local = {
           how = "grep/qmd this tree";
@@ -32,7 +42,6 @@
       what = "the zettelkasten's `## Claim` sections, carrying their own status";
       standing = "authored";
       volatility = "live";
-      vintage = asOf;
       settles = ["personal-method" "decision" "project-fact"];
       routes = {
         local = {
@@ -67,7 +76,6 @@
       what = "the archived mailbox on delphi — every imported message with its plain-text body: what a sender communicated, on what date, to what address";
       standing = "authored";
       volatility = "live";
-      vintage = asOf;
       settles = ["historical-fact"];
       routes.archive-api = {
         how = "curl -s \"$EMAIL_ARCHIVE_API/api/emails-search?q=…\" for the row, then /api/message-body?messageId=… for the one body — never a list dump";
@@ -81,15 +89,11 @@
       what = "a third-party repository's own files at a pinned rev, read through the GitHub API rather than a rendered page";
       standing = "authored";
       volatility = "live";
-      vintage = asOf;
       settles = ["upstream-declaration" "software-behaviour" "config-syntax" "current-release"];
       routes = {
-        # The route is a REPO-WIDE search on purpose. "Ryoku ships no cache" was
-        # answered from one fetch of its flake.nix, where nixConfig would have
-        # listed it — but the substituter is declared in a module and in the
-        # installer, so the answer was wrong and the host's real value (the
-        # retired Ryoku profile's `binaryCache.enable`) went unchecked. A search
-        # across the repository costs one request and cannot miss a module.
+        # REPO-WIDE on purpose: "Ryoku ships no cache" was answered from its
+        # flake.nix alone, but the substituter lived in a module — one file
+        # answering "no" is not evidence. A repo search cannot miss a module.
         "repo-search" = {
           how = "gh api -X GET search/code -f q='<term> repo:<owner>/<repo>' — then read the file at the rev that matched";
           cost = 80;
@@ -119,7 +123,6 @@
       what = "the live internet — unversioned, unattributed, and somebody's quota";
       standing = "unvetted";
       volatility = "live";
-      vintage = asOf;
       settles = ["current-release" "historical-fact" "definition" "software-behaviour" "config-syntax"];
       routes = {
         # Self-hosted SearXNG on the tailnet: ours to fan out, but the engines
@@ -137,11 +140,8 @@
           # A route that cannot answer is declared with `needs`, not assumed to
           # work — this one no longer needs anything.
         };
-        # The same search on envs.net's public instance, for the case the route
-        # above cannot cover at all: delphi down, or a client with no tailnet,
-        # where today there is no search here. HTML ONLY (measured 2026-11-05:
-        # `format=json` is 403 on that instance, the page is 200 with ~23
-        # results in 0.15 s, `a.url_header` and `h3` carry URL and title), so the
+        # Fallback for delphi-down or no tailnet. HTML ONLY (measured 2026-11-05:
+        # format=json 403, page 200, a.url_header/h3 carry URL and title) — the
         # caller pays for a parse and the cost says so.
         "searx-envs" = {
           how = "curl -s 'https://searx.envs.net/search?q=<urlencoded>' and read the result links (a.url_header, h3) — this instance serves no format=json";
@@ -161,25 +161,49 @@
         };
       };
     };
+    # `recorded`: machine-written, accountable to its schema — not an interpretation.
+    "xs-turns" = {
+      what = "the xs turn log on delphi — what an agent did, with its outcome and commits";
+      standing = "recorded";
+      volatility = "live";
+      settles = ["historical-fact"];
+      routes = {
+        list = {
+          how = "task agents:xs:list SUBJECT=... — subject-scoped, never a full dump";
+          cost = 80;
+          offline = false;
+          metered = "none";
+          fanout = true;
+        };
+      };
+    };
+    "sentinel-ledger" = {
+      what = "the fleet-sentinel ledger — job runs, generation age, disk and PSI, machine-written every 15 minutes";
+      standing = "recorded";
+      volatility = "live";
+      settles = ["fleet-state" "historical-fact"];
+      routes = {
+        local = {
+          how = "task ops:health for the gate, task ops:ledger:toon for the events — never the raw jsonl";
+          cost = 50;
+          offline = true;
+          metered = "none";
+          fanout = true;
+        };
+      };
+    };
   };
-  sourceIds = ["repo-docs" "vault-claims" "email-archive" "zim-shelf" "upstream-repo" "web" "jev-decide"];
+  sourceIds = ["fleet-compiled" "repo-docs" "vault-claims" "email-archive" "zim-shelf" "upstream-repo" "web" "jev-decide" "xs-turns" "sentinel-ledger"];
 
   # --- precedence ------------------------------------------------------------
-  # Epistemics outranks policy: a policy is a JUDGMENT ("this protects
-  # something"), a fact is not, so a fact can invalidate a judgment and never the
-  # reverse. The override is itself a fact — `because` says what the rule fails to
-  # protect, `evidence` is what makes that true — so it cannot silence a gate: the
-  # failure is still reported, with the fact attached.
-  # Rationale: AGENTS.nix `epistemics-declared`.
+  # Epistemics outranks policy: a fact can invalidate a judgment, never the
+  # reverse. An override cannot silence a gate — the failure is still reported,
+  # with the fact attached. Rationale: AGENTS.nix `epistemics-declared`.
   overrides = {};
 
   # --- the claim shapes ------------------------------------------------------
-  # `volatility` is a property of the CLAIM: does the answer move on its own?
-  #
-  # `persist` is where the distilled answer is FILED, and it is the reason the
-  # ladder gets cheaper over time: an expensive read that lands in an authored
-  # source is a cheap read forever after. A finding with nowhere to go is a
-  # finding that will be researched again.
+  # `volatility` is the claim's own: does the answer move? `persist` is where the
+  # distilled answer is FILED — a finding with nowhere to go is researched again.
   kinds = {
     "software-behaviour" = {
       volatility = "stable";
@@ -241,6 +265,12 @@
       what = "a compiled fact about these hosts";
       persist = "the compiled source (inventory.toml or the module), never a prose copy";
     };
+    "fleet-state" = {
+      volatility = "moving";
+      evidenceFloor = "resolved";
+      what = "the live state of a host, job or service — true now, stale within the hour";
+      persist = "nothing durable — the ledger is the record; only a recurring failure earns an AGENTS.nix note";
+    };
     "model-label" = {
       volatility = "moving";
       evidenceFloor = "extracted";
@@ -254,24 +284,37 @@
       persist = "an AGENTS.nix note only when it changes what this fleet does; cite the rev, because the project's own file is the record and it moves";
     };
   };
-  kindIds = ["software-behaviour" "config-syntax" "definition" "historical-fact" "current-release" "personal-method" "decision" "project-fact" "procedure" "fleet-fact" "upstream-declaration" "model-label"];
+  kindIds = ["software-behaviour" "config-syntax" "definition" "historical-fact" "current-release" "personal-method" "decision" "project-fact" "procedure" "fleet-fact" "fleet-state" "upstream-declaration" "model-label"];
 
   rankOf = tier:
     if builtins.hasAttr tier evidence
     then evidence.${tier}.rank
     else 99;
 
+  # A lattice, not a rank: existence and intent are independent axes, neither
+  # implies the other. `rank` is display order only; `carries` reads axis
+  # coverage off .#epistemics.evidence — floor "extracted" demands nothing.
+  floorAxes = floor:
+    if floor == "verified"
+    then ["existence" "intent"]
+    else if floor == "asserted"
+    then ["intent"]
+    else if floor == "resolved"
+    then ["existence"]
+    else [];
+
   carries = kind: tier:
     builtins.hasAttr kind kinds
     && builtins.hasAttr tier evidence
-    && rankOf tier <= rankOf kinds.${kind}.evidenceFloor;
+    && builtins.all (a: builtins.elem a evidence.${tier}.axes) (floorAxes kinds.${kind}.evidenceFloor);
 
   canCarry = tier: kindIds |> builtins.filter (k: carries k tier);
 
   standingTier = {
     authored = 0;
-    snapshot = 1;
-    unvetted = 2;
+    recorded = 1;
+    snapshot = 2;
+    unvetted = 3;
   };
   # Whose quota a consultation spends. This is the resource axis: `none` costs
   # nothing but our own CPU, and everything else has a ceiling somebody enforces.
@@ -283,30 +326,43 @@
   };
 
   evidence = {
-    asserted = {
+    verified = {
       rank = 0;
+      axes = ["existence" "intent"];
+      producedBy = "person";
+      what = "a person declared it AND the declaration is wired into the compiled source — the artifact exists and the sentence names it; the declaring act is the person's, the compiler only confirms";
+      cannot = "that the world outside this fleet agrees: verification is internal — the gate proves the wiring, never the wisdom of what was wired";
+      promote = "nothing higher in this lattice — a verified claim is maintained, not promoted, and it decays the day the wiring it names is removed";
+    };
+    asserted = {
+      rank = 1;
+      axes = ["intent"];
       producedBy = "person";
       what = "a person wrote it down; it holds because it was declared, not because a tool confirmed it";
-      cannot = "that the world agrees: an assertion is accountable, not verified — read the artifact it predicts";
-      promote = "the artifact it names exists and is referenced from the compiled source: a task, a module, a gate";
+      cannot = "existence or agreement: an assertion is accountable, not verified — it cannot carry a claim whose floor demands the artifact be looked up";
+      promote = "the artifact it names exists and is referenced from the compiled source — a task, a module, a gate — and it becomes verified";
     };
     resolved = {
-      rank = 1;
+      rank = 2;
+      axes = ["existence"];
       producedBy = "compiler";
       what = "the far end was looked up in a registry and exists; the link is proven, the meaning is not";
-      cannot = "intent or agreement: a resolved id proves the target exists, never that the sentence about it is true";
-      promote = "a person adopts the resolved target in a declaration — asserted is stronger for intent, resolved for existence, and neither is both";
+      cannot = "intent or agreement: a resolved id proves the target exists, never that a person stands behind the sentence about it";
+      promote = "a person adopts the resolved target in a declaration — and it becomes verified, existence and intent both";
     };
     extracted = {
-      rank = 2;
+      rank = 3;
+      axes = [];
       producedBy = "machine";
       what = "a token or an import path matched the text; a candidate for a relation, never a proof";
       cannot = "a relation: the same word can name two things, and an import can sit on a branch no host enables";
       promote = "resolve the match — parse the frontmatter, look the id up in its registry, or read the file — and it becomes the resolved tier";
     };
   };
-  evidenceIds = ["asserted" "resolved" "extracted"];
+  evidenceIds = ["verified" "asserted" "resolved" "extracted"];
 
+  # Content SHAPE, not force: a proposal is decision-shaped at proposal
+  # strength; whether the fleet decided lives in the note's `status`.
   noteClaims = {
     decision = "decision";
     proposal = "decision";
@@ -317,10 +373,8 @@
   };
 
   # --- measured settling rates ----------------------------------------------
-  # Only where somebody ran the measurement. `save` is what going elsewhere would
-  # have cost, so `ev` is in tokens: expected tokens saved minus expected tokens
-  # spent on a miss. A negative `ev` is a source that looks authoritative and is
-  # not worth the money, which is exactly what a 0.7% hit rate is.
+  # Only where somebody ran the measurement: ev = tokens saved minus tokens spent
+  # on a miss. A negative ev is a source that looks authoritative and is not worth it.
   spend = {
     "zim-shelf" = {
       "personal-method" = {
@@ -329,21 +383,19 @@
         measured = "2026-11-04 · every `## Claim` in the vault run verbatim (141): 1 supported";
       };
       "software-behaviour" = {
-        # Selection-biased: eight concrete queries were picked because the shelf
-        # was expected to cover them. Recorded as an upper bound, not a rate.
+        # A ceiling cannot establish the positive expectation Kelly requires;
+        # `judge` refuses on the `bias` field below.
         p = 0.5;
         save = 800.0;
-        measured = "2026-11-04 · 8 concrete software queries, hand-picked (biased high): 4 supported";
+        bias = "high";
+        measured = "2026-11-04 · 8 concrete software queries, hand-picked (biased high): 4 supported — lifting the refusal takes an unbiased sample (queries drawn blind, e.g. from the xs turn log) with `bias` removed";
       };
     };
   };
 
   # --- routes ----------------------------------------------------------------
-  # Cheapest route first: unmetered before metered, then price. A source is only
-  # ever consulted through its preferred route unless a caller overrides it.
-  # `or 99` rather than a crash: an unlabelled `metered` is a mistake the check
-  # reports by name (`routes.<r>.metered must be none/upstream/quota/paid`), and a
-  # missing-attribute error at the sort would hide that message.
+  # Unmetered before metered, then price. `or 99` rather than a crash: an
+  # unlabelled `metered` is named by checks.<system>.epistemics, which a sort-time error would hide.
   preferredRoute = src: let
     ranked =
       (src.routes |> lib.mapAttrsToList (n: v: v // {name = n;}))
@@ -358,7 +410,10 @@
   spendFor = name: kind:
     (spend.${name} or {}).${kind} or null;
 
-  # --- the four refusals -----------------------------------------------------
+  # --- the five refusals -----------------------------------------------------
+  # Order matters: a measurement outranks a declaration — the measured refusal
+  # is the more informative answer regardless of what `settles` says. Unmeasured
+  # pairs permit by default (else every read grounds), so missing ≠ valuable.
   judge = kind: name: let
     src = sources.${name};
     k = kinds.${kind};
@@ -368,20 +423,16 @@
       if s == null
       then null
       else daemons.ev s.p s.save route.cost;
+    # bias=high makes ev a ceiling: negative ceiling is a certain refusal (the
+    # Kelly branch), positive ceiling establishes nothing — no licensed spend.
+    biased = s != null && (s.bias or null) != null;
     base = {
       inherit name;
       inherit (route) cost offline metered fanout how;
       inherit ev;
     };
   in
-    if !(builtins.elem kind src.settles)
-    then
-      base
-      // {
-        go = false;
-        why = "no authority over ${kind}";
-      }
-    else if k.volatility == "moving" && src.volatility == "frozen"
+    if k.volatility == "moving" && src.volatility == "frozen"
     then
       base
       // {
@@ -395,6 +446,20 @@
       // {
         go = false;
         why = "kelly ${lib.strings.floatToString ev}: measured p ${lib.strings.floatToString s.p} does not pay for ${toString route.cost} tokens";
+      }
+    else if !(builtins.elem kind src.settles)
+    then
+      base
+      // {
+        go = false;
+        why = "no authority over ${kind}";
+      }
+    else if biased
+    then
+      base
+      // {
+        go = false;
+        why = "p ${lib.strings.floatToString s.p} is a biased-${s.bias} bound, not a rate — kelly needs an unbiased measurement before this spend is licensed";
       }
     else
       base
@@ -412,7 +477,7 @@
       |> builtins.filter (v: v.go)
       |> lib.sortOn (x: x.key);
     strip = v: {
-      inherit (v) name cost why offline metered fanout ev;
+      inherit (v) name cost why offline metered fanout ev how;
     };
     first =
       if permitted == []
@@ -432,6 +497,8 @@
     # lookup an offline one.
     inherit (kinds.${kind}) persist;
     floor = kinds.${kind}.evidenceFloor;
+    # The lattice in the data, so no consumer re-derives (or ranks) it.
+    floorAxes = floorAxes kinds.${kind}.evidenceFloor;
     evidenceRank = rankOf kinds.${kind}.evidenceFloor;
     order = permitted |> map strip;
     never =
@@ -503,12 +570,11 @@
     }
   ];
 in {
-  inherit sources kinds judge table review samples sourceIds kindIds asOf spend;
-  inherit evidence evidenceIds noteClaims carries canCarry;
+  inherit sources kinds judge table review samples sourceIds kindIds spend;
+  inherit evidence evidenceIds noteClaims carries canCarry floorAxes;
   inherit overrides;
-  # The precedence as a function, so the gate applies it rather than re-deriving
-  # "is this overridden" in a second place.
-  overturns = ids: ids |> builtins.filter (id: !(overrides ? ${id}));
+  # The precedence as a function: returns the ids still in force, overturned ones filtered out.
+  inForce = ids: ids |> builtins.filter (id: !(overrides ? ${id}));
   overturnedBy = id: overrides.${id} or null;
   overturned = overrides |> builtins.attrNames;
   all = samples |> map review;

@@ -116,7 +116,7 @@ tasks:
       claim kind, which cannot, what to do instead. KIND is one of
       `.#epistemics.kindIds`. BUDGET (400) filters `order` only — a price refusal
       is not an authority refusal; `never` says why. Exit 2 on an unknown kind.
-      EVIDENCE=asserted|resolved|extracted asks whether your evidence can carry
+      EVIDENCE=verified|asserted|resolved|extracted asks whether your evidence can carry
       the kind (a decision needs a person, a fleet fact a lookup); a refusal exits
       3 with `evidence.promote`. Emits TOON; FORMAT=json. Permission is not
       coverage: a permitted source that returns nothing does not falsify the claim.
@@ -140,9 +140,10 @@ tasks:
             | toon_emit >&2
           exit 2
         fi
-        # The ladder is read only when a tier was supplied: `evidence.rank` is
-        # weakness order, so a tier carries a kind when its rank is at or below
-        # the kind's floor. Existence of the tier is checked by the same jq.
+        # The lattice is read only when a tier was supplied: a tier carries a
+        # kind when its axes cover the kind's floorAxes (existence/intent —
+        # flake/epistemics.nix), never by rank order. Existence of the tier is
+        # checked by the same jq.
         ev='{}'
         if [ -n "{{.EVIDENCE}}" ]; then
           ev="$(nix eval --json .#epistemics.evidence)"
@@ -157,7 +158,7 @@ tasks:
                  | if $e == null
                    then {tier: $tier, ok: false, floor: $row.floor,
                          why: ("no such evidence tier; declared: " + ($ev | keys | join(", ")))}
-                   else {tier: $tier, ok: ($e.rank <= $row.evidenceRank),
+                   else {tier: $tier, ok: (($row.floorAxes - ($e.axes // [])) | length) == 0,
                          floor: $row.floor, promote: $e.promote}
                    end
                end) as $evidence

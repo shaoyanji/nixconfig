@@ -835,14 +835,17 @@
     kernel-collision-fixture-load-hostage = {
       title = "kernel-collision:test is load-hostage via oom-guard";
       kind = "open";
-      status = "OPEN";
+      status = "DELIVERED";
       priority = "P3";
-      date = "2026-12-02";
-      summary = "2026-12-02: frieren idles at io full avg10 44-71 % from unrelated store work (a 68-min GC scan), so oom-guard aborts evals that are correct — six `checks:host` runs, one reaching assertions:2344. The guard now waits for a window (QUIET_WAIT); re-run the fixture when quiet.";
+      date = "2026-12-03";
+      summary = "2026-12-02: frieren idled at io full avg10 44-71 % from unrelated store work, so oom-guard aborted evals that were correct. The guard now waits for a window (QUIET_WAIT); re-run 2026-12-03 with io avg10=15.79: the fixture passes, no longer load-hostage.";
       refs = {
         modules = ["scripts/task/kernel-collision-check.sh" "tests/kernel-collision/run.sh" "scripts/task/oom-guard.sh"];
         tasks = ["checks:kernel:collision:test"];
       };
+      body = ''
+        Evidence: `task checks:kernel:collision:test` rc=0 — seeded tree collides as designed (eisen COLLIDE, minyx clean), HEAD clean for both, all cases pass. The guard waited rather than aborting, which is the whole fix.
+      '';
     };
     dormant-host-gates = {
       title = "Dormant host gates — minyx and cassini";

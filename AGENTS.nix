@@ -8248,12 +8248,12 @@
     flake-lock-follows-validation = {
       title = "CI's nix 2.24.9 misreads the canonical nested-follows lock shape";
       kind = "proposal";
-      status = "PROPOSED";
+      status = "DELIVERED";
       priority = "P2";
-      date = "2026-12-02";
-      summary = "The census red on main is not a lock defect: nix 2.24.9's nested-follows validation rejects the canonical shape every modern nix writes. Regenerating flake.lock is refuted by experiment; fix by bumping CI's nix or restructuring the kickstart-nixvim input edges.";
+      date = "2026-12-03";
+      summary = "The census red on main was not a lock defect: nix 2.24.9's nested-follows validation rejects the canonical shape every modern nix writes. Fix (a) landed across all four workflows — every install-nix-action pins nix-2.34.3 — and CI is green on the unchanged canonical lock.";
       refs = {
-        modules = [".github/workflows/nixcachix.yml" "flake.nix"];
+        modules = [".github/workflows/nixcachix.yml" ".github/workflows/pages.yml" ".github/workflows/gok.yml" ".github/workflows/cv-links-live.yml" "flake.nix"];
       };
       body = ''
         Evidence, origin/flakelock-follows c8c3f497: a re-resolved lock fails
@@ -8261,11 +8261,18 @@
         writes the same shape every time — plain 'nixvim' edge, the nixpkgs
         follows recorded inside the nixvim node, the canonical schema; the
         tree evals clean under 2.34, 2.36, 2.35.6. Only install-nix-action's
-        default 2.24.9 rejects it. Two fixes, both beyond a lock-only lane:
-        (a) pin a newer nix in install-nix-action — one workflow line,
-        recommended; (b) promote nixvim to a direct root input so the edge
-        becomes a first-class follows array 2.24 accepts — no benefit once
-        (a) lands.
+        default 2.24.9 rejects it.
+
+        Fix (a) landed in three commits on 2026-12-02: 87907b8a pins
+        nix-2.34.3 in nixcachix (PR #30), ad6ae7e4 extends it to
+        cv-links-live and gok, 8115af8e to pages — no workflow still takes
+        install-nix-action's default. The lock shape is untouched (root
+        carries no nixvim edge; the nixvim node records its own follows) and
+        CI validates it green: nixcachix run 47050116952 success on
+        088833a7. Reproduce: grep -A2 install-nix-action .github/workflows/
+        — every hit carries install_url nix-2.34.3.
+        Option (b) — promoting nixvim to a direct root input — stays
+        unneeded: it buys nothing once the pin exists.
       '';
     };
     xs-action-verb-census = {

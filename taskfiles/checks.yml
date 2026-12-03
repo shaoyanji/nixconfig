@@ -737,14 +737,32 @@ tasks:
       - bash tests/egress-flags/run.sh
 
   checks:task-shim:test:
-    desc: Regression fixture for the ~/Taskfile.yml shim (modules/user/task-shim.nix)
+    desc: Fixture and live gate for the ~/Taskfile.yml shim (modules/user/task-shim.nix)
     summary: >
       Rebuilds a temp $HOME with the shipped shim and a Documents/nixconfig
-      symlink at this checkout: `task --list` must exit 0 and name a repo task,
-      and a duplicate flattened include must exit 203 with "multiple tasks" —
-      the collision class the note measured.
+      symlink at this checkout: `task --list` must list a repo task, and a
+      duplicate flattened include must be refused with "multiple tasks" — the
+      collision class the note measured. Live: where $HOME/Taskfile.yml exists
+      it must be a declared store symlink that lists repo tasks, so a hand-made
+      copy left there makes this task exit 1; where no host serves the module
+      the file is absent and this leg is skipped.
     cmds:
       - bash tests/task-shim/run.sh
+      - cmd: |
+          plane="$HOME/Taskfile.yml"
+          if [ ! -e "$plane" ]; then
+            echo "ok   live plane absent (no host serves the module)"
+          elif [ -L "$plane" ] && readlink "$plane" | grep -q '^/nix/store/'; then
+            ( cd "$HOME" && task --list >/dev/null 2>&1 ) || {
+              echo "FAIL live plane: the declared shim does not list repo tasks" >&2
+              exit 1
+            }
+            echo "ok   live plane is the declared shim"
+          else
+            echo "FAIL live plane: $plane is hand-made, not a declared shim" >&2
+            exit 1
+          fi
+        silent: true
 
   checks:services:ports:
     desc: A service record's port must be the port its host's prose states

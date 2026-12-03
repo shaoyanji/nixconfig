@@ -943,9 +943,15 @@
       inlineDates = json.inlineDates or false;
     };
 
+  headshot = pkgs.fetchurl {
+    url = "https://res.cloudinary.com/de1eajx01/image/upload/c_fill,g_face,ar_35:45,w_700/assets/matt/headshot/2026-2027.png";
+    hash = "sha256-4qKP1ZjjfcBeJSKXtO/pG7NXr54urCl4XRqcS1lpCUw=";
+    name = "headshot-2026-2027.png";
+  };
+
   # `typeset` reads the page count from the template's report; `cv-ats-check`
   # re-reads the finished PDF against work/cv.json. Why: docs/cv-ats-compliance.md.
-  cvPdf = name: cvJson:
+  cvPdf = name: cvJson: withPhoto:
     assert lib.assertMsg
     (
       !(lib.any (w: (w.org or "") == "EWE Trading" && (w.period or "") != "2023") (cvJson.work or []))
@@ -954,7 +960,9 @@
     "matt-site: EWE Trading is a three-month 2023 engagement; refusing another period"; let
       # The payload the template reads, named beside the PDF (`lib/cv-ats-site.nix`
       # re-reads the same file through `scripts/task/cv-ats-check.sh`).
-      record = pkgs.writeText "cv-${name}.json" (builtins.toJSON cvJson);
+      record = pkgs.writeText "cv-${name}.json" (builtins.toJSON (
+        cvJson // lib.optionalAttrs withPhoto {photo = "headshot.png";}
+      ));
     in
       (pkgs.runCommand "matt-cv-${name}" {
           nativeBuildInputs = [pkgs.typst pkgs.jq pkgs.poppler-utils pkgs.python3];
@@ -962,6 +970,9 @@
           mkdir -p $out work
           cp ${./matt/cv.typ} work/cv.typ
           cp ${record} work/cv.json
+          ${lib.optionalString withPhoto ''
+            cp ${headshot} work/headshot.png
+          ''}
           # `ua-1` exports a tagged PDF; `scripts/task/cv-ats-check.sh` refuses one
           # that lost its structure tree (`lib/cv-ats-site.nix` builds this).
           typst compile --pdf-standard ua-1 --root work work/cv.typ $out/cv.pdf
@@ -974,12 +985,13 @@
         '')
       // {inherit record;};
 
-  cv = cvPdf "en" (cvData "en");
-  cvDe = cvPdf "de" (cvData "de");
-  cvEnergy = cvPdf "energy" (cvVariantData cvEnergyJson "en");
-  cvEnergyDe = cvPdf "energy-de" (cvVariantData cvEnergyDeJson "de");
-  cvSoftware = cvPdf "software" (cvVariantData cvSoftwareJson "en");
-  cvSoftwareDe = cvPdf "software-de" (cvVariantData cvSoftwareDeJson "de");
+  # Photo on the German variants only; why: `docs/cv-ats-compliance.md`.
+  cv = cvPdf "en" (cvData "en") false;
+  cvDe = cvPdf "de" (cvData "de") true;
+  cvEnergy = cvPdf "energy" (cvVariantData cvEnergyJson "en") false;
+  cvEnergyDe = cvPdf "energy-de" (cvVariantData cvEnergyDeJson "de") true;
+  cvSoftware = cvPdf "software" (cvVariantData cvSoftwareJson "en") false;
+  cvSoftwareDe = cvPdf "software-de" (cvVariantData cvSoftwareDeJson "de") true;
 
   # Every CV this build ships. The installs and the link gate both read this
   # list, so a CV added here without a page linking it fails the build, and the

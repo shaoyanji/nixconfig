@@ -52,7 +52,13 @@
 #let hairline = rgb("#e5e7eb")
 
 // header -------------------------------------------------------------------
-#align(center)[
+// A German CV carries a Bewerbungsfoto and the English ATS CV does not: a
+// parser reads a photo as a block it cannot classify, and the header is what it
+// classifies first. One key switches the layout, and the payload names a file
+// inside the build root, so the compile stays offline (`lib/matt-site.nix` pins
+// the Cloudinary asset by hash and copies it in).
+#let photo = d.at("photo", default: none)
+#let identity = [
   #text(size: if compact { 15.5pt } else { 19pt }, weight: "bold")[#p.name]
   #v(1pt)
   #text(size: if compact { 8pt } else { 9pt }, fill: muted)[#p.title]
@@ -61,6 +67,21 @@
     #p.handle • #p.location.split(" · ").at(0) \
     #d.site • #d.links.at(0, default: "") \
     #d.links.slice(1).join(" • ")
+  ]
+]
+#if photo == none [
+  #align(center)[#identity]
+] else [
+  // 2.6 cm wide is what a one-page CV can pay for without moving a section,
+  // and the asset is already cropped to the 35 x 45 mm the print shops use.
+  #grid(
+    columns: (1fr, auto),
+    column-gutter: 10pt,
+    align: (left + horizon, right + top),
+  )[#identity][
+    // `--pdf-standard ua-1` fails a figure with no alt text, and the CV builds
+    // tagged: the description is the name the header already prints.
+    #box(clip: true, radius: 1.2mm, stroke: 0.4pt + rgb("#d1d5db"), image(photo, width: 2.6cm, alt: "Portrait of " + p.name))
   ]
 ]
 #v(if compact { 1.5pt } else { 6pt })

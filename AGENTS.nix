@@ -8379,6 +8379,28 @@
         tasks = ["ops:health"];
       };
     };
+    sentinel-ledger-eleven-active-hosts-silent = {
+      title = "11 active hosts have no ledger row: 8 never wired, 3 wired but silent";
+      kind = "open";
+      status = "OPEN";
+      priority = "P2";
+      date = "2026-12-03";
+      summary = "checks:sentinel:ledger fails on 11 active hosts. Measured 2026-12-03: eight carry no sentinel module in their host files at all (never enrolled); eisen netbook poseidon are wired but powered off or asleep. The fix is a per-host decision: enroll or descope; never type a row.";
+      links = ["sentinel-push-eisen-poseidon-never-arrived" "lumi-sentinel-push-open-2026-12-01"];
+      refs = {
+        hosts = ["aristotle" "diogenes" "fern" "guckloch" "kellerbench" "minyx" "netbook" "scratch" "stark"];
+        modules = ["modules/profiles/sentinel-push.nix"];
+        tasks = ["checks:sentinel:ledger"];
+      };
+      body = ''
+        Evidence: grep of hosts/<h>/*.nix per host — sentinel module present only in
+        eisen, netbook, poseidon; absent in the other eight. inventory.toml marks all
+        eleven active, so the gate's expectation is correct and the enrollment is the
+        gap. Exit: either each host's feature list gains profiles.sentinel-push (host
+        files, one bounded checks:host each) or the gate's active set is descoped to
+        hosts that are meant to report — decided per host, not wholesale.
+      '';
+    };
     frieren-vdirsyncer-unit-activation = {
       title = "frieren's vdirsyncer unit waits on a switch";
       kind = "open";

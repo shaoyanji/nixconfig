@@ -4,6 +4,10 @@ version: "3"
 # reached through the lt CLI and generated OpenSSH certificate config. The API
 # token itself stays in the Home Manager sops plane; `vera:auth` copies the
 # rendered secret into the stable regular token file lt requires.
+#
+# The fleet's one MCP client file also lives there (~/.config/mcp/servers.json,
+# written from sops by vera:mcp:sync): a dump per agent host is three files
+# that disagree within a month.
 
 tasks:
   vera:cli:
@@ -122,6 +126,29 @@ tasks:
     desc: One page as markdown through vera's firecrawl-local (task vera:scrape -- <url>)
     cmds:
       - bash scripts/task/vera-lane.sh scrape {{.CLI_ARGS}}
+
+  vera:mcp:sync:
+    desc: Write the fleet's one MCP client file on vera from the sops key — no other host holds one
+    summary: >
+      The dump is `~/.config/mcp/servers.json` on vera, mode 0600, in the
+      standard `mcpServers` shape: Magic Patterns over streamable HTTP at
+      `https://mcp.magicpatterns.com/mcp` with a bearer from
+      `magicpatterns-api-key` in `modules/secrets.yaml` and
+      `x-mp-agent-name`. The wire is stdin both ways, the new file is renamed
+      into place, and a dump that fails its own shape check is discarded. Run
+      it again after a key rotation; delphi, frieren and lumi stay empty.
+    cmds:
+      - bash scripts/task/vera-lane.sh mcp sync
+
+  vera:mcp:show:
+    desc: The MCP dump's servers, endpoints and whether a bearer is set — never the key
+    summary: >
+      One block per server with the endpoint, the agent name and
+      `bearer-set`, plus the file and its mode. It proves the file exists and
+      parses; it does not prove the MCP handshake, which is a real tool call
+      from a client on vera.
+    cmds:
+      - bash scripts/task/vera-lane.sh mcp show
 
   vera:vault:
     desc: One allowlisted rbw field, read on lumi (task vera:vault -- appflow/<item> [field])

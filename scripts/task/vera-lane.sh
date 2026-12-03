@@ -16,8 +16,10 @@
 #   jd ID URL             the posting text into $APPFLOW_CONFIG/jd/<id>.txt
 #   vault ITEM [FIELD]    one allowlisted rbw field, read on lumi
 #   auth NAME URL ITEM    save a browser login profile from that vault item
+#   mcp sync|show          the fleet's MCP dump on vera, written from sops
 #
-# Exit 2 = usage, 3 = a stub page (not an ad), 4 = vault locked or refused.
+# Exit 2 = usage, 3 = a stub page (not an ad), 4 = vault locked or refused,
+# 5 = a missing secret or dump, 1 = a write that failed its own check.
 set -uo pipefail
 
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)
@@ -39,6 +41,7 @@ usage: vera-lane.sh <command> [args]
   jd ID URL             the ad text into $APPFLOW_CONFIG/jd/<id>.txt
   vault ITEM [FIELD]    one rbw field (allowlist ${RBW_ALLOW:-appflow/*})
   auth NAME URL ITEM    save an agent-browser login profile from that item
+  mcp sync|show         write or read the fleet MCP dump on vera
 EOF
   exit 2
 }
@@ -243,6 +246,92 @@ REMOTE
     field=${2:-password}
     vault_open "$item"
     ssh_lumi "rbw get --field $(q "$field") $(q "$item")"
+    ;;
+
+  # One MCP client file, on vera, and no second copy anywhere: a dump per agent
+  # host is three files that disagree within a month, and the design roundtrip
+  # only needs one place to read. Granted 2026-12-04 for Magic Patterns.
+  mcp)
+    sub=${1:-show}
+    case "$sub" in
+      sync)
+        command -v sops >/dev/null 2>&1 || {
+          printf 'vera-lane: sops is not installed here, so modules/secrets.yaml cannot be read\n' >&2
+          exit 5
+        }
+        key=$(sops -d --extract '["magicpatterns-api-key"]' "$root/modules/secrets.yaml" 2>/dev/null) || {
+          printf 'vera-lane: modules/secrets.yaml has no readable magicpatterns-api-key\n' >&2
+          exit 5
+        }
+        [ -n "$key" ] || {
+          printf 'vera-lane: magicpatterns-api-key is empty in modules/secrets.yaml\n' >&2
+          exit 5
+        }
+        dump=$(jq -cn --arg auth "Bearer $key" '{
+          mcpServers: {
+            "magic-patterns": {
+              type: "http",
+              url: "https://mcp.magicpatterns.com/mcp",
+              headers: {Authorization: $auth, "x-mp-agent-name": "vera"}
+            }
+          }
+        }')
+        # The dump lands beside the target under umask 077 and is renamed into
+        # place, so a client never reads half a config and a failed shape check
+        # leaves the previous one intact. The key crosses the hop inside this
+        # heredoc: stdin, never argv, never a printed line.
+        {
+          cat <<'REMOTE'
+set -uo pipefail
+dir=$HOME/.config/mcp
+umask 077
+mkdir -p "$dir"
+tmp=$(mktemp "$dir/.servers.json.XXXXXX") || exit 1
+cat >"$tmp" <<'MCP_DUMP'
+REMOTE
+          printf '%s\n' "$dump"
+          cat <<'REMOTE'
+MCP_DUMP
+jq -e '(.mcpServers["magic-patterns"].url // "") == "https://mcp.magicpatterns.com/mcp"
+       and ((.mcpServers["magic-patterns"].headers.Authorization // "") | startswith("Bearer mp_"))' "$tmp" >/dev/null || {
+  rm -f "$tmp"
+  printf 'vera-lane: mcp sync wrote a dump that failed its own shape check\n' >&2
+  exit 1
+}
+chmod 600 "$tmp"
+mv -f "$tmp" "$dir/servers.json"
+printf 'mcp\t%s\nmode\t%s\n' "$dir/servers.json" "$(stat -c '%a' "$dir/servers.json")"
+REMOTE
+        } | run_script
+        ;;
+      show)
+        run_script <<'REMOTE'
+set -uo pipefail
+f="$HOME/.config/mcp/servers.json"
+if [ ! -f "$f" ]; then
+  printf 'vera-lane: no MCP dump at %s — run: task vera:mcp:sync\n' "$f" >&2
+  exit 5
+fi
+jq -e . "$f" >/dev/null 2>&1 || {
+  printf 'vera-lane: %s is not valid JSON\n' "$f" >&2
+  exit 1
+}
+# The bearer is reported as set or unset, never printed: this file holds the
+# fleet's one copy of a live design key.
+jq -r '
+  .mcpServers | to_entries[] |
+  ["server\t" + .key,
+   "url\t" + (.value.url // .value.command // "-"),
+   "agent\t" + (.value.headers["x-mp-agent-name"] // "-"),
+   "auth\t" + (if ((.value.headers.Authorization // "") | startswith("Bearer ")) then "bearer-set" else "none" end)][]
+' "$f"
+printf 'file\t%s\nmode\t%s\n' "$f" "$(stat -c '%a' "$f")"
+REMOTE
+        ;;
+      *)
+        usage
+        ;;
+    esac
     ;;
 
   auth)

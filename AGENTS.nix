@@ -8490,6 +8490,34 @@
         NixOS-only.
       '';
     };
+    magicpatterns-mcp-dump-on-vera-2026-12-04 = {
+      title = "The fleet keeps one MCP client file, on vera";
+      kind = "decision";
+      status = "DELIVERED";
+      priority = "P3";
+      date = "2026-12-04";
+      summary = "Magic Patterns over streamable HTTP is written only to vera's ~/.config/mcp/servers.json, from the sops key magicpatterns-api-key, by task vera:mcp:sync; delphi, frieren and lumi hold no Magic Patterns entry.";
+      refs = {
+        hosts = ["vera"];
+        modules = ["scripts/task/vera-lane.sh" "taskfiles/vera.yml" "modules/secrets.yaml"];
+        tasks = ["vera:mcp:sync"];
+        docs = [".agents/skills/magicpatterns/SKILL.md"];
+      };
+      body = ''
+        An MCP entry per agent host is the same fact in three files, and it
+        drifts: the zed-mcp pilot installed a fragment on every AI chain and no
+        activation consumed it (checks:zed-mcp:chain). One dump on the sandbox
+        host is readable from the others over vera:ssh and costs a rotation one
+        sops write plus one sync.
+
+        The key leaves sops on the calling host and crosses the hop on stdin;
+        the file is renamed into place under umask 077 and fails its own shape
+        check rather than replacing a good dump.
+
+        Exit: broken when a second host configures Magic Patterns, or when
+        vera:mcp:show stops reporting bearer-set after a rotation.
+      '';
+    };
     ops-health-push-host-blind-2026-12-03 = {
       title = "ops:health is permanently red on push-variant hosts though their loop is healthy";
       kind = "open";

@@ -229,6 +229,19 @@ tasks:
     cmds:
       - IMAGES_ROOT={{.IMAGES_ROOT}} ROSTER="{{if .ROSTER}}{{.ROSTER}}{{end}}" bash scripts/task/image-daily.sh round status
 
+  images:favicons:
+    desc: One image to the six favicon PNGs and a multi-size .ico, every size verified
+    summary: >
+      The site-asset path, not the gallery: a portrait or logo becomes the 16, 32,
+      150, 180, 192 and 512 PNGs under their canonical names plus a 48/32/16
+      `favicon.ico`, and `identify` proves every size. The 1024 master is a temp
+      file, so a site repo commits renders and never a 1.5 MB intermediate.
+      `GRAVITY=center` crops a logo, `BG=` matches a dark page. A generated page
+      that must ship no binary uses the inline-SVG route in `lib/site/shell.html`.
+      The procedure and the traps are the `favicons` skill.
+    cmds:
+      - GRAVITY="{{if .GRAVITY}}{{.GRAVITY}}{{end}}" BG="{{if .BG}}{{.BG}}{{end}}" bash scripts/task/favicons.sh "{{.SRC}}" "{{.OUT}}"
+
   images:variants:
     desc: List the superseded renders kept under variants/, and put one back
     summary: >

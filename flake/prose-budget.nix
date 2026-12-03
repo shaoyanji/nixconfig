@@ -30,7 +30,7 @@
     ".agents/skills/dragoncourt/SKILL.md" = 53;
     ".agents/skills/eisen-status/SKILL.md" = 67;
     ".agents/skills/envs/SKILL.md" = 92;
-    ".agents/skills/favicons/SKILL.md" = 112;
+    ".agents/skills/favicons/SKILL.md" = 117;
     ".agents/skills/fleet-sentinel/SKILL.md" = 167;
     ".agents/skills/frieren-offload/SKILL.md" = 88;
     ".agents/skills/google-drive/SKILL.md" = 55;

@@ -1,7 +1,7 @@
 ---
 name: vera
-description: "Use vera-elven-goddess, the LiveTerminal 4 vCPU / 8 GiB Ubuntu sandbox, for Python, npm, Cargo, Go, Nix and browser work that is too heavy for lumi or too storage-constrained for clanker; it is the fleet's browser host for job boards and application pages (agent-browser, firecrawl-local), driven from lumi with rbw as the credential side; includes lt term driving and the sops-to-lt token renewal flow."
-version: 0.3.0
+description: "Pick me when work needs the vera-elven-goddess LiveTerminal sandbox (4 vCPU / 8 GiB Ubuntu 24.04) instead of lumi or clanker: Python, npm, Cargo, Go, Nix, and the fleet's browser host for job boards and application pages."
+version: 0.3.1
 author: Shaoyan Ji (shaoyanji), Devin
 license: MIT
 platforms: [linux]

@@ -26,6 +26,10 @@ A flat vector logo is better as an `.svg` favicon; this page is the raster path.
 
 ## 1. The master
 
+`task images:favicons SRC=<image> OUT=<site>/assets/img/favicons` runs the whole
+pipeline (`scripts/task/favicons.sh`); the commands below are what it does, for
+when the crop needs a hand.
+
 Build one square 1024 px master, with the crop decision made exactly once:
 
 ```bash
@@ -119,4 +123,5 @@ Where the theme exposes an avatar (Jekyll chirpy: `avatar:` in `_config.yml`),
 point it at `android-chrome-512x512.png` instead of rendering a second image: one
 file, two uses, one re-run updates both.
 
-Truth: `lib/site/shell.html` — the inline-SVG route for a page that ships no binary.
+Truth: `scripts/task/favicons.sh`, `taskfiles/images.yml` — the pipeline and its
+task; `lib/site/shell.html` — the inline-SVG route for a page that ships no binary.

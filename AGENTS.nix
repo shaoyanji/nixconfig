@@ -1193,6 +1193,46 @@
         does, `ops:claim:check` asks the caller rather than guessing from text.
       '';
     };
+    epistemics-lattice-kelly = {
+      title = "Evidence is a lattice, measurements outrank declarations, and a biased rate licenses nothing";
+      kind = "decision";
+      status = "DELIVERED";
+      date = "2026-12-03";
+      from = ["epistemics-declared"];
+      summary = "An audit of flake/epistemics.nix found the file's prose more careful than its math: evidence was a total rank the ontology itself contradicted, the negative-Kelly refusal was dead code behind the authority check, and a self-declared biased-high measurement licensed the shelf's main spend. All three are now shape, not convention.";
+      refs = {
+        modules = ["flake/epistemics.nix" "flake/checks.nix"];
+        tasks = ["ops:claim:check"];
+      };
+      body = ''
+        Evidence is a LATTICE on two axes — existence and intent — with a fourth
+        tier `verified` (both). `asserted` no longer carries a resolved floor
+        (its own `cannot` said so all along), `resolved` no longer pretends to
+        intent, and `carries` reads axis coverage, never rank. A claim that is
+        declared AND wired into the compiled source is `verified`; it decays
+        when the wiring is removed.
+
+        `judge` reordered: measured Kelly refusals outrank the `settles` list,
+        because the measurement is why authority is absent — zim-shelf over
+        personal-method now answers "kelly -242.65", not "no authority". A
+        measurement with `bias` is a bound, not a rate: the biased-high 0.5
+        shelf measurement cannot establish positive expectation, so the shelf
+        refuses software-behaviour until an unbiased sample lands. What lifts
+        it is written in the `measured` string itself.
+
+        Authority coverage widened to what the fleet actually reads:
+        `fleet-compiled` (the compiler, never a prose copy — fleet-fact left
+        repo-docs), `xs-turns` and `sentinel-ledger` under a new `recorded`
+        standing, and a `fleet-state` kind for what is true now and stale in an
+        hour. `overturns` is `inForce`; `vintage` is load-bearing on frozen
+        sources only and the gate refuses a frozen source without one.
+
+        Gate: checks.<system>.epistemics — lattice axes validated, Kelly sign
+        both directions, bias refusal, settles/spend consistency in both
+        directions, every kind still settled and persistable. Reader contract
+        unchanged: ops:claim:check EVIDENCE now takes `verified` too.
+      '';
+    };
     closure-budget-coverage = {
       title = "Closure budgets for every measured host";
       kind = "open";

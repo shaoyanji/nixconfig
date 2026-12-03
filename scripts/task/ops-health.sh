@@ -15,10 +15,16 @@
 # A host whose only sentinel is the user-scope push shape (fleet-sentinel-push)
 # can never write the machine-sentinel file, so a missing file is probed against
 # the push timer's last trigger and the push service's last result under the
-# same ceiling before the verdict is called missing.
+# same ceiling before the verdict is called missing. That probe reads
+# systemctl --user, which needs a session bus: a cron or ssh shell has none, so
+# every --user query fails there and a healthy push host was reported as a host
+# with no sentinel at all. When the push units are installed under
+# OPS_HEALTH_PUSH_UNIT_DIR and no user bus answers, the verdict is not
+# applicable — exit 0, with a notice naming the shell that has to verify it.
+# An installed push timer the bus reports as not active is still a failure.
 #
-# Exit: 0 ok, fresh and live units parse; 1 degraded, stale, no sentinel or a
-# live-unit parse failure.
+# Exit: 0 ok, fresh and live units parse, or the push shape is unobservable
+# from this shell; 1 degraded, stale, no sentinel or a live-unit parse failure.
 set -uo pipefail
 
 script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -42,7 +48,13 @@ if [ ! -r "$health" ]; then
   # trigger and the push service's last result, probed here under the same
   # freshness ceiling. OPS_HEALTH_PUSH_PROBE is the fixture seam: "off"
   # forces the no-push path, otherwise "<active>|<result>|<trigger epoch>".
-  push_active="" push_result="" push_epoch=0
+  push_unit_dir=${OPS_HEALTH_PUSH_UNIT_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user}
+  push_unit=$push_unit_dir/fleet-sentinel-push.timer
+  user_bus=""
+  if command -v systemctl >/dev/null 2>&1 && systemctl --user show-environment >/dev/null 2>&1; then
+    user_bus=yes
+  fi
+  push_active="" push_result="" push_epoch=0 push_unobservable=""
   if [ -n "${OPS_HEALTH_PUSH_PROBE:-}" ]; then
     if [ "$OPS_HEALTH_PUSH_PROBE" != off ]; then
       push_active=${OPS_HEALTH_PUSH_PROBE%%|*}
@@ -50,16 +62,25 @@ if [ ! -r "$health" ]; then
       push_result=${probe_rest%%|*}
       push_epoch=${probe_rest#*|}
     fi
-  elif command -v systemctl >/dev/null 2>&1 && systemctl --user is-active --quiet fleet-sentinel-push.timer 2>/dev/null; then
+  elif [ -f "$push_unit" ] && [ -z "$user_bus" ]; then
+    push_unobservable=1
+  elif [ -n "$user_bus" ] && systemctl --user is-active --quiet fleet-sentinel-push.timer 2>/dev/null; then
     push_active=active
     push_result=$(systemctl --user show fleet-sentinel-push.service -p Result --value 2>/dev/null)
     push_trigger=$(systemctl --user show fleet-sentinel-push.timer -p LastTriggerUSec --value 2>/dev/null)
     push_epoch=$(date -d "$push_trigger" +%s 2>/dev/null || echo 0)
+  elif [ -f "$push_unit" ]; then
+    push_unobservable=not-active
   fi
   case "$push_epoch" in
     '' | *[!0-9]*) push_epoch=0 ;;
   esac
-  if [ "$push_active" = active ]; then
+  if [ "$push_unobservable" = 1 ]; then
+    echo "sentinel: not applicable — no machine health file, and this shell has no user systemd bus (cron/ssh) to read fleet-sentinel-push.timer; a push host cannot write the machine file, so its absence is not a failure. Run from a user session to verify the timer."
+  elif [ "$push_unobservable" = not-active ]; then
+    echo "sentinel: push-shape installed but not active — $push_unit exists and the user bus answers, yet the timer is not active: it is not running"
+    health_rc=1
+  elif [ "$push_active" = active ]; then
     now=$(date +%s)
     push_age_min=$(( (now - push_epoch) / 60 ))
     if [ "$push_epoch" -eq 0 ] || [ "$push_age_min" -gt "$max_age_min" ]; then

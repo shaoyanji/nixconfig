@@ -19,6 +19,7 @@ repo="$(cd "$here/../.." && pwd)"
 gate="$repo/scripts/task/ops-health.sh"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
+mkdir -p "$work/no-push-units"
 
 for cmd in bash stat jq; do
   command -v "$cmd" >/dev/null 2>&1 || {
@@ -41,6 +42,7 @@ EXPECTED=(
   "a stale push-shape fails"
   "a failed push run degrades a fresh timer"
   "a malformed probe epoch fails as stale, never crashes"
+  "a push host without a user bus is not-applicable, not red"
   "a nonsense ceiling is refused"
   "a failing live user unit degrades a fresh ok"
   "a clean live user unit keeps a fresh ok green"
@@ -56,8 +58,16 @@ run_gate() {
   shift
   ran+=("$case")
   code=0
+  probe_env=("OPS_HEALTH_PUSH_PROBE=${PUSH_PROBE:-off}")
+  # "absent" leaves the seam unset, so the gate takes its real disk-and-bus
+  # path instead of the forced probe.
+  if [ "${PUSH_PROBE:-}" = absent ]; then
+    probe_env=()
+  fi
   out=$(env OPS_HEALTH_FILE="$work/health.txt" OPS_HEALTH_STATUS="$work/status.json" \
-    OPS_HEALTH_LIVE_UNITS="$work/no-units" OPS_HEALTH_PUSH_PROBE="${PUSH_PROBE:-off}" "$@" bash "$gate" 2>&1) || code=$?
+    OPS_HEALTH_LIVE_UNITS="$work/no-units" \
+    OPS_HEALTH_PUSH_UNIT_DIR="${PUSH_UNIT_DIR:-$work/no-push-units}" \
+    ${probe_env[@]+"${probe_env[@]}"} "$@" bash "$gate" 2>&1) || code=$?
 }
 
 fail() {
@@ -135,6 +145,16 @@ PUSH_PROBE="active|success" run_gate "$case"
 unset PUSH_PROBE
 if [ "$code" != 1 ] || ! grep -q "push-shape stale" <<<"$out" || grep -q "unbound variable" <<<"$out" ; then
   fail "$case" "exit $code, expected 1 stale without a crash"
+fi
+
+case="a push host without a user bus is not-applicable, not red"
+mkdir -p "$work/push-units"
+: >"$work/push-units/fleet-sentinel-push.timer"
+rm -f "$work/health.txt"
+PUSH_PROBE=absent run_gate "$case" OPS_HEALTH_PUSH_UNIT_DIR="$work/push-units" \
+  DBUS_SESSION_BUS_ADDRESS="unix:path=$work/no-such-bus" XDG_RUNTIME_DIR="$work/no-runtime"
+if [ "$code" != 0 ] || ! grep -q "not applicable" <<<"$out" ; then
+  fail "$case" "exit $code, expected 0 with not-applicable"
 fi
 
 case="a nonsense ceiling is refused"

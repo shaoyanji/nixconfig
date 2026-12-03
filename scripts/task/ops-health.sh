@@ -12,6 +12,11 @@
 # live mode over them. That state exists only on the running machine, never in
 # CI; hosts without user units or systemd-analyze skip that half.
 #
+# A host whose only sentinel is the user-scope push shape (fleet-sentinel-push)
+# can never write the machine-sentinel file, so a missing file is probed against
+# the push timer's last trigger and the push service's last result under the
+# same ceiling before the verdict is called missing.
+#
 # Exit: 0 ok, fresh and live units parse; 1 degraded, stale, no sentinel or a
 # live-unit parse failure.
 set -uo pipefail
@@ -31,8 +36,42 @@ esac
 
 health_rc=0
 if [ ! -r "$health" ]; then
-  echo "sentinel: no health file at $health (fleet-sentinel not enabled/running?)"
-  health_rc=1
+  # A host whose only sentinel is the user-scope push shape
+  # (fleet-sentinel-push.timer) can never write the machine-sentinel file —
+  # a user unit has no business in /var/lib. Its loop is the timer's last
+  # trigger and the push service's last result, probed here under the same
+  # freshness ceiling. OPS_HEALTH_PUSH_PROBE is the fixture seam: "off"
+  # forces the no-push path, otherwise "<active>|<result>|<trigger epoch>".
+  push_active="" push_result="" push_epoch=0
+  if [ -n "${OPS_HEALTH_PUSH_PROBE:-}" ]; then
+    if [ "$OPS_HEALTH_PUSH_PROBE" != off ]; then
+      push_active=${OPS_HEALTH_PUSH_PROBE%%|*}
+      probe_rest=${OPS_HEALTH_PUSH_PROBE#*|}
+      push_result=${probe_rest%%|*}
+      push_epoch=${probe_rest#*|}
+    fi
+  elif command -v systemctl >/dev/null 2>&1 && systemctl --user is-active --quiet fleet-sentinel-push.timer 2>/dev/null; then
+    push_active=active
+    push_result=$(systemctl --user show fleet-sentinel-push.service -p Result --value 2>/dev/null)
+    push_trigger=$(systemctl --user show fleet-sentinel-push.timer -p LastTriggerUSec --value 2>/dev/null)
+    push_epoch=$(date -d "$push_trigger" +%s 2>/dev/null || echo 0)
+  fi
+  if [ "$push_active" = active ]; then
+    now=$(date +%s)
+    push_age_min=$(( (now - push_epoch) / 60 ))
+    if [ "$push_epoch" -eq 0 ] || [ "$push_age_min" -gt "$max_age_min" ]; then
+      echo "sentinel: push-shape stale — last push trigger ${push_age_min}m ago (ceiling ${max_age_min}m): the timer is not firing"
+      health_rc=1
+    elif [ "$push_result" != success ]; then
+      echo "sentinel: push-shape degraded — timer fresh (${push_age_min}m ago) but the last push run ended result=$push_result"
+      health_rc=1
+    else
+      echo "sentinel: ok via push-shape (last push ${push_age_min}m ago, result success)"
+    fi
+  else
+    echo "sentinel: no health file at $health (fleet-sentinel not enabled/running?)"
+    health_rc=1
+  fi
 else
   now=$(date +%s)
   mtime=$(stat -c %Y "$health" 2>/dev/null || echo "$now")

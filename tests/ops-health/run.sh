@@ -37,6 +37,9 @@ EXPECTED=(
   "the ceiling can be moved by the caller"
   "a degraded verdict prints its reasons"
   "a missing verdict is a failure"
+  "a fresh push-shape passes without a file"
+  "a stale push-shape fails"
+  "a failed push run degrades a fresh timer"
   "a nonsense ceiling is refused"
   "a failing live user unit degrades a fresh ok"
   "a clean live user unit keeps a fresh ok green"
@@ -53,7 +56,7 @@ run_gate() {
   ran+=("$case")
   code=0
   out=$(env OPS_HEALTH_FILE="$work/health.txt" OPS_HEALTH_STATUS="$work/status.json" \
-    OPS_HEALTH_LIVE_UNITS="$work/no-units" "$@" bash "$gate" 2>&1) || code=$?
+    OPS_HEALTH_LIVE_UNITS="$work/no-units" OPS_HEALTH_PUSH_PROBE="${PUSH_PROBE:-off}" "$@" bash "$gate" 2>&1) || code=$?
 }
 
 fail() {
@@ -102,6 +105,28 @@ rm -f "$work/health.txt"
 run_gate "$case"
 if [ "$code" != 1 ] || ! grep -q "no health file" <<<"$out" ; then
   fail "$case" "exit $code, expected 1 naming the missing file"
+fi
+
+case="a fresh push-shape passes without a file"
+rm -f "$work/health.txt"
+PUSH_PROBE="active|success|$(date +%s)" run_gate "$case"
+unset PUSH_PROBE
+if [ "$code" != 0 ] || ! grep -q "ok via push-shape" <<<"$out" ; then
+  fail "$case" "exit $code, expected 0 with push-shape ok"
+fi
+
+case="a stale push-shape fails"
+PUSH_PROBE="active|success|$(date -d '2 hours ago' +%s)" run_gate "$case"
+unset PUSH_PROBE
+if [ "$code" != 1 ] || ! grep -q "push-shape stale" <<<"$out" ; then
+  fail "$case" "exit $code, expected 1 with push-shape stale"
+fi
+
+case="a failed push run degrades a fresh timer"
+PUSH_PROBE="active|failed|$(date +%s)" run_gate "$case"
+unset PUSH_PROBE
+if [ "$code" != 1 ] || ! grep -q "push-shape degraded" <<<"$out" ; then
+  fail "$case" "exit $code, expected 1 with push-shape degraded"
 fi
 
 case="a nonsense ceiling is refused"

@@ -13,7 +13,10 @@ tasks:
     summary: >
       Reads /var/lib/fleet-sentinel/www/health.txt, prints its age, and prints
       degradation reasons. A fresh ok passes; a stale, missing or degraded
-      verdict fails. When the running host has user systemd units, the same
+      verdict fails. A host whose only sentinel is the user-scope push shape
+      never writes that file, so a missing file is first probed against the
+      push timer's last trigger and the push service's last result under the
+      same ceiling. When the running host has user systemd units, the same
       probe runs hm-unit-gate's live mode over them; activated state exists
       only here, never in CI, and hosts without units skip it.
       OPS_HEALTH_MAX_AGE_MIN moves the ceiling, OPS_HEALTH_FILE/STATUS retarget

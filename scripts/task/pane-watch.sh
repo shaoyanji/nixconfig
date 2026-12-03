@@ -222,7 +222,11 @@ remote_capture() {
     ssh_argv+=(-p "$port")
   fi
   ssh_argv+=("$dest" "tmux capture-pane -t $qtarget -p 2>/dev/null || TMUX_TMPDIR=/run/user/\$(id -u) tmux capture-pane -t $qtarget -p 2>/dev/null")
-  raw=$("${ssh_argv[@]}" 2>/dev/null)
+  # ConnectTimeout bounds only the handshake: a host that answers and then
+  # pends — tailscale's ACL check prompt is the measured case, a pane-idle-watch
+  # run held 33 min on 2026-12-03 — passes connect fine and then never returns.
+  # The wall clock is the only bound that covers a post-handshake pend.
+  raw=$(timeout -k 2 8 "${ssh_argv[@]}" 2>/dev/null)
   rc=$?
   [ "$rc" = 0 ] || return "$rc"
   printf '%s\n' "$raw" | awk 'NF' | tail -n 12

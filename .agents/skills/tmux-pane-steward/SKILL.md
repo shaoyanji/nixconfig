@@ -138,7 +138,8 @@ sqlite3 ~/.hermes/cron/executions.db \
 hermes cron cancel <job_id>    # cooperative; the slot clears and next_run advances
 ```
 
-That same row is what `checks:hermes-cron` flags.
+That same row is what `checks:hermes` flags (there is no `checks:hermes-cron`
+task — a gate named that does not exist at tip).
 
 **A dead or rate-limited model stalls every cycle**: a 404 or 429 makes hermes
 retry with long backoff, so each cycle takes 10–17 min and drives nothing. Check

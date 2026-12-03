@@ -70,8 +70,9 @@
 #
 # EXIT
 #   0  every named host passed
-#   1  a host FAILED, or --hosts was not given (names the hosts)
-#   2  the watchdog aborted (host protected; the run stopped)
+#   1  a host FAILED an assertion or the module system, or --hosts was not given
+#   2  the run stopped with no config judged: the watchdog aborted it, or the
+#      bound/signal killed it (KILLED, not FAILED — see the rc case at the end)
 set -uo pipefail
 
 MODE="build"
@@ -177,6 +178,7 @@ while read -r kind host; do
   [ -n "${host:-}" ] || continue
   i=$((i + 1))
   printf '[%d/%d] ' "$i" "$count"
+  host_start=$(date +%s)
   run_mode="$MODE"
   if [ "$run_mode" = build ]; then
     # hostChecks is keyed by the HOST's arch, so an unset --arch has to be read
@@ -253,6 +255,15 @@ while read -r kind host; do
     2)
       echo
       echo "ABORTED at ${host} after $((i - 1)) clean host(s) — host protected, run stopped." >&2
+      exit 2
+      ;;
+    # A kill is not a verdict on the config. 124 is the bound's SIGTERM, 137 its
+    # --kill-after (or any SIGKILL), 143 a SIGTERM from elsewhere; all three used
+    # to land in the FAILED list, the line an assertion failure prints.
+    124 | 137 | 143)
+      echo
+      echo "KILLED: ${host} after $(( $(date +%s) - host_start ))s (bound), no config judged." >&2
+      echo "  the ${TIMEOUT}s bound or a signal stopped it, not an assertion — the host is untested, not red." >&2
       exit 2
       ;;
     *) failed="${failed} ${host}" ;;

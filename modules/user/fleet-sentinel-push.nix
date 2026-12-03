@@ -18,7 +18,11 @@
       jq
       systemd
     ];
-    text = builtins.readFile ./fleet-sentinel-push.sh;
+    # modules/services/fleet-sentinel-verdict.sh: one neutral set for both.
+    text =
+      builtins.readFile ../services/fleet-sentinel-verdict.sh
+      + "\n"
+      + builtins.readFile ./fleet-sentinel-push.sh;
   };
 in {
   options.services.fleetSentinelPush = {

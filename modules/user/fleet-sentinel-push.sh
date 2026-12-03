@@ -101,20 +101,24 @@ read -r -a WATCH_USER_UNITS <<< "$WATCH_USER"
 for unit in "${WATCH_SYSTEM_UNITS[@]}"; do
   [ -n "$unit" ] || continue
   result="$(unit_result system "$unit")"
-  case "$result" in
-    success|absent|unobservable) ;;
-    *) REASONS+=("unit-failed:$unit:$result") ;;
-  esac
+  # Ask the shared rule, never a copy of the neutral set. The copy here missed
+  # `unknown`, so delphi, eisen and poseidon pushed
+  # `unit-failed:<unit>:unknown` for a watched unit their manager simply had not
+  # answered for yet (busy dbus, a unit a rebuild had just added) - convicting a
+  # host that could not report. Same phantom class as the `loaded` rows of
+  # 2026-10-29.
+  if unit_result_degrades "$result"; then
+    REASONS+=("unit-failed:$unit:$result")
+  fi
   WATCH_JSON="$(printf '%s' "$WATCH_JSON" | jq -c --arg k "$unit" --arg v "$result" '. + {($k): $v}')"
 done
 for unit in "${WATCH_USER_UNITS[@]}"; do
   [ -n "$unit" ] || continue
   key="user@$USER_NAME:$unit"
   result="$(unit_result user "$unit")"
-  case "$result" in
-    success|absent|unobservable) ;;
-    *) REASONS+=("unit-failed:$key:$result") ;;
-  esac
+  if unit_result_degrades "$result"; then
+    REASONS+=("unit-failed:$key:$result")
+  fi
   WATCH_JSON="$(printf '%s' "$WATCH_JSON" | jq -c --arg k "$key" --arg v "$result" '. + {($k): $v}')"
 done
 

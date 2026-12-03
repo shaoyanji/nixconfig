@@ -31,6 +31,17 @@ mkdir -p "$tmp/bin"
 # else is a fixture bug rather than a silently empty answer.
 cat >"$tmp/bin/systemctl" <<'STUB'
 #!/usr/bin/env bash
+# A push host whose manager answers nothing still has to answer for one watched
+# unit, so the result probe is served before the blanket `STUB_CLEAN` silence.
+if [ -n "${STUB_SHOW_RESULT+set}" ]; then
+  case "$*" in
+    # The system query starts with `show`, the user one carries `--user`
+    # first, so the match cannot require a leading space.
+    *show*) printf 'LoadState=loaded\nResult=%s\n' "$STUB_SHOW_RESULT" ;;
+    *) ;;
+  esac
+  exit 0
+fi
 [ "${STUB_CLEAN:-0}" = "1" ] && exit 0
 case "$*" in
   *" -M devji@.host list-units"*)
@@ -138,7 +149,75 @@ for unit in downloads-sort.service restic-backups-frieren-burgernas.service mnt-
   check "real unit '$unit' is a failed-unit candidate" "$got" "candidate"
 done
 
+# --- a push-variant host's verdict (delphi, eisen, poseidon) ------------------
+#
+# Those hosts report through modules/user/fleet-sentinel-push.sh, not the local
+# collector. That script kept its own copy of the neutral set, which never learned
+# `unknown`: a watched unit the manager had not answered for was pushed as
+# `unit-failed:<unit>:unknown`, so a host that could not report was convicted of
+# a failure systemd never recorded. The local collector had already been taught
+# the rule; the copy had not heard of it.
+push="$repo/modules/user/fleet-sentinel-push.sh"
+[ -r "$push" ] || { echo "fixture: no $push" >&2; exit 2; }
+verdict_lib="$repo/modules/services/fleet-sentinel-verdict.sh"
+[ -r "$verdict_lib" ] || { echo "fixture: no $verdict_lib" >&2; exit 2; }
+# Run the text the module actually ships: the shared verdict file, then the push
+# script, the same concatenation writeShellApplication builds. Running the raw
+# script alone would grep a rule it never loads.
+shipped="$tmp/push-shipped.sh"
+cat "$verdict_lib" "$push" >"$shipped"
+
+cat >"$tmp/bin/curl" <<'STUB'
+#!/usr/bin/env bash
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --data) printf '%s' "$2" >"${PUSH_CAPTURE:?}"; shift 2 ;;
+    *) shift ;;
+  esac
+done
+printf '201'
+STUB
+chmod +x "$tmp/bin/curl"
+printf 'fixture-token' >"$tmp/token"
+ln -sfn / "$tmp/generation"
+
+push_verdict() { # $1 = the Result the stub manager records, "" for none
+  rm -f "$tmp/event.json"
+  PUSH_CAPTURE="$tmp/event.json" \
+  STUB_SHOW_RESULT="$1" \
+  FLEET_SENTINEL_HOST=delphi \
+  FLEET_SENTINEL_TOKEN_FILE="$tmp/token" \
+  FLEET_SENTINEL_PUSH_URL="http://127.0.0.1:1/sentinel/ingest" \
+  FLEET_SENTINEL_GENERATION_LINK="$tmp/generation" \
+  FLEET_SENTINEL_GENERATION_MAX_AGE_HOURS=72 \
+  FLEET_SENTINEL_DEGRADE_ON_DISK_PCT=99 \
+  FLEET_SENTINEL_IGNORE_UNITS="" \
+  FLEET_SENTINEL_WATCH_SYSTEM="tailscaled.service" \
+  FLEET_SENTINEL_WATCH_USER="lumi-home-manager-update.service" \
+    bash "$shipped" >/dev/null 2>&1 || true
+  PUSH_OUT="$(cat "$tmp/event.json" 2>/dev/null || true)"
+}
+
+# The manager answers nothing, so the watched unit is `unknown` - the state any
+# entry reads until the observer has answered for it once. It must not convict.
+push_verdict ""
+check "push host: an unanswered unit is not a failed unit" \
+  "$(printf '%s' "$PUSH_OUT" | jq -r '[.reasons[] | select(startswith("unit-failed:"))] | length')" "0"
+check "push host: the job records unknown, not a failure" \
+  "$(printf '%s' "$PUSH_OUT" | jq -r '.jobs["tailscaled.service"]')" "unknown"
+check "push host: a manager that cannot answer stays ok" \
+  "$(printf '%s' "$PUSH_OUT" | jq -r '.state')" "ok"
+
+# A Result systemd really recorded still degrades; the fix must not go blind.
+push_verdict exit-code
+check "push host: a recorded Result still degrades" \
+  "$(printf '%s' "$PUSH_OUT" | jq -r '.reasons | index("unit-failed:tailscaled.service:exit-code") != null')" "true"
+
 # The fixture would pass on a library nothing calls: hold the wiring too.
+grep -q 'unit_result_degrades' "$push" ||
+  { echo "FAIL the push host keeps its own copy of the neutral set"; fail=1; }
+grep -q 'fleet-sentinel-verdict.sh' "$repo/modules/user/fleet-sentinel-push.nix" ||
+  { echo "FAIL the push module does not embed the shared verdict file"; fail=1; }
 grep -q 'collect_bad_setting_verdict' "$mod" ||
   { echo "FAIL the collector does not call collect_bad_setting_verdict"; fail=1; }
 grep -q 'sentinel_state_from_reasons' "$mod" ||

@@ -240,6 +240,7 @@
     "checks:suites:test" = "leaf";
     "checks:task-descs" = "leaf";
     "checks:task-shim:test" = "leaf";
+    "checks:task-typo:test" = "leaf";
     "checks:tasks" = "leaf";
     "checks:tls:watchdog" = "leaf";
     "checks:toml:lint" = "leaf";

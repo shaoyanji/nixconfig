@@ -156,6 +156,7 @@ tasks:
       - task: checks:pending-files
       - task: checks:pending-files:test
       - task: checks:docs-build:test
+      - task: checks:task-typo:test
       - task: checks:skills:mirror
       - task: checks:skills:mirror:test
       # `checks:kg:iets` stays out on purpose: it is two uncached full evals
@@ -2869,6 +2870,18 @@ tasks:
       own timeout (two seconds) plus slack.
     cmds:
       - bash tests/docs-build/run.sh
+
+  checks:task-typo:test:
+    desc: "Regression fixture for task-name resolution (an unknown name exits nonzero with a one-line hint)"
+    summary: >
+      A typo'd gate name must not read green: go-task answers an unknown task
+      with a nonzero exit and `task: Task "<name>" does not exist` on stderr,
+      and this fixture pins both halves against an upgrade or a harness change
+      that drops either — the wall of tasks on stdout is noise, the rc and the
+      hint are the contract. A `--list` control on the same binary proves the
+      nonzero rc is the unknown name's doing. Offline, two invocations.
+    cmds:
+      - bash tests/task-typo/run.sh
 
   checks:nix:shell:
     desc: "[gate] Shell inside Nix strings: no expansion read as interpolation, shellcheck clean"

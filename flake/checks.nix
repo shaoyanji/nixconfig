@@ -274,7 +274,14 @@ lib.genAttrs systems.work (
       # does what the rule says; the citation checks prove the rule is reachable
       # from the document that states it, in both directions, so neither the
       # prose nor the gate can drift into being decorative.
-      policies =
+      policies = let
+        treeRev = let
+          r = self.rev or (self.dirtyRev or null);
+        in
+          if r == null
+          then "an uncommitted tree"
+          else r;
+      in
         if overturnIssues != []
         then builtins.throw "epistemics override is not a fact (flake/epistemics.nix):\n  ${overturnIssues |> lib.concatStringsSep "\n  "}"
         else if policyFailures != []
@@ -292,19 +299,17 @@ lib.genAttrs systems.work (
         then builtins.throw "the error-classification table and docs/issue-classes.md disagree:\n  ${classIssues |> lib.concatStringsSep "\n  "}"
         else
           pkgs.runCommand "policies" {}
-          (''
-              echo "${policiesCtl.ids |> builtins.length |> toString} policies hold; every citation resolves; every id is cited"
-              printf '%s\n' ${policiesCtl.errorClasses.report |> lib.concatStringsSep "\n" |> lib.escapeShellArg}
-            ''
-            + lib.optionalString (policyOverturned != []) ''
-              printf '%s\n' ${lib.escapeShellArg overturnReport}
-            ''
-            + lib.optionalString (policySoftFailing != []) ''
-              printf '%s\n' ${lib.escapeShellArg softReport}
-            ''
-            + ''
-              touch $out
-            '');
+          ''
+            cat > $out <<'EOF_POLICIES'
+            ${lib.concatStringsSep "\n" (
+              ["${policiesCtl.ids |> builtins.length |> toString} policies hold; every citation resolves; every id is cited — evaluated ${treeRev}"]
+              ++ policiesCtl.errorClasses.report
+              ++ lib.optionals (policyOverturned != []) [overturnReport]
+              ++ lib.optionals (policySoftFailing != []) [softReport]
+            )}
+            EOF_POLICIES
+            cat $out
+          '';
 
       # --- the compiled registry is internally consistent --------------------
       inventory-schema =

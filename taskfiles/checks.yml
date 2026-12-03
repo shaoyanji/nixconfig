@@ -801,7 +801,7 @@ tasks:
       SYSTEM:
         sh: nix eval --impure --raw --expr builtins.currentSystem
     cmds:
-      - nix build --no-link --builders "" .?submodules=1#checks.{{.SYSTEM}}.policies
+      - out=$(nix build --no-link --print-out-paths --builders "" .?submodules=1#checks.{{.SYSTEM}}.policies) && cat "$out"
 
   checks:policies:fixtures:
     desc: Regression fixture for checks:policies (the predicates, then the gate's throws)

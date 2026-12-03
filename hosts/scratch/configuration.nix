@@ -13,6 +13,8 @@
     self.modules."profiles.boot"
     self.modules."profiles.dwl-desktop"
     self.modules."profiles.nas-client"
+    self.modules."services.fleet-sentinel"
+    self.modules."profiles.sentinel-push"
   ];
 
   # The compositor, keybinds, launcher, wallpaper and idle/lock all come from the
@@ -126,5 +128,14 @@
   users.users.${user.name}.extraGroups = ["tss"];
 
   services.openssh.enable = true;
+
+  services.fleetSentinel = {
+    enable = true;
+    watchUnits = [
+      {unit = "nixos-upgrade.service";}
+      {unit = "tailscaled.service";}
+    ];
+  };
+
   system.stateVersion = "25.05";
 }

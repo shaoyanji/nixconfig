@@ -15,6 +15,8 @@
     ./tunnel.nix
     self.modules."config.authorized-keys"
     self.modules."ssh-ca"
+    self.modules."services.fleet-sentinel"
+    self.modules."profiles.sentinel-push"
   ];
 
   system.stateVersion = "24.11";
@@ -261,4 +263,12 @@
   };
 
   services.tailscale.enable = true;
+
+  services.fleetSentinel = {
+    enable = true;
+    watchUnits = [
+      {unit = "nixos-upgrade.service";}
+      {unit = "tailscaled.service";}
+    ];
+  };
 }

@@ -9,6 +9,8 @@
     self.modules."profiles.laptop"
     self.modules."profiles.haswell-graphics"
     self.modules."profiles.dns-client"
+    self.modules."services.fleet-sentinel"
+    self.modules."profiles.sentinel-push"
   ];
 
   boot.supportedFilesystems = ["nfs"];
@@ -34,6 +36,14 @@
   # NetworkManager accepts DHCP DNS on all connections (Wi-Fi, ethernet) so public Wi-Fi /
   # captive portals work normally without getting trapped on unroutable private nameservers.
   profiles.dnsClient.enable = true;
+
+  services.fleetSentinel = {
+    enable = true;
+    watchUnits = [
+      {unit = "nixos-upgrade.service";}
+      {unit = "tailscaled.service";}
+    ];
+  };
 
   system.stateVersion = "26.05";
 }

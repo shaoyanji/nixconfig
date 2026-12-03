@@ -18,6 +18,8 @@
     self.modules."profiles.dell-dock"
     # The /Volumes/data mount rode desktop-client too, beside modules/profiles/nas-client.nix
     self.modules."profiles.nas-client"
+    self.modules."services.fleet-sentinel"
+    self.modules."profiles.sentinel-push"
   ];
 
   # --- Tailscale: keep the native LAN path ---
@@ -156,6 +158,14 @@
     avahi
     qt6.qttools
   ];
+
+  services.fleetSentinel = {
+    enable = true;
+    watchUnits = [
+      {unit = "nixos-upgrade.service";}
+      {unit = "tailscaled.service";}
+    ];
+  };
 
   system.stateVersion = "26.05";
 }

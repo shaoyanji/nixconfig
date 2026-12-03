@@ -33,6 +33,8 @@ in {
       # gaming rig functional, set enableSunshine = false in the host
       # config and remove this import.
       self.modules."profiles.sunshine"
+      self.modules."services.fleet-sentinel"
+      self.modules."profiles.sentinel-push"
     ];
 
   # X server is required so XWayland can host any legacy X11-only windows
@@ -55,5 +57,14 @@ in {
   environment.systemPackages = with pkgs; [jq];
 
   services.openssh.enable = true;
+
+  services.fleetSentinel = {
+    enable = true;
+    watchUnits = [
+      {unit = "nixos-upgrade.service";}
+      {unit = "tailscaled.service";}
+    ];
+  };
+
   system.stateVersion = "25.05";
 }

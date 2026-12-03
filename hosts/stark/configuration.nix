@@ -12,6 +12,8 @@
     self.modules."profiles.base-desktop-environment"
     self.modules."profiles.base-node"
     self.modules."profiles.dns-client"
+    self.modules."services.fleet-sentinel"
+    self.modules."profiles.sentinel-push"
   ];
 
   # --- Desktop (eisen-style): niri compositor + DankMaterialShell greeter ---
@@ -84,6 +86,14 @@
     btop # system monitor
     libva-utils # vainfo — check HD 620 VAAPI decode surfaces
   ];
+
+  services.fleetSentinel = {
+    enable = true;
+    watchUnits = [
+      {unit = "nixos-upgrade.service";}
+      {unit = "tailscaled.service";}
+    ];
+  };
 
   system.stateVersion = "26.05";
 }

@@ -11,6 +11,8 @@
     self.modules."profiles.haswell-graphics"
     self.modules."profiles.sops-user-identity"
     self.modules."profiles.dns-client"
+    self.modules."services.fleet-sentinel"
+    self.modules."profiles.sentinel-push"
   ];
 
   networking.hostName = "diogenes";
@@ -62,6 +64,14 @@
   fleet.tailscale.acceptRoutes = false;
 
   profiles.dnsClient.enable = true;
+
+  services.fleetSentinel = {
+    enable = true;
+    watchUnits = [
+      {unit = "nixos-upgrade.service";}
+      {unit = "tailscaled.service";}
+    ];
+  };
 
   system.stateVersion = "24.05";
 }

@@ -158,6 +158,10 @@
     commit = "landed";
     move = "refactor";
     "no-op" = "no";
+    report = "audit";
+    diagnosis = "incident";
+    premise = "no";
+    "close-out" = "no";
   };
 
   # An ACTION opening with who, not what — capability ids + shorthands from lib/agent-turns/turns.json.
@@ -395,7 +399,7 @@
   undeclaredVerbs = snapshotAudit.undeclared;
 
   # The residual's ceiling, shrink only — never raised (xs-action-verb-ceiling).
-  verbCeiling = 18;
+  verbCeiling = 14;
   verbCeilingBroken = (undeclaredVerbs |> builtins.length) > verbCeiling;
 
   # The self-check the gate asserts: every declared kind's gate resolves to a

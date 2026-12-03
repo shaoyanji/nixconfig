@@ -280,7 +280,8 @@ check "$live" "live residual carries no kind artifact"   '[.undeclared[] as $u |
 printf '%s\n' \
   verify re-verified boundary-verified re-ran read-only published re-published \
   deploy check checks commit move no-op \
-  gates run bounded level at probed research frobnicate \
+  gates run bounded level at probed research \
+  report diagnosis premise close-out frobnicate \
   | jq -R . | jq -s . >"$tmp/aliases.json"
 alias_residual="$(nix eval --impure --json --expr "
   let
@@ -291,7 +292,8 @@ alias_residual="$(nix eval --impure --json --expr "
 alias_i=0
 for alias in verify re-verified boundary-verified re-ran read-only published \
   re-published deploy check checks commit move no-op \
-  gates run bounded level at probed research; do
+  gates run bounded level at probed research \
+  report diagnosis premise close-out; do
   check "$alias_residual" "alias $alias canonicalizes" ".[$alias_i] == []" 'true'
   alias_i=$((alias_i + 1))
 done

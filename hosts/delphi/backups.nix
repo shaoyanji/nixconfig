@@ -11,11 +11,9 @@
 
   # Pin and migration sequence: docs/ops/postgres-19-upgrade-plan.md
   services.postgresql.package = pkgs.postgresql_19;
-  # The upgrade script retires with the migration: it refuses a target that is
-  # the running major, and /var/lib/postgresql/19 is the live cluster now.
+  # The upgrade script retires with the migration: it refuses the running major; /var/lib/postgresql/19 is live.
 
-  # release-19: parallel index vacuum is the one opt-in — io workers, jit-off,
-  # anti-joins are already default-on. postgresql.org/docs/current/release-19.html
+  # release-19: parallel index vacuum is the only opt-in — postgresql.org/docs/current/release-19.html
   services.postgresql.settings.autovacuum_max_parallel_workers = 2;
 
   services.postgresqlBackup = {

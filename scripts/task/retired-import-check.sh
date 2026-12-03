@@ -26,6 +26,7 @@ holds = {
     'flake-advisory-audit': 'pinned false on frieren',
     'kiwix-watchdog': 'pinned false on frieren',
     'postgres-pgvector-audit': 'pinned false on frieren; audit moved with the service',
+    'postgres-upgrade': 'both hosts reached 19 on 2026-12-03; the vchord preload fix stays for the next major — docs/ops/postgres-19-upgrade-plan.md',
     'tls-cert-watchdog': 'pinned false on frieren',
 }
 

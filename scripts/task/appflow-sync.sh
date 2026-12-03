@@ -9,7 +9,7 @@
 # lands in the same mailbox regardless of where himalaya runs.
 #
 #   appflow-sync.sh --report | --update ID --status S [--next N]
-#   appflow-sync.sh --file apps.json [--link] | --export OUT
+#   appflow-sync.sh --file apps.json [--link [--apply]] | --export OUT
 #   appflow-sync.sh --sync [--apply] | --draft ID --body F [--apply] | --drafts
 set -euo pipefail
 

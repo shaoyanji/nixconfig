@@ -1017,7 +1017,7 @@ tasks:
   # While the workflow's JSON is still the source of truth, FILE points at it
   # (`-` reads stdin, so `gh api … | base64 -d | task … FILE=-` works).
   agents:apps:import:
-    desc: "Load applications.json into the archive DB and link it to mail (FILE=path or -, LINK=0 to skip)"
+    desc: "Load applications.json into the archive DB and link it to mail (FILE=path or -, LINK=0 to skip; linking needs --apply and is dry under scripts/task/appflow-sync.sh --link)"
     vars:
       FILE: '{{.FILE | default ""}}'
       LINK: '{{.LINK | default "1"}}'
@@ -1028,7 +1028,7 @@ tasks:
         tmp=$(mktemp); trap 'rm -f "$tmp"' EXIT
         toon_ingest "{{.FILE}}" > "$tmp"
         args=(--file "$tmp")
-        [ "{{.LINK}}" = "1" ] && args+=(--link)
+        [ "{{.LINK}}" = "1" ] && args+=(--link --apply)
         {{.APPS_SYNC}} "${args[@]}"
 
   agents:apps:pipeline:

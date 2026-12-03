@@ -303,11 +303,33 @@ def upsert(api: str, records: list[dict]) -> int:
     return written
 
 
-def link(api: str, limit: int) -> tuple[int, int]:
+def link(api: str, limit: int, apply: bool = False) -> tuple[int, int, int, int]:
+    """Attach an archived message to the application it belongs to.
+
+    Dry unless `apply`. The employer's name appearing in the sender and the
+    subject is the only join, and on its own it is not enough: measured over
+    the 3,000 archived messages on 2026-12-03 it matched 968 of them, 133 to
+    several records at once, and among the single matches were an Amazon parcel
+    notice filed under the Amazon application, Google's "Security alert" under
+    google-senior-sre-warsaw, a klarmobil contract notice, Reddit newsletters
+    and Vercel sign-ins. A wrong join reads as one employer's mail under
+    another's record and `application-link` has no undo, so two guards run
+    before anything is written:
+
+      1. the subject states an employment event (`detect_event`) — a parcel
+         notice and a security alert state none, and an employer's name in the
+         sender is not evidence that this is about an application;
+      2. exactly one record matches — Helsing's acknowledgement matches eight
+         of them, and a message filed under the wrong one is worse than a mail
+         left unlinked, which is the state the sync already survives.
+
+    Returns (linked by company phrase, linked by the record's own message id,
+    skipped for several matches, skipped for no employment event).
+    """
     applications = get(f"{api}/api/applications?lim=5000") or []
     messages = get(f"{api}/api/list-emails?lim={limit}") or []
     if not applications or not messages:
-        return 0, 0
+        return 0, 0, 0, 0
 
     # One rule: the employer's name appears in the sender or the subject. Token
     # matching was removed after it filed one application's mail under unrelated
@@ -318,46 +340,57 @@ def link(api: str, limit: int) -> tuple[int, int]:
     ]
     keys = [(application_id, phrase) for application_id, phrase in keys if phrase]
 
-    exact = 0
-    guessed = 0
+    linked = 0
+    ambiguous = 0
+    no_event = 0
     for message in messages:
-        haystack = normalize(f"{message.get('sender') or ''} {message.get('subject') or ''}")
-        if not haystack:
+        subject = message.get("subject") or ""
+        if detect_event(subject) is None:
+            no_event += 1
             continue
-        for application_id, phrase in keys:
-            if len(phrase) < 4 or phrase not in haystack:
-                continue
-            confidence, matched_by = 0.9, "company"
+        haystack = normalize(f"{message.get('sender') or ''} {subject}")
+        if not haystack:
+            no_event += 1
+            continue
+        matches = [
+            application_id
+            for application_id, phrase in keys
+            if len(phrase) >= 4 and phrase in haystack
+        ]
+        if len(matches) != 1:
+            ambiguous += 1
+            continue
+        if apply:
             post(
                 f"{api}/api/application-link",
                 {
                     "messageId": message["messageId"],
-                    "applicationId": application_id,
-                    "matchedBy": matched_by,
-                    "confidence": confidence,
+                    "applicationId": matches[0],
+                    "matchedBy": "company",
+                    "confidence": 0.9,
                 },
             )
-            guessed += 1
-            if confidence >= 0.9:
-                exact += 1
+        linked += 1
 
     # A record's own message_id is not a guess: it is the message the workflow
     # filed the application from.
     known = {message["messageId"] for message in messages}
+    by_message_id = 0
     for application in applications:
         message_id = application.get("message_id")
         if message_id and message_id in known:
-            post(
-                f"{api}/api/application-link",
-                {
-                    "messageId": message_id,
-                    "applicationId": application["id"],
-                    "matchedBy": "message_id",
-                    "confidence": 1.0,
-                },
-            )
-            exact += 1
-    return exact, guessed
+            if apply:
+                post(
+                    f"{api}/api/application-link",
+                    {
+                        "messageId": message_id,
+                        "applicationId": application["id"],
+                        "matchedBy": "message_id",
+                        "confidence": 1.0,
+                    },
+                )
+            by_message_id += 1
+    return linked, by_message_id, ambiguous, no_event
 
 
 # Which mail changes the pipeline, and to what. A status is only written when the
@@ -480,6 +513,42 @@ INTERVIEW_BOILERPLATE = re.compile(
 )
 
 
+# The same shape exists on the rejection side, where a false decision is worse:
+# `rejected` is terminal in EVENT_RANK, so no later correct event repairs it.
+# Artefact's acknowledgement says "if you have not received a reply from us
+# within 3 weeks, unfortunately your application has not been successful", and
+# Anduril's says "or other candidates have experiences better aligned to the
+# role, you may not hear from us right away". Both describe the process in the
+# future, so the rule reads the text with those conditional clauses removed.
+CONDITIONAL_REJECTION = re.compile(
+    r"(?:if|when|falls|wenn|sollten)\b[^.]{0,200}"
+    r"(?:unfortunately|regret to inform|not be progressing|other candidates"
+    r"|not been successful|not successful)"
+)
+
+
+# An invitation is a verb, not a mention: "We would like to invite you to an
+# interview on 3 December", "Wir laden dich herzlich zum Vorstellungsgespräch
+# ein", "Ich würde dich gerne zu einem persönlichen Vorstellungsgespräch
+# einladen". Canonical's acknowledgements describe the process instead — "at some
+# stage you will have an interview", "we may finish the process with a panel
+# interview" — and nineteen of those became invitations on 2026-12-03, so the
+# interview decision now needs one of these clauses to fire at all.
+INTERVIEW_INVITE = re.compile(
+    r"invit(?:e|es|ed|ing)\s+(?:you|thee)\b[^.]{0,60}interview"
+    r"|interview invitation|invitation to (?:an?\s+)?interview"
+    r"|(?:schedule|arrange|confirm|book)\s+(?:an?\s+|your\s+)?interview"
+    r"|(?:laden|ladet|lade)\b[^.]{0,90}(?:vorstellungsgespr|interview)[^.]{0,40}\bein\b"
+    r"|vorstellungsgespr[^.]{0,50}einlad"
+)
+
+# A clause that contains `e.g.` never reaches its own end, because the
+# abbreviation's full stop closes the match: Anduril's "if we're further along
+# in the process (e.g., the job was posted 2+ weeks before you applied) or other
+# candidates have experiences better aligned to the role" stayed a rejection.
+ABBREVIATION = re.compile(r"\b(?:e\.g|i\.e|z\.b|d\.h)\.")
+
+
 def detect_event(text: str) -> tuple[str, str] | None:
     lowered = text.lower()
     received = next((pattern for kind, pattern, _ in EVENTS if kind == "received"), "")
@@ -487,11 +556,16 @@ def detect_event(text: str) -> tuple[str, str] | None:
     # Boilerplate is removed only for the interview decision. The same sentences
     # still count as an acknowledgement, which is what they are.
     without_boilerplate = INTERVIEW_BOILERPLATE.sub(" ", lowered)
+    # A rejection inside a conditional clause is the process, not a decision.
+    normalized = ABBREVIATION.sub(lambda found: found.group(0).replace(".", ""), lowered)
+    without_conditional = CONDITIONAL_REJECTION.sub(" ", normalized)
     for kind, pattern, label in EVENTS:
         if kind == "interview":
-            if conditional:
+            if conditional or not INTERVIEW_INVITE.search(without_boilerplate):
                 continue
-            if not re.search(pattern, without_boilerplate):
+            return kind, label
+        if kind == "rejected":
+            if not re.search(pattern, without_conditional):
                 continue
             return kind, label
         if re.search(pattern, lowered):
@@ -1171,7 +1245,11 @@ def main() -> int:
     parser.add_argument("--report", action="store_true")
     parser.add_argument("--sync", action="store_true", help="write status from the ATS mail queue")
     parser.add_argument("--only", default="", help="with --sync: one message id, for a replay after a rule fix")
-    parser.add_argument("--apply", action="store_true", help="with --sync: write the changes (default is a dry run)")
+    parser.add_argument(
+        "--apply",
+        action="store_true",
+        help="with --sync or --link: write the changes (default is a dry run)",
+    )
     parser.add_argument("--sync-limit", type=int, default=50)
     parser.add_argument(
         "--ledger",
@@ -1220,8 +1298,14 @@ def main() -> int:
         print(f"imported {upsert(api, records)} of {len(records)} records")
 
     if args.link:
-        exact, guessed = link(api, args.link_limit)
-        print(f"links: {exact} from an explicit message id or a company phrase, {guessed} matched in total")
+        linked, by_id, ambiguous, no_event = link(api, args.link_limit, args.apply)
+        verb = "wrote" if args.apply else "would write"
+        print(
+            f"links: {verb} {linked} from one unambiguous company phrase on an employment mail, "
+            f"{by_id} from a record's own message id; skipped {ambiguous} with no unique "
+            f"match and {no_event} that state no employment event"
+            + ("" if args.apply else " (dry run: pass --apply to write)")
+        )
 
     if args.export:
         export_json(api, args.export)

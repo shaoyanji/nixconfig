@@ -51,7 +51,7 @@ magick "$SRC" -auto-orient -gravity north -crop 1:1 +repage \
 
 ## 2. The sizes
 
-Six PNGs under the canonical names every theme and scaffolding tool expects:
+Six PNGs under the canonical names a theme and a web manifest expect:
 
 ```bash
 for pair in 16:favicon-16x16 32:favicon-32x32 150:mstile-150x150 \

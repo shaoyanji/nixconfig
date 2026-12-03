@@ -8482,10 +8482,10 @@
     xs-action-verb-ceiling = {
       title = "The 25 ACTION prefixes outside the verb table are 8 problems, not 25 verbs; close them with a shrinking ceiling";
       kind = "experiment";
-      status = "IN FLIGHT";
+      status = "DELIVERED";
       priority = "P2";
       date = "2026-12-03";
-      summary = "checks:intents reports 25 undeclared ACTION prefixes, up from ten. Classified: 13 spellings of 4 verbs the table lacks, 6 noun-first work classes belonging to kinds, 4 outcome words OUTCOME already carries, route and sweep. Landed: the shrink-only ceiling at 25 with per-alias and unknown-prefix cases. Missing: folding the 25 spellings in, which is what lowers the ceiling.";
+      summary = "checks:intents reported 25 undeclared ACTION prefixes; classified, they are 8 problems, not 25 verbs. Landed: the shrink-only ceiling plus per-alias, unknown-prefix and ratchet cases, then the read/verify class folded (7 spellings into verified/audited), lowering the ceiling 25 -> 18 — strictly below 25, the exit. Remaining: movement, route, authority, outcome, sweep and the noun-first rows.";
       from = ["xs-action-verb-census"];
       refs = {
         modules = ["flake/intents.nix" "lib/agent-turns/turns.json" "tests/intents/run.sh"];
@@ -8497,31 +8497,31 @@
 
         | Class | Prefixes | Normalizes to |
         | :--- | :--- | :--- |
-        | movement | sync, fast-forward, ff, rebase | `synced`, `rebased` |
-        | read/verify | gates, run, level, at, bounded, probed, research | `verified`, `audited` |
-        | route | route | `routed` |
-        | authority | authorize, authorized | `authorized` |
-        | outcome | report, diagnosis, premise, close-out | `audit`, `incident`, `no` |
-        | sweep | sweep | `swept` |
+        | read/verify | gates, run, bounded | `verified` |
+        | read/verify | level, at, probed, research | `audited` |
+        | movement | sync, fast-forward, ff, rebase | unassigned |
+        | route, authority | route; authorize, authorized | unassigned |
+        | outcome, sweep | report, diagnosis, premise, close-out; sweep | unassigned |
         | noun-first work | novel, prose-change, bug-fix, task-change, host-gate, duplicate | kinds, not verbs |
         | source label | delphi | already a capability |
 
         Measured, not assumed: `nix eval --impure --json` on `.#intents.gateReport`
         prints the list; `nix eval --json .#intents.verbs` stays closed at 15.
 
-        Landed 2026-12-03: `verbCeiling = 25` with the census in `flake/intents.nix`,
-        `verbCeilingBroken` adding the named failure above it, and the shell gate
-        printing the ceiling it reads from the report — one number, never two.
-        `checks:intents:test` now proves one case per alias (each folds into a verb),
-        one unnamed prefix (stays in the residual), and the ratchet itself: 25 rows
-        at the ceiling stay ok, 26 fail naming `above the ceiling 25`.
+        Landed 2026-12-03: the ceiling with the census in `flake/intents.nix`,
+        `verbCeilingBroken` naming the failure above it, and the gate printing
+        the ceiling it reads — one number, never two. `checks:intents:test`
+        proves one case per alias, one unnamed prefix, and the ratchet from the
+        census: exactly the ceiling is ok, one above fails naming it.
 
-        Missing: folding the 13 verb spellings, 4 outcome words, route and sweep
-        into `verbs`/`verbAliases`, and the 6 noun-first rows into the kind
-        namespace. That is what lowers the ceiling; nothing here raises it.
+        Folded the read/verify class: `gates`, `run`, `bounded` into `verified`,
+        `level`, `at`, `probed`, `research` into `audit` — residual 25 -> 18 and
+        the ceiling lowered to 18, never raised.
 
-        Exit: `checks:intents` prints a residual at or below the ceiling and the
-        ceiling is strictly below 25; else REJECTED with the count that killed it.
+        Missing: movement, route, authority, outcome and sweep need verbs the
+        table lacks (opening `verbs` at 15); the noun-first rows need kinds.
+        Exit met 2026-12-03: 18 at the ceiling 18, strictly below 25; the
+        ratchet is the guard from here, it never rises.
       '';
     };
     delphi-dns-front-live-2026-12-02 = {

@@ -279,7 +279,8 @@ check "$live" "live residual carries no kind artifact"   '[.undeclared[] as $u |
 # named stays in the residual. One eval, one row per alias.
 printf '%s\n' \
   verify re-verified boundary-verified re-ran read-only published re-published \
-  deploy check checks commit move no-op frobnicate \
+  deploy check checks commit move no-op \
+  gates run bounded level at probed research frobnicate \
   | jq -R . | jq -s . >"$tmp/aliases.json"
 alias_residual="$(nix eval --impure --json --expr "
   let
@@ -289,7 +290,8 @@ alias_residual="$(nix eval --impure --json --expr "
 
 alias_i=0
 for alias in verify re-verified boundary-verified re-ran read-only published \
-  re-published deploy check checks commit move no-op; do
+  re-published deploy check checks commit move no-op \
+  gates run bounded level at probed research; do
   check "$alias_residual" "alias $alias canonicalizes" ".[$alias_i] == []" 'true'
   alias_i=$((alias_i + 1))
 done
@@ -299,8 +301,9 @@ check "$alias_residual" "an unnamed prefix stays in the residual" '.[-1] == ["fr
 # ACTION is free prose, so the gate cannot close the vocabulary; it ratchets.
 # At the ceiling is the steady state, one above is a failure that names the
 # ceiling, and the ceiling is recorded with the census, not with this fixture.
+schema_ceiling="$(nix eval --json .#intents.verbCeiling 2>/dev/null)"
 ceiling_report="$(bash "$gate" 2>&1)"
-if grep -q "ceiling 25" <<<"$ceiling_report"; then
+if grep -q "ceiling ${schema_ceiling}" <<<"$ceiling_report"; then
   echo "ok   the gate prints the recorded ceiling"
 else
   echo "FAIL the gate does not print the ceiling"
@@ -314,14 +317,14 @@ verb_ceiling="$(nix eval --impure --json --expr "
     lib = f.inputs.nixpkgs.lib;
     schema = turns: import $repo/flake/intents.nix { inherit lib turns; };
   in {
-    at = (schema (mk 25)).gateReport;
-    over = (schema (mk 26)).gateReport;
+    at = (schema (mk ${schema_ceiling})).gateReport;
+    over = (schema (mk $((schema_ceiling + 1)))).gateReport;
   }" 2>/dev/null)"
 
-check "$verb_ceiling" "the ceiling is recorded with the census"        '.at.verbCeiling' '25'
-check "$verb_ceiling" "25 prefixes outside the table are at the ceiling" '.at.ok' 'true'
-check "$verb_ceiling" "26 prefixes are above the ceiling"               '.over.ok' 'false'
-check "$verb_ceiling" "the failure names the ceiling"                   '.over.failures | map(select(test("above the ceiling 25"))) | length == 1' 'true'
+check "$verb_ceiling" "the ceiling is recorded with the census"        '.at.verbCeiling' "$schema_ceiling"
+check "$verb_ceiling" "the residual at the ceiling is ok"               '.at.ok' 'true'
+check "$verb_ceiling" "one above the ceiling fails"                     '.over.ok' 'false'
+check "$verb_ceiling" "the failure names the ceiling"                   ".over.failures | map(select(test(\"above the ceiling ${schema_ceiling}\"))) | length == 1" 'true'
 check "$verb_ceiling" "the report marks the ceiling broken"             '.over.verbCeilingBroken' 'true'
 
 if [ "$fail" -eq 0 ]; then

@@ -143,6 +143,13 @@
     "boundary-verified" = "verified";
     "re-ran" = "verified";
     "read-only" = "verified";
+    gates = "verified";
+    run = "verified";
+    bounded = "verified";
+    level = "audit";
+    at = "audit";
+    probed = "audit";
+    research = "audit";
     published = "publish";
     "re-published" = "publish";
     deploy = "deployed";
@@ -388,7 +395,7 @@
   undeclaredVerbs = snapshotAudit.undeclared;
 
   # The residual's ceiling, shrink only — never raised (xs-action-verb-ceiling).
-  verbCeiling = 25;
+  verbCeiling = 18;
   verbCeilingBroken = (undeclaredVerbs |> builtins.length) > verbCeiling;
 
   # The self-check the gate asserts: every declared kind's gate resolves to a

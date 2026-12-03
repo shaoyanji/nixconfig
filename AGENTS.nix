@@ -4937,14 +4937,23 @@
       kind = "open";
       status = "OPEN";
       priority = "P3";
-      date = "2026-11-30";
-      summary = "Live-verified 2026-11-30: frieren runs 17.12 by design, checksums on, delphi on 19.0, the 26.11 switch green, immich on vchord. Left: operator authorisation, then upgrade-pg-cluster, pin flip, rebuild.";
+      date = "2026-12-03";
+      summary = "Live-probed 2026-12-03: 17.12, checksums on, all DBs libc UTF-8; immich carries vchord 1.1.1 + vector 0.8.7, and the store already has postgresql-and-plugins-19.0 with both .so files. No pg_upgrade blocker in the probed surface. Left: authorisation, upgrade-pg-cluster, pin flip, rebuild.";
       refs = {
         hosts = ["frieren"];
         tasks = ["checks:host"];
         docs = ["docs/ops/postgres-19-upgrade-plan.md"];
       };
       body = ''
+        Probed 2026-12-03 (read-only): 17.12, data_checksums on. atuin, fleet, immich and
+        postgres are UTF8, libc provider, en_US.UTF-8 collate/ctype — no ICU drift.
+        immich: vector 0.8.7, vchord 1.1.1, cube 1.5, earthdistance 1.2, pg_trgm 1.6,
+        unaccent 1.1, uuid-ossp 1.1; the other DBs are plpgsql only.
+        Store holds postgresql-and-plugins-19.0 with vchord.so and vector.so beside a
+        matching 19.0 pg_upgrade; PATH's pg_upgrade is 17.12 and the script uses NEWBIN.
+        The plan doc's "frieren has no vchord yet" is stale: it is installed and in
+        shared_preload_libraries. Root holds 772 GiB free against a 416 MiB cluster, so
+        copy mode is not space-blocked.
         Exit: live answers 19.x, the pin reads postgresql_19.
       '';
     };

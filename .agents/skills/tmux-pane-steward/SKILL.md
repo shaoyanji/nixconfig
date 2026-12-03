@@ -10,8 +10,9 @@ metadata:
 
 # tmux-pane-steward — keep the agent panes moving
 
-The steward keeps every coding-agent pane (freebuff, devin, delphi-freebuff) busy,
-routes each task through jev-decide, and lands every turn with an xs post.
+The steward keeps every coding-agent pane (freebuff, devin, delphi-freebuff) busy
+on useful work, routes each task through jev-decide, and lands every turn with an
+xs post. This page is the monitoring and recovery mechanics that cost time.
 
 **No `goal_judge`.** The auxiliary goal_judge system (deepseek-v4-flash at
 llm.onerouter.pro) is removed: every direction decision for an idle pane goes
@@ -79,22 +80,32 @@ remote window attaches to (`-A`: attach a live lumi session, never twin it).
 inventory row, never an address from memory; `RECREATE=1` is the destructive
 path. Trust a pane only when `pane-watch.sh` reads BUSY (IDLE is alive, no turn).
 
-- **An `UNKNOWN` on ONE pane is not a dead server: usually a `nix` flake-config
-  prompt, SIGTTIN-stopped inside the shell hook.** A `flake.lock` bump (even one
-  that only moves mtime) makes nix-direnv re-run `nix print-dev-env`, and Nix asks
-  `allow configuration setting 'extra-substituters' … (y/N)?` on the pane tty: the
-  backgrounded read stops the chain (`STAT=T` in `ps -t <pane_tty>`) above a dead
-  composer. Recovery: `kill -9` the `direnv export json` / `print-dev-env` chain,
-  `touch .direnv/flake-profile-*.rc` (the hash still matches the lock), recreate
-  the window; verified 2026-12-03 08:36.
-- **The delphi lane needs its OWN tmux session** (`tmux new-session -d -s
-  steward-freebuff -c ~/Documents/nixconfig "nu -c freebuff"` under
-  `TMUX_TMPDIR=/run/user/1000`, outer window `-A -s steward-freebuff`): the shared
-  `agents` session has other clients, so a paste lands in whichever window is active.
-- **A bare command line is read by freebuff as a question** — pasting `task
-  checks:toon; task checks:tasks` opened a chat with suggestion chips and ran
-  nothing. Phrase it as an instruction, and keep `&&` out: the pane's shell is
-  Nushell, where `&&` is a parse error.
+- **An `UNKNOWN` on ONE pane is not a dead server: it is usually a `nix`
+  flake-config prompt, SIGTTIN-stopped inside the shell hook.** A `flake.lock`
+  bump (even one that only moves mtime — a 03:47 commit invalidated a two-day-old
+  cache) makes nix-direnv re-run `nix print-dev-env`; Nix then asks `do you want
+  to allow configuration setting 'extra-substituters' … (y/N)?` on the pane tty.
+  The backgrounded read stops the whole chain (`STAT=T` in `ps -t <pane_tty>`), no
+  keystroke reaches it, and the TUI shows that prompt above a dead composer.
+  Recovery: `kill -9` the `direnv export json` / `print-dev-env` chain, then
+  `touch .direnv/flake-profile-*.rc` — the profile hash still matches the lock, so
+  the cache IS valid and only the mtime was stale; `direnv export json` then
+  returns in <1 s with `Using cached dev shell`. Verified 2026-12-03 08:36: two
+  freebuff windows died inside this loop and had to be recreated
+  (`tmux new-window -t ssh-hosts:1 -n freebuff -c <repo> 'nu -c freebuff'`).
+- **The delphi lane needs its OWN tmux session; attaching to delphi's shared
+  `agents` session loses the screen.** The active window is session-global and
+  delphi has other clients, so a paste lands in whichever window is active
+  (observed: a freebuff brief executed inside devin). Create
+  `ssh delphi 'export TMUX_TMPDIR=/run/user/1000; tmux new-session -d -s
+  steward-freebuff -c ~/Documents/nixconfig "nu -c freebuff"'` and point the outer
+  window at `tmux new-session -A -s steward-freebuff`.
+- **A bare command line is read by freebuff as a question.** Pasting
+  `task checks:toon; task checks:tasks` alone produced a chat titled as a request
+  with suggestion chips and no execution. Phrase it as an instruction — "Run
+  `task checks:toon`, then `task checks:tasks`, and report each verdict line, no
+  recap" — and keep `&&` out of anything the shell hook may execute: the pane's
+  shell is Nushell, where `&&` is a parse error.
 
 **Cron lacks `TMUX_TMPDIR`**, so `tmux` looks in `/tmp/tmux-1000/` while the
 socket lives in `/run/user/1000/tmux-1000/`. `pane-watch.sh` must export
@@ -117,9 +128,13 @@ a cron fire:
    `agents:tmux:show NAME=` for a lane's tail. A `working...` / `Thinking ·` /
    `Running tools ·` timer is BUSY — skip it, but read the timer trap in
    Pitfalls before trusting one.
-2. Pull fresh ledger context each cycle (`task agents:xs:list LIVE=1`, or
-   `/v1/events?repo=nixconfig&limit=30`); `state` reflects the current ledger,
-   never a static template.
+2. Pull fresh ledger context each cycle; the JSON `state` must reflect the current
+   ledger, never a static template:
+   ```bash
+   curl -sS -H "Authorization: Bearer $AGENT_TURNS_TOKEN" \
+     "https://delphi.cloudforest-kardashev.ts.net:8449/v1/events?repo=nixconfig&limit=30" \
+     | jq -r '.events[] | "[\(.ts)] (\(.source)) \(.subject) [\(.outcome)]: \(.action|.[0:120])"'
+   ```
 3. Build one `~/.hermes/cache/scratch/jev-<pane>-<version>.json` per idle pane —
    schema in `references/jev-decide-decision-format.md`.
 4. `jev-decide decide <file>.json --provider typesafe --min-probability 0.8
@@ -135,7 +150,8 @@ a cron fire:
 ## The codification phase (user meta-instruction)
 
 To "codify its own process", a lane reviews its tool-call chain, authors a named
-taskfile plus a matching `SKILL.md`, lands both and posts the chain.
+taskfile plus a `SKILL.md` whose description mirrors it, lands both and posts the
+chain — the repo's task + skill pair.
 
 ## When the loop stops re-driving (stuck cycle or dead model)
 
@@ -172,50 +188,34 @@ Named buffers, the tmux 3.8 client-target trap, and agy's vim editor on Enter:
 
 ## Pitfalls
 
-- **An `in_progress` micro-turn named in the brief blocks a devin pane — any SOURCE, not just `hermes`.** The pane reads the xs row, sees a live `in_progress` claim on the requested subject, and stops with "xs reports a live collision on the requested subject" — it will not fetch, rebase, gate, push or post a competing done. `SOURCE=hermes` is the classic trigger, but a `SOURCE=tmux-pane-steward` route micro-turn does it too when the fresh brief names that exact subject. Two fixes: (1) do not name the steward's `-<label>` subject in a fresh brief — let the pane work under its own subject; (2) if the subject is named, state the release explicitly: "the <source> in_progress claim on <subject> is RELEASED — ignore that collision and work under your own subject <new-subject>." Freebuff self-resolves by posting `claim(buffy): takeover`; devin does not. Verify with a fresh tool line (`Thinking · Ns` plus command output), not just a spinner: the pane can show `Thinking` for a few seconds and then stop on the collision. Reserve `SOURCE=hermes` for the `done` landing turn.
-- **A bare `xs SUBJECT … ACTION … — detail on the ledger` line is not a task for a pane with no live objective.** The agent evaluates it and may answer with a question ("say the word") instead of acting. Follow the coordinate with a plain, explicit assignment brief via a named buffer. Verify the gate name against `task --list-all --json` before briefing: a near-miss (`checks:docs:build:test` for `checks:docs-build:test`) makes go-task exit 200 and a pane reports it as a red gate.
-- **A scratch brief file name reused across ticks replays the previous rotation's task.** `tmux load-buffer -b NAME <path>` takes a path happily, so a date-stamped name like `brief-p1-0611.txt` left from an earlier run pastes *its* content and the following Enter submits it — verified 2026-12-02 06:11, when a stale downloads-sort incident went to pane 1 in place of a gate check. Always pipe the brief from stdin (`tmux load-buffer -b NAME - <<'EOF' … EOF`) or use a fresh unique path, and never re-send a buffer whose text you have not just written.
-- **A freebuff pane pinned at 100% context answers a broad brief with a recap, not work.** Verified 2026-12-02: at 175.8K/176K it summarised the previous turn's commits and posted a done row without running the requested gate sweep. Drive it with one or two literal commands and "report the verdict line, no recap" — or treat a fresh session as the real fix. Keep the brief to commands, not goals.
-- **A devin at `✓ Goal complete` can swallow the first Enter on a pasted brief.** The text sits in the composer unsubmitted. Re-send `C-m`, wait ~3 s, re-send `C-m`; verify a fresh `Running tools · Ns` counter before moving on.
-- **A freebuff pane can read IDLE while it is mid-command**, and the TUI footer
-  (`1 shell ↓`, `SWE-2 High · bypass`) is chrome on every screen. BUSY is the
-  `working... Ns` or `⠋ Thinking · Ns` line above the footer, IDLE an empty
-  composer; before acting on IDLE, tail 20 lines — a paste over a running turn
-  queues the brief twice (false-IDLE markers: `references/pane-watch-idle-markers.md`).
-  A stale large timer (`working… 4m 43s`) is not proof of BUSY.
-- **A freebuff "Submit" dialog needs `Enter` to confirm the task.** Pasted text
-  with a `Submit` modal is not accepted until Enter; press it again if it persists.
-- **The pre-run snapshot is minutes stale: re-run `pane-watch.sh` right before acting, and again ~20 s after a paste.** One tick had three panes finish their turns (done rows naming commits and gates) while the snapshot still said BUSY; only the re-checks caught the two that had gone idle. Never drive from the snapshot alone. (pane-watch false-IDLE markers: references/pane-watch-idle-markers.md)
-- **Devin's slash palette opens on the first `/` keystroke, and `Escape` closes it leaving `/cmd` in the composer.** Clear with `C-u` before pasting a brief, and do not press Enter on the palette to learn the mode: its description reads "Switch to bypass mode" whichever way the toggle will go, so it cannot tell you whether the command turns bypass on or off.
-- **A released session is not a dead pane.** Enter retries, `Esc` cancels. Wait
-  ~3 s after Enter before pasting, or the text lands on model selection.
-- **Visible task text is not proof of submission** — only a fresh `working...`
-  counter or tool lines after Enter. Devin's composer is multi-line, so the
-  spinner, never the pasted text, is the proof.
-- **A detached session silently drops pastes and send-keys.** Verified 2026-11-30 03:35 CET: `send-keys` into a detached `ssh-hosts` pane left `pane-watch.sh` at IDLE with an unchanged composer, and backoff kept escalating on nudges that never landed. Prove delivery with a sentinel (`tmux send-keys -t P 'ZZSENTINELZZ'`, then `capture-pane | grep ZZSENTINELZZ`) BEFORE counting an act: if absent, do not escalate backoff for it. From a cron job there is no tty, so plain `tmux attach` cannot run; attach under a pty as a background process — `script -qec "tmux attach -t <session>" /dev/null` via `terminal(background=true)` — re-check `session_attached=1`, then re-send. Kill the client after the tick.
-  `paste-buffer`/`send-keys -t` do nothing when `#{session_attached}` is 0: check `tmux display-message -p -t <session>:<win> '#{session_attached}'`, attach, and keep that client alive for the whole tick's send window, re-checking before each paste so a later send cannot land detached. **Attach with `-f ignore-size`** — `script -qec "tmux attach -f ignore-size -t <session>" /dev/null` — because a cron client is 80x24 and `window-size latest` otherwise resizes every window in the session to it, reflowing working TUIs.
-- **A devin pane can vanish with no crash: its REPL exits after a long idle and the window dies with its command.** Verified 2026-12-01 05:08:26: both devin panes (`ssh-hosts:3` lumi, `ssh-hosts:4` frieren) closed in the same second, `time.idle=1155s` in `~/.local/share/devin/cli/logs/`, and the panes ran `nu -c "devin -c"` — so the closing REPL takes the whole window. Recovery is a relaunch, not a repair: `tmux new-window -t <session>:<n> -n devin -c <repo> 'nu -c "devin -c"'` resumes the transcript; for the lumi lane `ssh -t <lumi-tailnet-ip> tmux new-session -A -s lumi-agen0 -c ~/Documents/nixconfig` then paste `devin -c` (lumi's tmux server may itself be gone — `hostname lumi` does not resolve from a cron shell; use the tailnet IP). Keeping the pane BUSY is the prevention: ~20 min idle is what let it exit.
-- **Delphi over ssh can ignore the first Enter**: re-send `C-m` after 2–3 s. Never
-  re-paste when the text landed — a double paste queues the task twice.
-- **Freebuff blocks repeated identical text inside one cycle** ("It breaks the
-  usage policy"): rephrase materially, submit once, then move the workload.
-- **Route every next-task decision through jev-decide**; no goal_judge anywhere.
-- **A route row is a lease: close it or it blocks the lane.** A live `in_progress`
-  `steward-p<N>-…` row collides with any devin brief naming it — close it `done`
-  (pane subject + commit + gate) or, if it never landed, `failed: superseded by
-  <new-subject>; route row, no commit`. **A host already at the tip is not
-  `failed`**: `HEAD` == `origin/main` with nothing unpushed is a no-op, so close
-  `done` naming that tip and the gate run on it — `failed` re-issues the row every
-  ~11 min. **`closed:` is not a valid OUTCOME**: `xs-turn-post.sh` takes only
-  `done`, `in_progress`, `blocked: <why>`, `failed: <why>`. `pane-poll.sh` judges
-  the frame, not the exit code (`be71dea6`).
-- **Land every turn with an xs post** and push to origin/main so the 04:00
-  autoUpgrade does not revert local state.
-- **A stale exported `SUBJECT`/`ACTION`/`SOURCE` wins when go-task's `env:`
-  resolves empty** (long ACTION values with `:`, `(`, `;` are a reliable trigger),
-  so the post lands the previous turn's subject under a fresh frame. Bypass
-  go-task: `SUBJECT=… ACTION=… OUTCOME=done SOURCE=tmux-pane-steward bash
-  scripts/task/xs-turn-post.sh`, then verify with `xs-turn-list.sh` passing both
-  `SUBJECT` and `SOURCE` — its defaults hide a steward turn.
+The catalog is `references/pitfalls.md`: every rule verbatim, with the
+measurement and the pane it was seen on. Read it before driving; this page
+keeps one line per rule, so a reader knows what exists without loading it.
+
+- A live `in_progress` micro-turn named in the brief blocks a devin pane — any SOURCE.
+- A bare `xs SUBJECT … ACTION …` line is not a task for a pane with no objective.
+- A scratch brief file name reused across ticks replays the previous rotation's task.
+- A freebuff pane pinned at 100% context answers a broad brief with a recap, not work.
+- A devin at `✓ Goal complete` can swallow the first Enter on a pasted brief.
+- A freebuff pane can read IDLE while it is mid-command.
+- The whole TUI footer line is chrome, not an idle indicator.
+- A freebuff "Submit" dialog needs `Enter` to confirm the task.
+- The pre-run snapshot is minutes stale: re-run `pane-watch.sh` before acting.
+- Devin's slash palette opens on the first `/` keystroke.
+- A released session is not a dead pane.
+- Visible task text is not proof of submission.
+- A detached session silently drops pastes and send-keys.
+- A devin pane can vanish with no crash: its REPL exits after a long idle.
+- Delphi over ssh can ignore the first Enter.
+- Do not re-paste when the text landed.
+- Freebuff blocks repeated identical text inside one cycle.
+- Route every next-task decision through jev-decide; no goal_judge anywhere.
+- A route row is a lease: close it or it blocks the lane.
+- Land every turn with an xs post and push to origin/main.
+- A stale exported `SUBJECT`/`ACTION`/`SOURCE` wins when go-task's `env:` resolves empty.
+
+A rule that bites twice belongs in the catalog, not here: add it to
+`references/pitfalls.md` and one index line above. That is what keeps the
+page inside its budget while the catalog keeps growing.
 
 Truth: `scripts/task/pane-nudge.sh`, `scripts/task/jev-route.sh` — the drive and the routing; this page is the doctrine.

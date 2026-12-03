@@ -80,6 +80,11 @@ ARCH=""
 # I/O against the old 120 s cap, and the SIGKILL it produced prints as
 # "FAILED: <host>" — the same line an assertion failure prints. A gate that judges
 # a config must not be decided by the I/O weather.
+#
+# 240 bounds ONE gate, because gates serialise on one machine-wide lock below:
+# alone this leg is 108.12 s (2026-12-03, 181 s wall incl. a 50 s quiet wait),
+# and with two peer quick suites on the store it passed 240 s and was killed at
+# 245.21 s — the cap was measuring their I/O, not the host's config.
 TIMEOUT=240
 HOSTS=""
 REF="."
@@ -142,6 +147,25 @@ done
 # a mixed-arch sweep. Those hosts are checked in eval mode instead, which is the
 # proof they can actually give on this machine.
 LOCAL_SYSTEM="${LOCAL_SYSTEM:-$(timeout 30 nix eval --impure --raw --expr builtins.currentSystem 2>/dev/null || uname -m)}"
+
+# ONE GATE PER MACHINE. The bound above is a bound on a host's config only if
+# no peer gate is reading the same spindle: the measured leg doubles under two
+# concurrent quick suites, which is how a healthy gate got SIGKILLed. Queue here
+# instead, bounded — and refuse loudly rather than join the pile-up.
+if command -v flock >/dev/null 2>&1; then
+  lock="${XDG_RUNTIME_DIR:-/tmp}/nixconfig-host-gate.lock"
+  exec 9>"$lock"
+  if ! flock -n 9; then
+    echo "host-check-sweep: waiting for this machine's other host gate (${lock})" >&2
+    if ! flock -w "${LOCK_WAIT:-600}" 9; then
+      echo "ABORTED: another host gate held ${lock} for ${LOCK_WAIT:-600}s — no config was judged." >&2
+      exit 2
+    fi
+  fi
+else
+  # macOS ships no flock, and there a gate is an eval, not a store build.
+  echo "note: flock unavailable — host gates are not serialised on this machine" >&2
+fi
 
 count=$(echo "$HOSTS" | wc -w)
 echo "host-check-sweep: ${count} named host(s), mode=${MODE}, arch=${ARCH:-per-host}, one process each, watchdog every 10s"

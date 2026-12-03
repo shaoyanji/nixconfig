@@ -8479,6 +8479,47 @@
         `nothing-here.frieren.lan` -> 192.168.3.25; crab-hole 5354 is empty.
       '';
     };
+    xs-action-verb-ceiling = {
+      title = "The 25 ACTION prefixes outside the verb table are 8 problems, not 25 verbs; close them with a shrinking ceiling";
+      kind = "experiment";
+      status = "PROPOSED";
+      priority = "P2";
+      date = "2026-12-03";
+      summary = "checks:intents reports 25 undeclared ACTION prefixes, up from ten. Classified: 13 spellings of 4 verbs the table lacks, 6 noun-first work classes belonging to kinds, 4 outcome words OUTCOME already carries, route and sweep. Hypothesis: aliases plus kind normalization empty the list; the measurement is a shrink-only ceiling at 25, never raised.";
+      from = ["xs-action-verb-census"];
+      refs = {
+        modules = ["flake/intents.nix" "lib/agent-turns/turns.json"];
+        tasks = ["checks:intents" "checks:intents:test"];
+        docs = ["docs/agent-turns.md"];
+      };
+      body = ''
+        Classify before naming a verb (source: `.#intents.gateReport`):
+
+        | Class | Prefixes | Normalizes to |
+        | :--- | :--- | :--- |
+        | movement | sync, fast-forward, ff, rebase | `synced`, `rebased` |
+        | read/verify | gates, run, level, at, bounded, probed, research | `verified`, `audited` |
+        | route | route | `routed` |
+        | authority | authorize, authorized | `authorized` |
+        | outcome | report, diagnosis, premise, close-out | `audit`, `incident`, `no` |
+        | sweep | sweep | `swept` |
+        | noun-first work | novel, prose-change, bug-fix, task-change, host-gate, duplicate | kinds, not verbs |
+        | source label | delphi | already a capability |
+
+        Measured, not assumed: `nix eval --impure --json` on `.#intents.gateReport`
+        prints the list; `nix eval --json .#intents.verbs` stays closed at 15.
+
+        Hypothesis: `verbAliases` + noun-first rows as kinds empties `undeclaredVerbs`.
+        Measurement: a shrink-only ceiling at the observed 25 in `flake/intents.nix`,
+        failing when the count is above it, ratcheting down as rows are normalized;
+        `checks:intents:test` gains one synthetic ACTION per alias plus one unknown
+        prefix, which must still fail under the lowered ceiling.
+
+        Exit: `checks:intents` prints an `undeclared` count at or below the ceiling and
+        the ceiling is strictly below 25; else REJECTED with the count that killed it.
+        The gate itself is untouched until this note is accepted.
+      '';
+    };
     delphi-dns-front-live-2026-12-02 = {
       title = "Delphi DNS front is live";
       kind = "reference";

@@ -157,10 +157,9 @@
   actorShorthands = ["jev" "steward" "delphi"];
 
   # --- the capability record --------------------------------------------------
-  # A capability is a lane's declared provides: the intent kinds it may admit,
-  # the path prefixes it may touch (its blast radius), and the evidence floor
-  # its closed turns must carry. `name` is the xs `source` string — that is the
-  # identity, not a display label.
+  # A capability is a lane's declared provides: the kinds it may admit, the path
+  # prefixes it may touch (its blast radius), and the evidence floor its closed
+  # turns must carry — `name` is the xs `source`, the identity, not a label.
   capabilities = {
     tmux-pane-steward = {
       what = "the hermes steward: routes dispatches to panes, keeps them busy";
@@ -388,6 +387,10 @@
   verbKindArtifacts = snapshotAudit.kinds;
   undeclaredVerbs = snapshotAudit.undeclared;
 
+  # The residual's ceiling, shrink only — never raised (xs-action-verb-ceiling).
+  verbCeiling = 25;
+  verbCeilingBroken = (undeclaredVerbs |> builtins.length) > verbCeiling;
+
   # The self-check the gate asserts: every declared kind's gate resolves to a
   # real task, every capability provides only declared kinds, the ledger's
   # observed sources and verbs are all declared, and every sample's admit
@@ -463,14 +466,21 @@
       ++ capPlaceMisses
       ++ capReachMisses
       ++ (sampleMisses |> map (v: "sample ${v.subject} on ${v.capability}: want ${toString v.want}, got ${toString v.got}"))
-      ++ (undeclaredSources |> map (s: "xs source '${s}' has no capability declaration"));
+      ++ (undeclaredSources |> map (s: "xs source '${s}' has no capability declaration"))
+      ++ (
+        if verbCeilingBroken
+        then ["${toString (undeclaredVerbs |> builtins.length)} ACTION prefixes outside the verb table, above the ceiling ${toString verbCeiling} — normalize or classify it, then lower the ceiling"]
+        else []
+      );
   in {
     inherit kindGateMisses capKindMisses capFloorMisses kindPlaceMisses capPlaceMisses capReachMisses;
     inherit sampleMisses undeclaredSources undeclaredVerbs verbActorArtifacts verbKindArtifacts verdicts failures;
+    inherit verbCeiling verbCeilingBroken;
     ok = failures == [];
   };
 in {
   inherit intentFields kinds kindIds verbs verbIds verbAliases actorShorthands capabilities capabilityIds;
   inherit places placeIds admit keyOf classOf gateReport runCmd planOf route;
   inherit observedSources undeclaredSources observedVerbs undeclaredVerbs verbActorArtifacts verbKindArtifacts verbAuditOf;
+  inherit verbCeiling;
 }

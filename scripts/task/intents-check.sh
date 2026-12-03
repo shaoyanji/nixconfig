@@ -36,9 +36,12 @@ verbs="$(jq -r '.undeclaredVerbs | length' <<<"$report")"
 actors="$(jq -r '(.verbActorArtifacts // []) | length' <<<"$report")"
 kindverbs="$(jq -r '(.verbKindArtifacts // []) | length' <<<"$report")"
 sources="$(jq -r '.undeclaredSources | length' <<<"$report")"
+# The ceiling lives with the census (flake/intents.nix, xs-action-verb-ceiling);
+# this branch only names it, so there is one number to lower, never two.
+ceiling="$(jq -r '.verbCeiling // "?"' <<<"$report")"
 
 if [ "$ok" = "true" ] && [ "$failures" = "0" ] && [ "$sources" = "0" ]; then
-  echo "intents ok: ${failures} failures — kinds' gates resolve, capabilities declared, admit verdicts as intended, all xs sources declared (${verbs} ACTION prefixes outside the verb table after alias/actor/kind normalization: ${actors} actor tags, ${kindverbs} kind-prefixed dispatches — reported, not gated)"
+  echo "intents ok: ${failures} failures — kinds' gates resolve, capabilities declared, admit verdicts as intended, all xs sources declared (${verbs} ACTION prefixes outside the verb table after alias/actor/kind normalization: ${actors} actor tags, ${kindverbs} kind-prefixed dispatches; ceiling ${ceiling}, never raised)"
 else
   echo "intents FAIL (${failures} failure(s), ${sources} undeclared source(s), ok=${ok}):" >&2
   if [ "$failures" != "0" ]; then

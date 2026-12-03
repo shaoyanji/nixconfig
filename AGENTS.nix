@@ -8482,13 +8482,13 @@
     xs-action-verb-ceiling = {
       title = "The 25 ACTION prefixes outside the verb table are 8 problems, not 25 verbs; close them with a shrinking ceiling";
       kind = "experiment";
-      status = "PROPOSED";
+      status = "IN FLIGHT";
       priority = "P2";
       date = "2026-12-03";
-      summary = "checks:intents reports 25 undeclared ACTION prefixes, up from ten. Classified: 13 spellings of 4 verbs the table lacks, 6 noun-first work classes belonging to kinds, 4 outcome words OUTCOME already carries, route and sweep. Hypothesis: aliases plus kind normalization empty the list; the measurement is a shrink-only ceiling at 25, never raised.";
+      summary = "checks:intents reports 25 undeclared ACTION prefixes, up from ten. Classified: 13 spellings of 4 verbs the table lacks, 6 noun-first work classes belonging to kinds, 4 outcome words OUTCOME already carries, route and sweep. Landed: the shrink-only ceiling at 25 with per-alias and unknown-prefix cases. Missing: folding the 25 spellings in, which is what lowers the ceiling.";
       from = ["xs-action-verb-census"];
       refs = {
-        modules = ["flake/intents.nix" "lib/agent-turns/turns.json"];
+        modules = ["flake/intents.nix" "lib/agent-turns/turns.json" "tests/intents/run.sh"];
         tasks = ["checks:intents" "checks:intents:test"];
         docs = ["docs/agent-turns.md"];
       };
@@ -8509,15 +8509,19 @@
         Measured, not assumed: `nix eval --impure --json` on `.#intents.gateReport`
         prints the list; `nix eval --json .#intents.verbs` stays closed at 15.
 
-        Hypothesis: `verbAliases` + noun-first rows as kinds empties `undeclaredVerbs`.
-        Measurement: a shrink-only ceiling at the observed 25 in `flake/intents.nix`,
-        failing when the count is above it, ratcheting down as rows are normalized;
-        `checks:intents:test` gains one synthetic ACTION per alias plus one unknown
-        prefix, which must still fail under the lowered ceiling.
+        Landed 2026-12-03: `verbCeiling = 25` with the census in `flake/intents.nix`,
+        `verbCeilingBroken` adding the named failure above it, and the shell gate
+        printing the ceiling it reads from the report — one number, never two.
+        `checks:intents:test` now proves one case per alias (each folds into a verb),
+        one unnamed prefix (stays in the residual), and the ratchet itself: 25 rows
+        at the ceiling stay ok, 26 fail naming `above the ceiling 25`.
 
-        Exit: `checks:intents` prints an `undeclared` count at or below the ceiling and
-        the ceiling is strictly below 25; else REJECTED with the count that killed it.
-        The gate itself is untouched until this note is accepted.
+        Missing: folding the 13 verb spellings, 4 outcome words, route and sweep
+        into `verbs`/`verbAliases`, and the 6 noun-first rows into the kind
+        namespace. That is what lowers the ceiling; nothing here raises it.
+
+        Exit: `checks:intents` prints a residual at or below the ceiling and the
+        ceiling is strictly below 25; else REJECTED with the count that killed it.
       '';
     };
     delphi-dns-front-live-2026-12-02 = {

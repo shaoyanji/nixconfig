@@ -17,7 +17,7 @@
     done
   '';
   # --ff-only into every checkout under the data volume; rules in .agents/deploy/hosts/frieren.md.
-  # Discovery is a scan, not a list, so a new checkout needs no edit here; arguments override it.
+  # Discovery is a scan, not a list, so a new checkout needs no edit here; arguments override it and an expected outcome (dirty, detached, diverged) warns with exit 0.
   checkoutFf = pkgs.writeShellScript "checkout-ff" ''
     set -u
     export PATH="${lib.makeBinPath [pkgs.git pkgs.openssh]}:$PATH"
@@ -42,11 +42,11 @@
         continue
       fi
       if [ -n "$($git -C "$dir" status --porcelain)" ]; then
-        echo "==> $dir is dirty; left alone until the change is committed"
+        echo "warning: $dir is dirty; left alone until the change is committed"
         continue
       fi
       branch=$($git -C "$dir" symbolic-ref --quiet --short HEAD) || {
-        echo "==> $dir has a detached HEAD; left alone"
+        echo "warning: $dir has a detached HEAD; left alone"
         continue
       }
       before=$($git -C "$dir" rev-parse HEAD)
@@ -55,9 +55,13 @@
         fail=1
         continue
       fi
-      if ! $git -C "$dir" merge --ff-only --quiet "origin/$branch" >/dev/null 2>&1; then
-        echo "==> $dir: origin/$branch is not a fast-forward; local commits need a human" >&2
+      if ! $git -C "$dir" rev-parse --verify --quiet "refs/remotes/origin/$branch" >/dev/null; then
+        echo "==> $dir: no origin/$branch; the remote is missing" >&2
         fail=1
+        continue
+      fi
+      if ! $git -C "$dir" merge --ff-only --quiet "origin/$branch" >/dev/null 2>&1; then
+        echo "warning: $dir: origin/$branch is not a fast-forward; local commits need a human"
         continue
       fi
       after=$($git -C "$dir" rev-parse HEAD)

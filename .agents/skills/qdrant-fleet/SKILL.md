@@ -64,20 +64,21 @@ back to the source artifact — use it.
   tokens — longer chunks embed worse, not more). Edits re-upsert in place;
   vanished refs are deleted from the collection.
 
-## Heavy runs offload to vera
+## Heavy runs — where they actually go
 
-Embedding is server-side, so nothing heavy is computational — what is heavy in
-a first backfill is **volume**: ~13.7k archived emails, each a body fetch plus
-inference batches (~40-60 min of API work for the full mail corpus). Run that
-on vera (4 vCPU sandbox, `vera` skill), in tmux per the `tmux` skill, never as a
-blocking foreground job:
+Embedding is server-side, so nothing is compute-heavy anywhere; what is heavy
+in a first backfill is **volume**: ~13.7k archived emails, each a body fetch
+plus inference batches (~an hour of network-bound API work). Vera gains
+nothing — no CPU is spent locally — so do not pay the credential-copy cost of
+putting secrets there. Run it in tmux on lumi (the corpus owner) and monitor
+by point count, since python block-buffers a redirected log:
 
 ```bash
-qdrant-fleet sync --source email            # the full backfill — vera/tmux
-qdrant-fleet sync --source email --limit 200  # a smoke slice — anywhere
+PYTHONUNBUFFERED=1 tmux new-session -d -s qdrant-backfill "~/.local/bin/qdrant-fleet sync --source email > ~/.local/state/qdrant-fleet/backfill.log 2>&1"
+qdrant-fleet status   # watch points climb; state.json lands at the end
 ```
 
-Incremental runs after the backfill are minutes at most and fine on lumi.
+Incremental runs after the backfill are minutes at most.
 
 ## Free-tier truths (qdrant.tech/llms.txt, measured 2026-12-03)
 

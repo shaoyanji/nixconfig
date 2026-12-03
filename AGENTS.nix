@@ -4244,23 +4244,18 @@
     agent-turns-backup-cadence = {
       title = "agent.turns backup — the export hook exists, the cadence is Joiu's call";
       kind = "open";
-      status = "OPEN";
-      date = "2026-10-30";
-      summary = "`task infra:xs:export OUT=<dir>` writes frames.jsonl plus cas/ from the agent-turn store, the dump shape `xs import` restores; how often it runs and where it lands is undecided on purpose.";
+      status = "DELIVERED";
+      date = "2026-12-03";
+      summary = "`task infra:xs:export OUT=<dir>` writes frames.jsonl plus cas/ from the agent-turn store, the dump shape `xs import` restores; the cadence is nightly on delphi, pushed to frieren.";
       refs = {
         hosts = ["delphi"];
-        modules = ["scripts/task/xs-agent-turns-export.sh" "taskfiles/infra.yml"];
+        modules = ["modules/services/agent-turns.nix" "scripts/task/xs-agent-turns-export.sh" "taskfiles/infra.yml" "hosts/delphi/configuration.nix"];
         tasks = ["infra:xs:export"];
       };
       body = ''
-        The hook is callable and documented; it schedules nothing and picks no
-        target, because a guessed cadence is a promise nobody measured. OUT must
-        not exist, so a run can never overwrite an earlier export.
+        The cadence was answered in code: `services.agentTurns.backup` in modules/services/agent-turns.nix carries a timer (`onCalendar = cfg.backup.startAt`), a push target and retention, and hosts/delphi/configuration.nix enables it pushing to frieren. One run is dump, ship, prune in that order, so a failed export cannot leave the far side holding a fresh timestamp over yesterday's frames.
 
-        **Exit.** Either a timer with a target host, or a recorded REJECTED if the
-        store is deemed reproducible enough not to back up. `xs cat` needs a pipe
-        and `xs import` takes one frame per call — the restore loop is in the
-        script header.
+        Evidence: `ls /srv/backup/agent-turns/` on frieren — nightly directories 2026-11-26 through 2026-12-03, eight consecutive days unbroken. `xs cat` needs a pipe and `xs import` takes one frame per call — the restore loop is in the export script header.
       '';
     };
     codespace-mode = {

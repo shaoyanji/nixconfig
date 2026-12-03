@@ -8725,5 +8725,50 @@
         `journalctl -u restic-backups-frieren-burgernas.service --since today`.
       '';
     };
+
+    burgernas-snapshot-ordering-inversion-2026-12-03 = {
+      title = "Move the burgernas snapshot after its producers - the 11-26 WoL fix inverted the chain";
+      kind = "open";
+      status = "OPEN";
+      priority = "P2";
+      date = "2026-12-03";
+      summary = "restic-backups-frieren-burgernas fires 02:45 but snapshots postgres dumps (02:50/03:00), the agent-turns push (03:05) and the offload push (03:10) before they land - the offsite copy of the fleet's critical small state is permanently 24h stale. Move the snapshot to 03:40.";
+      links = ["burgernas-restic-ssh-auth-broken-2026-12-03"];
+      refs = {
+        hosts = ["frieren" "delphi"];
+        modules = ["hosts/frieren/infra-stack.nix"];
+      };
+      body = ''
+        The inversion (measured 2026-12-03): the burgernas unit fires
+        02:45 over WoL and snapshots /srv/backup/postgresql,
+        /srv/backup/agent-turns and /srv/backup/offload - but their
+        producers land after: postgres dumps 02:50/03:00, turns push
+        03:05, offload push 03:10. Every offsite snapshot captures
+        yesterday's copy of exactly the small state that matters most
+        (the turn store has no other copy). Introduced 2026-11-26 when
+        the unit moved from the DSM 03:25 wake to a 02:45 WoL to escape
+        the 04:00 poweroff race - correct for the window, a silent
+        inversion of the data ordering.
+
+        The repair: OnCalendar 03:40:00 on the burgernas unit (WoL
+        prepare unchanged - the NAS is already awake from the 02:30 lumi
+        pull). 03:40 leaves 20 min before the 04:00 poweroff; the 11-26
+        run measured 52 min, so the window is tighter than the failure
+        it fixes. Alternative: pull the producers forward instead -
+        same ordering, more lines touched.
+
+        Ride-along fixes in the same commit: the stale 03:28-chain
+        comments in hosts/delphi/configuration.nix:1136 and
+        modules/services/offload-bridge.nix:110, and the quiet window in
+        HOME-PREAMBLE.md reading 03:00-05:30 when the chain opens 02:30.
+
+        Currently moot: the unit fails on SSH auth nightly since 10-23
+        (linked note); this ordering must land in the same repair or the
+        auth fix restores a structurally day-old backup. Exit:
+        `systemctl cat restic-backups-frieren-burgernas.timer` shows
+        OnCalendar after 03:10 and `restic ls latest` shows same-night
+        /srv/backup/agent-turns.
+      '';
+    };
   };
 }

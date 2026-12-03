@@ -2673,6 +2673,28 @@
         Landed 2026-12-02: declarative restic job, tmpfs-only staging,
         sentinel watchUnit. Exit: schedule proven by a first snapshot,
         drill evidenced.
+
+        Runbook — the sudoers revision (operator, interactive, five minutes).
+        The installed fragment (Dec 1) predates the tar pin, and lumi-control
+        sudoers-apply cannot revise it: its install is sudo -n by design, so
+        a spec revision is a deliberate passworded act. On lumi, as devji:
+
+          cd ~/Documents/nixconfig
+          bash scripts/task/lumi-control.sh sudoers-spec > /tmp/90-devji
+          /usr/sbin/visudo -cf /tmp/90-devji   # expect: parsed OK
+          sudo install -m 0440 -o root -g root /tmp/90-devji /etc/sudoers.d/90-devji
+          # the one interactive step: devji's password at the prompt;
+          # group sudo covers it, verified 2026-12-03.
+
+        Verify both directions, then the exact staging shape:
+          sudo -n true    # silent — probe pass
+          sudo -n id      # must answer: a password is required
+          sudo -n /usr/bin/tar -cz -C / --ignore-failed-read etc/nix etc/cloudflared etc/ssh/ssh_host_ed25519_key etc/ssh/ssh_host_ed25519_key.pub var/lib/tailscale home/devji/.zeroclaw home/devji/vaults/personal home/devji/.config home/devji/.ssh/authorized_keys | wc -c
+          # expect millions of bytes, no prompt — this stream is exactly
+          # what frieren pulls over ssh, so bytes here mean the lane is live.
+
+        Afterwards: the 02:30 pull writes a snapshot (restic snapshots in
+        frieren's lumi repo) and the sudo err line leaves lumi's journal.
       '';
     };
     egress-lanes-research = {

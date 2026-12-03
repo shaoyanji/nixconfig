@@ -600,7 +600,11 @@ in {
             proxyPass = piholeUi;
             proxyWebsockets = true;
             extraConfig = ''
-              proxy_set_header Host $host;
+              # FTL validates the Host header against webserver.domain
+              # (pi.hole in pihole.toml): passing the browser's $host
+              # (pihole.frieren.lan) is a 403 on every path, measured
+              # 2026-12-03 — so the vhost speaks the backend's own name.
+              proxy_set_header Host pi.hole;
               # Query-log pages stream a long table; buffering them makes the
               # first paint wait for the whole response.
               proxy_buffering off;
@@ -617,7 +621,8 @@ in {
             extraConfig = ''
               rewrite ^/admin/?$ / break;
               rewrite ^/admin/(.*)$ /$1 break;
-              proxy_set_header Host $host;
+              # Same Host validation as `/`: pi.hole, never the browser's name.
+              proxy_set_header Host pi.hole;
               proxy_buffering off;
             '';
           };

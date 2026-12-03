@@ -56,6 +56,9 @@ if [ ! -r "$health" ]; then
     push_trigger=$(systemctl --user show fleet-sentinel-push.timer -p LastTriggerUSec --value 2>/dev/null)
     push_epoch=$(date -d "$push_trigger" +%s 2>/dev/null || echo 0)
   fi
+  case "$push_epoch" in
+    '' | *[!0-9]*) push_epoch=0 ;;
+  esac
   if [ "$push_active" = active ]; then
     now=$(date +%s)
     push_age_min=$(( (now - push_epoch) / 60 ))

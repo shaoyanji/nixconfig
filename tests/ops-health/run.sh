@@ -40,6 +40,7 @@ EXPECTED=(
   "a fresh push-shape passes without a file"
   "a stale push-shape fails"
   "a failed push run degrades a fresh timer"
+  "a malformed probe epoch fails as stale, never crashes"
   "a nonsense ceiling is refused"
   "a failing live user unit degrades a fresh ok"
   "a clean live user unit keeps a fresh ok green"
@@ -127,6 +128,13 @@ PUSH_PROBE="active|failed|$(date +%s)" run_gate "$case"
 unset PUSH_PROBE
 if [ "$code" != 1 ] || ! grep -q "push-shape degraded" <<<"$out" ; then
   fail "$case" "exit $code, expected 1 with push-shape degraded"
+fi
+
+case="a malformed probe epoch fails as stale, never crashes"
+PUSH_PROBE="active|success" run_gate "$case"
+unset PUSH_PROBE
+if [ "$code" != 1 ] || ! grep -q "push-shape stale" <<<"$out" || grep -q "unbound variable" <<<"$out" ; then
+  fail "$case" "exit $code, expected 1 stale without a crash"
 fi
 
 case="a nonsense ceiling is refused"

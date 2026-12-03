@@ -8574,5 +8574,49 @@
         by checks:policies / ops:docs:budget.
       '';
     };
+    burgernas-restic-ssh-auth-broken-2026-12-03 = {
+      title = "restic-backups-frieren-burgernas fails on SSH auth, not the sleeping vault - unprovisioned root key";
+      kind = "open";
+      status = "OPEN";
+      priority = "P1";
+      date = "2026-12-03";
+      summary = "The burgernas backup has no successful snapshot since 2026-10-31 03:28 (33 days stale): the unit fails nightly at 02:46 with ssh Permission denied (publickey,password) after the NAS wakes fine. Root's /root/.ssh/id_ed25519 is unprovisioned in the repo; devji's user key authenticates. Two repairs, the choice is the operator's - a steward redispatch without that choice is a no-op.";
+      links = ["backlog-offsite-restic"];
+      refs = {
+        modules = ["hosts/frieren/infra-stack.nix" "modules/profiles/burgernas-client.nix"];
+      };
+      body = ''
+        Evidence (2026-12-03, all reproducible):
+
+        - `journalctl -u restic-backups-frieren-burgernas.service`: every night
+          the NAS wakes (SSH port open after 42 s), then restic dies at 02:46
+          with `Permission denied (publickey,password)` - Dec 2 and Dec 3 alike.
+        - The backup is sftp-only; the NFS automount is a separate
+          vault-browsing path with no Requires/After either way - a
+          mount/ExecCondition fix couples the backup to an irrelevant unit.
+        - `ssh -i ~/.ssh/id_ed25519 devji@192.168.3.92` authenticates fine (10
+          keys in authorized_keys). Only root's key fails, and nothing in the
+          repo provisions `/root/.ssh/id_ed25519` - only nixbuild is managed.
+        - Staleness, measured NAS-side (the repo password is root-only):
+          `snapshots/` dir mtime 2026-10-31 03:28 - a successful run adds one
+          file there, so the newest snapshot predates it: 33 days with no
+          offsite copy. locks/ moved Nov 26, nothing since.
+        - The ledger read the job as success until the 01:55Z row turned
+          degraded - the failure is older than the ledger admits.
+
+        Two repairs, the operator chooses:
+
+        1. Provision a dedicated backup key properly: a sops secret deployed
+           to /root/.ssh/burgernas-restic, its pubkey appended to the NAS
+           devji authorized_keys, the sftp wrapper's `-i` repointed.
+        2. Repoint the unit at an existing managed identity (e.g. the
+           nixbuild key shape), accepting key reuse across purposes.
+
+        Not the repair: anything keyed on the mount unit. Exit: a night the
+        unit exits 0 and the ledger's job reads success because it is true,
+        verified by `restic snapshots` aging forward. Exit command shape:
+        `journalctl -u restic-backups-frieren-burgernas.service --since today`.
+      '';
+    };
   };
 }

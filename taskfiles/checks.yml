@@ -2660,8 +2660,10 @@ tasks:
       fresh `ok` passes and reports its age, an `ok` older than the 45-minute
       ceiling fails as stale, a caller can move that ceiling, a degraded verdict
       prints every reason from status.json, a missing file is a failure rather
-      than an empty pass, a nonsense ceiling exits 2, and a syntactically bad
-      activated user unit degrades an otherwise fresh ok while a clean one passes.
+      than an empty pass, a push host whose units are installed but whose shell
+      has no user systemd bus is not applicable rather than missing, a nonsense
+      ceiling exits 2, and a syntactically bad activated user unit degrades an
+      otherwise fresh ok while a clean one passes.
     cmds:
       - bash tests/ops-health/run.sh
 

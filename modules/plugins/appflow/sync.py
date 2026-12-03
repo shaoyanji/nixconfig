@@ -227,6 +227,10 @@ def stage_of(status: str) -> str:
         return "manual"
     if text.startswith("contacted"):
         return "contacted"
+    # "Duplicate of …" is the stage the upsert writes for a merged row; with no
+    # branch it fell to `other` and a rewrite silently reclassified it.
+    if text.startswith("duplicate"):
+        return "duplicate"
     if re.search(r"draft|packet|\bjd\b", text):
         return "prep"
     return "other"

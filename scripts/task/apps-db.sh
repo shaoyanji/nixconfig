@@ -48,6 +48,7 @@ stage='def stage:
     elif (($s | test("screening")) or ($s | test("follow-up required"))) then "screening"
     elif ($s | startswith("manual")) then "manual"
     elif ($s | startswith("contacted")) then "contacted"
+    elif ($s | startswith("duplicate")) then "duplicate"
     elif ($s | test("draft|packet|\\bjd\\b")) then "prep"
     else "other" end;'
 

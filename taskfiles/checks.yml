@@ -2340,7 +2340,7 @@ tasks:
   checks:appflow:
     desc: Appflow gates — CV selector, tracker status, packet store, scout writer
     summary: >
-      Four offline fixtures plus a read-only API pass: the selector over a
+      Five offline fixtures plus a read-only API pass: the selector over a
       fictional corpus (caps hold, German via glossary.json, identical
       reruns, a missing corpus exits 2); the tracker via the API (no
       ambiguous company/role pair, no `prep` row on a closed req, no shared
@@ -2355,6 +2355,7 @@ tasks:
       - bash tests/appflow-resolve/apps-db-guard.sh
       - bash tests/appflow-resolve/sync-guard.sh
       - bash tests/appflow-resolve/link-guard.sh
+      - bash tests/appflow-stage/run.sh
       - bash scripts/task/appflow-check.sh
 
   checks:appflow:triage:

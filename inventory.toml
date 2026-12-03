@@ -390,6 +390,7 @@ storage_layout = "High-speed persistent NVMe partitions"
 
 [hosts.poseidon.network]
 tailscale = true
+tailscale_ip = "100.66.146.18"
 tailscale_hostname = "poseidon"
 ssh_alias = "poseidon"
 
@@ -468,6 +469,7 @@ storage_layout = "119GB NVMe SSD (btrfs @root, @nix, @persist, @log, @snapshots)
 
 [hosts.eisen.network]
 tailscale = true
+tailscale_ip = "100.119.172.99"
 tailscale_hostname = "eisen"
 ssh_alias = "eisen"
 lan_ip = "192.168.3.91"
@@ -569,6 +571,7 @@ storage_layout = "59.6GB Innodisk M.2 (S42) 3ME4 SSD (/dev/sdb) btrfs + NFS /Vol
 [hosts.diogenes.network]
 lan_ip = "192.168.3.29"
 tailscale = true
+tailscale_ip = "100.110.165.91"
 tailscale_hostname = "diogenes"
 ssh_alias = "diogenes"
 
@@ -851,6 +854,7 @@ storage_layout = "/dev/nvme0n1 (disko: ESP + 8G swap + btrfs /root,/nix)"
 
 [hosts.fern.network]
 tailscale = true
+tailscale_ip = "100.100.253.25"
 tailscale_hostname = "fern"
 ssh_alias = "fern"
 
@@ -891,6 +895,7 @@ storage_layout = "Legacy BIOS + GRUB (ext4 /boot, f2fs /)"
 
 [hosts.scratch.network]
 tailscale = true
+tailscale_ip = "100.97.17.113"
 ssh_alias = "scratch"
 
 [hosts.scratch.software]
@@ -1227,6 +1232,7 @@ storage_layout = "SD card with extlinux bootloader and impermanence"
 
 [hosts.minyx.network]
 tailscale = true
+tailscale_ip = "100.64.159.82"
 tailscale_hostname = "minyx"
 ssh_alias = "minyx"
 
@@ -1266,6 +1272,7 @@ storage_layout = "Tight mobile flash storage (/home/kali)"
 
 [hosts.kali.network]
 tailscale = true
+tailscale_ip = "100.108.46.118"
 ssh_alias = "kali"
 
 [hosts.kali.software]

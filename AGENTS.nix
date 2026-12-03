@@ -8698,18 +8698,18 @@
         - `journalctl -u restic-backups-frieren-burgernas.service`: every night
           the NAS wakes (SSH port open after 42 s), then restic dies at 02:46
           with `Permission denied (publickey,password)` - Dec 2 and Dec 3 alike.
-        - The backup is sftp-only; the NFS automount is a separate
-          vault-browsing path with no Requires/After either way - a
-          mount/ExecCondition fix couples the backup to an irrelevant unit.
-        - `ssh -i ~/.ssh/id_ed25519 devji@192.168.3.92` authenticates fine (10
-          keys in authorized_keys). Only root's key fails, and nothing in the
-          repo provisions `/root/.ssh/id_ed25519` - only nixbuild is managed.
-        - Staleness, measured NAS-side (the repo password is root-only):
-          `snapshots/` dir mtime 2026-10-31 03:28 - a successful run adds one
-          file there, so the newest snapshot predates it: 33 days with no
-          offsite copy. locks/ moved Nov 26, nothing since.
+        - The backup is sftp-only; the NFS automount is a separate path
+          with no Requires/After either way - a mount fix couples noise.
+        - `ssh -i ~/.ssh/id_ed25519 devji@192.168.3.92` authenticates fine.
+          Only root's key fails; nothing provisions `/root/.ssh/id_ed25519`.
+        - Staleness, measured NAS-side: `snapshots/` mtime 2026-10-31 03:28
+          - a run adds one file there, so no snapshot since: 33 days stale.
         - The ledger read the job as success until the 01:55Z row turned
           degraded - the failure is older than the ledger admits.
+        - Failed-unit rows date to 2026-10-23 (2-6 nightly, 81/90/43 on
+          11-24/25/26 with the NAS likely off) - before the last good
+          snapshot of 10-31: auth broke gradually, not in one night. A
+          pure sshd-before-/volume1 race fails some nights, not all.
 
         Two repairs, the operator chooses:
 

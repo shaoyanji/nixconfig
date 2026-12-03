@@ -113,9 +113,13 @@ Chrome and its runtime memory stay on Vera, never on lumi's 961 MiB or
 0.1.1` on loopback `:3002`, plus node/npm/pnpm, python3 and cargo.
 `task vera:tools` prints the probe; `inventory.toml` keeps the record.
 
-Vera has no tailscale, so the lane is a two-hop (your host → lumi → vera's
-LiveTerminal alias) that `scripts/task/vera-lane.sh` owns; prefer its tasks to a
-hand-built `ssh` line.
+Vera joined the tailnet 2026-12-03 (`vera`, 100.114.16.46 — `tailscale ping
+vera` proves it). It can now read and write the tailnet services directly:
+the email-atlas and appflow APIs on `delphi:8450` need no hop, so sweeps and
+triage on Vera talk to the same databases the fleet does. The two-hop lane
+(your host → lumi → vera's LiveTerminal alias) that `scripts/task/vera-lane.sh`
+owns is still how you reach vera the machine, since the lt alias is what
+ssh-config knows; prefer its tasks to a hand-built `ssh` line.
 
 ```bash
 task vera:tools                                  # binaries, versions, :3002 health

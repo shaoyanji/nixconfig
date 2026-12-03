@@ -417,22 +417,35 @@ do_budget() {
 }
 
 do_budget_all() {
-  local h t actual rc=0
+  local h t actual rc=0 total=0 checked=0 skipped=0
   budget_header
   while IFS= read -r h; do
     [ -n "$h" ] || continue
+    total=$((total + 1))
     if [ "$h" = "$SELF_HOST" ]; then
       actual="$(total_of "/run/current-system")"
     else
       t="$(ssh -o BatchMode=yes -o ConnectTimeout=6 "$h" 'readlink -f /run/current-system' 2>/dev/null || true)"
       if [ -z "$t" ]; then
+        skipped=$((skipped + 1))
         printf '%-14s %14s %14s  skipped (unreachable)\n' "$h" "-" "-"
         continue
       fi
       actual="$(total_of_store "ssh://${h}" "$t")"
     fi
+    checked=$((checked + 1))
     budget_line "$h" "$actual" || rc=1
   done < <(yq -r '.hosts | keys[]' "$BUDGETS_FILE")
+  # A green run over one host is not coverage: without this line `ALL=1` exited 0
+  # having verified 1 of 3 budgeted hosts (2026-12-03), and a skipped host read
+  # exactly like a host under budget.
+  echo
+  printf 'checked %d of %d budgeted host(s)' "$checked" "$total"
+  if [ "$skipped" -gt 0 ]; then
+    printf ' — %d skipped (unreachable), not judged\n' "$skipped"
+  else
+    printf '\n'
+  fi
   return "$rc"
 }
 

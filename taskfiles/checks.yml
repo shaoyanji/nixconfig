@@ -2529,16 +2529,15 @@ tasks:
   checks:closure:budget:
     desc: Fail when a host's closure exceeds its dynamic budget (HC-4)
     summary: >
-      Compares each host's measured closure size against closure-budgets.toml, where
-      budget = baseline_bytes × (1 + headroom_pct/100) unless a host pins `bytes`.
-      The basis prints per row (`base+1.0%` / `pin`), so a pass cannot hide its
-      promise. Baselines are adopted, never typed: `task dev:closure:budget:adopt
-      HOST=<h>`.
+      Compares each host's closure size against closure-budgets.toml: budget =
+      baseline_bytes × (1 + headroom_pct/100) unless a host pins `bytes`. The basis
+      prints per row (`base+1.0%` / `pin`), so a pass cannot hide its promise; the
+      last line counts checked vs skipped, so `ALL=1` green is not coverage. Adopt
+      baselines, never type them: `task dev:closure:budget:adopt HOST=<h>`.
 
-      Measurement is the store-DB sum `dev:closure:size` prints (nix path-info, no
-      eval), so budget and size view cannot disagree. Vars: HOST= (default: local),
-      ALL=1, TARGET=<store path>. Exit 0 = within, 1 = over or unbudgeted,
-      2 = no budget file.
+      Measurement is `dev:closure:size`'s store-DB sum (path-info, no eval); they
+      cannot disagree. Vars: HOST= (default: local), ALL=1, TARGET=<store path>.
+      Exit 0 = within, 1 = over or unbudgeted, 2 = no budget file.
     cmds:
       - bash scripts/task/closure-analysis.sh {{if .HOST}}--host {{.HOST}}{{end}} {{if eq (.ALL | default "0") "1"}}--all{{end}} budget {{if .TARGET}}{{.TARGET}}{{end}}
 

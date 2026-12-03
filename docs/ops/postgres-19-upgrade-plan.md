@@ -12,7 +12,7 @@ empty-cluster incident and no service loss beyond the pg_upgrade window itself.
   every one of postgres 17.12 / 18.7 / 19.0 plus both extensions is substitutable from
   cache.nixos.org (narinfo 200) — no host compiles postgres or the Rust extension.
 - **frieren live: PG 17.12**, dataDir `/var/lib/postgresql/17` (416 MiB whole cluster).
-  Databases: `immich` (extensions vector 0.8.7, cube, earthdistance, pg_trgm, unaccent),
+  Databases: `immich` (vector 0.8.7, vchord 1.1.1, cube, earthdistance, pg_trgm, unaccent),
   `atuin` and `fleet` (plpgsql only).
 - **delphi live: PG 16.16** — proven by the nightly dump headers in
   `/srv/backup/offload/delphi-postgres` (`Dumped from database version 16.16`), not by
@@ -25,8 +25,9 @@ empty-cluster incident and no service loss beyond the pg_upgrade window itself.
   for an imminent break.
 - immich in the pin is 3.4.2 and its module now wires **both** pgvector and vectorchord
   into the cluster with `shared_preload_libraries = ["vchord.so"]` — frieren's live
-  cluster does not have vchord yet, so the channel switch itself introduces vchord to
-  the pg17 cluster. That is an immich-module concern, independent of the pg19 migration.
+  cluster already loads vchord 1.1.1 that way (probed 2026-12-03), so the switch adds
+  no extension the pg17 cluster lacks. That is an immich-module concern, independent
+  of the pg19 migration.
 
 ## Why the migration can never ride the channel switch
 

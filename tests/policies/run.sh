@@ -235,8 +235,14 @@ if [ "$(nix config show max-jobs 2>/dev/null)" = "0" ] && [ -z "$(nix config sho
 fi
 gate_in() {
   if [ -n "$iets_bin" ]; then
-    drv=$("$iets_bin" eval --raw "path:$1#checks.$system.policies.drvPath") &&
+    drv=$("$iets_bin" eval --raw "path:$1#checks.$system.policies.drvPath") || return 1
+    # iets is an eval-only use: a drvPath it renders is not written to the
+    # store, so realising it plans nothing. Say so and let nix write the .drv.
+    if [ -e "$drv" ]; then
       nix-store --realise --option builders "" "$drv" >/dev/null
+    else
+      nix build --no-link --builders "" "path:$1#checks.$system.policies"
+    fi
   else
     nix build --no-link --builders "" "path:$1#checks.$system.policies"
   fi

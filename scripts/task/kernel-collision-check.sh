@@ -52,6 +52,22 @@ fi
 # contend on git+file export instead of evaluating. A fetch that fails says
 # what stopped it — "cannot resolve" alone sent the reader to the rev, which
 # was present and resolvable, instead of to the submodule input and its ssh URL.
+# Hard floor, distinct from the PAR reduction below: under 2 GiB total memory
+# even ONE serialized evaluator is a swap-bound multi-minute ordeal per host
+# (lumi: 961 MiB, 1 core — the fixture alone never finished inside 200 s,
+# measured 2026-12-03), and the sweep over the fleet cannot finish in any
+# useful bound. The verdict is a property of the REPO, not of the machine
+# asking — frieren and CI answer it — so a small host skips loudly instead of
+# timing out at 900 s. KERNEL_COLLISION_FORCE=1 overrides for a deliberate
+# measurement.
+mem_total_kb=$(awk '/^MemTotal/ {print $2}' /proc/meminfo 2>/dev/null || echo 0)
+if [ "${mem_total_kb:-0}" -lt 2097152 ] && [ "${KERNEL_COLLISION_FORCE:-0}" != 1 ]; then
+  echo "kernel-collision: SKIP — $((mem_total_kb / 1024)) MiB total memory cannot hold even one evaluator;"
+  echo "  the verdict is machine-independent and covered where the eval fits (frieren, CI)."
+  echo "  KERNEL_COLLISION_FORCE=1 forces the measurement."
+  exit 0
+fi
+
 fetch_err=$(mktemp)
 trap 'rm -f "$fetch_err"' EXIT
 if ! nix eval --impure --expr '(builtins.getFlake "'"$flake"'").outPath' >/dev/null 2>"$fetch_err"; then

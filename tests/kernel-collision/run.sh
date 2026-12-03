@@ -31,6 +31,15 @@ gate="$repo/scripts/task/kernel-collision-check.sh"
 [ -f "$gate" ] || { echo "fixture: $gate missing" >&2; exit 2; }
 command -v nix >/dev/null || { echo "fixture: no nix" >&2; exit 2; }
 
+# Same floor as the gate: the fixture evals host configurations, which a
+# sub-2 GiB machine cannot hold. The logic coverage is machine-independent —
+# it runs where the eval fits — so a small host skips loudly.
+mem_total_kb=$(awk '/^MemTotal/ {print $2}' /proc/meminfo 2>/dev/null || echo 0)
+if [ "${mem_total_kb:-0}" -lt 2097152 ] && [ "${KERNEL_COLLISION_FORCE:-0}" != 1 ]; then
+  echo "kernel-collision:test: SKIP — $((mem_total_kb / 1024)) MiB cannot hold a host eval; coverage runs on hosts that can"
+  exit 0
+fi
+
 PRE=b8d201144ab35c52f29fd90f9f912fbeab45960c # 45dde4c9^, mkOverride 1500
 fail=0
 tmp=$(mktemp -d)

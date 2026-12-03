@@ -8275,6 +8275,46 @@
         unneeded: it buys nothing once the pin exists.
       '';
     };
+    direnv-flake-config-sigttin-2026-12-03 = {
+      title = "A flake.lock bump invalidates the nix-direnv cache, and the accept-flake-config prompt stops a backgrounded pane on SIGTTIN";
+      kind = "proposal";
+      status = "PROPOSED";
+      priority = "P2";
+      date = "2026-12-03";
+      summary = "The 03:47 flake.lock commit (fd8a2b7f) invalidated every nix-direnv cache; the next shell entry re-evaluated, nix's flake-config gate asked to allow extra-substituters on the pane tty, the backgrounded read stopped (SIGTTIN) and two freebuff lanes blocked in the prompt until .direnv/flake-profile-*.rc was touched. The durable fix is trust by configuration, not by keystroke.";
+      refs = {
+        modules = [".envrc"];
+      };
+      body = ''
+        Incident 2026-12-03: fd8a2b7f (03:47) bumped flake.lock, every
+        nix-direnv cache went stale, and the next shell entry in a pane
+        re-evaluated the flake. The tree's flake.nix nixConfig carries
+        extra-substituters, so nix asked interactively whether to accept
+        the flake config. A pane running an agent lane is backgrounded
+        from the tty's perspective: the read on stdin triggered SIGTTIN,
+        the whole pipeline stopped mid-eval, and two freebuff lanes sat
+        blocked inside a prompt they could never answer. The unblock was
+        touching .direnv/flake-profile-*.rc, which makes direnv treat the
+        cache as fresh and skip the re-eval entirely.
+
+        The incident class: any interactive nix prompt is a hard stop for
+        a headless lane, and nix-direnv surfaces one on every cache
+        invalidation as long as the flake config is untrusted.
+
+        Durable proposal, either or both:
+        (a) `.envrc` calls `use flake --accept-flake-config` — trust is
+            declared once in the file the operator already edits by hand;
+        (b) `nix.settings.accept-flake-config = true` on the fleet hosts,
+            which answers the gate for every shell, direnv or not.
+        (b) is the wider fix: the pane's bash, the systemd units and any
+        non-direnv caller all hit the same gate. Cost to weigh: flake
+        config then applies without a per-flake decision, so the trust
+        decision moves from per-project prompt to per-host policy.
+        Exit: a flake.lock bump followed by a fresh pane entry produces
+        no prompt and no stopped job; until then the touch workaround is
+        the documented unblock.
+      '';
+    };
     xs-action-verb-census = {
       title = "The ledger spells ten ACTION prefixes the verb table never named; coverage stays a report";
       kind = "decision";

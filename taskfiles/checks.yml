@@ -143,6 +143,7 @@ tasks:
       - task: checks:lumi-hm-update
       - task: checks:lumi-sudoers
       - task: checks:notes
+      - task: checks:home-agents:test
       - task: checks:site:published:blog:test
       - task: checks:tests:orphaned
       - task: checks:tests:orphaned:test
@@ -1425,6 +1426,20 @@ tasks:
       SKIP_BROWSER=1 runs the static half. ~15 s. Exit 0 = clean.
     cmds:
       - bash scripts/task/kg-canvas-check.sh
+
+  checks:home-agents:test:
+    desc: Live gate for ~/AGENTS.md (modules/user/ai/home-agents.nix)
+    summary: >
+      The live ~/AGENTS.md must be the store symlink the flake declares
+      (`nix eval --raw .#homeAgents.<host>`), never a hand-made copy: a copy
+      shadows the generated preamble + host card + persona and drifts from
+      inventory.toml with nothing reading it. Absent, the leg is skipped (no
+      host serves the module); a declaration that will not resolve fails
+      closed. tests/home-agents/run.sh proves both failing shapes — a hand-made
+      file and a stale link — without nix. ~0.4 s, no build, no network.
+    cmds:
+      - bash tests/home-agents/run.sh
+      - bash scripts/task/home-agents-plane-check.sh
 
   checks:hosts:args:
     desc: "[gate] Host args used; standalone home hosts import via hmModules, never self.modules"

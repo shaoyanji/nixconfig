@@ -99,6 +99,7 @@
     "checks:hermes" = "leaf";
     "checks:host" = "host";
     "checks:hosts" = "host";
+    "checks:home-agents:test" = "leaf";
     "checks:hosts:args" = "leaf";
     "checks:hosts:args:test" = "leaf";
     "checks:iets:stack" = "leaf";

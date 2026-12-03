@@ -8341,6 +8341,29 @@
         NixOS-only.
       '';
     };
+    ops-health-push-host-blind-2026-12-03 = {
+      title = "ops:health is permanently red on push-variant hosts though their loop is healthy";
+      kind = "open";
+      status = "OPEN";
+      priority = "P3";
+      date = "2026-12-03";
+      summary = "scripts/task/ops-health.sh reads only /var/lib/fleet-sentinel/www/health.txt, the NixOS-sentinel local shape; push-variant hosts (lumi, eisen, poseidon) report through modules/profiles or modules/user fleet-sentinel-push and can never write that root-owned path, so ops:health exits 1 on them even while the push timer fires and lands. The live-unit half stays truthful; the sentinel half is a shape mismatch, not a health signal.";
+      from = ["p1-sentinel-push"];
+      refs = {
+        hosts = ["lumi" "eisen" "poseidon"];
+        modules = ["scripts/task/ops-health.sh" "modules/user/fleet-sentinel-push.nix"];
+        tasks = ["ops:health"];
+      };
+      body = ''
+        Measured 2026-12-03 on lumi: ops:health rc=1 with "sentinel: no health
+        file" while fleet-sentinel-push.timer sat active, last run 14 min prior,
+        service finishing clean. Exit: the gate learns the push shape (probe the
+        ingest ledger for a fresh row from this host, or skip the sentinel half
+        with a loud not-applicable on hosts whose inventory kind cannot run the
+        local sentinel), or ops:health documents itself machine-only and callers
+        on push hosts stop reading it as a red.
+      '';
+    };
     lumi-sentinel-push-open-2026-12-01 = {
       title = "Lumi reports to fleet-sentinel through a user-scope push path";
       kind = "open";

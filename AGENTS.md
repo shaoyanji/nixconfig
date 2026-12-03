@@ -30,7 +30,7 @@ a procedure is a skill or a page in `docs/`, and the docs site's navigation come
    docs. Never evaluate a whole host to answer a fact, and never `nix flake check` here.
 3. **The switch is the check.** Do not gate before a local rebuild; a fix's gate is `checks:host` plus
    `warm-host.sh --check`, and a build is only for a change that adds derivations.
-4. **This is a live host:** bounded gates, one host per process, nothing top-level between 03:00 and
+4. **This is a live host:** bounded gates, one host per process, nothing top-level between 02:30 and
    05:30, no ssh unattended, `task ops:health` before blaming the config.
 5. **Ask the record before writing.** `ops:notes:near Q="<intent>"` then `ops:notes:lineage ID=<id>`; never read
    `AGENTS.nix` in full. New intent → an `AGENTS.nix` note (`agents-notes` skill), what happened → one xs turn,

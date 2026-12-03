@@ -8647,12 +8647,11 @@
       };
     };
     docs-outside-agent-prose-budget = {
-      title = "docs/ markdown sits outside the agent prose budget by construction, and already has its own";
-      kind = "proposal";
-      status = "PROPOSED";
-      priority = "P3";
+      title = "docs/ stays outside .#proseBudget; the 400-line living-document cap holds";
+      kind = "decision";
+      status = "DELIVERED";
       date = "2026-12-03";
-      summary = ".#proseBudget covers AGENTS.md + SKILL.md bodies only (flake/policies.nix budgetedPages), so no docs/ page can ever drift there - but docs/ is not unbudgeted: ops:docs:budget caps every living document at 400 lines, CI-gated, all 82 rows green. Measured debt: 62 docs/ files excl history+generated, 12031 lines, 26 over 200. Proposal: keep the surfaces separate.";
+      summary = "docs/ stays out of .#proseBudget: .#proseBudget lists 4 pages and no docs/ key, while ops:docs:budget caps every living document at 400 lines and is green (78 files, 14421 lines, none over). The cap does not ratchet - no page is over it, and two sit exactly at 400.";
       refs = {
         modules = ["flake/prose-budget.nix" "scripts/task/docs-budget.sh"];
         tasks = ["ops:docs:budget" "checks:policies"];
@@ -8664,23 +8663,22 @@
         (skill bodies, AGENTS.md), while docs/ pages are reference read on
         demand - a different cost model.
 
-        Measurement (2026-12-03, reproducible):
+        Measured (2026-12-03, reproducible):
         `find docs -name '*.md' -not -path 'docs/history/*' -not -path 'docs/generated/*' | xargs wc -l`
-        -> 62 files, 12031 lines, 26 files over 200 lines, heaviest
-        docs/dns-failover.md and docs/agent-turns.md at exactly 400 (the cap).
-        `task ops:docs:budget` -> 82 rows, every one within budget.
+        -> 64 files, 12174 lines.
+        `task ops:docs:budget` scope (`docs/*.md` + `.agents/**/*.md`, no
+        skills or history) -> 78 files, 14421 lines, 31 over 200 lines, two
+        exactly at the 400 cap (docs/dns-failover.md, docs/agent-turns.md);
+        nothing over it.
 
-        Proposal: docs/ should NOT enter .#proseBudget. Merging the surfaces
-        would force reference documents into per-line exactness meant for
-        loaded prose, and the living-document cap already bounds each page.
-        The real open question is whether the 400 cap itself should ratchet:
-        dns-failover and agent-turns sit exactly at it, the same at-ceiling
-        shape the comment census shows.
+        Decision: accepted as written. docs/ stays out of .#proseBudget
+        (`nix eval --json .#proseBudget` holds 4 pages, no docs/ key) and the
+        living-document cap stays 400. No code change: the separate cap
+        already bounds every page and is CI-gated, so a merge would price
+        reference pages as loaded prose, and ratcheting a cap no page exceeds
+        adds a constraint with no failure behind it.
 
-        Exit: an operator decision either way. Accepted as written -> close
-        DELIVERED with no code change. Accepted as a merge or a lower cap ->
-        the edit is flake/prose-budget.nix or the docs-budget.sh cap, proven
-        by checks:policies / ops:docs:budget.
+        Exit: `task ops:docs:budget` and `task checks:policies`, both green.
       '';
     };
     burgernas-restic-ssh-auth-broken-2026-12-03 = {

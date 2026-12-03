@@ -43,7 +43,7 @@ an EMPTY directory: every consumer sees a fresh database while the real data sit
 directory over. So the pin flip is always a separate commit after `upgrade-pg-cluster`
 has run, never part of the Dec 1 switch.
 
-## Status: delphi DONE, frieren pending
+## Status: both hosts on 19
 
 - **delphi migrated 2026-11-30** (commit `477cb573`): pg_upgrade moved the 16.16 cluster
   (email_archive, umami, miniflux) to `/var/lib/postgresql/19` after enabling data
@@ -51,8 +51,25 @@ has run, never part of the Dec 1 switch.
   refuses a mismatch. delphi now pins `pkgs.postgresql_19` and the upgrade tooling
   retired there. frieren's live cluster already has `data_checksums = on`, so the
   gotcha does not apply to it.
-- **frieren pending**: pinned at 17 with target 19; execution waits for the channel
-  switch to land first so the pin flip never shares a rebuild with it.
+- **frieren migrated 2026-12-03**: pg_upgrade moved the 17.12 cluster (immich, atuin,
+  fleet) to `/var/lib/postgresql/19`, the pin flipped in the same edit, and the rebuild
+  came up on generation 326. Verified live: 19.0 in production, `vchord.so` preloaded,
+  immich 654 assets / 10 people, fleet 2 422 turns, atuin 32 938 store rows,
+  `vacuumdb --all --analyze-in-stages` rc=0, 19's `pg_dump` reads the cluster (21 MB for
+  immich), immich-server and atuin active with `:2283/api/server/ping` 200,
+  `task checks:host HOST=frieren` rc=0, and `services:validate:host:frieren` reports
+  systemd `running`. `/var/lib/postgresql/17` is untouched as the rollback.
+
+  The first `upgrade-pg-cluster` run failed at pg_upgrade's library check: `could not
+  load library "vchord": ERROR: vchord must be loaded via shared_preload_libraries`.
+  initdb writes a default `postgresql.conf` and NixOS only rewrites it on activation —
+  which happens after the pin flip — so the check ran against a cluster that did not
+  preload vchord. The script now carries `pg.settings.shared_preload_libraries` into the
+  new cluster's conf before pg_upgrade; the migration above ran with that line in place.
+  Two adjacent traps: a detached rebuild under `systemd-run` has no `nixos-rebuild` on
+  PATH (call `/run/current-system/sw/bin/nixos-rebuild`), and as root Nix refuses the
+  git tree of a repo owned by `devji` ("not owned by current user"), so build with
+  `--flake path:/Volumes/data/projects/nixconfig#frieren`.
 
 ## What is already landed
 
@@ -61,8 +78,9 @@ has run, never part of the Dec 1 switch.
   so the extension set cannot drift from what the cluster actually loads (immich's
   pgvector+vectorchord come through that exact option). Copy mode by default, never
   clobbers an existing new datadir, refuses if the old cluster is missing or disk is short.
-- frieren: `services.postgresql.package = pkgs.postgresql_17` (pin = live major) and
-  `postgresqlUpgrade.targetPackage = pkgs.postgresql_19` (hosts/frieren/infra-stack.nix).
+- frieren: `services.postgresql.package = pkgs.postgresql_19`, and `postgresqlUpgrade`
+  retired with the migration — it asserts the target differs from the running major
+  (hosts/frieren/infra-stack.nix).
 - delphi: `services.postgresql.package = pkgs.postgresql_19` — the pin flipped with
   the migration (hosts/delphi/backups.nix), and `postgresqlUpgrade` is retired there.
 
@@ -81,7 +99,9 @@ interactive tailscale ssh check, which automation cannot do unattended.
 2. **Migrate** (downtime window: postgres consumers degrade, minutes not hours —
    frieren's cluster is 416 MiB, delphi's smaller)
    - `sudo upgrade-pg-cluster` as root — it stops postgresql, initdb's the new cluster,
-     runs pg_upgrade with the matching extension set, copy mode
+     carries `shared_preload_libraries` into that cluster's conf, then runs pg_upgrade
+     with the matching extension set, copy mode. A library that refuses an on-demand
+     load (vchord does) fails this step otherwise.
 3. **Flip the pin** — `services.postgresql.package = pkgs.postgresql_19` in the same
    host file, push, rebuild. The service starts against the migrated dataDir.
 4. **Post-migration**

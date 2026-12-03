@@ -1,4 +1,4 @@
-# stark — Dell Inspiron 24 3477 All-in-One Steam desktop.
+# stark — Dell Inspiron 24 3477 All-in-One Dux (DMS on niri) desktop with Steam.
 {
   self,
   pkgs,
@@ -16,30 +16,28 @@
     self.modules."profiles.sentinel-push"
   ];
 
-  # --- Desktop (eisen-style): niri compositor + DankMaterialShell greeter ---
+  # --- Desktop: Dux (DMS on niri, greetd) ---
   # The xs-notify toaster was rewritten to a Telegram lane on delphi
   # (ea0e6766): this host's toast flag went with it.
-
-  # Autologin: boot straight into Steam Big Picture under
-  # gamescope-session so the AIO behaves like a console with zero
-  # interaction after power-on. The DMS greeter module runs the
-  # resolved session via initial_session; if it exits, greetd falls
-  # back to the DMS greeter login screen (niri session selectable).
+  #
+  # Boot lands in niri with DMS; the DMS greeter is the fallback after the
+  # session exits. Steam is a Dux app, and `deck-session-switch gamescope`
+  # still hands it the gamescope session on demand — no kiosk autologin.
   services.displayManager.autoLogin = {
     enable = true;
     user = user.name;
   };
-  services.displayManager.defaultSession = "steam";
+  services.displayManager.defaultSession = "niri";
 
   ssh.ca.enableClient = false;
 
   profiles.dnsClient.enable = true;
 
   # --- Steam under gamescope ---
-  # steam.nix enables programs.steam.gamescopeSession, so greetd/DMS can
-  # launch the upstream gamescope-session script directly. The session
-  # renders on the HD 620 iGPU (primary DRM device); individual games
-  # opt into the MX110 via nvidia-offload/prime-run (see header).
+  # Steam is a Dux app; programs.steam.gamescopeSession (steam.nix) plus this
+  # keep the on-demand gamescope session that `deck-session-switch gamescope`
+  # starts. It renders on the HD 620 iGPU (primary DRM device); individual
+  # games opt into the MX110 via nvidia-offload/prime-run (see header).
   programs.gamescope.enable = true;
 
   # Thermald — 15 W Kaby Lake-U in a sealed AIO chassis.

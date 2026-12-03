@@ -1,11 +1,11 @@
 # stark exceptions
 
 ## Scope
-Dell Inspiron 24 3477 All-in-One (i5-7200U Kaby Lake-U, HD 620 + MX110 Optimus, 16 GB RAM) — Steam Big Picture desktop (eisen-style, persistent, no impermanence).
+Dell Inspiron 24 3477 All-in-One (i5-7200U Kaby Lake-U, HD 620 + MX110 Optimus, 16 GB RAM) — Dux desktop with Steam (eisen-style, persistent, no impermanence).
 
 ## Key differences
-- **Desktop chain** — `globalModulesNixos` (niri + DankMaterialShell greeter + role:heim userland) via `base-desktop-environment.nix`. `autoLogin` as devji into `steam` (upstream gamescope-session); DMS greeter is the fallback after the session exits.
-- **Steam + gamescope** — `modules/profiles/steam.nix` (programs.steam + gamescopeSession) and `programs.gamescope.enable = true`, eisen-style. NOT the noDE steamos.nix kiosk path (ares).
+- **Desktop chain** — `globalModulesNixos` (niri + DankMaterialShell greeter + role:heim userland) via `base-desktop-environment.nix`. `autoLogin` as devji into `niri` (Dux); DMS greeter is the fallback after the session exits.
+- **Steam + gamescope** — Steam is a Dux app: `modules/profiles/steam.nix` (programs.steam + gamescopeSession) and `programs.gamescope.enable = true` keep the on-demand session that `deck-session-switch gamescope` starts. NOT the noDE steamos.nix kiosk path (ares), and no boot-to-gamescope autologin.
 - **MX110 = Pascal (sm_61)** — `nvidiaPackages.legacy_580` (final series for Pascal), `open = false`, persistenced disabled (nixpkgs bug), same as ares/kellerbench. `cudaSupport` stays OFF (nothing needs it; avoids source builds).
 - **Muxless Optimus** — panel is wired to the HD 620; PRIME **render offload** with `enableOffloadCmd` (`nvidia-offload %command%` in Steam launch options). Bus IDs: Intel `PCI:0:2:0`, MX110 `PCI:1:0:0` — verify with `lspci -nn | grep -Ei 'vga|3d'` on first boot.
 - **Dual-disk disko** — `hosts/stark/disko.nix`: SSD `/dev/sdb` (ESP + 8G swap + btrfs /root,/nix; the kernel enumerates the HDD first) + 1 TB HDD `/dev/sda` (btrfs `-L steam` → `/mnt/steam`). **disko wipes BOTH disks** — check `lsblk` before running it. Devices are set in `flake/host-inventory.nix`.

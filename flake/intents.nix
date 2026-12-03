@@ -133,6 +133,7 @@
     audit = "a read-only sweep; the verdict is the turn";
     review = "a read pass over work; the verdict is the turn";
     refactor = "a shape change with no behavior intended";
+    synced = "the checkout moved forward onto origin: a sync, fast-forward or rebase; names the shape";
   };
   verbIds = builtins.attrNames verbs;
 
@@ -163,6 +164,10 @@
     premise = "no";
     "close-out" = "no";
     duplicate = "no";
+    sync = "synced";
+    ff = "synced";
+    fast-forward = "synced";
+    rebase = "synced";
   };
 
   # An ACTION opening with who, not what — capability ids + shorthands from lib/agent-turns/turns.json.
@@ -400,7 +405,7 @@
   undeclaredVerbs = snapshotAudit.undeclared;
 
   # The residual's ceiling, shrink only — never raised (xs-action-verb-ceiling).
-  verbCeiling = 13;
+  verbCeiling = 9;
   verbCeilingBroken = (undeclaredVerbs |> builtins.length) > verbCeiling;
 
   # The self-check the gate asserts: every declared kind's gate resolves to a

@@ -3372,7 +3372,11 @@
         source `modules/user/task-shim.yml`, and `checks:task-shim:test` proves
         `task --list` exits 0 in a temp $HOME and that a duplicate flattened
         include exits 203. `flatten: true` stays — the contract is unprefixed
-        task names — and the root file defines no tasks, so it cannot shadow.
+        task names. What cannot shadow is the shim itself: its source
+        `modules/user/task-shim.yml` is includes-only, so `~/Taskfile.yml`
+        defines no tasks and the repo root's own definitions (`load-env` at
+        Taskfile.yml:392 among them) pass through flattened, unshadowed.
+        Re-verified 2026-12-03: `cd ~ && task --list` exits 0 on frieren.
       '';
     };
 

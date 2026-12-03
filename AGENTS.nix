@@ -4973,28 +4973,28 @@
       '';
     };
     frieren-postgres-19-readiness = {
-      title = "frieren PG 19: preconditions verified, execution pending";
+      title = "frieren PostgreSQL 17 → 19: landed 2026-12-03";
       kind = "open";
-      status = "OPEN";
+      status = "DELIVERED";
       priority = "P3";
       date = "2026-12-03";
-      summary = "Live-probed 2026-12-03: 17.12, checksums on, all DBs libc UTF-8; immich carries vchord 1.1.1 + vector 0.8.7, and the store already has postgresql-and-plugins-19.0 with both .so files. No pg_upgrade blocker in the probed surface. Left: authorisation, upgrade-pg-cluster, pin flip, rebuild.";
+      summary = "pg_upgrade moved frieren's 17.12 cluster (immich, atuin, fleet) to /var/lib/postgresql/19 on 2026-12-03; the pin flipped with it and generation 326 came up on 19.0 with vchord preloaded — the exit (live 19.x, pin postgresql_19) holds.";
       refs = {
         hosts = ["frieren"];
+        modules = ["hosts/frieren/infra-stack.nix" "modules/services/postgres-upgrade.nix"];
         tasks = ["checks:host"];
         docs = ["docs/ops/postgres-19-upgrade-plan.md"];
       };
       body = ''
-        Probed 2026-12-03 (read-only): 17.12, data_checksums on. atuin, fleet, immich and
-        postgres are UTF8, libc provider, en_US.UTF-8 collate/ctype — no ICU drift.
-        immich: vector 0.8.7, vchord 1.1.1, cube 1.5, earthdistance 1.2, pg_trgm 1.6,
-        unaccent 1.1, uuid-ossp 1.1; the other DBs are plpgsql only.
-        Store holds postgresql-and-plugins-19.0 with vchord.so and vector.so beside a
-        matching 19.0 pg_upgrade; PATH's pg_upgrade is 17.12 and the script uses NEWBIN.
-        The plan doc's "frieren has no vchord yet" is stale: it is installed and in
-        shared_preload_libraries. Root holds 772 GiB free against a 416 MiB cluster, so
-        copy mode is not space-blocked.
-        Exit: live answers 19.x, the pin reads postgresql_19.
+        The probe's "no vchord yet" was the trap that failed the first run: vchord
+        refuses an on-demand load. initdb writes a default conf and NixOS only rewrites
+        it at activation, after the pin flip; the upgrade script now carries the preload
+        line into the new cluster (postgres-upgrade.nix).
+        Measured 2026-12-03: 19.0 in production, vchord.so preloaded, immich 654
+        assets, fleet 2 422 turns, atuin 32 938 rows, `pg_dump` 21 MB rc=0,
+        immich-server + atuin active, `:2283/api/server/ping` 200, `checks:host` rc=0.
+        Rollback: /var/lib/postgresql/17 left untouched; the module is held, not pruned
+        (checks:services:retired declares it).
       '';
     };
 

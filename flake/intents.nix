@@ -170,6 +170,11 @@
     rebase = "synced";
     route = "drove";
     authorized = "landed";
+    authorize = "landed";
+    sweep = "audit";
+    prose-change = "amended";
+    bug-fix = "incident";
+    host-gate = "verified";
   };
 
   # An ACTION opening with who, not what — capability ids + shorthands from lib/agent-turns/turns.json.
@@ -407,7 +412,7 @@
   undeclaredVerbs = snapshotAudit.undeclared;
 
   # The residual's ceiling, shrink only — never raised (xs-action-verb-ceiling).
-  verbCeiling = 7;
+  verbCeiling = 2;
   verbCeilingBroken = (undeclaredVerbs |> builtins.length) > verbCeiling;
 
   # The self-check the gate asserts: every declared kind's gate resolves to a

@@ -8530,7 +8530,7 @@
       status = "DELIVERED";
       priority = "P2";
       date = "2026-12-03";
-      summary = "checks:intents reported 25 undeclared ACTION prefixes; classified, they are 8 problems, not 25 verbs. Landed: the shrink-only ceiling with per-alias, unknown-prefix and ratchet cases, then read/verify (25 -> 18) and outcome (18 -> 14) folded onto declared verbs; the ceiling follows each measured residual and never rises. Remaining: movement, route, authority, sweep and the noun-first rows.";
+      summary = "checks:intents reported 25 undeclared ACTION prefixes; classified, they are 8 problems, not 25 verbs. Landed: the shrink-only ceiling with per-alias, unknown-prefix and ratchet cases, then read/verify (25 -> 18) and outcome (18 -> 14) folded onto declared verbs; the ceiling follows each measured residual and never rises. Remaining: novel and task-change are noun-first kinds, not verbs.";
       from = ["xs-action-verb-census"];
       refs = {
         modules = ["flake/intents.nix" "lib/agent-turns/turns.json" "tests/intents/run.sh"];
@@ -8546,9 +8546,10 @@
         | read/verify | level, at, probed, research | `audited` |
         | outcome | report, diagnosis, premise, close-out | `audit`, `incident`, `no` |
         | movement | sync, fast-forward, ff, rebase | unassigned |
-        | route, authority | route; authorize, authorized | unassigned |
-        | sweep | sweep | unassigned |
-        | noun-first work | novel, prose-change, bug-fix, task-change, host-gate, duplicate | kinds, not verbs |
+        | authority | authorize, authorized | `landed` |
+        | sweep | sweep | `audit` |
+        | noun-first work | prose-change, bug-fix, host-gate | `amended`, `incident`, `verified` |
+        | noun-first work | novel, task-change | kinds, not verbs |
         | source label | delphi | already a capability |
         Measured, not assumed: `nix eval --impure --json` on `.#intents.gateReport`
         prints the list; `nix eval --json .#intents.verbs` stays closed at 15.
@@ -8565,8 +8566,11 @@
         `premise` and `close-out` into `no` — 18 -> 14. The ceiling follows the
         measured residual each time and is never raised.
 
-        Missing: movement, route, authority and sweep need verbs the table
-        lacks (opening `verbs` at 15); the noun-first rows need kinds.
+        Folded 2026-12-03: `sweep` into `audit`, `authorize` into `landed`,
+        and the noun-first `prose-change`/`bug-fix`/`host-gate` rows into
+        `amended`, `incident` and `verified` — 7 -> 2. Missing: `novel` and
+        `task-change` are noun-first work, so they need kinds, not verbs;
+        `route` has no observed row.
         Exit met 2026-12-03: 14 at the ceiling 14, strictly below 25; the ratchet never rises.
       '';
     };

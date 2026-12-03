@@ -2,6 +2,8 @@
 name: nixos-best-practices
 description: Use when configuring NixOS with flakes, managing overlays with home-manager useGlobalPkgs, structuring NixOS configurations, or facing issues where configuration changes don't apply
 license: MIT
+platforms: [linux]
+tags: ['nixos', 'flake', 'overlays', 'home-manager']
 metadata:
   author: chumeng
   version: "1.0.0"

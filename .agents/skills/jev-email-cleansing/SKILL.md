@@ -1,6 +1,9 @@
 ---
 name: jev-email-cleansing
 category: agents-sync
+version: 0.1.0
+platforms: [linux]
+tags: ['email', 'mail', 'triage', 'jev-decide']
 description: Email archive triage via jev-decide; smoke-test; tags only.
 ---
 

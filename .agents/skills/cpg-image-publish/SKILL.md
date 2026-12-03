@@ -3,6 +3,7 @@ name: cpg-image-publish
 version: 0.3.0
 author: Shaoyan Ji (shaoyanji), Hermes Agent
 license: MIT
+platforms: [linux]
 description: "Generate via cpg, upload to Cloudinary, deploy to pages."
 metadata:
   hermes:

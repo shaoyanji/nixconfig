@@ -8317,11 +8317,11 @@
     };
     direnv-flake-config-sigttin-2026-12-03 = {
       title = "A flake.lock bump invalidates the nix-direnv cache, and the accept-flake-config prompt stops a backgrounded pane on SIGTTIN";
-      kind = "proposal";
-      status = "PROPOSED";
+      kind = "decision";
+      status = "DELIVERED";
       priority = "P2";
       date = "2026-12-03";
-      summary = "The 03:47 flake.lock commit (fd8a2b7f) invalidated every nix-direnv cache; the next shell entry re-evaluated, nix's flake-config gate asked to allow extra-substituters on the pane tty, the backgrounded read stopped (SIGTTIN) and two freebuff lanes blocked in the prompt until .direnv/flake-profile-*.rc was touched. The durable fix is trust by configuration, not by keystroke.";
+      summary = "Delivered as proposal (a): .envrc now calls `use flake . --accept-flake-config`, so the direnv pane path trusts the flake config by declaration and a flake.lock bump produces no prompt and no SIGTTIN-stopped job. Proposal (b) — nix.settings.accept-flake-config fleet-wide for non-direnv callers — stays open as a separate decision if a systemd or bare-bash lane ever hits the same gate.";
       refs = {
         modules = [".envrc"];
       };
@@ -8533,7 +8533,7 @@
       status = "OPEN";
       priority = "P2";
       date = "2026-12-03";
-      summary = "Reconciled 2026-12-03 (p6-sentinelrecon): HEAD wires profiles.sentinel-push in 11 hosts. Of the 13 active nixos hosts only netbook and guckloch lacked it: netbook is now enrolled (its TPM recipient &tpmnetbook is in .sops.yaml, so the token decrypts); guckloch is descoped in sentinel-ledger-check.sh — zero sops identity, the push module cannot evaluate there. The remaining silence is powered-off-or-unreached, never a missing enrollment.";
+      summary = "Reconciled 2026-12-03: 11 of 13 active nixos hosts already wired; netbook enrolled (TPM recipient already in .sops.yaml), guckloch descoped — no sops identity. Remaining silence is powered-off, never enrollment.";
       links = ["sentinel-push-eisen-poseidon-never-arrived" "lumi-sentinel-push-open-2026-12-01"];
       refs = {
         hosts = ["aristotle" "diogenes" "fern" "guckloch" "kellerbench" "minyx" "netbook" "scratch" "stark"];

@@ -22,9 +22,13 @@
 # OPS_HEALTH_PUSH_UNIT_DIR and no user bus answers, the verdict is not
 # applicable — exit 0, with a notice naming the shell that has to verify it.
 # An installed push timer the bus reports as not active is still a failure.
+# A timer that has not fired since it was armed records no trigger, so it is
+# judged by its arming time: inside the ceiling the first run is not due yet,
+# and only a timer armed longer than that has stopped firing.
 #
-# Exit: 0 ok, fresh and live units parse, or the push shape is unobservable
-# from this shell; 1 degraded, stale, no sentinel or a live-unit parse failure.
+# Exit: 0 ok, fresh and live units parse, the push shape is unobservable from
+# this shell, or its first run is not due yet; 1 degraded, stale, no sentinel or
+# a live-unit parse failure.
 set -uo pipefail
 
 script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -46,21 +50,22 @@ if [ ! -r "$health" ]; then
   # (fleet-sentinel-push.timer) can never write the machine-sentinel file —
   # a user unit has no business in /var/lib. Its loop is the timer's last
   # trigger and the push service's last result, probed here under the same
-  # freshness ceiling. OPS_HEALTH_PUSH_PROBE is the fixture seam: "off"
-  # forces the no-push path, otherwise "<active>|<result>|<trigger epoch>".
+  # freshness ceiling. A timer that has not fired since it was armed records no
+  # trigger at all, and that is judged against the timer's arming time under the
+  # same ceiling: the absent trigger used to be read as a trigger at the epoch
+  # and print as a push 57 years ago. OPS_HEALTH_PUSH_PROBE is the fixture
+  # seam: "off" forces the no-push path, otherwise
+  # "<active>|<result>|<trigger epoch>|<armed epoch>".
   push_unit_dir=${OPS_HEALTH_PUSH_UNIT_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user}
   push_unit=$push_unit_dir/fleet-sentinel-push.timer
   user_bus=""
   if command -v systemctl >/dev/null 2>&1 && systemctl --user show-environment >/dev/null 2>&1; then
     user_bus=yes
   fi
-  push_active="" push_result="" push_epoch=0 push_unobservable=""
+  push_active="" push_result="" push_epoch=0 push_armed=0 push_unobservable=""
   if [ -n "${OPS_HEALTH_PUSH_PROBE:-}" ]; then
     if [ "$OPS_HEALTH_PUSH_PROBE" != off ]; then
-      push_active=${OPS_HEALTH_PUSH_PROBE%%|*}
-      probe_rest=${OPS_HEALTH_PUSH_PROBE#*|}
-      push_result=${probe_rest%%|*}
-      push_epoch=${probe_rest#*|}
+      IFS='|' read -r push_active push_result push_epoch push_armed <<<"$OPS_HEALTH_PUSH_PROBE"
     fi
   elif [ -f "$push_unit" ] && [ -z "$user_bus" ]; then
     push_unobservable=1
@@ -69,11 +74,16 @@ if [ ! -r "$health" ]; then
     push_result=$(systemctl --user show fleet-sentinel-push.service -p Result --value 2>/dev/null)
     push_trigger=$(systemctl --user show fleet-sentinel-push.timer -p LastTriggerUSec --value 2>/dev/null)
     push_epoch=$(date -d "$push_trigger" +%s 2>/dev/null || echo 0)
+    push_armed_at=$(systemctl --user show fleet-sentinel-push.timer -p ActiveEnterTimestamp --value 2>/dev/null)
+    push_armed=$(date -d "$push_armed_at" +%s 2>/dev/null || echo 0)
   elif [ -f "$push_unit" ]; then
     push_unobservable=not-active
   fi
   case "$push_epoch" in
     '' | *[!0-9]*) push_epoch=0 ;;
+  esac
+  case "$push_armed" in
+    '' | *[!0-9]*) push_armed=0 ;;
   esac
   if [ "$push_unobservable" = 1 ]; then
     echo "sentinel: not applicable — no machine health file, and this shell has no user systemd bus (cron/ssh) to read fleet-sentinel-push.timer; a push host cannot write the machine file, so its absence is not a failure. Run from a user session to verify the timer."
@@ -83,8 +93,29 @@ if [ ! -r "$health" ]; then
   elif [ "$push_active" = active ]; then
     now=$(date +%s)
     push_age_min=$(( (now - push_epoch) / 60 ))
-    if [ "$push_epoch" -eq 0 ] || [ "$push_age_min" -gt "$max_age_min" ]; then
+    if [ "$push_epoch" -eq 0 ]; then
+      # No trigger since the timer was armed: a just-booted host, or a manager
+      # a switch restarted. Read as a trigger at the epoch it printed as a push
+      # 29938958m ago on lumi, where every home-manager switch restarts the
+      # timer and reddened the gate for a loop that was fine. The arming time is
+      # the fact to judge, under the same ceiling.
+      if [ "$push_armed" -eq 0 ]; then
+        echo "sentinel: push-shape stale — the timer is active with no run recorded and no readable arming time: nothing proves the loop"
+        health_rc=1
+      else
+        armed_age_min=$(( (now - push_armed) / 60 ))
+        if [ "$armed_age_min" -gt "$max_age_min" ]; then
+          echo "sentinel: push-shape stale — the timer was armed ${armed_age_min}m ago and has never fired (ceiling ${max_age_min}m): the timer is not firing"
+          health_rc=1
+        else
+          echo "sentinel: push-shape not due yet — the timer was armed ${armed_age_min}m ago and has not fired (ceiling ${max_age_min}m); the first run is not due"
+        fi
+      fi
+    elif [ "$push_age_min" -gt "$max_age_min" ]; then
       echo "sentinel: push-shape stale — last push trigger ${push_age_min}m ago (ceiling ${max_age_min}m): the timer is not firing"
+      health_rc=1
+    elif [ -z "$push_result" ]; then
+      echo "sentinel: push-shape no verdict — the last run started ${push_age_min}m ago and recorded no result (still running, or the manager died mid-run)"
       health_rc=1
     elif [ "$push_result" != success ]; then
       echo "sentinel: push-shape degraded — timer fresh (${push_age_min}m ago) but the last push run ended result=$push_result"

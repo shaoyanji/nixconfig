@@ -42,6 +42,9 @@ EXPECTED=(
   "a stale push-shape fails"
   "a failed push run degrades a fresh timer"
   "a malformed probe epoch fails as stale, never crashes"
+  "a timer armed with no run yet is not due, not stale"
+  "a timer armed past the ceiling with no run is stale"
+  "a trigger with no recorded result is not success"
   "a push host without a user bus is not-applicable, not red"
   "a nonsense ceiling is refused"
   "a failing live user unit degrades a fresh ok"
@@ -145,6 +148,30 @@ PUSH_PROBE="active|success" run_gate "$case"
 unset PUSH_PROBE
 if [ "$code" != 1 ] || ! grep -q "push-shape stale" <<<"$out" || grep -q "unbound variable" <<<"$out" ; then
   fail "$case" "exit $code, expected 1 stale without a crash"
+fi
+
+case="a timer armed with no run yet is not due, not stale"
+rm -f "$work/health.txt"
+PUSH_PROBE="active|||$(date +%s)" run_gate "$case"
+unset PUSH_PROBE
+if [ "$code" != 0 ] || ! grep -q "not due yet" <<<"$out" ; then
+  fail "$case" "exit $code, expected 0 with a not-due notice"
+fi
+
+case="a timer armed past the ceiling with no run is stale"
+rm -f "$work/health.txt"
+PUSH_PROBE="active|||$(date -d '2 hours ago' +%s)" run_gate "$case"
+unset PUSH_PROBE
+if [ "$code" != 1 ] || ! grep -q "has never fired" <<<"$out" ; then
+  fail "$case" "exit $code, expected 1 naming the timer that never fired"
+fi
+
+case="a trigger with no recorded result is not success"
+rm -f "$work/health.txt"
+PUSH_PROBE="active||$(date +%s)" run_gate "$case"
+unset PUSH_PROBE
+if [ "$code" != 1 ] || ! grep -q "no verdict" <<<"$out" ; then
+  fail "$case" "exit $code, expected 1 naming the missing result"
 fi
 
 case="a push host without a user bus is not-applicable, not red"

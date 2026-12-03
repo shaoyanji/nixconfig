@@ -11,7 +11,8 @@ empty-cluster incident and no service loss beyond the pg_upgrade window itself.
 - pgvector 0.8.7 and vectorchord 1.1.1 **eval for pg17, pg18 and pg19** in the pin, and
   every one of postgres 17.12 / 18.7 / 19.0 plus both extensions is substitutable from
   cache.nixos.org (narinfo 200) — no host compiles postgres or the Rust extension.
-- **frieren live: PG 17.12**, dataDir `/var/lib/postgresql/17` (416 MiB whole cluster).
+- **frieren live: PG 17.12**, dataDir `/var/lib/postgresql/17` — 416 MiB whole cluster,
+  755 GiB free on `/` (probed 2026-12-03, so copy mode is not space-blocked).
   Databases: `immich` (vector 0.8.7, vchord 1.1.1, cube, earthdistance, pg_trgm, unaccent),
   `atuin` and `fleet` (plpgsql only).
 - **delphi live: PG 16.16** — proven by the nightly dump headers in

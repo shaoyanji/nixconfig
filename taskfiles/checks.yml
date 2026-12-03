@@ -2659,13 +2659,11 @@ tasks:
       Drives the gate through temp verdict and unit files, never this host's: a
       fresh `ok` passes and reports its age, an `ok` older than the 45-minute
       ceiling fails as stale, a caller can move that ceiling, a degraded verdict
-      prints every reason from status.json, a missing file is a failure rather
-      than an empty pass, a push host whose units are installed but whose shell
-      has no user systemd bus is not applicable rather than missing, a timer
-      armed with no run yet is not due while one armed past the ceiling is
-      stale, a fresh trigger with no recorded result is not success, a nonsense
-      ceiling exits 2, and a syntactically bad activated user unit degrades an
-      otherwise fresh ok while a clean one passes.
+      prints every reason from status.json, a missing file fails, never an empty pass; a push host with installed units
+      but no user systemd bus is not applicable rather than missing, a push timer is judged by its
+      arming time rather than a missing run, a nonsense ceiling exits 2, and a
+      syntactically bad activated user unit degrades an otherwise fresh ok
+      while a clean one passes.
     cmds:
       - bash tests/ops-health/run.sh
 

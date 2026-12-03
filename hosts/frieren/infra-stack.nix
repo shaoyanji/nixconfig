@@ -872,9 +872,8 @@ in {
 
   # Pushes encrypted & deduplicated snapshots of Sandy, user documents, and stateful databases
   # to BurgerNAS inside a window frieren itself opens: DSM's power-off is fixed at 04:00, so
-  # the unit wakes the NAS over WoL at 02:45 instead of waiting for the 03:25 schedule wake —
-  # the 32 minutes that gave the backup shrank it out of its own window on 2026-11-26
-  # (52min run, SSH 255 mid-flight at the 04:00 poweroff). Frieren acts as the push client
+  # the unit fires at 03:40: after the producers it snapshots land (postgres 02:50/03:00,
+  # agent-turns 03:05, offload 03:10), 20 minutes before the 04:00 poweroff. Frieren pushes.
   # so BurgerNAS (512MB RAM) only runs sftp-server and avoids OOM.
   services.restic.backups.frieren-burgernas = {
     initialize = true;
@@ -898,7 +897,7 @@ in {
       "/srv/backup/offload"
     ];
     timerConfig = {
-      OnCalendar = "*-*-* 02:45:00";
+      OnCalendar = "*-*-* 03:40:00";
       Persistent = true;
     };
     pruneOpts = [
@@ -911,9 +910,9 @@ in {
     # Lumi backup pull lane: the recipe is scripts/task/lumi-control.sh, the contract
     # hosts/lumi.nix "Backup feasibility". /run staging keeps sops material off disk.
     backupPrepareCommand = ''
-      # Wake the vault over WoL — this unit fires at 02:45, ahead of the DSM
-      # 03:25 schedule wake, so a run that outgrew the old 32-minute window
-      # still lands before the fixed 04:00 power-off.
+      # Wake the vault over WoL — this unit fires at 03:40, after the DSM 03:25
+      # schedule wake, so the send is normally a no-op and only covers a NAS that
+      # missed its own wake; the run still lands before the fixed 04:00 power-off.
       ${pkgs.wakeonlan}/bin/wakeonlan -i 192.168.3.255 90:09:D0:06:C1:EE 2>/dev/null \
         || ${pkgs.wakeonlan}/bin/wakeonlan 90:09:D0:06:C1:EE 2>/dev/null \
         || echo "WoL send failed — relying on the NAS's own 03:25 wake"

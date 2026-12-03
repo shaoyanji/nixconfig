@@ -15,11 +15,16 @@ empty-cluster incident and no service loss beyond the pg_upgrade window itself.
   755 GiB free on `/` (probed 2026-12-03, so copy mode is not space-blocked).
   Databases: `immich` (vector 0.8.7, vchord 1.1.1, cube, earthdistance, pg_trgm, unaccent),
   `atuin` and `fleet` (plpgsql only).
-- **delphi live: PG 16.16** — proven by the nightly dump headers in
-  `/srv/backup/offload/delphi-postgres` (`Dumped from database version 16.16`), not by
-  the delphi-postgres-19-upgrade note, which said 17 and was wrong. Databases:
-  `email_archive` (pg_trgm only — contrib, ships with postgres), `umami`, `miniflux`.
-  mataroa and zettel-graph do not use postgres.
+- **delphi live: PG 19.0** — measured on the host on 2026-12-03, not read from the
+  dump headers: `psql -V` answers 19.0, `version()` answers `PostgreSQL 19.0 on
+  aarch64-unknown-linux-gnu`, and `pg_controldata /var/lib/postgresql/19` reads "in
+  production". The earlier "16.16" reading came from the nightly dumps in
+  `/srv/backup/offload/delphi-postgres` and was a day behind the 2026-11-30
+  migration. Databases: `email_archive` (pg_trgm 1.6 + plpgsql), `umami`,
+  `miniflux`. mataroa and zettel-graph do not use postgres. The shut-down old
+  cluster is still at `/var/lib/postgresql/16` (273M) as the rollback, beside the
+  pre-upgrade dump (`pre-pg19-final-20261130-1641.sql.gz`) and one leftover failed
+  initdb (`19.initdb-nochecksum-20261130-1642`, 40M — the checksum trap above).
 - The stateVersion ladder means **the channel switch itself moves nothing**: the pg18
   default only applies to stateVersion ≥ 26.11. frieren (26.05) stays 17, delphi (25.05)
   stays 16 even with no pin. The pins are insurance against a ladder misread, not a fix
@@ -58,8 +63,8 @@ has run, never part of the Dec 1 switch.
   clobbers an existing new datadir, refuses if the old cluster is missing or disk is short.
 - frieren: `services.postgresql.package = pkgs.postgresql_17` (pin = live major) and
   `postgresqlUpgrade.targetPackage = pkgs.postgresql_19` (hosts/frieren/infra-stack.nix).
-- delphi: `services.postgresql.package = pkgs.postgresql_16` and the same target
-  (hosts/delphi/backups.nix).
+- delphi: `services.postgresql.package = pkgs.postgresql_19` — the pin flipped with
+  the migration (hosts/delphi/backups.nix), and `postgresqlUpgrade` is retired there.
 
 ## Execution runbook — per host, after the channel switch is verified green
 

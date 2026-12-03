@@ -14,6 +14,20 @@
     else cfg.targetPackage;
   newPostgres = targetBase.withPackages pg.extensions;
 
+  # pg_upgrade loads every library the running cluster references while it
+  # checks the new one, and vchord refuses to be loaded on demand — it must be
+  # preloaded. NixOS only rewrites the new cluster's postgresql.conf on
+  # activation, which happens after the pin flip, so the script has to carry the
+  # setting into the cluster that pg_upgrade's check reads. Without this the
+  # check fails after initdb: "could not load library vchord: ERROR: vchord must
+  # be loaded via shared_preload_libraries" (measured on frieren 2026-12-03).
+  preloadLibs = let
+    s = pg.settings.shared_preload_libraries or [];
+  in
+    if builtins.isList s
+    then lib.concatStringsSep "," s
+    else toString s;
+
   upgradeScript = pkgs.writeScriptBin "upgrade-pg-cluster" ''
     set -euo pipefail
 
@@ -59,6 +73,12 @@
     install -d -m 0700 -o postgres -g postgres "$NEWDATA"
     cd "$NEWDATA"
     sudo -u postgres "$NEWBIN/initdb" -D "$NEWDATA" ${lib.escapeShellArgs pg.initdbArgs}
+
+    # initdb wrote a default conf, so the library pg_upgrade's check needs is
+    # absent until the pin flips and NixOS rewrites the file.
+    if [ -n "${preloadLibs}" ]; then
+      printf '\n# carried by upgrade-pg-cluster — see modules/services/postgres-upgrade.nix\nshared_preload_libraries = %s\n' "'${preloadLibs}'" >> "$NEWDATA/postgresql.conf"
+    fi
 
     # Copy mode by default: --link couples the old and new clusters' files, so a
     # corrupt migration takes the only good copy with it. The fleet's clusters

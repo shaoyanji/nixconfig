@@ -128,7 +128,23 @@ KINDS=""
 NAMES=""
 for pair in "nixos nixosConfigurations" "darwin darwinConfigurations" "home homeConfigurations"; do
   set -- $pair
-  n=$(timeout 30 nix eval --json "${REF}#$2" --apply 'builtins.attrNames' 2>/dev/null | tr -d '[]"' | tr ',' ' ')
+  # A failed or timed-out eval must never read as an empty kind: with stderr
+  # dropped and the output unchecked, a cold-cache overrun produced exactly
+  # that on lumi (2026-12-03) and the sweep reported a registered host as not
+  # in the flake. Refuse loudly instead — the caller reruns warm or fixes the
+  # eval, but never chases a phantom absent host.
+  raw=$(timeout 30 nix eval --json "${REF}#$2" --apply 'builtins.attrNames' 2>/dev/null)
+  rc=$?
+  valid=1
+  case "$raw" in
+    '['*) ;;
+    *) valid=0 ;;
+  esac
+  if [ "$rc" -ne 0 ] || [ "$valid" -eq 0 ]; then
+    echo "host-check-sweep: cannot resolve host kinds — eval of $2 failed or timed out (rc $rc); that is an eval failure, not proof the host is absent. Rerun warm or investigate the eval." >&2
+    exit 2
+  fi
+  n=$(printf '%s' "$raw" | tr -d '[]"' | tr ',' ' ')
   NAMES="${NAMES}
 $(for h in $n; do [ -n "$h" ] && echo "$1 $h"; done)"
 done

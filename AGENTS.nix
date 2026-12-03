@@ -2685,6 +2685,30 @@
         queried from the sandbox microVM, which needs no home bytes at all.
       '';
     };
+    mail-atlas-self-mail-loop-2026-12-03 = {
+      title = "relay-sent outbound mail is invisible to the sent-evidence plane; inbox copies clog triage";
+      kind = "open";
+      status = "OPEN";
+      priority = "P3";
+      date = "2026-12-03";
+      summary = "Application and correspondence mail sent through the delphi relay (bountystash.com) never lands in Gmail Sent, so thread-context finds no sent rows and the postgres precheck can never auto-close those threads. Copies arrive as inbox mail instead, and because jev-candidates.sql has no label filter they enter the triage queue ownerless.";
+      refs = {
+        hosts = ["delphi"];
+        modules = ["modules/services/email-archive-endpoints/thread-context.sql" "modules/services/email-archive-endpoints/jev-candidates.sql" "modules/services/email-archive-import.py"];
+      };
+      body = ''
+        Measured during the 2026-12-03 manual triage drain: 11 copies of the
+        operator's own outbound replies sat unresolved in the 14-day queue,
+        each structurally unclosable - the postgres precheck needs a sent row
+        strictly newer than the inbound, but no sent row ever exists for
+        relay-sent mail. Two candidate repo-side shapes: exclude rows whose
+        only label is the inbox copy of own-mail from jev-candidates, or
+        teach the relay/importer to label them sent so thread-context sees
+        them. A second adjacent fact: jev-candidates joins email_triage, so
+        mail no classifier ever touched never enters the queue at all -
+        the queue is verdicts, not mail.
+      '';
+    };
     lumi-no-backup-open-2026-12-02 = {
       title = "lumi backup pull lane landed; drill and sudoers-apply remain";
       kind = "open";

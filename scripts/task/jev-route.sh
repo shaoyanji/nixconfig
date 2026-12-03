@@ -70,8 +70,8 @@ printf '%s' "$body" | curl -fsS --max-time 25 -H 'content-type: application/json
 row=$(jq -r '.answers.category // empty
   | .choice as $c
   | (.probabilities | to_entries | sort_by(-.value)) as $p
-  | [$c, ($p[0].value // 0 | tostring), ((($p[0].value // 0) - ($p[1].value // 0)) | tostring)]
-    | join("|")' "$tmp")
+  | [$c, ($p[0].value // 0 | tostring), ((($p[0].value // 0) - ($p[1].value // 0)) * 1000000 | round / 1000000 | tostring)]
+    | join("|")' "$tmp" 2>/dev/null) || die "malformed typesafe response"
 [ -n "$row" ] || die "no answer row in the typesafe response"
 
 p=$(printf '%s' "$row" | cut -d'|' -f2)

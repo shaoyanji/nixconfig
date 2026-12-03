@@ -88,6 +88,7 @@ tasks:
       - task: checks:pane-watch:test
       - task: checks:pre-push:test
       - task: checks:live-leg
+      - task: checks:jev-route:test
       - task: checks:xs-turn-post:test
       - task: checks:xs-turn-list:test
       - task: checks:yaml:lint
@@ -1891,6 +1892,11 @@ tasks:
       is one UNKNOWN line at exit 0. Stubbed tmux, so no live session is touched.
     cmds:
       - bash tests/pane-watch/run.sh
+
+  checks:jev-route:test:
+    desc: "Regression fixture for jev-route (hosted-TypeSafe fallback: binary path first, margin arithmetic, exit 0/2/1 contract)"
+    cmds:
+      - bash tests/jev-route/run.sh
 
   checks:xs-turn-post:test:
     desc: "Regression fixture for xs-turn-post (exit codes a caller trusts: 2 bad input, 5 shim rejected, 4 queued, 0 stored)"

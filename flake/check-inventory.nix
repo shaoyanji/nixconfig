@@ -118,6 +118,7 @@
     "checks:inventory:compiled:test" = "leaf";
     "checks:inventory:hostmap" = "leaf";
     "checks:inventory:hostmap:test" = "leaf";
+    "checks:jev-route:test" = "leaf";
     "checks:kg" = "leaf";
     "checks:kg:canvas" = "leaf";
     "checks:kg:iets" = "leaf";

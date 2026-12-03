@@ -37,6 +37,7 @@ in {
         hmShared.sopsKeyCoverage
         # Per-host ~/AGENTS.md from `.#homeAgents.<host>`.
         hmShared.homeAgents
+        hmShared.taskShim
       ];
       extraSpecialArgs = {
         inherit inputs self;

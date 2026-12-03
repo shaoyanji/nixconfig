@@ -742,14 +742,16 @@ tasks:
       Rebuilds a temp $HOME with the shipped shim and a Documents/nixconfig
       symlink at this checkout: `task --list` must list a repo task, and a
       duplicate flattened include must be refused with "multiple tasks" — the
-      collision class the note measured. Live: where $HOME/Taskfile.yml exists
-      it must be a declared store symlink that lists repo tasks, so a hand-made
-      copy left there makes this task exit 1; where no host serves the module
-      the file is absent and this leg is skipped.
+      collision class the note measured. Live: `$HOME/Taskfile.yml`, when present,
+      must be the declared store symlink or a byte-identical copy of the shipped
+      shim (a declaration before its switch), and `task --list` in $HOME must
+      work; a copy that differs makes this task exit 1. Absent, this leg is
+      skipped (no host serves the module).
     cmds:
       - bash tests/task-shim/run.sh
       - cmd: |
           plane="$HOME/Taskfile.yml"
+          shim="modules/user/task-shim.yml"
           if [ ! -e "$plane" ]; then
             echo "ok   live plane absent (no host serves the module)"
           elif [ -L "$plane" ] && readlink "$plane" | grep -q '^/nix/store/'; then
@@ -758,8 +760,17 @@ tasks:
               exit 1
             }
             echo "ok   live plane is the declared shim"
+          elif cmp -s "$shim" "$plane"; then
+            # The shim's own bytes, written before a switch replaced them: a
+            # declaration landing is not a live plane yet, and unchanged bytes
+            # carry no collision. A copy that differs is drift, below.
+            ( cd "$HOME" && task --list >/dev/null 2>&1 ) || {
+              echo "FAIL live plane: the pre-activation copy does not list repo tasks" >&2
+              exit 1
+            }
+            echo "ok   live plane is a pre-activation copy of the shim (a switch makes it the link)"
           else
-            echo "FAIL live plane: $plane is hand-made, not a declared shim" >&2
+            echo "FAIL live plane: $plane is hand-made and differs from $shim" >&2
             exit 1
           fi
         silent: true

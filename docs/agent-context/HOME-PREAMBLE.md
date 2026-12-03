@@ -35,7 +35,7 @@
 - **No ssh in an unattended path** (Tailscale browser checks hang).
 - **One `nixos-rebuild` at a time.** Measure progress before retrying; check for
   an orphaned `nix build .*nixosConfigurations`.
-- **Respect the 03:00–05:30 window** on frieren (backups/upgrade).
+- **Respect the 02:30–05:30 window** on frieren (backups/upgrade — the chain opens with the 02:30 lumi pull).
 - **Do not build on the target host.** CI or the remote builder warms first;
   verify with `task checks:build:route`.
 - **Secrets**: read via `task infra:sops:get:*`; never print a value.

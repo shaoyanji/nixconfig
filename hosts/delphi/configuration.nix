@@ -1132,8 +1132,8 @@ in {
   # Public mount OFF: the exploration-phase demo, not a requirement. 8070 brings back the unit and its nginx location together.
   # [[docs/turns-dashboard.md]]
   services.turnsDashboard.publicPort = null;
-  # The store lives only here, so it gets a nightly dump off the host: 03:05 sits inside frieren's
-  # maintenance window ahead of its 03:28 BurgerNAS and 03:30 restic snapshots, which carry it off.
+  # The store lives only here, so it gets a nightly dump off the host: 03:05 lands ahead of
+  # frieren-local's 03:30 snapshot, which carries it off; burgernas ordering: note burgernas-snapshot-ordering-inversion.
   services.agentTurns.backup = {
     enable = true;
     pushTo = "${user.name}@${config.fleet.inventory.hosts.frieren.network.tailscale_hostname}:/srv/backup/agent-turns/";

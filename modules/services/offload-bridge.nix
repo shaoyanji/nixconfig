@@ -107,9 +107,10 @@ in {
       type = lib.types.str;
       default = "*-*-* 03:10:00";
       description = ''
-        Nightly push. After delphi's agent-turn export (03:05) and before the
-        shelter's restic snapshots (03:28/03:30), which are what actually carry
-        the copy off the shelter host.
+        Nightly push. After delphi's agent-turn export (03:05) and before
+        frieren-local's restic snapshot (03:30, up to 10min jitter), which
+        carries the copy off the shelter host. The burgernas offsite ordering
+        is inverted - note burgernas-snapshot-ordering-inversion.
       '';
     };
 

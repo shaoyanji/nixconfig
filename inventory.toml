@@ -687,6 +687,7 @@ storage_layout = "SK hynix SC311 SATA SSD (system) + 1TB HDD /mnt/steam (btrfs+z
 
 [hosts.stark.network]
 tailscale = true
+tailscale_ip = "100.114.55.122"
 ssh_alias = "stark"
 
 [hosts.stark.software]

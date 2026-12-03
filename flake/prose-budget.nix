@@ -40,7 +40,7 @@
     ".agents/skills/image-generate/SKILL.md" = 58;
     ".agents/skills/infra/SKILL.md" = 61;
     ".agents/skills/instabox/SKILL.md" = 200;
-    ".agents/skills/vera/SKILL.md" = 190;
+    ".agents/skills/vera/SKILL.md" = 214;
     ".agents/skills/vera-devtools/SKILL.md" = 74;
     ".agents/skills/iventoy/SKILL.md" = 110;
     ".agents/skills/job-scout-lane/SKILL.md" = 84;

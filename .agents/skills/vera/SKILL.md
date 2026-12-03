@@ -139,13 +139,22 @@ on frieren. Nav with no section headings is refused (exit 3), never an ad.
 Snapshot after opening or acting (refs belong to the current snapshot), bound
 hangs with `timeout`, and close with `task vera:browser -- close`.
 
-## Credentials belong to lumi
+## Credentials: lumi's vault, vera's own plane
 
-`rbw` is unlocked on lumi and nowhere else; vera holds no fleet secret.
+`rbw` is unlocked on lumi and nowhere else — the devji secrets vault is
+devji-user-space only, and `dev@vera` never holds the fleet age key or rbw.
 `task vera:vault -- appflow/<item> [field]` reads one allowlisted field there
 (`RBW_ALLOW`, default `appflow/*`), and `task vera:login -- <name> <url>
 appflow/<item>` feeds it to `agent-browser auth save` over stdin. A locked
 agent is exit 4 naming the unlock command — never a typed password, never argv.
+
+What vera DOES hold (operator-directed 2026-12-03) is its own scoped plane
+at `~/.config/fleet/env` (0600, out-of-band from delphi): `AGENT_TURNS_TOKEN`
+and `TYPESAFE_API_KEY`, nothing else. The rc files source it with `set -a`;
+systemd units must source it in their own wrapper. The xs scripts prefer the
+env var over sops, so vera posts turns with no sops binary at all — proven
+same-day with http 201 from the vera pane. Browser sessions are runtime-crafted,
+never provisioned. Rotation and the contract: `~/SYSTEM.md` on vera.
 
 ## Token renewal
 
@@ -161,12 +170,15 @@ task vera:nix-hello   # small end-to-end Nix proof
 task vera:gc          # collect unreachable Nix paths
 ```
 
-`vera:up` is idempotent. It installs single-user Nix with the upstream
-checksummed installer in `--no-daemon` mode and writes `~/.config/nix/nix.conf`
-with the fleet substituters, including the Numtide llm-agents cache, plus
-bounded jobs and free-space defaults. Vera is not yet a flake-managed Home
-Manager host; use plain project toolchains or `nix shell` rather than expecting
-`home-manager` there.
+`vera:up` is idempotent: single-user Nix, `--no-daemon`, fleet substituters
+in `~/.config/nix/nix.conf` with bounded jobs and free-space defaults. Since
+2026-12-03 vera also has an additive
+home-manager layer at `~/home-flake/` (activated): agent tooling only (jq
+ripgrep fd python3 nodejs_22 curl git gnupg) — platform tools, the apt base
+and the hand-owned rc files stay outside it, secrets never enter the store.
+Traps encoded in the config's comments: never add `pkgs.nix` (collides with
+the imperative nix, which survives since HM merges), and rebuilds go
+`nix build .#homeConfigurations.dev.activationPackage` then its `activate`.
 
 ## Diagnose one layer at a time
 

@@ -1,5 +1,8 @@
 # DESIGN.md — Ryoku
 
+**Version** `ryoku@1` · **Surface** a long read on dark paper · **Pick when**
+the page is read at night, or it is a deck or a TUI skin.
+
 Design system for surfaces built in the Ryoku aesthetic: a dark, editorial
 "print for screens" look — warm ink on near-black paper, hairline rules instead of
 boxes, a serif display face against a geometric sans, mono eyebrows, one signal

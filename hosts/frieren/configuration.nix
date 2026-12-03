@@ -165,6 +165,7 @@ in {
     self.modules."services.fleet-sentinel"
     self.modules."profiles.sentinel-push"
     self.modules."services.fleet-classification-gate"
+    self.modules."services.ups-telemetry"
     self.modules."services.home-assistant"
     self.modules."services.kiwix"
     self.modules."services.paste"

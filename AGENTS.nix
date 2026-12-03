@@ -1810,11 +1810,12 @@
     exp-014 = {
       title = "EXP-014 — Battery-as-UPS as a real module (`services.upsTelemetry`)";
       kind = "experiment";
-      status = "OPEN";
-      date = "2026-10-19";
-      summary = "Mode: the telemetry that already exists, generalized from a frieren-shaped snippet into a module. Status: deployed on frieren only; the shape below is untested on other hosts.";
+      status = "IN FLIGHT";
+      date = "2026-12-03";
+      summary = "Mode: the telemetry that already exists, generalized from a frieren-shaped snippet into a module. 2026-12-03: extracted into modules/services/ups-telemetry.nix and enabled on frieren with unchanged behaviour; untested on other hosts. The fleet-sentinel.nix ref never held battery code.";
       refs = {
-        modules = ["modules/services/fleet-sentinel.nix"];
+        modules = ["modules/services/ups-telemetry.nix" "hosts/frieren/hardware.nix"];
+        tasks = ["checks:host"];
       };
     };
     exp-015 = {

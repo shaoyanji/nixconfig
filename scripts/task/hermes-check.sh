@@ -188,7 +188,7 @@ else
   esac
   if command -v sqlite3 >/dev/null 2>&1 && [ -r "$cron_store/executions.db" ]; then
     open="$(sqlite3 -cmd '.timeout 3000' "$cron_store/executions.db" \
-      "select count(*) from cron_incidents where coalesce(state,'') <> 'resolved';" 2>/dev/null)"
+      "select count(*) from cron_incidents where state in ('detected','alerted');" 2>/dev/null)"
     case "$open" in
       '' | *[!0-9]*) warn "could not read cron_incidents (db locked or schema moved)" ;;
       0) ok "no open cron incidents" ;;

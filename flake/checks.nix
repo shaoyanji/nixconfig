@@ -696,38 +696,14 @@ lib.genAttrs systems.work (
             touch $out
           '';
 
-      # --- the router's labels and its playbook rows are one table -------
-      # assets/labels.json names the lanes and references/playbooks.md the
-      # row each lane runs; the gate keeps the two equal and every row's
-      # `task X` citation inside a taskfile.
+      # The comparison is `policiesCtl.router` — [[flake/policies.nix#router-labels-are-routed]].
       router-labels = let
-        dir = ../.agents/skills/router;
-        labels =
-          dir
-          + "/assets/labels.json"
-          |> builtins.readFile
-          |> builtins.fromJSON
-          |> builtins.attrNames;
-        rows =
-          dir
-          + "/references/playbooks.md"
-          |> builtins.readFile
-          |> lib.splitString "\n"
-          |> map (builtins.match "\\|[[:space:]]*`([a-z]+(-[a-z]+)*)`.*")
-          |> builtins.filter (m: m != null)
-          |> map builtins.head;
-        missing = labels |> lib.subtractLists rows;
-        orphans = rows |> lib.subtractLists labels;
-        repeated = rows |> lib.subtractLists (lib.unique rows);
+        inherit (policiesCtl.router) labels issues;
         unknownTasks = knowledgeGraphCtl.routerUnknown |> map (t: "playbook row runs 'task ${t}', which no taskfile declares");
-        issues =
-          (missing |> map (l: "label '${l}' has no row in references/playbooks.md"))
-          ++ (orphans |> map (s: "row '${s}' has no label in assets/labels.json"))
-          ++ (repeated |> lib.unique |> map (s: "'${s}' appears in more than one row"))
-          ++ unknownTasks;
+        problems = issues ++ unknownTasks;
       in
-        if issues != []
-        then builtins.throw "the router's labels and playbooks disagree:\n  ${issues |> lib.concatStringsSep "\n  "}"
+        if problems != []
+        then builtins.throw "the router's labels and playbooks disagree:\n  ${problems |> lib.concatStringsSep "\n  "}"
         else
           pkgs.runCommand "router-labels" {} ''
             echo "router: ${labels |> builtins.length |> toString} labels, each with exactly one playbook row"

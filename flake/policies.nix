@@ -793,8 +793,17 @@
     router-labels-are-routed = {
       rule = "A router label is a route, not a procedure: its row in `.agents/skills/router/references/playbooks.md` names the read to run and the gate that ends the turn, and the row never restates what the taskfile already does. The label set (`assets/labels.json`) and the rows are the same fact in two files, so they are gated against each other — a label with no row is a request the router accepts and cannot dispatch. Neither file may grow into a playbook library: the procedure is the task.";
       proof = "flake/checks.nix `router-labels` (label set against playbook rows, both directions) · task checks:router";
-      holds = has "flake/checks.nix" "router-labels" && has ".agents/skills/router/assets/labels.json" "publish";
-      detail = "the router gate or its label set moved; rebuild #checks.<system>.router-labels";
+      holds =
+        (routerIssues == [])
+        # One comparison: the gate renders `policiesCtl.router`, never a copy.
+        && has "flake/checks.nix" "policiesCtl.router"
+        && has "flake/checks.nix" "router-labels"
+        && has "taskfiles/checks.yml" "checks:router"
+        && has ".agents/skills/router/assets/labels.json" "publish";
+      detail =
+        if routerIssues != []
+        then routerIssues |> lib.concatStringsSep "; "
+        else "the router gate stopped rendering the shared comparison, or #checks.<system>.router-labels moved";
     };
 
     rules-are-cited-not-restated = {
@@ -1309,18 +1318,46 @@
       detail = "a script edits a .toml with sed -i";
     };
 
-    agent-boundary-is-toon = {
+    agent-boundary-is-toon = let
+      callers = shellScripts |> builtins.filter (p: has p "toon -");
+      handReaders =
+        callers
+        |> builtins.filter (p: let
+          t = read p;
+        in
+          hasInfix "cut -d'|'" t || hasInfix "awk -F'|'" t || hasInfix "IFS='|'" t);
+      surfaces = [
+        "scripts/task/q.sh"
+        "scripts/task/selector-battery.toon"
+        "scripts/task/selector-check.sh"
+        "scripts/task/toon-surfaces.sh"
+        "taskfiles/checks.yml"
+        "taskfiles/ops.yml"
+        ".agents/SCHEMA.md"
+      ];
+      missingSurfaces = surfaces |> builtins.filter (p: !(builtins.pathExists (root + "/${p}")));
+    in {
       rule = "An agent's boundary is TOON in both directions: it reads a TOON document and it writes a TOON document, and the converter owns every quote, delimiter and `[n]` row count. JSON stays the linking layer a PROGRAM consumes (jq, a flake output, an API body) and TOML, YAML and Nix stay source of truth crossing in their own tool. Hand-writing JSON or YAML at the agent boundary is where tabs, quotes and counts get mangled, repeatedly; so the surface is compiled rather than typed — every agent-facing answer is encoded by `toon -e`, every agent-authored table is a `.toon` document that strict-decodes. There is no third path: a surface that concatenates its own output, or parses its own input with a hand-rolled reader, is the bug this rule names.";
       proof = "scripts/task/q.sh · scripts/task/selector-battery.toon · scripts/task/selector-check.sh · taskfiles/ops.yml (ops:q) · taskfiles/checks.yml (checks:selector, checks:toon, checks:toon:surfaces) · .agents/SCHEMA.md §Formats";
       holds =
-        has "scripts/task/q.sh" "| toon -e"
+        (callers != [])
+        && (handReaders == [])
+        && (missingSurfaces == [])
+        && has "scripts/task/q.sh" "| toon -e"
         && has "scripts/task/q.sh" "toon -d"
+        && has "scripts/task/q.sh" "need_toon"
         && has "scripts/task/selector-check.sh" "toon -d"
         && has "taskfiles/ops.yml" "ops:q"
         && has "taskfiles/checks.yml" "checks:selector"
         && has "taskfiles/checks.yml" "checks:toon"
+        && has "taskfiles/checks.yml" "toon-surfaces.sh"
         && has ".agents/SCHEMA.md" "never becomes the record of machine state";
-      detail = "an agent-facing surface formats its own output or parses its own input instead of letting the converter cross the boundary; the `[n]`, the quoting and the delimiter drift one edit later.";
+      detail =
+        if handReaders != []
+        then "a converter caller also splits a row by hand: ${handReaders |> lib.concatStringsSep ", "}"
+        else if missingSurfaces != []
+        then "a surface the proof names is gone: ${missingSurfaces |> lib.concatStringsSep ", "}"
+        else "an agent-facing surface formats its own output or parses its own input instead of letting the converter cross the boundary; the `[n]`, the quoting and the delimiter drift one edit later.";
     };
 
     generated-not-tracked = {
@@ -1515,6 +1552,29 @@
 
   ids = policies |> builtins.attrNames;
   citedIds = citations |> builtins.catAttrs "id" |> lib.unique;
+
+  # The router's label set and its playbook rows, compared both ways: the gate
+  # renders this — [[flake/policies.nix#router-labels-are-routed]].
+  routerDir = root + "/.agents/skills/router";
+  routerLabels =
+    (routerDir + "/assets/labels.json")
+    |> builtins.readFile
+    |> builtins.fromJSON
+    |> builtins.attrNames;
+  routerRows =
+    (routerDir + "/references/playbooks.md")
+    |> builtins.readFile
+    |> lib.splitString "\n"
+    |> map (builtins.match "\\|[[:space:]]*`([a-z]+(-[a-z]+)*)`.*")
+    |> builtins.filter (m: m != null)
+    |> map builtins.head;
+  routerMissing = routerLabels |> lib.subtractLists routerRows;
+  routerOrphans = routerRows |> lib.subtractLists routerLabels;
+  routerRepeated = routerRows |> lib.subtractLists (lib.unique routerRows);
+  routerIssues =
+    (routerMissing |> map (l: "label '${l}' has no row in references/playbooks.md"))
+    ++ (routerOrphans |> map (s: "row '${s}' has no label in assets/labels.json"))
+    ++ (routerRepeated |> lib.unique |> map (s: "'${s}' appears in more than one row"));
 in {
   # The three predicates a fixture drives on text that is not the tree
   # (tests/policies/run.sh): the gate and its proof read one implementation.
@@ -1532,6 +1592,15 @@ in {
     ids
     citedIds
     ;
+
+  router = {
+    labels = routerLabels;
+    rows = routerRows;
+    missing = routerMissing;
+    orphans = routerOrphans;
+    repeated = routerRepeated;
+    issues = routerIssues;
+  };
 
   # --- the four classes, and the policies that hold each one --------------
   # `checks.policies` prints this table, so "which gate proves a trust failure"

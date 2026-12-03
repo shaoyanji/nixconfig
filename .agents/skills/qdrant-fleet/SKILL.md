@@ -80,6 +80,17 @@ qdrant-fleet status   # watch points climb; state.json lands at the end
 
 Incremental runs after the backfill are minutes at most.
 
+**Weekly sync lives on vera** (since 2026-12-03): user timer
+`qdrant-fleet-sync.timer` Sundays 04:30 +≤30min jitter, script at
+`~/.local/bin/qdrant-fleet`, creds in `~/.config/qdrant-fleet/env` (0600) —
+a deviation from secrets-are-encrypted, accepted because the key is
+cluster-scoped to one rebuildable free-tier collection and vera has no sops
+age key; enroll vera in `.sops.yaml` if that stops being acceptable. Vera
+syncs `--source email` only (it reaches the atlas over the tailnet); notes
+and docs still sync from lumi/delphi — point ids are content-independent
+uuid5s, so the two state files never conflict and deletion is source-scoped.
+
+
 ## Free-tier truths (qdrant.tech/llms.txt, measured 2026-12-03)
 
 - No backups, and the cluster is **suspended when idle** — a cold first query

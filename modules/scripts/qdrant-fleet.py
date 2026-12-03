@@ -249,6 +249,8 @@ def cmd_sync(base, key, args):
     batch, queue_stats = [], {"new": 0, "same": 0, "gone": 0, "points": 0}
     seen = set()
 
+    flushes = [0]
+
     def flush():
         if not batch:
             return
@@ -256,7 +258,10 @@ def cmd_sync(base, key, args):
         req("PUT", base, key, f"/collections/{COLLECTION}/points?wait=true", body)
         queue_stats["points"] += len(batch)
         batch.clear()
-        print(f"  upserted, total {queue_stats['points']} points", file=sys.stderr)
+        flushes[0] += 1
+        if flushes[0] % 10 == 0:
+            save_state(state)
+        print(f"  upserted, total {queue_stats['points']} points, {queue_stats['new']} refs", file=sys.stderr)
 
     count = 0
     for item in iter_source(args.source, args.limit):
@@ -292,7 +297,7 @@ def cmd_sync(base, key, args):
                     "text": c,
                 },
             })
-            if len(batch) >= 24:
+            if len(batch) >= args.batch:
                 flush()
         old = refs.get(ref, {})
         stale = [i for i in old.get("ids", []) if i not in ids]

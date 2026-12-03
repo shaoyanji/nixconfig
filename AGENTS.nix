@@ -446,13 +446,17 @@
       kind = "proposal";
       status = "IN FLIGHT";
       priority = "P1";
-      date = "2026-10-19";
-      summary = "Only frieren is observed today; a host whose collector dies is simply absent. Add one optional egress (`pushUrl` + sops bearer) to the existing sentinel module behind the existing vhost, no new port.";
+      date = "2026-12-03";
+      summary = "The egress (`pushUrl` + sops bearer) landed and most of the fleet is enrolled; the loop is open until the seven newest hosts make first contact and eisen's silence is explained.";
       refs = {
-        modules = ["modules/services/fleet-sentinel.nix" "hosts/frieren/infra-stack.nix"];
-        tasks = ["ops:health"];
+        modules = ["modules/services/fleet-sentinel.nix" "modules/profiles/sentinel-push.nix" "hosts/frieren/infra-stack.nix"];
+        tasks = ["ops:health" "checks:sentinel:ledger"];
       };
       body = ''
+        Landed: delphi, lumi and frieren push; acf30620 enrolled the seven hosts that already hold a sops identity (aristotle, diogenes, fern, kellerbench, minyx, scratch, stark) with services.fleet-sentinel + profiles.sentinel-push. Excluded on purpose: guckloch and netbook have no NixOS sops plane, so declaring the bearer there would fail activation instead of pushing a row.
+
+        Missing: first contact from the seven — checks:sentinel:ledger stays red until their first rows arrive — and the eisen/poseidon frontier (sentinel-push-eisen-poseidon-never-arrived: wired, no row ever; poseidon offline explains itself, eisen does not).
+
         Exit: three hosts push for a week; a powered-off host shows `stale:>2h` rather than a missing row; ingest stays behind the existing vhost.
       '';
     };

@@ -827,6 +827,9 @@ in {
   # The upgrade script retires with the migration: it refuses a target that is
   # the running major, and /var/lib/postgresql/19 is the live cluster now.
 
+  # Same opt-in as delphi — hosts/delphi/backups.nix postgresql.settings.
+  services.postgresql.settings.autovacuum_max_parallel_workers = 2;
+
   sops.secrets.restic-password = {
     mode = "0400";
   };

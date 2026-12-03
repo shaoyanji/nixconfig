@@ -8533,7 +8533,7 @@
       status = "OPEN";
       priority = "P2";
       date = "2026-12-03";
-      summary = "checks:sentinel:ledger fails on 11 active hosts. Measured 2026-12-03, corrected same day: nine carry no sentinel module in their host files at all (never enrolled); only eisen and poseidon are wired, both powered off or unreachable. The fix is a per-host decision: enroll or descope; never type a row.";
+      summary = "Reconciled 2026-12-03 (p6-sentinelrecon): HEAD wires profiles.sentinel-push in 11 hosts. Of the 13 active nixos hosts only netbook and guckloch lacked it: netbook is now enrolled (its TPM recipient &tpmnetbook is in .sops.yaml, so the token decrypts); guckloch is descoped in sentinel-ledger-check.sh — zero sops identity, the push module cannot evaluate there. The remaining silence is powered-off-or-unreached, never a missing enrollment.";
       links = ["sentinel-push-eisen-poseidon-never-arrived" "lumi-sentinel-push-open-2026-12-01"];
       refs = {
         hosts = ["aristotle" "diogenes" "fern" "guckloch" "kellerbench" "minyx" "netbook" "scratch" "stark"];

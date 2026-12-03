@@ -76,10 +76,14 @@ if os.path.isfile(ledger):
             if host:
                 present.add(host)
 
+# Descoped, with reasons — a host here is a decision, never silence:
+#   guckloch: zero sops identity (grep counts no sops in its configuration), so
+#     it cannot decrypt agent-turns-token and the push module cannot evaluate.
+DESCOPED = {"guckloch"}
 missing = sorted(
     name
     for name, h in hosts.items()
-    if h.get("status") == "active" and h.get("kind") == "nixos" and name not in present
+    if h.get("status") == "active" and h.get("kind") == "nixos" and name not in present and name not in DESCOPED
 )
 print("\n".join(missing))
 PY

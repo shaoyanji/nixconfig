@@ -102,6 +102,8 @@ in {
     # build and the Groq key is decrypted from the fleet sops plane at use time
     # with this host's TPM identity, instead of a plaintext file in $HOME.
     self.modules."profiles.voice-dictate"
+    self.modules."services.fleet-sentinel"
+    self.modules."profiles.sentinel-push"
     # sops-nix stays after the chain-split dropped dwl-desktop's xs-notify import (the last sops
     # option writer here): the module is kept for the option surface and because removing it changes
     # the host's drv. No secrets plane is wired: zero secrets declared, activation creates nothing.
@@ -217,6 +219,8 @@ in {
 
   # Firmware TPM (Intel PTT) is the netbook's sops identity: `tss` owns /dev/tpmrm0, the key is
   # sealed on this host as alice, recipient `.sops.yaml`'s `&tpmnetbook`. Procedure and traps: docs/sops-rekey.md § TPM-sealed identity.
+  sops.defaultSopsFile = ../../modules/secrets.yaml;
+
   security.tpm2 = {
     enable = true;
     tctiEnvironment.enable = true;

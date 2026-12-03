@@ -8536,5 +8536,42 @@
         modules = ["hosts/delphi/dns-front.nix"];
       };
     };
+    docs-outside-agent-prose-budget = {
+      title = "docs/ markdown sits outside the agent prose budget by construction, and already has its own";
+      kind = "proposal";
+      status = "PROPOSED";
+      priority = "P3";
+      date = "2026-12-03";
+      summary = ".#proseBudget covers AGENTS.md + SKILL.md bodies only (flake/policies.nix budgetedPages), so no docs/ page can ever drift there - but docs/ is not unbudgeted: ops:docs:budget caps every living document at 400 lines, CI-gated, all 82 rows green. Measured debt: 62 docs/ files excl history+generated, 12031 lines, 26 over 200. Proposal: keep the surfaces separate.";
+      refs = {
+        modules = ["flake/prose-budget.nix" "scripts/task/docs-budget.sh"];
+        tasks = ["ops:docs:budget" "checks:policies"];
+      };
+      body = ''
+        Origin: a prose-change route asked for docs/ pages over budget; none
+        exist because `.#proseBudget` never lists one. That is construction,
+        not omission: the agent prose budget prices what an agent pays to load
+        (skill bodies, AGENTS.md), while docs/ pages are reference read on
+        demand - a different cost model.
+
+        Measurement (2026-12-03, reproducible):
+        `find docs -name '*.md' -not -path 'docs/history/*' -not -path 'docs/generated/*' | xargs wc -l`
+        -> 62 files, 12031 lines, 26 files over 200 lines, heaviest
+        docs/dns-failover.md and docs/agent-turns.md at exactly 400 (the cap).
+        `task ops:docs:budget` -> 82 rows, every one within budget.
+
+        Proposal: docs/ should NOT enter .#proseBudget. Merging the surfaces
+        would force reference documents into per-line exactness meant for
+        loaded prose, and the living-document cap already bounds each page.
+        The real open question is whether the 400 cap itself should ratchet:
+        dns-failover and agent-turns sit exactly at it, the same at-ceiling
+        shape the comment census shows.
+
+        Exit: an operator decision either way. Accepted as written -> close
+        DELIVERED with no code change. Accepted as a merge or a lower cap ->
+        the edit is flake/prose-budget.nix or the docs-budget.sh cap, proven
+        by checks:policies / ops:docs:budget.
+      '';
+    };
   };
 }

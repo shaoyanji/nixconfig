@@ -8,6 +8,8 @@
     self.modules."scripts.pb"
     self.modules."scripts.media-cli"
     self.modules."scripts.mail-cli"
+    # design: .agents/skills/qdrant-fleet/SKILL.md
+    self.modules."scripts.qdrant-fleet"
   ];
   home.packages = with pkgs; [
     (pkgs.writers.writeBashBin "infron" {

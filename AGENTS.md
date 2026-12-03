@@ -62,7 +62,7 @@ task agents:xs:post SUBJECT=nixconfig:<task-id> ACTION="landed: ... | gate: chec
 
 | Asked for | Run |
 | :--- | :--- |
-| fleet catalog, knobs, chains | `task docs:build` → `docs/generated/{fleet-inventory,modules-registry,fleet-module-chains}.md` |
+| fleet catalog, knobs, chains | `task docs:build` → `<store>/docs/generated/{fleet-inventory,modules-registry,fleet-module-chains,fleet-matrix,fleet-services,task-surface}.md` and `hosts/<h>.md` |
 | decisions, open work | `task ops:notes` (source `AGENTS.nix`) |
 | what touches what | `task ops:kg` (source `.#knowledgeGraph`) |
 | what happened | `task agents:xs:list` |

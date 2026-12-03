@@ -80,6 +80,33 @@ remote window attaches to (`-A`: attach a live lumi session, never twin it).
 inventory row, never an address from memory; `RECREATE=1` is the destructive
 path. Trust a pane only when `pane-watch.sh` reads BUSY (IDLE is alive, no turn).
 
+- **An `UNKNOWN` on ONE pane is not a dead server: it is usually a `nix`
+  flake-config prompt, SIGTTIN-stopped inside the shell hook.** A `flake.lock`
+  bump (even one that only moves mtime — a 03:47 commit invalidated a two-day-old
+  cache) makes nix-direnv re-run `nix print-dev-env`; Nix then asks `do you want
+  to allow configuration setting 'extra-substituters' … (y/N)?` on the pane tty.
+  The backgrounded read stops the whole chain (`STAT=T` in `ps -t <pane_tty>`), no
+  keystroke reaches it, and the TUI shows that prompt above a dead composer.
+  Recovery: `kill -9` the `direnv export json` / `print-dev-env` chain, then
+  `touch .direnv/flake-profile-*.rc` — the profile hash still matches the lock, so
+  the cache IS valid and only the mtime was stale; `direnv export json` then
+  returns in <1 s with `Using cached dev shell`. Verified 2026-12-03 08:36: two
+  freebuff windows died inside this loop and had to be recreated
+  (`tmux new-window -t ssh-hosts:1 -n freebuff -c <repo> 'nu -c freebuff'`).
+- **The delphi lane needs its OWN tmux session; attaching to delphi's shared
+  `agents` session loses the screen.** The active window is session-global and
+  delphi has other clients, so a paste lands in whichever window is active
+  (observed: a freebuff brief executed inside devin). Create
+  `ssh delphi 'export TMUX_TMPDIR=/run/user/1000; tmux new-session -d -s
+  steward-freebuff -c ~/Documents/nixconfig "nu -c freebuff"'` and point the outer
+  window at `tmux new-session -A -s steward-freebuff`.
+- **A bare command line is read by freebuff as a question.** Pasting
+  `task checks:toon; task checks:tasks` alone produced a chat titled as a request
+  with suggestion chips and no execution. Phrase it as an instruction — "Run
+  `task checks:toon`, then `task checks:tasks`, and report each verdict line, no
+  recap" — and keep `&&` out of anything the shell hook may execute: the pane's
+  shell is Nushell, where `&&` is a parse error.
+
 **Cron lacks `TMUX_TMPDIR`**, so `tmux` looks in `/tmp/tmux-1000/` while the
 socket lives in `/run/user/1000/tmux-1000/`. `pane-watch.sh` must export
 `TMUX_TMPDIR="${TMUX_TMPDIR:-/run/user/1000}"`; prove it with

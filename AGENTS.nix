@@ -8347,10 +8347,10 @@
       status = "OPEN";
       priority = "P3";
       date = "2026-12-03";
-      summary = "scripts/task/ops-health.sh reads only /var/lib/fleet-sentinel/www/health.txt, the NixOS-sentinel local shape; push-variant hosts (lumi, eisen, poseidon) report through modules/profiles or modules/user fleet-sentinel-push and can never write that root-owned path, so ops:health exits 1 on them even while the push timer fires and lands. The live-unit half stays truthful; the sentinel half is a shape mismatch, not a health signal.";
+      summary = "scripts/task/ops-health.sh reads only /var/lib/fleet-sentinel/www/health.txt, the NixOS-sentinel local shape. Measured blind on lumi, whose only sentinel is the HM user push — it can never write that root-owned path. eisen and poseidon are NOT this shape: both enable the full local services.fleetSentinel, so the blind-host class is the HM-push-only hosts, lumi today.";
       from = ["p1-sentinel-push"];
       refs = {
-        hosts = ["lumi" "eisen" "poseidon"];
+        hosts = ["lumi"];
         modules = ["scripts/task/ops-health.sh" "modules/user/fleet-sentinel-push.nix"];
         tasks = ["ops:health"];
       };
@@ -8408,7 +8408,7 @@
       status = "OPEN";
       priority = "P2";
       date = "2026-12-03";
-      summary = "checks:sentinel:ledger fails on 11 active hosts. Measured 2026-12-03: eight carry no sentinel module in their host files at all (never enrolled); eisen netbook poseidon are wired but powered off or asleep. The fix is a per-host decision: enroll or descope; never type a row.";
+      summary = "checks:sentinel:ledger fails on 11 active hosts. Measured 2026-12-03, corrected same day: nine carry no sentinel module in their host files at all (never enrolled); only eisen and poseidon are wired, both powered off or unreachable. The fix is a per-host decision: enroll or descope; never type a row.";
       links = ["sentinel-push-eisen-poseidon-never-arrived" "lumi-sentinel-push-open-2026-12-01"];
       refs = {
         hosts = ["aristotle" "diogenes" "fern" "guckloch" "kellerbench" "minyx" "netbook" "scratch" "stark"];
@@ -8416,12 +8416,15 @@
         tasks = ["checks:sentinel:ledger"];
       };
       body = ''
-        Evidence: grep of hosts/<h>/*.nix per host — sentinel module present only in
-        eisen, netbook, poseidon; absent in the other eight. inventory.toml marks all
-        eleven active, so the gate's expectation is correct and the enrollment is the
-        gap. Exit: either each host's feature list gains profiles.sentinel-push (host
-        files, one bounded checks:host each) or the gate's active set is descoped to
-        hosts that are meant to report — decided per host, not wholesale.
+        Evidence: grep of hosts/<h>/*.nix per host — fleet-sentinel wiring present
+        only in eisen and poseidon; absent in the other nine, netbook included (its
+        one "sentinel" hit at configuration.nix:253 is the niri battery sentinel,
+        a comment, not the fleet module — the miscount this correction fixes).
+        inventory.toml marks all eleven active, so the gate's expectation is correct
+        and the enrollment is the gap. Exit: either each host's feature list gains
+        profiles.sentinel-push (host files, one bounded checks:host each) or the
+        gate's active set is descoped to hosts that are meant to report — decided
+        per host, not wholesale.
       '';
     };
     frieren-vdirsyncer-unit-activation = {

@@ -120,8 +120,7 @@
     };
   };
 
-  # Machine surfaces over the same data, tailnet only: the dossier JSON carries
-  # `identity.tailnetIp`, which the public page is built never to print.
+  # Machine surfaces are tailnet-only: the dossier carries `identity.tailnetIp`, which the public page never prints.
   dataLocation = withGate: let
     common =
       gate withGate
@@ -360,9 +359,7 @@ in {
     localProxy = "http://${config.fleet.inventory.hosts.frieren.network.tailscale_ip}:8471";
   };
 
-  # --- the free-model relay, durable ---
-  # The clanker proof in a unit instead of a tmux: the plugin fronts free lanes (DeepSeek V4.1
-  # Flash, Kimi K3) behind an OpenAI-compatible gateway on loopback :8326, tailnet-exposed below.
+  # --- the free-model relay, durable: free lanes behind an OpenAI-compatible gateway on loopback :8326 ---
   services.dshFreeModels = {
     enable = true;
     user = user.name;
@@ -705,9 +702,7 @@ in {
     recommendedOptimisation = true;
     recommendedGzipSettings = true;
 
-    # `map` is an http-level directive, so it cannot live inside a vhost. The
-    # variable is read by the public vhost's root location, which is why the
-    # match list above is host-level and not location-level.
+    # `map` is http-level, so the match list above is host-level, not inside a vhost.
     mapHashBucketSize = 128;
     commonHttpConfig = ''
       map $http_user_agent $delphi_terminal {
@@ -828,8 +823,7 @@ in {
               "/" = {
                 index = "index.html";
                 tryFiles = "$uri $uri/ =404";
-                # Anchored to / — unanchored, the rewrite ate every 404 and subpath
-                # (2026-11-08; Trap: note delphi-ops-traps).
+                # Anchored to / — unanchored, the rewrite ate every 404 and subpath.
                 extraConfig =
                   ''
                     if ($delphi_terminal) { rewrite ^/$ /terminal.txt last; }
@@ -1798,10 +1792,7 @@ in {
 
   # agy-daemon-web retired — the cascade drives `agy -p` headless (Story: note delphi-ops-traps).
 
-  # Modal editor defaults (Catppuccin Mocha theme, relative line numbers).
-  # This nixpkgs revision has no NixOS programs.helix module, so helix comes
-  # from environment.systemPackages above and the config is deployed
-  # system-wide via the XDG config search path (/etc/xdg).
+  # Helix has no NixOS module in this pin: `environment.systemPackages` + /etc/xdg (Catppuccin Mocha, relative numbers).
   environment.variables.EDITOR = "hx";
 
   environment.etc."xdg/helix/config.toml".text = ''

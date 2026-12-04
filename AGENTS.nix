@@ -8583,7 +8583,7 @@
       status = "OPEN";
       priority = "P2";
       date = "2026-12-03";
-      summary = "Reconciled 2026-12-03: 11 of 13 active nixos hosts already wired; netbook enrolled (TPM recipient already in .sops.yaml), guckloch descoped — no sops identity. Remaining silence is powered-off, never enrollment.";
+      summary = "Audited 2026-12-04: all 12 non-guckloch wired and gated. Silence is powered-off for 7 (aristotle diogenes fern minyx netbook poseidon scratch, tailnet-offline 2-39d); eisen stays unproven until its next boot (online 1d ago, generation unverifiable offline); kellerbench has no tailnet node at all — a structural push gap, since frieren.lan pins a tailnet IP, contradicting inventory tailscale=true.";
       links = ["sentinel-push-eisen-poseidon-never-arrived" "lumi-sentinel-push-open-2026-12-01"];
       refs = {
         hosts = ["aristotle" "diogenes" "fern" "guckloch" "kellerbench" "minyx" "netbook" "scratch" "stark"];
@@ -8591,15 +8591,12 @@
         tasks = ["checks:sentinel:ledger"];
       };
       body = ''
-        Evidence: grep of hosts/<h>/*.nix per host — fleet-sentinel wiring present
-        only in eisen and poseidon; absent in the other nine, netbook included (its
-        one "sentinel" hit at configuration.nix:253 is the niri battery sentinel,
-        a comment, not the fleet module — the miscount this correction fixes).
-        inventory.toml marks all eleven active, so the gate's expectation is correct
-        and the enrollment is the gap. Exit: either each host's feature list gains
-        profiles.sentinel-push (host files, one bounded checks:host each) or the
-        gate's active set is descoped to hosts that are meant to report — decided
-        per host, not wholesale.
+        Enrollment is done: every non-guckloch host carries the sentinel pair, a
+        .sops.yaml recipient, and passed the 8-host checks:hosts batch 2026-12-04.
+        Powered-off rows self-heal via the Persistent timer. eisen: online 1d ago,
+        generation unknowable offline — next boot convicts or clears. kellerbench
+        cannot reach the pinned tailnet ingest without a node — rejoin or descope.
+        Exit: wired hosts boot and rows arrive; eisen resolves; kellerbench decided.
       '';
     };
     sentinel-ledger-audit-2026-12-03 = {

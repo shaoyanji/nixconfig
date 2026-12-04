@@ -62,9 +62,18 @@ case "$MODE" in
     read -r q r fp <<<"$(compute_quotient "$EPOCH" "$KEY")"
     if [ "$EPOCH" = "1" ]; then
       attr=".#epistemicIndex.${INDEX}.buckets.\"${q}\""
-      if ! bucket="$(iets_eval_json "$attr" 2>/dev/null)"; then
-        bucket="[]"
+      err_file="$(mktemp)"
+      if ! bucket="$(iets_eval_json "$attr" 2>"$err_file")"; then
+        if grep -qE "does not provide attribute .*epistemicIndex\.${INDEX}\.buckets\.${q}|attribute '${q}' missing" "$err_file"; then
+          bucket="[]"
+        else
+          cat "$err_file" >&2
+          rm -f "$err_file"
+          echo "epistemic-query: failed to evaluate $attr" >&2
+          exit 1
+        fi
       fi
+      rm -f "$err_file"
     else
       if ! bucket="$(nix eval --json .#epistemicIndex.forEpoch \
         --apply "f: (f $EPOCH).${INDEX}.buckets.\"${q}\" or []")"; then

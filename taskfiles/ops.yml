@@ -133,7 +133,8 @@ tasks:
     cmds:
       - |
         FORMAT="{{.FORMAT}}"; . scripts/task/toon-io.sh
-        table="$(nix eval --json .#epistemics.table)"
+        . scripts/task/lib/iets.sh
+        table="$(iets_eval_json .#epistemics.table)"
         if ! printf '%s' "$table" | jq -e --arg k "{{.KIND}}" 'has($k)' >/dev/null; then
           printf '%s' "$table" | jq -c --arg k "{{.KIND}}" \
             '{error: "no such claim kind", kind: $k, kinds: (keys)}' \
@@ -146,7 +147,7 @@ tasks:
         # checked by the same jq.
         ev='{}'
         if [ -n "{{.EVIDENCE}}" ]; then
-          ev="$(nix eval --json .#epistemics.evidence)"
+          ev="$(iets_eval_json .#epistemics.evidence)"
         fi
         out="$(printf '%s' "$table" | jq -c --arg k "{{.KIND}}" --arg t "{{.CLAIM_TEXT}}" \
           --arg tier "{{.EVIDENCE}}" --argjson ev "$ev" --argjson b "{{.BUDGET}}" '
@@ -165,7 +166,7 @@ tasks:
             | {claim: {text: $t, kind: $k},
                read: (if ($aff|length) > 0 then $aff[0].name else null end),
                price: (if ($aff|length) > 0 then $aff[0].cost else null end),
-               next: (if ($aff|length) > 0 then $row.next
+               next: (if ($aff|length) > 0 then $aff[0].how
                       else "nothing permitted fits BUDGET=\($b); \($over[0].name) would serve it for \($over[0].cost)" end),
                persist: $row.persist,
                evidence: $evidence,
@@ -179,6 +180,40 @@ tasks:
             "$(printf '%s' "$out" | jq -r '.evidence.promote // .evidence.why')" >&2
           exit 3
         fi
+
+  ops:epistemic:query:
+    desc: O(1) epoch-quotient lookup over .#epistemicIndex (KEY=; INDEX=, EPOCH=)
+    summary: >
+      Hashes (EPOCH, KEY) locally into a 256-bucket quotient and evaluates only
+      that single lazy Nix shard (`.#epistemicIndex.<INDEX>.buckets."<q>"`) via
+      iets without traversing the rest of the corpus. INDEX=core|graph (default
+      core), EPOCH=1, FORMAT=toon|json. Exits 0 on hit, 2 on usage error, 3 on miss.
+    requires:
+      vars: [KEY]
+    vars:
+      INDEX: '{{.INDEX | default "core"}}'
+      EPOCH: '{{.EPOCH | default "1"}}'
+      FORMAT: '{{.FORMAT | default "toon"}}'
+    silent: true
+    cmds:
+      - FORMAT="{{.FORMAT}}" bash scripts/task/epistemic-query.sh query "{{.KEY}}" --index "{{.INDEX}}" --epoch "{{.EPOCH}}"
+
+  ops:epistemic:heartbeat:
+    desc: Kelly + Shannon-Hartley non-inference heartbeat fanout plan (KIND=; BUDGET=, EPOCH=)
+    summary: >
+      Computes the non-inference heartbeat fanout plan for a claim KIND using
+      Kelly fraction (`flake/daemons.nix`) and Shannon-Hartley channel capacity
+      `C = B * log2(1 + S/N)` (`flake/epistemics.nix`). Excludes quota/paid and
+      sequential routes. Emits TOON; FORMAT=json. Exits 2 on unknown kind.
+    requires:
+      vars: [KIND]
+    vars:
+      BUDGET: '{{.BUDGET | default "400"}}'
+      EPOCH: '{{.EPOCH | default "1"}}'
+      FORMAT: '{{.FORMAT | default "toon"}}'
+    silent: true
+    cmds:
+      - FORMAT="{{.FORMAT}}" bash scripts/task/epistemic-query.sh heartbeat "{{.KIND}}" --budget "{{.BUDGET}}" --epoch "{{.EPOCH}}"
 
   ops:wiki:stats:
     desc: "Report what the ZIM shelf earned — verdict mix and whether anyone asks"
@@ -227,7 +262,8 @@ tasks:
         # opt-in so an ad-hoc search still works. One jq program does both
         # checks; halt_error writes the refusal to stderr and exits 2.
         if [ -n "{{.WIKI_KIND}}" ]; then
-          nix eval --json .#epistemics.table | jq -r --arg k "{{.WIKI_KIND}}" '
+          . scripts/task/lib/iets.sh
+          iets_eval_json .#epistemics.table | jq -r --arg k "{{.WIKI_KIND}}" '
             if has($k) | not then
               "epistemics: no claim kind \($k); valid: \(keys | join(", "))" | halt_error(2)
             elif (.[$k].order | map(.name) | index("zim-shelf")) == null then
@@ -247,7 +283,8 @@ tasks:
       duplicating a table. Add TAG= to filter.
     cmds:
       - |
-        nix eval --json .#agentSkills.skills \
+        . scripts/task/lib/iets.sh
+        iets_eval_json .#agentSkills.skills \
           | jq -r --arg tag "{{.TAG}}" '
               to_entries[]
               | select($tag == "" or (.value.tags | index($tag)))
@@ -281,7 +318,8 @@ tasks:
       adding a folder hierarchy.
     cmds:
       - |
-        nix eval --json .#agentSkills.byTag \
+        . scripts/task/lib/iets.sh
+        iets_eval_json .#agentSkills.byTag \
           | jq -r 'to_entries | sort_by(-(.value|length)) | .[] | "\(.key)\t\(.value|length)\t\(.value|join(","))"' \
           | column -t -s$'\t'
 

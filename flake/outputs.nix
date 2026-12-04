@@ -221,6 +221,69 @@ in {
   # that adopted or deferred it. `nix eval --json .#philosophy | toon -e`.
   philosophy = import ./philosophy.nix {};
 
+  epistemicIndex = let
+    qh = import ../lib/quotient-hash.nix {inherit lib;};
+    coreItems =
+      (epistemicsCtl.kindIds
+        |> map (k: {
+          id = "kind:${k}";
+          type = "claim-kind";
+          inherit (epistemicsCtl.kinds.${k}) volatility evidenceFloor persist;
+          read = epistemicsCtl.table.${k}.read;
+          next = epistemicsCtl.table.${k}.next;
+        }))
+      ++ (epistemicsCtl.sourceIds
+        |> map (s: {
+          id = "source:${s}";
+          type = "source";
+          inherit (epistemicsCtl.sources.${s}) standing volatility settles;
+        }))
+      ++ (ontologyCtl.entityIds
+        |> map (e: {
+          id = "entity:${e}";
+          type = "entity";
+          inherit (ontologyCtl.entities.${e}) identity member claims;
+        }))
+      ++ (ontologyCtl.relationIds
+        |> map (r: {
+          id = "relation:${r}";
+          type = "relation";
+          inherit (ontologyCtl.relations.${r}) from to tier;
+        }))
+      ++ (inventory.hosts
+        |> builtins.attrNames
+        |> map (h: {
+          id = "host:${h}";
+          type = "host";
+          inherit (inventory.hosts.${h}) kind status;
+        }))
+      ++ (skillsCtl.skills
+        |> builtins.attrNames
+        |> map (s: {
+          id = "skill:${s}";
+          type = "skill";
+          inherit (skillsCtl.skills.${s}) version tags path;
+        }));
+    core = qh.mkLazyIndex {
+      epoch = 1;
+      items = coreItems;
+    };
+    graph = qh.mkLazyIndex {
+      epoch = 1;
+      items = knowledgeGraphCtl.graph.nodes;
+    };
+  in {
+    inherit core graph;
+    meta = {
+      epoch = 1;
+      digits = 4;
+      remainderBits = 8;
+      bucketSpace = core.bucketSpace;
+      cassini = core.cassini;
+      coreCount = builtins.length coreItems;
+    };
+  };
+
   # The rules as data, looked up by id — the output IS the attrset, so an id with a dash needs
   # quotes: `nix eval .#policies."<id>".holds`, and the id list is `nix eval --json .#policies
   # --apply builtins.attrNames`. The derived queries (citedIds, danglingCitations, uncitedPolicies,

@@ -11,7 +11,7 @@
 # endpoint takes the bucket rather than deriving it. Changing one without the
 # other is the drift this comment exists to make visible.
 #
-# Usage: apps-db.sh <list|search|get|update|upsert|overview|queue|export|status|query|doctor> …
+# Usage: apps-db.sh <list|search|get|update|upsert|link|unlink|overview|queue|export|status|query|doctor> …
 set -euo pipefail
 
 # TOON is the agent boundary: FORMAT=toon|json makes a read verb emit the
@@ -24,6 +24,20 @@ api=${APPFLOW_API:-https://delphi.cloudforest-kardashev.ts.net:8450}
 # The bare name resolves only where MagicDNS and an ssh alias both carry it;
 # the tailnet FQDN answers from every client.
 delphi_host=${DELPHI_HOST:-delphi.cloudforest-kardashev.ts.net}
+
+# Writes do not go to the archive base: its own POST routes 404 while the four
+# write routes are proxied behind the board's bearer (modules/services/
+# appflow-board.nix), and the board listens on loopback only, so the default is
+# right on delphi and needs APPS_WRITE_API on every other client.
+# APPS_WRITE_BEARER is the sops `appflow-board-bearer`; unset, the request
+# arrives unauthenticated and the 403 is the refusal you read.
+write_api=${APPS_WRITE_API:-http://127.0.0.1:8462}
+write_bearer=${APPS_WRITE_BEARER:-}
+write_post() {
+  local auth=()
+  [ -n "$write_bearer" ] && auth=(-H "authorization: Bearer $write_bearer")
+  curl -fsS -m 20 -X POST -H 'content-type: application/json' "${auth[@]}" -d @- "$write_api/api/$1"
+}
 verb=${1:-help}
 if [ "$#" -gt 0 ]; then shift; fi
 
@@ -89,6 +103,11 @@ usage: apps-db.sh <verb> [args]
                            the row; a free-text query falls back to every word
                            appearing over id, company, role, status, next action
   get <id>                 one record and the mail linked to it
+  link <message-id> <application-id> [--matched-by M] [--confidence C] [--send]
+                           attach a message its mail proves and no rule
+                           re-derives; dry unless --send, and a link that
+                           already exists is refused because re-posting it
+                           only rewrites its class (apps:relink does that)
   unlink --report          the twin rows: one mail linked to two applications
                            that are both still moving, with the evidence for
                            picking which link is wrong
@@ -120,6 +139,8 @@ usage: apps-db.sh <verb> [args]
   doctor                   which transports this client has, each probe bounded
 
 The API is $APPFLOW_API (default: delphi's tailnet mount, port 8450).
+Writes go to $APPS_WRITE_API (default http://127.0.0.1:8462, the board's
+loopback) with $APPS_WRITE_BEARER; they are the only routes that take one.
 SQL reaches delphi at $DELPHI_HOST (default: the tailnet FQDN).
 Read verbs emit TOON — the record itself is what an agent reads. FORMAT=text
 prints a table for a person, FORMAT=json passes JSON through (toon-io.sh is
@@ -311,7 +332,7 @@ case "$verb" in
       exit 0
     fi
     render() { jq -r '.[0] | "\(.id)\t\(.stage)\t\(.status)\t\(.nextAction)"' | rows; }
-    response=$(curl -fsS -X POST -H 'content-type: application/json' -d "$payload" "$api/api/application-update")
+    response=$(printf '%s' "$payload" | write_post application-update)
     if [ -n "$role" ]; then
       got=$(printf '%s' "$response" | jq -r '.[0].role // empty')
       if [ "$got" != "$role" ]; then
@@ -589,10 +610,81 @@ case "$verb" in
       exit 0
     fi
     render() { jq -r '.[0] | "\(.id)\t\(.company)\t\(.stage)"' | rows; }
-    curl -fsS -X POST -H 'content-type: application/json' -d "$payload" \
-      "$api/api/application-upsert" | toon_emit render
+    printf '%s' "$payload" | write_post application-upsert | toon_emit render
     mkdir -p "$(dirname "${write_log:-$HOME/.local/state/appflow/apps-db-writes.log}")" 2>/dev/null || true
     printf '%s %s\n' "$(date +%s)" "$(printf '%s' "$payload" | jq -r '.id')" >>"${write_log:-$HOME/.local/state/appflow/apps-db-writes.log}" 2>/dev/null || true
+    ;;
+
+  link)
+    # Attach one message to the row its mail names — the mirror of `unlink`, for
+    # the repair a person reads and no rule re-derives: an acknowledgement that
+    # landed on a cluster-scrape row while the named role row holds none.
+    # `application-link` upserts, so re-posting a link that already exists only
+    # rewrites its class; that is not an attach and would hide the typo, so an
+    # existing link is refused. Dry unless --send, because the class is a
+    # judgment the caller states (--matched-by/--confidence), not something this
+    # verb can derive.
+    msg=""
+    app=""
+    matched="manual"
+    conf="1.0"
+    send=0
+    while [ "$#" -gt 0 ]; do
+      case "$1" in
+        --matched-by) matched=${2:-}; shift 2 ;;
+        --confidence) conf=${2:-}; shift 2 ;;
+        --send) send=1; shift ;;
+        --dry) send=0; shift ;;
+        --) shift ;;
+        -*) echo "apps-db: unknown flag $1" >&2; exit 2 ;;
+        *)
+          if [ -z "$msg" ]; then msg=$1; elif [ -z "$app" ]; then app=$1; else
+            echo "apps-db: too many arguments" >&2; exit 2
+          fi
+          shift ;;
+      esac
+    done
+    [ "${CONFIRM:-0}" = 1 ] && send=1
+
+    if [ -z "$msg" ] || [ -z "$app" ]; then
+      echo "usage: apps-db.sh link <message-id> <application-id> [--matched-by M] [--confidence C] [--send]" >&2
+      exit 2
+    fi
+
+    links=$(curl -fsS -G "$api/api/message-applications" --data-urlencode "messageId=$msg") || {
+      echo "apps-db: the archive did not answer for $msg" >&2; exit 2; }
+    mine=$(printf '%s' "$links" | jq -c --arg app "$app" '[.[] | select(.id == $app)]')
+    if [ "$(printf '%s' "$mine" | jq 'length')" != "0" ]; then
+      echo "apps-db: $msg is already linked to $app — re-posting only rewrites the class, and a class change is apps:relink" >&2
+      printf '%s' "$mine" | jq -r '.[0] | "  linked: matched_by=\(.matchedBy // .matched_by) confidence=\(.confidence)"' >&2
+      exit 1
+    fi
+    others=$(printf '%s' "$links" | jq -r --arg app "$app" '.[] | select(.id != $app) | "  stays: \(.id) (\(.stage), \(.company))"')
+
+    if [ "$send" = 0 ]; then
+      printf 'dry       would attach %s -> %s\n' "$msg" "$app"
+      printf 'link      matched_by=%s confidence=%s\n' "$matched" "$conf"
+      [ -n "$others" ] && printf '%s\n' "$others"
+      echo "          re-run with --send to attach"
+      exit 0
+    fi
+
+    payload=$(jq -cn --arg m "$msg" --arg a "$app" --arg b "$matched" --arg c "$conf" \
+      '{messageId: $m, applicationId: $a, matchedBy: $b, confidence: ($c | tonumber)}')
+    got=$(printf '%s' "$payload" | write_post application-link) || {
+      echo "apps-db: the write front refused the link — check APPS_WRITE_API and APPS_WRITE_BEARER" >&2
+      exit 1
+    }
+    if [ "$(printf '%s' "$got" | jq 'length' 2>/dev/null || echo 0)" = "0" ]; then
+      echo "apps-db: the link returned no row" >&2
+      exit 1
+    fi
+    printf 'attached  %s -> %s\n' "$msg" "$app"
+    # The write routes answer camelCase (`matchedBy`); the snake_case fallback
+    # covers a client talking to a build that has not caught up. confidence
+    # rides the payload only — application-link's returning clause omits it.
+    printf '%s' "$got" | jq -r '.[0] | "link      matched_by=\(.matchedBy // .matched_by)\(if .confidence then " confidence=\(.confidence)" else "" end)"'
+    [ -n "$others" ] && printf '%s\n' "$others"
     ;;
 
   unlink)
@@ -676,10 +768,9 @@ case "$verb" in
       exit 0
     fi
 
-    cut=$(curl -fsS -m 20 -X POST -H 'content-type: application/json' \
-      -d "$(jq -cn --arg m "$msg" --arg a "$app" '{messageId: $m, applicationId: $a}')" \
-      "$api/api/application-unlink") || {
-      echo "apps-db: the archive refused the unlink — the endpoint may predate this deploy" >&2
+    payload=$(jq -cn --arg m "$msg" --arg a "$app" '{messageId: $m, applicationId: $a}')
+    cut=$(printf '%s' "$payload" | write_post application-unlink) || {
+      echo "apps-db: the write front refused the unlink — check APPS_WRITE_API and APPS_WRITE_BEARER" >&2
       exit 1
     }
     if [ "$(printf '%s' "$cut" | jq 'length' 2>/dev/null || echo 0)" = "0" ]; then
@@ -687,7 +778,7 @@ case "$verb" in
       exit 1
     fi
     printf 'cut       %s -> %s\n' "$msg" "$app"
-    printf '%s' "$cut" | jq -r '.[0] | "severed   matched_by=\(.matched_by) confidence=\(.confidence)"'
+    printf '%s' "$cut" | jq -r '.[0] | "severed   matched_by=\(.matchedBy // .matched_by) confidence=\(.confidence)"'
     ;;
 
   archive)

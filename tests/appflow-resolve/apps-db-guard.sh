@@ -8,7 +8,8 @@ set -euo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 db="$root/scripts/task/apps-db.sh"
 work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
+stub_pid=""
+trap '[ -n "$stub_pid" ] && kill "$stub_pid" 2>/dev/null; rm -rf "$work"' EXIT
 
 export APPFLOW_ROWS="$work/rows.json"
 export APPS_DB_WRITE_LOG="$work/writes.log"
@@ -139,6 +140,92 @@ check "entries outside the window do not count" "$rc" 0
 for i in $(seq 1 51); do printf '%s id-%s\n' "$now" "$i"; done >"$APPS_DB_WRITE_LOG"
 run open-row --status "Closed" --expect-stage prep --force --dry
 check "--force overrides the ceiling" "$rc" 0
+
+# --- link/unlink: the write front, the bearer, and a dry run that cuts nothing
+# A stub stands in for the board: reads answer from it, every POST is recorded,
+# so the fixture proves the write base and the bearer header rather than
+# trusting them. APPFLOW_API alone no longer reaches a write route.
+stub_port=$(python3 - <<'PY'
+import socket
+s = socket.socket()
+s.bind(("127.0.0.1", 0))
+print(s.getsockname()[1])
+s.close()
+PY
+)
+cat >"$work/stub.py" <<'PY'
+import json, sys
+from http.server import BaseHTTPRequestHandler, HTTPServer
+log = sys.argv[2]
+class H(BaseHTTPRequestHandler):
+    def reply(self, payload):
+        body = json.dumps(payload).encode()
+        self.send_response(200)
+        self.send_header("content-type", "application/json")
+        self.send_header("content-length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+    def do_GET(self):
+        self.reply([{"id": "other-row", "stage": "applied", "company": "Acme"}])
+    def do_POST(self):
+        n = int(self.headers.get("content-length") or 0)
+        sent = json.loads(self.rfile.read(n) or b"{}")
+        with open(log, "a") as f:
+            f.write(json.dumps({"path": self.path, "auth": self.headers.get("authorization"), "body": sent}) + "\n")
+        self.reply([{"message_id": sent.get("messageId"), "application_id": sent.get("applicationId"),
+                     "matched_by": sent.get("matchedBy", "discovered"), "confidence": sent.get("confidence", 1.0)}])
+    def log_message(self, *a):
+        pass
+HTTPServer(("127.0.0.1", int(sys.argv[1])), H).serve_forever()
+PY
+python3 "$work/stub.py" "$stub_port" "$work/posts.log" &
+stub_pid=$!
+for _ in $(seq 1 50); do
+  curl -fsS -m 1 "http://127.0.0.1:$stub_port/api/message-applications" >/dev/null 2>&1 && break
+  sleep 0.1
+done
+
+export APPFLOW_API="http://127.0.0.1:$stub_port"
+export APPS_WRITE_API="http://127.0.0.1:$stub_port"
+export APPS_WRITE_BEARER="test-bearer"
+link_run() { set +e; out=$("$db" link "$@" 2>&1); rc=$?; set -e; }
+unlink_run() { set +e; out=$("$db" unlink "$@" 2>&1); rc=$?; set -e; }
+: >"$work/posts.log"
+
+link_run m-ack named-row --matched-by manual-bfl --confidence 1.0
+check "a link is dry by default" "$rc" 0
+case $out in *"would attach m-ack -> named-row"*) note ok "the dry run names the pair" ;; *) note FAIL "the dry run names the pair: $out" ; fail=1 ;; esac
+case $out in *"stays: other-row"*) note ok "the other row the mail answers to is named" ;; *) note FAIL "the other row is named: $out" ; fail=1 ;; esac
+check "a dry link writes nothing" "$(wc -l <"$work/posts.log" | tr -d ' ')" 0
+
+link_run m-ack other-row
+check "a message already on the target row is refused" "$rc" 1
+case $out in *apps:relink*) note ok "the refusal names the verb that rewrites a class" ;; *) note FAIL "the refusal names the verb: $out" ; fail=1 ;; esac
+
+link_run m-ack named-row --matched-by manual-bfl --send
+check "a send attaches" "$rc" 0
+check "one POST reaches the write front" "$(wc -l <"$work/posts.log" | tr -d ' ')" 1
+check "the POST is application-link" "$(jq -r '.path' <"$work/posts.log")" "/api/application-link"
+check "the bearer is forwarded" "$(jq -r '.auth' <"$work/posts.log")" "Bearer test-bearer"
+check "the class rides the payload" "$(jq -r '.body.matchedBy' <"$work/posts.log")" "manual-bfl"
+check "the confidence is a number" "$(jq -r '.body.confidence' <"$work/posts.log")" "1.0"
+
+unlink_run m-ack named-row --send
+check "an unlink of a link that does not exist is a typo" "$rc" 1
+unlink_run m-ack other-row
+check "a dry unlink cuts nothing" "$(wc -l <"$work/posts.log" | tr -d ' ')" 1
+unlink_run m-ack other-row --send
+check "a send cuts" "$rc" 0
+check "the cut goes to application-unlink" "$(jq -r '.path' <"$work/posts.log" | tail -1)" "/api/application-unlink"
+check "the cut carries the bearer" "$(jq -r '.auth' <"$work/posts.log" | tail -1)" "Bearer test-bearer"
+: >"$work/posts.log"
+run open-row --status "Closed" --expect-stage prep --force
+check "an update writes" "$rc" 0
+check "the update goes to the write front" "$(jq -r '.path' <"$work/posts.log")" "/api/application-update"
+check "the update carries the bearer" "$(jq -r '.auth' <"$work/posts.log")" "Bearer test-bearer"
+
+link_run m-ack
+check "link with one argument is refused" "$rc" 2
 
 if [ "$fail" = 1 ]; then echo "apps-db guard fixture: a case does not hold"; exit 1; fi
 echo "apps-db guard fixture: every case holds"

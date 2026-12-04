@@ -276,6 +276,22 @@ tasks:
     cmds:
       - "{{.APPS_DB}} export {{.CLI_ARGS}}"
 
+  # The attach a person reads and no rule re-derives: an acknowledgement that
+  # landed on a cluster-scrape row while the named role row holds none. Mirrors
+  # apps:unlink — dry first, --send to write, and an existing link refused.
+  apps:link:
+    desc: Attach a mail link the mail proves — dry-run first (task apps:link -- <message-id> <app-id> [--matched-by M] [--confidence C] [--send])
+    summary: >
+      For the repair only a reader can make: the message names an employer and
+      a role, the role's row exists, and the link sits on the employer's
+      cluster-scrape row instead. Prints the pair, the class it will write and
+      the other rows that keep the thread; dry unless `--send`. A message
+      already linked to the target is refused rather than re-posted, because
+      `application-link` upserts and that would rewrite a class this verb did
+      not judge — `apps:relink` owns a class change.
+    cmds:
+      - FORMAT="{{.FORMAT | default "toon"}}" {{.APPS_DB}} link {{.CLI_ARGS}}
+
   apps:unlink:
     desc: Sever a wrong mail link — twin-row report, dry-run first (task apps:unlink -- --report | <message-id> <app-id> [--send])
     summary: >

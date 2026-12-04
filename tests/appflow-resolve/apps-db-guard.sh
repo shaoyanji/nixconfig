@@ -60,6 +60,10 @@ upsert_run "$work/existing.json" --if-status 000000000000 --dry
 check "an upsert with a stale fingerprint is refused" "$rc" 4
 upsert_run "$work/existing.json" --if-status "$hash" --dry
 check "an upsert with the right fingerprint passes" "$rc" 0
+upsert_run "$work/existing.json" --expect-stage other --dry
+check "an upsert naming the wrong stage is refused" "$rc" 4
+upsert_run "$work/existing.json" --expect-stage prep --dry
+check "an upsert naming the right stage passes" "$rc" 0
 cat >"$work/new.json" <<'JSON'
 {"id":"brand-new","company":"New Co","role":"SRE","status":"lead: scouted","stage":"lead"}
 JSON
@@ -86,6 +90,12 @@ add_run --id open-row --company Acme --role SRE --status "Closed" --if-status "$
 check "add with the right fingerprint passes" "$rc" 0
 add_run --id open-row --company Acme --role SRE --status "Closed" --force --dry
 check "add with --force overwrites" "$rc" 0
+add_run --id open-row --company Acme --role SRE --status "Closed" --expect-stage prep --dry
+check "add names the row by its stage, without a fingerprint" "$rc" 0
+add_run --id open-row --company Acme --role SRE --status "Closed" --expect-stage other --dry
+check "add naming the wrong stage is refused" "$rc" 4
+add_run --id open-row --company Acme --role SRE --status "Closed" --expect-stage prep --if-status 000000000000 --dry
+check "a stage that matches does not excuse a stale fingerprint" "$rc" 4
 check "no add case wrote" "$( [ -f "$APPS_DB_WRITE_LOG" ] && wc -l <"$APPS_DB_WRITE_LOG" | tr -d ' ' || echo 0 )" 0
 
 now=$(date +%s)

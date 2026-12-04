@@ -101,11 +101,13 @@ usage: apps-db.sh <verb> [args]
   add --company C --role R [--id slug] [--apply-url U] [--status S] [--next-action N]
                              [--notes N] [--category C] [--language L] [--origin O] [--fit 0-100|1-5]
                            a new id needs no guard; --id naming an existing row is an
-                           overwrite, so it takes --if-status <12 hex>, --expect-absent
-                           (refused when the row exists) or --force
+                           overwrite, so it takes --expect-stage <stage> or --if-status
+                           <12 hex>, --expect-absent (refused when the row exists)
+                           or --force
   upsert [file|-]          upsert an application record (JSON or TOON on stdin or in a file),
-                           guarded like `update`: --if-status <12 hex> for a row that
-                           exists, --expect-absent for one that does not, --force, --dry
+                           guarded like `update`: --expect-stage <stage> or --if-status
+                           <12 hex> for a row that exists, --expect-absent for one that
+                           does not, --force, --dry
   overview                 stage counts
   queue                    messages waiting for agent:apps (the sync drains them hourly)
   export [file|-]          applications.json from the database (snake_case)
@@ -381,6 +383,7 @@ case "$verb" in
     # Both verbs replace a whole record, so the guard below reads one set of
     # variables whichever spelling the caller used.
     upsert_hash=""
+    upsert_stage=""
     upsert_absent=0
     upsert_force=0
     upsert_dry=0
@@ -389,6 +392,7 @@ case "$verb" in
       while [ "$#" -gt 0 ]; do
         case "$1" in
           --if-status) upsert_hash=${2:-}; shift 2 ;;
+          --expect-stage) upsert_stage=${2:-}; shift 2 ;;
           --expect-absent) upsert_absent=1; shift ;;
           --force) upsert_force=1; shift ;;
           --dry) upsert_dry=1; shift ;;
@@ -427,6 +431,7 @@ case "$verb" in
           --origin) origin=${2:-}; shift 2 ;;
           --fit) fit=${2:-}; shift 2 ;;
           --if-status) upsert_hash=${2:-}; shift 2 ;;
+          --expect-stage) upsert_stage=${2:-}; shift 2 ;;
           --expect-absent) upsert_absent=1; shift ;;
           --force) upsert_force=1; shift ;;
           --dry) dry=1; shift ;;
@@ -512,11 +517,14 @@ case "$verb" in
       exit 2
     fi
     # Both verbs replace the whole record, so both get the expectation `update`
-    # has. A row that exists must be named by the fingerprint of the status you
-    # read. `add` keeps its one-lead-at-a-time shape for a new id, but a slug
-    # that already exists (a re-run, a collided sweep id) is an overwrite: that
-    # is the write behind `add` silently nulling a row's fields, so it is
-    # guarded here rather than documented as a known hole.
+    # has — and the same two ways to name it. The status fingerprint was the
+    # only guard here, so a caller who had read the row and knew its stage had
+    # to hash the status instead, and the one verb that can name a role (`add`)
+    # was the one verb that could not say which stage it was overwriting
+    # (2026-12-04). `add` keeps its one-lead-at-a-time shape for a new id, but
+    # a slug that already exists (a re-run, a collided sweep id) is an
+    # overwrite: that is the write behind `add` silently nulling a row's
+    # fields, so it is guarded here rather than documented as a known hole.
     rid=$(printf '%s' "$payload" | jq -r '.id')
     curb=""
     if [ -n "${APPFLOW_ROWS:-}" ] && [ -r "${APPFLOW_ROWS}" ]; then
@@ -548,13 +556,17 @@ case "$verb" in
           echo "apps-db: refusing add $rid — the row exists (status $cur_hash, stage $cur_stage); drop --expect-absent, or --force to overwrite it" >&2
           exit 2
         fi
+        if [ -n "$upsert_stage" ] && [ "$upsert_stage" != "$cur_stage" ]; then
+          echo "apps-db: refusing $verb $rid — the row is in '$cur_stage', you asked to write only '$upsert_stage'; read it with apps-db get" >&2
+          exit 4
+        fi
         if [ -n "$upsert_hash" ]; then
           if [ "$upsert_hash" != "$cur_hash" ]; then
             echo "apps-db: refusing $verb $rid — the status changed since you read it (now $cur_hash, you gave $upsert_hash)" >&2
             exit 4
           fi
-        else
-          echo "apps-db: refusing $verb $rid — the row exists: pass --if-status $cur_hash (stage $cur_stage) or --force" >&2
+        elif [ -z "$upsert_stage" ]; then
+          echo "apps-db: refusing $verb $rid — the row exists: pass --expect-stage $cur_stage or --if-status $cur_hash, or --force" >&2
           exit 2
         fi
       fi

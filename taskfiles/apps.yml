@@ -644,11 +644,14 @@ tasks:
             need_id
             url=$(curl -fsS --max-time 20 "$api/api/application-get?id=$id" | jq -r '.[0].applyUrl // empty')
             [ -n "$url" ] || { printf 'apps:lane: %s carries no applyUrl\n' "$id" >&2; exit 2; }
-            tmp=$(mktemp); trap 'rm -f "$tmp"' EXIT
+            # lynx picks its parser by extension: an extension-less temp file is
+            # read as plain text, so the HTML is dumped as source and the line
+            # gate below never fires. .html is what makes the render real.
+            tmp=$(mktemp --suffix=.html); trap 'rm -f "$tmp"' EXIT
             curl -fsSL -A "$ua" -H 'Referer: https://www.stepstone.de/jobs/devops-engineer' -o "$tmp" "$url" \
               || { printf 'apps:lane: fetch failed: %s\n' "$url" >&2; exit 2; }
             mkdir -p "$cfg/jd"
-            lynx -dump -nolist -width=110 "$tmp" | awk 'NF' > "$cfg/jd/$id.txt"
+            lynx -dump -nolist -width=110 -assume_charset=utf-8 -display_charset=utf-8 "$tmp" | awk 'NF' > "$cfg/jd/$id.txt"
             lines=$(wc -l <"$cfg/jd/$id.txt" | tr -d ' ')
             if [ "$lines" -lt 40 ]; then
               rm -f "$cfg/jd/$id.txt"

@@ -1105,8 +1105,16 @@ in {
       # Swap only on success, so a dropped stream never snapshots a partial tree.
       rm -rf /run/lumi-pull.new
       mkdir -p /run/lumi-pull.new
+      # pipefail is load-bearing, not hygiene: the `if` otherwise tests only
+      # tar's exit, so an ssh that fails at teardown after the archive closed —
+      # or any tar-success/ssh-failure combination — reports success and the
+      # snapshot proceeds on a stream whose transport failed. With it, a
+      # refused sudo (the state while the pin is unapplied) aborts the run at
+      # the prepare instead of writing anything. The host comes from the
+      # compiled inventory, never a literal: the file is the fleet's one truth.
+      set -o pipefail
       if ${pkgs.openssh}/bin/ssh -i /home/devji/.ssh/id_ed25519 -o BatchMode=yes -o ConnectTimeout=15 \
-          -o StrictHostKeyChecking=accept-new devji@100.110.93.14 \
+          -o StrictHostKeyChecking=accept-new devji@${config.fleet.inventory.hosts.lumi.network.tailscale_ip} \
           'sudo -n /usr/bin/tar -cz -C / --ignore-failed-read etc/nix etc/cloudflared etc/ssh/ssh_host_ed25519_key etc/ssh/ssh_host_ed25519_key.pub var/lib/tailscale home/devji/.zeroclaw home/devji/vaults/personal home/devji/.config home/devji/.ssh/authorized_keys' \
         | ${pkgs.gnutar}/bin/tar -xz -C /run/lumi-pull.new; then
         rm -rf /run/lumi-pull

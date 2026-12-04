@@ -23,6 +23,7 @@
 set -uo pipefail
 
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)
+. "${BASH_SOURCE[0]%/*}/lib/paths.sh"
 jump=${VERA_JUMP:-devji@100.110.93.14}
 target=${VERA_TARGET:-vera-elven-goddess.lt.internal}
 profile_root=${VERA_PROFILE_ROOT:-/home/dev/.cache/vera-lane}
@@ -255,16 +256,12 @@ REMOTE
     sub=${1:-show}
     case "$sub" in
       sync)
-        command -v sops >/dev/null 2>&1 || {
-          printf 'vera-lane: sops is not installed here, so modules/secrets.yaml cannot be read\n' >&2
-          exit 5
-        }
-        key=$(sops -d --extract '["magicpatterns-api-key"]' "$root/modules/secrets.yaml" 2>/dev/null) || {
-          printf 'vera-lane: modules/secrets.yaml has no readable magicpatterns-api-key\n' >&2
+        key=$(secret_get '["magicpatterns-api-key"]') || {
+          printf 'vera-lane: the secrets plane has no readable magicpatterns-api-key\n' >&2
           exit 5
         }
         [ -n "$key" ] || {
-          printf 'vera-lane: magicpatterns-api-key is empty in modules/secrets.yaml\n' >&2
+          printf 'vera-lane: magicpatterns-api-key is empty\n' >&2
           exit 5
         }
         dump=$(jq -cn --arg auth "Bearer $key" '{

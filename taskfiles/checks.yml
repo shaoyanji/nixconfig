@@ -2835,7 +2835,7 @@ tasks:
       - bash scripts/task/nix-comments.sh
 
   checks:nix:comments:test:
-    desc: "Regression fixture for checks:nix:comments (dangling pointer, the 2ca9a316 replay, stale ceiling)"
+    desc: "Regression fixture for checks:nix:comments (dangling pointer, the 2ca9a316 replay, stale ceiling, the string toggle)"
     summary: >
       A worktree's check-inventory.nix gains a comment citing `nope:zzz` — a
       pointer to a recipe the task plane never had — and the census must refuse
@@ -2843,7 +2843,11 @@ tasks:
       `6513/6495` and exited 0, so today's script on that exact commit must exit
       1 on the header ceiling, numbers named. A ceiling three
       above its count, and a dated one two above its own, must fail as stale:
-      the ratchet only falls. HEAD stays clean.
+      the ratchet only falls. The multi-line-string toggle: three fake
+      comments inside a valid '' string binding — one citing a recipe that
+      does not exist — must stay invisible, the ''$ escape must not flip the
+      toggle, and one real control comment must move the count by exactly one.
+      HEAD stays clean.
     cmds:
       - bash tests/nix-comments/run.sh
 

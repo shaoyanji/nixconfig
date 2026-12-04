@@ -11,6 +11,13 @@
 # tree went green. The gate must refuse that tree and the pointer, and HEAD must
 # stay clean.
 #
+# A third break is the classifier's subtlest logic: a `#` inside a multi-line
+# '' string is content, not a comment, and the ''$ escape must not flip the
+# toggle. The seed plants three fake comments inside a valid string binding —
+# one citing a recipe that does not exist, so a leak fails pointer resolution
+# as well as the count — and one real comment as the positive control, so the
+# arithmetic is exact: the count moves by one or the toggle leaked.
+#
 # The seeded case edits a tracked file in a scratch clone so the flake source
 # carries it; the clone is reset between cases. The replay checks the past
 # commit out as its own clone and runs today's gate there.
@@ -111,6 +118,46 @@ else
   fi
 fi
 git -C "$tmp/wt" checkout -- flake/nix-comments.nix >/dev/null 2>&1
+
+# 4b. The multi-line-string toggle: a # inside a '' string is content, not a
+#     comment. The seed plants three fake comments inside a valid string binding
+#     — one citing task nope:zzz, so a leak fails pointer resolution too — plus
+#     an escape line (''${x}) that must not flip the toggle, and one real
+#     comment after the file's closing brace as the positive control. Exact
+#     arithmetic: the gate must count H0+1 headers, no more, and never see the
+#     pointer. A toggle regression reads as a larger count or a dangling cite.
+out=$(cd "$tmp/wt" && bash scripts/task/nix-comments.sh 2>&1)
+h0=$(sed -n 's/^nix comments: .*— [0-9]* pointers, [0-9]* shadow, \([0-9]*\)\/.*header.*/\1/p' <<<"$out")
+c0=$(sed -n 's/^nix comments: .*— [0-9]* pointers, [0-9]* shadow, [0-9]*\/\([0-9]*\) header.*/\1/p' <<<"$out")
+if [ -z "$h0" ] || [ -z "$c0" ]; then
+  echo "FAIL toggle seed: the gate's count line did not parse"; echo "$out" | head -2; fail=1
+else
+  python3 - "$tmp/wt/flake/check-inventory.nix" <<'SEED'
+import sys
+path = sys.argv[1]
+src = open(path).read()
+seed = """  toggleFixture = ''
+    # not a comment — inside a string, it is content
+    # task nope:zzz must stay invisible in here
+    escape line: ''${x} must not flip the toggle
+    # still inside — must not count either
+  '';
+"""
+idx = src.rindex('}')
+src = src[:idx] + seed + src[idx:]
+open(path, 'w').write(src + '# the positive control comment\n')
+SEED
+  out=$(cd "$tmp/wt" && bash scripts/task/nix-comments.sh 2>&1); rc=$?
+  want=$((h0 + 1))
+  if [ $rc -eq 1 ] \
+    && grep -q "prose over the ceiling: $want > $c0" <<<"$out" \
+    && ! grep -q 'nope:zzz' <<<"$out"; then
+    echo "ok   string-content comments stay invisible; the escape does not flip the toggle"
+  else
+    echo "FAIL toggle tree: rc=$rc — wanted exactly $want > $c0 and no nope:zzz"; echo "$out" | tail -6; fail=1
+  fi
+  git -C "$tmp/wt" checkout -- flake/check-inventory.nix >/dev/null 2>&1
+fi
 
 # 5. The current tree passes — which it can only do with the ceiling equal to
 #    the measurement, so this case is also the ratchet's exactness.

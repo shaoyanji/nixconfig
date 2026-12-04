@@ -2,7 +2,11 @@
 -- @openapi tag apps-write
 -- One application record, as the workflow's `data/applications.json` carries it.
 -- The body must carry every parameter below (a missing key is a 404), so a client
--- sends nulls rather than omitting fields.
+-- sends nulls rather than omitting fields — and null is how it says "I did not
+-- name this field": on the text a person writes (notes, the folder, the three
+-- artifact URLs, gmail) it keeps the stored value, because the hourly import of
+-- `applications.json` pads an absent key with null and blanked the notes a packet
+-- had written. An empty string is still the explicit clear.
 --
 -- `stage` is computed by the caller from the same rules `task apps:overview`
 -- applies; the row keeps the verbatim `status` beside it so nothing is lost.
@@ -18,10 +22,10 @@ values (
   :fit::smallint,
   coalesce(:status, ''),
   coalesce(nullif(:stage, ''), 'other'),
-  nullif(:next_action, ''), nullif(:apply_url, ''),
-  nullif(:cover_letter_url, ''), nullif(:resume_url, ''),
-  nullif(:gmail, ''), nullif(:review_flag, ''), nullif(:notes, ''),
-  nullif(:folder_path, ''), nullif(:message_id, ''),
+  nullif(:next_action, ''), :apply_url,
+  :cover_letter_url, :resume_url,
+  :gmail, nullif(:review_flag, ''), :notes,
+  :folder_path, nullif(:message_id, ''),
   nullif(:recruiter_email, ''),
   nullif(:created_at, '')::timestamptz,
   nullif(:updated_at, '')::timestamptz,
@@ -36,13 +40,13 @@ on conflict (id) do update set
   status           = excluded.status,
   stage            = excluded.stage,
   next_action      = excluded.next_action,
-  apply_url        = excluded.apply_url,
-  cover_letter_url = excluded.cover_letter_url,
-  resume_url       = excluded.resume_url,
-  gmail            = excluded.gmail,
+  apply_url        = coalesce(excluded.apply_url, applications.apply_url),
+  cover_letter_url = coalesce(excluded.cover_letter_url, applications.cover_letter_url),
+  resume_url       = coalesce(excluded.resume_url, applications.resume_url),
+  gmail            = coalesce(excluded.gmail, applications.gmail),
   review_flag      = excluded.review_flag,
-  notes            = excluded.notes,
-  folder_path      = excluded.folder_path,
+  notes            = coalesce(excluded.notes, applications.notes),
+  folder_path      = coalesce(excluded.folder_path, applications.folder_path),
   message_id       = coalesce(excluded.message_id, applications.message_id),
   recruiter_email  = coalesce(excluded.recruiter_email, applications.recruiter_email),
   created_at       = coalesce(excluded.created_at, applications.created_at),

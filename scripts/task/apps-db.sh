@@ -85,6 +85,12 @@ usage: apps-db.sh <verb> [args]
                            the row; a free-text query falls back to every word
                            appearing over id, company, role, status, next action
   get <id>                 one record and the mail linked to it
+  unlink --report          the twin rows: one mail linked to two applications
+                           that are both still moving, with the evidence for
+                           picking which link is wrong
+  unlink <message-id> <application-id> [--send]
+                           sever one link; dry unless --send, and a cut that
+                           names no existing link is refused as a typo
   update <id> --status S [--next-action N]
                            one of --expect-stage <stage> | --if-status <12 hex
                            of sha256(current status)> | --force, plus [--dry].
@@ -562,6 +568,101 @@ case "$verb" in
       "$api/api/application-upsert" | toon_emit render
     mkdir -p "$(dirname "${write_log:-$HOME/.local/state/appflow/apps-db-writes.log}")" 2>/dev/null || true
     printf '%s %s\n' "$(date +%s)" "$(printf '%s' "$payload" | jq -r '.id')" >>"${write_log:-$HOME/.local/state/appflow/apps-db-writes.log}" 2>/dev/null || true
+    ;;
+
+  unlink)
+    # Sever one message from one application. Two modes:
+    #   unlink --report                  the twin rows: one mail linked to two
+    #                                    applications that are both still moving
+    #   unlink <message-id> <app-id> [--send]
+    #                                    dry by default — prints what would be
+    #                                    cut; --send posts the deletion
+    # The link table's philosophy is that a changed mind writes a fresher link,
+    # but a second link cannot fix one mail attributed to two live rows: the
+    # wrong twin keeps absorbing the thread, which is the tracker hygiene
+    # failure this verb exists to close. The cut itself is irreversible from
+    # the archive's point of view, so the dry output is the review.
+    msg=""
+    app=""
+    send=0
+    report=0
+    while [ "$#" -gt 0 ]; do
+      case "$1" in
+        --report) report=1; shift ;;
+        --send) send=1; shift ;;
+        --dry) send=0; shift ;;
+        --) shift ;;
+        -*) echo "apps-db: unknown flag $1" >&2; exit 2 ;;
+        *)
+          if [ -z "$msg" ]; then msg=$1; elif [ -z "$app" ]; then app=$1; else
+            echo "apps-db: too many arguments" >&2; exit 2
+          fi
+          shift ;;
+      esac
+    done
+    [ "${CONFIRM:-0}" = 1 ] && send=1
+
+    if [ "$report" = 1 ]; then
+      sql="select am.message_id, a.id, a.company, a.role, a.stage, am.matched_by, am.confidence
+        from application_mail am
+        join applications a on a.id = am.application_id
+        where am.message_id in (
+          select am2.message_id from application_mail am2
+          join applications a2 on a2.id = am2.application_id
+          where a2.stage not in ('rejected', 'duplicate')
+          group by am2.message_id having count(distinct a2.id) > 1
+        )
+        order by am.message_id, a.id"
+      out=$(curl -fsS -m 20 -X POST -H 'content-type: application/json' \
+        -d "$(jq -cn --arg q "$sql" '{q: $q}')" "$api/api/pipeline-sql") || {
+        echo "apps-db: the archive did not answer the twin query" >&2; exit 2; }
+      n=$(printf '%s' "$out" | jq '[.[].message_id] | unique | length')
+      if [ "$n" = 0 ]; then
+        echo "no twin rows: every message answers to at most one moving row"
+      else
+        echo "$n message(s) answer to more than one moving row:"
+        printf '%s' "$out" | jq -r '.[] | [.message_id, .id, .stage, .matched_by, (.confidence|tostring), .company] | @tsv' | rows
+        echo
+        echo "cut the wrong link: task apps:unlink -- <message-id> <application-id> [--send]"
+      fi
+      exit 0
+    fi
+
+    if [ -z "$msg" ] || [ -z "$app" ]; then
+      echo "usage: apps-db.sh unlink --report | unlink <message-id> <application-id> [--send]" >&2
+      exit 2
+    fi
+
+    links=$(curl -fsS -G "$api/api/message-applications" --data-urlencode "messageId=$msg") || {
+      echo "apps-db: the archive did not answer for $msg" >&2; exit 2; }
+    mine=$(printf '%s' "$links" | jq -c --arg app "$app" '[.[] | select(.id == $app)]')
+    if [ "$(printf '%s' "$mine" | jq 'length')" = "0" ]; then
+      echo "apps-db: no link from $msg to $app — cutting nothing is a typo, not a noop" >&2
+      printf '%s' "$links" | jq -r '.[] | "  linked: \(.id) (\(.stage))"' >&2
+      exit 1
+    fi
+    others=$(printf '%s' "$links" | jq -r --arg app "$app" '.[] | select(.id != $app) | "  stays: \(.id) (\(.stage), \(.company))"')
+
+    if [ "$send" = 0 ]; then
+      printf 'dry       would cut %s -> %s\n' "$msg" "$app"
+      printf '%s' "$mine" | jq -r '.[0] | "link      matched_by=\(.matchedBy // .matched_by) confidence=\(.confidence)"'
+      [ -n "$others" ] && printf '%s\n' "$others"
+      echo "          re-run with --send to cut"
+      exit 0
+    fi
+
+    cut=$(curl -fsS -m 20 -X POST -H 'content-type: application/json' \
+      -d "$(jq -cn --arg m "$msg" --arg a "$app" '{messageId: $m, applicationId: $a}')" \
+      "$api/api/application-unlink") || {
+      echo "apps-db: the archive refused the unlink — the endpoint may predate this deploy" >&2
+      exit 1
+    }
+    if [ "$(printf '%s' "$cut" | jq 'length' 2>/dev/null || echo 0)" = "0" ]; then
+      echo "apps-db: the unlink returned no row — the link was already gone" >&2
+      exit 1
+    fi
+    printf 'cut       %s -> %s\n' "$msg" "$app"
+    printf '%s' "$cut" | jq -r '.[0] | "severed   matched_by=\(.matched_by) confidence=\(.confidence)"'
     ;;
 
   query)

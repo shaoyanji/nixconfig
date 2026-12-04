@@ -273,6 +273,18 @@ tasks:
     cmds:
       - "{{.APPS_DB}} export {{.CLI_ARGS}}"
 
+  apps:unlink:
+    desc: Sever a wrong mail link — twin-row report, dry-run first (task apps:unlink -- --report | <message-id> <app-id> [--send])
+    summary: >
+      `--report` lists every mail linked to more than one moving row — the
+      twin shape the tracker hygiene gate names — with matched_by and
+      confidence for the judgment. The cut is dry unless `--send`: it prints
+      what would be severed and what keeps the thread, because a deleted link
+      is the one write the archive cannot reconstruct from the mail. Naming a
+      link that does not exist is refused as a typo, not a noop.
+    cmds:
+      - FORMAT="{{.FORMAT | default "toon"}}" {{.APPS_DB}} unlink {{.CLI_ARGS}}
+
   apps:query:
     desc: Read-only SQL against email_archive (task apps:query -- "select ...")
     cmds:

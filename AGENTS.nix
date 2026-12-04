@@ -8574,25 +8574,28 @@
       };
     };
     sentinel-ledger-eleven-active-hosts-silent = {
-      title = "11 active hosts have no ledger row: 8 never wired, 3 wired but silent";
+      title = "Sentinel enrollment verified fleet-wide; kellerbench alone cannot push - no tailnet node";
       kind = "open";
       status = "OPEN";
       priority = "P2";
       date = "2026-12-03";
-      summary = "Audited 2026-12-04: all 12 non-guckloch wired and gated. Silence is powered-off for 7 (aristotle diogenes fern minyx netbook poseidon scratch, tailnet-offline 2-39d); eisen stays unproven until its next boot (online 1d ago, generation unverifiable offline); kellerbench has no tailnet node at all — a structural push gap, since frieren.lan pins a tailnet IP, contradicting inventory tailscale=true.";
+      summary = "Re-audited 2026-12-04 in the tree: all 12 non-guckloch wired, guckloch descoped; silence is powered-off design for 7, eisen unproven until next boot. Measured: the tailnet has no kellerbench node even offline while inventory claims tailscale=true - the frieren.lan pin is unreachable. Remaining: rejoin or correct inventory and descope.";
       links = ["sentinel-push-eisen-poseidon-never-arrived" "lumi-sentinel-push-open-2026-12-01"];
       refs = {
-        hosts = ["aristotle" "diogenes" "fern" "guckloch" "kellerbench" "minyx" "netbook" "scratch" "stark"];
+        hosts = ["kellerbench"];
         modules = ["modules/profiles/sentinel-push.nix"];
         tasks = ["checks:sentinel:ledger"];
       };
       body = ''
-        Enrollment is done: every non-guckloch host carries the sentinel pair, a
-        .sops.yaml recipient, and passed the 8-host checks:hosts batch 2026-12-04.
-        Powered-off rows self-heal via the Persistent timer. eisen: online 1d ago,
-        generation unknowable offline — next boot convicts or clears. kellerbench
-        cannot reach the pinned tailnet ingest without a node — rejoin or descope.
-        Exit: wired hosts boot and rows arrive; eisen resolves; kellerbench decided.
+        Verified 2026-12-04: the wiring claim is true in the tree -
+        11 configuration.nix import profiles.sentinel-push, delphi
+        hubs the ingest.
+        Powered-off rows self-heal via Persistent. kellerbench is a
+        structural gap, not timing: poseidon/scratch appear on the
+        tailnet offline-but-present, kellerbench is absent entirely -
+        deleted or never joined, so inventory tailscale=true is wrong
+        either way. Exit: kellerbench rejoined or descoped and
+        inventory corrected; eisen resolves in its linked note.
       '';
     };
     sentinel-ledger-audit-2026-12-03 = {

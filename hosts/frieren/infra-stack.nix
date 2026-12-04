@@ -651,7 +651,8 @@
       description = "Weekly mirror of the portable tool library to BurgerNAS";
       timerDescription = "Weekly mirror of the portable tool library to BurgerNAS";
       onCalendar = "Sun *-*-* 03:32:00";
-      after = ["network-online.target" "restic-backups-frieren-burgernas.service"];
+      # Before the 03:40 push, never after it — the edge named a unit starting 8 min later.
+      after = ["network-online.target"];
       wants = ["network-online.target"];
       serviceConfig = {
         User = "devji";
@@ -913,11 +914,9 @@ in {
     ];
   };
 
-  # Pushes encrypted & deduplicated snapshots of Sandy, user documents, and stateful databases
-  # to BurgerNAS inside a window frieren itself opens: DSM's power-off is fixed at 04:00, so
-  # the unit fires at 03:40: after the producers it snapshots land (postgres 02:50/03:00,
-  # agent-turns 03:05, offload 03:10), 20 minutes before the 04:00 poweroff. Frieren pushes.
-  # so BurgerNAS (512MB RAM) only runs sftp-server and avoids OOM.
+  # Pushes encrypted & deduplicated snapshots of Sandy, user documents, and stateful databases to
+  # BurgerNAS: fires 03:40, after the producers it snapshots (asserted below) and 20 minutes
+  # before the fixed 04:00 poweroff; Frieren pushes, so the 512MB NAS only runs sftp-server.
   services.restic.backups.frieren-burgernas = {
     initialize = true;
     repository = "sftp:devji@192.168.3.92:/volume1/backup/frieren/restic";
@@ -953,9 +952,8 @@ in {
     # Lumi backup pull lane: the recipe is scripts/task/lumi-control.sh, the contract
     # hosts/lumi.nix "Backup feasibility". /run staging keeps sops material off disk.
     backupPrepareCommand = ''
-      # Wake the vault over WoL — this unit fires at 03:40, after the DSM 03:25
-      # schedule wake, so the send is normally a no-op and only covers a NAS that
-      # missed its own wake; the run still lands before the fixed 04:00 power-off.
+      # Wake the vault over WoL — 03:40 is after the DSM 03:25 schedule wake, so the send
+      # is normally a no-op covering a NAS that missed it; the run still lands before 04:00.
       ${pkgs.wakeonlan}/bin/wakeonlan -i 192.168.3.255 90:09:D0:06:C1:EE 2>/dev/null \
         || ${pkgs.wakeonlan}/bin/wakeonlan 90:09:D0:06:C1:EE 2>/dev/null \
         || echo "WoL send failed — relying on the NAS's own 03:25 wake"
@@ -1005,6 +1003,44 @@ in {
       echo "=== [$(date)] BurgerNAS backup finished. NAS will shut down at DSM scheduled 04:00. ==="
     '';
   };
+
+  # Preceded by modules/services/agent-turns.nix 03:05 and modules/services/offload-bridge.nix 03:10.
+  assertions = let
+    # Minutes after midnight from a daily `HH:MM:SS` timer; unreadable answers null and fails.
+    minutesOf = calendar: let
+      hm = lib.splitString ":" (lib.last (lib.splitString " " calendar));
+      digits = s: let
+        m = builtins.match "0*([0-9]+)" s;
+      in
+        if m == null
+        then null
+        else lib.toInt (builtins.head m);
+      h = digits (builtins.elemAt hm 0);
+      m =
+        if builtins.length hm >= 2
+        then digits (builtins.elemAt hm 1)
+        else null;
+    in
+      if h == null || m == null
+      then null
+      else h * 60 + m;
+    snapshot = minutesOf config.services.restic.backups.frieren-burgernas.timerConfig.OnCalendar;
+    producers = {
+      postgresql = minutesOf config.services.postgresqlBackup.startAt;
+      turns = 3 * 60 + 5;
+      offload = 3 * 60 + 10;
+    };
+    early = lib.filterAttrs (_: at: snapshot == null || at == null || snapshot <= at) producers;
+  in [
+    {
+      assertion = early == {};
+      message = ''
+        the burgernas snapshot fires before a producer it carries: ${toString snapshot} minutes after
+        midnight is not after ${lib.concatStringsSep ", " (lib.mapAttrsToList (n: at: "${n} ${toString at}") early)} —
+        the offsite copy would be a day old (note burgernas-snapshot-ordering-inversion).
+      '';
+    }
+  ];
 
   services.restic.backups.lumi-offsite = {
     initialize = true;

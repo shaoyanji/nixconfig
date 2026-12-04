@@ -211,6 +211,7 @@ keeps one line per rule, so a reader knows what exists without loading it.
 - A devin at `✓ Goal complete` can swallow the first Enter on a pasted brief.
 - A freebuff pane can read IDLE while it is mid-command.
 - A freebuff pane can read IDLE and take no input at all: respawn the pane.
+- A freebuff pane echoing `^[` on Esc/arrows is wedged — recreate the window and `send-keys -l`, never paste.
 - The whole TUI footer line is chrome, not an idle indicator.
 - A freebuff "Submit" dialog needs `Enter` to confirm the task.
 - The pre-run snapshot is minutes stale: re-run `pane-watch.sh` before acting.

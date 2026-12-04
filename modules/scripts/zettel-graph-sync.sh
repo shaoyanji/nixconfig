@@ -58,6 +58,17 @@ sync_vault() {
 sync_reader
 sync_vault
 
+# Materialize deferred frontmatter `mocs:` into MOC AUTO blocks on the single-writer sync loop.
+if [ -f "@vaultDir@/scripts/sync_mocs.py" ]; then
+  (cd "@vaultDir@" && "@python@/bin/python3" scripts/sync_mocs.py --root . --apply) || true
+  if [ -n "$(git -C "@vaultDir@" status --porcelain -- "010 - MOCs/")" ]; then
+    git -C "@vaultDir@" add -- "010 - MOCs/"
+    git -C "@vaultDir@" -c user.name=zettel-graph -c user.email=zettel-graph@localhost \
+      commit --quiet --only -m "zettel-graph: sync MOC AUTO blocks" -- "010 - MOCs/" || true
+    git -C "@vaultDir@" "${AUTH[@]}" push --quiet origin "HEAD:refs/heads/@vaultRef@" || true
+  fi
+fi
+
 mkdir -p "@wwwDir@"
 tmp="@wwwDir@/.graph.$$.json"
 trap 'rm -f "$creds" "$tmp"' EXIT

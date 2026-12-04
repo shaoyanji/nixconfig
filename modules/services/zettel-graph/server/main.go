@@ -69,15 +69,17 @@ var (
 var createTypes = []string{"zettel", "moc"}
 
 type config struct {
-	www     string
-	vault   string
-	python  string
-	git     string
-	ref     string
-	origin  string
-	commit  bool
-	push    bool
-	publish bool
+	www      string
+	vault    string
+	python   string
+	git      string
+	ref      string
+	origin   string
+	xsURL    string
+	xsTokens string
+	commit   bool
+	push     bool
+	publish  bool
 }
 
 type server struct {
@@ -86,6 +88,9 @@ type server struct {
 	// One lock for the working tree: a write, a create, a publish and a reload
 	// all mutate the vault, so they queue behind each other.
 	mutate sync.Mutex
+
+	// Per-agent bearer tokens (shared with agent-turns-shim when configured).
+	tokens []tokenEntry
 
 	// env is appended to every subprocess this server runs. It is empty in
 	// production and carries the test stubs' marker under `go test`.
@@ -119,17 +124,28 @@ func main() {
 	publish := flag.Bool("publish", false, "allow /api/publish to render PDFs")
 	python := flag.String("python", "python3", "interpreter the vault's own scripts run under")
 	git := flag.String("git", "git", "git binary used for the vault")
+	xsURL := flag.String("xs-url", "", "loopback URL of agent-turns-shim for claim checks and turn logging")
+	xsTokens := flag.String("xs-tokens", os.Getenv("AGENT_TURNS_TOKENS"), "colon-separated name=/path bearer tokens")
 
 	flag.Parse()
 	if *www == "" || *vaultDir == "" || *origin == "" {
 		log.Fatal("zettel-graph: --www, --vault and --origin are required")
 	}
 
-	s := &server{cfg: config{
-		www: *www, vault: *vaultDir, python: *python, git: *git,
-		ref: *ref, origin: strings.TrimRight(*origin, "/"),
-		commit: *commit, push: *push, publish: *publish,
-	}}
+	tokens, err := loadTokens(*xsTokens)
+	if err != nil {
+		log.Fatalf("zettel-graph: %v", err)
+	}
+
+	s := &server{
+		cfg: config{
+			www: *www, vault: *vaultDir, python: *python, git: *git,
+			ref: *ref, origin: strings.TrimRight(*origin, "/"),
+			xsURL: strings.TrimRight(*xsURL, "/"), xsTokens: *xsTokens,
+			commit: *commit, push: *push, publish: *publish,
+		},
+		tokens: tokens,
+	}
 
 	addr := net.JoinHostPort("127.0.0.1", fmt.Sprint(*port))
 	srv := &http.Server{Addr: addr, Handler: s, ReadHeaderTimeout: 10 * time.Second}
@@ -185,8 +201,11 @@ func (s *server) route(w http.ResponseWriter, r *http.Request) error {
 			"vault":     s.head(),
 			"write":     true,
 			"publish":   s.cfg.publish,
+			"xs_gated":  s.cfg.xsURL != "" && len(s.tokens) > 0,
 		})
 		return nil
+	case decoded == "/api/context" && method == "GET":
+		return s.handleContext(w, r)
 	case strings.HasPrefix(decoded, "/api/note/") && method == "GET":
 		relative, file, err := s.noteFile(strings.TrimPrefix(decoded, "/api/note/"))
 		if err != nil {
@@ -199,7 +218,8 @@ func (s *server) route(w http.ResponseWriter, r *http.Request) error {
 		writeJSON(w, 200, map[string]any{"id": relative, "text": string(text)})
 		return nil
 	case strings.HasPrefix(decoded, "/api/note/") && method == "PUT":
-		if err := s.guardWrite(r); err != nil {
+		author, bearer, err := s.guardWrite(r)
+		if err != nil {
 			return err
 		}
 		body, err := readBody(r)
@@ -210,32 +230,35 @@ func (s *server) route(w http.ResponseWriter, r *http.Request) error {
 		if !ok {
 			return refuse(400, "body is {text: <markdown>}")
 		}
+		subject := strings.TrimSpace(r.Header.Get("X-Turn-Subject"))
 		s.mutate.Lock()
 		defer s.mutate.Unlock()
-		result, err := s.writeNote(strings.TrimPrefix(decoded, "/api/note/"), text)
+		result, err := s.writeNote(strings.TrimPrefix(decoded, "/api/note/"), text, author, bearer, subject)
 		if err != nil {
 			return err
 		}
 		writeJSON(w, 200, result)
 		return nil
 	case decoded == "/api/new" && method == "POST":
-		if err := s.guardWrite(r); err != nil {
+		author, bearer, err := s.guardWrite(r)
+		if err != nil {
 			return err
 		}
 		spec, err := readBody(r)
 		if err != nil {
 			return err
 		}
+		subject := strings.TrimSpace(r.Header.Get("X-Turn-Subject"))
 		s.mutate.Lock()
 		defer s.mutate.Unlock()
-		result, err := s.createNote(spec)
+		result, err := s.createNote(spec, author, bearer, subject)
 		if err != nil {
 			return err
 		}
 		writeJSON(w, 201, result)
 		return nil
 	case decoded == "/api/reload" && method == "POST":
-		if err := s.guardWrite(r); err != nil {
+		if _, _, err := s.guardWrite(r); err != nil {
 			return err
 		}
 		s.mutate.Lock()
@@ -247,7 +270,7 @@ func (s *server) route(w http.ResponseWriter, r *http.Request) error {
 		writeJSON(w, 200, map[string]any{"ok": true, "meta": meta})
 		return nil
 	case decoded == "/api/publish" && method == "POST":
-		if err := s.guardWrite(r); err != nil {
+		if _, _, err := s.guardWrite(r); err != nil {
 			return err
 		}
 		if !s.cfg.publish {
@@ -318,26 +341,36 @@ func (s *server) static(w http.ResponseWriter, requestPath string) error {
 	return sendFile(w, candidate, ctypes[filepath.Ext(candidate)])
 }
 
-// guardWrite is the write fence: a header no cross-site form can set, an origin
-// that has to match the mount, and JSON on any request that carries a body.
-func (s *server) guardWrite(r *http.Request) error {
-	if r.Header.Get("X-Zettel-Write") != "1" {
-		return refuse(403, "writes need X-Zettel-Write: 1")
+// guardWrite authenticates either a programmatic agent (Bearer token shared
+// with agent-turns-shim) or a tailnet browser (X-Zettel-Write: 1 + Origin).
+// Returns (authorIdentity, bearerToken, error).
+func (s *server) guardWrite(r *http.Request) (string, string, error) {
+	author := "zettel-graph"
+	bearer := ""
+	if auth := strings.TrimSpace(r.Header.Get("Authorization")); strings.HasPrefix(auth, "Bearer ") {
+		presented := strings.TrimSpace(strings.TrimPrefix(auth, "Bearer "))
+		name, tok, ok := s.matchToken(presented)
+		if !ok {
+			return "", "", refuse(401, "unknown bearer token")
+		}
+		author = name
+		bearer = tok
+	} else {
+		if r.Header.Get("X-Zettel-Write") != "1" {
+			return "", "", refuse(403, "writes need X-Zettel-Write: 1")
+		}
+		if origin := r.Header.Get("Origin"); origin != "" && origin != s.cfg.origin {
+			return "", "", refuse(403, "origin %s is not %s", origin, s.cfg.origin)
+		}
 	}
-	if origin := r.Header.Get("Origin"); origin != "" && origin != s.cfg.origin {
-		return refuse(403, "origin %s is not %s", origin, s.cfg.origin)
-	}
-	// Only a request that carries a body has a content type to judge: a
-	// bodyless `/api/reload` sent by `fetch` without one is not a form post, and
-	// rejecting it would be a guard against nothing.
 	if r.ContentLength != 0 {
 		ctype := r.Header.Get("Content-Type")
 		if i := strings.Index(ctype, ";"); i >= 0 {
 			ctype = ctype[:i]
 		}
 		if strings.TrimSpace(ctype) != "application/json" {
-			return refuse(415, "body must be application/json")
+			return "", "", refuse(415, "body must be application/json")
 		}
 	}
-	return nil
+	return author, bearer, nil
 }

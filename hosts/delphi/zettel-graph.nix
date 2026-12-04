@@ -14,5 +14,18 @@
     # the mount cards link to, and a second copy is how the Origin check starts
     # refusing writes from the page that is actually open.
     tailnetHost = config.services.servicePortal.tailnetHost;
+
+    agentTurns = {
+      enable = true;
+      url = "http://127.0.0.1:${toString config.services.agentTurns.port}";
+      tokenNames =
+        [config.services.agentTurns.tokenSecret]
+        ++ map (t:
+          if builtins.isString t
+          then t
+          else t.name)
+        config.services.agentTurns.additionalTokens;
+      dailySync.tokenSecret = config.services.agentTurns.tokenSecret;
+    };
   };
 }

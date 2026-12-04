@@ -174,6 +174,42 @@ in {
       default = "*:0/15";
       description = "systemd calendar for the fetch-and-export run.";
     };
+
+    agentTurns = {
+      enable = lib.mkEnableOption "integrate zettel-graph with local xs agent-turns (token write gate + daily MOC sync)";
+
+      url = lib.mkOption {
+        type = lib.types.str;
+        default = "http://127.0.0.1:8093";
+        description = "Loopback base URL of agent-turns-shim.";
+      };
+
+      tokenNames = lib.mkOption {
+        type = lib.types.listOf lib.types.str;
+        default = [];
+        description = "sops secret names accepted as Bearer tokens on write endpoints (loaded via LoadCredential).";
+      };
+
+      dailySync = {
+        enable = lib.mkOption {
+          type = lib.types.bool;
+          default = true;
+          description = "Run a daily timer syncing xs turns into `010 - MOCs/MOC - Agent Turns.md`.";
+        };
+
+        startAt = lib.mkOption {
+          type = lib.types.str;
+          default = "*-*-* 02:55:00";
+          description = "systemd calendar for the daily turns-to-MOC sync (ahead of 03:05 backup).";
+        };
+
+        tokenSecret = lib.mkOption {
+          type = lib.types.str;
+          default = "agent-turns-token";
+          description = "sops secret name used by the daily sync timer to read /v1/events.";
+        };
+      };
+    };
   };
 
   config = lib.mkIf cfg.enable {
@@ -192,14 +228,22 @@ in {
       description = "Zettel reader and vault checkout";
     };
 
-    sops.secrets.${cfg.githubTokenSecret} = {
-      sopsFile = ../../modules/secrets.yaml;
-      key = cfg.githubTokenKey;
-      owner = cfg.user;
-      group = cfg.user;
-      mode = "0400";
-      restartUnits = ["zettel-graph-sync.service"];
-    };
+    sops.secrets =
+      {
+        ${cfg.githubTokenSecret} = {
+          sopsFile = ../../modules/secrets.yaml;
+          key = cfg.githubTokenKey;
+          owner = cfg.user;
+          group = cfg.user;
+          mode = "0400";
+          restartUnits = ["zettel-graph-sync.service"];
+        };
+      }
+      // lib.optionalAttrs cfg.agentTurns.enable (
+        lib.genAttrs cfg.agentTurns.tokenNames (_: {
+          restartUnits = ["zettel-graph.service"];
+        })
+      );
 
     systemd.services.zettel-graph-sync = {
       description = "Fetch the private vault and reader, then rebuild the served tree";
@@ -269,7 +313,11 @@ in {
         Group = cfg.user;
         StateDirectory = cfg.stateDirectory;
         StateDirectoryMode = "0750";
-        LoadCredential = "github-token:${tokenSecret}";
+        LoadCredential =
+          ["github-token:${tokenSecret}"]
+          ++ lib.optionals cfg.agentTurns.enable (
+            map (name: "xs-${name}:${config.sops.secrets.${name}.path}") cfg.agentTurns.tokenNames
+          );
         ExecStart = lib.concatStringsSep " " ([
             "${lib.getExe serverPackage}"
             "--www ${wwwDir}"
@@ -281,7 +329,15 @@ in {
           ]
           ++ lib.optional cfg.commit "--commit"
           ++ lib.optional cfg.push "--push"
-          ++ lib.optional cfg.publish "--publish");
+          ++ lib.optional cfg.publish "--publish"
+          ++ lib.optionals cfg.agentTurns.enable [
+            "--xs-url ${cfg.agentTurns.url}"
+            "--xs-tokens ${
+              lib.concatStringsSep ":" (
+                map (name: "${name}=/run/credentials/zettel-graph.service/xs-${name}") cfg.agentTurns.tokenNames
+              )
+            }"
+          ]);
         Environment = [
           "HOME=${stateDir}"
           "PYTHONDONTWRITEBYTECODE=1"
@@ -298,6 +354,78 @@ in {
         NoNewPrivileges = true;
         RestrictAddressFamilies = ["AF_INET" "AF_INET6" "AF_UNIX"];
         MemoryMax = "1G";
+      };
+    };
+
+    systemd.services.zettel-graph-turns-sync = lib.mkIf (cfg.agentTurns.enable && cfg.agentTurns.dailySync.enable) {
+      description = "Daily sync of xs agent turns into MOC - Agent Turns.md";
+      wants = ["agent-turns-shim.service" "zettel-graph.service"];
+      after = ["agent-turns-shim.service" "zettel-graph.service"];
+      path = [python pkgs.git pkgs.curl pkgs.coreutils pkgs.bash];
+      serviceConfig = {
+        Type = "oneshot";
+        User = cfg.user;
+        Group = cfg.user;
+        StateDirectory = cfg.stateDirectory;
+        StateDirectoryMode = "0750";
+        LoadCredential = [
+          "github-token:${tokenSecret}"
+          "xs-token:${config.sops.secrets.${cfg.agentTurns.dailySync.tokenSecret}.path}"
+        ];
+        UMask = "0027";
+        PrivateTmp = true;
+        ProtectSystem = "strict";
+        ProtectHome = true;
+        ReadWritePaths = [stateDir];
+        NoNewPrivileges = true;
+        MemoryMax = "512M";
+      };
+      script = ''
+        set -euo pipefail
+        export HOME="${stateDir}"
+        if [ ! -f "${vaultDir}/scripts/sync_agent_turns.py" ] || [ ! -f "${vaultDir}/010 - MOCs/MOC - Agent Turns.md" ]; then
+          echo "zettel-graph-turns-sync: vault missing sync_agent_turns.py or MOC - Agent Turns.md; skipping"
+          exit 0
+        fi
+        creds="$(mktemp)"
+        trap 'rm -f "$creds"' EXIT
+        chmod 600 "$creds"
+        printf 'https://x-access-token:%s@github.com\n' "$(cat "$CREDENTIALS_DIRECTORY/github-token")" > "$creds"
+        AUTH=(-c "credential.helper=store --file=$creds")
+        if git -C "${vaultDir}" "''${AUTH[@]}" fetch --quiet origin "${cfg.vault.ref}"; then
+          if git -C "${vaultDir}" merge-base --is-ancestor HEAD FETCH_HEAD; then
+            git -C "${vaultDir}" merge --ff-only --quiet FETCH_HEAD || true
+          fi
+        fi
+        (cd "${vaultDir}" && ${python}/bin/python3 scripts/sync_agent_turns.py \
+          --root . \
+          --url "${cfg.agentTurns.url}/v1/events?limit=200" \
+          --token-file "$CREDENTIALS_DIRECTORY/xs-token" \
+          --apply)
+        if [ -n "$(git -C "${vaultDir}" status --porcelain -- "010 - MOCs/MOC - Agent Turns.md")" ]; then
+          git -C "${vaultDir}" add -- "010 - MOCs/MOC - Agent Turns.md"
+          git -C "${vaultDir}" -c user.name=zettel-graph -c user.email=zettel-graph@localhost \
+            commit --quiet --only -m "zettel-graph: daily agent turns sync" -- "010 - MOCs/MOC - Agent Turns.md"
+          if ! git -C "${vaultDir}" "''${AUTH[@]}" push --quiet origin "HEAD:refs/heads/${cfg.vault.ref}"; then
+            if git -C "${vaultDir}" "''${AUTH[@]}" fetch --quiet origin "${cfg.vault.ref}" \
+              && git -C "${vaultDir}" rebase --quiet FETCH_HEAD; then
+              git -C "${vaultDir}" "''${AUTH[@]}" push --quiet origin "HEAD:refs/heads/${cfg.vault.ref}" || true
+            else
+              git -C "${vaultDir}" rebase --abort || true
+            fi
+          fi
+          curl -fsS -X POST -H "X-Zettel-Write: 1" "http://127.0.0.1:${toString cfg.port}/api/reload" >/dev/null || true
+        fi
+      '';
+    };
+
+    systemd.timers.zettel-graph-turns-sync = lib.mkIf (cfg.agentTurns.enable && cfg.agentTurns.dailySync.enable) {
+      description = "Daily sync of xs agent turns into MOC - Agent Turns.md";
+      wantedBy = ["timers.target"];
+      timerConfig = {
+        OnCalendar = cfg.agentTurns.dailySync.startAt;
+        Persistent = false;
+        RandomizedDelaySec = "60s";
       };
     };
   };

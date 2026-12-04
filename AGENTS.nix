@@ -2779,18 +2779,19 @@
       kind = "experiment";
       status = "REJECTED";
       date = "2026-12-04";
-      summary = "Measured fzakaria/storeld on vera: bench reproduces (463us vs 1104us startup at 5k symbols), but nix ld.so costs 1.2-2.9ms against a 205ms warm eval — ~1%, inside noise. The hook is C-only, drops -Wl flags, forces freestanding/no-unwind, so nix cannot compile. no-vrooms; no rollout.";
+      summary = "Measured on vera: bench reproduces (463us vs 1104us at 5k symbols) but nix ld.so is 1.2-2.9ms of a 205ms warm eval — ~1%, inside noise. The hook is C-only, drops -Wl flags, forces freestanding/no-unwind, so nix cannot compile. no-vrooms; no rollout.";
       body = ''
-        Question: does store-path linking (fzakaria/storeld) speed up nix eval?
-        Repo bench on vera reproduces the article: storeld 463us median vs
-        ld.so BIND_NOW 1104us at 5000 symbols. The real nix binary (already
-        BIND_NOW) shows ld.so startup 4.9-8.7M cycles (~1.2-2.9ms), 25056
-        named relocations; warm nix eval nixpkgs#hello.name medians 205ms —
-        loader ~1%, run noise alone is +/-70ms. storeld-cc compiles C only:
-        sets CC never CXX, forces -ffreestanding -fno-unwind-tables, drops
-        every -Wl, flag silently; a 5-line C++ throw/catch fails at -lstdc++.
-        aarch64 is in the design but the flake hardcodes x86_64-linux.
-        Reproduce: LD_DEBUG=statistics $(readlink -f $(which nix)) --version.
+        Reproduce the loader cost: `LD_DEBUG=statistics $(readlink -f $(which
+        nix)) --version` — 4.9-8.7M cycles total, 60% relocation, 25056 named
+        relocs, already BIND_NOW. Warm `nix eval --raw nixpkgs#hello.name`
+        medians 205ms, noise +/-70ms; loader share never clears 1.5%.
+        storeld-cc is structurally C-only: sets CC never CXX (meson uses a
+        second compiler), forces -ffreestanding -fno-unwind-tables, drops every
+        -Wl, flag silently; a 5-line throw/catch fails at -lstdc++. The flake
+        hardcodes x86_64-linux; aarch64 is design-only, so even a working
+        toolchain excludes delphi. Rollout risk beyond performance: silent
+        flag dropping miscompiles real packages; storeld binaries lose
+        dlopen/LD_PRELOAD/ldd entirely.
       '';
     };
 
@@ -3145,32 +3146,27 @@
         tasks = ["checks:host"];
       };
       body = ''
-        **The rule.** Move what has no library and no shared logins, and keep the
+        **The rule.** Move what has no library and no shared logins; keep the
         name and the copy behind. stirling-pdf went 2026-10-21; paperless,
-        vaultwarden and anki 2026-11-02. `docs.`, `vault.` and `anki.frieren.lan`
-        stay frieren's vhosts, and `services.offloadBridge` mirrors every tree to
-        `/srv/backup/offload` at 03:10, inside the restic window. The tunnel file
-        was deleted only after all three names answered with frieren holding no
-        loopback listeners.
-
-        **What is left is a decision.** hermes stays resident on both hosts (each
-        gateway polls its own bot token). The monitor pair moved 2026-11-04: gatus
-        and the empty uptime-kuma left frieren, the checks run in delphi's
-        `services.fleetMonitors` over the tailnet, alerts post back to frieren's
-        SimpleX bridge. A name that lives on frieren still needs frieren's nginx.
-
-        **Exit — met.** Each moved unit is gone from frieren's system.slice and
-        serves from delphi; the shelter copy sits under `/srv/backup/offload` in a
-        restic snapshot. Verified 2026-11-20 (devin): delphi answers on the tailnet
-        (stirling :8445 → 200, gatus :8181 → 200) while the three `*.frieren.lan`
-        names stay frieren vhosts, and snapshot d2228859 (03:30) carries the four
-        offload trees. Memory shed ~1.4 GiB (stirling 633, paperless ~480,
-        uptime-kuma 137, vaultwarden 58, gatus 42, anki 6 MiB).
-
-        **Finished 2026-11-26.** Delphi's own uptime-kuma — enabled, listening on
-        :8448, zero monitors — was the last duplicate. Service, portal card and
-        `fleetSentinel` watch entry are gone, and `services.fleetMonitors` asserts
-        no host runs gatus and uptime-kuma together.
+        vaultwarden, anki 2026-11-02. `docs.`/`vault.`/`anki.frieren.lan` stay
+        frieren vhosts; `services.offloadBridge` mirrors every tree to
+        `/srv/backup/offload` at 03:10 inside the restic window. The tunnel
+        file was deleted only after all three names answered with frieren
+        holding no loopback listeners.
+        hermes stays resident on both hosts (each gateway polls its own bot
+        token). The monitor pair moved 2026-11-04: gatus and the empty
+        uptime-kuma run in delphi's `services.fleetMonitors` over the tailnet,
+        alerts post back to frieren's SimpleX bridge. A name on frieren still
+        needs frieren's nginx.
+        **Exit — met 2026-11-20 (devin).** delphi answers on the tailnet
+        (stirling :8445 200, gatus :8181 200) while the `*.frieren.lan` names
+        stay frieren vhosts; snapshot d2228859 carries the four offload trees.
+        Memory shed ~1.4 GiB (stirling 633, paperless ~480, uptime-kuma 137,
+        vaultwarden 58, gatus 42, anki 6 MiB).
+        **Finished 2026-11-26.** delphi's own uptime-kuma (zero monitors) was
+        the last duplicate — service, portal card and sentinel watch entry
+        gone; `services.fleetMonitors` now asserts no host runs gatus and
+        uptime-kuma together.
       '';
     };
     exp-114 = {
@@ -3404,33 +3400,26 @@
         docs = ["docs/sops-rekey.md"];
       };
       body = ''
-        The sops half is the documented two-rebuild order; what is load-bearing here:
-
-        1. **PCR 7, not the boot chain.** Secure Boot is off on this laptop, so PCR 7
-           keeps the token valid across kernel and NixOS updates but does not attest
-           the boot path. The passphrase keyslot stays enrolled for that reason.
-        2. **The initrd is the proof, not the running system.** Its crypttab carries
-           `tpm2-device=auto` on both volumes, it ships `systemd-cryptsetup` and
-           `tpm2-tss`, and `tpm_crb` is built into the kernel — no module list is
-           needed for the chip to exist in stage 1. The reboot journal containing no
-           "Please enter" event is the exit criterion.
-        3. **The dock's display was a missing module.** `evdi` in `boot.kernelModules`
-           alone yields "Failed to find module 'evdi'": the package must also be in
-           `boot.extraModulePackages`. `card0-DVI-I-1` appearing is the signal.
-        4. **The dock NIC stays unmanaged on a host whose Wi-Fi owns the subnet.**
-           Managing it put a second interface on `192.168.3.0/24`; the resulting ARP
-           flux (either NIC answering for the other's address) killed live SSH
-           sessions, and a managed profile added its own failure mode: when
-           `interface-name` is unset NetworkManager binds by rewriting the profile,
-           leaving a UUID-named copy beside the declarative one so activation then
-           fails against the duplicate. `ensureProfiles` also writes to
-           `/run/NetworkManager/system-connections`, so an old copy persisted in
-           `/etc` shadows it and must be removed. Display/USB work with the port
+        1. **PCR 7, not the boot chain.** Secure Boot is off, so PCR 7 keeps
+           the token valid across kernel/NixOS updates but attests nothing; the
+           passphrase keyslot stays enrolled for that reason.
+        2. **The initrd is the proof, not the running system.** crypttab carries
+           `tpm2-device=auto` on both volumes, systemd-cryptsetup and tpm2-tss
+           shipped, `tpm_crb` built into the kernel. The reboot journal
+           containing no "Please enter" event is the exit criterion.
+        3. **The dock's display was a missing module.** `evdi` must be in both
+           `boot.kernelModules` and `boot.extraModulePackages` — modules alone
+           yields "Failed to find module 'evdi'". `card0-DVI-I-1` is the signal.
+        4. **The dock NIC stays unmanaged where Wi-Fi owns the subnet.** Managing
+           it doubled `192.168.3.0/24` and ARP flux killed live SSH; with
+           `interface-name` unset NetworkManager rewrites the profile into a
+           UUID-named duplicate that activation then fails against;
+           `ensureProfiles` writes `/run/NetworkManager/system-connections`, so
+           an old `/etc` copy shadows it and must be removed. Display/USB work
            unmanaged; one uplink per subnet.
-
-        Remaining limit: DHCP is the Huawei router (`192.168.3.1`; frieren's dnsmasq is
-        proxy-only PXE), so a reservation for the dock's MAC (`9c:eb:e8:d2:ea:bc`) is
-        a router-side action, not a repo change.
+        DHCP is the Huawei router (frieren's dnsmasq is proxy-only PXE), so the
+        reservation for the dock MAC `9c:eb:e8:d2:ea:bc` is router-side, not a
+        repo change.
       '';
     };
 
@@ -3482,25 +3471,28 @@
       body = ''
         Three failures, one shape: inheriting an appearance instead of the behaviour.
 
-        1. **WM swap, userland inherited.** `programs.niri.enable = mkForce false` inside the profile that
-           installed niri, DMS, zen, nautilus and the portal/keyring stack. The operator sees dwl; the
-           closure is the fleet desktop. Now an assert (`desktop-fork-not-disable`) rather than a review
-           note: drop the profile, declare the modules, and fork HM through `fleet.hmUserModules` —
-           `imports` is a module argument, so it cannot be `mkForce`d at the call site.
-        2. **Table ported, mechanism lost.** niri's chords went into config.h, but `Mod+A` ran
-           `wmenu-run`, which walks `$PATH` and cannot see `.desktop` files: the 55 appimage entries in
-           `~/.local/share/applications` vanished while the keymap looked correct. `j4-dmenu-desktop`
-           feeds those entries to wmenu. For every binding, port what it opens, not only its keys.
-        3. **Infrastructure was in the profile being dropped.** `tailscaled` and the NAS automount came
-           from `desktop-client.nix`, so forking took the host off the tailnet and left the canonical
-           `~/Documents/nixconfig` symlink dangling at its NAS target (the mapping is stated once, in
-           `.agents/SCHEMA.md` §7). A fork must list what it keeps: reachability and the
-           canonical path are not rice.
+        1. **WM swap, userland inherited.** `programs.niri.enable = mkForce false`
+           inside the profile installing niri, DMS, zen, nautilus, portal/keyring:
+           the operator sees dwl, the closure is the fleet desktop. Now an assert
+           (`desktop-fork-not-disable`): drop the profile, declare the modules,
+           fork HM through `fleet.hmUserModules` — `imports` is a module
+           argument, not `mkForce`-able at the call site.
+        2. **Table ported, mechanism lost.** niri's chords went into config.h but
+           `Mod+A` ran `wmenu-run`, which walks `$PATH` and cannot see `.desktop`
+           files: 55 appimage entries in `~/.local/share/applications` vanished
+           while the keymap looked correct. `j4-dmenu-desktop` feeds those
+           entries to wmenu. Port what a binding opens, not only its keys.
+        3. **Infrastructure was in the dropped profile.** `tailscaled` and the
+           NAS automount came from `desktop-client.nix`: forking took the host
+           off the tailnet and left canonical `~/Documents/nixconfig` dangling
+           at its NAS target (mapping stated once, `.agents/SCHEMA.md` §7). A
+           fork must list what it keeps: reachability and canonical path are
+           not rice.
 
-        Documentation rule that came with this: rationale goes here or in a policy, not into comment
-        blocks in `.nix` files — the body-comment essays this run produced are what the
-        `agent-prose-budget` squeeze caught (a duplicated `tpm-sops` SKILL went so
-        `docs/sops-rekey.md` stays the single home).
+        Documentation rule: rationale goes here or in a policy, never comment
+        essays in `.nix` files — what the `agent-prose-budget` squeeze caught
+        (a duplicated `tpm-sops` SKILL went so `docs/sops-rekey.md` stays the
+        single home).
       '';
     };
 
@@ -4865,34 +4857,27 @@
         docs = ["docs/agent-turns.md"];
       };
       body = ''
-        The shape is already agreed: compiled Nix and the graph answer
-        deterministically, xs carries coordination, postgres joins retained
-        state (turns-fusion-plane), and a model generates only the residue.
-        Missing is the front door — the same kind of shared contract toon_emit
-        is for output, but for routing: one step that picks the answering lane.
+        Shape agreed: compiled Nix and the graph answer deterministically, xs
+        carries coordination, postgres joins retained state (turns-fusion-plane),
+        a model generates only the residue. Missing was the front door — the
+        toon_emit of routing: one step picking the answering lane.
 
         Hypothesis: `jev-decide classify` over six lane labels routes ≥80% of
-        real agent intents `selected`. ~1 s + ~400 input tokens per call vs a
-        full turn; Laya (512 tokens) is the fallback when Jev is unreachable,
-        Kev-4B only past that. Jev picks a lane, never a provider — that hook
-        does not exist and does not need to.
+        real agent intents `selected` (~1 s + ~400 input tokens vs a full turn;
+        Laya/512-token fallback, Kev-4B past that). Jev picks a lane, never a
+        provider — that hook does not exist and does not need to.
 
-        Join measurement for the sibling plane, taken 2026-11-21 on
-        lib/agent-turns/turns.json (200 turns, 43 unique claim paths) against
-        .#agentsNotes.index refs (322): 6 exact + 6 prefix path joins — ~28% of
-        all claims, ~half of repo-local ones. jq, not memory — re-run it.
-        Under ~10% on a bigger corpus the path key, and the plane, fails.
+        Join measurement 2026-11-21, lib/agent-turns/turns.json (200 turns, 43
+        claim paths) against .#agentsNotes.index refs (322): 6 exact + 6 prefix
+        joins — ~28% of claims, ~half of repo-local ones. Under ~10% on a
+        bigger corpus the path key, and the plane, fails.
 
-        Exit: a `lane`/`agents:call` answer to a corpus question with no model
-        call and the needs_review rate printed, or REJECTED with the rate.
-
-        Landed 2026-11-21: `agents:lane` answers a corpus question with no
-        model call; measured selected rate 8/10 (80%) on natural questions —
-        hypothesis met exactly. The honest caveat the instrument found: xs
-        subjects are coordination labels, not intents — 0/15 select on
-        `agents:lane:corpus`, which is the classifier correctly refusing to
-        guess. checks:fusion gates the sibling projection: fresh, lag ~1.7 h
-        inside the timer pad, 629 turns/236 notes projected on frieren.
+        Landed 2026-11-21: `agents:lane` answers a corpus question with no model
+        call; selected rate 8/10 (80%) — hypothesis met exactly. Caveat the
+        instrument found: xs subjects are coordination labels, not intents —
+        0/15 select on `agents:lane:corpus`, the classifier correctly refusing
+        to guess. checks:fusion gates the sibling projection: fresh, lag ~1.7 h
+        inside the timer pad, 629 turns/236 notes on frieren.
       '';
     };
     agent-tools-called-not-declared = {

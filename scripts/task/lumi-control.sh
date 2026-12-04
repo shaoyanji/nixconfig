@@ -199,9 +199,12 @@ cmd_backup_probe() {
   # The stream itself: exactly what frieren pulls, so bytes here mean the lane
   # is live. wc -c keeps the archive off disk. The lane text is extracted from
   # the spec itself rather than duplicated — one truth, drift impossible.
-  # Unquoted expansion is deliberate: the lane is a command plus arguments.
+  # The split into argv words is deliberate: the lane is a command plus
+  # arguments, and quoting would make sudo look for one binary literally named
+  # "/usr/bin/tar -cz ...". The array keeps the split and satisfies shellcheck.
   tar_lane=$(sudoers_spec | grep -o '/usr/bin/tar -cz.*' | head -1)
-  bytes=$(sudo -n $tar_lane 2>/dev/null | wc -c)
+  read -r -a tar_argv <<<"$tar_lane"
+  bytes=$(sudo -n "${tar_argv[@]}" 2>/dev/null | wc -c)
   if [ "$bytes" -gt 1000000 ]; then
     print_kv tar-stream "${bytes} bytes — the lane is LIVE"
     print_kv lane-state "ready for the 02:30 pull"

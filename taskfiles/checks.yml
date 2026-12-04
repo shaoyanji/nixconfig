@@ -2835,15 +2835,16 @@ tasks:
       - bash scripts/task/nix-comments.sh
 
   checks:nix:comments:test:
-    desc: "Regression fixture for checks:nix:comments (dangling pointer, the 2ca9a316 replay, stale ceiling, the string toggle)"
+    desc: "Regression fixture for checks:nix:comments (dangling task and path pointers, the 2ca9a316 replay, stale ceilings, the string toggle, rule lines, dated breach)"
     summary: >
       A worktree's check-inventory.nix gains a comment citing `nope:zzz` and
       the census must refuse it by name. Then the real past tree: 2ca9a316's
       own gate printed `6513/6495` and exited 0, so today's script on that
-      commit must exit 1, numbers named. A ceiling three above its count, and
-      a dated one two above, fail as stale. The string toggle: fake comments
-      inside a '' binding — one citing nope:zzz — must stay invisible, the
-      ''$ escape must not flip, one real comment moves the count by one.
+      commit must exit 1, numbers named. Ceilings above their counts fail as
+      stale, both halves. The string toggle: fake comments inside a ''
+      binding stay invisible, the ''$ escape must not flip, one real comment
+      moves the count by one. A dangling path cite, a decorative banner, one
+      ISO date: a painted door, a rule line, a dated breach.
     cmds:
       - bash tests/nix-comments/run.sh
 

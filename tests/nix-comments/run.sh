@@ -18,6 +18,11 @@
 # as well as the count — and one real comment as the positive control, so the
 # arithmetic is exact: the count moves by one or the toggle leaked.
 #
+# Three more seeded breaks cover the gate's remaining refusals: a dangling path
+# cite (the painted door the census always measured and the gate never read), a
+# decorative rule line, and one ISO-date comment breaching the dated ceiling
+# from below.
+#
 # The seeded case edits a tracked file in a scratch clone so the flake source
 # carries it; the clone is reset between cases. The replay checks the past
 # commit out as its own clone and runs today's gate there.
@@ -159,7 +164,44 @@ SEED
   git -C "$tmp/wt" checkout -- flake/check-inventory.nix >/dev/null 2>&1
 fi
 
-# 5. The current tree passes — which it can only do with the ceiling equal to
+# 5. A dangling path cite: `docs/nowhere-xyzzy.md` tokens as a path pointer —
+#    the line escapes the header ceiling as a "pointer" while pointing nowhere,
+#    the same painted door as a dangling task name. The census has always
+#    computed unresolvedPaths; the gate must refuse it.
+echo '# see docs/nowhere-xyzzy.md for the detail' >>"$tmp/wt/flake/check-inventory.nix"
+out=$(cd "$tmp/wt" && bash scripts/task/nix-comments.sh 2>&1); rc=$?
+if [ $rc -eq 1 ] && grep -q 'nowhere-xyzzy' <<<"$out"; then
+  echo "ok   seeded path cite refused, file named"
+else
+  echo "FAIL path tree: rc=$rc — expected unresolved path pointer"; echo "$out" | tail -6; fail=1
+fi
+git -C "$tmp/wt" checkout -- flake/check-inventory.nix >/dev/null 2>&1
+
+# 6. A decorative rule line: a banner of '=' with no text classifies `rule`,
+#    enforced at zero and never before seeded.
+echo '# ============' >>"$tmp/wt/flake/check-inventory.nix"
+out=$(cd "$tmp/wt" && bash scripts/task/nix-comments.sh 2>&1); rc=$?
+if [ $rc -eq 1 ] && grep -q 'decorative rule lines' <<<"$out"; then
+  echo "ok   a decorative banner is refused as a rule line"
+else
+  echo "FAIL rule tree: rc=$rc — expected decorative rule lines"; echo "$out" | tail -6; fail=1
+fi
+git -C "$tmp/wt" checkout -- flake/check-inventory.nix >/dev/null 2>&1
+
+# 7. The dated ceiling breached from below: the stale-direction cases cover a
+#    ceiling above the count; one seeded ISO-date comment pushes the count over
+#    the exact ceiling — dated outranks pointer in the kind cascade, so even a
+#    cited line counts here.
+echo '# 2026-12-04 a seeded date, no citation' >>"$tmp/wt/flake/check-inventory.nix"
+out=$(cd "$tmp/wt" && bash scripts/task/nix-comments.sh 2>&1); rc=$?
+if [ $rc -eq 1 ] && grep -q 'dated commentary over its ceiling' <<<"$out"; then
+  echo "ok   one seeded date breaches the dated ceiling"
+else
+  echo "FAIL dated tree: rc=$rc — expected dated commentary over its ceiling"; echo "$out" | tail -6; fail=1
+fi
+git -C "$tmp/wt" checkout -- flake/check-inventory.nix >/dev/null 2>&1
+
+# 8. The current tree passes — which it can only do with the ceiling equal to
 #    the measurement, so this case is also the ratchet's exactness.
 if bash "$repo/scripts/task/nix-comments.sh" >/dev/null 2>&1; then
   echo "ok   HEAD passes"

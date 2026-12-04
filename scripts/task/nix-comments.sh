@@ -94,6 +94,7 @@ rule_total=$(jq -r '.rules' "$work/census.json")
 dated_total=$(jq -r '.dated' "$work/census.json")
 task_total=$(jq -r '.taskCites | length' "$work/census.json")
 unresolved_total=$(wc -l <"$unresolved" | tr -d ' ')
+unresolved_paths_total=$(jq -r '.unresolvedPaths | length' "$work/census.json")
 ceiling=$(jq -r '.ceiling' "$work/census.json")
 dated_ceiling=$(jq -r '.datedCeiling' "$work/census.json")
 files=$(jq -r '.files' "$work/census.json")
@@ -112,7 +113,8 @@ if [ "$json" = 1 ]; then
     --argjson taskCites "$task_total" \
     --argjson recipes "$names_total" \
     --rawfile unresolved "$unresolved" \
-    '{
+    --slurpfile census "$work/census.json" \
+    '($census[0].unresolvedPaths) as $upaths | {
       files: $files,
       comments: $comments,
       pointers: $pointers,
@@ -122,7 +124,9 @@ if [ "$json" = 1 ]; then
       taskCites: $taskCites,
       recipes: $recipes,
       unresolved: ($unresolved | split("\n") | map(select(length > 0))),
+      unresolvedPaths: $upaths,
       ok: ($header == $ceiling and $dated == $datedCeiling and $rules == 0
+           and ($upaths | length) == 0
            and ($unresolved | split("\n") | map(select(length > 0)) | length) == 0)
     }')
   printf '%s\n' "$out"
@@ -159,6 +163,16 @@ if [ "$unresolved_total" -ne 0 ]; then
 fi
 
 echo "== task pointers: every cited recipe resolves =="
+
+if [ "$unresolved_paths_total" -ne 0 ]; then
+  echo "== unresolved path pointers (the tree has no such file) =="
+  jq -r '.unresolvedPaths[] | "  \(.path)  \(.file):\(.line)"' "$work/census.json" | sort -u
+  echo "  A path that resolves nowhere is the same painted door as a dangling task:"
+  echo "  point at a file that exists, or delete the sentence."
+  exit 1
+fi
+
+echo "== path pointers: every cited file exists =="
 
 if [ "$rule_total" -ne 0 ]; then
   echo "== decorative rule lines (a banner with no text) — delete on sight =="

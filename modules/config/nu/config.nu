@@ -9,11 +9,7 @@
 # the entrypoint — bare it lists tasks, `nu-run jobby:coverletter:render` runs
 # the space-subcommand form `jobby coverletter render`.
 
-let carapace_completer = {|spans|
-  carapace $spans.0 nushell $spans | from json
-}
-
-$env.config = {
+$env.config = ($env.config? | default {} | merge deep {
   show_banner: false
   edit_mode: 'vi'
   history: {
@@ -30,10 +26,9 @@ $env.config = {
     external: {
       enable: true
       max_results: 100
-      completer: $carapace_completer
     }
   }
-}
+})
 
 # starship: a repo on the NAS automount answers `git status` in seconds, and
 # starship has no per-directory module switch. STARSHIP_CONFIG is that switch —

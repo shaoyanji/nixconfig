@@ -3,16 +3,20 @@ export def "from german" [targetlang:string=en,sourcelang:string=de] {trans -b -
 # translates into german
 export def "into german" [targetlang:string=de,sourcelang:string=en] {trans -b -s $sourcelang -t $targetlang}
 # german language module fuzzy menu
-export def de [] { print $"
+export def de [] {
+  print $"
   (ansi black)█████████████(ansi reset)
   (ansi red)█████████████(ansi reset)
   (ansi yellow)█████████████(ansi reset)"
-  scope commands
+  let choice = (
+    scope commands
     | where name starts-with "de "
     | get name
-    | input list
-    | nu -c $"source ($nu.config-path); ($in)"
-  }
+    | input list -f
+  )
+  if $choice == null { return }
+  ^nu --config $nu.config-path --env-config $nu.env-path -c $choice
+}
 export def "de akk" [] { print "direct object"}
 export def "de dat" [] {print "indirect object"}
 export def "de gen" [] {print "possessive"}
@@ -148,8 +152,11 @@ export def "de artikel" [] {
 }
 # german language module dictionary
 export def "de dict" [] {
-  http get https://raw.githubusercontent.com/Jonny-exe/German-Words-Library/master/German-words-5000-words.json
-        | sk --format {} --preview {from german} | trans -s de
+  let words = (http get https://raw.githubusercontent.com/Jonny-exe/German-Words-Library/master/German-words-5000-words.json)
+  let list = if ($words | describe | str starts-with "string") { $words | from json } else { $words }
+  let choice = ($list | input list -f)
+  if $choice == null { return }
+  $choice | ^trans -s de
 }
 # german language module prepositions
 export def "de preposition" [] {

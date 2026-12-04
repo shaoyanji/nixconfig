@@ -84,9 +84,16 @@ def "chat-request" [
     stream: $stream
   }
 
-  let response = (
-    $body | to json | curl -sS -X POST $url -H $"Authorization: Bearer ($api_key)" -H "Content-Type: application/json" -d ($in) | from json
+  let req = (
+    $body
+    | to json
+    | ^curl -sS --connect-timeout 10 --max-time 60 -X POST $url -H $"Authorization: Bearer ($api_key)" -H "Content-Type: application/json" -d $in
+    | complete
   )
+  if $req.exit_code != 0 {
+    error make {msg: $"HTTP request failed, exit ($req.exit_code): ($req.stderr | str trim)"}
+  }
+  let response = ($req.stdout | from json)
 
   # Debug: print response structure if it's not what we expect
   # OpenAI-style error object
@@ -116,7 +123,7 @@ def "chat-request" [
   let content = (try { $response | get choices.0.message.content } catch { null })
   if ($content | is-empty) {
     error make {
-      msg: $"Provider returned no content (finish_reason=($response | get -o choices.0.finish_reason | default 'unknown'))"
+      msg: $"Provider returned no content, finish_reason=($response | get -o choices.0.finish_reason | default 'unknown')"
     }
   }
   $content
@@ -211,7 +218,16 @@ export def nugemini [
     }
   }
 
-  let resp = ($body | to json | curl -sS -X POST $url -H $"x-goog-api-key: ($key)" -H "Content-Type: application/json" -d ($in) | from json)
+  let req = (
+    $body
+    | to json
+    | ^curl -sS --connect-timeout 10 --max-time 60 -X POST $url -H $"x-goog-api-key: ($key)" -H "Content-Type: application/json" -d $in
+    | complete
+  )
+  if $req.exit_code != 0 {
+    error make {msg: $"Gemini request failed, exit ($req.exit_code): ($req.stderr | str trim)"}
+  }
+  let resp = ($req.stdout | from json)
 
   # A thinking model returns content with no parts at all when the token budget
   # is spent on thoughts (finishReason MAX_TOKENS), and `get ...content.parts`
@@ -225,7 +241,7 @@ export def nugemini [
   let text = ($cand | get -o content.parts | default [] | each { |p| $p.text? } | compact | str join "")
   if ($text | is-empty) {
     error make {
-      msg: $"Gemini returned no text (finishReason=(($cand | get -o finishReason) | default 'unknown'))"
+      msg: $"Gemini returned no text, finishReason=(($cand | get -o finishReason) | default 'unknown')"
     }
   }
   $text
@@ -256,7 +272,22 @@ export def nuhere [
     max_tokens: $max_tokens
   }
 
-  $body | to json | curl -sS -X POST $p.url -H $"Authorization: Bearer ($key)" -H "Content-Type: application/json" -d ($in) | from json | get message.content.text.0
+  let req = (
+    $body
+    | to json
+    | ^curl -sS --connect-timeout 10 --max-time 60 -X POST $p.url -H $"Authorization: Bearer ($key)" -H "Content-Type: application/json" -d $in
+    | complete
+  )
+  if $req.exit_code != 0 {
+    error make {msg: $"Cohere request failed, exit ($req.exit_code): ($req.stderr | str trim)"}
+  }
+  let resp = ($req.stdout | from json)
+  let text = ($resp | get -o message.content.0.text)
+  if ($text | is-empty) {
+    let err_msg = ($resp | get -o message | default ($resp | to json))
+    error make {msg: $"Cohere error: ($err_msg)"}
+  }
+  $text
 }
 
 export def nuaihubmix [
@@ -415,17 +446,27 @@ export def "llm models" [] {
   for m in $LLM_PROVIDERS.cohere.models { print $"  - ($m)" }
   print "Aihubmix:"
   for m in $LLM_PROVIDERS.aihubmix.models { print $"  - ($m)" }
+  print "OpenCode:"
+  for m in $LLM_PROVIDERS.opencode.models { print $"  - ($m)" }
   print "Gemini:"
   print "  - gemini-2.5-flash (default)"
   print "Ollama: (uses first model from 'ollama list')"
 }
 
 export def "llm program" [code: string] {
-  # Extract code block between ``` and ``` from LLM response
-  llm $code
-  | split row '```'
-  | get 1
-  | str trim -c '`'
+  # Extract code block between ``` and ``` from LLM response, stripping optional lang tag
+  let raw = (llm $code)
+  let parts = ($raw | split row '```')
+  if ($parts | length) < 2 {
+    return ($raw | str trim)
+  }
+  let block = ($parts | get 1 | str trim -c '`')
+  let lines = ($block | lines)
+  if ($lines | length) > 1 and (($lines | first | str trim) =~ '^[A-Za-z0-9_+-]+$') {
+    $lines | skip 1 | str join "\n" | str trim
+  } else {
+    $block | str trim
+  }
 }
 
 # =============================================================================
@@ -442,10 +483,11 @@ export def "llm db" [uinput?: string] {
     # Get the last ID and increment
     let last_id = (
       open $db_path
-      | query db "SELECT MAX(id) FROM conversation_history"
-      | get 0
+      | query db "SELECT COALESCE(MAX(id), 0) AS max_id FROM conversation_history"
+      | get -o 0.max_id
+      | default 0
     )
-    let new_id = if $last_id == null { 1 } else { $last_id + 1 }
+    let new_id = $last_id + 1
 
     open $db_path
     | query db $"INSERT INTO conversation_history VALUES (?, ?, ?, ?)" -p [
@@ -454,7 +496,7 @@ export def "llm db" [uinput?: string] {
       $response
       (date now | format date "%Y-%m-%d %H:%M:%S")
     ]
-    | print $"Saved to chat history (id: ($new_id))"
+    | print $"Saved to chat history, id: ($new_id)"
   } else {
     stor create -t conversation_history -c {id: int, user_input: str, chatbot_response: str, timestamp: datetime}
     stor insert -t conversation_history -d {id: 1, user_input: $uinput, chatbot_response: $response, timestamp: (date now)}
@@ -595,18 +637,18 @@ def "pancakes-gen" [prompt: string, --provider: string = ""] {
 
 def "pancakes-exec" [code: string, --interpreter: string = ""] {
   let lang = if $interpreter == "" { pancakes-detect-lang $code } else { $interpreter }
-  let path = "/tmp/pancakes_run.sh"
-  
+  let path = (^mktemp /tmp/pancakes.XXXXXX | str trim)
+
   $code | save -f $path
-  chmod +x $path
-  
+  ^chmod +x $path
+
   let result = match $lang {
-    "nu" => { nu $path | complete }
-    "bash" | "sh" => { bash $path | complete }
-    "python" => { python $path | complete }
-    _ => { bash $path | complete }
+    "nu" => { ^nu $path | complete }
+    "bash" | "sh" => { ^bash $path | complete }
+    "python" => { ^python3 $path | complete }
+    _ => { ^bash $path | complete }
   }
-  
+
   rm -f $path
   $result
 }
@@ -618,28 +660,24 @@ export def pancakes [
   --provider: string = "",
   --interpreter: string = ""
 ] {
-  let prompt1 = $"Task: ($task). Write a bash script that does this. Use real bash commands like ls, echo, cat."
-
-  print "--- iter 1 ---"
-  let code1 = pancakes-gen $prompt1 --provider $provider
-  print $code1
-  
-  let result1 = pancakes-exec $code1 --interpreter $interpreter
-  if ($result1.stdout != "") { return $result1.stdout }
-  
-  if ($max_iters >= 2) {
-    print $"error: ($result1.stderr)"
-    let prompt2 = $"Task: ($task). Previous error: ($result1.stderr). Fix and regenerate."
-    
-    print "--- iter 2 ---"
-    let code2 = pancakes-gen $prompt2 --provider $provider
-    print $code2
-    
-    let result2 = pancakes-exec $code2 --interpreter $interpreter
-    if ($result2.stdout != "") { return $result2.stdout }
-    
-    print $"error: ($result2.stderr)"
+  if $max_iters <= 0 {
+    error make {msg: "pancakes: --max_iters must be >= 1"}
   }
-  
-  error make {msg: "pancakes failed"}
+  mut prompt = $"Task: ($task). Write a bash script that does this. Use real bash commands like ls, echo, cat."
+
+  for iter in 1..$max_iters {
+    print $"--- iter ($iter) ---"
+    let code = (pancakes-gen $prompt --provider $provider)
+    print $code
+
+    let result = (pancakes-exec $code --interpreter $interpreter)
+    if $result.exit_code == 0 {
+      return $result.stdout
+    }
+
+    print -e $"error, exit ($result.exit_code): ($result.stderr)"
+    $prompt = $"Task: ($task). Previous code:\n($code)\nExit code: ($result.exit_code)\nStderr: ($result.stderr)\nFix and regenerate."
+  }
+
+  error make {msg: $"pancakes failed after ($max_iters) iterations"}
 }

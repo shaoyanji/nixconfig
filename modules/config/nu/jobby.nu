@@ -1,5 +1,5 @@
 # ============================================================================
-# CONSTANTS
+# jobby.nu — Resume, CV, and cover letter workflows (nixconfig-integrated)
 # ============================================================================
 
 # A4 dimensions in points (72 DPI)
@@ -7,182 +7,368 @@ const A4_WIDTH = 595
 const A4_HEIGHT = 842
 
 # Conversion factors
-const DPI = 96
-const CM_TO_POINTS = 28.35  # 72 / 2.54
+const CM_TO_POINTS = 28.35 # 72 / 2.54
 
-# URLs
+# Fallback gist URLs (canonical copies live in nixconfig/lib/matt/)
 const RESUME_JSON_URL = "https://gist.githubusercontent.com/shaoyanji/b7b844737e6469c9160bf41aa8970068/raw/resume.json"
 const FLAKE_URL = "https://gist.githubusercontent.com/shaoyanji/98577da48a92cc6ed9dc3a888cbdb177/raw/flake.nix.cv"
+const SIGNATURE_URL = "https://res.cloudinary.com/de1eajx01/image/upload/v1765739484/qa7exxxy8xvzzkmjgyxn.png"
 const TEMPLATES = {
-    typst_cv: "https://gist.githubusercontent.com/shaoyanji/971a57b292397d417aafabbe3b2cd32b/raw/Ji_Matt_CV.typ",
-    typst_standalone: "https://gist.githubusercontent.com/shaoyanji/83828d5a6cf022478dc4b898ac9e7601/raw/standalone-cv.typ",
-    lebenslauf_json: "https://gist.githubusercontent.com/shaoyanji/541b117a49173c4ba8c23b5d126b1fd1/raw/lebenslauf.json",
-    coverletter_typst: "https://gist.githubusercontent.com/shaoyanji/42dde105818fb25907b9e169636e4aa3/raw/coverletter_template.typ",
+  typst_cv: "https://gist.githubusercontent.com/shaoyanji/971a57b292397d417aafabbe3b2cd32b/raw/Ji_Matt_CV.typ"
+  typst_standalone: "https://gist.githubusercontent.com/shaoyanji/83828d5a6cf022478dc4b898ac9e7601/raw/standalone-cv.typ"
+  lebenslauf_json: "https://gist.githubusercontent.com/shaoyanji/541b117a49173c4ba8c23b5d126b1fd1/raw/lebenslauf.json"
+  coverletter_typst: "https://gist.githubusercontent.com/shaoyanji/42dde105818fb25907b9e169636e4aa3/raw/coverletter_template.typ"
 }
 
-# Fonts
 const FONTS = {
-    regular: "JetBrainsMonoNFM-Regular",
-    bold: "JetBrainsMonoNFM-Bold",
-    fallback: "Courier",
+  regular: "JetBrainsMonoNFM-Regular"
+  bold: "JetBrainsMonoNFM-Bold"
+  fallback: "Courier"
 }
 
 # ============================================================================
 # HELPER FUNCTIONS
 # ============================================================================
 
-# Check if resume.json exists in current directory
-def has_resume_json []: nothing -> bool {
-    (ls | get name | any { $in == "resume.json" })
+def _jobby_nixconfig_root [] {
+  [
+    ($env.NIXCONFIG_DIR? | default "")
+    $"($env.HOME)/Documents/nixconfig"
+    $"($env.HOME)/nixconfig"
+    $"($env.HOME)/repos/nixconfig"
+    $"($env.HOME)/code/nixconfig"
+    "/Volumes/data/projects/nixconfig"
+    "/srv/data/projects/nixconfig"
+  ]
+  | where {|p| ($p != "") and ($"($p)/flake.nix" | path exists) }
+  | get -o 0
 }
 
-# Safe HTTP get with error handling
-def safe_http_get [url: string, fallback_msg: string = "Failed to fetch resource"]: nothing -> any {
-    try {
-        http get $url
-    } catch {
-        error make { msg: $"($fallback_msg): ($url)" }
-    }
+def _jobby_open_pdf [path: string] {
+  if not ($path | path exists) {
+    error make { msg: $"PDF not found: ($path)" }
+  }
+  if (which mupdf | is-not-empty) {
+    ^mupdf $path
+  } else if (which xdg-open | is-not-empty) {
+    ^xdg-open $path
+  } else if (which open | is-not-empty) {
+    ^open $path
+  } else {
+    print $"Rendered PDF: ($path | path expand)"
+  }
 }
 
-# Save file with error handling
-def safe_save [data: any, path: string, --force(-f)]: nothing -> nothing {
-    try {
-        if $force {
-            $data | save -f $path
-        } else {
-            $data | save $path
-        }
-    } catch {
-        error make { msg: $"Failed to save ($path)" }
-    }
+def _has_resume_json [filename: string = "resume.json"]: nothing -> bool {
+  ($filename | path exists)
 }
 
-# ============================================================================
-# CORE FUNCTIONS
-# ============================================================================
+def _safe_http_get [url: string, fallback_msg: string = "Failed to fetch resource"]: nothing -> any {
+  try {
+    http get $url
+  } catch {
+    error make { msg: $"($fallback_msg): ($url)" }
+  }
+}
 
-# Imports resume.json from gist or uses local cache
-export def "jobby importjson" []: nothing -> record {
-    if (has_resume_json) {
-        "using cached resume.json" | print
+def _safe_save [data: any, path: string, --force(-f)]: nothing -> nothing {
+  try {
+    if $force {
+      $data | save -f $path
     } else {
-        safe_http_get $RESUME_JSON_URL "Failed to fetch resume.json"
-            | safe_save --force $in resume.json
+      $data | save $path
     }
-    open resume.json
+  } catch {
+    error make { msg: $"Failed to save ($path)" }
+  }
+}
+
+# ============================================================================
+# CORE & NIXCONFIG RESUME COMMANDS
+# ============================================================================
+
+def _jobby_appflow_resume [lang: string = "en"] {
+  let cfg_dir = ($env.APPFLOW_CONFIG? | default $"($env.HOME)/.config/appflow")
+  if $lang == "de" {
+    let p = ($env.APPFLOW_LEBENSLAUF? | default $"($cfg_dir)/lebenslauf.json")
+    if ($p | path exists) { $p } else { null }
+  } else {
+    let p = ($env.APPFLOW_RESUME? | default $"($cfg_dir)/resume.json")
+    if ($p | path exists) { $p } else { null }
+  }
+}
+
+# Import resume JSON from local cache, private AppFlow resume, canonical nixconfig lib/matt/, or gist
+export def "jobby importjson" [
+  --lang: string = "en" # "en" (resume.json) or "de" (lebenslauf.json)
+  --from-gist # force fetching from GitHub gist instead of local files
+]: nothing -> record {
+  let filename = if $lang == "de" { "lebenslauf.json" } else { "resume.json" }
+  if (not $from_gist) and (_has_resume_json $filename) {
+    print -e $"using local ($filename)"
+    return (open $filename)
+  }
+
+  let private_copy = (_jobby_appflow_resume $lang)
+  if (not $from_gist) and ($private_copy != null) {
+    print -e $"using private ($private_copy)"
+    cp $private_copy $filename
+    return (open $filename)
+  }
+
+  let repo = (_jobby_nixconfig_root)
+  let repo_file = if $lang == "de" { "lebenslauf.json" } else { "resume.cv.json" }
+  let canonical = if $repo != null { $"($repo)/lib/matt/($repo_file)" } else { "" }
+  if (not $from_gist) and ($canonical != "") and ($canonical | path exists) {
+    print -e $"using public repo projection ($canonical) — set APPFLOW_RESUME for full private contact details"
+    cp $canonical $filename
+    return (open $filename)
+  }
+
+  let url = if $lang == "de" { $TEMPLATES.lebenslauf_json } else { $RESUME_JSON_URL }
+  let fetched = (_safe_http_get $url $"Failed to fetch ($filename)")
+  let text = if ($fetched | describe | str starts-with "string") { $fetched } else { $fetched | to json -i 2 }
+  _safe_save --force $text $filename
+  open $filename
+}
+
+# Inspect the canonical nixconfig resume as structured Nushell data
+export def "jobby resume show" [
+  --lang: string = "en" # "en" or "de"
+  --section: string = "" # optional section: basics, work, skills, projects, education, languages
+] {
+  let repo = (_jobby_nixconfig_root)
+  let local_name = if $lang == "de" { "lebenslauf.json" } else { "resume.json" }
+  let repo_name = if $lang == "de" { "lebenslauf.json" } else { "resume.cv.json" }
+  let path = if (_has_resume_json $local_name) {
+    $local_name
+  } else if $repo != null and ($"($repo)/lib/matt/($repo_name)" | path exists) {
+    $"($repo)/lib/matt/($repo_name)"
+  } else {
+    error make { msg: $"Could not find ($local_name) in current dir or ($repo_name) in nixconfig/lib/matt/" }
+  }
+  let cv = (open $path)
+  if $section == "" {
+    $cv
+  } else {
+    let val = ($cv | get -o $section)
+    if $val == null {
+      error make { msg: $"Unknown resume section '($section)'. Available: ($cv | columns | str join ', ')" }
+    }
+    $val
+  }
+}
+
+# Edit canonical nixconfig CV JSON in $EDITOR and validate JSON syntax on exit
+export def "jobby resume edit" [
+  --lang: string = "en" # "en" (resume.cv.json) or "de" (lebenslauf.json)
+] {
+  let repo = (_jobby_nixconfig_root)
+  if $repo == null {
+    error make { msg: "Could not locate nixconfig repo (set NIXCONFIG_DIR)" }
+  }
+  let filename = if $lang == "de" { "lebenslauf.json" } else { "resume.cv.json" }
+  let target = $"($repo)/lib/matt/($filename)"
+  if not ($target | path exists) {
+    error make { msg: $"Canonical resume not found: ($target)" }
+  }
+  let editor = ($env.EDITOR? | default "nvim")
+  ^$editor $target
+  try {
+    let parsed = (open $target)
+    print $"Valid JSON: ($target) — sections: ($parsed | columns | str join ', ')"
+  } catch {|err|
+    error make { msg: $"JSON validation failed for ($target): ($err.msg)" }
+  }
+}
+
+# Build canonical Typst CV PDFs via nixconfig (.#sites.matt-site)
+export def "jobby resume build" [
+  --open # open the built English CV PDF after building
+] {
+  let repo = (_jobby_nixconfig_root)
+  if $repo == null {
+    error make { msg: "Could not locate nixconfig repo (set NIXCONFIG_DIR)" }
+  }
+  print $"Building canonical CVs from ($repo)#sites.matt-site -> /tmp/matt-site"
+  ^nix build --builders "" --out-link /tmp/matt-site $"($repo)#sites.matt-site"
+  let pdfs = (glob /tmp/matt-site/**/*.pdf | sort)
+  print $"Built ($pdfs | length) PDFs:"
+  for p in $pdfs { print $"  ($p)" }
+  if $open and ($pdfs | is-not-empty) {
+    _jobby_open_pdf ($pdfs | first)
+  }
+  $pdfs
+}
+
+# Run nixconfig CV ATS, parity, and link gates
+export def "jobby resume check" [] {
+  let repo = (_jobby_nixconfig_root)
+  if $repo == null {
+    error make { msg: "Could not locate nixconfig repo (set NIXCONFIG_DIR)" }
+  }
+  do {
+    cd $repo
+    ^task checks:site:links
+    ^task checks:cv:ats:test
+  }
 }
 
 # ============================================================================
 # PDF GENERATION - GHOSTSCRIPT (json2pdf)
 # ============================================================================
 
+def _ps_wrap [text: string, width: int = 86]: nothing -> list<string> {
+  let words = ($text | str trim | split row -r '\s+' | where {|w| $w != "" })
+  if ($words | is-empty) { return [""] }
+  mut out = []
+  mut cur = ""
+  for w in $words {
+    if $cur == "" {
+      $cur = $w
+    } else if (($cur | str length) + 1 + ($w | str length)) <= $width {
+      $cur = $"($cur) ($w)"
+    } else {
+      $out = ($out | append $cur)
+      $cur = $w
+    }
+  }
+  if $cur != "" {
+    $out = ($out | append $cur)
+  }
+  $out
+}
+
 export def "jobby json2pdf" []: nothing -> nothing {
-    let cv = jobby importjson
-    let fontsize = 30
-    let gr = (1 + (5 | math sqrt)) / 2
-    let fibfont = {|s: int| ($fontsize / $gr ** $s) | into int }
-    let font = {|s: int| $"/oRCA (do $fibfont $s) selectfont" }
-    let lm = 50
-    let top = 842 - $lm
-    let A4 = $"($lm) ($top) moveto"
+  let cv = (jobby importjson)
+  let fontsize = 24
+  let gr = (1 + (5 | math sqrt)) / 2
+  let fibfont = {|s: int| ($fontsize / ($gr ** $s)) | into int }
+  let ps_escape = {|s| ($s | into string | str replace --all '\' '\\' | str replace --all '(' '\(' | str replace --all ')' '\)') }
 
-    let render = {|x| $"\(($x.item | to text)\) show" }
-    let struct = {
-        | l: list, s |
-        $l
-            | enumerate
-            | each { |x|
-                $" 0 -(do $fibfont $s) rmoveto "
-                + (do $render $x)
-                + $" -(($x.item | to text | str stats | get chars) * (do $fibfont $s) * 3 / 5) 0 rmoveto"
-            }
-            | prepend (do $font $s)
+  let h1 = (do $fibfont 0)
+  let h2 = (do $fibfont 1)
+  let body = (do $fibfont 2)
+
+  mut lines = [
+    "%!PS-Adobe-3.0"
+    $"50 ($A4_HEIGHT - 50) moveto"
+    $"/Helvetica-Bold ($h1) selectfont"
+    $"\((do $ps_escape ($cv.basics.name? | default ''))\) show"
+  ]
+
+  let loc = ($cv.basics.location? | default {})
+  let contact = [
+    ($cv.basics.phone? | default "")
+    ($cv.basics.email? | default "")
+    ($loc.address? | default "")
+    ($loc.city? | default "")
+    $"($loc.countryCode? | default '') ($loc.postalCode? | default '')"
+  ] | where {|x| ($x | str trim) != "" } | str join " | "
+
+  mut y = $A4_HEIGHT - 78
+  for cline in (_ps_wrap $contact 86) {
+    $lines = ($lines ++ [$"50 ($y) moveto", $"/Helvetica ($body) selectfont", $"\((do $ps_escape $cline)\) show"])
+    $y = $y - 12
+  }
+  $y = $y - 16
+
+  # Work experience (title, dates, highlights)
+  let work = ($cv.work? | default [])
+  if ($work | is-not-empty) {
+    $lines = ($lines ++ [$"50 ($y) moveto", $"/Helvetica-Bold ($h2) selectfont", "(Work Experience) show"])
+    $y = $y - 18
+    for job in $work {
+      let dates = $"($job.startDate? | default '') - ($job.endDate? | default 'Present')"
+      let heading = $"($job.name? | default '') — ($job.position? | default '') [($dates)]"
+      for wline in (_ps_wrap $heading 82) {
+        if $y < 60 { $lines = ($lines ++ ["showpage"]); $y = $A4_HEIGHT - 50 }
+        $lines = ($lines ++ [$"50 ($y) moveto", $"/Helvetica-Bold ($body) selectfont", $"\((do $ps_escape $wline)\) show"])
+        $y = $y - 13
+      }
+      for hl in ($job.highlights? | default []) {
+        let wrapped = (_ps_wrap $"- ($hl)" 82)
+        for hline in $wrapped {
+          if $y < 60 { $lines = ($lines ++ ["showpage"]); $y = $A4_HEIGHT - 50 }
+          $lines = ($lines ++ [$"62 ($y) moveto", $"/Helvetica ($body) selectfont", $"\((do $ps_escape $hline)\) show"])
+          $y = $y - 12
+        }
+      }
+      $y = $y - 4
     }
-    let l2psstr = {
-        | l: list |
-        $l
-            | enumerate
-            | each { |x| (char space) + (do $render $x) + (char space) }
+  }
+
+  # Projects
+  let projects = ($cv.projects? | default [])
+  if ($projects | is-not-empty) {
+    if $y < 90 { $lines = ($lines ++ ["showpage"]); $y = $A4_HEIGHT - 50 }
+    $lines = ($lines ++ [$"50 ($y) moveto", $"/Helvetica-Bold ($h2) selectfont", "(Projects) show"])
+    $y = $y - 18
+    for proj in $projects {
+      let heading = $"($proj.name? | default '') — ($proj.description? | default '')"
+      for pline in (_ps_wrap $heading 82) {
+        if $y < 60 { $lines = ($lines ++ ["showpage"]); $y = $A4_HEIGHT - 50 }
+        $lines = ($lines ++ [$"50 ($y) moveto", $"/Helvetica-Bold ($body) selectfont", $"\((do $ps_escape $pline)\) show"])
+        $y = $y - 13
+      }
+      for hl in ($proj.highlights? | default []) {
+        for hline in (_ps_wrap $"- ($hl)" 82) {
+          if $y < 60 { $lines = ($lines ++ ["showpage"]); $y = $A4_HEIGHT - 50 }
+          $lines = ($lines ++ [$"62 ($y) moveto", $"/Helvetica ($body) selectfont", $"\((do $ps_escape $hline)\) show"])
+          $y = $y - 12
+        }
+      }
+      $y = $y - 4
     }
-    let se = { |x| $"\) ($x | to text) \(" }
+  }
 
-    let font0 = {|x| do $se (do $struct $x 0) }
-    let font1 = {|x| do $se (do $struct $x 1) }
-    let font2 = {|x| do $se (do $struct $x 2) }
-    let font3 = {|x| do $se (do $struct $x 3) }
-    let font4 = {|x| do $se (do $struct $x 4) }
+  # Education
+  let education = ($cv.education? | default [])
+  if ($education | is-not-empty) {
+    if $y < 90 { $lines = ($lines ++ ["showpage"]); $y = $A4_HEIGHT - 50 }
+    $lines = ($lines ++ [$"50 ($y) moveto", $"/Helvetica-Bold ($h2) selectfont", "(Education) show"])
+    $y = $y - 18
+    for edu in $education {
+      let line = $"($edu.institution? | default '') — ($edu.studyType? | default '') ($edu.area? | default '') [($edu.startDate? | default '') - ($edu.endDate? | default '')]"
+      for eline in (_ps_wrap $line 86) {
+        if $y < 60 { $lines = ($lines ++ ["showpage"]); $y = $A4_HEIGHT - 50 }
+        $lines = ($lines ++ [$"50 ($y) moveto", $"/Helvetica ($body) selectfont", $"\((do $ps_escape $eline)\) show"])
+        $y = $y - 13
+      }
+    }
+  }
 
-    $A4
-        | append (
-            [$cv.basics.name]
-                | do $struct $in 0
-        )
-        | append (
-            [
-                $cv.basics.phone
-                $cv.basics.email
-                $cv.basics.location.address
-                $cv.basics.location.city
-                [$cv.basics.location.countryCode $cv.basics.location.postalCode]
-            ]
-            | do $struct $in 2
-        )
-        | append (
-            $cv.work
-                | each {
-                    |x|
-                        | append (do $font1 [$x.name])
-                        | append (do $font2 [$x.position])
-                        | append (do $font3 [[
-                            "from" $x.startDate
-                            "to" $x.endDate
-                        ]])
-                        | append (do $font3 $x.highlights)
-                }
-                | do $l2psstr $in
-        )
-        | append (
-            $cv.projects
-                | each {
-                    |x|
-                        | append (do $font1 [$x.name])
-                        # | append (do $font2 [$x.entity])
-                        | append (do $font3 [[
-                            "from" $x.startDate
-                            "to" $x.endDate
-                        ]])
-                }
-                | do $l2psstr $in
-        )
-        | append (
-            $cv.education
-                | each {
-                    |x|
-                        | append (do $font1 [$x.institution])
-                        | append (do $font2 [$x.studyType])
-                        | append (do $font3 [[
-                            "from" $x.startDate
-                            "to" $x.endDate
-                        ]])
-                }
-                | do $l2psstr $in
-        )
-        | append (
-            $cv.languages
-                | each {
-                    |x|
-                        | append (do $font1 [$x.language])
-                        | append (do $font2 [$x.fluency])
-                }
-                | do $l2psstr $in
-        )
-        | str replace --all "\(\n\) show" ""
-        | str replace --all "\(\n\)" ""
-        | str replace --all "\(\)" ""
-        | str replace --all "\n" " "
-        | to text
-        | ps2pdf - resume.pdf
+  # Skills & Languages
+  let skills = ($cv.skills? | default [])
+  if ($skills | is-not-empty) {
+    if $y < 90 { $lines = ($lines ++ ["showpage"]); $y = $A4_HEIGHT - 50 }
+    $lines = ($lines ++ [$"50 ($y) moveto", $"/Helvetica-Bold ($h2) selectfont", "(Skills) show"])
+    $y = $y - 18
+    for sk in $skills {
+      let kw = (($sk.keywords? | default []) | str join ", ")
+      for sline in (_ps_wrap $"($sk.name? | default ''): ($kw)" 86) {
+        if $y < 60 { $lines = ($lines ++ ["showpage"]); $y = $A4_HEIGHT - 50 }
+        $lines = ($lines ++ [$"50 ($y) moveto", $"/Helvetica ($body) selectfont", $"\((do $ps_escape $sline)\) show"])
+        $y = $y - 12
+      }
+    }
+  }
+
+  let languages = ($cv.languages? | default [])
+  if ($languages | is-not-empty) {
+    if $y < 80 { $lines = ($lines ++ ["showpage"]); $y = $A4_HEIGHT - 50 }
+    $lines = ($lines ++ [$"50 ($y) moveto", $"/Helvetica-Bold ($h2) selectfont", "(Languages) show"])
+    $y = $y - 18
+    let lang_line = ($languages | each {|l| $"($l.language? | default '') [($l.fluency? | default '')]" } | str join ", ")
+    for lline in (_ps_wrap $lang_line 86) {
+      if $y < 60 { $lines = ($lines ++ ["showpage"]); $y = $A4_HEIGHT - 50 }
+      $lines = ($lines ++ [$"50 ($y) moveto", $"/Helvetica ($body) selectfont", $"\((do $ps_escape $lline)\) show"])
+      $y = $y - 12
+    }
+  }
+
+  $lines = ($lines ++ ["showpage"])
+  $lines | str join "\n" | ^ps2pdf - resume.pdf
 }
 
 # ============================================================================
@@ -190,287 +376,293 @@ export def "jobby json2pdf" []: nothing -> nothing {
 # ============================================================================
 
 export def "jobby resume typix" []: nothing -> nothing {
-    let flake = safe_http_get $FLAKE_URL "Failed to fetch flake.nix"
-    let template = safe_http_get $TEMPLATES.typst_cv "Failed to fetch Typst template"
+  let flake = (_safe_http_get $FLAKE_URL "Failed to fetch flake.nix")
+  let template = (_safe_http_get $TEMPLATES.typst_cv "Failed to fetch Typst template")
 
-    jobby importjson
-    safe_save --force $flake "flake.nix"
-    safe_save --force $template "Ji_Matt_CV.typ"
+  jobby importjson | ignore
+  _safe_save --force $flake "flake.nix"
+  _safe_save --force $template "Ji_Matt_CV.typ"
 
-    nix run .#build
+  ^nix run .#build
 }
 
 export def "jobby resume typst" []: nothing -> nothing {
-    let template = safe_http_get $TEMPLATES.typst_standalone "Failed to fetch standalone template"
+  let template = (_safe_http_get $TEMPLATES.typst_standalone "Failed to fetch standalone template")
 
-    jobby importjson
-    safe_save --force $template "Ji_Matt_CV.typ"
+  jobby importjson | ignore
+  _safe_save --force $template "Ji_Matt_CV.typ"
 
-    # Fetch and save web resources
-    typst query --input prequery-fallback=true --field value standalone-cv.typ '<web-resource>'
-        | from json
-        | each { |x|
-            safe_http_get $x.url $"Failed to fetch resource ($x.path)"
-                | safe_save --force $in $x.path
-        }
+  # Fetch and save web resources declared in Ji_Matt_CV.typ
+  let resources = (
+    ^typst query --input prequery-fallback=true --field value Ji_Matt_CV.typ '<web-resource>'
+    | complete
+  )
+  if $resources.exit_code == 0 and ($resources.stdout | str trim) != "" {
+    $resources.stdout
+    | from json
+    | each {|x|
+      let data = (_safe_http_get $x.url $"Failed to fetch resource ($x.path)")
+      _safe_save --force $data $x.path
+    }
+    | ignore
+  }
 
-    typst c Ji_Matt_CV.typ
+  ^typst compile Ji_Matt_CV.typ
 }
-
 
 # Translate English resume.json to German, then compile
 export def "jobby deutsch" []: nothing -> nothing {
-    let cv = jobby importjson
-    let template = safe_http_get $TEMPLATES.typst_standalone "Failed to fetch standalone template"
+  let cv = (jobby importjson)
+  let template = (_safe_http_get $TEMPLATES.typst_standalone "Failed to fetch standalone template")
 
-    def t [s: string]: nothing -> string {
-        if ($s | str trim | str length) == 0 { return $s }
-        $s | trans -brief :de | str trim
+  def t [s?: string]: nothing -> string {
+    if $s == null or ($s | str trim | str length) == 0 { return ($s | default "") }
+    $s | ^trans -brief :de | str trim
+  }
+
+  def tl [items?: list]: nothing -> list {
+    ($items | default []) | each {|item| t $item }
+  }
+
+  let skills_de = ($cv.skills? | default []) | each {|skill|
+    {
+      name: (t ($skill.name?))
+      keywords: (tl ($skill.keywords?))
+      level: ($skill.level? | default "")
     }
+  }
 
-    def tl [list: list]: nothing -> list {
-        $list | each { |item| t $item }
+  let work_de = ($cv.work? | default []) | each {|job|
+    $job
+    | upsert name (t ($job.name?))
+    | upsert position (t ($job.position?))
+    | upsert summary (t ($job.summary?))
+    | upsert highlights (tl ($job.highlights?))
+  }
+
+  let projects_de = ($cv.projects? | default []) | each {|proj|
+    $proj
+    | upsert name (t ($proj.name?))
+    | upsert description (t ($proj.description?))
+    | upsert entity (t ($proj.entity?))
+    | upsert highlights (tl ($proj.highlights?))
+  }
+
+  let education_de = ($cv.education? | default []) | each {|school|
+    $school
+    | upsert institution (t ($school.institution?))
+    | upsert studyType (t ($school.studyType?))
+    | upsert courses (tl ($school.courses?))
+  }
+
+  let languages_de = ($cv.languages? | default []) | each {|lang|
+    let l = ($lang.language? | default "")
+    let f = ($lang.fluency? | default "")
+    {
+      language: (if $l == "English" { "Englisch" } else if $l == "German" { "Deutsch" } else { t $l })
+      fluency: (if $f == "Native speaker" { "Muttersprache" } else if $f == "Fluent" { "Fließend" } else { t $f })
     }
+  }
 
-    # Translate each section with explicit variable scope
-    let skills_de = $cv.skills | each { |skill|
-        { name: (t $skill.name), keywords: (tl $skill.keywords), level: $skill.level }
+  mut cv_de = (
+    $cv
+    | upsert basics.label (t ($cv.basics.label?))
+    | upsert basics.summary (t ($cv.basics.summary?))
+    | upsert skills $skills_de
+    | upsert work $work_de
+    | upsert projects $projects_de
+    | upsert education $education_de
+    | upsert languages $languages_de
+    | upsert meta { language: "de" }
+  )
+  if ($cv.basics.altLabels? != null) {
+    $cv_de = ($cv_de | upsert basics.altLabels (tl $cv.basics.altLabels))
+  }
+
+  _safe_save --force ($cv_de | to json -i 2) "lebenslauf.json"
+  _safe_save --force $template "Ji_Matt_CV.typ"
+
+  let resources = (
+    ^typst query --input json=lebenslauf.json --input prequery-fallback=true --field value Ji_Matt_CV.typ '<web-resource>'
+    | complete
+  )
+  if $resources.exit_code == 0 and ($resources.stdout | str trim) != "" {
+    $resources.stdout
+    | from json
+    | each {|x|
+      let data = (_safe_http_get $x.url $"Failed to fetch resource ($x.path)")
+      _safe_save --force $data $x.path
     }
+    | ignore
+  }
 
-    let work_de = $cv.work | each { |job|
-        $job | update name (t $job.name) | update position (t $job.position) | update summary (t $job.summary) | update highlights (tl $job.highlights)
-    }
-
-    let projects_de = $cv.projects | each { |proj|
-        $proj | update name (t $proj.name) | update description (t $proj.description) | update entity (t $proj.entity) | update highlights (tl $proj.highlights)
-    }
-
-    let education_de = $cv.education | each { |school|
-        $school | update institution (t $school.institution) | update studyType (t $school.studyType) | update courses (tl $school.courses)
-    }
-
-    let languages_de = $cv.languages | each { |lang|
-        {
-            language: (if $lang.language == "English" { "Englisch" } else if $lang.language == "German" { "Deutsch" } else { t $lang.language })
-            fluency: (if $lang.fluency == "Native speaker" { "Muttersprache" } else if $lang.fluency == "Fluent" { "Fließend" } else { t $lang.fluency })
-        }
-    }
-
-    let cv_de = $cv
-        | update basics.label (t $cv.basics.label)
-        | update basics.altLabels (tl $cv.basics.altLabels)
-        | update basics.summary (t $cv.basics.summary)
-        | update skills $skills_de
-        | update work $work_de
-        | update projects $projects_de
-        | update education $education_de
-        | update languages $languages_de
-        | upsert meta { { language: "de" } }
-
-    $cv_de | to json | safe_save --force $in "lebenslauf.json"
-    safe_save --force $template "Ji_Matt_CV.typ"
-
-    typst query --input json=lebenslauf.json --input prequery-fallback=true --field value Ji_Matt_CV.typ '<web-resource>'
-        | from json
-        | each { |x|
-            safe_http_get $x.url $"Failed to fetch resource ($x.path)"
-                | safe_save --force $in $x.path
-        }
-
-    typst c --input json=lebenslauf.json Ji_Matt_CV.typ
+  ^typst compile --input json=lebenslauf.json Ji_Matt_CV.typ
 }
 
 # ============================================================================
 # COVER LETTER FUNCTIONS
 # ============================================================================
 
+def _coverletter_render_typst [
+  cv: record
+  company_name: string
+  company_dept: string
+  company_loc: string
+  subject: string
+  body: string
+] {
+  let sig_local = "coverletter_signature.png"
+  if not ($sig_local | path exists) {
+    _safe_http_get $SIGNATURE_URL "Failed to fetch signature" | save -f $sig_local
+  }
+  let template = (_safe_http_get $TEMPLATES.coverletter_typst "Failed to fetch cover letter template")
+  _safe_save --force $template "coverletter_template.typ"
+
+  let loc = ($cv.basics.location? | default {})
+  let args = [
+    "--input", $"name=($cv.basics.name? | default '')"
+    "--input", $"address=($loc.address? | default '')"
+    "--input", $"code=($loc.countryCode? | default '') ($loc.postalCode? | default '')"
+    "--input", $"phone=($cv.basics.phone? | default '')"
+    "--input", $"email=($cv.basics.email? | default '')"
+    "--input", $"company=($company_name)"
+    "--input", $"dept=($company_dept)"
+    "--input", $"loc=($company_loc)"
+    "--input", $"city=($loc.city? | default '')"
+    "--input", $"subject=($subject)"
+    "--input", $"body=($body)"
+    "--input", $"sig=($sig_local)"
+    "coverletter_template.typ"
+    "Ji_Matt_Cover_Letter.pdf"
+  ]
+  ^typst compile ...$args
+}
+
+def _jobby_redact_for_llm [cv: record]: nothing -> record {
+  let basics = ($cv | get -o basics | default {} | reject -o email phone location)
+  $cv | upsert basics $basics
+}
+
 # Generate cover letter via LLM + Typst template (with signature)
 export def "jobby coverletter source" []: nothing -> nothing {
-    let cv = jobby importjson
-    let template = safe_http_get $TEMPLATES.coverletter_typst "Failed to fetch cover letter template"
+  let cv = (jobby importjson)
+  let cv_llm = (_jobby_redact_for_llm $cv)
+  let prompt = "Write a job cover letter in German. Compose a brief and impactful cover letter based on the provided job description and resume. The letter should be no longer than three paragraphs and should be written in a professional, yet conversational tone. Avoid using any placeholders, and ensure that the letter flows naturally and is tailored to the job. Introduce the candidate succinctly, aligning their career objectives with the role. Highlight relevant skills and experiences from the resume that directly match the job's demands, using specific examples. Conclude with a strong statement of fit. Format into paragraphs without greeting or signature."
 
-    let prompt = "Write a job cover letter in German. Compose a brief and impactful cover letter based on the provided job description and resume. The letter should be no longer than three paragraphs and should be written in a professional, yet conversational tone. Avoid using any placeholders, and ensure that the letter flows naturally and is tailored to the job. Analyze the job description to identify key qualifications and requirements which are listed in yaml after the the job description. Introduce the candidate succinctly, aligning their career objectives with the role. Highlight relevant skills and experiences from the resume that directly match the job's demands, using specific examples to illustrate these qualifications. Reference notable aspects of the company, such as its mission or values, that resonate with the candidate's professional goals. Conclude with a strong statement of why the candidate is a good fit for the position, expressing a desire to discuss further. Please write the cover letter in a way that directly addresses the job role and the company's characteristics, ensuring it remains concise and engaging without unnecessary embellishments. The letter should be formatted into paragraphs and should not include a greeting or signature."
+  let job_desc = (input "Job Description> ")
+  let company_name = (input "Company name> ")
+  let company_dept = (input "Department/HR> ")
+  let company_loc = (input "Company location (city)> ")
+  let subject = (input -d 'Bewerbung als ...' "Subject line> ")
 
-    let job_desc = (input "Job Description> ")
-    let company_name = (input "Company name> ")
-    let company_dept = (input "Department/HR> ")
-    let company_loc = (input "Company location (city)> ")
-    let subject = (input -d 'Bewerbung als ...' "Subject line> ")
+  let cover_letter_text = (llm $"($prompt)\n\nResume:\n($cv_llm | to json)\n\nJob Description:\n($job_desc)" | ^fmt -w 72)
 
-    let cover_letter_text = (llm $"($prompt)\n\nResume:\n($cv | to text)\n\nJob Description:\n($job_desc)" | fmt -w 72)
-
-    # Download signature image (Typst cannot fetch remote URLs)
-    let sig_url = "https://res.cloudinary.com/de1eajx01/image/upload/v1765739484/qa7exxxy8xvzzkmjgyxn.png"
-    let sig_local = "coverletter_signature.png"
-    http get $sig_url | save -f $sig_local
-
-    safe_save --force $template "coverletter_template.typ"
-
-    let n = $cv.basics.name
-    let a = $cv.basics.location.address
-    let c = $"($cv.basics.location.countryCode) ($cv.basics.location.postalCode)"
-    let p = $cv.basics.phone
-    let e = $cv.basics.email
-    let ci = $cv.basics.location.city
-
-    let args = [
-        "--input", $"name=($n)",
-        "--input", $"address=($a)",
-        "--input", $"code=($c)",
-        "--input", $"phone=($p)",
-        "--input", $"email=($e)",
-        "--input", $"company=($company_name)",
-        "--input", $"dept=($company_dept)",
-        "--input", $"loc=($company_loc)",
-        "--input", $"city=($ci)",
-        "--input", $"subject=($subject)",
-        "--input", $"body=($cover_letter_text)",
-        "--input", $"sig=($sig_local)",
-        "coverletter_template.typ",
-        "Ji_Matt_Cover_Letter.pdf"
-    ]
-    ^typst c ...$args
-
-    jobby coverletter render
+  _coverletter_render_typst $cv $company_name $company_dept $company_loc $subject $cover_letter_text
+  jobby coverletter render
 }
 
 # Re-generate cover letter with edited body text
 export def "jobby coverletter edit" []: nothing -> nothing {
-    let body = (gum write --placeholder "Write or paste cover letter body...")
-    let sig_local = "coverletter_signature.png"
-    if not ($sig_local | path exists) {
-        http get "https://res.cloudinary.com/de1eajx01/image/upload/v1765739484/qa7exxxy8xvzzkmjgyxn.png" | save -f $sig_local
-    }
-    let cv = jobby importjson
-    let company_name = (input "Company name> ")
-    let subject = (input -d 'Bewerbung als ...' "Subject line> ")
+  let body = (^gum write --placeholder "Write or paste cover letter body...")
+  let cv = (jobby importjson)
+  let company_name = (input "Company name> ")
+  let subject = (input -d 'Bewerbung als ...' "Subject line> ")
 
-    safe_http_get $TEMPLATES.coverletter_typst "Failed to fetch template" | save -f "coverletter_template.typ"
-
-    let n = $cv.basics.name
-    let a = $cv.basics.location.address
-    let c = $"($cv.basics.location.countryCode) ($cv.basics.location.postalCode)"
-    let p = $cv.basics.phone
-    let e = $cv.basics.email
-    let ci = $cv.basics.location.city
-
-    let args = [
-        "--input", $"name=($n)",
-        "--input", $"address=($a)",
-        "--input", $"code=($c)",
-        "--input", $"phone=($p)",
-        "--input", $"email=($e)",
-        "--input", $"company=($company_name)",
-        "--input", "dept=Personalabteilung",
-        "--input", "loc=",
-        "--input", $"city=($ci)",
-        "--input", $"subject=($subject)",
-        "--input", $"body=($body)",
-        "--input", $"sig=($sig_local)",
-        "coverletter_template.typ",
-        "Ji_Matt_Cover_Letter.pdf"
-    ]
-    ^typst c ...$args
-
-    jobby coverletter render
+  _coverletter_render_typst $cv $company_name "Personalabteilung" "" $subject $body
+  jobby coverletter render
 }
 
 export def "jobby coverletter render" []: nothing -> nothing {
-    mupdf Ji_Matt_Cover_Letter.pdf
+  _jobby_open_pdf "Ji_Matt_Cover_Letter.pdf"
 }
 
 export def "jobby coverletter" []: nothing -> nothing {
-    jobby coverletter source
+  jobby coverletter source
 }
 
-# Legacy pdfcpu-based cover letter (no signature rendering issues)
+# Legacy pdfcpu-based cover letter
 export def "jobby coverletter pdfcpu" []: nothing -> nothing {
-    let cv = jobby importjson
-    let font_size = 10
-    let margin_left_cm = 2.5
-    let margin_top_cm = 4.5
-    let margin_right_cm = 2
+  let cv = (jobby importjson)
+  let font_size = 10
+  let margin_left_cm = 2.5
+  let margin_right_cm = 2
 
-    # Convert cm to points
-    let lm = ($margin_left_cm * $CM_TO_POINTS)
-    let tm = ($margin_top_cm * $CM_TO_POINTS)
-    let rm = ($margin_right_cm * $CM_TO_POINTS)
+  let lm = ($margin_left_cm * $CM_TO_POINTS)
+  let rm = ($margin_right_cm * $CM_TO_POINTS)
 
-    let prompt = "Write a job cover letter in German. Compose a brief and impactful cover letter based on the provided job description and resume. The letter should be no longer than three paragraphs and should be written in a professional, yet conversational tone. Avoid using any placeholders, and ensure that the letter flows naturally and is tailored to the job. Analyze the job description to identify key qualifications and requirements which are listed in yaml after the the job description. Introduce the candidate succinctly, aligning their career objectives with the role. Highlight relevant skills and experiences from the resume that directly match the job's demands, using specific examples to illustrate these qualifications. Reference notable aspects of the company, such as its mission or values, that resonate with the candidate's professional goals. Conclude with a strong statement of why the candidate is a good fit for the position, expressing a desire to discuss further. Please write the cover letter in a way that directly addresses the job role and the company's characteristics, ensuring it remains concise and engaging without unnecessary embellishments. The letter should be formatted into paragraphs and should not include a greeting or signature."
+  let prompt = "Write a concise German cover letter (max 3 paragraphs, no greeting or signature, no placeholders) tailored to the job description and resume."
 
-    # Build contact info block
-    let contact_lines = [
-        $cv.basics.name,
-        $cv.basics.location.address,
-        $"($cv.basics.location.countryCode) ($cv.basics.location.postalCode)",
-        $cv.basics.phone,
-        $cv.basics.email,
-    ] | str join "\n"
+  let loc = ($cv.basics.location? | default {})
+  let contact_lines = [
+    ($cv.basics.name? | default "")
+    ($loc.address? | default "")
+    $"($loc.countryCode? | default '') ($loc.postalCode? | default '')"
+    ($cv.basics.phone? | default "")
+    ($cv.basics.email? | default "")
+  ] | str join "\n"
 
-    # Calculate email position
-    let email_x = ($A4_WIDTH - $rm - ($cv.basics.email | str length) * 12 * 0.5)
-    let email_y = ($A4_HEIGHT - 5 * $font_size)
+  let email_x = ($A4_WIDTH - $rm - (($cv.basics.email? | default "" | str length) * 12 * 0.5))
+  let email_y = ($A4_HEIGHT - 5 * $font_size)
 
-    # Get job description from user
-    let job_desc = (input "Job Description> ")
-    let cover_letter_text = (llm $"($prompt) ($cv | to text) ($job_desc)" | fmt -w 72)
+  let job_desc = (input "Job Description> ")
+  let cv_llm = (_jobby_redact_for_llm $cv)
+  let cover_letter_text = (llm $"($prompt)\n\nResume:\n($cv_llm | to json)\n\nJob Description:\n($job_desc)" | ^fmt -w 72)
 
-    # Build PDFCPU configuration
-    {
-        paper: A4,
-        pages: {
-            1: {
-                content: {
-                    text: [
-                        {
-                            font: { name: $FONTS.regular, size: $font_size },
-                            value: $contact_lines,
-                            pos: [($email_x) ($email_y)],
-                        },
-                        {
-                            font: { name: $FONTS.regular, size: $font_size },
-                            value: $"Freiburg, (date now | format date "%d.%m.%Y")",
-                            pos: [$lm ($A4_HEIGHT - 8 * $font_size)],
-                        },
-                        {
-                            font: { name: $FONTS.regular, size: $font_size },
-                            value: (input -d '\n\n\n' "Address> "),
-                            pos: [$lm ($A4_HEIGHT - 12 * $font_size)],
-                        },
-                        {
-                            font: { name: $FONTS.bold, size: $font_size },
-                            value: (input -d 'Betreff: Bewerbung' "Subject> "),
-                            pos: [$lm ($A4_HEIGHT - 14 * $font_size)],
-                        },
-                        {
-                            font: { name: $FONTS.regular, size: $font_size },
-                            value: $"Sehr geehrte Damen und Herren,\n\n($cover_letter_text)",
-                            pos: [$lm (14 * $font_size)],
-                        },
-                        {
-                            font: { name: $FONTS.regular, size: $font_size },
-                            value: "Mit freundlichen Grüßen,\n\n\n\nMatt Ji",
-                            pos: [$lm (2 * $font_size)],
-                        },
-                    ],
-                    image: [
-                        {
-                            src: "https://res.cloudinary.com/de1eajx01/image/upload/v1765739484/qa7exxxy8xvzzkmjgyxn.png",
-                            pos: [$lm (4 * $font_size)],
-                        },
-                    ],
-                },
-            },
-        },
+  let spec = {
+    paper: "A4"
+    pages: {
+      "1": {
+        content: {
+          text: [
+            {
+              font: { name: $FONTS.regular, size: $font_size }
+              value: $contact_lines
+              pos: [$email_x $email_y]
+            }
+            {
+              font: { name: $FONTS.regular, size: $font_size }
+              value: $"Freiburg, (date now | format date '%d.%m.%Y')"
+              pos: [$lm ($A4_HEIGHT - 8 * $font_size)]
+            }
+            {
+              font: { name: $FONTS.regular, size: $font_size }
+              value: (input -d '\n\n\n' "Address> ")
+              pos: [$lm ($A4_HEIGHT - 12 * $font_size)]
+            }
+            {
+              font: { name: $FONTS.bold, size: $font_size }
+              value: (input -d 'Betreff: Bewerbung' "Subject> ")
+              pos: [$lm ($A4_HEIGHT - 14 * $font_size)]
+            }
+            {
+              font: { name: $FONTS.regular, size: $font_size }
+              value: $"Sehr geehrte Damen und Herren,\n\n($cover_letter_text)"
+              pos: [$lm (14 * $font_size)]
+            }
+            {
+              font: { name: $FONTS.regular, size: $font_size }
+              value: "Mit freundlichen Grüßen,\n\n\n\nMatt Ji"
+              pos: [$lm (2 * $font_size)]
+            }
+          ]
+          image: [
+            {
+              src: $SIGNATURE_URL
+              pos: [$lm (4 * $font_size)]
+            }
+          ]
+        }
+      }
     }
-        | safe_save --force $in "pdfcpu.json"
+  }
+  _safe_save --force ($spec | to json -i 2) "pdfcpu.json"
 
-    pdfcpu create pdfcpu.json Ji_Matt_Cover_Letter.pdf
-    jobby coverletter render
+  ^pdfcpu create pdfcpu.json Ji_Matt_Cover_Letter.pdf
+  jobby coverletter render
 }
 
 export def "jobby coverletter compile" []: nothing -> nothing {
-    pdfcpu create pdfcpu.json Ji_Matt_Cover_Letter.pdf
+  ^pdfcpu create pdfcpu.json Ji_Matt_Cover_Letter.pdf
 }
 
 # ============================================================================
@@ -478,68 +670,60 @@ export def "jobby coverletter compile" []: nothing -> nothing {
 # ============================================================================
 
 export def "jobby resume pdfcpu" []: nothing -> nothing {
-    let cv = jobby importjson
+  let cv = (jobby importjson)
 
-    # Check for available font
-    let font = if (pdfcpu fonts list | to text | str contains $FONTS.regular) {
-        $FONTS.regular
-    } else {
-        $FONTS.fallback
+  let font = if (^pdfcpu fonts list | to text | str contains $FONTS.regular) {
+    $FONTS.regular
+  } else {
+    $FONTS.fallback
+  }
+
+  let golden_ratio = 1.61
+  let font_size = 12
+  let lm = (0.5 * $CM_TO_POINTS | into int)
+  let rm = (2 * $CM_TO_POINTS | into int)
+
+  let loc = ($cv.basics.location? | default {})
+  let contact_info = [
+    ($cv.basics.name? | default "")
+    ($loc.address? | default "")
+    $"($loc.countryCode? | default '') ($loc.postalCode? | default '')"
+    ($cv.basics.phone? | default "")
+    ($cv.basics.email? | default "")
+  ] | str join "\n"
+
+  let spec = {
+    paper: "A4"
+    pages: {
+      "1": {
+        content: {
+          text: [
+            {
+              font: { name: $font, size: ($font_size * ($golden_ratio ** 2) | into int) }
+              value: ($cv.basics.name? | default "")
+              pos: [$lm $A4_HEIGHT]
+            }
+            {
+              font: { name: $font, size: $font_size }
+              value: $contact_info
+              pos: [$lm ($A4_HEIGHT - (12 * $font_size))]
+            }
+          ]
+          image: [
+            {
+              src: "https://jisifu.envs.net/content/pics/profile.svg"
+              pos: [($A4_WIDTH - $rm) $A4_HEIGHT]
+              align: "top"
+              height: 100
+            }
+          ]
+        }
+      }
     }
+  }
+  _safe_save --force ($spec | to json -i 2) "pdfcpu.json"
 
-    let golden_ratio = 1.61
-    let font_size = 12
-    let margin_left_cm = 0.5
-    let margin_top_cm = 4.5
-    let margin_right_cm = 2
-
-    # Convert margins to points
-    let lm = ($margin_left_cm * $CM_TO_POINTS | into int)
-    let tm = ($margin_top_cm * $CM_TO_POINTS)
-    let rm = ($margin_right_cm * $CM_TO_POINTS | into int)
-
-    # Build contact info block
-    let contact_info = [
-        $cv.basics.name,
-        $cv.basics.location.address,
-        $"($cv.basics.location.countryCode) ($cv.basics.location.postalCode)",
-        $cv.basics.phone,
-        $cv.basics.email,
-    ] | str join "\n"
-
-    # Build PDFCPU configuration
-    {
-        paper: A4,
-        pages: {
-            1: {
-                content: {
-                    text: [
-                        {
-                            font: { name: $font, size: ($font_size * $golden_ratio ** 2 | into int) },
-                            value: $cv.basics.name,
-                            pos: [$lm $A4_HEIGHT],
-                        },
-                        {
-                            font: { name: $font, size: $font_size },
-                            value: $contact_info,
-                            pos: [$lm ($A4_HEIGHT - (12 * $font_size))],
-                        },
-                    ],
-                    image: [
-                        {
-                            src: "https://jisifu.envs.net/content/pics/profile.svg",
-                            pos: [($A4_WIDTH - $rm) $A4_HEIGHT],
-                            align: top,
-                            height: 100,
-                        },
-                    ],
-                },
-            },
-        },
-    }
-        | safe_save --force $in "pdfcpu.json"
-
-    pdfcpu create pdfcpu.json Ji_Matt_CV.pdf
+  ^pdfcpu create pdfcpu.json Ji_Matt_CV.pdf
 }
 
 # ============================================================================
@@ -547,6 +731,11 @@ export def "jobby resume pdfcpu" []: nothing -> nothing {
 # ============================================================================
 
 export def "jobby resume" []: nothing -> nothing {
+  let repo = (_jobby_nixconfig_root)
+  if $repo != null {
+    jobby resume build --open | ignore
+  } else {
     jobby resume typst
-    mupdf Ji_Matt_CV.pdf
+    _jobby_open_pdf "Ji_Matt_CV.pdf"
+  }
 }

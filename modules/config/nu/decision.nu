@@ -63,7 +63,7 @@ def "decision-post" [payload: record] {
   let out = (^curl ...$args | complete)
   if $out.exit_code != 0 {
     error make {
-      msg: $"TypeSafe request failed (exit ($out.exit_code)): ($out.stderr | str trim)"
+      msg: $"TypeSafe request failed, exit ($out.exit_code): ($out.stderr | str trim)"
     }
   }
   let resp = ($out.stdout | from json)

@@ -201,7 +201,7 @@ def norm(text: str) -> str:
     text = fix_mojibake(html.unescape(text or "")).lower()
     text = re.sub(r"\(?\b[mwfdx]{1,2}(?:/[mwdx]{1,2}){1,3}\)?", " ", text)
     text = re.sub(
-        r"\b(gmbh|ag|se|mbh|kg|ug|ohg|ev|inc|ltd|llc|group|holding|deutschland"
+        r"\b(gmbh|ag|se|sa|mbh|kg|ug|ohg|ev|inc|ltd|llc|group|holding|deutschland"
         r"|germany|gemeinnuetzige|gemeinnützige|co)\b\.?",
         " ",
         text,
@@ -567,6 +567,11 @@ def self_test() -> int:
         [norm(strip_place_prefix(n)) for n in ("Berlin Upvest GmbH", "Porz plusserver gmbh", "Lohne Rosenxt Group")],
         [norm(n) for n in ("Upvest GmbH", "plusserver gmbh", "Rosenxt Group")],
     )
+    # 2026-12-04 filed `Albedis` beside the held `Albedis SA`: the Swiss suffix
+    # was not in the alternation above, so the two names folded to different keys.
+    check("legal suffix: Albedis SA folds onto Albedis", norm("Albedis SA"), norm("Albedis"))
+    check("held: a braced name matches its suffixed row", held_match("Albedis", {norm("Albedis SA")}), True)
+    check("legal suffix: sa is not a prefix of SAS", norm("SAS Institute"), "sasinstitute")
     check("umlauts: Kältemaschinen folds onto Kaeltemaschinen",
           norm("Kältemaschinen"), norm("Kaeltemaschinen"))
     check("umlauts: für and fuer agree", norm("für"), norm("fuer"))

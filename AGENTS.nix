@@ -5950,33 +5950,8 @@
         tasks = ["apps:scout" "apps:scout:sweep" "apps:scout:parked"];
       };
       body = ''
-        The 25t read took Stepstone's platform, site-reliability and
-        infrastructure lanes at two pages each: 143 cards after dedupe by ad URL,
-        91 in the devops family, 25 after the employer-token dedupe against the
-        1,025 names already held, and nine detail pages read before a verdict.
-        Filed six on `scout-2026-11-25t`, all at stage `lead`: Luerssen Werft
-        (DevOps/Platform, Lemwerder, 4), novomind (Platform, Hamburg, 4), SUSS
-        MicroTec (Infrastructure & Platform, Garching, 4 — its ad carries Nix),
-        eddyson (SRE/DevOps, Goettingen, 3), PPI (Senior Platform, GitLab and
-        Artifactory, 3) and SCHIFFL group (Cloud Infrastructure, Frankfurt, 3).
-        Each carries its ad's validThrough and a next action gated on 2026-12-07.
-
-        Parked, not filed: freenet DLS Cloud/Platform-Engineer DataOps, Hamburg,
-        validThrough 2026-11-26 — one day out and inside the hold. Liebherr-Aerospace
-        (2026-12-05) and Hilti (2027-01-20) were read and left for the recheck;
-        Amadeus Fire and Bertrandt were skipped as agencies.
-
-        What the boards returned: arbeitnow's six pages held nine in-family German
-        cards, none new; germantechjobs answers 301 on the bare host and its followed
-        feed carries no items; berlinstartupjobs returns Cloudflare's challenge; the
-        Arbeitsagentur API answers with no result envelope; Kubermatic is sales and
-        GTM only; 1KOMMA5GRAD has one Edge & Cloud role; DeliveryHero has no family
-        match; Himalayas page one is US only. Stepstone carried the yield, so the
-        card parser matters more than the aggregators.
-
-        Exit: each of the six is tailed into `prep` after 2026-12-07 with a packet,
-        or dropped with the row saying why; freenet DLS is rechecked on 2026-11-26
-        and filed only if reposted.
+        Body in `docs/history/notes-job-scout-sweep-2026-11-25t.md`: six Stepstone
+        leads, one parked inside the hold, and what each board answered.
       '';
     };
     job-scout-sweep-2026-11-25u = {
@@ -6018,6 +5993,34 @@
         Exit: each of the ten is tailed into `prep` after 2026-12-07 with a tailored
         packet, or dropped with the row saying why; the five parked are rechecked
         after their dates and filed only if reposted.
+      '';
+    };
+    job-scout-sweep-2026-12-04 = {
+      title = "Sweep 2026-12-04: six leads, a Dutch pair, and the `sa` the dedupe could not see";
+      kind = "open";
+      status = "OPEN";
+      priority = "P3";
+      date = "2026-12-04";
+      summary = "Cycle 2026-12-04 read six boards and jobs.ch: 4,755 postings, 270 fresh, eight employers absent from the 2,234-name record, six filed on scout-2026-12-04, 34 cards named no employer and were reported. One duplicate — Albedis beside the held Albedis SA — exposed a missing `sa` in the sweep's legal-suffix normaliser, fixed with a self-test.";
+      links = ["job-scout-sweep-2026-11-25u" "job-scout-fresh-packets-public"];
+      refs = {
+        modules = ["scripts/task/jobsearch-sweep.py" "scripts/task/apps-scout.sh" "taskfiles/apps.yml"];
+        tasks = ["apps:sweep:pipeline" "apps:scout" "apps:scout:sweep"];
+      };
+      body = ''
+        In sweep order: germantechjobs, Stepstone's six lanes,
+        Berlin Startup Jobs, We Work Remotely, RemoteOK, Arbeitnow and jobs.ch.
+        4,755 postings, 270 in the window, eight employers absent from the 2,234
+        held, six filed at stage `lead` on `scout-2026-12-04` —
+        Conflux, Albedis, CONCORDIA, Interstellar, Kantonspolizei Zürich,
+        Peoplecert — and 34 cards naming no employer. Conflux (Utrecht),
+        Interstellar (Enschede) and Peoplecert's Six Sigma role want a read first.
+
+        `Albedis` and held `Albedis SA` were one employer and `norm()` had no
+        `sa`: retired as duplicate, suffix in, `--self-test` proving the fold and
+        `sa` not inside `SAS`.
+
+        Exit: after the 2026-12-07 hold each carries a packet or is dropped.
       '';
     };
     job-scout-sweep-2026-11-25q-supplement-2 = {

@@ -210,16 +210,27 @@ fi
 letter_clause=""
 letter_src="${letter:-}"
 # A tailored letter sits with the application's other material (`letters/<id>.json`,
-# and there are 82 of them), so that file is the default rather than the one generic
-# `letter.json`. Defaulting to the generic path, which does not exist, built every
-# packet CV-only and `appflow-send` then refused it as incomplete (2026-11-26).
-if [ -z "$letter_src" ] && [ -n "$id" ] && [ -f "$CONFIG/letters/$id.json" ]; then
+# and there are 266 of them), so that file is the default rather than the one
+# generic `letter.json`. A row with no tailored letter is a hard failure: the
+# generic fallback built a packet `appflow-send` refused as incomplete, and the
+# row had to be rebuilt by hand afterwards (2026-12-04). The generic file is
+# still the default for a build with no `--id`, which is a corpus probe.
+if [ -z "$letter_src" ] && [ -n "$id" ]; then
   letter_src="$CONFIG/letters/$id.json"
 fi
 letter_src="${letter_src:-$CONFIG/letter.json}"
 if [ -f "$letter_src" ]; then
   cp "$letter_src" "$work/letter.json"
   letter_clause="letter = $work/letter.json;"
+elif [ -n "$id" ] && [ -z "$letter" ]; then
+  echo "appflow-packet: $id has no tailored letter — refusing a CV-only packet" >&2
+  echo "  looked for $CONFIG/letters/$id.json" >&2
+  echo "  write it (task apps:lane STAGE=tailor ID=$id), or pass --letter <file>." >&2
+  exit 3
+elif [ -n "$letter" ]; then
+  echo "appflow-packet: no letter at $letter" >&2
+  echo "  --letter names a file that is not there; nothing to build the packet with." >&2
+  exit 2
 else
   echo "appflow-packet: no letter.json — building the CV only" >&2
 fi

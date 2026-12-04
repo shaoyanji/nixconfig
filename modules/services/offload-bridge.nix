@@ -109,8 +109,8 @@ in {
       description = ''
         Nightly push. After delphi's agent-turn export (03:05) and before
         frieren-local's restic snapshot (03:30, up to 10min jitter), which
-        carries the copy off the shelter host. The burgernas offsite ordering
-        is inverted - note burgernas-snapshot-ordering-inversion.
+        carries the copy off the shelter host. The burgernas offsite snapshot
+        is later still (03:40); infra-stack.nix asserts it follows its producers.
       '';
     };
 

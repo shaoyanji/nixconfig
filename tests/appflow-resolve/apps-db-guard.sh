@@ -17,7 +17,10 @@ unset APPS_DB_WRITE_MAX || true
 
 cat >"$APPFLOW_ROWS" <<'JSON'
 [{"id":"open-row","company":"Acme","role":"SRE","status":"Packet ready — nothing sent","stage":"prep"},
- {"id":"dead-row","company":"Beta","role":"DevOps","status":"Closed 2026-11-24","stage":"other"}]
+ {"id":"dead-row","company":"Beta","role":"DevOps","status":"Closed 2026-11-24","stage":"other"},
+ {"id":"phantom-row","company":"Acme","role":"undiscovered","status":"Discovered from mail","stage":"applied","linkedMail":2},
+ {"id":"phantom-nomail","company":"Gamma","role":"undiscovered","status":"Discovered from mail","stage":"applied","linkedMail":0},
+ {"id":"named-row","company":"Acme","role":"SRE","status":"Applied","stage":"applied","linkedMail":1}]
 JSON
 
 hash=$(printf '%s' 'Packet ready — nothing sent' | sha256sum | cut -c1-12)
@@ -97,6 +100,21 @@ check "add naming the wrong stage is refused" "$rc" 4
 add_run --id open-row --company Acme --role SRE --status "Closed" --expect-stage prep --if-status 000000000000 --dry
 check "a stage that matches does not excuse a stale fingerprint" "$rc" 4
 check "no add case wrote" "$( [ -f "$APPS_DB_WRITE_LOG" ] && wc -l <"$APPS_DB_WRITE_LOG" | tr -d ' ' || echo 0 )" 0
+
+# --- archive: a phantom-applied row needs mail proof ------------------------
+archive_run() { set +e; out=$("$db" archive "$@" 2>&1); rc=$?; set -e; }
+: >"$APPS_DB_WRITE_LOG"
+archive_run
+check "archive lists the two phantom rows" "$(grep -c '^would \|^UNPROVEN ' <<<"$out")" 2
+case $out in *"UNPROVEN  phantom-nomail"*) note ok "a row with no mail proof is named, not written" ;; *) note FAIL "a row with no mail proof is named, not written: $out" ; fail=1 ;; esac
+case $out in *"would     phantom-row"*) note ok "a row with mail proof is a candidate" ;; *) note FAIL "a row with mail proof is a candidate: $out" ; fail=1 ;; esac
+check "an unproven row keeps archive red" "$rc" 1
+check "archive wrote nothing" "$( [ -f "$APPS_DB_WRITE_LOG" ] && wc -l <"$APPS_DB_WRITE_LOG" | tr -d ' ' || echo 0 )" 0
+archive_run named-row
+check "a row that names its role is not a phantom" "$rc" 0
+case $out in *"no phantom-applied rows"*) note ok "a named row leaves the archive silent" ;; *) note FAIL "a named row leaves the archive silent: $out" ; fail=1 ;; esac
+archive_run phantom-row
+check "one phantom row can be named" "$(grep -c '^would ' <<<"$out")" 1
 
 now=$(date +%s)
 for i in $(seq 1 51); do printf '%s id-%s\n' "$now" "$i"; done >"$APPS_DB_WRITE_LOG"

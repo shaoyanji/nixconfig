@@ -52,6 +52,13 @@ record's own words; the stage is the bucket. That makes the wording load-bearing
 | anything containing `draft`, `packet` or `jd` | `prep` |
 | anything else | `other` |
 
+`task apps:archive` closes the rows whose only evidence is mail: a row at an
+active stage with the `undiscovered` placeholder and at least one linked message
+becomes `Archived …` (stage `other`), because the mail proves the row exists
+and names no requisition. A placeholder row with no linked mail is reported and
+left alone — naming its role from silence is the one write that would make the
+tracker lie, so `checks:appflow` keeps that row red until a person reads it.
+
 Two consequences before editing a row. A status that is only the stage word
 (`applied`, `Applied`) leaves the next edit nothing to hold on to, and a status
 that mentions a later stage outranks its own bucket — "no interview yet" lands in

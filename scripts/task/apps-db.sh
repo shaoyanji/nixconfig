@@ -80,6 +80,10 @@ usage() {
 usage: apps-db.sh <verb> [args]
 
   list                     every tracked application, newest activity first
+  archive [<id>] [--send]  phantom-applied rows: an active row whose role is still
+                           the `undiscovered` placeholder, closed only with the
+                           mail proof behind it. Dry unless --send, and a row
+                           with no linked mail is named and left alone
   search <company|words…>  an employer name resolves against `company` first, so a
                            legal suffix or a city ("B1 Systems GmbH") still finds
                            the row; a free-text query falls back to every word
@@ -675,6 +679,89 @@ case "$verb" in
     fi
     printf 'cut       %s -> %s\n' "$msg" "$app"
     printf '%s' "$cut" | jq -r '.[0] | "severed   matched_by=\(.matched_by) confidence=\(.confidence)"'
+    ;;
+
+  archive)
+    # A discovered row is a claim about an application the pipeline never made:
+    # the mail named an employer and nothing ever named a requisition. It sits
+    # at an active stage with the `undiscovered` placeholder role — the UNNAMED
+    # shape `task checks:appflow` refuses — and the only evidence behind it is
+    # mail.
+    #
+    # Mail proof is the whole guard. A row with a link has the message that
+    # named it, so the row was not invented. A row with no link has nothing
+    # this verb can name, so it is reported and left for a person: inventing a
+    # role, or a rejection, out of silence is the one write that would make the
+    # tracker lie. The rows are read fresh, and the write itself is this
+    # script's `update`, which re-reads the row and enforces the ceiling.
+    id=""
+    send=0
+    lim=${LIM:-5000}
+    while [ "$#" -gt 0 ]; do
+      case "$1" in
+        --send) send=1; shift ;;
+        --dry) send=0; shift ;;
+        --lim) lim=${2:-}; shift 2 ;;
+        -*) echo "apps-db: unknown flag $1" >&2; exit 2 ;;
+        *) id=${1:-}; shift ;;
+      esac
+    done
+    [ "${CONFIRM:-0}" = 1 ] && send=1
+    if [ -n "${APPFLOW_ROWS:-}" ] && [ -r "${APPFLOW_ROWS}" ]; then
+      archive_rows=$(cat "$APPFLOW_ROWS")
+    else
+      archive_rows=$(curl -fsS -G "$api/api/applications" --data-urlencode "lim=$lim") || {
+        echo "apps-db: the archive did not answer the row list" >&2
+        exit 2
+      }
+    fi
+    today=$(date +%F)
+    phantom=0
+    proven=0
+    unproven=0
+    while IFS=$'\t' read -r rid rstage rmail; do
+      [ -n "$rid" ] || continue
+      phantom=$((phantom + 1))
+      if [ "${rmail:-0}" -le 0 ]; then
+        unproven=$((unproven + 1))
+        printf 'UNPROVEN  %s — stage=%s, no linked mail: name the role instead\n' \
+          "$rid" "$rstage"
+        continue
+      fi
+      proven=$((proven + 1))
+      if [ "$send" = 0 ]; then
+        printf 'would     %s — stage %s -> other, %s mail link(s)\n' \
+          "$rid" "$rstage" "$rmail"
+        continue
+      fi
+      set +e
+      "${BASH_SOURCE[0]}" update "$rid" \
+        --status "Archived $today — the mail named the employer, no requisition named" \
+        --next-action none --expect-stage "$rstage"
+      urc=$?
+      set -e
+      case "$urc" in
+        0) ;;
+        4) echo "changed   $rid — the row moved since it was read; re-run archive" >&2 ;;
+        *) exit "$urc" ;;
+      esac
+    done < <(printf '%s' "$archive_rows" | jq -r --arg id "$id" '
+      def active: ((.stage // "") as $st
+        | any(["prep","applied","screening","interview","manual","contacted"][]; . == $st));
+      def placeholder: (((.role // "") | ascii_downcase)
+        | (. == "undiscovered" or . == "unknown" or . == ""));
+      .[] | select(active and placeholder) | select($id == "" or .id == $id)
+      | [.id, (.stage // ""), ((.linkedMail // 0) | tostring)] | @tsv')
+    if [ "$phantom" = 0 ]; then
+      echo "no phantom-applied rows: every active row names a role"
+      exit 0
+    fi
+    printf 'phantom   %s row(s): %s with mail proof, %s without\n' \
+      "$phantom" "$proven" "$unproven"
+    if [ "$send" = 0 ]; then
+      echo "          re-run with --send to archive the rows with mail proof"
+    fi
+    [ "$unproven" = 0 ] || exit 1
     ;;
 
   query)

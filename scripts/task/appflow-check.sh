@@ -5,6 +5,8 @@
 #   appflow-check.sh   read-only; names every offending row and exits 1
 #
 # Five states accumulate because nothing else looks for them: a (company, role)
+# (an archived row is exempt from the last: `task apps:archive` is the write
+# that closes a discovered row whose mail names no requisition)
 # pair where no row declares which one is real, a `prep` row whose own status says
 # the requisition closed, a status that only repeats its `stage` (or is empty, or
 # is a placeholder like "unknown"), a row that holds mail while its role is still
@@ -72,9 +74,15 @@ report=$(jq -r '
   # role beside linked mail means nobody read it. A declared duplicate is exempt:
   # the canonical row owns the role, and a provenance stub for three requisitions
   # at once has no single role to name.
+  # An archived row is the answer the archive writes for a phantom-applied
+  # row: the mail proved the row exists and nothing named the requisition, so
+  # the placeholder is the remaining truth rather than a gap to fill. The row
+  # stops asking a person for a role the mail never named; a parked or applied
+  # placeholder is still a gap, because nothing records why it was set aside.
+  def archived: ((.status // "") | test("^archived"; "i"));
   def unresolved_mail: ((.linkedMail // 0) > 0
     and (((.role // "") | ascii_downcase) | (. == "undiscovered" or . == "unknown" or . == ""))
-    and (declared | not));
+    and (declared | not) and (archived | not));
   . as $rows
   | ([$rows[] | select((.stage // "") == "prep") | select(dead)]) as $deadprep
   | ([$rows[] | select(bare)]) as $bare

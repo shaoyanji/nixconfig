@@ -132,6 +132,8 @@ jobs:
   site-cv-links:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
     steps:
       - name: Install Nix
         uses: cachix/install-nix-action@v30
@@ -151,6 +153,18 @@ jobs:
           persist-credentials: false
           submodules: recursive
           token: "${{ secrets.GH_PAT }}"
+      # Warm what the gate just proved: the same token-gated push block
+      # build-machines carries. It must run BEFORE the build — with useDaemon
+      # false the post-job push covers only store paths added after the action
+      # ran, so a placement "after the build step" would push nothing.
+      - uses: cachix/cachix-action@v14
+        if: ${{ env.CACHIX_AUTH_TOKEN != '' }}
+        with:
+          name: shaoyanji
+          authToken: "${{ secrets.CACHIX_AUTH_TOKEN }}"
+          useDaemon: false
+          installCommand: nix profile install nixpkgs#cachix
+
       # The build IS the gate: `site-links.sh` runs twice inside this derivation.
       # A failure names the page and the target, so the job log is the report.
       - name: Site builds, so every shipped CV is linked and every href resolves

@@ -2763,12 +2763,15 @@
     cachix-never-warms-matt-site-2026-12-04 = {
       title = "CI builds matt-site but never pushes it";
       kind = "proposal";
-      status = "OPEN";
+      status = "DELIVERED";
       date = "2026-12-04";
       summary = "Measured at da79012c: it wants 33 derivations, all narinfo cachix misses — site-cv-links builds but never pushes, so a buildless host reds through no tree defect. Lane: give the job build-machines' cachix-action block; till then red means cold cache — probe a narinfo. Clanker warm lane rejected: duplicates the build, wants a token on a fleet host.";
       refs = {
         modules = [".github/workflows/nixcachix.yml"];
       };
+      body = ''
+        Delivered: the token-gated push block sits before the build step — with useDaemon false the post-job push covers only store paths added after the action ran, so a placement after the build would push nothing.
+      '';
     };
 
     egress-lanes-research = {

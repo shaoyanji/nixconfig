@@ -6019,12 +6019,12 @@
       '';
     };
     job-scout-sweep-2026-12-04 = {
-      title = "Sweep 2026-12-04: eleven leads over two passes, a Dutch pair, and the `sa` the dedupe could not see";
+      title = "Sweep 2026-12-04: three passes, fifteen leads, and four new employers in the third";
       kind = "open";
       status = "OPEN";
       priority = "P3";
       date = "2026-12-04";
-      summary = "Cycle 2026-12-04, two passes: 4,755 postings plus 1,600 cards, eight employers absent from the 2,234-name record, eleven filed on scout-2026-12-04, 34 cards with no employer. germantechjobs' RSS is frozen at 2026-11-17, so the second pass read a board the first already owned. One duplicate — Albedis beside the held Albedis SA — exposed a missing `sa` in the normaliser.";
+      summary = "Cycle 2026-12-04, three passes: fifteen leads filed, the third pass four new employers — Invisix (Eindhoven), Landesamt für Digitalisierung (München), Lawhive and ManyPets (London). Dedupe skipped Camunda, Kubermatic, 1KOMMA5° and Delivery Hero's LATAM-only reqs; germantechjobs' RSS is still frozen at 2026-11-17.";
       links = ["job-scout-sweep-2026-11-25u" "job-scout-fresh-packets-public"];
       refs = {
         modules = ["scripts/task/jobsearch-sweep.py" "scripts/task/apps-scout.sh" "taskfiles/apps.yml"];
@@ -6033,25 +6033,30 @@
       body = ''
         In sweep order: germantechjobs, Stepstone's six lanes, Berlin Startup
         Jobs, We Work Remotely, RemoteOK, Arbeitnow, jobs.ch and the ATS feeds.
-        First pass: 4,755 postings, 270 in the window, eight employers absent from
-        the 2,234 held, six filed — Conflux, Albedis, CONCORDIA, Interstellar,
-        Kantonspolizei Zürich, Peoplecert — and 34 cards with no employer.
+        First pass: 4,755 postings, 270 in the window, six filed — Conflux,
+        Albedis, CONCORDIA, Interstellar, Kantonspolizei Zürich, Peoplecert — 34
+        cards with no employer. Second pass: gtj 586, Stepstone 137, BSJ 12, WWR
+        154, RemoteOK 100, Arbeitnow 300, Camunda 52, Kubermatic 9, 1KOMMA5GRAD
+        350; gtj is frozen at 2026-11-17, so its 32 strong-lane names folded onto
+        held rows and five more were filed — Prowind, bonprix, Claranet GmbH (the
+        ledger held only Claranet Italia), ECE, KV Nordrhein. `Albedis` met held
+        `Albedis SA`, was retired as duplicate, and `norm()` now folds `sa`
+        outside `SAS`.
 
-        Second pass: germantechjobs 586 items, Stepstone 137 cards, BSJ 12, WWR 154,
-        RemoteOK 100, Arbeitnow 300, Camunda 52, Kubermatic 9, 1KOMMA5GRAD 350.
-        germantechjobs' lastBuildDate is 2026-11-17 and no item is newer, so that
-        board belongs to the first pass: its 32 unheld strong-lane names folded onto
-        held rows (Airbus, ABOUT YOU, Bonnier, dtms, mittwald, MAIT, JACOB, MIWE,
-        RockQ, sustaind, Vonovia, Bechtle). Filed five more, each read at source:
-        Prowind (Osnabrück, 3), bonprix (Hamburg, 4), Claranet GmbH (Frankfurt, 3 —
-        the ledger held only Claranet Italia), ECE (Hamburg, 2), KV Nordrhein
-        (Düsseldorf, 3). Skipped: Kubermatic's consultant req and 1KOMMA5°'s Edge
-        & Cloud (held houses), Invisix (Eindhoven) and ecosistant (32h) by place and
-        shape.
+        Third pass (`2026-12-04b`): 4,651 parsed, 211 in the window, four
+        employers outside the 2,530-row record, four filed, each read at source —
+        Invisix Measuring Systems (Eindhoven, 3; GPU-heavy HPC compute end to
+        end, Slurm, Ansible, Linux, Kubernetes optional, which reverses the
+        earlier place skip on the role), Landesamt für Digitalisierung (München,
+        3; PostgreSQL operators on Kubernetes, GitOps, CloudNativePG, German
+        required), Lawhive (London, 3; AWS/ECS/Kubernetes, Terraform, GitHub
+        Actions), ManyPets (London, 2; a mandatory associate cloud cert in front
+        of a security-led squad). Skipped: Camunda's SRE (three rows),
+        Kubermatic's consultant (held at prep), 1KOMMA5°'s Edge & Cloud (held
+        house, software role), Delivery Hero (LATAM only).
 
-        `Albedis` and held `Albedis SA` were one employer and `norm()` had no
-        `sa`: retired as duplicate, suffix in, `--self-test` proving the fold and
-        `sa` not inside `SAS`.
+        The day's passes share the cycle, not the origin: `apps:scout:sweep`
+        gives a later pass the next free letter, so a cycle query separates them.
 
         Exit: after the 2026-12-07 hold each carries a packet or is dropped.
       '';

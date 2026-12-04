@@ -34,7 +34,7 @@ Run validation and health checks for host configs and Nix code quality.
 | `checks:host HOST=… MODE=eval` | One host, **evaluated** rather than built — arch-independent, and the way to check an aarch64 or darwin host from x86_64 |
 | `checks:flake` | Runs `nix flake check` only where the machine can hold it; **refuses below 16 GiB RAM** |
 | `checks:inventory:compiled` | Tier-1 inventory checks: schema consistency, flake coverage, module injection |
-| `checks:kg:iets` | [gate] The graph's fast evaluator renders what nix renders, byte for byte |
+| `checks:kg:iets` | Byte-for-byte parity, fast evaluator against nix, cold and warm — **two uncached full evals**, which is why `checks:quick` leaves it out |
 | `checks:kg:canvas` | Builds `.#sites.fleet-docs-site` locally and proves the knowledge-graph canvas works: every node has a slice, no dangling slice links, and headless Chrome **clicks a node** and must land on `fleet / knowledge-graph / host:frieren` |
 
 ### The live HM leg only proves the host it runs on

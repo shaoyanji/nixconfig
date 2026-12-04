@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Fixture for the write-route param contract: a caller's body must name exactly
-# the parameters its route declares. A missing key is a 404 with no body; an
-# unknown key is ignored, so drift is silent. Five write routes are covered —
+# the parameters its route declares. A missing key is a 404 with no body — and so
+# is an extra one (measured on the live route 2026-12-04), so drift fails loudly
+# and is indistinguishable from a missing row. Five write routes are covered —
 # application-update, application-upsert, application-link,
-# application-document-upsert and the archive's triage-upsert.
+# application-document-upsert and the archive's triage-upsert. The last section
+# replays the 2026-12-04 failure: a slug-id write whose body dropped `role`.
 #
 # Both sides are the real artifact. The route side is the .sql file. The caller
 # side is what the client actually sends: apps-db.sh prints its payload under
@@ -25,7 +27,9 @@ export APPS_DB_WRITE_LOG="$work/writes.log"
 unset APPS_DB_WRITE_MAX || true
 
 cat >"$APPFLOW_ROWS" <<'JSON'
-[{"id":"open-row","company":"Acme","role":"SRE","status":"Packet ready — nothing sent","stage":"prep"}]
+[{"id":"open-row","company":"Acme","role":"SRE","status":"Packet ready — nothing sent","stage":"prep"},
+ {"id":"dept®-agency-software-technology-roles","company":"Agentur","role":"DevOps Engineer","status":"Applied 2026-11-30","stage":"applied"},
+ {"id":"stadt-offenburg-it-administrator*in-m-w-d","company":"Stadt Offenburg","role":"IT-Administrator","status":"Applied 2026-11-30","stage":"applied"}]
 JSON
 
 update_keys=$("$db" update open-row --status "Applied" --force --dry | jq -c '[keys[]]')
@@ -218,6 +222,80 @@ for kind, wanted in params.items():
 if not flag:
     print(f"  ok   every route flags an unknown and a missing key ({len(params)} routes)")
 fail = fail or flag
+
+# The failing slug-id write, 2026-12-04. resolve.py re-sent a body that looked
+# right for a readable slug row and got an empty 404, which reads as "no such
+# row": NpgsqlRest refuses a body that does not name exactly the route's
+# parameters before the SQL runs. Replayed here against a stub that answers the
+# measured way — the exact key set is 200 and returns the row, anything else is
+# a 404 with no body — beside the payload apps-db.sh builds for two ids the
+# archive really holds, one with `®` and one with `*`.
+
+import http.server, os, subprocess, threading, urllib.error, urllib.parse, urllib.request
+
+db = f"{root}/scripts/task/apps-db.sh"
+declared = params["application-update"]
+slugs = ["dept®-agency-software-technology-roles", "stadt-offenburg-it-administrator*in-m-w-d"]
+posted = []
+
+class Route(http.server.BaseHTTPRequestHandler):
+    def do_POST(self):
+        n = int(self.headers.get("content-length") or 0)
+        body = json.loads(self.rfile.read(n) or b"{}")
+        posted.append(body)
+        if set(body) != declared:
+            self.send_response(404)
+            self.send_header("content-length", "0")
+            self.end_headers()
+            return
+        out = json.dumps([{"id": body["id"], "company": "Acme", "role": body["role"],
+                           "status": body["status"], "stage": body["stage"],
+                           "nextAction": body["nextAction"]}]).encode()
+        self.send_response(200)
+        for head, value in (("content-type", "application/json"), ("content-length", str(len(out)))):
+            self.send_header(head, value)
+        self.end_headers()
+        self.wfile.write(out)
+    def log_message(self, *a):
+        pass
+
+route = http.server.HTTPServer(("127.0.0.1", 0), Route)
+threading.Thread(target=route.serve_forever, daemon=True).start()
+write_api = f"http://127.0.0.1:{route.server_address[1]}"
+url = f"{write_api}/api/application-update"
+log = os.environ["APPS_DB_WRITE_LOG"]
+
+def post(target, body):
+    req = urllib.request.Request(target, data=json.dumps(body).encode(),
+                                 headers={"content-type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=10) as r:
+            return r.status, r.read()
+    except urllib.error.HTTPError as e:
+        return e.code, e.read()
+
+prefix = {"id": slugs[0], "status": "Applied 2026-12-04", "stage": "applied", "nextAction": "none"}
+code, said = post(url, prefix)
+check("a slug-id body without role is the 404 the fleet hit", code, 404)
+check("that 404 carries no body", said, b"")
+posted.clear()
+
+check("the slug ids differ from their percent-encoded form",
+      [s for s in slugs if urllib.parse.quote(s, safe="") == s], [])
+
+for slug in slugs:
+    open(log, "w").close()
+    run = subprocess.run([db, "update", slug, "--status", "Applied 2026-12-04 via the fixture",
+                          "--expect-stage", "applied"],
+                         env={**os.environ, "APPS_WRITE_API": write_api, "APPS_WRITE_BEARER": "fixture"},
+                         capture_output=True, text=True)
+    check(f"apps-db.sh writes {slug}", run.returncode, 0)
+    sent = posted[-1] if posted else {}
+    check(f"the id rides the body verbatim ({slug})", sent.get("id"), slug)
+    check(f"the body names exactly the declared params ({slug})", set(sent), declared)
+    check(f"the accepted write is the only one counted ({slug})",
+          len(open(log).read().splitlines()), 1)
+route.shutdown()
 
 print("param guard fixture: every case holds" if not fail else "param guard fixture: a case does not hold")
 sys.exit(fail)

@@ -36,6 +36,37 @@
     echo "restic drill OK: restored a sample from snapshot $latest"
   '';
 
+  # The same drill for the lumi offsite lane, against its own repository on
+  # BurgerNAS. Until the sudoers pin on lumi lands no snapshot can exist, and
+  # that state is a report, not a red: the drill proves itself the hour the
+  # first snapshot lands, and a missing-pin report beats a silent failure.
+  resticDrillLumi = pkgs.writeShellScript "restic-drill-lumi" ''
+    set -euo pipefail
+    export RESTIC_REPOSITORY="sftp:devji@192.168.3.92:/volume1/backup/lumi/restic"
+    export RESTIC_PASSWORD_FILE=${lib.escapeShellArg (toString config.services.restic.backups.lumi-offsite.passwordFile)}
+    export HOME=/root
+    export XDG_CACHE_HOME=/tmp/restic-drill-lumi-cache
+    restic="${pkgs.restic}/bin/restic"
+    sftpopt="-o sftp.command=${burgernasSftp}"
+
+    echo "== lumi-offsite repository check =="
+    "$restic" $sftpopt check
+
+    count=$("$restic" $sftpopt snapshots --json | ${pkgs.jq}/bin/jq 'length')
+    if [ "$count" -eq 0 ]; then
+      echo "lumi drill REPORT: repository healthy but zero snapshots — the sudoers pin on lumi is the open preflight (note lumi-no-backup-open-2026-12-02)"
+      exit 0
+    fi
+
+    echo "== sampled restore (latest snapshot: home/devji/.config) =="
+    latest=$("$restic" $sftpopt snapshots latest --json | ${pkgs.jq}/bin/jq -r '.[0].short_id')
+    scratch=$(${pkgs.coreutils}/bin/mktemp -d /srv/backup/.restic-drill-lumi.XXXXXX)
+    trap '${pkgs.coreutils}/bin/rm -rf "$scratch"' EXIT
+    "$restic" $sftpopt restore "$latest" --target "$scratch" --include /run/lumi-pull/home/devji/.config
+    test -n "$(${pkgs.findutils}/bin/find "$scratch" -type f -print -quit)"
+    echo "lumi drill OK: restored a sample from snapshot $latest"
+  '';
+
   # Ledger projection; see scripts/task/turns-fuse.sh. Runs as the checkout owner (flake eval as root fails on libgit2 ownership), dropping to postgres for psql only.
   turnsFuse = pkgs.writeShellScript "turns-fuse" ''
     set -euo pipefail
@@ -637,6 +668,18 @@
       randomizedDelaySec = "15min";
       path = [pkgs.coreutils pkgs.findutils];
       serviceConfig.ExecStart = resticDrill;
+    };
+
+    # The lumi offsite lane's drill, inside the BurgerNAS wake window the 03:40
+    # frieren-local backup already opens: the NAS is awake, and a failed wake
+    # fails the drill loudly, which is the honest signal. Until the sudoers pin
+    # on lumi lands the drill reports zero-snapshots and exits green.
+    restic-drill-lumi = mkTimerJob {
+      description = "lumi offsite repository check + sampled restore drill";
+      timerDescription = "Weekly lumi offsite restore drill";
+      onCalendar = "Sun *-*-* 03:50:00";
+      path = [pkgs.coreutils pkgs.findutils];
+      serviceConfig.ExecStart = resticDrillLumi;
     };
 
     # Frieren cannot embed its own index at 15 W, so the monthly batch runs on Eisen.

@@ -95,9 +95,9 @@ agent at that file. Paste it with the direction you want:
 
 | Direction | Ask for | What comes back |
 | :--- | :--- | :--- |
-| Design → code | “Integrate this design `<link>` into my codebase” | the design read and built with the repo's own components |
-| Code → canvas | “From my codebase, add context to my Magic Patterns project at `<link>`” | real components, layouts and screens onto the project |
-| Docs → canvas | “Add the PRD and specs for this feature to the canvas of `<link>`” | docs and specs placed on the canvas |
+| Design → code | "Integrate this design `<link>` into my codebase" | the design read and built with the repo's own components |
+| Code → canvas | "From my codebase, add context to my Magic Patterns project at `<link>`" | real components, layouts and screens onto the project |
+| Docs → canvas | "Add the PRD and specs for this feature to the canvas of `<link>`" | docs and specs placed on the canvas |
 
 The agent doing this runs where the client config is, and its own login is the
 authority: `x-mp-agent-name` only tags the request. A read-only pass is the same

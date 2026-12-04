@@ -69,3 +69,19 @@ re-argued there.
   'nu -c ~/.local/state/agent-panes/agents-1-freebuff.sh'` returned a clean TUI
   in ~25 s and the same nudge then landed as a real task. Respawn only a pane
   with no live objective and a clean worktree.
+- **A steward-posted `in_progress` route row reads to the pane as somebody
+  else's claim, so `pane-nudge` alone is not enough.** freebuff and devin both
+  answered "have the steward close its turn on this subject … or say the claim
+  is released" and did nothing — four nudges lost that way across agents:1 and
+  agents:2 (measured 2026-12-04 07:05–07:20). Deliver the coordinate and the
+  release in ONE message and both panes start on the first Enter:
+  `You own xs <subject> — post claim(<lane>): takeover, then <task one line>`.
+  The row stays the `in_progress` lease the pane then claims; do not close it
+  yourself, or the pane loses the subject it is working under.
+- **A note landing has to pay the AGENTS.nix ceiling.** `AGENTS.nix` is held to
+  a shrink-only `AGENTS_CEILING` (~501 KiB), so adding a note costs ~2 KB and
+  the commit is refused by `checks:repo:blobs` ("trim 2200 bytes") until
+  superseded bodies are distilled and `AGENTS_CEILING` is lowered in the same
+  commit. Reverting the note and closing the verdict on the ledger is the honest
+  fallback when the trim is not the steward's call (measured 2026-12-04 07:30:
+  the file was already 149 bytes over at HEAD).

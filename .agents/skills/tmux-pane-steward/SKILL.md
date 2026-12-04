@@ -203,6 +203,8 @@ measurement and the pane it was seen on. Read it before driving; this page
 keeps one line per rule, so a reader knows what exists without loading it.
 
 - A live `in_progress` micro-turn named in the brief blocks a devin pane — any SOURCE.
+- A steward route row is read as a foreign claim: send "You own xs <subject>" too.
+- A note landing must pay the AGENTS.nix shrink-only ceiling or the commit is refused.
 - A bare `xs SUBJECT … ACTION …` line is not a task for a pane with no objective.
 - A scratch brief file name reused across ticks replays the previous rotation's task.
 - A freebuff pane pinned at 100% context answers a broad brief with a recap, not work.

@@ -17,7 +17,7 @@
   # not the plugin's route table: reads plus, gated, the two writes — update
   # status/stage/next_action by id, or insert/update a full record.
   readRoutes = ["applications" "application-pipeline" "application-get" "applications-discovered" "application-mail"];
-  writeRoutes = ["application-update" "application-upsert"];
+  writeRoutes = ["application-update" "application-upsert" "application-link" "application-unlink"];
 
   proxyTo = name: ''
     proxy_pass ${cfg.upstream}/api/${name};
@@ -38,7 +38,7 @@
     lib.nameValuePair "= /api/${name}" {extraConfig = guard + proxyTo name;};
 in {
   options.services.appflowBoard = {
-    enable = lib.mkEnableOption "the job pipeline board (delphi) — five reads plus the two write routes";
+    enable = lib.mkEnableOption "the job pipeline board (delphi) — the reads plus the write routes";
 
     port = lib.mkOption {
       type = lib.types.port;
@@ -51,7 +51,7 @@ in {
     upstream = lib.mkOption {
       type = lib.types.str;
       default = "http://127.0.0.1:8080";
-      description = "The archive API the board fronts. Five GET reads plus the two POST write routes are proxied; nothing else is reachable through this vhost.";
+      description = "The archive API the board fronts. The GET reads plus the POST write routes are proxied; nothing else is reachable through this vhost.";
     };
   };
 

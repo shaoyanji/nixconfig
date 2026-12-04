@@ -82,7 +82,7 @@
     ".agents/skills/task-plane/SKILL.md" = 157;
     ".agents/skills/tmux/SKILL.md" = 147;
     ".agents/skills/tmux-pane-driving/SKILL.md" = 44;
-    ".agents/skills/tmux-pane-steward/SKILL.md" = 225;
+    ".agents/skills/tmux-pane-steward/SKILL.md" = 226;
     ".agents/skills/unslop/SKILL.md" = 69;
     ".agents/skills/vera-job-round/SKILL.md" = 60;
     ".agents/skills/voice-loop/SKILL.md" = 71;
@@ -98,7 +98,7 @@
   };
   notes = {
     ".agents/skills/vera/SKILL.md" = "Offload doctrine, scoped auth plane, browser plane and the additive home-manager layer — one page is the whole contract for a sandbox host whose misuse costs real build time; grew to 202 with the 2026-12-03 auth-plane and hm-layer sections upstream (e5cdad10) and the number is recorded here in the fix-forward.";
-    ".agents/skills/tmux-pane-steward/SKILL.md" = "Pane steward doctrine: backoff ladder, cron self-driving conversion, standing-goal trigger, codification phase, stuck-cycle recovery, and the full pitfall catalog (detached-session paste drop, devin REPL exit, Enter swallowing). Grew 200->208 with the 2026-12-01/02 recovery entries, then 208->212 with the no-op-route close entry, and ->239 with the direnv SIGTTIN prompt, delphi lane session and freebuff bare-command entries; the 21-rule catalog then moved to references/pitfalls.md and the body returned to 222 with one index line per rule (212->222 recorded 2026-12-03: the roster-host rule and the STRICT-guard entries landed without their number; 222->223 recorded 2026-12-04: the wedged-freebuff respawn entry in c3219268 also landed without its number; 223->225 recorded 2026-12-04: the foreign-claim release-line entry in 87159d78 again landed without its number). Each pitfall is a measured failure mode.";
+    ".agents/skills/tmux-pane-steward/SKILL.md" = "Pane steward doctrine: backoff ladder, cron self-driving conversion, standing-goal trigger, codification phase, stuck-cycle recovery, and the full pitfall catalog (detached-session paste drop, devin REPL exit, Enter swallowing). Grew 200->208 with the 2026-12-01/02 recovery entries, then 208->212 with the no-op-route close entry, and ->239 with the direnv SIGTTIN prompt, delphi lane session and freebuff bare-command entries; the 21-rule catalog then moved to references/pitfalls.md and the body returned to 222 with one index line per rule (212->222 recorded 2026-12-03: the roster-host rule and the STRICT-guard entries landed without their number; 222->223 recorded 2026-12-04: the wedged-freebuff respawn entry in c3219268 also landed without its number; 223->225 recorded 2026-12-04: the foreign-claim release-line entry in 87159d78 again landed without its number; 225->226 recorded 2026-12-04: the xs-micro-turn claim-skip entry in 4633ad56 again landed without its number, and the seven red cases in `tests/policies/run.sh` were this one number). Each pitfall is a measured failure mode.";
   };
 in {
   inherit argueAbove pages notes;

@@ -40,7 +40,7 @@
     ".agents/skills/image-generate/SKILL.md" = 58;
     ".agents/skills/infra/SKILL.md" = 61;
     ".agents/skills/instabox/SKILL.md" = 200;
-    ".agents/skills/vera/SKILL.md" = 214;
+    ".agents/skills/vera/SKILL.md" = 202;
     ".agents/skills/vera-devtools/SKILL.md" = 74;
     ".agents/skills/iventoy/SKILL.md" = 110;
     ".agents/skills/job-scout-lane/SKILL.md" = 84;
@@ -49,6 +49,7 @@
     ".agents/skills/jev-mail-routing/SKILL.md" = 52;
     ".agents/skills/jevdecide/SKILL.md" = 171;
     ".agents/skills/knowledge-base/SKILL.md" = 197;
+    ".agents/skills/magicpatterns/SKILL.md" = 104;
     ".agents/skills/mail-alias/SKILL.md" = 83;
     ".agents/skills/mail-archive/SKILL.md" = 188;
     ".agents/skills/master-toon/SKILL.md" = 153;
@@ -96,6 +97,7 @@
     "modules/user/ai/skills/wsl-browser-controller/SKILL.md" = 74;
   };
   notes = {
+    ".agents/skills/vera/SKILL.md" = "Offload doctrine, scoped auth plane, browser plane and the additive home-manager layer — one page is the whole contract for a sandbox host whose misuse costs real build time; grew to 202 with the 2026-12-03 auth-plane and hm-layer sections upstream (e5cdad10) and the number is recorded here in the fix-forward.";
     ".agents/skills/tmux-pane-steward/SKILL.md" = "Pane steward doctrine: backoff ladder, cron self-driving conversion, standing-goal trigger, codification phase, stuck-cycle recovery, and the full pitfall catalog (detached-session paste drop, devin REPL exit, Enter swallowing). Grew 200->208 with the 2026-12-01/02 recovery entries, then 208->212 with the no-op-route close entry, and ->239 with the direnv SIGTTIN prompt, delphi lane session and freebuff bare-command entries; the 21-rule catalog then moved to references/pitfalls.md and the body returned to 222 with one index line per rule (212->222 recorded 2026-12-03: the roster-host rule and the STRICT-guard entries landed without their number). Each pitfall is a measured failure mode.";
   };
 in {

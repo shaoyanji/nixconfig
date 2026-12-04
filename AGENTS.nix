@@ -2733,42 +2733,33 @@
           modules = ["scripts/task/docs-build.sh" "hosts/lumi.nix"];
         };
         body = ''
-          Measured 2026-12-02: docs-build.sh exit 2 in 12.6 s at 336 MiB peak —
-          nix refuses task-list.json.drv with local builds disabled, no builder
-          answers, and the script names all three remedies itself. Not a defect:
-          the capability question was asked and answered. Exit: either lumi gains
-          a builder (a nixbuild-client decision the operator owns) or this note
-          stands as the permanent capability answer.
+          Measured 2026-12-02: exit 2 in 12.6 s, the script names all
+          three remedies itself. Exit: lumi gains a builder (operator
+          decision) or this stands as the permanent capability answer.
         '';
       };
       body = ''
-        Landed 2026-12-02: declarative restic job, tmpfs-only staging,
-        sentinel watchUnit. Drill half landed 2026-12-03 in cb9f588b
-        (shape in the summary); it activates on frieren's next switch.
-        Remaining operator preflight: sudoers-apply on lumi plus the key
-        check. Exit: first snapshot, drill green against real content.
+        Landed 2026-12-02/03: declarative restic job, tmpfs staging,
+        sentinel watchUnit, drill in cb9f588b. Measured 2026-12-04:
+        the first-ever pull failed before reaching lumi - see
+        lumi-offsite-backup-never-succeeded. Behind that fix the
+        operator preflight remains: the sudoers revision on lumi
+        (interactive, five minutes; the installed fragment predates
+        the tar pin and a spec revision is a deliberate passworded act):
 
-        Runbook — the sudoers revision (operator, interactive, five minutes).
-        The installed fragment (Dec 1) predates the tar pin, and lumi-control
-        sudoers-apply cannot revise it: its install is sudo -n by design, so
-        a spec revision is a deliberate passworded act. On lumi, as devji:
-
-          cd ~/Documents/nixconfig
           bash scripts/task/lumi-control.sh sudoers-spec > /tmp/90-devji
           /usr/sbin/visudo -cf /tmp/90-devji   # expect: parsed OK
           sudo install -m 0440 -o root -g root /tmp/90-devji /etc/sudoers.d/90-devji
-          # the one interactive step: devji's password at the prompt;
-          # group sudo covers it, verified 2026-12-03.
 
-        Verify both directions, then the exact staging shape:
+        Then verify both directions and the exact staging shape:
           sudo -n true    # silent — probe pass
           sudo -n id      # must answer: a password is required
           sudo -n /usr/bin/tar -cz -C / --ignore-failed-read etc/nix etc/cloudflared etc/ssh/ssh_host_ed25519_key etc/ssh/ssh_host_ed25519_key.pub var/lib/tailscale home/devji/.zeroclaw home/devji/vaults/personal home/devji/.config home/devji/.ssh/authorized_keys | wc -c
-          # expect millions of bytes, no prompt — this stream is exactly
-          # what frieren pulls over ssh, so bytes here mean the lane is live.
+          # millions of bytes, no prompt — this stream is exactly what
+          # frieren pulls, so bytes here mean the lane is live.
 
-        Afterwards: the 02:30 pull writes a snapshot (restic snapshots in
-        frieren's lumi repo) and the sudo err line leaves lumi's journal.
+        Afterwards: the 02:30 pull writes a snapshot and the sudo err
+        line leaves lumi's journal. Exit: first snapshot, drill green.
       '';
     };
     egress-lanes-research = {
@@ -3425,21 +3416,11 @@
         docs = ["AGENTS.md" "docs/task-control-plane.md"];
       };
       body = ''
-        Measured 2026-10-22, not inferred: `cd ~ && task --list` exits **203** on frieren with
-        `Found multiple tasks (load-env) included by "nixconfig"`, because `~/Taskfile.yml` defines
-        `load-env` while `Taskfile.yml:301` does too and the include uses `flatten: true`. On scratch the
-        file is absent, so `task` and `task -g` both exit **100** (`No Taskfile found`).
-
-        Why it went unnoticed: nothing writes the file. `git ls-files` has no home-level Taskfile and no
-        `.nix` module emits one, so it exists only where someone made it by hand — and the two working
-        paths (`task -t ~/Documents/nixconfig/Taskfile.yml`, or running inside the clone) kept the shim
-        out of daily use. `AGENTS.md` described it as an invariant anyway; that section is now corrected.
-
-        A declarative version has to clear three things, which is why this is open: `dir:` must be the
-        host's *actual* checkout (`~/Documents/nixconfig` is a home-manager store symlink on scratch,
-        read-only), it must not redefine a flattened name such as `load-env` (use a prefixed/namespace
-        include instead of `flatten: true`), and it needs a gate that runs `task --list` in `$HOME` so a
-        collision cannot ship. Exit criteria: that gate passes on every active host the module serves.
+        Measured 2026-10-22: the hand-made `~/Taskfile.yml` collided
+        with the flattened include (exit 203 on frieren) or was absent
+        entirely (exit 100 on scratch); nothing wrote it, and the two
+        working paths (`task -t <repo>`, running inside the clone) kept
+        the shim out of daily use.
 
         Delivered 2026-11-20: `modules/user/task-shim.nix` emits `~/Taskfile.yml`
         through `home.file` (fleetHost-gated like AGENTS.md) from the single
@@ -8839,6 +8820,34 @@
         unit exits 0 and the ledger's job reads success because it is true,
         verified by `restic snapshots` aging forward. Exit command shape:
         `journalctl -u restic-backups-frieren-burgernas.service --since today`.
+      '';
+    };
+
+    lumi-offsite-backup-never-succeeded-2026-12-04 = {
+      title = "restic-backups-lumi-offsite is broken since inception: tar missing, hostname lumi unresolvable";
+      kind = "open";
+      status = "OPEN";
+      priority = "P2";
+      date = "2026-12-04";
+      summary = "The new lumi-offsite backup job ran for the first time 2026-12-04 02:30 and failed in 97s: its backupPrepareCommand has no tar in PATH and cannot resolve hostname lumi. No offsite copy of lumi exists. Its WoL side effect pre-warms the NAS for the 02:45 burgernas run.";
+      refs = {
+        hosts = ["frieren" "lumi"];
+        modules = ["hosts/frieren/infra-stack.nix"];
+      };
+      body = ''
+        First-ever run measured in frieren's journal 2026-12-04
+        02:30: WoL fires, then the prepare dies twice - "tar: command
+        not found" (not in the unit's path) and "ssh: Could not
+        resolve hostname lumi" (use the tailnet IP or magic DNS).
+        No offsite copy of lumi has ever been written.
+
+        Hidden dependency: this unit's WoL pre-warms BurgerNAS 15 min
+        before the 02:45 burgernas snapshot - measured tonight: port
+        open in 2s vs 42s cold, key auth succeeds, boot race gone.
+        Fixing this unit must keep the WoL first; disabling it brings
+        the cold-boot race back (the 1827cd07 probe covers that once
+        deployed). Repair: tar into the unit path, resolve lumi by
+        tailnet IP, force one manual run, read the ledger row.
       '';
     };
 

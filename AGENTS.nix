@@ -2789,20 +2789,23 @@
     };
 
     lumi-hermes-key-rotation-2026-12-04 = {
-      title = "Verify frieren's private half before lumi activates";
+      title = "Backup-pull auth is the fleet CA, byte-exact verified";
       kind = "open";
-      status = "OPEN";
+      status = "DELIVERED";
       priority = "P1";
       date = "2026-12-04";
       links = ["lumi-no-backup-open-2026-12-02"];
-      summary = "139f831c rotated only the public half of the backup-pull key; no private-half deployment exists in the record. lumi drops the old key at the next activation — if frieren's id_ed25519 is the old pair, the 02:30 pull dies at ssh auth.";
+      summary = "The rotation worry was mis-framed: frieren authenticates by certificate, and the sops CA private half derives byte-exact to lumi's trusted CA. The 02:30 pull cannot die at ssh auth for want of the rotated key.";
       refs = {
-        modules = ["modules/config/authorized-keys.nix" "hosts/frieren/infra-stack.nix"];
+        modules = ["modules/config/authorized-keys.nix" "modules/ssh-ca.nix"];
       };
       body = ''
-        Exit: `ssh-keygen -y -f /home/devji/.ssh/id_ed25519` on frieren
-        matches `hermes-hosted-2026-12-04` — else rotate the private half or
-        revert before lumi activates. The 02:30 pull is the witness.
+        Resolution (backup-key-verify): all 25 authorized_keys fingerprinted,
+        none frieren — correct: sshd trusts trusted-user-ca.pub, and the sops
+        CA private key (the same secret shipped to frieren) derives
+        SHA256:bawMg+86gv6nFEjWROXBDL9gamFMgUIZcMUBn0Ktt1A identical. Pinned
+        id_ed25519 plus adjacent cert made the Dec 1-2 logins. Residual: cert
+        expiry, loud under pipefail.
       '';
     };
 

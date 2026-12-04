@@ -2813,21 +2813,28 @@
     };
 
     appflow-phantom-applied-archival-2026-12-04 = {
-      title = "53 phantom-applied rows: archive per-row, mail proof first";
+      title = "53 url-less discovered rows: tiered by mail evidence, most are real";
       kind = "open";
       status = "OPEN";
       priority = "P2";
       date = "2026-12-04";
-      summary = "53 discovered-* rows sit in stage applied with no apply_url; the Anduril instance proved the shape (a 2025 rejection misread as an application). Each row archives only against its outcome mail, through the guarded update — never bare, never bulk.";
+      summary = "53 discovered-* rows sit in applied with no apply_url; mail tiering refutes the phantom frame — 37 rows are confirmation-only real applications (missing url = import gap), 8 are security-code-only phantom candidates, 5 are company-aggregates one rejection does not close. Never bulk-reject.";
       refs = {
         modules = ["scripts/task/apps-db.sh"];
         tasks = ["apps:update" "apps:query"];
       };
       body = ''
+        Tiers (2026-12-04, 0/53 rows lack mail). C, 37 rows confirmation-only:
+        real, correctly applied — leave alone. S, 8 rows security-code-only,
+        no proof of submission — true phantom candidates: canonical-managed-posts,
+        hrtechx, graphcore, wikimedia-foundation, flexport, catapult-sports,
+        starburst, tailscale. R, 5 rows with negative-signal mail — canonical,
+        adyen, artefact, gitlab, clickhouse — but company-aggregates mixing
+        distinct roles: split per role, never archive the row.
         Route per row: outcome mail FIRST, then `apps:update -- <id> --status
         Rejected --expect-stage applied --next-action none`; `--dry` proves
-        the write, no outcome mail means wait. Exit: count zero, or each
-        remainder names why it is real.
+        the write, no outcome mail means wait. Exit: tier S resolved, tier R
+        split or justified, tier C untouched.
       '';
     };
 
@@ -3212,41 +3219,27 @@
       date = "2026-10-19";
       summary = "Mode: post-mortem on a verification habit, with a reproducible counter-example.";
       body = ''
-        **Mode:** post-mortem on a verification habit, with a reproducible counter-example.
-
         **Status:** cause identified; `AGENTS.md` verification protocol rewritten accordingly.
 
-        **Finding.** `AGENTS.md` prescribed `nix eval .#nixosConfigurations.<host>.config.networking.hostName`
-        as the "quick eval smoke test". That forces **one option** and type-checks nothing else, so it cannot
-        fail on a bad value anywhere else in the module tree. Paired with *"Never build without cause"*:
-        per-option evals ran ritually, proving nothing, and the build that would have caught a real error never ran.
+        **Finding.** `AGENTS.md` prescribed a single-option eval (`config.networking.hostName`) as smoke
+        test — it forces one option and type-checks nothing else, so per-option evals ran ritually,
+        proving nothing, and the build that would have caught the real error never ran.
 
-        **Counter-example.** The exact error that survived evals "passing" on four hosts, surfaced
-        only when a build forced the real toplevel:
+        **Counter-example.** Survived "passing" evals on four hosts, surfaced only at build:
+        `networkmanager.dispatcherScripts.*.type` is not of type `one of "basic", "pre-down", "pre-up"`,
+        value `"up"` — `nas-client.nix` used NetworkManager *event* names where the option accepts only
+        basic/pre-up/pre-down. Hard eval failure for every host on the desktop chain.
 
-        ```
-        error: A definition for option `networking.networkmanager.dispatcherScripts."[definition 1-entry 1]".type'
-        is not of type `one of "basic", "pre-down", "pre-up"'. Definition value: "up"
-        ```
-
-        `nas-client.nix` set `dispatcherScripts.*.type = "up"`/`"down"`. Those are NetworkManager *event*
-        names; the NixOS option only accepts `basic`, `pre-up`, `pre-down` (upstream's own example filters the
-        event from `$2` inside a `basic` hook). It was a hard eval failure for every host on the desktop chain.
-
-        **Fix — the phased model now in `AGENTS.md`:**
-
-        - **Pre-build:** `nix eval --raw .#nixosConfigurations.<h>.config.system.build.toplevel.drvPath`
-          instantiates the *whole* config — every option type — in seconds. Scoped to the hosts the change
-          reaches, batched into one bash loop; whole-system sweeps are for wiring changes, not habit.
-        - **Build:** once the closure changes, the build is the test — on the builder, never on the target.
-        - **Size:** `dev:closure:top|size|reduce` are build *preparation* (what is big, what will be fetched),
-          not verification. They read the store DB and prove nothing.
+        **Fix — the phased model now in `AGENTS.md`:** pre-build, force
+        `config.system.build.toplevel.drvPath` (whole config, every option type, seconds), scoped to
+        affected hosts; build is the test once the closure changes, on the builder never the target;
+        `dev:closure:*` is build preparation, not verification.
 
         > eval to catch a config error · build to prove a closure · size to plan a build
 
-        **Why it is not prod.** The habit, not the tool, was the defect; no gate enforces "did you force the
-        toplevel". `checks:quick` still runs four single-option evals — the cheapest improvement forces
-        those four toplevels instead, still seconds per host.
+        **Why it is not prod.** The habit, not the tool, was the defect; no gate enforces forcing the
+        toplevel — `checks:quick` still runs four single-option evals; the cheapest improvement forces
+        those four toplevels instead.
       '';
     };
     sloppiness-audit-2026-10 = {

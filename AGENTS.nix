@@ -453,11 +453,17 @@
         tasks = ["ops:health" "checks:sentinel:ledger"];
       };
       body = ''
-        Landed: delphi, lumi and frieren push; acf30620 enrolled the seven hosts that already hold a sops identity (aristotle, diogenes, fern, kellerbench, minyx, scratch, stark) with services.fleet-sentinel + profiles.sentinel-push. Excluded on purpose: guckloch and netbook have no NixOS sops plane, so declaring the bearer there would fail activation instead of pushing a row.
+        Landed: delphi, lumi, frieren, stark push; acf30620 enrolled seven sops-held hosts,
+        b40a8dcc netbook (TPM recipient). guckloch stays excluded: no sops identity.
 
-        Missing: first contact from the seven — checks:sentinel:ledger stays red until their first rows arrive — and the eisen/poseidon frontier (sentinel-push-eisen-poseidon-never-arrived: wired, no row ever; poseidon offline explains itself, eisen does not).
+        Eisen probe 2026-12-04: dark on every plane (no LAN, tailnet 1d stale, no ssh);
+        statically exonerated — wired since 2026-11-27 (25edb771), timer correct in eval
+        (3min+15min Persistent), both eisen age keys decrypt the token, tailscaled on,
+        zero contact in the ingest journal: it never knocked. Either its generation
+        predates the wiring (inert, self-heals) or true wired-but-silent — next boot convicts.
 
-        Exit: three hosts push for a week; a powered-off host shows `stale:>2h` rather than a missing row; ingest stays behind the existing vhost.
+        Exit: three hosts push for a week; a powered-off host shows `stale:>2h` rather than
+        a missing row; ingest stays behind the existing vhost.
       '';
     };
     sentinel-queue-probe = {

@@ -8843,30 +8843,30 @@
     };
 
     lumi-offsite-backup-never-succeeded-2026-12-04 = {
-      title = "restic-backups-lumi-offsite is broken since inception: tar missing, hostname lumi unresolvable";
+      title = "lumi-offsite: frieren half fixed in 2fd92df7; lumi sudoers pre-verified as the next blocker";
       kind = "open";
       status = "OPEN";
       priority = "P2";
       date = "2026-12-04";
-      summary = "The new lumi-offsite backup job ran for the first time 2026-12-04 02:30 and failed in 97s: its backupPrepareCommand has no tar in PATH and cannot resolve hostname lumi. No offsite copy of lumi exists. Its WoL side effect pre-warms the NAS for the 02:45 burgernas run.";
+      summary = "First run 2026-12-04 02:30 failed in 97s (no tar in the unit path, hostname lumi unresolvable). Both fixed in 2fd92df7 and compile-verified. Pre-verified the next layer: the exact remote command fails on lumi with 'a password is required' - the Dec-1 sudoers fragment predates the tar pin. No offsite copy of lumi exists yet.";
       refs = {
         hosts = ["frieren" "lumi"];
         modules = ["hosts/frieren/infra-stack.nix"];
       };
       body = ''
-        First-ever run measured in frieren's journal 2026-12-04
-        02:30: WoL fires, then the prepare dies twice - "tar: command
-        not found" (not in the unit's path) and "ssh: Could not
-        resolve hostname lumi" (use the tailnet IP or magic DNS).
-        No offsite copy of lumi has ever been written.
+        Verified 2026-12-04: the store-realized prepare carries
+        devji@100.110.93.14 and pinned gnutar, bash -n clean,
+        checks:host frieren green. The exact remote command measured
+        on lumi: sudo -n /usr/bin/tar demands a password - sudo -n
+        true passes (the spec's probe), id and install do not, so the
+        revision is the passworded act in lumi-no-backup-open's
+        runbook. Then the autoUpgrade tail, then one manual run
+        convicts or clears.
 
-        Hidden dependency: this unit's WoL pre-warms BurgerNAS 15 min
-        before the 02:45 burgernas snapshot - measured tonight: port
-        open in 2s vs 42s cold, key auth succeeds, boot race gone.
-        Fixing this unit must keep the WoL first; disabling it brings
-        the cold-boot race back (the 1827cd07 probe covers that once
-        deployed). Repair: tar into the unit path, resolve lumi by
-        tailnet IP, force one manual run, read the ledger row.
+        Hidden dependency: the unit's WoL pre-warms BurgerNAS for the
+        02:45 snapshot (2s vs 42s cold, boot race gone) - keep the
+        WoL first. Exit: sudoers revised on lumi, one run green,
+        first snapshot written.
       '';
     };
 

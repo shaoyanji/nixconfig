@@ -122,6 +122,7 @@ tasks:
       - task: checks:toon:tasks:test
       - task: checks:tasks
       - task: checks:apps:vendors:test
+      - task: checks:apps-send:test
       - task: checks:cv:ats:deployed:test
       - task: checks:cv:letter:test
       - task: checks:cv:published:test
@@ -2444,6 +2445,21 @@ tasks:
     desc: Fixture for checks:apps:vendors — http, mailto, duplicate, dropped vendor, doubled name, deleted rule
     cmds:
       - bash tests/apps-vendors/run.sh
+
+  checks:apps-send:test:
+    desc: Fixture for agents:apps:send — a missing recipient, a silent endpoint, and an opened gate
+    summary: >
+      `agents:apps:send` is the apps lane's only step that leaves the host,
+      and its two reads — a recipient the row or TO= names, a transport that
+      answers a connect inside 3 s — were proved by hand against the live
+      archive, a proof that expires when the row or the config moves. This
+      holds both reads still over a loopback archive and the real task: no
+      address exits 2 naming what it lacks, a silent endpoint exits 2 naming
+      host:port, and both agreeing opens the gate, where the row's hold stops
+      the send. A sentinel himalaya proves each case sent nothing. Loopback
+      only, ~2 s.
+    cmds:
+      - bash tests/apps-send-gate/run.sh
 
   checks:career:
     desc: Fixture for the career corpus — import, export, set, add and rm against a stub API

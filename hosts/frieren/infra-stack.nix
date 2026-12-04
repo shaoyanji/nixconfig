@@ -937,7 +937,26 @@ in {
         exit 1
       fi
 
-      sleep 2
+      # TCP-open is not auth-ready: on a cold DS220j sshd binds ~45s before it
+      # can answer a key exchange (the user homes live on the still-mounting
+      # /volume1), so a backup that starts at port-open dies at the handshake.
+      # Probe auth itself, same identity the sftp.command uses, BatchMode so a
+      # password prompt can never hang the unit unattended.
+      echo "Port open — probing SSH auth as devji@192.168.3.92..."
+      AUTH=0
+      for i in $(seq 1 30); do
+        if timeout 10 ${pkgs.openssh}/bin/ssh             -i /root/.ssh/id_ed25519             -o BatchMode=yes             -o StrictHostKeyChecking=accept-new             devji@192.168.3.92 true 2>/dev/null; then
+          echo "SSH auth ready after $((i * 5))s of probing."
+          AUTH=1
+          break
+        fi
+        sleep 5
+      done
+
+      if [ "$AUTH" -ne 1 ]; then
+        echo "ERROR: BurgerNAS port open but key auth rejected for 150s — not a boot race, the key itself is broken." >&2
+        exit 1
+      fi
     '';
     backupCleanupCommand = ''
       echo "=== [$(date)] BurgerNAS backup finished. NAS will shut down at DSM scheduled 04:00. ==="

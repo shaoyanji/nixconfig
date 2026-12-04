@@ -60,16 +60,13 @@ tasks:
     desc: Add one application — flags, no JSON (task apps:add -- --company C --role R [--apply-url U] [--expect-stage S])
     summary: >
       The everyday write path, and the only one that can name a role: `update`
-      writes the status and the next action, so a placeholder role is fixed
-      here or not at all. `--company` and `--role` are required; the id defaults
-      to a slug of the two, so a re-run updates the same row instead of
-      duplicating — pass `--id` to reuse an id the scan already chose. A new id
-      needs no guard; an existing one is an overwrite and takes
-      `--expect-stage <stage>` or `--if-status <12 hex>`, the same pair `update`
-      accepts, plus `--force` or `--dry`. Status defaults to `lead` and the
-      stage follows the status, the same rule the hourly sync applies. For a
-      record a tool already produced as JSON, `apps:upsert` takes the object on
-      stdin or from a file.
+      writes status and next action, so a placeholder role is fixed here or
+      not at all. `--company` and `--role` are required; the id is a slug of
+      the two, so a re-run updates the same row — `--id` reuses a scan's slug.
+      A new id needs no guard; an existing one is an overwrite and takes
+      `--expect-stage` or `--if-status`, plus `--force` or `--dry`. Status
+      defaults to `lead` and the stage follows. A ready JSON record goes to
+      `apps:upsert` on stdin or a file.
     cmds:
       - FORMAT="{{.FORMAT | default "toon"}}" {{.APPS_DB}} add {{.CLI_ARGS}}
 

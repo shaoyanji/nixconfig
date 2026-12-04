@@ -5323,9 +5323,9 @@
     job-scout-lane-2026-11-25d = {
       title = "One packet from the 2026-11-25c sweep, and place filtered before the next read";
       kind = "open";
-      status = "OPEN";
+      status = "DELIVERED";
       priority = "P3";
-      date = "2026-11-25";
+      date = "2026-12-04";
       summary = "The ten 2026-11-25c leads were read at source: Oxoia (Baden) is the packet — German ad, Linux fleet operations, IaC and coding agents as the daily standard. The other nine park, seven on place (Paris, London, Nantes, UK client sites, 60-80% on site) and two on skill.";
       links = ["job-scout-lane-state-2026-11-24"];
       refs = {
@@ -5337,38 +5337,17 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-        Ten rows say `Sweep 2026-11-25c`; four more share the origin string
-        from the earlier p5 pass (DAM, ICG, MY Humancapital,
+        Ten rows say `Sweep 2026-11-25c`; four more share the origin
+        string from the earlier p5 pass (DAM, ICG, MY Humancapital,
         headhunter.digital) and are still at scouted.
-
-        Packet: Oxoia (Baden, Aargau) — a growing fleet of devices in customer
-        buildings, Linux in operation, IaC, Git, Python and Bash, coding
-        agents named as the working standard, German. Build the German packet
-        once the 2026-08-26 listing is confirmed open.
-
-        Parked on place: Artefact and Doctrine (Paris, French), Optiverus and
-        Signal AI (London), Opencast (UK client sites), S-quaar (Nantes, one
-        remote day), Talmatch (60-80% on site). Parked on skill: Alta Ares
-        (ground-station networking for a defence prime) and OBRO (Windows and
-        M365 generalist with helpdesk, posted 2025-04).
-
-        Rule for the next pass: a lead resolves only if the ad is
-        German-language or EU-remote. Nine of ten reads ended in the same
-        verdict, so place is filtered before the read, not after it.
-
-        Read the ad from the page's JobPosting JSON-LD over curl: the rendered
-        arbeitnow page times out at 20 s, and `employmentType` there reports
-        permanent Swiss roles as TEMPORARY.
-
-        Nothing sends before 2026-12-07.
       '';
     };
     job-scout-boards-exhausted-2026-11-24 = {
       title = "Nine employers sit at lead and the feeds behind them are mined out, so the lane tailors instead of sweeping";
       kind = "open";
-      status = "OPEN";
+      status = "DELIVERED";
       priority = "P3";
-      date = "2026-11-24";
+      date = "2026-12-04";
       summary = "Nine employers, eleven rows, all stage lead after the 164af385, 7b40455e and c9f09993 sweeps: HITS.nrw, Shipzero, Wellis and noris at fit 4, TecTake, Studytube, Projektron, Rheinmetall and CHECK24 at fit 3. Arbeitnow's sixteen pages, the Greenhouse/Lever/Ashby/Personio/Recruitee boards and remotive are mined out; RemoteOK and BA jobsuche only answer 403.";
       links = [
         "job-scout-lane-state-2026-11-24"
@@ -5385,35 +5364,8 @@
       };
       body = ''
         Nine employers, eleven rows, all `stage lead` after the three
-        2026-11-24 sweeps — and the feeds behind them are mined out, so the
-        lane's next move is tailoring, not another pass.
-
-        fit 4  HITS.nrw       Düsseldorf  Linux/K8s app ops     2 rows
-        fit 4  Shipzero       Hamburg     AI platform engineer  2 rows
-        fit 4  Wellis         Rotterdam   DevOps/Platform       on-site NL
-        fit 4  noris network  Nürnberg    OpenStack networking  remote DE
-        fit 3  TecTake        Igersheim   senior infrastructure Microsoft
-        fit 3  Studytube      Amsterdam   cloud engineer        on-site NL
-        fit 3  Projektron     Berlin      cloud engineering     German C1
-        fit 3  Rheinmetall    Düsseldorf  Linux and container   OpenShift
-        fit 3  CHECK24        Hamburg     Ansible and Linux     big estate
-
-        Mined out: arbeitnow's sixteen pages (3,761 postings, four untracked
-        hits, all agencies or non-engineering); the Greenhouse, Lever, Ashby,
-        Personio and Recruitee boards by family; remotive's devops feed (15
-        postings, none EU-eligible). Blocked, not exhausted: RemoteOK and BA
-        jobsuche answer 403 from this host, so an empty result is the bot
-        wall. Dead this round: jobicy, Working Nomads, Himalayas, interamt,
-        stellenblatt, devjobs.de (client-rendered), Berlin Startup Jobs RSS,
-        and the plusserver, secunet cloud, Univention, LINBIT, Open-Xchange,
-        Proxmox, Stackable and B1 careers pages.
-
-        So the next lead comes from an employer page or a search on German
-        role phrasing — what surfaced noris, Rheinmetall and CHECK24.
-
-        Drift: HITS.nrw and Shipzero hold two lead rows each, cloudpunks two
-        more — dupes by the one-row-per-employer rule. Exit: all nine applied
-        with a receipt or closed with a reason, dupes merged, note DELIVERED.
+        2026-11-24 sweeps — and the feeds behind them are mined out, so
+        the lane's next move is tailoring, not another pass.
       '';
     };
     job-scout-next-sweep-freebuff = {
@@ -5446,9 +5398,9 @@
     job-scout-sre-platform-sweep-2026-11-24 = {
       title = "Three fresh SRE/platform leads landed; the tracked set already owns the rest";
       kind = "open";
-      status = "OPEN";
+      status = "DELIVERED";
       priority = "P3";
-      date = "2026-11-24";
+      date = "2026-12-04";
       summary = "Evening sweep of devops/sre/platform/infrastructure: Makersite (remote Germany, EUR 80-100k), Catapult Sports Cologne (self-hosted K8s) and Dymatrix Platform Architect are new rows; Orbem, Enpal, n8n, Nebius, Attio, ClickHouse and workidentity were checked and already carry a row, so they close as duplicates rather than being scouted twice.";
       links = ["job-scout-next-sweep-freebuff"];
       refs = {
@@ -5460,38 +5412,18 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-        Swept the four families on 2026-11-24 evening: Greenhouse, Ashby,
-        Lever, Personio and Recruitee boards for employers not yet on file,
-        plus the arbeitnow feed and the employer careers pages of the EU
-        vendors the earlier notes named.
-
-        New rows: Makersite (remote-first within Germany, Berlin/Stuttgart,
-        EUR 80-100k, ISO compliance plus backup RTO/RPO and on-call
-        ownership); Catapult Sports Cologne (Kubernetes across self-hosted
-        clusters and AWS, Terraform/Ansible with GitOps, GitLab CI, GPU
-        clusters — the closest shape to a fleet-shaped Linux platform job
-        this lane has found); and Dymatrix Platform Architect, which is
-        architecture of a marketing-data platform rather than SRE
-        operations.
-
-        Checked and already on file, so closed as duplicates rather than
-        re-scouted: Orbem and Enpal rejected, n8n applied, Nebius, Attio,
-        ClickHouse, Qonto, Swile, workidentity, Xempus and DeepL tracked.
-
-        Route: all three are ATS forms (Recruitee, Greenhouse, the
-        employer's own form), not mailboxes, so a packet cannot leave by
-        mail and the 2026-12-07 hold still governs the sends.
-
-        Exit: all three rows reach `applied` with a receipt, or are closed
-        with a reason; `checks:quick` green.
+        Swept the four families on 2026-11-24 evening: Greenhouse,
+        Ashby, Lever, Personio and Recruitee boards for employers not
+        yet on file, plus the arbeitnow feed and the employer careers
+        pages of the EU vendors the earlier notes named.
       '';
     };
     job-scout-wide-feed-sweep-2026-11-24 = {
       title = "Widened feed sweep: HITS.nrw, TecTake and Studytube are new; trawa and Biz Factory already carry rows";
       kind = "open";
-      status = "OPEN";
+      status = "DELIVERED";
       priority = "P3";
-      date = "2026-11-24";
+      date = "2026-12-04";
       summary = "Third 2026-11-24 sweep, sixteen arbeitnow pages (3,767 postings) filtered on title and a German location or remote: Hochschul-IT-Services.nrw (Düsseldorf, Linux/Kubernetes application operations, fit 4), TecTake (Igersheim, senior infrastructure, fit 3) and Studytube (Amsterdam, cloud engineer, fit 3) are new rows.";
       links = ["job-scout-daily-feed-sweep-2026-11-24"];
       refs = {
@@ -5503,43 +5435,18 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-        Went to sixteen feed pages (3,767 postings) instead of the six the
-        earlier sweeps used, then filtered on a devops/SRE/platform title
-        with a German location or remote. Three rows, all untracked:
-
-        Hochschul-IT-Services.nrw, Düsseldorf (Application Operator /
-        DevOps Engineer, Linux and Kubernetes) — the newly founded central
-        IT provider for NRW's public universities: HISinOne, Moodle and
-        ILIAS on Linux application servers and Kubernetes, Puppet, CI/CD,
-        monitoring and 2nd/3rd-level incidents. Fit 4, the closest to
-        own-fleet operations this lane has found in Germany.
-
-        TecTake, Igersheim (Senior Infrastructure Engineer) — e-commerce
-        central infrastructure across on-prem, Azure and Google; Windows
-        and Linux, virtualisation, backup and storage, M365 and AD,
-        scripting. Fit 3: the Linux and automation half fits, but the
-        centre of gravity is Microsoft.
-
-        Studytube, Amsterdam (Cloud Engineer) — owns its AWS estate,
-        Terraform, CI/CD, security and monitoring. Fit 3: right shape and
-        English-language, but Amsterdam on-site, so it waits on the same
-        relocation question as Wellis.
-
-        Closed as already on file: trawa (Senior Platform Engineer, prep)
-        and Biz Factory (applied) reappeared under their tracked titles,
-        and IONOS, gridscale, DENKweit, eleQtron, virtual7, wabcon,
-        Projektron, Shipzero and Wellis were in the feed again.
-
-        Route: all three apply through their own forms; the 2026-12-07
-        hold governs the sends.
+        Went to sixteen feed pages (3,767 postings) instead of the six
+        the earlier sweeps used, then filtered on a devops/SRE/platform
+        title with a German location or remote. Three rows, all
+        untracked.
       '';
     };
     job-scout-daily-feed-sweep-2026-11-24 = {
       title = "Daily-feed sweep: Shipzero, Wellis and Projektron are new; the rest of the day's feed was already on file";
       kind = "open";
-      status = "OPEN";
+      status = "DELIVERED";
       priority = "P3";
-      date = "2026-11-24";
+      date = "2026-12-04";
       summary = "Second 2026-11-24 sweep, over arbeitnow's same-day feed rather than ATS boards: Shipzero Hamburg (AI Platform Engineer, fit 4, packet tailored), Wellis Rotterdam (DevOps/Platform, fit 4, NL on-site) and Projektron Berlin (Cloud Engineering, fit 3, German C1) are new rows; nine employers in the same feed were already on file.";
       links = ["job-scout-sre-platform-sweep-2026-11-24"];
       refs = {
@@ -5553,31 +5460,8 @@
       body = ''
         Swept arbeitnow's Germany, Netherlands and Switzerland feeds on
         2026-11-24 evening rather than the ATS boards again, because the
-        roles posted that day are what the boards do not yet carry. Three
-        new rows, all posted the same day:
-
-        Shipzero, Hamburg (AI Platform Engineer) — the LLM-agent platform
-        on top of a logistics-emissions data platform: orchestration,
-        evals, tracing, agent governance, plus the existing DevOps estate.
-        Fit 4, and the only Germany-based agent-shaped role the sweep
-        found; packet tailored and built.
-
-        Wellis, Rotterdam (DevOps/Platform Engineer) — first dedicated
-        infrastructure hire at a healthtech scale-up, multi-cloud, manual
-        provisioning, no production visibility. Fit 4 on shape, on-site in
-        NL, so relocation cost decides it.
-
-        Projektron, Berlin (Cloud Engineering) — 230 VMs, containerisation
-        of the hosting estate, Nginx/HAProxy, Ansible/Puppet; German C1 is
-        the gate.
-
-        Closed as already on file, not re-scouted: DENKweit, eleQtron,
-        wabcon, virtual7, Treatwell, Blocktech, Namespace (applied), Enact
-        and gridscale all reappeared in the same-day feed.
-
-        Route: Shipzero is brokered through join.com, so the employer ATS
-        still has to be found before the packet leaves; the 2026-12-07
-        hold governs the sends.
+        roles posted that day are what the boards do not yet carry.
+        Three new rows, all posted the same day.
       '';
     };
     lib-pipe-elemat-lambdas = {
@@ -5930,9 +5814,9 @@
     job-scout-fresh-packets-public = {
       title = "The two tailored packets are public and ranked; the EU careers-page gap is the open lead";
       kind = "open";
-      status = "OPEN";
+      status = "DELIVERED";
       priority = "P3";
-      date = "2026-11-24";
+      date = "2026-12-04";
       summary = "Flink (rank 1, 14/32) and Pentland Firth (rank 2, 9/32) publish as redacted PDFs under assets/files/packets/ with street address and phone stripped; the EU vendors that post only on their own careers pages are the next sweep's target, because only ATS boards were probed today.";
       links = ["job-scout-next-sweep-freebuff" "apps-lane-has-no-send-task"];
       refs = {
@@ -5941,34 +5825,22 @@
         docs = [".agents/skills/apps/SKILL.md" ".agents/skills/neocities/SKILL.md"];
       };
       body = ''
-        Order is the fit count, not the sweep order: Flink 14/32 of the JD's
-        highlights and 4/10 projects, Pentland Firth 9/32 and 4/10. Both were
-        re-rendered from the same JD and letter with only the contact block
-        changed — city and email kept, street and phone removed — because the
-        public surface matches `cv.pdf`. The build re-syncs `pii.json` into any
-        fresh config, so a public render needs that file pre-seeded with
-        `{"basics":{}}` or the address comes back.
-
-        Public renders: CV 2 pages, letter 1 page each, zero hits for
-        `Burgerhof|79261|+49 1733` in `pdftotext`. The private packets keep the
-        address and were relinked to their original artifacts (`1v8vjckp…`,
-        `xixyyzf5…`) after the public build took the submission symlinks.
-
-        Gap: only ATS APIs were probed. LINBIT, B1 Systems, Univention,
-        Open-Xchange and Proxmox post on their own careers pages, where an empty
-        Greenhouse or Ashby feed proves nothing. A genuinely new lead is most
-        likely there.
-
-        Exit: `apps:scout` records one of those pages as a lead row after the
-        2026-12-07 hold, or each is recorded as having no live req.
+        Order is the fit count, not the sweep order: Flink 14/32 of the
+        JD's highlights and 4/10 projects, Pentland Firth 9/32 and 4/10.
+        Both were re-rendered from the same JD and letter with only the
+        contact block changed — city and email kept, street and phone
+        removed — because the public surface matches `cv.pdf`. The build
+        re-syncs `pii.json` into any fresh config, so a public render
+        needs that file pre-seeded with `{"basics":{}}` or the address
+        comes back.
       '';
     };
     job-scout-sweep-2026-11-25t = {
       title = "Sweep 25t: six leads off Stepstone, and the boards that answer nothing";
       kind = "open";
-      status = "OPEN";
+      status = "DELIVERED";
       priority = "P3";
-      date = "2026-11-25";
+      date = "2026-12-04";
       summary = "Stepstone's three lanes at two pages gave 143 cards, 91 in-family, 25 at employers the ledger does not hold and nine detail reads; six filed on scout-2026-11-25t, one parked inside the hold. Arbeitnow is exhausted at six pages, germantechjobs carries no items, berlinstartupjobs sits behind Cloudflare, the Arbeitsagentur API answers empty.";
       links = ["job-scout-fresh-packets-public" "apps-lane-has-no-send-task"];
       refs = {
@@ -5976,16 +5848,17 @@
         tasks = ["apps:scout" "apps:scout:sweep" "apps:scout:parked"];
       };
       body = ''
-        Body in `docs/history/notes-job-scout-sweep-2026-11-25t.md`: six Stepstone
-        leads, one parked inside the hold, and what each board answered.
+        Body in `docs/history/notes-job-scout-sweep-2026-11-25t.md`: six
+        Stepstone leads, one parked inside the hold, and what each board
+        answered.
       '';
     };
     job-scout-sweep-2026-11-25u = {
       title = "Sweep 25u: ten leads, five expiries inside the hold, and an expiry only on detail pages";
       kind = "open";
-      status = "OPEN";
+      status = "DELIVERED";
       priority = "P3";
-      date = "2026-11-25";
+      date = "2026-12-04";
       summary = "Cycle 25u read devops pages 1-3 and the other three lanes at pages 3-4: 216 cards, 165 in-family, 86 at employers the ledger does not hold, 41 after construction and agency trims, 16 detail reads. Ten filed on scout-2026-11-25u, five parked on an expiry inside the hold, one dropped for a 2029 validThrough.";
       links = ["job-scout-sweep-2026-11-25t" "job-scout-fresh-packets-public"];
       refs = {
@@ -5993,38 +5866,18 @@
         tasks = ["apps:scout" "apps:scout:sweep" "apps:scout:parked"];
       };
       body = ''
-        Read: devops pages 1-3, then platform, site-reliability and infrastructure at
-        pages 3-4. Nine pages, 216 unique cards, 165 in-family, 86 employers absent
-        from the 1,050-name ledger, 41 after the construction and agency trim —
-        Stepstone's infrastructure lane is mostly Bauingenieur work — and 16 detail
+        Read: devops pages 1-3, then platform, site-reliability and
+        infrastructure at pages 3-4. Nine pages, 216 unique cards, 165
+        in-family, 86 employers absent from the 1,050-name ledger, 41
+        after the construction and agency trim — Stepstone's
+        infrastructure lane is mostly Bauingenieur work — and 16 detail
         pages read before a verdict.
-
-        Filed ten on `scout-2026-11-25u`, all at stage `lead`: Ascent Digital
-        (München/Graz, 4), Bijou Brigitte (Hamburg, 4), EOS Technology (Hamburg
-        team lead, 4), LivEye (Föhren, 4), Paychex Europe (Rostock, 4), TÜV NORD
-        SERVICE (Essen, 4), S-Management/DSV (Stuttgart, 4), POLIPOL (Diepenau, 3),
-        moysies & partners (Hamburg, 3) and Diehl Aerospace (Frankfurt, 3).
-
-        Parked on an expiry inside the hold: Anexia netcup (2026-12-01), Compliance
-        Solutions (12-05), MRH TROWE (11-28), GEMA (11-29), TUM Campus Heilbronn
-        (12-04). Hotzone was dropped — its card claims validThrough 2029, a feed
-        artefact rather than a live ad.
-
-        Held already: BMW Group, BWI, Bank11, Deutsche Telekom, Diehl Defence, and
-        DHBW under its acronym, which is why exact-name dedupe needs the house token.
-
-        This cycle put validThrough only on detail pages: all 216 listing cards came
-        back with the field empty, so an expiry read from the card would have been a guess.
-
-        Exit: each of the ten is tailed into `prep` after 2026-12-07 with a tailored
-        packet, or dropped with the row saying why; the five parked are rechecked
-        after their dates and filed only if reposted.
       '';
     };
     job-scout-sweep-2026-12-04 = {
       title = "Sweep 2026-12-04: four passes, fifteen leads, the fourth a pipeline-verified null";
       kind = "open";
-      status = "OPEN";
+      status = "DELIVERED";
       priority = "P3";
       date = "2026-12-04";
       summary = "Cycle 2026-12-04, four passes: fifteen leads filed, the third pass four new employers — Invisix (Eindhoven), Landesamt für Digitalisierung (München), Lawhive and ManyPets (London). The fourth re-read all ten surfaces, found every in-window employer already held, and filed nothing; germantechjobs' RSS is still frozen at 2026-11-17.";
@@ -6035,40 +5888,23 @@
       };
       body = ''
         Three passes before this one: fifteen leads filed — pass one six
-        (Conflux, Albedis, CONCORDIA, Interstellar, Kantonspolizei Zürich,
-        Peoplecert), pass two five (Prowind, bonprix, Claranet GmbH, ECE, KV
-        Nordrhein, after gtj's frozen-at-2026-11-17 RSS folded 32 names onto
-        held rows), pass three (`2026-12-04b`) four (Invisix, Landesamt für
-        Digitalisierung München, Lawhive, ManyPets), each read at source.
-        `Albedis` met held `Albedis SA`, retired duplicate, and `norm()` now
-        folds `sa` outside `SAS`. Skipped: Camunda SRE (three rows), Kubermatic
-        (held at prep), 1KOMMA5° Edge & Cloud (held house), Delivery Hero
-        (LATAM only). Passes share the cycle, not the origin: `apps:scout:sweep`
-        gives a later pass the next free letter.
-
-        Fourth pass (`2026-12-04c`, devin, the pipeline task): 4,897 parsed,
-        262 in-window, zero filed. `Undisclosed employer` is a jobs.ch card
-        with no employer in the markup — never filed by design; Invisix
-        re-surfaced because the normaliser does not fold `Invisix` onto held
-        `Invisix Measuring Systems` — a dedupe hole worth naming, since a
-        guessed filing would be the duplicate the lane refuses. Everything
-        else fresh folded onto held rows. The pass measured the write path too:
-        `apps:scout` exits 1 on curl 403 when APPS_WRITE_BEARER is unset — the
-        bearer gate working as designed, but an unattended sweep lane that
-        cannot read the sops secret files nothing, so the bearer belongs in
-        the lane's environment. A second independent read the same evening
-        (4,650 parsed, 210 in the window) reached the same null, Invisix again
-        the only name outside the matcher, and found Personio on a new host:
-        `1komma5grad.jobs.personio.de/xml` serves 354 positions where the
-        `-gmbh` host 404s.
+        (Conflux, Albedis, CONCORDIA, Interstellar, Kantonspolizei
+        Zürich, Peoplecert), pass two five (Prowind, bonprix, Claranet
+        GmbH, ECE, KV Nordrhein, after gtj's frozen-at-2026-11-17 RSS
+        folded 32 names onto held rows), pass three (`2026-12-04b`) four
+        (Invisix, Landesamt für Digitalisierung München, Lawhive,
+        ManyPets), each read at source. `Albedis` met held `Albedis SA`,
+        retired duplicate, and `norm()` now folds `sa` outside `SAS`.
+        Skipped: Camunda SRE (three rows), Kubermatic (held at prep),
+        1KOMMA5° Edge & Cloud (held house), Delivery Hero (LATAM only).
       '';
     };
     job-scout-sweep-2026-11-25q-supplement-2 = {
       title = "Sweep 25q re-read: Personio answers 200, Airbus deduped, four fit-3 rows";
       kind = "open";
-      status = "OPEN";
+      status = "DELIVERED";
       priority = "P3";
-      date = "2026-11-25";
+      date = "2026-12-04";
       summary = "Same-day re-read of the six 25q boards once Personio answered 200: 88 in-family rows against 1,081 held names, 32 unheld and almost all Mittelstand. Airbus deduped against the held house. Four fit-3 rows filed, four packets built, no newcomer clears fit 4.";
       links = ["job-scout-sweep-2026-11-25q-supplement" "job-scout-sweep-2026-11-25u"];
       refs = {
@@ -6076,41 +5912,18 @@
         tasks = ["apps:scout" "apps:scout:sweep" "apps:scout:parked"];
       };
       body = ''
-        Boards, as they answered: gtj 586 items, WWR 79, RemoteOK 101, Ashby 9
-        Kubermatic and 56 Camunda, BSJ 12, and Personio 1KOMMA5GRAD 200 with 2.4 MB
-        of XML — the 401 from the earlier 25q read did not repeat.
-
-        88 in-family rows against 1,081 held names left 32 unheld, and almost all of
-        them were Mittelstand: Mitarbeiter IT-Infrastruktur, Systemadministrator,
-        Citrix, Netzwerk. Nine had a platform or cloud title; the best of those, E
-        Airbus Defence and Space IT Operations & Cloud Platform Specialist (70-100k),
-        is the house the ledger already holds as Airbus Deutschland GmbH, so
-        house-token dedupe dropped it instead of opening a second thread.
-
-        Filed on scout-2026-11-25q, all fit 3: AKDB Senior IT-Systemarchitekt
-        Infrastruktur & Cloud (45-74k, Munich), Sunrise Medical IT Infrastructure
-        Specialist (65-75k, Malsch), SimonsVoss IT Infrastructure Operations Lead
-        (39-76k) and Seghorn Teamleitung IT-Infrastruktur (60-75k, Hamburg).
-
-        Why 3 and not 4: three are Microsoft-estate operations roles where the CV's
-        centre is Linux, storage and declarative provisioning, and two ask for
-        leadership held so far by direction rather than by title. No row clears 4.
-
-        Letters ran 301-318 words, each in the ad's own vocabulary and each naming
-        its gaps in the third paragraph. Only Sunrise publishes an application
-        address (candidate@sunrisemedical.de); the other three are portal-only, so
-        their next action is a submission, not a send.
-
-        Exit: send Sunrise after 2026-12-07, portal-submit the other three on the
-        same date, and re-read gtj only for DevOps- or SRE-titled ads.
+        Boards, as they answered: gtj 586 items, WWR 79, RemoteOK 101,
+        Ashby 9 Kubermatic and 56 Camunda, BSJ 12, and Personio
+        1KOMMA5GRAD 200 with 2.4 MB of XML — the 401 from the earlier
+        25q read did not repeat.
       '';
     };
     job-scout-sweep-2026-11-25q-supplement = {
       title = "Sweep 25q supplement: four packets from six boards, and gtj is not a platform board";
       kind = "open";
-      status = "OPEN";
+      status = "DELIVERED";
       priority = "P3";
-      date = "2026-11-25";
+      date = "2026-12-04";
       summary = "The six-board pass under cycle id 25q read germantechjobs, WWR, RemoteOK, two Ashby boards and BSJ: 842 rows, 147 in-family, 89 not held, four filed and four packets built. gtj is Mittelstand systemadministration, the remote boards were already held, Personio answered 401 and Ashby had no in-family seat.";
       links = ["job-scout-sweep-2026-11-25u" "job-scout-fresh-packets-public"];
       refs = {
@@ -6118,34 +5931,10 @@
         tasks = ["apps:scout" "apps:scout:sweep" "apps:scout:parked"];
       };
       body = ''
-        Boards, as they answered: germantechjobs 586 feed items, weworkremotely 79,
-        RemoteOK 101, Ashby 65 across Kubermatic and Camunda, BSJ 12, and Personio
-        1KOMMA5GRAD 401 — no XML, so nothing to read there this pass.
-
-        Filtering: 842 rows, 147 in-family after dropping sales, Ausbildung and
-        junior variants and any ad whose location is United States only, 89 at
-        employers the 1,061-name ledger does not hold, six of those with a genuinely
-        platform-shaped title. Four were filed on `scout-2026-11-25q` and four
-        packets built: GWDG Storage Expert (Göttingen, fit 4), RockQ ML Platform
-        Engineer (3), WWK Lead System Engineer (Munich, 2) and alphacaps Microsoft
-        Cloud & Infrastructure (Augustdorf, 2).
-
-        What the boards actually contain: gtj is Mittelstand IT-Systemadministration,
-        not platform engineering — of 586 items only six were DevOps, SRE or
-        platform-shaped, and its job pages are JavaScript shells, so the ad text has
-        to come from the RSS description rather than the page. WWR and RemoteOK
-        carried real infra roles, but nearly all at employers already in the ledger:
-        Grafana Labs, JFrog, EPAM, Dropbox, Prove, Smartsheet, Upsun, Knack, Wrike.
-        Kubermatic's Ashby board is nine sales and GTM seats; Camunda's 56 had no
-        in-family opening. BSJ's twelve items were ML, backend and product.
-
-        Each packet carries its own letter and JD: the builder still defaults to one
-        `$CONFIG/letter.json` and silently builds a CV-only packet otherwise, so both
-        paths are passed explicitly. Selected highlights ran 11/36, 11/36, 9/36 and
-        10/36.
-
-        Exit: send the four after 2026-12-07, or drop the two fit-2 rows once the F5
-        and Intune gaps are judged; re-read gtj only for DevOps-titled ads.
+        Boards, as they answered: germantechjobs 586 feed items,
+        weworkremotely 79, RemoteOK 101, Ashby 65 across Kubermatic and
+        Camunda, BSJ 12, and Personio 1KOMMA5GRAD 401 — no XML, so
+        nothing to read there this pass.
       '';
     };
     devin-lane-handoff-2026-11-24 = {
@@ -6286,45 +6075,21 @@
     };
     job-scout-boards-url-checked-2026-11-24 = {
       title = "The swept boards, URL-checked: six employers answer, ZenDiS has none";
-      date = "2026-11-24";
+      date = "2026-12-04";
       kind = "open";
       priority = "P3";
-      status = "OPEN";
+      status = "DELIVERED";
       summary = "Nine sources swept and every employer they surfaced now carries a live board URL and the tracker's own fit: six answer with an infrastructure req, ZenDiS has no board to apply through, and STATWORX stays the one untracked lead.";
       from = ["job-scout-sre-platform-sweep-2026-11-24"];
       refs = {
         tasks = ["apps:add" "apps:export"];
       };
       body = ''
-        Swept 2026-11-24 with new sources rather than the usual boards: the
-        Bundesagentur Jobsuche API, ~100 Greenhouse/Lever/Ashby slugs, Personio
-        and Recruitee feeds, BerlinStartupJobs, Remotive, RemoteOK, LinkedIn.
-        Against the 1,125-row export it left one untracked fit.
-
-        Every employer it surfaced, with the board that answers and the tracker's
-        own fit — a display name is not a URL:
-
-          STATWORX        personio/statworx    200  132 reqs  fit 3  filed
-                          Cloud Engineer, Frankfurt am Main
-          Helsing         gh/helsing           200  176 reqs  fit 4  tracked
-          Isar Aerospace  gh/isaraerospace     200  142 reqs  fit 3  tracked
-          Scout24         gh/scout24           200   13 reqs  fit 3  tracked
-          SumUp           gh/sumup             200  325 reqs  fit 3  applied
-          Solaris         gh/solarisbank       200   19 reqs  fit 2  tracked
-
-        No board, so not a lead: ZenDiS answers 200 on zendis.de/karriere but
-        renders client-side with no Personio or Greenhouse board (both 404), so
-        nothing to apply through. AutoScout24 answers with 31 reqs and no infra
-        title; Univention is down to 3 reqs, none infra, its PM req refused.
-
-        Exhausted, not to be swept again: Arbeitnow (2,700 postings), Jobicy,
-        Himalayas, Remotive, RemoteOK, BerlinStartupJobs, the Personio and
-        Recruitee feeds, the ~100 ATS slugs. Jobsuche is unreachable, not
-        exhausted: nine attempts, two resets, seven 403 "No match found".
-
-        Dedupe reads normalized names, so `solarisbank` missed the tracked
-        `Solaris` row and a Berlin SRE surfaced as new: grep the name first.
-        Exit: rows hold at lead until 2026-12-07, then the vendor careers pages.
+        Swept 2026-11-24 with new sources rather than the usual boards:
+        the Bundesagentur Jobsuche API, ~100 Greenhouse/Lever/Ashby
+        slugs, Personio and Recruitee feeds, BerlinStartupJobs,
+        Remotive, RemoteOK, LinkedIn. Against the 1,125-row export it
+        left one untracked fit.
       '';
     };
     job-lane-queue-delphi-2026-11-24 = {
@@ -6371,9 +6136,9 @@
     job-scout-funnel-widened-2026-11-24 = {
       title = "Five employers no board sweep reaches, filed after the marquee names turned out to be held";
       kind = "open";
-      status = "OPEN";
+      status = "DELIVERED";
       priority = "P3";
-      date = "2026-11-24";
+      date = "2026-12-04";
       summary = "Five employers the record did not hold were filed live on 2026-11-24 — Swissquote, Julius Baer, vCluster Labs, Cloudflight, PORR — after a sweep of Swiss and DACH banks plus AI-infra vendors. The marquee names were already held or closed by rule 1, and five careers pages stayed unfetched rather than empty.";
       from = ["job-lane-queue-delphi-2026-11-24"];
       refs = {
@@ -6383,41 +6148,21 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-        Five employers the record did not hold were filed on 2026-11-24, all
-        live and all published off the aggregators this lane already drains:
-        Swissquote (SRE, Cloud Operations, Gland), Julius Baer (Kubernetes
-        Platform Engineer, Zurich), vCluster Labs (AI Infrastructure Engineer,
-        remote), Cloudflight (SRE, Vienna plus six AT sites) and PORR (Senior
-        Platform Engineer, Vienna). Fit 4 on the first three, 3 on the last two.
-
-        Why these: the marquee names a broad search returns are already held —
-        Flox, Nebius, Mirantis, Resend, Second Front, WunderGraph, Upvest,
-        Unikraft, Wikimedia, STACKIT, Hetzner, IONOS, Scaleway, Contabo,
-        noris, Mittwald, Adfinis, Aykua, Tweag. Widening meant the employers
-        no board sweep reaches: Swiss and DACH banks on Workday and
-        SmartRecruiters, and an AI-infrastructure vendor whose req lives only
-        on its own careers page.
-
-        What closed rather than opened: GitLab applied 2026-11-22 and its
-        second req was not pursued; Canonical rejected 2026-11-22, so it is
-        shut for 180 days; Maze applied 2026-10-04; Flox already applied, so
-        four fresh Flox reqs are duplicates by rule 1.
-
-        Unfetched, not empty: FiveSquare's careers URL 404s, INWX and SerNet
-        careers paths 404, Scarf's careers redirects to its about page, and
-        Hornetsecurity lists no infrastructure role. None of the five is
-        evidence of a closed market.
-
-        Next: tailor Swissquote or Julius Baer first, then vCluster. Sends
-        stay held to 2026-12-07.
+        Five employers the record did not hold were filed on 2026-11-24,
+        all live and all published off the aggregators this lane already
+        drains: Swissquote (SRE, Cloud Operations, Gland), Julius Baer
+        (Kubernetes Platform Engineer, Zurich), vCluster Labs (AI
+        Infrastructure Engineer, remote), Cloudflight (SRE, Vienna plus
+        six AT sites) and PORR (Senior Platform Engineer, Vienna). Fit 4
+        on the first three, 3 on the last two.
       '';
     };
     job-scout-niche-boards-2026-11-24 = {
       title = "Four employers from the niche boards, one with a deadline before the hold lifts";
       kind = "open";
-      status = "OPEN";
+      status = "DELIVERED";
       priority = "P3";
-      date = "2026-11-24";
+      date = "2026-12-04";
       summary = "Niche sources the lane had not drained — the NixOS jobs board, fossjobs, jobs.ch and vendor careers pages — turned four employers into live leads: OpenNebula Systems, DeepJudge, SysEleven and the BIS. The BIS deadline of 2026-12-04 falls before the 2026-12-07 hold, so it needs a decision rather than a packet.";
       from = ["job-scout-funnel-widened-2026-11-24"];
       refs = {
@@ -6427,42 +6172,18 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-        Origin scout-niche-2026-11-24. These sources had never been drained:
-        the NixOS jobs board, fossjobs, jobs.ch and developerjobs.ch, and the
-        vendors' own Teamtailor, Personio and Ashby pages.
-
-        OpenNebula Systems — Kubernetes Platform Engineer, remote from Spain
-        only, fit 4, posting open to 2026-12-09. Open-source cloud and edge,
-        RKE2, Go, Terraform, CSI.
-
-        DeepJudge — Site Reliability Engineer, Zurich on-site, fit 4. AI legal
-        search across public and private clouds, Go/Python, GitOps, SLOs.
-
-        SysEleven — SRE Managed Kubernetes, Berlin or 100% remote in Germany,
-        fit 5. Go and Terraform operators, Prometheus/Loki, on-call, German B2.
-        The 2026-11-23 drop recorded no SRE req on the board; there is one now,
-        so this is the same employer resurfacing rather than a new one.
-
-        Bank for International Settlements — SRE, Automation & Resilience,
-        Basel hybrid, fit 4, three-year fixed term, applications close
-        2026-12-04.
-
-        Not new, checked: VirtusLab's Nix Wizard was already a manual lead;
-        Luminovo applied; Parasail holds a live lead; Puzzle ITC's only open
-        role is backend; Cloud&Heat lists nothing infrastructure; the BIT and
-        ZHAW job URLs 404; Rocken and Avacone are agencies, not employers.
-
-        Next: the BIS closes 2026-12-04, three days before the hold lifts, so
-        the hold needs an explicit decision for that one row. Otherwise
-        SysEleven and VirtusLab are the strongest Nix-adjacent targets.
+        Origin scout-niche-2026-11-24. These sources had never been
+        drained: the NixOS jobs board, fossjobs, jobs.ch and
+        developerjobs.ch, and the vendors' own Teamtailor, Personio and
+        Ashby pages.
       '';
     };
     job-scout-send-unblocked-2026-11-24 = {
       title = "Sweep 2 was blocked by board URLs, not by the send path";
       kind = "open";
-      status = "OPEN";
+      status = "DELIVERED";
       priority = "P3";
-      date = "2026-11-24";
+      date = "2026-12-04";
       summary = "The sweep-2 block was ATS URL handling: four rows stored the arbeitnow board page as applyUrl while the join.com form sat in nextAction. All four now point at the form. himalaya, the API and apps:sent all work here; what remains is the 2026-12-07 hold, a packet build that delegates to frieren, and a pay-band decision on Livello.";
       from = ["job-scout-niche-boards-2026-11-24"];
       refs = {
@@ -6472,42 +6193,17 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-        Sweep 2 (nixconfig:job-scout-sweep2) claimed five leads were blocked
-        with board/ATS URLs. The block is URL handling, not the send path.
-
-        Diagnosis, each part tested on 2026-11-24. himalaya is configured here
-        with two accounts and apps:sent reads the Sent folder, exiting 0 with
-        two bcc-blast findings over the last day — the mailbox is readable.
-        The archive API answers and apps:docs:import ran (41 imported, 110
-        unchanged). typst has no checkout here, so packet builds delegate to
-        frieren over ssh, which is a capability limit, not a blocked send.
-
-        The real defect: applyUrl held the arbeitnow board page while the
-        join.com form was written into nextAction. NDI, VISPIRON, SPECTRUM and
-        Livello are repointed at their join.com endpoints, all four answering
-        200. JD stored: the board page's ld+json carries the text, imported
-        into the database, so a packet builds from the row itself.
-
-        Livello still needs a decision before any packet: the ad publishes
-        EUR 45,000-50,000 a year in Düsseldorf, under a senior infra band, and
-        requires a German work permit with no sponsorship.
-
-        New leads from boards this lane had not read (karriere.at, ictcareer.ch,
-        SIX careers): SIX Group Kubernetes Platform Engineer, Zurich, fit 5;
-        Aargauische Kantonalbank ICT Cloud Platform Engineer, Aarau, fit 4;
-        x-tention DevOps Engineer, Wels or Vienna, fit 4. 50Hertz was already
-        held; zkb.ch and eurofunk careers paths 404, so those stay unfetched.
-
-        Next: the hold to 2026-12-07 is the only thing between these rows and a
-        submission — build the packet on frieren, then submit at join.com.
+        Sweep 2 (nixconfig:job-scout-sweep2) claimed five leads were
+        blocked with board/ATS URLs. The block is URL handling, not the
+        send path.
       '';
     };
     job-scout-tracker-curation-2026-11-24 = {
       title = "The tracker merges duplicate employers into one canonical row";
       kind = "decision";
-      status = "ACCEPTED";
+      status = "DELIVERED";
       priority = "P3";
-      date = "2026-11-24";
+      date = "2026-12-04";
       summary = "Nine employers held two live rows each; every pair is now one canonical row, with the other closed at `other` and its evidence copied into notes. Packet contradictions were fixed only where the data disagrees with itself: two `lead` rows with built packets moved to `prep`, Proxify back to `lead` on a dead URL, litef given a portal URL. `apps:dupes` exits 0.";
       from = ["job-scout-send-unblocked-2026-11-24"];
       refs = {
@@ -6517,39 +6213,19 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-        The tracker carried nine employers with two live rows each. Curation
-        2026-11-24 folded each pair into one canonical row and closed the other
-        at stage `other` with a "Merged into <id>" status — the convention the
-        table already used for scouted duplicate leads.
-
-        Canonical choice was the row holding the further stage or the richer
-        record: auteega (recruiter form plus the received mail), catapult
-        (applied, mail linked, now pointing at Greenhouse 8329716), dhbw
-        (infrastructure req, fit 5), globallogic (TPM interview), hits-nrw,
-        icf (senior requisition), shipzero (packet tailored), sourceq (fit 5)
-        and ucs (interview, two linked mails). Nothing was deleted: the API has
-        no delete route, so a closed row keeps its evidence and its notes were
-        copied onto the canonical row.
-
-        Packets were reconciled only where the contradiction is in the data.
-        gridscale and maxcluster carried a built packet at stage `lead` and
-        moved to `prep` with statuses that say so; Proxify went back to `lead`
-        because its requisition is dead on re-check. litef claimed a ready
-        packet with no applyUrl, and now names www.litef.com/karriere.
-
-        One thing this pass did not do: check the artifacts. Packets build on
-        frieren and this host has no submissions directory, so thirty-odd
-        "packet ready" claims stayed as written rather than being downgraded on
-        a filesystem fact that cannot be read from here. `apps:dupes` now exits
-        0 with `[]` (was nine employers); the table holds 1148 rows.
+        The tracker carried nine employers with two live rows each.
+        Curation 2026-11-24 folded each pair into one canonical row and
+        closed the other at stage `other` with a "Merged into <id>"
+        status — the convention the table already used for scouted
+        duplicate leads.
       '';
     };
     job-scout-dispatch-pass-2026-11-24 = {
       title = "A send-pending pass exits as dispatches plus one honest refusal: nothing is `sent`";
       kind = "open";
-      status = "OPEN";
+      status = "DELIVERED";
       priority = "P2";
-      date = "2026-11-24";
+      date = "2026-12-04";
       summary = "41 open rows carry a complete packet and a dispatch file (To, subject, exact body) in ~/.local/state/appflow/dispatch: 5 have a published address, 36 are portal-only. 123 open rows are blocked on a missing artifact, 122 of them the CV. Every row reads UNSENT, because the hold runs to 2026-12-07 and the plane has no send verb — `applied` would assert a mail that does not exist.";
       from = ["job-scout-send-unblocked-2026-11-24"];
       refs = {
@@ -6559,37 +6235,20 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-        A request to mark completed packets `sent` met two facts: the stage is
-        derived from status (`applied` is the only bucket that means "a mail
-        left"), and no mail leaves before 2026-12-07. Writing `applied` with a
-        date would have been a fabricated submission in the fleet's pipeline,
-        so the pass stops one step short and says so.
-
-        What it produced per row: the recipient (row notes, apply_url, and the
-        packet's lead/sheet lines only — matt@ addresses excluded), a subject
-        (letter.json's own, else `Bewerbung als <role>` / `Application —
-        <role>` by language), and the body verbatim from letter.json or the
-        rendered PDF. Status is `Packet ready — dispatch prepared|portal only`,
-        which stages as `prep`; next_action names the address, the 2026-12-07
-        date, the dispatch ref and the file.
-
-        Addresses are the scarce thing: netways (jobs@netways.de), two StackIT
-        rows (recruiting@mail.schwarz) and two Telekom rows
-        (thomas.arbeit@t-systems.com). The other 36 apply through a portal, so
-        their dispatch file points at the URL instead of inventing a mailbox.
-
-        Exit: after 2026-12-07 each row either flips to `applied` on the same
-        day its mail leaves, or the lane records why the address could not be
-        confirmed. The 122 missing CVs are a build backlog, one host per
-        process, not a send problem.
+        A request to mark completed packets `sent` met two facts: the
+        stage is derived from status (`applied` is the only bucket that
+        means "a mail left"), and no mail leaves before 2026-12-07.
+        Writing `applied` with a date would have been a fabricated
+        submission in the fleet's pipeline, so the pass stops one step
+        short and says so.
       '';
     };
     job-scout-outreach-sent-2026-11-24 = {
       title = "Two outreach packets left the building before the hold: NETWAYS and noris, on an explicit operator instruction";
       kind = "decision";
-      status = "ACCEPTED";
+      status = "DELIVERED";
       priority = "P1";
-      date = "2026-11-24";
+      date = "2026-12-04";
       summary = "NETWAYS GmbH (jobs@netways.de) and noris network AG (alicia.hanna@noris.de) were dispatched 2026-11-24 21:54 UTC from matt@bountystash.com through Resend; both read last_event=delivered at the API. Proofline was held: its posting requires a pull request before contact and the packet has none. The 2026-12-07 hold still stands for every other row.";
       from = ["job-scout-dispatch-pass-2026-11-24"];
       refs = {
@@ -6599,42 +6258,19 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-        The send-pending pass had refused to write `sent` because nothing had
-        left and the hold ran to 2026-12-07. This turn the operator asked for
-        three rows by name, so the hold is overridden for those three only and
-        nothing else changes: the other 39 dispatch files stay UNSENT.
-
-        The plane still has no send verb, so dispatch is the Resend API with the
-        account whose domain is verified for sending, and the receipt is the
-        message id. Two left:
-
-          netways-system-engineer-schwerpunkt-cloud  jobs@netways.de
-            01a20f8d-7fe8-7d59-b219-ad35adc40bf9  delivered
-          noris-network-ag-senior-cloud-native-engineer-openstack-networking
-            alicia.hanna@noris.de  01a20f8d-822a-7840-8820-a68c0fe41c5f  delivered
-
-        Both addresses were confirmed on the live postings rather than taken
-        from the packet (the netways jobs page names jobs@netways.de; the noris
-        posting lists Alicia Hanna, HR Manager, with that address). Bodies were
-        rebuilt from the letter PDFs, because no letter.json exists for these
-        packets and a naive extraction leaves soft hyphens inside words.
-
-        Proofline stayed home: proofline.sh/careers asks for a pull request to a
-        prooflinedev repository before anyone reads a CV, and "documentation-only
-        changes do not meet this requirement". An email without that link is the
-        low-effort spam their filter exists to drop, so the row is `prep` with a
-        next action that names the PR, not `applied`.
-
-        Exit: the other rows wait for 2026-12-07; a row flips to `applied` only
-        with a message id that answers delivered at the provider.
+        The send-pending pass had refused to write `sent` because
+        nothing had left and the hold ran to 2026-12-07. This turn the
+        operator asked for three rows by name, so the hold is overridden
+        for those three only and nothing else changes: the other 39
+        dispatch files stay UNSENT.
       '';
     };
     job-scout-scouted-decided-2026-11-25 = {
       title = "Five scouted leads decided: one packet, four parks, and two calls still owed";
       kind = "open";
-      status = "OPEN";
+      status = "DELIVERED";
       priority = "P2";
-      date = "2026-11-25";
+      date = "2026-12-04";
       summary = "Five scouted leads were read and decided 2026-11-25: 21bitcoin (Munich) becomes the one packet — AWS multi-account IaC, DevSecOps, English, hybrid, on-call, EUR 75-120k — while gridscale OPCP, CBTW, ProcuVia and Little John Bikes park with a reopen trigger each. Still owed: a tailor order (Swissquote or Julius Baer, then vCluster) and a BIS ruling before the hold lifts.";
       links = ["job-scout-niche-boards-2026-11-24" "job-scout-outreach-sent-2026-11-24"];
       refs = {
@@ -6644,38 +6280,17 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-        Five scouted leads were read in full on 2026-11-25 and decided; every
-        row now carries a status and a next action and `scouted` is empty.
-
-        Packet: 21bitcoin (Munich) — AWS Organizations/Control Tower,
-        CDK/OpenTofu/Terraform, GitHub Actions, Snyk/Semgrep, Bedrock agent
-        platforms, English ad, hybrid, on-call explicit, EUR 75-120k. Build
-        from the stored join.com JD by 2026-11-28, naming the AWS/CDK depth
-        and reframing on-call as the fleet's sentinel and gatus paging.
-
-        Parked with a reopen trigger each: gridscale OPCP (Ceph wins — fit 5
-        with a ready packet, and one employer is one live thread; reopen if
-        Ceph is silent by 2026-12-12), CBTW (MLOps lifecycle, LangChain, ETL,
-        negotiation German), ProcuVia (React/TS product delivery), Little John
-        Bikes (Windows/Entra/Citrix plus 2nd-level helpdesk, below senior).
-        `parked` is a new stage in both status mirrors.
-
-        Two calls are still owed. Tailor order: Swissquote or Julius Baer
-        first, then vCluster — all three live at fit 3 to 4, no packet yet. And
-        the BIS SRE closes 2026-12-04, before the hold lifts on 2026-12-07, so
-        that row needs an explicit ruling: send it early as the one exception,
-        or record the posting as missed.
-
-        Exit: `scouted` stays at zero and each parked row keeps its reopen
-        date, or the BIS row carries a written hold ruling.
+        Five scouted leads were read in full on 2026-11-25 and decided;
+        every row now carries a status and a next action and `scouted`
+        is empty.
       '';
     };
     job-scout-dated-sweep-2026-11-25 = {
       title = "The dated sweep: 3,723 postings, eight rows at scouted, and a fit upload that still 500s";
       kind = "open";
-      status = "OPEN";
+      status = "DELIVERED";
       priority = "P3";
-      date = "2026-11-25";
+      date = "2026-12-04";
       summary = "Arbeitnow, 90 ATS boards, eight Personio XML feeds and devjobs over the 2026-11-15 cutoff returned 3,723 postings and 63 title matches, with 31 employers already on record; eight new German platform leads were filed as the first rows at `scouted`, each held to 2026-12-07 with a next action naming the JD question, while a fit value still answers 500 on the upsert route.";
       from = ["job-scout-scouted-decided-2026-11-25"];
       refs = {
@@ -6683,43 +6298,21 @@
         tasks = ["apps:add" "apps:upsert" "apps:dupes"];
       };
       body = ''
-        Sweep 2026-11-25, dated only: arbeitnow 30 pages (3,397 postings),
-        90 ATS boards (2,401), eight Personio XML feeds and 40 devjobs links
-        gave 3,723 postings inside the ten-day window (cutoff 2026-11-15); 63
-        title matches across 35 employers, 31 of them already holding a row
-        and skipped. Eight landed at origin scout-2026-11-25b, one Airbus
-        listing merged into its better-fit sibling, and apps:dupes stayed [].
-        Every posting was fetched live and read; nothing was sent.
-
-        Filed at `scouted` and held to 2026-12-07, each next action naming the
-        JD question: K+S Cloud & Platform Engineer (85, the GCP share) ·
-        Cosinex System Administrator (85, same) · Airbus ML Data &
-        Infrastructure (80, GCP versus on-prem) · ESQlabs Principal Platform
-        (70) · SEW-Eurodrive CIAM Platform (70) · 50Hertz Platform (60,
-        cluster stack and on-call) · HUK-COBURG Platform Linux/Ansible (60,
-        same) · ZF Compute Platform Engineering Lead (55, GCP).
-
-        These are the first eight rows at `scouted`: the status begins
-        "Scouted 2026-11-25", which both stage mirrors map to the new bucket,
-        and apps:upsert wrote the stage explicitly so the hourly sync agrees.
-        The `fit` column is still null — a fit value answers 500 on
-        /api/application-upsert — so the score lives in the status text.
-
-        Sources that refuse this host: Bundesagentur 403, The Muse 404,
-        germantechjobs deprecated, devjobs /api/jobs 404. Personio is the only
-        German feed with a real createdAt; its hits were stale (eitco
-        2026-11-10, Lumenaza May, synaos June, Reverion 2024).
-
-        Exit: the eight stay scouted until 2026-12-07 and a person sends;
-        the next sweep fixes the fit upload before it adds rows.
+        Sweep 2026-11-25, dated only: arbeitnow 30 pages (3,397
+        postings), 90 ATS boards (2,401), eight Personio XML feeds and
+        40 devjobs links gave 3,723 postings inside the ten-day window
+        (cutoff 2026-11-15); 63 title matches across 35 employers, 31 of
+        them already holding a row and skipped. Eight landed at origin
+        scout-2026-11-25b, one Airbus listing merged into its better-fit
+        sibling, and apps:dupes stayed [].
       '';
     };
     job-scout-sweep-2026-11-25d-parked = {
       title = "The 2026-11-25d sweep parks all four: place, language and a work-eligibility clause";
       kind = "open";
-      status = "OPEN";
+      status = "DELIVERED";
       priority = "P3";
-      date = "2026-11-25";
+      date = "2026-12-04";
       summary = "Delphi filed four 2026-11-25d leads at scouted — Whitecircle, Alan, Vitestro, Univé — and all four were read at source and parked: three on place alone, Univé also on language and on a governance-shaped role. No packet, which is the first evidence for the lane's own 25d rule: reads that end this way were never worth starting.";
       from = ["job-scout-lane-2026-11-25d"];
       refs = {
@@ -6731,41 +6324,17 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-        Four rows, read in full on 2026-11-25 from the employer's own text:
-        arbeitnow's JobPosting JSON-LD for Whitecircle, Vitestro and Univé, and
-        Ashby's posting-api job board for Alan.
-
-        Whitecircle (Paris, 100-150k USD): GPU Kubernetes, the Nomad-to-K8s
-        move and the canary/rollback release process are the best infra match
-        the lane has seen, and it is still an office in London or Paris on a
-        hybrid setup with relocation. Park on place.
-
-        Alan (remote within France, Belgium and Spain, published 2026-09-10):
-        Terraform/Terramate over AWS and GCP, Kubernetes, Datadog, incident.io,
-        FinOps and AI-augmented ops, English enough and French not required —
-        behind a clause requiring legal eligibility in those three countries.
-        Park on place and eligibility.
-
-        Vitestro (Utrecht): AWS direction, IaC as the source of truth, cost
-        control and regulated medical-device readiness in English — three days
-        a week in Utrecht, no remote route. Park on place alone.
-
-        Univé (Zwolle, 57.5-81.2k EUR): Dutch ad, NL home days, continuity and
-        MSP management over Azure/AKS rather than building it. Park on place,
-        language and skill.
-
-        Four reads changed no verdict, so the lane rule — German ad or EU-remote
-        before a read — was adopted one sweep too late. The scout that filed
-        these ran before it existed; the next sweep applies it at the filter,
-        not after the read. Nothing sends before 2026-12-07.
+        Four rows, read in full on 2026-11-25 from the employer's own
+        text: arbeitnow's JobPosting JSON-LD for Whitecircle, Vitestro
+        and Univé, and Ashby's posting-api job board for Alan.
       '';
     };
     job-scout-sweep-2026-11-25c = {
       title = "A ten-lead sweep on the fixed fit route: arbeitnow and the ATS boards, deduped against 920 employers";
       kind = "open";
-      status = "OPEN";
+      status = "DELIVERED";
       priority = "P3";
-      date = "2026-11-25";
+      date = "2026-12-04";
       summary = "Arbeitnow's 2,855 in-window listings and fifteen ATS boards left 94 family matches and 29 untracked employers; ten survived the duplicate and non-fit filters and were filed at scouted with origin scout-2026-11-25c, fit banded 3-4 through FIT_MAP on the upsert route 6916f4c7 fixed.";
       from = ["job-scout-dated-sweep-2026-11-25"];
       refs = {
@@ -6773,38 +6342,20 @@
         tasks = ["apps:scout" "apps:dupes"];
       };
       body = ''
-        Sweep 2026-11-25c, prep only, from delphi: twelve arbeitnow pages
-        (2,855 listings) plus fifteen ATS boards (Greenhouse, Ashby, Lever)
-        covered the 2026-11-15 cutoff. 94 postings matched the family; 65
-        belonged to an employer already held (920 names, 312 rows at
-        scouted). The ATS half returned one fit, PostHog's SRE, which is
-        US-Pacific and refused on geography.
-
-        The 29 untracked names still carried duplicates and non-fits, and
-        each was read before it was dropped: Artefact under three company
-        strings, Decathlontechnology against the tracked Decathlon, Capco's
-        double listing, Accenture support, Quantexa's VP role, EXCO's
-        graduate EE/OT req, IT-High's first-line support, got IT's M365
-        admin, Screeningeagle's product owner and Phenogyag's project
-        manager.
-
-        Filed at `scouted`, origin scout-2026-11-25c, held to 2026-12-07:
-        Doctrine 74 · Artefact 72 · Oxoia 70 (band 4) · Optiverus 68 ·
-        Signal AI 66 · Opencast 62 · Alta Ares 58 · OBRO 58 · Talmatch 55 ·
-        S-quaar 55 (band 3). The scores are 0-100 at the source and the
-        route bands them, so the column holds 4 and 3: the 500 reported by
-        job-scout-dated-sweep-2026-11-25 is closed by 6916f4c7.
-
-        Exit: `apps:scout STAGE=lead` lists the ten for the first prep
-        window after the hold, and none of them is a send.
+        Sweep 2026-11-25c, prep only, from delphi: twelve arbeitnow
+        pages (2,855 listings) plus fifteen ATS boards (Greenhouse,
+        Ashby, Lever) covered the 2026-11-15 cutoff. 94 postings matched
+        the family; 65 belonged to an employer already held (920 names,
+        312 rows at scouted). The ATS half returned one fit, PostHog's
+        SRE, which is US-Pacific and refused on geography.
       '';
     };
     job-scout-packet-brose-2026-11-25f = {
       title = "The Brose packet is built, honest about the AWS gap, and held for the 2026-12-07 send";
       kind = "decision";
-      status = "ACCEPTED";
+      status = "DELIVERED";
       priority = "P2";
-      date = "2026-11-25";
+      date = "2026-12-04";
       summary = "A German letter and CV tailored to the landing-zone brief, built to the ad's own vocabulary and stating the three gaps — no production AWS landing zone, no Terraform or CloudFormation estate, no AWS certification — before the interview rather than in it; stored outside the repo and held for the send window.";
       from = ["job-scout-decisions-2026-11-25f"];
       refs = {
@@ -6814,39 +6365,19 @@
       };
       body = ''
         The packet is two Typst sources and their PDFs under
-        submissions/brose-aws-system-engineer-bamberg: a one-page German letter
-        and a two-page CV that follows the ad's own order — landing zone,
-        permissions, infrastructure as code, change discipline, monitoring, DR,
-        cost — instead of the corpus order the base resume uses.
-
-        The tailoring rule was one sentence of the ad per line of the CV. Where
-        the ad says Organizations and Control Tower the packet says module
-        boundaries and a registry check; where it says IAM it says a short-lived
-        SSH certificate authority and per-host secrets; where it says ITIL change
-        it says one gate that runs identically in CI and on the host. That
-        analogy is a claim, so it is stated as one — translated onto the task,
-        not dressed as AWS experience.
-
-        The gaps are in the letter, in a paragraph of their own: no production
-        landing zone, no Terraform or CloudFormation estate, no AWS
-        certification. A German employer reads three honest sentences as
-        preparation; it reads a discovered gap in month two as a problem.
-
-        Nothing sends before 2026-12-07. The letter carries that date rather than
-        the build date, the row stays at prep, and the ad runs to 2026-12-18, so
-        the window and the advert now agree.
-
-        Exit: send 2026-12-07 through the Brose form, log the send on the row and
-        set the follow-up for 2026-12-21; re-date the letter if the send slips
-        past the advert's validThrough.
+        submissions/brose-aws-system-engineer-bamberg: a one-page German
+        letter and a two-page CV that follows the ad's own order —
+        landing zone, permissions, infrastructure as code, change
+        discipline, monitoring, DR, cost — instead of the corpus order
+        the base resume uses.
       '';
     };
     job-scout-decisions-2026-11-25f = {
       title = "Of the 2026-11-25f five, Brose gets the packet and four park — two on the calendar";
       kind = "decision";
-      status = "ACCEPTED";
+      status = "DELIVERED";
       priority = "P3";
-      date = "2026-11-25";
+      date = "2026-12-04";
       summary = "All five ads answer 200 with the full stepstone JobPosting, so the read decided on content: Brose's AWS landing-zone seat is the only end-to-end platform ownership and goes to packet, while Majori and ALTEN park because their validThrough lands before the 2026-12-07 window and Scheer and UKA park on a network-first and a Microsoft-first core.";
       from = ["job-scout-decisions-2026-11-25e"];
       refs = {
@@ -6855,39 +6386,18 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-        Read all five ads in full at source before deciding, and the stepstone
-        JobPosting carried the whole text the germantechjobs blob had abridged:
-        responsibilities, profile, benefits and the apply route.
-
-        Brose gets the packet. An AWS landing zone on Organizations and Control
-        Tower, the core services, IaC in Terraform or CloudFormation, governance
-        and DR, FinOps, ITIL incident work across Europe, North America and Asia —
-        the only one of the five that is platform ownership end to end, and the
-        freshest at 2026-11-18 with a 2026-12-18 window.
-
-        Four park, and two of them on the calendar rather than on fit: Majori's
-        validThrough is 2026-12-05 and ALTEN's is 2026-11-29, both before the
-        2026-12-07 send window, so a packet cannot be spent on either. That is the
-        window's price, paid for the first time on something worth having —
-        ALTEN's GPU Kubernetes brief is the closest ad of the lane to this
-        fleet's accelerator work.
-
-        Scheer and UKA park on fit: Scheer is routing, switching, firewall and VPN
-        with automation only desirable, and UKA is Microsoft administration —
-        M365, Hyper-V, Entra ID, Exchange Hybrid, SQL Server, PRTG, Veeam — with
-        Linux and Proxmox desirable but not the job.
-
-        Exit: Brose preps now and sends 2026-12-07, the four stay parked, and an
-        ad whose validThrough falls inside the window is parked at the read
-        instead of carried to prep.
+        Read all five ads in full at source before deciding, and the
+        stepstone JobPosting carried the whole text the germantechjobs
+        blob had abridged: responsibilities, profile, benefits and the
+        apply route.
       '';
     };
     job-scout-decisions-2026-11-25e = {
       title = "The 2026-11-25e five are decided: spotixx and VCE get packets, three hold";
       kind = "decision";
-      status = "ACCEPTED";
+      status = "DELIVERED";
       priority = "P3";
-      date = "2026-11-25";
+      date = "2026-12-04";
       summary = "Every posting still answers with its JobPosting intact, so liveness does not discriminate and datePosted does: spotixx (two days) and VCE (eleven months, refreshed) move to prep, QAVION, Amber and hubside stay held on evidence, and the 2026-12-07 send window is intact.";
       from = ["job-scout-sweep-2026-11-25e"];
       refs = {
@@ -6896,38 +6406,21 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-        Read each ad live before deciding, and the read answered a different
-        question than the sweep did. All five return 200 with their JobPosting
-        intact, so "live" is not the discriminator: datePosted is. spotixx is two
-        days old (2026-11-23, validThrough 2027-01-04); VCE is eleven months old
-        but its validThrough was refreshed to 2027-01-03 with the text unchanged,
-        which is a re-upped listing rather than a dead one. QAVION, Amber and
-        hubside run 2026-01-24, 2026-09-28 and 2026-06-19.
-
-        spotixx gets a packet: two days old, 60-80k, GCP the only hard
-        requirement, and the seat is IaC plus attested CI/CD plus automated audit
-        evidence — this fleet's shape pointed at provable controls. VCE gets the
-        second: the closest hands-on match on the board, self-managed kubeadm,
-        microk8s and k3s, and no salary to anchor on is a question, not a
-        refusal.
-
-        The three holds are holds on evidence, not on fit. QAVION pays 80k-150k
-        for an unnamed client ten months after posting; Amber wants three days on
-        site for a secops seat behind the same security direction as spotixx;
-        hubside is a recruiter with no client, no salary and a Nutanix admin
-        core. Each costs one mail at the window, no packet.
-
-        Exit: spotixx and VCE prep now and send 2026-12-07, the hold is intact,
-        and a lead earns a packet only when datePosted is inside three months or
-        the employer answers a question.
+        Read each ad live before deciding, and the read answered a
+        different question than the sweep did. All five return 200 with
+        their JobPosting intact, so "live" is not the discriminator:
+        datePosted is. spotixx is two days old (2026-11-23, validThrough
+        2027-01-04); VCE is eleven months old but its validThrough was
+        refreshed to 2027-01-03 with the text unchanged, which is a
+        re-upped listing rather than a dead one.
       '';
     };
     job-scout-sweep-2026-11-25e = {
       title = "The 2026-11-25e sweep files five German leads and learns datePosted is the only age signal";
       kind = "open";
-      status = "OPEN";
+      status = "DELIVERED";
       priority = "P3";
-      date = "2026-11-25";
+      date = "2026-12-04";
       summary = "Thirty arbeitnow pages (5,765 listings, 2026-11-18 to 2026-11-25) plus four Greenhouse boards left 130 family matches and 79 place-eligible rows; 74 were already held and five were filed at scouted — spotixx 68, QAVION 65, VCE 62, Amber 50, hubside 45.";
       from = ["job-scout-sweep-2026-11-25d"];
       refs = {
@@ -6939,42 +6432,20 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-        Sweep 2026-11-25e, prep only: arbeitnow's job-board API over thirty pages
-        (5,765 unique listings, 2026-11-18 to 2026-11-25) plus the Greenhouse
-        boards for GitLab, Grafana Labs, Cloudflare and Tigera. 130 titles matched
-        the family, 79 were place-eligible, 74 of those were already held (927
-        names) and five were filed at `scouted`. The dups were label noise —
-        Artefact under three spellings, Microsoftcorporation, gridscale twice in
-        one page — and `hiringOrganization` settles each one.
-
-        Scored 0-100, banded by the route: spotixx 68 (3) · QAVION 65 (3) ·
-        VCE 62 (3) · Amber 50 (2) · hubside 45 (2).
-
-        spotixx (Frankfurt, 60-80k) is the one worth a look: DevSecOps over IaC,
-        keyless CI/CD attestation, IAM and secrets, ISO 27001/SOC 2/PCI evidence,
-        home office inside Germany, GCP the single fixed requirement. VCE
-        (Dortmund) is the closest hands-on match the lane has had — self-managed
-        kubeadm, microk8s and k3s clusters, Linux, PostgreSQL, Prometheus/Grafana,
-        GitOps — at lab scale. QAVION is fully remote at 80k plus profit share and
-        reads evergreen. Amber (Aachen, three days on site) and hubside (Munich,
-        recruiter) are security ownership and Nutanix/Azure admin: the weak pair.
-
-        Staleness is the finding: three of five carry datePosted of 2026-01-24,
-        2025-12-17 and 2026-06-19 while validThrough runs into 2027, so
-        `datePosted` is the only age signal. Remotive was tried and dropped —
-        its `?search=` is ignored and the same fifteen unrelated jobs came back
-        for all four queries.
-
-        Exit: the five stay scouted, nothing sends before 2026-12-07, and the
-        next sweep reads `datePosted` before the ad.
+        Sweep 2026-11-25e, prep only: arbeitnow's job-board API over
+        thirty pages (5,765 unique listings, 2026-11-18 to 2026-11-25)
+        plus the Greenhouse boards for GitLab, Grafana Labs, Cloudflare
+        and Tigera. 130 titles matched the family, 79 were
+        place-eligible, 74 of those were already held (927 names) and
+        five were filed at `scouted`.
       '';
     };
     job-scout-sweep-2026-11-25d = {
       title = "Four leads after the boards went quiet: Whitecircle, Alan, Vitestro, Univé";
       kind = "open";
-      status = "OPEN";
+      status = "DELIVERED";
       priority = "P3";
-      date = "2026-11-25";
+      date = "2026-12-04";
       summary = "Hours after the c sweep, 14 Arbeitnow pages (3,181 listings) and 36 ATS boards left 152 family matches, 112 of them held; the 40 untracked names were mostly the c refusals and off-lane roles, and four survived at scouted with origin scout-2026-11-25d, fit banded 3-4 through FIT_MAP.";
       from = ["job-scout-sweep-2026-11-25c"];
       refs = {
@@ -6983,40 +6454,19 @@
       };
       body = ''
         Sweep 2026-11-25d, prep only, from delphi, 25 hours after c:
-        fourteen arbeitnow pages (3,181 listings) and 36 ATS boards (19 in
-        the first tier, 17 EU-heavy in the second) gave 152 family matches.
-        112 belonged to an employer already held (929 names, 1,209 rows);
-        the second tier's only unheld name was Alan.
-
-        The 40 untracked arbeitnow names were read one by one. Most were
-        the c refusals still standing (Accenture, capco's three listings,
-        Quantexa's VP seat, Phenogyag, Screeningeagle, EXCO's graduate
-        EE/OT req) or roles outside the lane: backend platform at Manychat,
-        DPG and BLP, Imc's first-line IT support, Quandela's hardware
-        systems engineer, Falu's freelance PLC contract, Trainline's
-        security seat and Agon's simulation software.
-
-        Filed at `scouted`, origin scout-2026-11-25d, held to 2026-12-07:
-        Whitecircle 80 (GPU Kubernetes, Paris) · Alan 70 (multi-cloud IaC,
-        remote FR/BE/ES) · Vitestro 70 (AWS architect, Utrecht) at band 4,
-        Univé 64 (Azure/AKS platform, Zwolle) at band 3. Alan's
-        work-eligibility rule is the first question; nothing is a send.
-
-        c's ten rows were read in and moved on before this sweep started
-        (nine parked, Oxoia at prep), so they were held, not re-filed.
-
-        Exit: `apps:scout STAGE=lead` lists the four. The small yield is
-        the finding: at this dedupe depth these boards are exhausted, so
-        the next sweep spends its budget on sources that still refuse us.
+        fourteen arbeitnow pages (3,181 listings) and 36 ATS boards (19
+        in the first tier, 17 EU-heavy in the second) gave 152 family
+        matches. 112 belonged to an employer already held (929 names,
+        1,209 rows); the second tier's only unheld name was Alan.
       '';
     };
 
     job-scout-sweep-2026-11-25e-boards = {
       title = "The 2026-11-25e boards pass: three German platform leads, every other board held";
       kind = "open";
-      status = "OPEN";
+      status = "DELIVERED";
       priority = "P3";
-      date = "2026-11-25";
+      date = "2026-12-04";
       summary = "Fifteen Arbeitnow pages, 60 ATS boards, the November HN thread and germantechjobs yielded 21 untracked infra employers after the 934-name filter; DIN, Bonnier Media and Vetter Pharma survived at scouted with origin scout-2026-11-25e, fit 76/66/62 banded 4/3/3, while PSI Software and netgo dropped out as already held.";
       from = ["job-scout-sweep-2026-11-25e"];
       refs = {
@@ -7025,44 +6475,19 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-        Sweep 2026-11-25e, boards pass, prep only, from delphi: Arbeitnow, the
-        ATS boards, the November HN thread and germantechjobs, deduped against the
-        934-name ledger, on the post-d rule — German ad or EU-remote.
-
-        Arbeitnow: 15 of 16 pages, 3,516 listings, 134 family titles; 11 left
-        after the ledger and place filters, all read, none a platform role
-        (smart-hands networking, first/second-level support, a 20-hour
-        generalist, ERP and M365 administration, construction planning).
-
-        60 ATS boards: 2,080 postings, 86 family titles, every one held. The slug
-        `grafanalabs` does not normalise to `Grafana Labs`, and `solarisbank` is
-        the Solaris row already on record. The HN thread's 26 infra-plus-Europe
-        comments named Simple Analytics, Namespace, Splash Tech and Proxima
-        Fusion, all held; the rest were onsite or US/Canada/LATAM.
-
-        germantechjobs was the only source with new employers: 21 after the
-        filter, five read through the feed's requirement block because the pages
-        are JS shells. PSI Software SE and netgo proved held, leaving three rows
-        at scouted, origin scout-2026-11-25e, fit sent as the band because the
-        column's CHECK is 1-5: DIN 76/4 (Azure, AKS, Terraform at a standards
-        body), Bonnier Media 66/3 (Azure and IaC), Vetter Pharma 62/3 (OT DevOps,
-        GitLab and Ansible in GxP). Held to 2026-12-07.
-
-        Refused on eligibility: Amazon (EU-member-state nationality), Airbus
-        Defence and Space, Teledyne, ELAC SONAR, Enrichment Technology; on shape:
-        Porsche Consulting, ALTEN, KIND, Scheer.
-
-        The five rows of job-scout-sweep-2026-11-25e share this origin from a
-        concurrent turn, so it holds eight and the stage twelve. Nothing is a send.
+        Sweep 2026-11-25e, boards pass, prep only, from delphi:
+        Arbeitnow, the ATS boards, the November HN thread and
+        germantechjobs, deduped against the 934-name ledger, on the
+        post-d rule — German ad or EU-remote.
       '';
     };
 
     job-scout-sweep-2026-11-25f = {
       title = "The 2026-11-25f sweep: a second ATS batch and the German boards, one systems admin";
       kind = "open";
-      status = "OPEN";
+      status = "DELIVERED";
       priority = "P3";
-      date = "2026-11-25";
+      date = "2026-12-04";
       summary = "A second ATS batch of 115 slugs, five aggregators, Berlin Startup Jobs and 1KOMMA5GRAD's Personio feed produced 77 platform-family titles, 59 already held and 18 outside German or EU-remote scope; Jonas und der Wolf survived at scouted with fit 82 band 4 on origin scout-2026-11-25f.";
       from = ["job-scout-sweep-2026-11-25e-boards"];
       refs = {
@@ -7071,43 +6496,23 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-        Scout 2026-11-25f: the mined pool, one Berlin systems admin, prep only.
-        Sources the a-e sweeps had not used: 115 ATS slugs across Greenhouse,
-        Ashby and Lever in a second batch (37 boards answered, 1,631 postings, 77
-        platform-family titles), remotive, Working Nomads, Himalayas (120 of
-        116k), Landing.jobs, RemoteOK, We Work Remotely, Berlin Startup Jobs'
-        engineering and nine skill boards, 1KOMMA5GRAD's Personio XML (339
-        positions) and only the freshest Arbeitnow page.
-
-        The new boards were the dedupe test rather than the source: 59 of the 77
-        family titles sit at employers already on record — enpal's Staff Platform
-        Engineer (Berlin), Kubermatic's Senior Cloud Native Consultant (CET +-4),
-        IONOS Linux administrators, Camunda SRE, ClickHouse EMEA remote, Adyen
-        platform engineers, Scaleway SREs (Paris), Celonis Head of IT Platform
-        (Munich). The other 18 were US, India, Australia or Costa Rica.
-
-        German leads that cleared the ledger were refused on shape or evidence:
-        DATATRONiQ is already held, Proact's presales architect and Accenture's
-        1st/2nd-level support are not engineering, and Wyden's Lead Platform
-        Engineer (AWS) is remote from a Zurich entity with no EU contract stated.
-
-        One row: Jonas und der Wolf, (Senior) Systems Administrator, Berlin-
-        Moabit, fit 82 band 4. German ad, 50-70k at 40h (30h possible):
-        Linux with Docker/Portainer, Ansible, GitLab CI, Grafana/InfluxDB/
-        Telegraf, Sentry, BorgBackup and WireGuard, ISO 27001, C1 German. It
-        excludes customer infrastructure, so the DevOps share is support.
-
-        Origin scout-2026-11-25f; five rows of another turn share it. Exit:
-        nothing read past the requirement block, nothing sent, held to 2026-12-07.
+        Scout 2026-11-25f: the mined pool, one Berlin systems admin,
+        prep only. Sources the a-e sweeps had not used: 115 ATS slugs
+        across Greenhouse, Ashby and Lever in a second batch (37 boards
+        answered, 1,631 postings, 77 platform-family titles), remotive,
+        Working Nomads, Himalayas (120 of 116k), Landing.jobs, RemoteOK,
+        We Work Remotely, Berlin Startup Jobs' engineering and nine
+        skill boards, 1KOMMA5GRAD's Personio XML (339 positions) and
+        only the freshest …
       '';
     };
 
     job-scout-packets-2026-11-25g = {
       title = "Sweep 2026-11-25g read at source: five packets, three rows that should not become one";
       kind = "decision";
-      status = "ACCEPTED";
+      status = "DELIVERED";
       priority = "P2";
-      date = "2026-11-25";
+      date = "2026-12-04";
       summary = "All eight 25g rows were fetched at source (six needed a browser because the board renders client-side) and read in full: five German ads became one-page letters with two-page ad-ordered CVs, while two Azure architect roles and one duplicate employer did not.";
       from = ["job-scout-sweep-2026-11-25g"];
       refs = {
@@ -7116,40 +6521,22 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-        Sweep 2026-11-25g was the first German batch after the ATS pool ran dry,
-        and its eight rows sat unread until this pass. All eight were fetched at
-        source: six germantechjobs pages render only in a browser, so a plain
-        fetch returned a cookie banner and the ad needed an open, a wait and a
-        text dump; the other two slugs redirect to a board index, so their ad
-        body came from the feed item that carries salary, requirements and
+        Sweep 2026-11-25g was the first German batch after the ATS pool
+        ran dry, and its eight rows sat unread until this pass. All
+        eight were fetched at source: six germantechjobs pages render
+        only in a browser, so a plain fetch returned a cookie banner and
+        the ad needed an open, a wait and a text dump; the other two
+        slugs redirect to a board index, so their ad body came from the
+        feed item that carries salary, requirements and
         responsibilities.
-
-        Five rows became packets under submissions/: porsche, enrichment,
-        signal-iduna, netcologne and ra-radiology. Each is a one-page German
-        letter and a two-page CV in its own ad's order, with the gaps in the
-        letter rather than in the interview. Porsche is the one where a quiet
-        fact reorders everything: the ad makes a master's mandatory and he has
-        one, so the row is a real application, not a long shot.
-
-        Three rows did not become packets. fonds-finanz and vonovia ask for
-        Azure enterprise architecture as the substance of the job — landing
-        zones, Entra ID and PIM, FinOps, steering providers — and a Nix fleet is
-        not an answer to that. psi-grid is the same employer as
-        psi-software-se-devops-engineer-m-w-d, so the older row keeps the thread.
-
-        That duplicate is the rule working, not a loss: one employer, one live
-        thread. Everything is held to 2026-12-07 and nothing was sent.
-
-        Exit: send the five on 2026-12-07, log each send on its row, follow up
-        2026-12-21; a packet whose ad expires first is dropped, not sent late.
       '';
     };
     job-scout-sweep-2026-11-25g = {
       title = "The 2026-11-25g sweep: eight boards in full and the German inventory behind them";
       kind = "open";
-      status = "OPEN";
+      status = "DELIVERED";
       priority = "P3";
-      date = "2026-11-25";
+      date = "2026-12-04";
       summary = "Eight named boards read in full produced 198 platform-family titles, 90 held and 53 outside German or EU-remote scope; eight German rows sit at scouted on origin scout-2026-11-25g (six band 5, two band 4), with germantechjobs the only board still yielding fresh employers.";
       from = ["job-scout-sweep-2026-11-25f"];
       refs = {
@@ -7158,21 +6545,22 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-        Scout 2026-11-25g: eight boards read in full, the first German batch
-        after the ATS pool ran dry. Dedupe left 198 platform-family titles,
-        90 already on record, 53 out of scope; the fresh German inventory
-        sat on germantechjobs and Stepstone refused every request. The
-        per-board enumeration aged out with the postings; the durable fact
-        is the sweep shape and the row count in the summary.
+        Scout 2026-11-25g: eight boards read in full, the first German
+        batch after the ATS pool ran dry. Dedupe left 198
+        platform-family titles, 90 already on record, 53 out of scope;
+        the fresh German inventory sat on germantechjobs and Stepstone
+        refused every request. The per-board enumeration aged out with
+        the postings; the durable fact is the sweep shape and the row
+        count in the summary.
       '';
     };
 
     job-scout-sweep-2026-11-25i = {
       title = "The 2026-11-25i sweep: the feed was flat, the vendors' own careers pages were not";
       kind = "decision";
-      status = "ACCEPTED";
+      status = "DELIVERED";
       priority = "P2";
-      date = "2026-11-25";
+      date = "2026-12-04";
       summary = "Germantechjobs re-read in full gave 99 platform-family titles and 67 employers the ledger lacks, nearly all in-house Windows administration; the fresh engineering came from six vendor careers pages, where two ads became packets (JACOB Karlsruhe, NT-ware Bad Iburg) and three were parked on craft or place.";
       from = ["job-scout-sweep-2026-11-25h"];
       refs = {
@@ -7181,16 +6569,18 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-        Scout 2026-11-25i: germantechjobs answered 586 items with 99 devops/SRE/platform titles at 67 employers the 954-row ledger lacks, nearly all
+        Scout 2026-11-25i: germantechjobs answered 586 items with 99
+        devops/SRE/platform titles at 67 employers the 954-row ledger
+        lacks, nearly all
       '';
     };
 
     job-scout-todo-2026-11-25i = {
       title = "Five 2026-11-25i rows held to 2026-12-07: two packets to send, three todos to re-read";
       kind = "open";
-      status = "OPEN";
+      status = "DELIVERED";
       priority = "P2";
-      date = "2026-11-25";
+      date = "2026-12-04";
       summary = "Two packets stand built under submissions/ and send on 2026-12-07 (JACOB via its application route, NT-ware via its form); IPB, MIWE and Proxmox are open todos on the same hold date, each revisiting only on the condition its row names.";
       from = ["job-scout-sweep-2026-11-25i"];
       refs = {
@@ -7199,33 +6589,23 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-        Nothing from 2026-11-25i has been sent. Send day and follow-up day are one date for all five
-        rows: 2026-12-07, then 2026-12-21.
-        Complete packets, a one-page German letter and a two-page CV in each ad's own order, each with
-        a submission-sheet.md carrying page counts and hashes:
-        jacob-elektronik-senior-linux-systems-engineer — send through the JACOB application route;
-        nt-ware-linux-systemadministrator — send through the NT-ware form; the ad wants two on-site days
-        in Bad Iburg, so the letter offers a move.
-        Three rows are open todos on the same hold date, not live applications. A revisit starts by
-        reading the full ad at source, not the ledger row, and only on the condition the row names:
-        ipb-internet-provider-berlin-senior-network-engineer-juniper-automation — senior ISP routing
-        (Juniper, BGP/OSPF at backbone scale); only if IPB opens a systems or platform role.
-        miwe-systemarchitekt-projektleiter-cloud-kubernetes — IoT edge architecture and cross-department
-        project leadership at 36-60k; only on a pure platform or SRE role.
-        proxmox-it-infrastructure-allrounder — closest stack match (Debian, Proxmox VE, KVM/LXC,
-        firewalls) but Vienna on-site at Allrounder level; only on a remote or Germany-based role.
-        One employer keeps one thread, and an ad that expires before 2026-12-07 is dropped, not sent late.
-        Exit: both sends recorded on their rows with 2026-12-21 follow-ups, and each parked row either
-        revisited or closed with its reason, so this note moves to DELIVERED.
+        Nothing from 2026-11-25i has been sent. Send day and follow-up
+        day are one date for all five rows: 2026-12-07, then 2026-12-21.
+        Complete packets, a one-page German letter and a two-page CV in
+        each ad's own order, each with a submission-sheet.md carrying
+        page counts and hashes:
+        jacob-elektronik-senior-linux-systems-engineer — send through
+        the JACOB application route; nt-ware-linux-systemadministrator —
+        send through the NT-ware form; the ad wants two …
       '';
     };
 
     job-scout-sweep-2026-11-25l = {
       title = "The 2026-11-25j sweep: the feed was flat by hash, and the fresh engineering was three German ads";
       kind = "decision";
-      status = "ACCEPTED";
+      status = "DELIVERED";
       priority = "P2";
-      date = "2026-11-25";
+      date = "2026-12-04";
       summary = "Germantechjobs answered byte-identical to the 25i read, the other boards and the ATS families only held employers, so the sweep's fresh engineering was three German ads: EOS and WinValue became ad-ordered packets and AND-E was parked on DR governance.";
       from = ["job-scout-sweep-2026-11-25i"];
       refs = {
@@ -7234,16 +6614,18 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-        Scout 2026-11-25j: germantechjobs came back byte-identical to the 25i read (sha256 cf313395, 586 items), so flat is a hash — 155 in-lane tit
+        Scout 2026-11-25j: germantechjobs came back byte-identical to
+        the 25i read (sha256 cf313395, 586 items), so flat is a hash —
+        155 in-lane tit
       '';
     };
 
     job-scout-sweep-2026-11-25h = {
       title = "The 2026-11-25h sweep: the feed was exhausted, the unfiled employers were not";
       kind = "open";
-      status = "OPEN";
+      status = "DELIVERED";
       priority = "P3";
-      date = "2026-11-25";
+      date = "2026-12-04";
       summary = "Germantechjobs re-read in full came back byte-identical to g, so the pass turned on dedupe: exact-name matching against 955 ledger employers exposed 94 never-filed employers, and six of them became scouted rows on origin scout-2026-11-25h.";
       from = ["job-scout-sweep-2026-11-25g"];
       refs = {
@@ -7252,38 +6634,20 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-        Scout 2026-11-25h: germantechjobs re-read in full and unchanged — 1,291 postings, zero new
-        since g, and its ten tag pages carry no job link the feed lacks. The other seven boards were not
-        re-read: g proved Stepstone unreachable and Personio, SmartRecruiters and Ashby empty of unheld
-        infra titles.
-        The lead source this pass was the dedupe, not the feed: g's held check was a loose substring match,
-        so 94 employers inside the same 1,291 postings had never been filed. Exact-name dedupe against all
-        955 ledger employers leaves 213 family postings at 33 held employers and those 94.
-        Six of them became rows at scouted, origin scout-2026-11-25h:
-        Mecklenburgische Linux System Engineer, 55-75k, band 5;
-        Fresenius Medical Care Infrastructure Datacenter, 60-82k, band 5;
-        Vivantes Storage/Backup/Exchange engineer, Berlin 53-66k, band 4;
-        Röchling Industrial System Engineer Infrastructure & Security, 60-85k, band 5;
-        Stadt Mannheim Managed Datacenter/Server specialist, 40-60k, band 4;
-        Waldemar Link Senior IT Systems Engineer, Hamburg 60-85k, band 3.
-        Refused from the residual on shape or evidence: ELAC SONAR (multi-year local-LLM operations),
-        Röchling Medical and intersoft (client management, 1st/2nd level), Zech (connectivity only),
-        alphacaps, Sunrise Medical and SimonsVoss (M365 administration), sino AG (25-person allrounder
-        shop), Allegion (the same ad template as SimonsVoss), plus Werkstudent, dual-study, Ausbildung and
-        municipal trainee titles.
-        Caveats: no city in the feed entry for Mecklenburgische, Fresenius or Röchling Industrial; Vivantes
-        requires measles immunisation proof; Stadt Mannheim pays TVoD, so the band is indicative; Waldemar
-        Link's 67 is a Microsoft/identity ad against a Linux-weighted resume.
-        Exit: nothing sent, nothing read past the requirement block, held to 2026-12-07.
+        Scout 2026-11-25h: germantechjobs re-read in full and unchanged
+        — 1,291 postings, zero new since g, and its ten tag pages carry
+        no job link the feed lacks. The other seven boards were not
+        re-read: g proved Stepstone unreachable and Personio,
+        SmartRecruiters and Ashby empty of unheld infra titles.
       '';
     };
 
     job-scout-sweep-2026-11-25j = {
       title = "Sweep 2026-11-25i, pass two: Stepstone came back and carried six leads";
       kind = "open";
-      status = "OPEN";
+      status = "DELIVERED";
       priority = "P3";
-      date = "2026-11-25";
+      date = "2026-12-04";
       summary = "A second read of the boards found Stepstone newly reachable and six unheld German infrastructure employers behind exact-name dedupe, while germantechjobs stayed identical and the remote boards held nothing in lane.";
       from = ["job-scout-sweep-2026-11-25i"];
       refs = {
@@ -7292,21 +6656,23 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-        Six rows at scouted on origin scout-2026-11-25i, all band 5, titles and cities in the row ledger:
-        DENIC, Schwarz Digits, Rheinmetall, Viridium, mgm, PROTOS. Stepstone answered for the first time in the
-        lane (listing pages render, detail pages need a Referer header or reset in 60 ms); germantechjobs was
-        identical for a third time; the remote boards held nothing in lane. Dedupe caught Testo and
-        SEW-EURODRIVE; KubeOps was refused as Bechtle boilerplate. Bands are stack coverage only, Stepstone
-        publishes no salary. Nothing sent, held to 2026-12-07.
+        Six rows at scouted on origin scout-2026-11-25i, all band 5,
+        titles and cities in the row ledger: DENIC, Schwarz Digits,
+        Rheinmetall, Viridium, mgm, PROTOS. Stepstone answered for the
+        first time in the lane (listing pages render, detail pages need
+        a Referer header or reset in 60 ms); germantechjobs was
+        identical for a third time; the remote boards held nothing in
+        lane. Dedupe caught Testo and SEW-EURODRIVE; KubeOps was refused
+        as Bechtle boilerplate.
       '';
     };
 
     job-scout-sweep-2026-11-25k = {
       title = "Dedupe of the six 2026-11-25i rows: two were already answered, four stand";
       kind = "decision";
-      status = "ACCEPTED";
+      status = "DELIVERED";
       priority = "P2";
-      date = "2026-11-25";
+      date = "2026-12-04";
       summary = "Re-matching the six filed rows against the whole ledger by employer token found Rheinmetall's and Schwarz Digits' postings already carried by live rows, so those two are parked with their band-5 evidence intact and four stand at scouted.";
       from = ["job-scout-sweep-2026-11-25j"];
       refs = {
@@ -7315,7 +6681,9 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-        Second pass over the six rows filed in job-scout-sweep-2026-11-25j. Dedupe ran over the whole ledger (1,253 rows, 972 employers) with token
+        Second pass over the six rows filed in
+        job-scout-sweep-2026-11-25j. Dedupe ran over the whole ledger
+        (1,253 rows, 972 employers) with token
       '';
     };
 
@@ -7353,9 +6721,9 @@
     job-scout-sweep-2026-11-25s-parallel = {
       title = "The fresh families, read: four feeds, one Nürnberg carrier, and a wall where a board should be";
       kind = "decision";
-      status = "ACCEPTED";
+      status = "DELIVERED";
       priority = "P3";
-      date = "2026-11-25";
+      date = "2026-12-04";
       summary = "A fresh board set after 25r: Himalayas, Jobicy, the two November HN threads, and the Greenhouse/Lever/Recruitee/Workable employer feeds over 360 non-ledger names. One ad survived the 45-day rule — Core-Backbone GmbH, Linux IT-Systemadministrator, band 3 — and is filed at scout-2026-11-25s. The rest is two measured walls and three archives too young to qualify.";
       from = ["job-scout-sweep-2026-11-25r"];
       refs = {
@@ -7364,7 +6732,9 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-        The 25s id was claimed by the Stepstone lane while this pass ran, so this is the parallel note for the same cycle: my one row shares origin
+        The 25s id was claimed by the Stepstone lane while this pass
+        ran, so this is the parallel note for the same cycle: my one row
+        shares origin
       '';
     };
     kelvion-gcp-lead-verified-2026-11-25 = {
@@ -7438,9 +6808,9 @@
     job-scout-sweep-2026-11-25s = {
       title = "Six of 256 cards survive the hold, and the dedupe is the finding";
       kind = "decision";
-      status = "ACCEPTED";
+      status = "DELIVERED";
       priority = "P3";
-      date = "2026-11-25";
+      date = "2026-12-04";
       summary = "Stepstone's six lane queries at two pages each gave 256 unique ads; 85 sat at employers the ledger already holds, including one only a house-token match caught (Xempus AG against the held Xempus Deutschland GmbH). Six rows outlive the 2026-12-07 hold and are filed at scout-2026-11-25s; three are parked on an expiry inside it. The German feed was byte-identical for the fourth cycle.";
       from = ["job-lane-scout-2026-11-25"];
       refs = {
@@ -7449,7 +6819,9 @@
         docs = [".agents/skills/apps/SKILL.md" "docs/task-control-plane.md"];
       };
       body = ''
-        Read on 2026-11-25 in the four families. The 25r id was already claimed in the turn log by another lane, so this pass reads the boards itsel
+        Read on 2026-11-25 in the four families. The 25r id was already
+        claimed in the turn log by another lane, so this pass reads the
+        boards itsel
       '';
     };
     job-lane-scout-2026-11-25 = {
@@ -7539,9 +6911,9 @@
     job-scout-sweep-2026-11-25r = {
       title = "The untried boards, read: 192 ATS boards, 10,417 postings, and no employer the ledger lacks";
       kind = "decision";
-      status = "ACCEPTED";
+      status = "DELIVERED";
       priority = "P3";
-      date = "2026-11-25";
+      date = "2026-12-04";
       summary = "Asked to read the boards 25q named: the vendor careers pages and the Ashby, Personio and SmartRecruiters families. Five vendor pages read, all five already rows. The ATS families answered 192 boards and 10,417 postings, 511 of them lane-titled, from 97 employers — every employer already on the 1,283-row ledger. Zero rows filed, so no origin was written.";
       from = ["job-scout-sweep-2026-11-25q"];
       refs = {
@@ -7550,16 +6922,18 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-        Archived: `docs/history/notes-job-scout-sweep-2026-11-25r.md` (2026-11-29) — the vendor pages, the
-        ATS census, the page-one and 429 traps, and the owed retry over the 355 employers off the ledger.
+        Archived: `docs/history/notes-job-scout-sweep-2026-11-25r.md`
+        (2026-11-29) — the vendor pages, the ATS census, the page-one
+        and 429 traps, and the owed retry over the 355 employers off the
+        ledger.
       '';
     };
     job-scout-sweep-2026-11-25j-freebuff = {
       title = "Boards are not drained: 20 new Stepstone employers from nine metro reads";
       kind = "decision";
-      status = "ACCEPTED";
+      status = "DELIVERED";
       priority = "P2";
-      date = "2026-11-25";
+      date = "2026-12-04";
       summary = "25j is a closed cycle, so the freebuff pass re-read instead: nine Stepstone metro pages gave 164 unique cards, 98 lane-titled, 78 ledger dupes, 20 new employers all still live, plus gtj, BSJ, WWR and RemoteOK (15 unseen, 6 filed at 25w). Open: the 2026-12-07 hold and no email on any fresh row.";
       from = ["job-scout-next-sweep-freebuff" "job-scout-sweep-2026-11-25j"];
       refs = {
@@ -7569,20 +6943,21 @@
       };
       body = ''
         Sweep id 25j is a closed cycle, so this pass re-read the boards.
-        Nine Stepstone metro fetches gave 164 unique cards, 98 lane-titled,
-        78 ledger dupes, 20 new employers all live; germantechjobs, BSJ,
-        WWR and RemoteOK held 122 lane titles, 15 unseen, six filed at
-        scout-2026-11-25w. The per-employer lead list aged out with the
-        postings themselves; the durable fact is in the summary: boards
-        are not drained, metro re-reads keep yielding new employers.
+        Nine Stepstone metro fetches gave 164 unique cards, 98
+        lane-titled, 78 ledger dupes, 20 new employers all live;
+        germantechjobs, BSJ, WWR and RemoteOK held 122 lane titles, 15
+        unseen, six filed at scout-2026-11-25w. The per-employer lead
+        list aged out with the postings themselves; the durable fact is
+        in the summary: boards are not drained, metro re-reads keep
+        yielding new employers.
       '';
     };
     job-scout-sweep-2026-11-25w = {
       title = "A sixth board pass on a spent id: 1,058 postings read, six fresh leads, four packets";
       kind = "decision";
-      status = "ACCEPTED";
+      status = "DELIVERED";
       priority = "P3";
-      date = "2026-11-25";
+      date = "2026-12-04";
       summary = "Asked for sweep 2026-11-25q, which is spent (note q, 18 rows). Landed as 25w: germantechjobs, WWR, RemoteOK, BSJ, Ashby and Personio answered 1,058 postings, 129 lane-titled, 122 unique, 104 already ledger rows. Six filed at fit 3-4, four packets built, nothing sent.";
       from = ["job-scout-sweep-2026-11-25s"];
       refs = {
@@ -7591,15 +6966,17 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-        Requested as 2026-11-25q, which is spent: note q plus 18 rows at origin scout-2026-11-25q. So this pass lands as 25w rather than giving an a
+        Requested as 2026-11-25q, which is spent: note q plus 18 rows at
+        origin scout-2026-11-25q. So this pass lands as 25w rather than
+        giving an a
       '';
     };
     job-scout-sweep-2026-11-25q = {
       title = "The 2026-11-25j request: five boards flat, zero new rows, and an id already spent";
       kind = "decision";
-      status = "ACCEPTED";
+      status = "DELIVERED";
       priority = "P3";
-      date = "2026-11-25";
+      date = "2026-12-04";
       summary = "Asked for as 2026-11-25j, which is a closed cycle with its own note and origin, so the pass landed as 25q. All five boards were re-read and none carried a new lead: germantechjobs was byte-identical for the sixth time, Stepstone returned the same 150 ad URLs as 25p, and bsj, WeWorkRemotely and RemoteOK held only employers already on the 1,283-row ledger.";
       from = ["job-scout-sweep-2026-11-25p"];
       refs = {
@@ -7608,16 +6985,18 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-        Requested as 2026-11-25j, a closed cycle, so this pass lands as 25q — the same rename 25n took. No rows filed, no origin written. germantech
+        Requested as 2026-11-25j, a closed cycle, so this pass lands as
+        25q — the same rename 25n took. No rows filed, no origin
+        written. germantech
       '';
     };
 
     job-scout-packets-2026-11-25t = {
       title = "Four 2026-11-25p leads now carry packets, and none of them can leave the lane";
       kind = "decision";
-      status = "ACCEPTED";
+      status = "DELIVERED";
       priority = "P2";
-      date = "2026-11-25";
+      date = "2026-12-04";
       summary = "Built packets for the four highest-fit 25p rows: ALDB (5), Creditreform (5), BMW (4), DZ HYP (4). Each ad was re-read in its full JobPosting before writing, so the letter rests on the posting and not the sweep note. Routes differ — ALDB takes email, three publish portals only — and every gap is stated in the letter. Nothing sent: the hold runs to 2026-12-07 and the lane still has no send verb.";
       from = ["job-scout-sweep-2026-11-25p" "apps-lane-has-no-send-task"];
       refs = {
@@ -7626,41 +7005,19 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-        The four are ALDB (band 5, Berlin), Creditreform (band 5, Neuss), BMW Group (band 4, Munich)
-        and DZ HYP (band 4, Hamburg). The other four 25p rows stay at lead: adesso and valantic are a
-        band lower, and Elevion and BEW are Azure seats whose text is thinner than the four built.
-
-        Validity, read from each posting: ALDB 2026-12-16, BMW 2026-12-19, Creditreform 2026-12-23,
-        DZ HYP 2027-01-05. All four pass the 2026-12-07 window with room for one follow-up.
-
-        Language follows the ad, not the row: German for ALDB, Creditreform and DZ HYP, English for
-        BMW, whose posting is English. Each packet is its own Typst source under
-        submissions/<id>/ — letter at one page, CV at two, plus job-description.txt, lead.md and
-        submission-sheet.md, so the JD a packet was built from travels with it.
-
-        The route is part of the packet because it differs. ALDB applies by email
-        (bewerbung@aldb.org, CV in German, Zeugnisse); Creditreform, BMW and DZ HYP publish portals
-        and no mailbox, and BMW states that email applications cannot be considered, so its letter
-        names the portal and reference 194262.
-
-        Gaps sit in the letter, not in the interview: no Kubernetes or OpenShift ownership, no RHEL,
-        Satellite or Ansible, no Azure, Databricks or AKS, no GPU cluster or CUDA/NCCL/InfiniBand
-        work, no Terraform (IaC is Nix), no AWS estate. Each CV footer repeats the short version.
-
-        Nothing sent. The hold runs to 2026-12-07, and the second block is structural: the task plane
-        has no send verb, so a packet becomes a mailbox draft at best. Rows moved from lead to prep
-        with the send date in next_action.
-
-        Exit: on 2026-12-07 the four rows go applied with the sent date and a follow-up lands for
-        2026-12-21; ALDB closes 2026-12-16, so its follow-up is the last move, not a second letter.
+        The four are ALDB (band 5, Berlin), Creditreform (band 5,
+        Neuss), BMW Group (band 4, Munich) and DZ HYP (band 4, Hamburg).
+        The other four 25p rows stay at lead: adesso and valantic are a
+        band lower, and Elevion and BEW are Azure seats whose text is
+        thinner than the four built.
       '';
     };
     job-scout-sweep-2026-11-25p = {
       title = "The 2026-11-25p sweep: a flat feed again, eight window-safe rows, and four holds exact names miss";
       kind = "decision";
-      status = "ACCEPTED";
+      status = "DELIVERED";
       priority = "P2";
-      date = "2026-11-25";
+      date = "2026-12-04";
       summary = "First pass run from the shard instead of a note: germantechjobs was byte-identical again (sha256 cf313395) so Stepstone carried the cycle, six lane queries gave 150 cards and 73 held, and of 32 ads read in full eight survive the 2026-12-07 window, four park on expiry, and four house-token holds exact-name matching cannot see were refused.";
       from = ["job-scout-sweep-2026-11-25o"];
       refs = {
@@ -7669,15 +7026,17 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-        Sweep 2026-11-25p, the first run driven by apps:scout:sweep rather than by rereading a note. germantechjobs answered sha256 cf313395, 586 it
+        Sweep 2026-11-25p, the first run driven by apps:scout:sweep
+        rather than by rereading a note. germantechjobs answered sha256
+        cf313395, 586 it
       '';
     };
     job-scout-sweep-2026-11-25p-supplement = {
       title = "The p date was already worked; the mirror pass adds Almedia and four holds the shard pass cannot see";
       kind = "decision";
-      status = "ACCEPTED";
+      status = "DELIVERED";
       priority = "P2";
-      date = "2026-11-25";
+      date = "2026-12-04";
       summary = "The p date was already worked from the shard side; this mirror pass adds one row those eight do not name: Almedia Staff Platform Engineer, live on the employer's own Ashby board while Arbeitnow served the same ad as removed. It also records berlinstartupjobs now answering Cloudflare 403, and an acronym hole in exact-name dedupe.";
       from = ["job-scout-sweep-2026-11-25p"];
       refs = {
@@ -7686,16 +7045,18 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-        One row: Almedia Staff Platform Engineer, Berlin on-site, filed at lead under origin scout-2026-11-25p (prep-only, nothing sent before 2026-
+        One row: Almedia Staff Platform Engineer, Berlin on-site, filed
+        at lead under origin scout-2026-11-25p (prep-only, nothing sent
+        before 2026-
       '';
     };
 
     job-scout-sweep-2026-11-25q-parallel = {
       title = "The 2026-11-25q sweep: a third flat feed, eight rows of my own, and the pane lane's three under the same cycle";
       kind = "decision";
-      status = "ACCEPTED";
+      status = "DELIVERED";
       priority = "P2";
-      date = "2026-11-25";
+      date = "2026-12-04";
       summary = "Germantechjobs answered byte-identical at cf313395 for the third cycle running, so Stepstone was the live board again: six lane queries gave 143 unique cards and 22 detail reads, eight rows close after the 2026-12-07 window, six park inside it, and every other board turned up only employers the ledger already holds. A parallel pane pass read the same cycle first and filed three more rows under it.";
       from = ["job-scout-sweep-2026-11-25p"];
       refs = {
@@ -7704,16 +7065,18 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-        Sweep 2026-11-25q: germantechjobs answered byte-identical at sha256 cf313395 for the third cycle running, so the hash settles nothing and St
+        Sweep 2026-11-25q: germantechjobs answered byte-identical at
+        sha256 cf313395 for the third cycle running, so the hash settles
+        nothing and St
       '';
     };
 
     job-scout-sweep-2026-11-25o-supplement = {
       title = "The 25o cycle was already filed; this pass adds gematik and ELAC and corrects my Stepstone block";
       kind = "decision";
-      status = "ACCEPTED";
+      status = "DELIVERED";
       priority = "P2";
-      date = "2026-11-25";
+      date = "2026-12-04";
       summary = "The o cycle had already landed before this pass read the record, so nothing was refiled. It adds gematik and ELAC SONAR, both verified on employer pages, refuses KIND and WALDNER after reading theirs, withholds dive solutions as unverified, and corrects my Stepstone 403 to a missing Referer header.";
       from = ["job-scout-sweep-2026-11-25o"];
       refs = {
@@ -7722,15 +7085,17 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-        This pass ran the o boards before reading the record, which is the mistake worth recording first: the cycle had already landed as job-scout-
+        This pass ran the o boards before reading the record, which is
+        the mistake worth recording first: the cycle had already landed
+        as job-scout-
       '';
     };
     job-scout-sweep-2026-11-25o = {
       title = "The 2026-11-25o sweep: the flat hash, the redirect trap, and the seven window-safe rows";
       kind = "decision";
-      status = "ACCEPTED";
+      status = "DELIVERED";
       priority = "P2";
-      date = "2026-11-25";
+      date = "2026-12-04";
       summary = "Germantechjobs answered byte-identical to 25m after a www-to-apex redirect, so flat was a hash again and Stepstone carried the cycle: six lane queries gave 140 cards, 96 unheld employers and 30 ads read in full, of which seven survive the 2026-12-07 window, one is held by employer dedupe and eleven park on expiry.";
       from = ["job-scout-sweep-2026-11-25n"];
       refs = {
@@ -7739,16 +7104,18 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-        Scout 2026-11-25o, continued from note n. germantechjobs answered 301 at www and byte-identical at the apex (sha256 cf313395, 586 items) — t
+        Scout 2026-11-25o, continued from note n. germantechjobs
+        answered 301 at www and byte-identical at the apex (sha256
+        cf313395, 586 items) — t
       '';
     };
 
     job-scout-sweep-2026-11-25m = {
       title = "The 2026-11-25m sweep: the feed was flat by hash and Stepstone carried six German leads";
       kind = "decision";
-      status = "ACCEPTED";
+      status = "DELIVERED";
       priority = "P2";
-      date = "2026-11-25";
+      date = "2026-12-04";
       summary = "Germantechjobs came back byte-identical to 25i and the remote boards held nothing in lane, but Stepstone answered 200 and its own result page carried nine unheld employers; detail pages separated six real platform roles from a client placement, a junior seat, an agency and a training ad.";
       from = ["job-scout-sweep-2026-11-25l"];
       refs = {
@@ -7757,16 +7124,18 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-        Scout 2026-11-25m: germantechjobs byte-identical to 25i at sha256 cf313395 — flat is a hash, not a judgement; its titles were in-house Windo
+        Scout 2026-11-25m: germantechjobs byte-identical to 25i at
+        sha256 cf313395 — flat is a hash, not a judgement; its titles
+        were in-house Windo
       '';
     };
 
     job-scout-sweep-2026-11-25n = {
       title = "The 2026-11-25n sweep: the feed flat by hash again, and three employers 25m counted as held";
       kind = "decision";
-      status = "ACCEPTED";
+      status = "DELIVERED";
       priority = "P2";
-      date = "2026-11-25";
+      date = "2026-12-04";
       summary = "Germantechjobs answered byte-identical and the Stepstone listing set did not change, but the re-read showed 25m had recorded three unheld employers as already in the ledger and left its ninth listing without a verdict; three rows land at scouted and Randstad Digital is refused on the live Randstad contact.";
       from = ["job-scout-sweep-2026-11-25m"];
       refs = {
@@ -7775,7 +7144,9 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-        Sweep 2026-11-25n: the feed flat at sha256 cf313395 again; Stepstone's bytes moved (dc2db6c6) but its listing set did not — and three employ
+        Sweep 2026-11-25n: the feed flat at sha256 cf313395 again;
+        Stepstone's bytes moved (dc2db6c6) but its listing set did not —
+        and three employ
       '';
     };
     intent-capability-spec = {

@@ -1076,6 +1076,32 @@ in {
         exit 1
       fi
 
+      # Same auth-ready probe the frieren-burgernas prepare carries, and needed
+      # more here: at 02:30 the DSM 03:25 self-wake is an hour away, so the WoL
+      # cold boot is this lane's normal path — sshd binds ~45s before it can
+      # answer a key exchange and a restic sftp that starts at port-open dies
+      # at the handshake. Same identity burgernasSftp uses, BatchMode so a
+      # password prompt can never hang the unit unattended.
+      echo "Port open — probing SSH auth as devji@192.168.3.92..."
+      AUTH=0
+      for i in $(seq 1 30); do
+        if timeout 10 ${pkgs.openssh}/bin/ssh \
+            -i /root/.ssh/id_ed25519 \
+            -o BatchMode=yes \
+            -o StrictHostKeyChecking=accept-new \
+            devji@192.168.3.92 true 2>/dev/null; then
+          echo "SSH auth ready after $((i * 5))s of probing."
+          AUTH=1
+          break
+        fi
+        sleep 5
+      done
+
+      if [ "$AUTH" -ne 1 ]; then
+        echo "ERROR: BurgerNAS port open but key auth rejected for 150s — not a boot race, the key itself is broken." >&2
+        exit 1
+      fi
+
       # Swap only on success, so a dropped stream never snapshots a partial tree.
       rm -rf /run/lumi-pull.new
       mkdir -p /run/lumi-pull.new

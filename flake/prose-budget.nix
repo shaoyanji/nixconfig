@@ -15,7 +15,7 @@
     ".agents/skills/bountystash/SKILL.md" = 73;
     ".agents/skills/cachix-substitute-deploy/SKILL.md" = 79;
     ".agents/skills/brainstorm/SKILL.md" = 81;
-    ".agents/skills/burgernas/SKILL.md" = 117;
+    ".agents/skills/burgernas/SKILL.md" = 116;
     ".agents/skills/calendar/SKILL.md" = 200;
     ".agents/skills/checks/SKILL.md" = 99;
     ".agents/skills/ci-failure-triage/SKILL.md" = 56;

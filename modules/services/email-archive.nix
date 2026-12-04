@@ -847,6 +847,8 @@ in {
       # this a config change lands on disk and never reaches the process.
       restartTriggers = [appSettings];
       serviceConfig = {
+        # tmpfiles retargets unordered in the same activation — docs/email-archive.md
+        ExecStartPre = "${pkgs.coreutils}/bin/ln -sfn ${appSettings} ${cfg.stateDir}/appsettings.json";
         ExecStart = "${cfg.package}/bin/npgsqlrest";
         User = cfg.userName;
         Group = cfg.userName;

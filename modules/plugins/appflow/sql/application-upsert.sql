@@ -6,7 +6,9 @@
 -- name this field": on the text a person writes (notes, the folder, the three
 -- artifact URLs, gmail) it keeps the stored value, because the hourly import of
 -- `applications.json` pads an absent key with null and blanked the notes a packet
--- had written. An empty string is still the explicit clear.
+-- had written. An empty string is still the explicit clear. The measured
+-- three-way contract: absent key is a 404, null keeps the stored value, empty
+-- string clears it.
 --
 -- `stage` is computed by the caller from the same rules `task apps:overview`
 -- applies; the row keeps the verbatim `status` beside it so nothing is lost.

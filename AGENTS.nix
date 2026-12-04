@@ -1233,6 +1233,35 @@
         unchanged: ops:claim:check EVIDENCE now takes `verified` too.
       '';
     };
+    closure-budget-tail-blocked-2026-12-04 = {
+      title = "The nine unbaselined nixos hosts were all unreachable on 2026-12-04 — retry when the tailnet returns them";
+      kind = "open";
+      status = "OPEN";
+      priority = "P3";
+      date = "2026-12-04";
+      summary = "closure-budget tail adoption measured zero of nine: aristotle (23d), diogenes (16d), minyx (36d), netbook (8d), poseidon (40d) and scratch (38d) tailnet-offline, fern live 27m prior but ssh timed out, guckloch and kellerbench resolve nowhere at all. Tailscale-ssh check-mode reauth now walls even online hosts (frieren). No bytes invented; adopt when they return.";
+      links = ["closure-budget-coverage"];
+      refs = {
+        modules = ["closure-budgets.toml"];
+        tasks = ["dev:closure:budget:adopt" "dev:closure:budget:adopt:hosts"];
+      };
+      body = ''
+        `tailscale status` on delphi, 2026-12-04 ~20:30 UTC: aristotle,
+        diogenes, minyx, netbook, poseidon, scratch offline 8-40 days;
+        fern relay-live yet port 22 timed out twice (20 s).
+        guckloch and kellerbench have no tailnet node, no ssh config
+        entry and no lan_ip in the inventory — inventory-active on
+        paper only; a host-facts pass should say whether they are
+        retired in reality.
+        Tailscale-ssh check mode demands an interactive browser reauth
+        (frieren, online, refuses), so the ssh measurement path is dark
+        fleet-wide until an operator completes it.
+        Exit: an adoption pass reaches a host and
+        `dev:closure:budget:adopt:hosts` lands its baseline; close per
+        host, delete nothing. guckloch/kellerbench close by inventory
+        correction instead.
+      '';
+    };
     closure-budget-coverage = {
       title = "Closure budgets for every measured host";
       kind = "open";

@@ -14,7 +14,12 @@
 #   4. a shared prefix does not convict — "Basetenomics" is not "Baseten";
 #   5. the German impersonal salutation passes — the corpus that made a
 #      positive check impossible must never become a failure;
-#   6. an empty text file is a fixture error (rc 2), never a silent pass.
+#   6. a technology mention of a tracked employer passes — "GitLab CI" is a
+#      tool discussion, and the bare-token rule refused it on the live 0G
+#      letter (measured 2026-12-04: gitlab carries three applied rows);
+#   7. an addressee context convicts even a tool-named employer — the fence
+#      is the context, not the company;
+#   8. an empty text file is a fixture error (rc 2), never a silent pass.
 #
 # Exit: 0 every case behaves, 1 a case regressed, 2 the fixture cannot run.
 set -uo pipefail
@@ -43,7 +48,7 @@ import json
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
-COMPANIES = ["Acme GmbH", "Baseten", "Globex AG", "50Hertz (Elia Group)", "Port"]
+COMPANIES = ["Acme GmbH", "Baseten", "Globex AG", "50Hertz (Elia Group)", "Port", "GitLab"]
 
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
@@ -110,7 +115,27 @@ printf 'Sehr geehrte Damen und Herren, Ihre Ausschreibung verbindet Kubernetes m
 run "$tmp/letter"
 [ $? -eq 0 ] && note ok "the German impersonal salutation passes" || note fail "the German impersonal salutation passes"
 
-# 6. empty text is a fixture error, not a pass
+# 6. a technology mention of a tracked employer passes: "GitLab CI" discusses
+#    a tool, not an addressee. Measured 2026-12-04 on the live 0G letter — the
+#    bare-token rule refused honest CI discussion because gitlab carries live
+#    rows. The corpus evidence: letters name their employer exactly once, in
+#    the salutation, so conviction belongs to addressee contexts.
+printf 'My CI history is pipeline-as-code on GitLab CI and GitLab pipelines.\n' >"$tmp/letter"
+run "$tmp/letter"
+[ $? -eq 0 ] && note ok "a tech mention of a tracked employer passes" || note fail "a tech mention of a tracked employer passes"
+
+# 7. the fence is context-based, not company-based: the same employer name in
+#    an addressee context still convicts — a wrong-employer letter does not
+#    launder itself by picking a tool-named company.
+printf 'I would love to join GitLab in autumn.\n' >"$tmp/letter"
+run "$tmp/letter"
+if [ $? -eq 1 ] && grep -q "names GitLab" "$tmp/err"; then
+  note ok "an addressee context convicts even a tool-named employer"
+else
+  note fail "an addressee context convicts even a tool-named employer"
+fi
+
+# 8. empty text is a fixture error, not a pass
 : >"$tmp/letter"
 run "$tmp/letter"
 [ $? -eq 2 ] && note ok "an empty text file exits 2" || note fail "an empty text file exits 2"

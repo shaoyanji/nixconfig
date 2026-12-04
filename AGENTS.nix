@@ -2774,6 +2774,26 @@
       '';
     };
 
+    storeld-nix-no-vrooms-2026-12-04 = {
+      title = "storeld-linked nix: loader ~1% of eval, C-only toolchain cannot build nix";
+      kind = "experiment";
+      status = "REJECTED";
+      date = "2026-12-04";
+      summary = "Measured fzakaria/storeld on vera: bench reproduces (463us vs 1104us startup at 5k symbols), but nix ld.so costs 1.2-2.9ms against a 205ms warm eval — ~1%, inside noise. The hook is C-only, drops -Wl flags, forces freestanding/no-unwind, so nix cannot compile. no-vrooms; no rollout.";
+      body = ''
+        Question: does store-path linking (fzakaria/storeld) speed up nix eval?
+        Repo bench on vera reproduces the article: storeld 463us median vs
+        ld.so BIND_NOW 1104us at 5000 symbols. The real nix binary (already
+        BIND_NOW) shows ld.so startup 4.9-8.7M cycles (~1.2-2.9ms), 25056
+        named relocations; warm nix eval nixpkgs#hello.name medians 205ms —
+        loader ~1%, run noise alone is +/-70ms. storeld-cc compiles C only:
+        sets CC never CXX, forces -ffreestanding -fno-unwind-tables, drops
+        every -Wl, flag silently; a 5-line C++ throw/catch fails at -lstdc++.
+        aarch64 is in the design but the flake hardcodes x86_64-linux.
+        Reproduce: LD_DEBUG=statistics $(readlink -f $(which nix)) --version.
+      '';
+    };
+
     egress-lanes-research = {
       title = "Three egress lanes: delphi for bulk, frieren for identity, lumi for US geo";
       kind = "proposal";

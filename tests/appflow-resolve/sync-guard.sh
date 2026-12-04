@@ -42,8 +42,9 @@ import contextlib, io
 def run_update(*extra, echo=None):
     captured = {}
 
-    def fake_post(url, payload, timeout=60.0):
+    def fake_post(url, payload, timeout=60.0, bearer=""):
         captured.update(payload)
+        captured["bearer"] = bearer
         return [{"id": payload["id"], "role": payload["role"] if echo is None else echo}]
 
     argv = ["appflow-sync", "--api", "http://127.0.0.1:9", "--update", "open-row",
@@ -64,6 +65,14 @@ check("a role write is accepted", rc, 0)
 check("the payload carries the role", payload.get("role"), "Senior DevOps Engineer")
 rc, _ = run_update("--role", "Senior DevOps Engineer", echo="SRE")
 check("an endpoint that drops the role fails", rc, 3)
+
+# The write route is guarded: main passes APPS_WRITE_BEARER on every update, so
+# the fixture has to model the keyword the live call carries.
+__import__("os").environ["APPS_WRITE_BEARER"] = "fixture-token"
+rc, payload = run_update()
+check("the write carries the bearer it was given", (rc, payload.get("bearer")), (0, "fixture-token"))
+del __import__("os").environ["APPS_WRITE_BEARER"]
+check("no bearer in the environment is an empty bearer", run_update()[1].get("bearer"), "")
 
 log = f"{work}/ceiling.log"
 open(log, "w").write("\n".join(f"{int(__import__('time').time())} id-{i}" for i in range(51)) + "\n")

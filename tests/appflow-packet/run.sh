@@ -18,7 +18,8 @@
 #   7. an explicit --letter naming a missing file fails and names it;
 #   8. --example still builds from the fictional corpus;
 #   9. a rebuild whose artifact carries no selection.json drops the previous
-#      projection instead of leaving it in the row.
+#      projection instead of leaving it in the row;
+#   10. a row whose status is Dropped is refused, and spends no build.
 #
 # Exit: 0 every case behaves, 1 a case regressed, 2 the fixture cannot run.
 set -uo pipefail
@@ -126,8 +127,16 @@ printf '{"work":[{"kept":1,"of":2}],"projects":{"kept":[],"dropped":[]}}' >"$sto
 
 cat >"$lbin/curl" <<'SH'
 #!/usr/bin/env bash
-# The row `application-get` answers: no pages, no language, so German.
-printf '%s' '[{"id":"with-letter","company":"Beispiel GmbH","role":"Platform Engineer","applyUrl":"","language":"de"}]'
+# The row `application-get` answers: no pages, no language, so German. The
+# dropped row carries the status that refuses a build.
+case "$*" in
+*id=dropped-row*)
+  printf '%s' '[{"id":"dropped-row","company":"Beispiel AG","role":"SRE","applyUrl":"","language":"de","status":"Dropped 2026-11-24 (lead review)"}]'
+  ;;
+*)
+  printf '%s' '[{"id":"with-letter","company":"Beispiel GmbH","role":"Platform Engineer","applyUrl":"","language":"de"}]'
+  ;;
+esac
 SH
 cat >"$lbin/nix" <<'SH'
 #!/usr/bin/env bash
@@ -209,6 +218,28 @@ if [ "$(cat "$packets/with-letter/anschreiben.pdf" 2>/dev/null)" = "letter bytes
   note ok "the rebuild keeps the letter it did build"
 else
   note fail "the rebuild keeps the letter it did build"
+fi
+
+# A dropped row is not an application (2026-12-04): the ionq row was dropped at
+# lead review and kept a letter written for another employer, so a build for it is
+# refused before it spends one.
+out="$(packet_run --id dropped-row)"
+rc=$?
+if [ $rc -ne 0 ]; then note ok "a dropped row is refused"; else note fail "a dropped row is refused"; fi
+if grep -q 'Dropped 2026-11-24' <<<"$out"; then
+  note ok "the dropped status is quoted"
+else
+  note fail "the dropped status is quoted"
+fi
+if grep -q '^artifact' <<<"$out"; then
+  note fail "a dropped row spends no build"
+else
+  note ok "a dropped row spends no build"
+fi
+if [ -e "$packets/dropped-row" ]; then
+  note fail "a dropped row installs no packet"
+else
+  note ok "a dropped row installs no packet"
 fi
 
 if [ $fail -eq 0 ]; then echo "appflow-packet fixture: every case behaves"; fi

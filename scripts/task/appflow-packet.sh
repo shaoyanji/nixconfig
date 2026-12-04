@@ -113,7 +113,21 @@ if [ -n "$id" ]; then
   # The record supplies the diff and the language; a JSON Resume in `en` renders
   # English headings, anything else German (the resume's own "german").
   curl -fsS --max-time 20 "$API/api/application-get?id=$(jq -rn --arg v "$id" '$v|@uri')" \
-    | jq --arg v "$id" '
+    >"$work/row.json"
+  # A dropped row is not an application, so a packet for one is a stale artifact
+  # by definition. The ionq row was dropped at lead review on 2026-11-24 and kept
+  # a letter written for another employer, and nothing refused to rebuild it. The
+  # status is the row's own word, so a drop refuses the build before it spends one.
+  row_status="$(jq -r '(.[0] // {}).status // ""' "$work/row.json")"
+  case "$row_status" in
+    Dropped* | dropped*)
+      echo "appflow-packet: $id is dropped — no packet is built for it" >&2
+      echo "  status: $row_status" >&2
+      echo "  a dropped row is not an application: quarantine its packet, or revive the row." >&2
+      exit 1
+      ;;
+  esac
+  jq --arg v "$id" '
         (.[0] // error("no application " + $v))
         | {
             id,
@@ -122,8 +136,9 @@ if [ -n "$id" ]; then
             apply_url: (.applyUrl // ""),
             language: (if (.language // "") == "en" or (.language // "") == "english_us"
                        then "en" else "de" end),
-            pages: (.pages // (if (.category // "") == "minijob" or (.category // "") == "hospitality" then 1 else 2 end))
-          }' | jq --arg d "$today" '. + {date: $d}' >"$work/application.json"
+                        pages: (.pages // (if (.category // "") == "minijob" or (.category // "") == "hospitality"
+                       then 1 else 2 end))
+          }' "$work/row.json" | jq --arg d "$today" '. + {date: $d}' >"$work/application.json"
   name="$id"
 else
   if [ "$example" = 1 ]; then

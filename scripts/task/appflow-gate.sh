@@ -140,6 +140,10 @@ if [ "$mode" = "packet" ]; then
   else
     echo "appflow-gate: no live packet for $id — the build above is not installed"
   fi
+  # A dropped row refuses in the builder, and so it refuses here, before the
+  # build spends anything: the ionq row was dropped at lead review on 2026-11-24
+  # and kept a letter written for another employer (2026-12-04).
+  #
   # The addressee check: the letter must not name another employer (measured
   # 2026-12-04, the Eficode packet shipped the fallback's Baseten letter
   # through this gate unread). The implementation is shared with the send

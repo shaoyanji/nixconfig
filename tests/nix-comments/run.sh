@@ -201,8 +201,49 @@ else
 fi
 git -C "$tmp/wt" checkout -- flake/check-inventory.nix >/dev/null 2>&1
 
-# 8. The current tree passes — which it can only do with the ceiling equal to
-#    the measurement, so this case is also the ratchet's exactness.
+# 8. The shadow exemption: a *.shadow.nix is a retired-code store, comments are
+#    its payload — counted as shadow, outside the header ceiling. The seed is a
+#    new staged file (flakes only census indexed files) carrying eight pure
+#    prose lines: enough that a misclassification regression breaches the exact
+#    header ceiling, so the exemption proves itself by the count not moving.
+out=$(cd "$tmp/wt" && bash scripts/task/nix-comments.sh 2>&1)
+h0=$(sed -n 's/^nix comments: .*— [0-9]* pointers, [0-9]* shadow, \([0-9]*\)\/.*header.*/\1/p' <<<"$out")
+s0=$(sed -n 's/^nix comments: .*— [0-9]* pointers, \([0-9]*\) shadow,.*/\1/p' <<<"$out")
+if [ -z "$h0" ] || [ -z "$s0" ]; then
+  echo "FAIL shadow seed: the gate's count line did not parse"; echo "$out" | head -2; fail=1
+else
+  probe="$tmp/wt/flake/fixture-probe.shadow.nix"
+  for n in 1 2 3 4 5 6 7 8; do
+    echo "# retired prose line number $n, no citation of anything at all" >>"$probe"
+  done
+  git -C "$tmp/wt" add flake/fixture-probe.shadow.nix 2>/dev/null
+  out=$(cd "$tmp/wt" && bash scripts/task/nix-comments.sh 2>&1); rc=$?
+  h1=$(sed -n 's/^nix comments: .*— [0-9]* pointers, [0-9]* shadow, \([0-9]*\)\/.*header.*/\1/p' <<<"$out")
+  s1=$(sed -n 's/^nix comments: .*— [0-9]* pointers, \([0-9]*\) shadow,.*/\1/p' <<<"$out")
+  if [ $rc -eq 0 ] && [ "$h1" = "$h0" ] && [ "$s1" = "$((s0 + 8))" ]; then
+    echo "ok   shadow prose counts as shadow alone — header unmoved, exemption holds"
+  else
+    echo "FAIL shadow tree: rc=$rc header $h0->$h1 shadow $s0->$s1 — wanted rc=0, header unmoved, shadow +8"; echo "$out" | tail -6; fail=1
+  fi
+  git -C "$tmp/wt" rm -q -f flake/fixture-probe.shadow.nix >/dev/null 2>&1
+fi
+
+# 9. The census failure is rc=2, never a silent pass: corrupt the census wiring
+#    itself and the gate must refuse to judge, not wave the tree through. The
+#    distinction matters — rc=1 means the tree is red, rc=2 means the
+#    measurement is broken, and a pipeline treating 2 as red would send lanes
+#    trimming prose to fix a broken evaluator.
+printf '{{{\n' >>"$tmp/wt/flake/nix-comments.nix"
+out=$(cd "$tmp/wt" && bash scripts/task/nix-comments.sh 2>&1); rc=$?
+if [ $rc -eq 2 ] && grep -q 'the census did not evaluate' <<<"$out"; then
+  echo "ok   a broken census exits 2, cannot-tell"
+else
+  echo "FAIL census tree: rc=$rc — expected 2 and the census failure named"; echo "$out" | tail -6; fail=1
+fi
+git -C "$tmp/wt" checkout -- flake/nix-comments.nix >/dev/null 2>&1
+
+# 10. The current tree passes — which it can only do with the ceiling equal to
+#     the measurement, so this case is also the ratchet's exactness.
 if bash "$repo/scripts/task/nix-comments.sh" >/dev/null 2>&1; then
   echo "ok   HEAD passes"
 else

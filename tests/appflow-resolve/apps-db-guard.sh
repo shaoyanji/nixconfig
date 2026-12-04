@@ -48,6 +48,16 @@ check "a dry run records no write" "$( [ -f "$APPS_DB_WRITE_LOG" ] && wc -l <"$A
 run dead-row --status "Closed again" --force --dry
 check "--force alone is accepted" "$rc" 0
 
+# --role: the placeholder-hygiene write. The payload must carry the role, and a
+# run without --role must carry it empty, so the endpoint's keep-current rule
+# (empty means unchanged) never rewrites what the writer did not name.
+run phantom-row --status "Closed" --force --dry --role "Senior DevOps Engineer"
+check "a role write is accepted" "$rc" 0
+case $out in *'"role": "Senior DevOps Engineer"'*) note ok "the payload carries the role" ;; *) note FAIL "the payload carries the role: $out" ; fail=1 ;; esac
+
+run phantom-row --status "Closed" --force --dry
+case $out in *'"role": ""'*) note ok "no --role carries empty, keep-current" ;; *) note FAIL "no --role carries empty, keep-current: $out" ; fail=1 ;; esac
+
 run nope --status "Closed" --force --dry
 check "an unknown row exits 1" "$rc" 1
 

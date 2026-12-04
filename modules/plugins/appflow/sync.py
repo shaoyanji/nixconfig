@@ -901,6 +901,7 @@ def sync(api: str, apply: bool, limit: int, ledger_path: str, only: str = "") ->
                         "status": target["status"],
                         "stage": target.get("stage") or "other",
                         "nextAction": "answer the question in this mail",
+                        "role": "",
                     },
                 )
             if apply:
@@ -976,6 +977,7 @@ def sync(api: str, apply: bool, limit: int, ledger_path: str, only: str = "") ->
                     "status": status,
                     "stage": stage_of(status),
                     "nextAction": next_action,
+                    "role": "",
                 },
             )
             post(f"{api}/api/triage-resolve", {"messageId": message_id})

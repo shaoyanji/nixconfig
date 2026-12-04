@@ -95,7 +95,7 @@ usage: apps-db.sh <verb> [args]
   unlink <message-id> <application-id> [--send]
                            sever one link; dry unless --send, and a cut that
                            names no existing link is refused as a typo
-  update <id> --status S [--next-action N]
+  update <id> --status S [--next-action N] [--role R]
                            one of --expect-stage <stage> | --if-status <12 hex
                            of sha256(current status)> | --force, plus [--dry].
                            A write that names nothing it expects is refused, and
@@ -225,6 +225,7 @@ case "$verb" in
     shift
     status=""
     next=""
+    role=""
     expect_stage=""
     expect_hash=""
     force=0
@@ -233,6 +234,7 @@ case "$verb" in
       case "$1" in
         --status) status=${2:-}; shift 2 ;;
         --next-action) next=${2:-}; shift 2 ;;
+        --role) role=${2:-}; shift 2 ;;
         --expect-stage) expect_stage=${2:-}; shift 2 ;;
         --if-status) expect_hash=${2:-}; shift 2 ;;
         --force) force=1; shift ;;
@@ -302,15 +304,22 @@ case "$verb" in
       next=$(printf '%s' "$current" | jq -r '.nextAction // ""')
       if [ "$bucket" = "rejected" ]; then next=none; fi
     fi
-    payload=$(jq -cn --arg id "$id" --arg status "$status" --arg stage "$bucket" --arg next "$next" \
-      '{id: $id, status: $status, stage: $stage, nextAction: $next}')
+    payload=$(jq -cn --arg id "$id" --arg status "$status" --arg stage "$bucket" --arg next "$next" --arg role "$role" \
+      '{id: $id, status: $status, stage: $stage, nextAction: $next, role: $role}')
     if [ "$dry" = 1 ]; then
       printf '%s\n' "$payload" | jq .
       exit 0
     fi
     render() { jq -r '.[0] | "\(.id)\t\(.stage)\t\(.status)\t\(.nextAction)"' | rows; }
-    curl -fsS -X POST -H 'content-type: application/json' -d "$payload" "$api/api/application-update" \
-      | toon_emit render
+    response=$(curl -fsS -X POST -H 'content-type: application/json' -d "$payload" "$api/api/application-update")
+    if [ -n "$role" ]; then
+      got=$(printf '%s' "$response" | jq -r '.[0].role // empty')
+      if [ "$got" != "$role" ]; then
+        echo "apps-db: the status write landed but role did not (response carries '${got:-nothing}') — the endpoint predates role support; delphi needs a rebuild past the application-update change" >&2
+        exit 3
+      fi
+    fi
+    printf '%s\n' "$response" | toon_emit render
     # Count the write only once the archive accepted it.
     mkdir -p "$(dirname "$write_log")" 2>/dev/null || true
     printf '%s %s\n' "$(date +%s)" "$id" >>"$write_log" 2>/dev/null || true

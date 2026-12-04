@@ -8641,11 +8641,11 @@
     };
     sentinel-result-reset-fix = {
       title = "Sentinel must not read systemd Result — the switch resets it every morning";
-      kind = "open";
-      status = "OPEN";
+      kind = "decision";
+      status = "DELIVERED";
       priority = "P1";
       date = "2026-12-03";
-      summary = "Reads unit Result; the switch resets it, so pre-dawn failures read success by morning. Proven on the Dec 3 ledger. Exit: journal-derived evidence or InactiveEnterTimestamp recency, plus a fixture proving a failed-then-switched unit still reads failed.";
+      summary = "Landed b86df57b: watch_unit_verdict reads the last journal outcome first, Result as fallback, user scope never probes the system journal; the fixture proves the laundered regression. Inert per host until rebuild.";
       links = ["sentinel-ledger-audit-2026-12-03"];
       refs = {
         modules = ["modules/services/fleet-sentinel.nix"];

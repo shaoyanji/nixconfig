@@ -60,3 +60,12 @@ re-argued there.
   go-task: `SUBJECT=… ACTION=… OUTCOME=done SOURCE=tmux-pane-steward bash
   scripts/task/xs-turn-post.sh`, then verify with `xs-turn-list.sh` passing both
   `SUBJECT` and `SOURCE` — its defaults hide a steward turn.
+- **A freebuff pane can read IDLE while accepting no input at all — respawn it.**
+  Neither `paste-buffer`, `send-keys -l` nor a direct write to the pane tty
+  changed the composer, `Enter` did nothing, and no released-session dialog was
+  showing; the tty was raw with echo off and the process sat in `epoll_wait`
+  (measured 2026-12-04 05:30 on agents:1: a 05:17 message displayed as submitted
+  with no reply). `tmux respawn-pane -k -t agents:1 -c ~/Documents/nixconfig
+  'nu -c ~/.local/state/agent-panes/agents-1-freebuff.sh'` returned a clean TUI
+  in ~25 s and the same nudge then landed as a real task. Respawn only a pane
+  with no live objective and a clean worktree.

@@ -4,16 +4,21 @@
 #
 #   appflow-check.sh   read-only; names every offending row and exits 1
 #
-# Five states accumulate because nothing else looks for them: a (company, role)
+# Six states accumulate because nothing else looks for them: a (company, role)
 # (an archived row is exempt from the last: `task apps:archive` is the write
 # that closes a discovered row whose mail names no requisition)
 # pair where no row declares which one is real, a `prep` row whose own status says
 # the requisition closed, a status that only repeats its `stage` (or is empty, or
 # is a placeholder like "unknown"), a row that holds mail while its role is still
-# a placeholder, and one mail linked to two applications that are both still
+# a placeholder, one mail linked to two applications that are both still
 # moving — the shape of a `discovered-*` twin whose company string differs from
-# its canonical row, so the pair rule cannot see it. The first four come from the
-# row list the API serves; the link question is one read-only query route. The fix is never a query — it is `task agents:apps:set ID=… STATUS="…"`.
+# its canonical row, so the pair rule cannot see it — and an applied row with no
+# apply_url and no mail that proves the application: the phantom shape the
+# template imports write, where a security-code mail proves a flow was started
+# but never that it was submitted (appflow-phantom-applied-archival-2026-12-04).
+# The first four come from the row list the API serves; the link and proof
+# questions are read-only query routes. The fix is never a query — it is
+# `task agents:apps:set ID=… STATUS="…"`.
 #
 # `APPFLOW_ROWS` and `APPFLOW_LINKS` read files instead of the API, which is how
 # tests/appflow-status proves every rule can fail without a live archive.
@@ -144,6 +149,41 @@ case "$links" in
 esac
 shared=$(jq 'length' <<<"$links")
 
+# An applied row with no apply_url must hold mail that proves the application
+# happened — anything but a security-code mail, which only proves a flow was
+# started. The rows feed knows the url; only SQL knows the subjects.
+proof_q="select a.id, count(e.message_id) filter (where e.subject !~* 'security code') as proof
+        from applications a
+        left join application_mail am on am.application_id = a.id
+        left join emails e on e.message_id = am.message_id
+        where a.stage = 'applied' and (a.apply_url is null or a.apply_url = '')
+        group by a.id"
+if [ -n "${APPFLOW_PROOF:-}" ]; then
+  proof=$(cat "$APPFLOW_PROOF") || {
+    echo "appflow-check: cannot read $APPFLOW_PROOF" >&2
+    exit 2
+  }
+else
+  proof=$(curl -sS --max-time 30 -X POST -H 'content-type: application/json' \
+    -d "$(jq -nc --arg q "$proof_q" '{q:$q}')" "$api/api/pipeline-sql") || {
+    echo "appflow-check: no answer from $api/api/pipeline-sql" >&2
+    exit 2
+  }
+fi
+case "$proof" in
+  '['*) ;;
+  *)
+    echo "appflow-check: the proof query did not answer JSON: $(printf '%s' "$proof" | head -c 160)" >&2
+    exit 2
+    ;;
+esac
+
+# The rows list does not carry apply_url at all, so the url-less filter can
+# only live in SQL — the proof answer is already exactly the url-less applied
+# rows, and what remains here is naming the ones with zero proving mail.
+unproven=$(jq '[.[] | select((.proof // 0) == 0) | (.id // .application_id)]' <<<"$proof")
+unproven_n=$(jq 'length' <<<"$unproven")
+
 # An API that answers an empty list would pass every assertion below.
 if [ "${total:-0}" -eq 0 ]; then
   echo "appflow-check: the API answered an empty pipeline — refusing to pass a vacuous check" >&2
@@ -199,8 +239,16 @@ else
   fail=1
 fi
 
+if [ "$unproven_n" -eq 0 ]; then
+  echo "ok   every url-less applied row holds mail that proves the application"
+else
+  echo "FAIL $unproven_n applied row(s) with neither apply_url nor proving mail (security codes do not prove submission):" >&2
+  jq -r '.[] | "       \(.)"' <<<"$unproven" >&2
+  fail=1
+fi
+
 if [ "$fail" -ne 0 ]; then
   echo "FAIL: tracker hygiene — close, dedupe or relink the rows above (task agents:apps:set)." >&2
   exit 1
 fi
-echo "PASS: no duplicate noise, no dead prep row, no bare status, no unnamed role, no mail on an unclassified row, no shared active mail."
+echo "PASS: no duplicate noise, no dead prep row, no bare status, no unnamed role, no mail on an unclassified row, no shared active mail, no unproven applied row."

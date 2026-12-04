@@ -45,6 +45,9 @@ EXPECTED=(
   "a shared active mail still fails"
   "a vacuous pipeline is refused"
   "a declared duplicate pair passes"
+  "a url-less applied row without proof fails"
+  "a url-less applied row with proving mail passes"
+  "a security-code-only mail is not proof"
 )
 
 fail=0
@@ -54,10 +57,11 @@ ran=()
 #   `needle` is a string the report must name when the rule fires, so a failure
 #   for the wrong reason cannot pass as the right one.
 case_run() {
-  local name="$1" want="$2" rows="$3" links="${4:-[]}" needle="${5:-}" out rc
+  local name="$1" want="$2" rows="$3" links="${4:-[]}" needle="${5:-}" proof="${6:-[]}" out rc
   printf '%s' "$rows" >"$work/rows.json"
   printf '%s' "$links" >"$work/links.json"
-  out=$(APPFLOW_ROWS="$work/rows.json" APPFLOW_LINKS="$work/links.json" bash "$gate" 2>&1)
+  printf '%s' "$proof" >"$work/proof.json"
+  out=$(APPFLOW_ROWS="$work/rows.json" APPFLOW_LINKS="$work/links.json" APPFLOW_PROOF="$work/proof.json" bash "$gate" 2>&1)
   rc=$?
   ran+=("$name")
   if [ "$rc" != "$want" ]; then
@@ -90,7 +94,7 @@ mail_row() { # id stage role status linkedMail
 
 # --- the rule ------------------------------------------------------------
 case_run "a described pipeline passes" 0 \
-  "$(row ok-row applied "Applied 2026-11-22 — 1 mail linked")" \
+  "$(jq -nc '[{id: "ok-row", company: "Acme", role: "SRE", stage: "applied", status: "Applied 2026-11-22 — 1 mail linked", applyUrl: "https://example.com/apply/1"}]')" \
   '[]' "ok   every status says more than its stage"
 
 case_run "a status that repeats its stage fails" 1 \
@@ -141,10 +145,31 @@ case_run "a vacuous pipeline is refused" 2 '[]' '[]' "refusing to pass a vacuous
 # --- the declared exception ----------------------------------------------
 case_run "a declared duplicate pair passes" 0 \
   "$(jq -nc '[
-    {id: "one", company: "Acme", role: "SRE", stage: "applied", status: "Applied 2026-11-22 — 1 mail linked"},
+    {id: "one", company: "Acme", role: "SRE", stage: "applied", status: "Applied 2026-11-22 — 1 mail linked", applyUrl: "https://example.com/apply/1"},
     {id: "two", company: "Acme", role: "SRE", stage: "other", status: "Duplicate of one"}
   ]')" \
   '[]' "every duplicate pair declares its canonical row"
+
+# --- the url/proof rule ----------------------------------------------------
+# The proof feed answers for url-less applied rows only — the SQL does that
+# filtering, so a fixture row's stage and applyUrl are scenery here and the
+# proof answer is what the rule reads.
+urlless() { # id — an applied row with no applyUrl and a real status
+  jq -nc --arg id "$1" \
+    '[{id: $id, company: "Acme", role: "SRE", stage: "applied", status: "Applied 2026-11-22 — 1 mail linked"}]'
+}
+
+case_run "a url-less applied row without proof fails" 1 \
+  "$(urlless phantom-row)" \
+  '[]' "phantom-row" '[{"id": "phantom-row", "proof": 0}]'
+
+case_run "a url-less applied row with proving mail passes" 0 \
+  "$(urlless proven-row)" \
+  '[]' "holds mail that proves" '[{"id": "proven-row", "proof": 1}]'
+
+case_run "a security-code-only mail is not proof" 1 \
+  "$(urlless code-only-row)" \
+  '[]' "code-only-row" '[{"id": "code-only-row", "proof": 0}]'
 
 # --- coverage, both ways -------------------------------------------------
 ran_set="$(printf '%s\n' "${ran[@]}")"

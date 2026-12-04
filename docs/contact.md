@@ -44,7 +44,7 @@ so keeping it in the tree hides nothing.
 Nothing here records another person's address, direct line or profile slug. Two
 consequences worth knowing:
 
-- The outreach dossier at `.agents/outreach/nix-consultancy-outreach.md` names no
+- The outreach dossier at `docs/nix-consultancy-outreach.md` names no
   target either: companies are `[TARGET-A]`, `[TARGET-B]` and `[TARGET-C]`, and
   the person, address and direct line are `[NAME]`, `[EMAIL]` and `[PHONE]`
   slots resolved from the target's own site at send time.

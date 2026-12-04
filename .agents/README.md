@@ -44,7 +44,6 @@ directory — there is no table to update, so there is no table to forget.
 | [`nix-eval`](skills/nix-eval/SKILL.md) | The cheapest instrument ladder. Most "I need a script" questions are a 1-second eval. |
 | [`master-toon`](skills/master-toon/SKILL.md) | TOON is how structured evidence (ledgers, inventories, logs) reaches an agent without burning context. Encode/decode, when **not** to use it. |
 | [`knowledge-base`](skills/knowledge-base/SKILL.md) | Where knowledge lives, which store to query first, and the graph/prose/episodic split. |
-| [`host-facts`](skills/host-facts/SKILL.md) | Answer host questions from the compiled registry, never by evaluating a config. |
 | [`agents-notes`](skills/agents-notes/SKILL.md) | The design record: find the note near a novel intent, read its lineage, and promote an idea into a gate instead of a second markdown file. |
 | [`fleet-sentinel`](skills/fleet-sentinel/SKILL.md) | The closed loop: how a failure is detected, recorded, and routed. |
 
@@ -52,13 +51,13 @@ directory — there is no table to update, so there is no table to forget.
 
 | Family | Skills |
 | :--- | :--- |
-| Control plane | `task-plane`, `nix-eval`, `host-facts`, `checks`, `dev`, `infra`, `services` |
+| Control plane | `task-plane`, `nix-eval`, `checks`, `dev`, `infra` |
 | Context & memory | `knowledge-base`, `master-toon`, `qmd`, `ai-memory` |
 | Fleet services | `fleet-sentinel`, `home-assistant`, `paste`, `wikisearch`, `iventoy`, `burgernas` |
 | Media & AI | `eisen-status`, `jevdecide`, `voice-loop`, `image-generate`, `stt` |
 | Hosting | `moto`, `serv00`, `dragoncourt`, `envs`, `bountystash`, `apps`, `google-drive` |
 | Mail | `mail-alias` (disposable forwarding addresses, `mail:*`) |
-| Method | `confirm-before-destructive`, `nixos-deploy`, `nix-preflight-editor`, `correct`, `no-comments`, `unslop`, `prove-it-works` (pstack, adapted), `tmux` |
+| Method | `nixos-deploy`, `nix-preflight-editor`, `unslop`, `tmux` |
 
 ## Materialization (fleet-wide)
 

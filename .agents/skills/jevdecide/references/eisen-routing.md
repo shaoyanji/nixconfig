@@ -29,8 +29,7 @@ probability). Response: `answers` (per question `choice` / `probabilities` /
 `confidence`) plus `usage` with `output_tokens: 0` — a single forward pass.
 
 Kev-4B has no endpoint at all (no nginx, no tailscale serve). Test it directly on
-localhost through its own llama-server; the test that mattered is recorded in
-`hosts/eisen/HANDOFF.md`.
+localhost through its own llama-server; see `.agents/deploy/hosts/eisen.md`.
 
 ## The graph-routing bench (2026-10-19, `task ops:bench:kg`)
 
@@ -68,7 +67,7 @@ work on Eisen, not on graph routing.
 
 ## Kev-4B, as tested
 
-Tested 2026-10-17 (`hosts/eisen/HANDOFF.md`): stock llama-server on :8092,
+Tested 2026-10-17: stock llama-server on :8092,
 `POST /v1/systemone` with a cancel-threat state and one choice question returned
 `offer_discount` (p 0.597, confidence 0.395). The server was killed after the
 test: Kev gets no endpoint and is not wired into the router, whose fallback is

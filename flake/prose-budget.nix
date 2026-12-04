@@ -5,7 +5,6 @@
     ".agents/skills/agent-browser/SKILL.md" = 197;
     ".agents/skills/agent-pane-session-recovery/SKILL.md" = 94;
     ".agents/skills/agents-notes/SKILL.md" = 200;
-    ".agents/skills/agents/SKILL.md" = 19;
     ".agents/skills/ai-memory/SKILL.md" = 68;
     ".agents/skills/antigravity/SKILL.md" = 185;
     ".agents/skills/apisfreellm/SKILL.md" = 147;
@@ -20,11 +19,8 @@
     ".agents/skills/checks/SKILL.md" = 99;
     ".agents/skills/ci-failure-triage/SKILL.md" = 56;
     ".agents/skills/codespace/SKILL.md" = 99;
-    ".agents/skills/confirm-before-destructive/SKILL.md" = 45;
-    ".agents/skills/correct/SKILL.md" = 48;
     ".agents/skills/cpg/SKILL.md" = 198;
     ".agents/skills/cpg-image-publish/SKILL.md" = 119;
-    ".agents/skills/crush/SKILL.md" = 15;
     ".agents/skills/data/SKILL.md" = 39;
     ".agents/skills/dev/SKILL.md" = 53;
     ".agents/skills/dragoncourt/SKILL.md" = 53;
@@ -35,7 +31,6 @@
     ".agents/skills/frieren-offload/SKILL.md" = 88;
     ".agents/skills/google-drive/SKILL.md" = 55;
     ".agents/skills/home-assistant/SKILL.md" = 91;
-    ".agents/skills/host-facts/SKILL.md" = 82;
     ".agents/skills/hermes-pane-context-restore/SKILL.md" = 79;
     ".agents/skills/image-generate/SKILL.md" = 58;
     ".agents/skills/infra/SKILL.md" = 61;
@@ -57,9 +52,7 @@
     ".agents/skills/moto/SKILL.md" = 29;
     ".agents/skills/neocities/SKILL.md" = 55;
     ".agents/skills/nix-eval/SKILL.md" = 109;
-    ".agents/skills/nixos-best-practices/SKILL.md" = 149;
     ".agents/skills/nixos-deploy/SKILL.md" = 55;
-    ".agents/skills/no-comments/SKILL.md" = 41;
     ".agents/skills/officecli/SKILL.md" = 43;
     ".agents/skills/ontology/SKILL.md" = 161;
     ".agents/skills/parallel-cli/SKILL.md" = 37;
@@ -67,15 +60,12 @@
     ".agents/skills/pdfvision/SKILL.md" = 39;
     ".agents/skills/philips-tv-cast/SKILL.md" = 135;
     ".agents/skills/pipe-loop/SKILL.md" = 60;
-    ".agents/skills/prove-it-works/SKILL.md" = 35;
     ".agents/skills/qdrant-fleet/SKILL.md" = 100;
     ".agents/skills/qmd/SKILL.md" = 155;
     ".agents/skills/reasonix/SKILL.md" = 68;
     ".agents/skills/router/SKILL.md" = 68;
     ".agents/skills/self-driving-cron/SKILL.md" = 45;
     ".agents/skills/serv00/SKILL.md" = 50;
-    ".agents/skills/services/SKILL.md" = 22;
-    ".agents/skills/simplex-admin/SKILL.md" = 13;
     ".agents/skills/steward-cron/SKILL.md" = 129;
     ".agents/skills/stt/SKILL.md" = 74;
     ".agents/skills/subagent-orchestration/SKILL.md" = 162;
@@ -88,7 +78,7 @@
     ".agents/skills/voice-loop/SKILL.md" = 71;
     ".agents/skills/wikisearch/SKILL.md" = 149;
     ".agents/skills/xs-turns/SKILL.md" = 197;
-    "AGENTS.md" = 120;
+    "AGENTS.md" = 57;
     "modules/user/ai/skills/jev-ultrafast/SKILL.md" = 108;
     "modules/user/ai/skills/nix-preflight-editor/SKILL.md" = 50;
     "modules/user/ai/skills/simplex-admin/SKILL.md" = 192;

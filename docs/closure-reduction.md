@@ -164,8 +164,7 @@ etc/tmpfiles.d/graphics-driver.conf └── graphics-drivers └── intel-c
 An OpenCL/compute runtime reaching the closure through `hardware.graphics`.
 **Correction:** this one is deliberate, not accidental — `hosts/frieren/hardware.nix`
 adds it for Intel QuickSync, whose header comment calls the iGPU "excellent for 4K
-Jellyfin/Plex transcoding". Treat it as a trade-off decision, not a free win; see
-`docs/closure-debloat.md` §4 T1-5. Confirm with
+Jellyfin/Plex transcoding". Treat it as a trade-off decision, not a free win; confirm with
 `task dev:closure:menu -- why intel-graphics-compiler`.
 
 ### L5 — `libreoffice` behind a single service · **1.5 GiB, candidate**

@@ -102,7 +102,7 @@ in {
       # Keeps ~2+ GB and bundled Chromium off light mobile clients like aristotle
       ++ lib.optionals (config.profiles.ai.tier == "full") (
         # pkgs.llm-agents.crush — retired 2026-11-06 (free credits exhausted); do
-        # not re-add without a paid quota. See `.agents/skills/crush`.
+        # not re-add without a paid quota.
         memoryTools ++ agentTools
       );
   };

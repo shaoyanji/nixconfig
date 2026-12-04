@@ -810,7 +810,7 @@
         hosts = ["eisen"];
         modules = ["hosts/eisen/llm-server.nix" "hosts/eisen/strata.nix"];
         tasks = ["checks:host"];
-        docs = ["docs/eisen-llm-architecture.md" "hosts/eisen/HANDOFF.md"];
+        docs = ["docs/eisen-llm-architecture.md" ".agents/deploy/hosts/eisen.md"];
       };
       body = ''
         Copied 2026-11-10 from frieren's /srv/data/software/models over the LAN at ~78 MB/s; 21,713,462,944 B and sha256 1961032690...cfa5 verified
@@ -3529,7 +3529,7 @@
           "modules/services/systemone/ensemble.py"
         ];
         tasks = ["checks:repo:paths" "checks:tasks" "checks:decision:smart"];
-        docs = [".agents/SCHEMA.md" ".agents/skills/correct/SKILL.md"];
+        docs = [".agents/SCHEMA.md"];
       };
       body = ''
         Moved to `docs/history/notes-sloppiness-audit-2026-10.md` (2026-11-28): the Oct 2026 slop census, the gates it landed and its exit evidence.
@@ -5232,7 +5232,7 @@
       refs = {
         modules = ["scripts/task/docs-budget.sh" "lib/matt-site.nix"];
         tasks = ["matt:cv:check" "apps:list" "ops:docs:budget"];
-        docs = [".agents/outreach/nix-consultancy-outreach.md" "docs/cv-ats-compliance.md"];
+        docs = ["docs/nix-consultancy-outreach.md" "docs/cv-ats-compliance.md"];
       };
       body = ''
         Landed 2026-11-22 in 6a233ed9, `docs(outreach): finish redacting the

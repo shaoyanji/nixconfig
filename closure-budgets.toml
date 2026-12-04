@@ -52,8 +52,8 @@ headroom_pct = 1.0
 
 # >>> baseline (managed by `task dev:closure:budget:adopt` — do not edit)
 [hosts.delphi.baseline]
-bytes = 18457162368
-measured_on = "2026-12-01"
+bytes = 18551475592
+measured_on = "2026-12-04"
 
 [hosts.eisen.baseline]
 bytes = 23846733584

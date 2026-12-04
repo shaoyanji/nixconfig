@@ -104,7 +104,15 @@ mkdir -p "$tmp/jobby"
 echo "ok   jobby.nu canonical resume show/importjson pass with ls alias"
 
 # 5. Clean error messages, qrdecode url, and pancakes --max_iters 0 guard
-"$nu_bin" --no-config-file -c "
+# The guards below assert a key is ABSENT, so the caller's environment decides
+# the verdict unless it is stripped: a pane that sourced ~/.hermes/.env (or any
+# shell exporting these) turns the assertion into a live API call. Strip exactly
+# the keys this section asserts absent, not the whole environment.
+strip=()
+for k in IMPROVMX_API_KEY IMPROVMX_DOMAIN TODOIST_API_TOKEN MATAROA_BEARER_TOKEN; do
+  strip+=(-u "$k")
+done
+env "${strip[@]}" "$nu_bin" --no-config-file -c "
   use std/assert
   source $repo/modules/config/nu/utils.nu
   source $repo/modules/config/nu/todoist.nu

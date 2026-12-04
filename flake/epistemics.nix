@@ -567,42 +567,59 @@
         v.fanout
         && !(builtins.elem v.metered ["quota" "paid"])
         && v.cost <= budget);
-    planned =
-      eligible
-      |> map (v: let
-        s = spendFor v.name kind;
-        p =
-          if s != null
-          then s.p
-          else standingPrior.${sources.${v.name}.standing} or 0.25;
-        save =
-          if s != null
-          then s.save
-          else budget * 1.0;
-        kf = daemons.kellyFraction p save (v.cost * 1.0);
-        snr = snrFor kind v.name;
-        bandwidth = routeBandwidth v;
-        capacityBits = shannonHartley {inherit bandwidth snr;};
-        maxByBudget = builtins.div budget v.cost;
-        scaled = builtins.floor (capacityBits * kf + 0.9999);
-        fanoutWidth =
-          if kf <= 0.0 || capacityBits <= 0.0 || maxByBudget < 1
-          then 0
-          else if scaled < 1
-          then 1
-          else if scaled > maxByBudget
-          then maxByBudget
-          else scaled;
-      in {
-        inherit (v) name cost offline metered fanout how;
-        kellyFraction = kf;
-        inherit snr bandwidth capacityBits fanoutWidth;
-      })
-      |> builtins.filter (r: r.fanoutWidth > 0);
+    allocated =
+      builtins.foldl' (
+        acc: v: let
+          s = spendFor v.name kind;
+          p =
+            if s != null
+            then s.p
+            else standingPrior.${sources.${v.name}.standing} or 0.25;
+          save =
+            if s != null
+            then s.save
+            else budget * 1.0;
+          kf = daemons.kellyFraction p save (v.cost * 1.0);
+          snr = snrFor kind v.name;
+          bandwidth = routeBandwidth v;
+          capacityBits = shannonHartley {inherit bandwidth snr;};
+          maxByBudget = builtins.div acc.rem v.cost;
+          scaled = builtins.floor (capacityBits * kf + 0.9999);
+          fanoutWidth =
+            if kf <= 0.0 || capacityBits <= 0.0 || maxByBudget < 1
+            then 0
+            else if scaled < 1
+            then 1
+            else if scaled > maxByBudget
+            then maxByBudget
+            else scaled;
+          routeCost = fanoutWidth * v.cost;
+        in
+          if fanoutWidth <= 0
+          then acc
+          else {
+            rem = acc.rem - routeCost;
+            routes =
+              acc.routes
+              ++ [
+                {
+                  inherit (v) name cost offline metered fanout how;
+                  kellyFraction = kf;
+                  inherit snr bandwidth capacityBits fanoutWidth routeCost;
+                }
+              ];
+          }
+      ) {
+        rem = budget;
+        routes = [];
+      }
+      eligible;
+    planned = allocated.routes;
     totalCapacityBits = builtins.foldl' (acc: r: acc + r.capacityBits) 0.0 planned;
     totalFanout = builtins.foldl' (acc: r: acc + r.fanoutWidth) 0 planned;
+    totalCost = budget - allocated.rem;
   in {
-    inherit kind epoch budget totalCapacityBits totalFanout;
+    inherit kind epoch budget totalCost totalCapacityBits totalFanout;
     nonInference = true;
     quotient = q.quotient;
     remainder = q.remainder;

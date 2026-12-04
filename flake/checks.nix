@@ -529,6 +529,7 @@ lib.genAttrs systems.work (
               lib.optional (!hb.nonInference) "heartbeatTable.${k}.nonInference must be true"
               ++ lib.optional (!hb.cassiniOk) "heartbeatTable.${k}.cassiniOk must be true"
               ++ lib.optional (hb.totalCapacityBits < 0.0) "heartbeatTable.${k}.totalCapacityBits must be non-negative"
+              ++ lib.optional (hb.totalCost > hb.budget) "heartbeatTable.${k}.totalCost (${toString hb.totalCost}) exceeds budget (${toString hb.budget})"
               ++ (hb.routes
                 |> lib.concatMap (r:
                   lib.optional (!r.fanout) "heartbeatTable.${k} admitted fanout=false route ${r.name}"

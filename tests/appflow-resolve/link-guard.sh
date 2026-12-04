@@ -11,7 +11,9 @@ root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 
 python3 - "$root/modules/plugins/appflow/sync.py" <<'PY'
 import importlib.util
+import json
 import sys
+import tempfile
 
 spec = importlib.util.spec_from_file_location("appflow_sync", sys.argv[1])
 m = importlib.util.module_from_spec(spec)
@@ -97,6 +99,73 @@ check("a security alert is never linked", any(mid == "m-alert" for mid, _ in pai
 check("an ambiguous message is never linked", any(mid == "m-helsing" for mid, _ in paid), False)
 check("every write is a link",
       all(url.endswith("/api/application-link") for url, _ in posted), True)
+
+# The discovery fence: an employer the pipeline does not have is only hydrated
+# from mail that states an application. A decision names a role this pipeline
+# never applied to, so the row it would create is a phantom — and its 0.6
+# `discovered` link then reads as evidence for that row. The Anduril stub began
+# that way: a 2025 rejection for "Software Engineer, Linux/NixOS" became the row
+# the 2026 receipt for a different requisition landed on.
+queue = [
+    {"messageId": "m-decision-unknown", "sentAt": "2026-11-25",
+     "sender": "Nimbus <no-reply@nimbus.example>",
+     "subject": "Thank you for applying to Nimbus, Matt!"},
+    {"messageId": "m-application-unknown", "sentAt": "2026-11-26",
+     "sender": "Vitruvi <jobs@vitruvi.example>",
+     "subject": "Thank you for applying to Vitruvi"},
+]
+bodies = {
+    "m-decision-unknown": "After reviewing your application for Software Engineer, "
+                          "Linux/NixOS, we have decided not to proceed.",
+    "m-application-unknown": "We have received your application for the Senior "
+                             "Embedded NixOS Engineer role.",
+}
+
+
+def sync_get(url, timeout=60.0):
+    if "/api/agent-queue" in url:
+        return queue
+    if "/api/applications?" in url:
+        return applications
+    if "/api/message-applications" in url:
+        return []
+    if "/api/message-body" in url:
+        return [{"bodyPlain": bodies.get(url.rsplit("messageId=", 1)[-1], "")}]
+    return []
+
+
+def ledger_rows(path):
+    try:
+        return [json.loads(line) for line in open(path, encoding="utf-8") if line.strip()]
+    except FileNotFoundError:
+        return []
+
+
+m.get = sync_get
+ledger = f"{tempfile.mkdtemp()}/sync-ledger.jsonl"
+posted.clear()
+m.sync("http://api", False, 100, ledger)
+rows = ledger_rows(ledger)
+check("the dry run discovers nothing", posted, [])
+check("a decision for an unknown employer is refused",
+      [row.get("action") for row in rows if row.get("message_id") == "m-decision-unknown"],
+      ["would-refuse-decision"])
+check("a receipt for an unknown employer is announced, not written",
+      [(row.get("action"), row.get("company")) for row in rows
+       if row.get("message_id") == "m-application-unknown"],
+      [("would-discover", "Vitruvi")])
+
+posted.clear()
+open(ledger, "w").close()
+m.sync("http://api", True, 100, ledger)
+upserts = [payload for url, payload in posted if url.endswith("/api/application-upsert")]
+links = [payload for url, payload in posted if url.endswith("/api/application-link")]
+check("apply hydrates one row", [row["company"] for row in upserts], ["Vitruvi"])
+check("the hydrated row is linked by discovery at 0.6",
+      [(row["applicationId"], row["matchedBy"], row["confidence"]) for row in links],
+      [("discovered-vitruvi", "discovered", 0.6)])
+check("a decision still creates no row",
+      any("Nimbus" in json.dumps(row) for row in upserts + links), False)
 
 print("link guard fixture: every case holds" if not fail
       else "link guard fixture: a case does not hold")

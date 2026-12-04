@@ -664,6 +664,13 @@ def sync(api: str, apply: bool, limit: int, ledger_path: str, only: str = "") ->
     `only` narrows the run to one message id. A replay after a rule fix must not
     re-walk the queue and rewrite records the fix was not about, so the timer
     runs all of it and a correction runs one.
+
+    A message that states a decision never discovers a record. The employer may
+    be new, but the requisition it closed is one the pipeline never applied to:
+    the row would invent an application, and its 0.6 `discovered` link then
+    reads as evidence for that row. The Anduril stub began this way — a 2025
+    rejection for "Software Engineer, Linux/NixOS" became the row the 2026
+    receipt for a different role landed on.
     """
     queue = get(f"{api}/api/agent-queue?owner=agent:apps&lim={limit}") or []
     if only:
@@ -688,7 +695,7 @@ def sync(api: str, apply: bool, limit: int, ledger_path: str, only: str = "") ->
     ]
     phrases = [(row, phrase) for row, phrase in phrases if phrase]
 
-    written = ambiguous = unprovable = discovered = alerts = closed = 0
+    written = ambiguous = unprovable = discovered = refused = alerts = closed = 0
     ledger = open(ledger_path, "a", encoding="utf-8")
     for item in queue:
         message_id = item.get("messageId")
@@ -753,20 +760,46 @@ def sync(api: str, apply: bool, limit: int, ledger_path: str, only: str = "") ->
         if not applications:
             employer = extract_employer(subject)
             if employer:
-                applications = [discover(api, employer, item, "discovered")]
+                stated = get(
+                    f"{api}/api/message-body?messageId={urllib.parse.quote(message_id)}"
+                ) or [{}]
+                stated = detect_event(
+                    f"{subject}\n{(stated[0] or {}).get('bodyPlain') or ''}"
+                )
+                if stated and stated[0] == "rejected":
+                    refused += 1
+                    ledger.write(
+                        json.dumps(
+                            {
+                                "action": "decision-without-application" if apply
+                                else "would-refuse-decision",
+                                "message_id": message_id,
+                                "company": employer,
+                                "subject": subject,
+                            }
+                        )
+                        + "\n"
+                    )
+                    if apply:
+                        post(f"{api}/api/triage-resolve", {"messageId": message_id})
+                    continue
+                if apply:
+                    applications = [discover(api, employer, item, "discovered")]
                 discovered += 1
                 ledger.write(
                     json.dumps(
                         {
-                            "action": "discovered",
+                            "action": "discovered" if apply else "would-discover",
                             "message_id": message_id,
                             "company": employer,
-                            "application": applications[0]["id"],
+                            "application": applications[0]["id"] if apply else None,
                             "subject": subject,
                         }
                     )
                     + "\n"
                 )
+                if not apply:
+                    continue
 
         # Their pipeline keeps several records per employer (a role variant, a
         # re-application). Refusing every such message left 21 of 40 untouched,
@@ -956,6 +989,7 @@ def sync(api: str, apply: bool, limit: int, ledger_path: str, only: str = "") ->
             f"pipeline sync: {written} {'updated' if apply else 'to update'}, {discovered} discovered,"
             f" {alerts} job alert(s) closed, {closed} already reflected in the stage,"
             f" {ambiguous} ambiguous or unnamed, {unprovable} with no provable event,"
+            f" {refused} decision(s) with no application behind them,"
             f" {questions} question(s) parked for a person (ledger: {ledger_path})"
         )
     return 0

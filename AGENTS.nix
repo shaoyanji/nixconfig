@@ -2800,6 +2800,7 @@
       status = "OPEN";
       priority = "P1";
       date = "2026-12-04";
+      links = ["lumi-no-backup-open-2026-12-02"];
       summary = "139f831c rotated only the public half of the backup-pull key; no private-half deployment exists in the record. lumi drops the old key at the next activation — if frieren's id_ed25519 is the old pair, the 02:30 pull dies at ssh auth.";
       refs = {
         modules = ["modules/config/authorized-keys.nix" "hosts/frieren/infra-stack.nix"];

@@ -2760,6 +2760,17 @@
         line leaves lumi's journal. Exit: first snapshot, drill green.
       '';
     };
+    cachix-never-warms-matt-site-2026-12-04 = {
+      title = "CI builds matt-site but never pushes it";
+      kind = "proposal";
+      status = "OPEN";
+      date = "2026-12-04";
+      summary = "Measured at da79012c: it wants 33 derivations, all narinfo cachix misses — site-cv-links builds but never pushes, so a buildless host reds through no tree defect. Lane: give the job build-machines' cachix-action block; till then red means cold cache — probe a narinfo. Clanker warm lane rejected: duplicates the build, wants a token on a fleet host.";
+      refs = {
+        modules = [".github/workflows/nixcachix.yml"];
+      };
+    };
+
     egress-lanes-research = {
       title = "Three egress lanes: delphi for bulk, frieren for identity, lumi for US geo";
       kind = "proposal";

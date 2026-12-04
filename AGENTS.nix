@@ -196,7 +196,7 @@
       status = "DELIVERED";
       priority = "P4";
       date = "2026-11-11";
-      summary = "A cpg schema pass over modules.toml, taskfiles/checks.toml and inventory.toml found rules no gate enforced: knob path location, option casing, a group with no root row, and ports that live only in description prose. Delivered 2026-11-19 as lib/registry-schema.nix plus checks.<system>.registry-schema.";
+      summary = "A cpg schema pass over modules.toml, taskfiles/checks.yml and inventory.toml found rules no gate enforced: knob path location, option casing, a group with no root row, and ports that live only in description prose. Delivered 2026-11-19 as lib/registry-schema.nix plus checks.<system>.registry-schema.";
       refs = {
         modules = [
           "modules.toml"
@@ -286,7 +286,7 @@
         3. Cut the chain — the role was never the cost: `systemd-policy` alone
            was +356 MiB, and every feature now evaluates at 897 MiB. Table and
            method: `docs/control-plane-vision.md` §"A gate's cost is its chain".
-        4. Three verbs over one table — `taskfiles/checks.toml` plus
+        4. Three verbs over one table — `taskfiles/checks.yml` plus
            `check:leaf|host|cache` and `check:list`, with `check:verify` in
            `checks:quick`. The 94 named tasks stay the implementation: `check.sh`
            dispatches `task <name>`, so a deleted name moves its command into a

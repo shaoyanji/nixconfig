@@ -140,7 +140,37 @@ if [ "$mode" = "packet" ]; then
   else
     echo "appflow-gate: no live packet for $id — the build above is not installed"
   fi
+  # The addressee check. A letter written for another employer passes every
+  # check above — measured 2026-12-04, when the Eficode packet shipped the
+  # generic fallback's Baseten letter through this gate unread. A positive
+  # check (the letter must name the company) cannot work: the German corpus
+  # opens "Sehr geehrte Damen und Herren" and never names the employer at
+  # all. What copy-paste reuse always does is name the *wrong* one, so the
+  # check is negative: no other tracked employer's core name may appear.
+  addr_fail=0
+  row=$(get "/api/application-get?id=$(enc "$id")")
+  own=$(jq -r '.[0].company // empty' <<<"$row")
+  if [ -f "$work/letters/$id.json" ]; then
+    letter_text=$(jq -r '[.salutation, .subject, (.paragraphs // [] | join(" "))] | join(" ")' \
+      "$work/letters/$id.json")
+    suffixes='s/ *\(GmbH\|AG\|SE\|KGaA\|KG\|UG\|gGmbH\|mbH\|Inc\.\?\|Ltd\.\?\|LLC\|plc\|SA\|SAS\|s\.r\.o\.\|oHG\|e\.V\.\|& Co\. KG\)\b.*//'
+    own_core=$(printf '%s' "$own" | sed "s/ *([^)]*)//g; $suffixes")
+    jq -r '.[].company // empty' <<<"$(get /api/applications-export)" |
+      sed "s/ *([^)]*)//g; $suffixes" |
+      awk 'length($0) >= 4' | sort -u >"$work/companies"
+    while IFS= read -r other; do
+      [ -n "$other" ] || continue
+      [ "$other" = "$own_core" ] && continue
+      esc=$(printf '%s' "$other" | sed 's/[][\.^$*+?{}|()]/\\&/g')
+      if printf '%s' "$letter_text" | grep -qE "(^|[^A-Za-z0-9])$esc([^A-Za-z0-9]|\$)"; then
+        echo "appflow-gate: FAIL the letter for $id names $other — written for another employer" >&2
+        addr_fail=1
+      fi
+    done <"$work/companies"
+  fi
+  [ "$addr_fail" -eq 0 ] && echo "appflow-gate: addressee ok — no other employer named in the letter"
   echo "appflow-gate: packet built from the database for $id ($store)"
+  [ "$addr_fail" -ne 0 ] && exit 1
   exit 0
 fi
 

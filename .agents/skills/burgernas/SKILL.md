@@ -29,11 +29,10 @@ Operate BurgerNAS, the fleet's secondary cold backup vault and storage extension
 
 Cold vault: normally powered **off** (~0 W). The NAS wakes **itself** from its own
 DSM power schedule at **03:25**; frieren's `restic-backups-frieren-burgernas.timer`
-runs **daily at 02:30** and wakes it itself — the profile's wakeMac default sends
-the magic packet, so the window no longer depends on the DSM self-wake. The
-``wol`` task remains for waking it by hand. A DSM power-off at **04:00** and frieren's
-`burgernas-poweroff.timer` at **22:45** put it back to sleep. Never write
-imperative cron jobs or ad-hoc scripts on the device (see its `~/AGENTS.md`).
+runs **daily at 02:30** and wakes it itself — the profile's wakeMac default sends the
+magic packet, so the window no longer depends on the DSM self-wake (`wol` is for
+waking it by hand). A DSM power-off at **04:00** and `burgernas-poweroff.timer` at
+**22:45** put it back to sleep; never write cron jobs or scripts on the device.
 
 A failed night is **silent**: the unit says so in its journal and nowhere else, and
 `systemctl show -p Result` has been seen reporting `success` for a run that failed.

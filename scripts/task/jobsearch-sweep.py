@@ -143,6 +143,52 @@ def company_from_slug(slug: str) -> str:
     return " ".join(parts[boundary + 1:])
 
 
+def jobsch_card(chunk: str) -> dict | None:
+    """One jobs.ch vacancy, read from the region its own link opens.
+
+    The board serves each vacancy twice: a preview block, then the link's block
+    carrying the title, the place, the workload, the contract type and the
+    employer. The preview block ends with the *next* vacancy's link, so a region
+    read from `vacancy-serp-item` pairs employer N with the ad of N+1 — sweep
+    2026-12-04 filed Bundesverwaltung's BIT ad under Kantonspolizei Zürich and
+    RUAG's C5I ad under CONCORDIA that way. A region starts at the link and
+    ends at the next one, so everything in it names one vacancy or nothing.
+    """
+    link = re.search(r'\btitle="([^"]*)"[^>]*\bhref="(/en/vacancies/detail/[^"]*)"', chunk[:800])
+    if not link:
+        return None
+    title = html.unescape(link.group(1)).strip()
+    plain = re.sub(r"<[^>]+>", "\n", chunk)
+    lines = [html.unescape(line).strip() for line in plain.split("\n") if line.strip()]
+    # The body repeats the advertised title. When it does not, this region is
+    # another vacancy's, and nothing in it may be filed under this link.
+    if title not in lines[:6]:
+        return None
+    city = ""
+    if "Place of work" in lines:
+        at = lines.index("Place of work")
+        city = next((line for line in lines[at + 1: at + 3] if line != ":"), "")
+    company = ""
+    employer = re.search(r'c_gray\.700[^"]*fw_bold[^"]*">([^<]*)<', chunk)
+    if employer:
+        company = html.unescape(employer.group(1)).strip()
+    if not company and "Contract type" in lines:
+        at = lines.index("Contract type")
+        after = [line for line in lines[at + 1: at + 4] if line != ":"]
+        if len(after) >= 2:
+            company = after[1]
+    if company in ("Promoted", "Is this job relevant to you?", "Get alerts for new jobs!"):
+        company = ""
+    # The region starts mid-tag, so its first "line" is attribute soup; the age
+    # is the first head line that parses as a date.
+    stamps = [line for line in lines[:6] if recency(line) is not None]
+    return dict(
+        company=company, title=title, city=city,
+        url="https://www.jobs.ch" + html.unescape(link.group(2)),
+        age=stamps[0] if stamps else "",
+    )
+
+
 def held_match(company: str, held: set[str]) -> bool:
     """True when the record already holds this employer whatever prefix the board
     glued on: the full name, the brand token alone, or any trailing run of its
@@ -388,7 +434,8 @@ def parse_boards(
         # jobs.ch is the Swiss market, which no German board carries: the card is
         # server-rendered, with the age first, the advertised title on the link,
         # the city under "Place of work" and the employer after the contract
-        # type. 22 cards a page, so depth matters here too.
+        # type. 22 cards a page, so depth matters here too. The split is on the
+        # link, not the preview block: see jobsch_card for the off-by-one.
         for query in ("devops", "sre", "platform", "infrastructure", "kubernetes", "cloud"):
             for depth in range(1, jobsch_depth + 1):
                 try:
@@ -398,35 +445,14 @@ def parse_boards(
                 except Exception as exc:
                     print(f"jobsearch-sweep: jobs.ch {query} p{depth}: {exc}", file=sys.stderr)
                     break
-                cards = listing.split('data-cy="vacancy-serp-item"')[1:]
+                cards = listing.split('data-cy="job-link"')[1:]
                 if not cards:
                     break
                 for chunk in cards:
-                    chunk = chunk[:20000]
-                    title = re.search(r'data-cy="job-link"[^>]*title="([^"]*)"', chunk)
-                    href = re.search(r'data-cy="job-link"[^>]*href="([^"]*)"', chunk)
-                    if not title or not href:
-                        continue
-                    plain = re.sub(r"<[^>]+>", "\n", chunk)
-                    lines = [html.unescape(x).strip() for x in plain.split("\n") if x.strip()]
-                    city = ""
-                    if "Place of work" in lines:
-                        at = lines.index("Place of work")
-                        city = next((x for x in lines[at + 1: at + 3] if x != ":"), "")
-                    company = ""
-                    if "Contract type" in lines:
-                        at = lines.index("Contract type")
-                        after = [x for x in lines[at + 1: at + 4] if x != ":"]
-                        if len(after) >= 2:
-                            company = after[1]
-                    if company in ("Promoted", "Is this job relevant to you?"):
-                        company = ""
-                    # The chunk starts mid-tag, so its first "line" is attribute
-                    # soup; the age is the first head line that parses as a date.
-                    stamps = [x for x in lines[:6] if recency(x) is not None]
-                    age = stamps[0] if stamps else ""
-                    add("jobsch", company, title.group(1), city,
-                        "https://www.jobs.ch" + href.group(1), age)
+                    card = jobsch_card(chunk[:24000])
+                    if card:
+                        add("jobsch", card["company"], card["title"], card["city"],
+                            card["url"], card["age"])
                 time.sleep(0.5)
     if "stepstone" in boards:
         seen: set[str] = set()
@@ -556,6 +582,34 @@ def self_test() -> int:
     check("slug: SRE Muenchen", company_from_slug("Senior-SRE-Muenchen-Acme-AG"), "Acme AG")
     check("slug: no city is not a name", company_from_slug("DevOps-Engineer"), "")
     check("slug: city alone is not a name", company_from_slug("Berlin"), "")
+    # A jobs.ch region opens at the vacancy's own link, whose block repeats the
+    # title and carries the employer: the pair can be filed. A region that
+    # repeats another title is a shifted one and files nothing, which is the
+    # off-by-one that put the BIT ad under Kantonspolizei on 2026-12-04.
+    jobsch = (
+        'id="vacancy-link-c80c796b" tabindex="0" title="DevOps Engineer C5I" '
+        'href="/en/vacancies/detail/c80c796b/" data-discover="true">'
+        '<div>2 days ago</div><div>DevOps Engineer C5I</div>'
+        '<span>Place of work</span><span>:</span><p>Thun</p>'
+        '<span>Contract type</span><span>:</span><p>Permanent position</p>'
+        '<p class="textStyle_caption1 c_gray.700 fw_bold">RUAG AG</p>'
+    )
+    card = jobsch_card(jobsch) or {}
+    check("jobs.ch: the employer beside its own ad", card.get("company"), "RUAG AG")
+    check("jobs.ch: the link's own url", card.get("url"),
+          "https://www.jobs.ch/en/vacancies/detail/c80c796b/")
+    check("jobs.ch: the place under Place of work", card.get("city"), "Thun")
+    check("jobs.ch: the age from the head", card.get("age"), "2 days ago")
+    check("jobs.ch: a region repeating another title files nothing",
+          jobsch_card(jobsch.replace('<div>DevOps Engineer C5I</div>', '<div>Other Role</div>')), None)
+    check("jobs.ch: a preview block has no vacancy link",
+          jobsch_card('<div data-cy="serp-item-x"><div>Other Role</div><p class="c_gray.700 fw_bold">ACME AG</p>'), None)
+    check("jobs.ch: without the bold node the contract-type line names it",
+          (jobsch_card(jobsch.replace('<p class="textStyle_caption1 c_gray.700 fw_bold">RUAG AG</p>', '<p>RUAG AG</p>')) or {}).get("company"),
+          "RUAG AG")
+    check("jobs.ch: an employer the region does not name stays unnamed",
+          (jobsch_card(jobsch.replace('<p class="textStyle_caption1 c_gray.700 fw_bold">RUAG AG</p>', '')) or {}).get("company"),
+          "")
     held = {norm("Upvest GmbH"), norm("plusserver gmbh"), norm("Rosenxt Group")}
     check("held: city-prefixed name matches", held_match(strip_place_prefix("Berlin Upvest GmbH"), held), True)
     check("held: prefixed name matches by suffix", held_match("Porz plusserver gmbh", held), True)

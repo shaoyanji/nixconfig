@@ -2795,6 +2795,23 @@
       '';
     };
 
+    lumi-hermes-key-rotation-2026-12-04 = {
+      title = "Verify frieren's private half before lumi activates";
+      kind = "open";
+      status = "OPEN";
+      priority = "P1";
+      date = "2026-12-04";
+      summary = "139f831c rotated only the public half of the backup-pull key; no private-half deployment exists in the record. lumi drops the old key at the next activation — if frieren's id_ed25519 is the old pair, the 02:30 pull dies at ssh auth.";
+      refs = {
+        modules = ["modules/config/authorized-keys.nix" "hosts/frieren/infra-stack.nix"];
+      };
+      body = ''
+        Exit: `ssh-keygen -y -f /home/devji/.ssh/id_ed25519` on frieren
+        matches `hermes-hosted-2026-12-04` — else rotate the private half or
+        revert before lumi activates. The 02:30 pull is the witness.
+      '';
+    };
+
     egress-lanes-research = {
       title = "Three egress lanes: delphi for bulk, frieren for identity, lumi for US geo";
       kind = "proposal";
@@ -4779,20 +4796,17 @@
         tasks = ["images:plan" "images:publish"];
       };
       body = ''
-        **What happened.** Asked for three Frieren-character wallpapers, this agent wrote
-        its own long neumorphism brief ("one soft monochrome surface, extruded soft-UI
-        shapes, deep inset shadows…") without opening `briefs.json`, whose six wall
-        briefs all use the family line. Three images were spent: one plate reached disk
-        off-family and was deleted, two never rendered. That is an AI tell as much as a
-        bug — a confident invented style where a stored one was one `jq` away.
+        **What happened.** Asked for three Frieren-character wallpapers, this agent
+        wrote its own long neumorphism brief without opening `briefs.json`, whose
+        six wall briefs all use the family line. Three images spent: one plate
+        reached disk off-family and was deleted, two never rendered — an AI tell:
+        a confident invented style where a stored one was one `jq` away.
 
         **Then the family itself was the defect.** `<subject>, 4k, realistic,
-        neumorphism.` named the character and then described a UI surface; the eight
-        character briefs answered with frosted emblems, and the judge kept every one
-        because the lane intent asked for neumorphism and only eight briefs said what
-        the plate had to show. The lane intent now asks for an illustrated scene, every
-        brief names a scene and carries `expect`, and `rev: 2` on the rewritten wall
-        briefs stops the emblem plates from counting as fresh.
+        neumorphism.` described a UI surface, so the character briefs answered
+        with frosted emblems and the judge kept every one. The lane intent now
+        asks for an illustrated scene, every brief names a scene and carries
+        `expect`, and `rev: 2` stops emblem plates counting as fresh.
 
         **The rule.** A requested wallpaper is added to `briefs.json` as a brief with a
         named subject, a scene and its own `every`, so the queue owns it afterwards and
@@ -7885,25 +7899,26 @@
       };
       body = ''
         Closed 2026-11-27. The three debts, and how each closed:
-        1. A compound broke at its hyphen. `hyphenate: false` stops Typst's hyphenation only; an
-           explicit hyphen is its own break opportunity, and pdftotext's reading order drops it, so
-           `Generation-Alter` arrived as `GenerationAlter`, a word no parser matches. Both packet
-           templates box letter-only compounds, so `Job-Status`, `Generation-Alter` and
+        1. A compound broke at its hyphen: `hyphenate: false` stops Typst's
+           hyphenation only — an explicit hyphen is its own break opportunity
+           and pdftotext's reading order drops it, so `Generation-Alter`
+           arrived as `GenerationAlter`. Both packet templates box letter-only
+           compounds, so `Job-Status`, `Generation-Alter` and
            `Nix-Entwicklungsumgebung` arrive whole.
-        2. `cv-ats-check` could not see it: the assertion fired only on a lowercase continuation,
-           which `Alter` and `Entwicklungsumgebung` are not, and its reading order had already
-           dropped the hyphen. It now also requires every compound the template prints to arrive
-           whole. Packet dialect only: the site's German PDFs keep that break.
-        3. The letter (07:55) and the CV (08:34) came from two runs; one build stamps both.
+        2. `cv-ats-check` could not see it: the assertion fired only on a
+           lowercase continuation. It now also requires every compound the
+           template prints to arrive whole. Packet dialect only: the site's
+           German PDFs keep that break.
+        3. The letter (07:55) and the CV (08:34) came from two runs; one build
+           stamps both.
 
-        The prose pass: four letter lines (deployment wording, the risk-manager clause, `kein
-        Quartalsprojekt`, `kommuniziere`) and both address blocks. Packet: 1 page letter, 2 page CV,
-        gates green, 15/39 highlights, 4/10 projects.
-
-        Published: `matt:deploy:prod` (03527414.matt-9pf.pages.dev), `site:check` 35/0,
-        `matt:cv:check` 14/0 with all six live PDFs hash-equal, `agents:cv:publish-check` 6/6 after
-        the blog's copies were refreshed; its push stays an operator step. Nothing is sent:
-        `apps:send` refuses before 2026-12-07. Then hand-submit both PDFs at
+        The prose pass: four letter lines and both address blocks. Packet: 1
+        page letter, 2 page CV, gates green, 15/39 highlights, 4/10 projects.
+        Published: `matt:deploy:prod` (03527414.matt-9pf.pages.dev), all six
+        live PDFs hash-equal, `agents:cv:publish-check` 6/6 after the blog's
+        copies were refreshed; its push stays an operator step. Nothing is
+        sent: `apps:send` refuses before 2026-12-07. Then hand-submit both
+        PDFs at
         https://karriere.hisolutions.com/jobs/68820855/Senior-Kubernetes-Experte-DevOps-Engineer-w-m-d-
         and record it: `task apps:update -- <id> --status applied`.
       '';
@@ -8324,32 +8339,27 @@
       };
       body = ''
         Incident 2026-12-03: fd8a2b7f (03:47) bumped flake.lock, every
-        nix-direnv cache went stale, and the next shell entry in a pane
-        re-evaluated the flake. The tree's flake.nix nixConfig carries
-        extra-substituters, so nix asked interactively whether to accept
-        the flake config. A pane running an agent lane is backgrounded
-        from the tty's perspective: the read on stdin triggered SIGTTIN,
-        the whole pipeline stopped mid-eval, and two freebuff lanes sat
-        blocked inside a prompt they could never answer. The unblock was
-        touching .direnv/flake-profile-*.rc, which makes direnv treat the
-        cache as fresh and skip the re-eval entirely.
-
-        The incident class: any interactive nix prompt is a hard stop for
-        a headless lane, and nix-direnv surfaces one on every cache
-        invalidation as long as the flake config is untrusted.
+        nix-direnv cache went stale, and the next shell entry re-evaluated
+        the flake. The tree's nixConfig carries extra-substituters, so nix
+        asked interactively whether to accept the flake config; a pane lane
+        is backgrounded from the tty, the stdin read triggered SIGTTIN, and
+        two freebuff lanes sat blocked inside a prompt they could never
+        answer. Unblock: touch .direnv/flake-profile-*.rc so direnv treats
+        the cache as fresh. Class: any interactive nix prompt is a hard stop
+        for a headless lane; nix-direnv surfaces one on every cache
+        invalidation while the flake config is untrusted.
 
         Durable proposal, either or both:
-        (a) `.envrc` calls `use flake --accept-flake-config` — trust is
-            declared once in the file the operator already edits by hand;
-        (b) `nix.settings.accept-flake-config = true` on the fleet hosts,
-            which answers the gate for every shell, direnv or not.
-        (b) is the wider fix: the pane's bash, the systemd units and any
-        non-direnv caller all hit the same gate. Cost to weigh: flake
-        config then applies without a per-flake decision, so the trust
-        decision moves from per-project prompt to per-host policy.
-        Exit: a flake.lock bump followed by a fresh pane entry produces
-        no prompt and no stopped job; until then the touch workaround is
-        the documented unblock.
+        (a) `.envrc` calls `use flake --accept-flake-config` — trust declared
+            once in the file the operator edits by hand;
+        (b) `nix.settings.accept-flake-config = true` on the fleet hosts —
+            wider: the pane's bash, the systemd units and any non-direnv
+            caller all hit the same gate. Cost: flake config then applies
+            without a per-flake decision; trust moves from per-project
+            prompt to per-host policy.
+        Exit: a flake.lock bump followed by a fresh pane entry produces no
+        prompt and no stopped job; until then the touch workaround is the
+        documented unblock.
       '';
     };
     xs-action-verb-census = {

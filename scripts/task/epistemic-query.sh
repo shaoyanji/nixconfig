@@ -56,13 +56,21 @@ case "$MODE" in
       *) echo "epistemic-query: --index must be core or graph (got '$INDEX')" >&2; exit 2 ;;
     esac
     case "$EPOCH" in
-      '' | *[!0-9]*) echo "epistemic-query: --epoch must be a positive integer" >&2; exit 2 ;;
+      '' | 0 | *[!0-9]*) echo "epistemic-query: --epoch must be a positive integer" >&2; exit 2 ;;
     esac
 
     read -r q r fp <<<"$(compute_quotient "$EPOCH" "$KEY")"
-    attr=".#epistemicIndex.${INDEX}.buckets.\"${q}\""
-    if ! bucket="$(iets_eval_json "$attr" 2>/dev/null)"; then
-      bucket="[]"
+    if [ "$EPOCH" = "1" ]; then
+      attr=".#epistemicIndex.${INDEX}.buckets.\"${q}\""
+      if ! bucket="$(iets_eval_json "$attr" 2>/dev/null)"; then
+        bucket="[]"
+      fi
+    else
+      if ! bucket="$(nix eval --json .#epistemicIndex.forEpoch \
+        --apply "f: (f $EPOCH).${INDEX}.buckets.\"${q}\" or []")"; then
+        echo "epistemic-query: failed to evaluate .#epistemicIndex.forEpoch for epoch $EPOCH" >&2
+        exit 1
+      fi
     fi
 
     if [ "$SHOW_BUCKET" = 1 ]; then

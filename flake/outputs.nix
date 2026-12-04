@@ -264,22 +264,26 @@ in {
           type = "skill";
           inherit (skillsCtl.skills.${s}) version tags path;
         }));
-    core = qh.mkLazyIndex {
-      epoch = 1;
-      items = coreItems;
+    forEpoch = epoch: {
+      core = qh.mkLazyIndex {
+        inherit epoch;
+        items = coreItems;
+      };
+      graph = qh.mkLazyIndex {
+        inherit epoch;
+        items = knowledgeGraphCtl.graph.nodes;
+      };
     };
-    graph = qh.mkLazyIndex {
-      epoch = 1;
-      items = knowledgeGraphCtl.graph.nodes;
-    };
+    default = forEpoch 1;
   in {
-    inherit core graph;
+    inherit (default) core graph;
+    inherit forEpoch;
     meta = {
       epoch = 1;
       digits = 4;
       remainderBits = 8;
-      bucketSpace = core.bucketSpace;
-      cassini = core.cassini;
+      bucketSpace = default.core.bucketSpace;
+      cassini = default.core.cassini;
       coreCount = builtins.length coreItems;
     };
   };

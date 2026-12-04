@@ -10,4 +10,6 @@ done
 grep -q "array\['sent'\]" "$repo/modules/services/email-archive-endpoints/thread-context.sql" || { echo "thread-context does not filter sent labels" >&2; exit 1; }
 grep -q "application_mail" "$repo/modules/services/email-archive-endpoints/thread-context.sql" || { echo "thread-context does not join applications" >&2; exit 1; }
 grep -q "t.tier in ('review', 'action')" "$repo/modules/services/email-archive-endpoints/jev-candidates.sql" || { echo "jev-candidates does not bound unresolved review/action mail" >&2; exit 1; }
+grep -q "own_address" "$repo/modules/services/email-archive-endpoints/thread-context.sql" || { echo "thread-context derives no own addresses for relay-sent mail" >&2; exit 1; }
+grep -q "own_address" "$repo/modules/services/email-archive-endpoints/jev-candidates.sql" || { echo "jev-candidates does not exclude own outbound mail" >&2; exit 1; }
 echo "email-jev-route:test: all cases pass"

@@ -9,13 +9,46 @@ with input as (
     nullif(:sender, '') as sender,
     nullif(:subject, '') as subject,
     nullif(:thread_id, '') as thread_id
+), own_address as (
+  -- The addresses this mailbox sends from, taken from its Sent folder: only
+  -- mail written here is stored in `[Gmail]/Sent Mail`, so a sender of one of
+  -- those rows is outbound, never inbound. Derived rather than configured, so
+  -- a second account needs no second list.
+  select distinct
+    lower(btrim(coalesce(substring(sender from '<([^>]+)>'), coalesce(sender, '')))) as address
+  from emails
+  where (
+      coalesce(labels, '{}') @> array['sent']::text[]
+      or coalesce(labels, '{}') @> array['[Gmail]/Sent Mail']::text[]
+    )
+    and btrim(coalesce(sender, '')) <> ''
+), sent_evidence as (
+  -- A relay-sent reply never lands in Gmail Sent — himalaya posts straight to
+  -- the relay, so Gmail writes no copy — and the copy arrives in the inbox
+  -- instead. The label alone cannot see it, so the precheck needed a sent row
+  -- that never existed (measured 2026-12-03: 11 of the mailbox's own replies
+  -- sat unclosable). The sender is the evidence that is left: an inbox row
+  -- from one of the mailbox's own addresses is the outbound copy.
+  select e.*
+  from emails e
+  where coalesce(e.labels, '{}') @> array['sent']::text[]
+     or coalesce(e.labels, '{}') @> array['[Gmail]/Sent Mail']::text[]
+     or (
+       coalesce(e.labels, '{}') @> array['inbox']::text[]
+       and exists (
+         select 1
+         from own_address o
+         where o.address <> ''
+           and o.address = lower(btrim(coalesce(
+             substring(e.sender from '<([^>]+)>'), coalesce(e.sender, '')
+           )))
+       )
+     )
 ), normalised as (
   select
     s.*,
     lower(btrim(regexp_replace(coalesce(s.subject, ''), '^\s*((re|aw|fwd?)\s*:\s*)+', '', 'i'))) as normal_subject
-  from emails s
-  where coalesce(s.labels, '{}') @> array['sent']::text[]
-     or coalesce(s.labels, '{}') @> array['[Gmail]/Sent Mail']::text[]
+  from sent_evidence s
 ), matches as (
   select n.*
   from normalised n

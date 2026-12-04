@@ -31,6 +31,8 @@ import time
 import urllib.error
 import urllib.request
 
+from email.utils import parseaddr
+
 LOG_PREFIX = "email-archive-import"
 
 # A call that fails silently is worth another try, not the whole hour. The
@@ -52,6 +54,9 @@ class Importer:
         # message_id -> archived body length, so a run can both skip what is
         # already there and find the rows an older run stored without text.
         self.known = {}
+        # The addresses this mailbox sends from, learned from its own sent
+        # rows: a message whose From is one of them is outbound, not inbound.
+        self.own_addresses = set()
         self.label_count = 0
         self.imported = 0
         self.refilled = 0
@@ -176,16 +181,20 @@ class Importer:
         }
         wanted = self.args.label or self.args.mailbox
         self.label_count = 0
+        self.own_addresses = set()
         for row in rows:
-            labels = row.get("labels") or []
-            if isinstance(labels, str):
-                labels = [part for part in labels.split(",") if part]
+            labels = self.labels_of(row)
             if wanted in labels:
                 self.label_count += 1
+            if "sent" in labels:
+                sender = parseaddr(row.get("sender") or "")[1].lower()
+                if sender:
+                    self.own_addresses.add(sender)
         empty = sum(1 for length in self.known.values() if not length)
         log(
             f"archive holds {len(self.known)} known message ids ({empty} with no text); "
-            f"{self.label_count} carry label {wanted}"
+            f"{self.label_count} carry label {wanted}; "
+            f"{len(self.own_addresses)} addresses this mailbox sends from"
         )
 
     # -- mapping ----------------------------------------------------------
@@ -198,6 +207,30 @@ class Importer:
         if name and email:
             return f"{name} <{email}>"
         return email or name
+
+    @staticmethod
+    def labels_of(row):
+        # `list-emails` returns labels as a JSON array; the write endpoint takes
+        # the comma-separated string, and an older client may send that shape.
+        labels = row.get("labels") or []
+        if isinstance(labels, str):
+            labels = [part for part in labels.split(",") if part]
+        return labels
+
+    def labels_for(self, sender):
+        """The archive labels for a newly imported message.
+
+        The source folder is a label. A copy of this mailbox's own outbound is
+        also `sent`: the relay writes no Gmail Sent copy, so a relay-sent reply
+        arrives in the inbox, and without the label thread-context cannot see
+        that it went out and the triage queue keeps it as mail to answer.
+        """
+        source = self.args.label or self.args.mailbox
+        labels = [source] if source else []
+        own = parseaddr(sender or "")[1].lower()
+        if own and own in self.own_addresses and "sent" not in labels:
+            labels.append("sent")
+        return ",".join(labels)
 
     @staticmethod
     def part_body(parts, index, key):
@@ -318,12 +351,13 @@ class Importer:
             else ""
         )
         reply_to = envelope.get("in-reply-to") or []
+        sender = self.address((envelope.get("from") or [{}])[0])
         return {
             "messageId": message_id,
             # The parent message id is the nearest thing the archive has to a
             # thread: Gmail's own thread id is not an IMAP header.
             "threadId": reply_to[0] if reply_to else "",
-            "sender": self.address((envelope.get("from") or [{}])[0]),
+            "sender": sender,
             "recipients": ",".join(
                 entry.get("email") or ""
                 for entry in (envelope.get("to") or [])
@@ -331,8 +365,9 @@ class Importer:
             ),
             "subject": envelope.get("subject") or "",
             "sentAt": envelope.get("date") or "",
-            # The source folder is a real Gmail label; IMAP flags are not.
-            "labels": self.args.label or self.args.mailbox,
+            # The source folder is a real Gmail label, and a copy of the
+            # mailbox's own outbound adds `sent`; IMAP flags are not labels.
+            "labels": self.labels_for(sender),
             "bodyPlain": body,
             "attachmentPath": attachment_path,
         }

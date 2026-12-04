@@ -353,5 +353,40 @@ class TransientPageTest(unittest.TestCase):
         self.assertIn("IMAP SELECT failed", str(caught.exception))
 
 
+class OwnCopyTest(unittest.TestCase):
+    """A relay-sent reply arrives in the inbox, and is labelled outbound.
+
+    himalaya posts straight to the relay, so Gmail writes no copy in
+    `[Gmail]/Sent Mail` and the sent importer never sees the reply. Measured
+    2026-12-03: 11 of the operator's own replies sat unresolved in the triage
+    queue because no sent row existed for them.
+    """
+
+    def test_an_inbox_copy_from_an_own_address_is_labelled_sent(self):
+        importer = archive.Importer(args())
+        importer.own_addresses = {"work@example.com"}
+        self.assertEqual(importer.labels_for("Matt Ji <work@example.com>"), "inbox,sent")
+
+    def test_a_recruiter_is_not_labelled_sent(self):
+        importer = archive.Importer(args())
+        importer.own_addresses = {"work@example.com"}
+        self.assertEqual(importer.labels_for("Recruiter <recruiter@example.com>"), "inbox")
+
+    def test_an_explicit_sent_label_is_not_duplicated(self):
+        importer = archive.Importer(args(label="sent"))
+        importer.own_addresses = {"work@example.com"}
+        self.assertEqual(importer.labels_for("Matt Ji <work@example.com>"), "sent")
+
+    def test_load_known_learns_the_addresses_the_sent_folder_holds(self):
+        importer = archive.Importer(args())
+        rows = [
+            {"messageId": "s1", "sender": "Matt Ji <work@example.com>", "labels": ["sent"]},
+            {"messageId": "i1", "sender": "Recruiter <recruiter@example.com>", "labels": ["inbox"]},
+        ]
+        importer.api_get = lambda path: rows
+        importer.load_known()
+        self.assertEqual(importer.own_addresses, {"work@example.com"})
+
+
 if __name__ == "__main__":
     unittest.main()

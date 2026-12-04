@@ -1045,15 +1045,29 @@ tasks:
         fi
 
   agents:apps:set:
-    desc: "Record a pipeline change from mail (ID=, STATUS=, NEXT=; the stage is derived where the sync derives it)"
+    desc: "Record a pipeline change from mail (ID=, STATUS=, NEXT=; the write must name what the row is now — EXPECT_STAGE= or IF_STATUS= — or FORCE=1)"
+    summary: >
+      `appflow-sync --update` goes through sync.py's `guard_write`, which
+      refuses a bare write: the caller has to say which row it believes it is
+      writing over. EXPECT_STAGE= pins the current stage, IF_STATUS= pins
+      sha256(status)[:12] (what a row read hands you), FORCE=1 skips both and
+      the ten-minute run ceiling for a write a person decided. The stage itself
+      is still derived by the sync, never passed in.
     vars:
       ID: '{{.ID | default ""}}'
       STATUS: '{{.STATUS | default ""}}'
       NEXT: '{{.NEXT | default ""}}'
+      EXPECT_STAGE: '{{.EXPECT_STAGE | default ""}}'
+      IF_STATUS: '{{.IF_STATUS | default ""}}'
+      FORCE: '{{.FORCE | default "0"}}'
     cmds:
       - |
         [ -n "{{.ID}}" ] && [ -n "{{.STATUS}}" ] || { echo "agents:apps:set: ID and STATUS are required" >&2; exit 2; }
-        {{.APPS_SYNC}} --update "{{.ID}}" --status "{{.STATUS}}" --next "{{.NEXT}}"
+        args=(--update "{{.ID}}" --status "{{.STATUS}}" --next "{{.NEXT}}")
+        [ -n "{{.EXPECT_STAGE}}" ] && args+=(--expect-stage "{{.EXPECT_STAGE}}")
+        [ -n "{{.IF_STATUS}}" ] && args+=(--if-status "{{.IF_STATUS}}")
+        [ "{{.FORCE}}" = "1" ] && args+=(--force)
+        {{.APPS_SYNC}} "${args[@]}"
 
   agents:hub:
     desc: "The mail hub: every plugin owner, how much of the archive waits for it, when it last acted (TOON; FORMAT=text for a table)"

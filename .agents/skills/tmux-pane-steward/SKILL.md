@@ -226,7 +226,7 @@ keeps one line per rule, so a reader knows what exists without loading it.
 - A route row is a lease: close it or it blocks the lane.
 - Land every turn with an xs post and push to origin/main.
 - A stale exported `SUBJECT`/`ACTION`/`SOURCE` wins when go-task's `env:` resolves empty.
-- `xs-micro-turn` can skip the claim and still exit 0; post it yourself.
+- `xs-micro-turn` can skip the claim and still exit 0 — a done turn claiming an overlapping path suppresses it; post it yourself.
 
 A rule that bites twice belongs in the catalog, not here: add it to
 `references/pitfalls.md` and one index line above. That is what keeps the

@@ -8817,7 +8817,7 @@
         - The backup is sftp-only; the NFS automount is a separate path
           with no Requires/After either way - a mount fix couples noise.
         - `ssh -i ~/.ssh/id_ed25519 devji@192.168.3.92` authenticates fine.
-          Only root's key fails; nothing provisions `/root/.ssh/id_ed25519`.
+          Root's key was suspected unprovisioned - disproven 12-04 below.
         - Staleness, measured NAS-side: `snapshots/` mtime 2026-10-31 03:28
           - a run adds one file there, so no snapshot since: 33 days stale.
         - The ledger read the job as success until the 01:55Z row turned
@@ -8827,17 +8827,16 @@
           snapshot of 10-31: auth broke gradually, not in one night. A
           pure sshd-before-/volume1 race fails some nights, not all.
 
-        Two repairs, the operator chooses:
-
-        1. Provision a dedicated backup key properly: a sops secret deployed
-           to /root/.ssh/burgernas-restic, its pubkey appended to the NAS
-           devji authorized_keys, the sftp wrapper's `-i` repointed.
-        2. Repoint the unit at an existing managed identity (e.g. the
-           nixbuild key shape), accepting key reuse across purposes.
-
+        Measured 2026-12-04 overnight - the key was never broken: auth
+        succeeded once the volume was mounted (02:45 pre-warmed; 04:19
+        cold, the 1827cd07 probe: "auth ready after 5s"). The boot race
+        was the whole cause; key repairs obsolete. The unit still has
+        not exited 0: 02:45 killed by the 04:00 reboot at 1h29m in,
+        the catch-up died one layer deeper - /usr/local/bin/sftp-server
+        is volume-backed, lags auth.
         Not the repair: anything keyed on the mount unit. Exit: a night the
-        unit exits 0 and the ledger's job reads success because it is true,
-        verified by `restic snapshots` aging forward. Exit command shape:
+        unit exits 0, verified by `restic snapshots` aging forward.
+        Exit command shape:
         `journalctl -u restic-backups-frieren-burgernas.service --since today`.
       '';
     };

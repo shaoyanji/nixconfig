@@ -1304,6 +1304,8 @@ def main() -> int:
                         help="with --update: skip the expectation and the run ceiling")
     parser.add_argument("--status", default="", help="with --update: the new status text")
     parser.add_argument("--next", default="", help="with --update: the next action")
+    parser.add_argument("--role", default="",
+                        help="with --update: the role; empty keeps the current one")
     parser.add_argument("--draft", default="", help="application id to draft a reply for")
     parser.add_argument("--body", default="-", help="draft body file, or - for stdin")
     parser.add_argument("--to", default="", help="recipient; defaults to the record's recruiter or gmail")
@@ -1365,18 +1367,33 @@ def main() -> int:
         if refusal:
             return refusal
         stage = stage_of(args.status)
-        post(
+        result = post(
             f"{api}/api/application-update",
             {
                 "id": args.update,
                 "status": args.status,
                 "stage": stage,
                 "nextAction": args.next,
+                "role": args.role,
             },
         )
+        # Extra JSON keys are ignored server-side, so a stale endpoint answers
+        # 200 and writes nothing: a role the response does not carry is a
+        # failed write, not a silent one.
+        if args.role:
+            written = (result[0] if isinstance(result, list) and result else result) or {}
+            got = written.get("role") or "" if isinstance(written, dict) else ""
+            if got != args.role:
+                print(
+                    f"appflow-sync: the status write landed but role did not "
+                    f"(response carries '{got or 'nothing'}') — the endpoint predates role "
+                    "support; delphi needs a rebuild past the application-update change",
+                    file=sys.stderr,
+                )
+                return 3
         record_write(os.environ.get("APPS_DB_WRITE_LOG") or WRITE_LOG, args.update)
         if args.json:
-            print(json.dumps({"id": args.update, "status": args.status, "stage": stage}))
+            print(json.dumps({"id": args.update, "status": args.status, "stage": stage, "role": args.role}))
         else:
             print(f"{args.update}  stage={stage}  status={args.status}")
 

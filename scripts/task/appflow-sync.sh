@@ -8,7 +8,7 @@
 # still need himalaya and its config on the host that runs them — the draft
 # lands in the same mailbox regardless of where himalaya runs.
 #
-#   appflow-sync.sh --report | --update ID --status S [--next N]
+#   appflow-sync.sh --report | --update ID --status S [--next N] [--role R]
 #   appflow-sync.sh --file apps.json [--link [--apply]] | --export OUT
 #   appflow-sync.sh --sync [--apply] | --draft ID --body F [--apply] | --drafts
 set -euo pipefail

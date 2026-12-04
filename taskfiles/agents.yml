@@ -1045,18 +1045,21 @@ tasks:
         fi
 
   agents:apps:set:
-    desc: "Record a pipeline change from mail (ID=, STATUS=, NEXT=; the write must name what the row is now — EXPECT_STAGE= or IF_STATUS= — or FORCE=1)"
+    desc: "Record a pipeline change from mail (ID=, STATUS=, NEXT=, ROLE=; the write must name what the row is now — EXPECT_STAGE= or IF_STATUS= — or FORCE=1)"
     summary: >
       `appflow-sync --update` goes through sync.py's `guard_write`, which
       refuses a bare write: the caller has to say which row it believes it is
       writing over. EXPECT_STAGE= pins the current stage, IF_STATUS= pins
       sha256(status)[:12] (what a row read hands you), FORCE=1 skips both and
       the ten-minute run ceiling for a write a person decided. The stage itself
-      is still derived by the sync, never passed in.
+      is still derived by the sync, never passed in. ROLE= names a row's role
+      (the placeholder-hygiene class: role=undiscovered where the mail proves
+      real); empty keeps the current value, and a stale endpoint fails the write.
     vars:
       ID: '{{.ID | default ""}}'
       STATUS: '{{.STATUS | default ""}}'
       NEXT: '{{.NEXT | default ""}}'
+      ROLE: '{{.ROLE | default ""}}'
       EXPECT_STAGE: '{{.EXPECT_STAGE | default ""}}'
       IF_STATUS: '{{.IF_STATUS | default ""}}'
       FORCE: '{{.FORCE | default "0"}}'
@@ -1064,6 +1067,7 @@ tasks:
       - |
         [ -n "{{.ID}}" ] && [ -n "{{.STATUS}}" ] || { echo "agents:apps:set: ID and STATUS are required" >&2; exit 2; }
         args=(--update "{{.ID}}" --status "{{.STATUS}}" --next "{{.NEXT}}")
+        [ -n "{{.ROLE}}" ] && args+=(--role "{{.ROLE}}")
         [ -n "{{.EXPECT_STAGE}}" ] && args+=(--expect-stage "{{.EXPECT_STAGE}}")
         [ -n "{{.IF_STATUS}}" ] && args+=(--if-status "{{.IF_STATUS}}")
         [ "{{.FORCE}}" = "1" ] && args+=(--force)

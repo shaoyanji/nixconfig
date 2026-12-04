@@ -35,6 +35,36 @@ check("the right stage passes", m.guard_write("http://127.0.0.1:9", "open-row", 
 check("an unknown row is refused", m.guard_write("http://127.0.0.1:9", "nope", "prep", "", False), 2)
 check("force skips the expectation", m.guard_write("http://127.0.0.1:9", "open-row", "", "", True), 0)
 
+# --role reaches the payload, and an endpoint that drops it is a failure: the
+# status write lands either way, so silence would leave the placeholder in place.
+import contextlib, io
+
+def run_update(*extra, echo=None):
+    captured = {}
+
+    def fake_post(url, payload, timeout=60.0):
+        captured.update(payload)
+        return [{"id": payload["id"], "role": payload["role"] if echo is None else echo}]
+
+    argv = ["appflow-sync", "--api", "http://127.0.0.1:9", "--update", "open-row",
+            "--status", "Applied", "--expect-stage", "prep", *extra]
+    original_post, original_argv = m.post, sys.argv
+    m.post, sys.argv = fake_post, argv
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            rc = m.main()
+    finally:
+        m.post, sys.argv = original_post, original_argv
+    return rc, captured
+
+rc, payload = run_update()
+check("no --role carries empty, keep-current", (rc, payload.get("role")), (0, ""))
+rc, payload = run_update("--role", "Senior DevOps Engineer")
+check("a role write is accepted", rc, 0)
+check("the payload carries the role", payload.get("role"), "Senior DevOps Engineer")
+rc, _ = run_update("--role", "Senior DevOps Engineer", echo="SRE")
+check("an endpoint that drops the role fails", rc, 3)
+
 log = f"{work}/ceiling.log"
 open(log, "w").write("\n".join(f"{int(__import__('time').time())} id-{i}" for i in range(51)) + "\n")
 __import__("os").environ["APPS_DB_WRITE_LOG"] = log

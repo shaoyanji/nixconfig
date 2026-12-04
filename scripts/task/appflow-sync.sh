@@ -16,6 +16,9 @@
 #
 #   appflow-sync.sh --report | --update ID --status S [--next N] [--role R]
 #   appflow-sync.sh --file apps.json [--link [--apply]] | --export OUT
+#   appflow-sync.sh --relink ID [--apply]   re-derive one row's links and re-post
+#                                           the class today's rules read; a link
+#                                           no rule justifies is named for unlink
 #   appflow-sync.sh --sync [--apply] | --draft ID --body F [--apply] | --drafts
 set -euo pipefail
 

@@ -167,6 +167,111 @@ check("the hydrated row is linked by discovery at 0.6",
 check("a decision still creates no row",
       any("Nimbus" in json.dumps(row) for row in upserts + links), False)
 
+# --relink: the links one row already carries, re-derived by today's rules. The
+# sweep writes a class once, so a link made before a rule was fixed keeps it —
+# the live tracker showed `sent-proof-2026-12-04` standing as the evidence for
+# mail the record's own message_id names. Re-posting refreshes the class; a link
+# no rule justifies is named for `apps:unlink` and never cut here.
+import contextlib
+import io
+
+relink_rows = {
+    "acme-sre": {"id": "acme-sre", "company": "Acme", "role": "SRE",
+                 "origin": "import", "messageId": "m-receipt"},
+    "discovered-acme": {"id": "discovered-acme", "company": "Acme",
+                        "role": "undiscovered", "origin": "discovered",
+                        "messageId": "m-born"},
+}
+# The endpoint answers in camelCase whatever the SQL column is called: the first
+# live run of this verb read `message_id`, saw nothing, and called every link
+# unproven. The fixture models the response, not the schema.
+relink_links = {
+    "acme-sre": [
+        {"messageId": "m-receipt", "sender": "portal <no-reply@portal.example>",
+         "subject": "Your receipt", "matchedBy": "body", "confidence": 0.8},
+        {"messageId": "m-invite", "sender": "Acme Recruiting <jobs@acme.example>",
+         "subject": "Interview invitation", "matchedBy": "sent-proof-2026-12-04",
+         "confidence": 0.95},
+        {"messageId": "m-relay", "sender": "ATS <no-reply@ats.example>",
+         "subject": "Application update", "matchedBy": "company", "confidence": 0.9},
+        {"messageId": "m-parcel", "sender": "Amazon <versand@amazon.de>",
+         "subject": "Dispatched: LEGO DUPLO", "matchedBy": "company", "confidence": 0.9},
+    ],
+    "discovered-acme": [
+        {"messageId": "m-born", "sender": "Acme <jobs@acme.example>",
+         "subject": "Thank you for applying", "matchedBy": "discovered",
+         "confidence": 0.6},
+    ],
+}
+relink_bodies = {"m-relay": "Thank you for applying to Acme for the SRE role."}
+
+
+def relink_get(url, timeout=60.0):
+    if "/api/application-get" in url:
+        row = relink_rows.get(url.split("id=", 1)[-1])
+        return [row] if row else []
+    if "/api/application-mail" in url:
+        return relink_links.get(url.split("applicationId=", 1)[-1].split("&", 1)[0], [])
+    if "/api/message-body" in url:
+        return [{"bodyPlain": relink_bodies.get(url.split("messageId=", 1)[-1], "")}]
+    return []
+
+
+m.get = relink_get
+
+
+def run_relink(ident="acme-sre", *extra):
+    captured = []
+
+    def fake_post(url, payload, timeout=60.0, bearer=""):
+        captured.append((url, payload))
+        for row in relink_links.get(payload["applicationId"], []):
+            if row["messageId"] == payload["messageId"]:
+                row["matchedBy"], row["confidence"] = payload["matchedBy"], payload["confidence"]
+        return {}
+
+    argv = ["appflow-sync", "--api", "http://api", "--relink", ident, *extra]
+    original_post, original_argv = m.post, sys.argv
+    m.post, sys.argv = fake_post, argv
+    printed = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(printed):
+            rc = m.main()
+    finally:
+        m.post, sys.argv = original_post, original_argv
+    return rc, captured, printed.getvalue()
+
+
+rc, written, report = run_relink()
+check("the relink dry run exits clean", rc, 0)
+check("the relink dry run writes nothing", written, [])
+check("the dry run counts all four links", "4 link(s)" in report and "unproven" in report, True)
+check("the unproven link names the verb that cuts it",
+      "task apps:unlink -- m-parcel acme-sre" in report, True)
+
+rc, written, _ = run_relink("acme-sre", "--apply")
+check("apply exits clean", rc, 0)
+check("only the links a rule justifies are re-posted",
+      [(payload["messageId"], payload["matchedBy"], payload["confidence"])
+       for _, payload in written],
+      [("m-receipt", "message_id", 1.0), ("m-invite", "company", 0.9),
+       ("m-relay", "body", 0.8)])
+check("every write is a link for the named record",
+      all(url.endswith("/api/application-link") and payload["applicationId"] == "acme-sre"
+          for url, payload in written), True)
+check("a parcel notice is never re-proved",
+      any(payload["messageId"] == "m-parcel" for _, payload in written), False)
+
+rc, written, report = run_relink("acme-sre", "--apply")
+check("a refreshed link is not refreshed again", (rc, written), (0, []))
+check("the second run reports the links holding", "holds" in report, True)
+
+rc, written, _ = run_relink("discovered-acme", "--apply")
+check("discovery provenance outlives a relink", (rc, written), (0, []))
+
+rc, written, _ = run_relink("no-such-row")
+check("an unknown row is refused", (rc, written), (2, []))
+
 print("link guard fixture: every case holds" if not fail
       else "link guard fixture: a case does not hold")
 sys.exit(fail)

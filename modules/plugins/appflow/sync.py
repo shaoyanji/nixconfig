@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Load the job pipeline into the archive database and link it to mail.
 
-Three verbs, all idempotent:
+The verbs, all idempotent:
 
 * `--file <json|->` reads the workflow's `data/applications.json` and upserts one
   `applications` row per record, deriving `stage` with the same rules
@@ -9,6 +9,10 @@ Three verbs, all idempotent:
 * `--link` matches archived mail to applications by company, and by the record's
   own `message_id` where it has one. A link is evidence, never a verdict: it is
   written with `matched_by` and a confidence, and it never removes another link.
+* `--relink <id>` re-derives the evidence on the links one record already
+  carries and re-posts the class the current rules read (`message_id`,
+  `company`, `body`). A link no rule justifies is named for `apps:unlink`
+  rather than cut.
 * `--sync` reads the queue the triage hands over, writes the status the mail
   proves, and closes the message either way: an alert from a lifecycle sender is
   bulk rather than lifecycle, and an acknowledgement that arrives after the
@@ -398,6 +402,82 @@ def link(api: str, limit: int, apply: bool = False) -> tuple[int, int, int, int]
                 )
             by_message_id += 1
     return linked, by_message_id, ambiguous, no_event
+
+
+def relink(api: str, application_id: str, apply: bool = False) -> dict:
+    """Re-derive the evidence on the links one record already carries.
+
+    `link` sweeps and `--sync` only reaches mail that is attached to nothing, so
+    a link written by an older rule keeps the class it was written with: the
+    tracker then shows `sent-proof-2026-12-04` or a `body` guess as the proof for
+    a message the record's own `message_id` names. Re-posting is the repair,
+    because `application-link` refreshes on conflict; a link no current rule
+    justifies is reported for `apps:unlink` and never cut here — a deleted link
+    is the one write the archive cannot reconstruct from the mail.
+
+    Dry unless `apply`, like every other verb.
+    """
+    quoted = urllib.parse.quote(application_id, safe="")
+    record = (get(f"{api}/api/application-get?id={quoted}") or [None])[0]
+    if not record:
+        return {"application": application_id, "error": "no such row", "links": 0,
+                "refreshed": [], "unchanged": [], "unproven": []}
+    links = get(f"{api}/api/application-mail?applicationId={quoted}&lim=200") or []
+    filed = record.get("messageId") or record.get("message_id") or ""
+    phrase = company_key(record.get("company") or "")
+    refreshed: list[dict] = []
+    unchanged: list[dict] = []
+    unproven: list[dict] = []
+    for linked_message in links:
+        # Every response is camelCased while the SQL files are snake_case, so a
+        # read keyed on the column name silently sees an empty string.
+        message_id = linked_message.get("messageId") or linked_message.get("message_id") or ""
+        matched_by = linked_message.get("matchedBy") or linked_message.get("matched_by") or ""
+        subject = linked_message.get("subject") or ""
+        sender = linked_message.get("sender") or ""
+        row = {"messageId": message_id, "matchedBy": matched_by,
+               "confidence": linked_message.get("confidence"), "subject": subject,
+               "was": matched_by}
+        # `discovered` is provenance, not a guess: this mail is what created the
+        # row, and a relink restating it as the weaker `message_id` class would
+        # lose the only record of where the row came from.
+        if matched_by == "discovered" and message_id == filed:
+            unchanged.append(row)
+            continue
+        derived = ("message_id", 1.0) if filed and message_id == filed else None
+        if derived is None and phrase and detect_event(subject) and phrase in normalize(
+                f"{sender} {subject}"):
+            derived = ("company", 0.9)
+        # The ATS relay names the employer in the body, not the sender, which is
+        # why the sweep reads the body before it gives up on a message. The read
+        # is made only when the two cheaper rules were silent.
+        if derived is None and phrase:
+            body = get(
+                f"{api}/api/message-body?messageId={urllib.parse.quote(message_id, safe='')}"
+            ) or [{}]
+            body = (body[0] or {}).get("bodyPlain") or ""
+            if detect_event(f"{subject}\n{body}") and phrase in normalize(f"{sender} {subject} {body}"):
+                derived = ("body", 0.8)
+        if derived is None:
+            unproven.append(row)
+            continue
+        row["matchedBy"], row["confidence"] = derived
+        if derived[0] == matched_by:
+            unchanged.append(row)
+            continue
+        if apply:
+            post(
+                f"{api}/api/application-link",
+                {
+                    "messageId": message_id,
+                    "applicationId": application_id,
+                    "matchedBy": derived[0],
+                    "confidence": derived[1],
+                },
+            )
+        refreshed.append(row)
+    return {"application": application_id, "links": len(links), "refreshed": refreshed,
+            "unchanged": unchanged, "unproven": unproven}
 
 
 # Which mail changes the pipeline, and to what. A status is only written when the
@@ -1286,6 +1366,8 @@ def main() -> int:
     parser.add_argument("--file", default="", help="applications.json, or - for stdin")
     parser.add_argument("--link", action="store_true", help="match archived mail to applications")
     parser.add_argument("--link-limit", type=int, default=3000, help="messages considered when linking")
+    parser.add_argument("--relink", default="", metavar="ID",
+                        help="re-derive the links one row already carries (dry; --apply writes)")
     parser.add_argument("--export", default="", help="write applications.json from the database (- for stdout)")
     parser.add_argument("--report", action="store_true")
     parser.add_argument("--sync", action="store_true", help="write status from the ATS mail queue")
@@ -1353,6 +1435,27 @@ def main() -> int:
             f"match and {no_event} that state no employment event"
             + ("" if args.apply else " (dry run: pass --apply to write)")
         )
+
+    if args.relink:
+        outcome = relink(api, args.relink, args.apply)
+        if args.json:
+            print(json.dumps(outcome, ensure_ascii=False))
+        elif outcome.get("error"):
+            print(f"appflow-sync: --relink {args.relink} — {outcome['error']}", file=sys.stderr)
+            return 2
+        else:
+            verb = "wrote" if args.apply else "would write"
+            print(f"relink {args.relink}: {outcome['links']} link(s)")
+            for row in outcome["refreshed"]:
+                print(f"  {verb}  {row['messageId']}  matched_by={row['matchedBy']} "
+                      f"confidence={row['confidence']} (was {row['was'] or 'nothing'})")
+            for row in outcome["unchanged"]:
+                print(f"  holds   {row['messageId']}  matched_by={row['matchedBy']}")
+            for row in outcome["unproven"]:
+                print(f"  unproven  {row['messageId']}  matched_by={row['was'] or 'nothing'} — "
+                      f"no rule justifies it: task apps:unlink -- {row['messageId']} {args.relink}")
+            if outcome["refreshed"] and not args.apply:
+                print("(dry run: pass --apply to write)")
 
     if args.export:
         export_json(api, args.export)

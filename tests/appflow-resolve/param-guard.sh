@@ -194,27 +194,29 @@ for kind, bodies in plans.items():
     for fn, keys in bodies:
         compare(f"email-jev-route.py {fn} → {kind}", params[kind], keys)
 
-# The comparator itself has to be able to fail, or every case above passes by
-# accident.
-want = {"id", "nextAction", "role", "stage", "status"}
+# Every route must flag a body that names a key its SQL does not declare and one
+# that omits a key it does — a route whose comparison never runs passes by
+# accident, and a route added above without a body reaches this with the SQL set
+# and nothing to prove it.
 
-def flags(got):
+def flags(got, wanted):
     global fail
     saved, fail = fail, 0
     buf, sys.stdout = sys.stdout, __import__("io").StringIO()
-    compare("probe", want, got)
+    compare("probe", wanted, got)
     said, sys.stdout = sys.stdout.getvalue(), buf
     fail = saved
     return said
 
 flag = 0
-for label, got in (("an unknown key", want | {"extra"}), ("a missing key", want - {"status"})):
-    said = flags(got)
-    if not said:
-        print(f"  FAIL the comparator did not flag {label}")
-        flag = 1
+for kind, wanted in params.items():
+    drop = sorted(wanted)[0]
+    for label, got in (("an unknown key", wanted | {"notAParam"}), ("a missing key", wanted - {drop})):
+        if not flags(got, wanted):
+            print(f"  FAIL {kind} did not flag {label}")
+            flag = 1
 if not flag:
-    print("  ok   an unknown key and a missing key are both refused")
+    print(f"  ok   every route flags an unknown and a missing key ({len(params)} routes)")
 fail = fail or flag
 
 print("param guard fixture: every case holds" if not fail else "param guard fixture: a case does not hold")

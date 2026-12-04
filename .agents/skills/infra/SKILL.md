@@ -68,6 +68,6 @@ rekey procedure are `docs/sops-rekey.md`. What is worth knowing here:
 
 Check the closed loop before blaming the config: `task ops:health` reads the
 sentinel ledger (`fleet-sentinel` skill), and a green socket is not a successful
-job. Then roll back, then read `infra:logs`.
+job. Then roll back, then read `infra:logs:host:<h>`.
 
 Truth: `taskfiles/infra.yml` — the executable contract; this page is the procedure.

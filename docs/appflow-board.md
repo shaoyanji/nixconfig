@@ -48,8 +48,8 @@ later is not reachable until it is named here too.
 
 - No writes, no auth of its own: the tailnet is the boundary, as with the media
   relay.
-- No derived follow-up date. The 7-day rule belongs in `sql/application-due.sql`
-  and `agents:apps:due`, so the board and the task plane cannot apply two
-  different clocks.
+- No derived follow-up date. The 7-day rule is prose in `docs/job-cold-email.md`
+  and `agents:apps:set` records the next action it is given, so the board and the
+  task plane cannot apply two different clocks.
 - No packet, no PDF, no file listing: the pipeline is text and the artifacts are
   built on demand.

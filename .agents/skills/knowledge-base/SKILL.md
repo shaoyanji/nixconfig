@@ -102,8 +102,8 @@ task ops:kg:blast TARGET=<id>              # reverse closure; jq has no one-line
 ```
 
 The sidecar and its measured timings are `task ops:kg:speed`, which re-measures
-both paths rather than quoting a ratio that moves with tree state; the
-`--native` parity experiment is `checks:kg:native`.
+both paths rather than quoting a ratio that moves with tree state; byte-for-byte
+parity is `checks:kg:iets`.
 
 Use the six patterns for *"what touches X"*, a question BM25 is bad at. Use `qmd`
 for *"where is this explained"*, which a graph is bad at. Before **applying** a

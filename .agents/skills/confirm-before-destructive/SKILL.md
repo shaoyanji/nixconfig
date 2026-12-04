@@ -35,7 +35,7 @@ State the destructive step at the point where it happens, not delegated to a Tas
 - **Delete:** `rm`, `data:clean:*`, `pb rm`, `git clean`, dropping a database/table.
 - **Overwrite:** writing to an existing file without a backup, `git push --force`, restoring a backup over live data.
 - **Send:** sending a message/email, submitting a form, calling a billed API (see below).
-- **Deploy / push:** `git push`, deploying to production, `infra:deploy`, `site:deploy`, `bountystash:deploy:prod`.
+- **Deploy / push:** `git push`, deploying to production, `infra:deploy:host:<host>`, `dev:site:deploy`, `bountystash:deploy:prod`.
 - **Stop / restart:** `systemctl stop/restart` on a service carrying live traffic, rebooting a host, `serv00:server:stop`.
 
 ## Billed / spend actions

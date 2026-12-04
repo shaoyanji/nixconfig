@@ -288,9 +288,9 @@ compose with the push gate: when `push` refuses because the bucket is at 10 GiB,
 ## Substituter order
 
 Registered in `lib/cache-registry.nix` as `edge`, immediately **after `cachix`** in
-`evalOrder`, `lanOrder` and `wanOrder`; `flake.nix`'s `nixConfig` mirrors it and
-`checks:flake:cache` fails on any drift between the two. Being after cachix is not
-just a preference: `dev:nixcache:push` never uploads what cachix already has, so
+`evalOrder`, `lanOrder` and `wanOrder`; `flake.nix`'s `nixConfig` mirrors it, and
+`checks:nixcache:fleet` fails on an edge ordered before cachix. Being after
+cachix is not just a preference: `dev:nixcache:push` never uploads what cachix
 the overlap is empty by construction.
 
 ```nix

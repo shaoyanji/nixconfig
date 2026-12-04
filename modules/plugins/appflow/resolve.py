@@ -477,7 +477,7 @@ def write_status(api: str, target: dict, kind: str, sent: str) -> str:
     next_action = NEXT_ACTION[kind]
     sync.post(
         f"{api}/api/application-update",
-        {"id": target["id"], "status": status, "stage": sync.stage_of(status), "nextAction": next_action},
+        {"id": target["id"], "status": status, "stage": sync.stage_of(status), "nextAction": next_action, "role": ""},
     )
     sync.post(f"{api}/api/triage-resolve", {"messageId": target["_message_id"]})
     return status

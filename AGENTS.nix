@@ -2870,6 +2870,52 @@
       '';
     };
 
+    appflow-exact-param-404-trap-2026-12-04 = {
+      title = "A missing write parameter is an empty 404 before SQL runs — optional keys now bind null instead";
+      kind = "open";
+      status = "DELIVERED";
+      priority = "P2";
+      date = "2026-12-04";
+      summary = "NpgsqlRest answers a body missing any parameter with an empty 404 before SQL runs, indistinguishable from a missing row, and camelCases every key. Three lanes misread it as absent rows. 04ab8767 makes the coalesce-protected keys optional: omitted binds null, null keeps the stored value.";
+      from = ["devin-lane-refactoring-2026-11-25"];
+      refs = {
+        modules = ["modules/plugins/appflow/sql/application-upsert.sql" "modules/plugins/appflow/sql/application-update.sql" "tests/appflow-resolve/param-guard.sh"];
+        tasks = ["checks:appflow"];
+      };
+      body = ''
+        Repro (delphi 8462, 2026-12-04): upsert with all 21 keys 200; the same
+        body minus one optional key 404 empty; an extra bogus key 404 too —
+        the contract bit in both directions. Snake_case keys 404 as well:
+        `:apply_url` binds as `applyUrl`.
+
+        The fix is the platform's own `@param <name> default null`. Upsert's
+        ten coalesce-protected keys and update's `role` are optional; a
+        partial writer cannot blank what it did not name. Required keys still
+        404 — the guard's stub drops `id` for exactly that reason. Live
+        proof: a keyless re-upsert kept the notes; empty string still clears.
+      '';
+    };
+    appflow-resolve-role-key-2026-12-04 = {
+      title = "resolve.py's update 404ed on the missing role key — the param trap's first production casualty";
+      kind = "open";
+      status = "DELIVERED";
+      priority = "P3";
+      date = "2026-12-04";
+      summary = "application-update binds five keys before SQL runs and resolve.py sent four; npgsqlrest's empty 404 was misread as a missing row and cost a verify lane. 63dd9c8f sends the role key; 04ab8767 makes role optional, so the incident shape cannot recur.";
+      from = ["devin-lane-refactoring-2026-11-25"];
+      refs = {
+        modules = ["modules/plugins/appflow/resolve.py" "modules/plugins/appflow/sql/application-update.sql"];
+        tasks = ["checks:appflow:resolve"];
+      };
+      body = ''
+        Measured live on 8462: update with all five keys 200, the same write
+        without `role` 404 empty — the key is necessary and sufficient.
+        resolve.py's empty-string role rides the SQL's coalesce over
+        nullif on the role parameter, so the empty value is a no-op, and
+        with role now optional the write succeeds even when the key is
+        absent outright.
+      '';
+    };
     egress-lanes-research = {
       title = "Three egress lanes: delphi for bulk, frieren for identity, lumi for US geo";
       kind = "proposal";

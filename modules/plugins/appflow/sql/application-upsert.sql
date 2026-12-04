@@ -1,17 +1,19 @@
 -- HTTP POST
 -- @openapi tag apps-write
--- One application record, as the workflow's `data/applications.json` carries it.
--- The body must carry every parameter below (a missing key is a 404), so a client
--- sends nulls rather than omitting fields — and null is how it says "I did not
--- name this field": on the text a person writes (notes, the folder, the three
--- artifact URLs, gmail) it keeps the stored value, because the hourly import of
--- `applications.json` pads an absent key with null and blanked the notes a packet
--- had written. An empty string is still the explicit clear. The measured
--- three-way contract: absent key is a 404, null keeps the stored value, empty
--- string clears it.
---
--- `stage` is computed by the caller from the same rules `task apps:overview`
--- applies; the row keeps the verbatim `status` beside it so nothing is lost.
+-- @param apply_url default null
+-- @param cover_letter_url default null
+-- @param resume_url default null
+-- @param gmail default null
+-- @param notes default null
+-- @param folder_path default null
+-- @param message_id default null
+-- @param recruiter_email default null
+-- @param created_at default null
+-- @param updated_at default null
+-- One application record. The ten annotated keys are optional — an omitted key
+-- binds null, and null on conflict keeps the stored value; an empty string is
+-- still the explicit clear. Every other key stays required: a missing one is a
+-- 404. `stage` is computed by the caller; `status` stays verbatim beside it.
 insert into applications (
   id, company, role, category, language, fit, status, stage,
   next_action, apply_url, cover_letter_url, resume_url, gmail, review_flag,

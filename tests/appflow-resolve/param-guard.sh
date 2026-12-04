@@ -214,7 +214,7 @@ def flags(got, wanted):
 
 flag = 0
 for kind, wanted in params.items():
-    drop = sorted(wanted)[0]
+    drop = "id" if "id" in wanted else sorted(wanted)[0]
     for label, got in (("an unknown key", wanted | {"notAParam"}), ("a missing key", wanted - {drop})):
         if not flags(got, wanted):
             print(f"  FAIL {kind} did not flag {label}")

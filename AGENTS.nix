@@ -1307,13 +1307,13 @@
       status = "OPEN";
       priority = "P3";
       date = "2026-10-19";
-      summary = "A root `nix flake update` misses branch-following pins (impermanence/nixpkgs, dms/dank-qml-common). Batches with a host gate are safer than a weekly everything-update.";
+      summary = "Root updates skip branch pins; sweep, then batch nixpkgs-unstable, plumbing, desktop, OS; one host gate per chain, no deploy.";
       refs = {
         modules = ["flake.lock"];
         tasks = ["dev:flake:update-transitive"];
       };
       body = ''
-        Exit: one PR per batch, representative host gate per chain.
+        Gates: eisen guckloch cassini lumi schneeeule demo; frozen nixpkgs-nvidia/nixpkgs-netbook. Exit: one PR per batch.
       '';
     };
     mosquitto-auth = {

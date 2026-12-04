@@ -150,15 +150,10 @@
       # positive not-found is absent, and an unanswered unit stays unknown.
       declare -A UNIT_RESULTS=()
       remember_unit_state() {
-        local unit="$1" load="$2" result="$3"
+        local unit="$1" load="$2" active="$3" result="$4"
         [ -n "$unit" ] || return 0
-        if [ "$load" = "not-found" ]; then
-          UNIT_RESULTS["$unit"]="absent"
-        elif [ -n "$result" ]; then
-          UNIT_RESULTS["$unit"]="$result"
-        else
-          UNIT_RESULTS["$unit"]="unknown"
-        fi
+        # Journal-first verdict: [[tests/fleet-sentinel-bad-units/run.sh]]
+        UNIT_RESULTS["$unit"]="$(watch_unit_verdict "$unit" "$load" "$active" "$result" system)"
       }
       if [ "$UNIT_OBSERVER" != "systemd" ]; then
         for u in ${lib.escapeShellArgs (watchedUnits ++ ["-"])}; do
@@ -170,52 +165,53 @@
         if [ "$UNIT_OBSERVER" = "systemd" ]; then
           unit=""
           load=""
+          active=""
           result=""
           while IFS= read -r line; do
             case "$line" in
               Id=*)
-                remember_unit_state "$unit" "$load" "$result"
+                remember_unit_state "$unit" "$load" "$active" "$result"
                 unit="''${line#Id=}"
                 load=""
+                active=""
                 result=""
                 ;;
               LoadState=*) load="''${line#LoadState=}" ;;
+              ActiveState=*) active="''${line#ActiveState=}" ;;
               Result=*) result="''${line#Result=}" ;;
             esac
-          done < <(sctl show ${lib.escapeShellArgs systemWatched} -p Id,LoadState,Result --no-pager 2>/dev/null || true)
-          remember_unit_state "$unit" "$load" "$result"
+          done < <(sctl show ${lib.escapeShellArgs systemWatched} -p Id,LoadState,ActiveState,Result --no-pager 2>/dev/null || true)
+          remember_unit_state "$unit" "$load" "$active" "$result"
         fi
       ''}
       ${lib.optionalString (userWatched != []) ''
         remember_user_state() {
-          local who="$1" unit="$2" load="$3" result="$4"
+          local who="$1" unit="$2" load="$3" active="$4" result="$5"
           [ -n "$unit" ] || return 0
-          if [ "$load" = "not-found" ]; then
-            UNIT_RESULTS["user@$who:$unit"]="absent"
-          elif [ -n "$result" ]; then
-            UNIT_RESULTS["user@$who:$unit"]="$result"
-          else
-            UNIT_RESULTS["user@$who:$unit"]="unknown"
-          fi
+          # scope user never probes the system journal: names can share across managers
+          UNIT_RESULTS["user@$who:$unit"]="$(watch_unit_verdict "$unit" "$load" "$active" "$result" user)"
         }
         if [ "$UNIT_OBSERVER" = "systemd" ]; then
           ${lib.concatMapStringsSep "\n" (who: ''
             unit=""
             load=""
+            active=""
             result=""
             while IFS= read -r line; do
               case "$line" in
                 Id=*)
-                  remember_user_state "${who}" "$unit" "$load" "$result"
+                  remember_user_state "${who}" "$unit" "$load" "$active" "$result"
                   unit="''${line#Id=}"
                   load=""
+                  active=""
                   result=""
                   ;;
                 LoadState=*) load="''${line#LoadState=}" ;;
+                ActiveState=*) active="''${line#ActiveState=}" ;;
                 Result=*) result="''${line#Result=}" ;;
               esac
-            done < <(sctl --user -M "${who}@.host" show ${lib.escapeShellArgs (map (u: u.unit) (builtins.filter (u: u.user == who) userWatched))} -p Id,LoadState,Result --no-pager 2>/dev/null || true)
-            remember_user_state "${who}" "$unit" "$load" "$result"
+            done < <(sctl --user -M "${who}@.host" show ${lib.escapeShellArgs (map (u: u.unit) (builtins.filter (u: u.user == who) userWatched))} -p Id,LoadState,ActiveState,Result --no-pager 2>/dev/null || true)
+            remember_user_state "${who}" "$unit" "$load" "$active" "$result"
           '')
           watchUsers}
         fi

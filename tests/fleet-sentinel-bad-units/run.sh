@@ -64,7 +64,25 @@ cat >"$tmp/bin/loginctl" <<'STUB'
 #!/usr/bin/env bash
 printf ' 1000 devji devji seat0\n'
 STUB
-chmod +x "$tmp/bin/systemctl" "$tmp/bin/loginctl"
+# The journal the verdict reads first. One file per unit under
+# STUB_JOURNAL_DIR carries the canned tail; no file is the empty journal a
+# rotated-away or permissionless read answers, which is the fallback path.
+cat >"$tmp/bin/journalctl" <<'STUB'
+#!/usr/bin/env bash
+unit=""
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    -u) unit="$2"; shift 2 ;;
+    *) shift ;;
+  esac
+done
+f="${STUB_JOURNAL_DIR:-/nonexistent}/$unit"
+[ -f "$f" ] && cat "$f"
+exit 0
+STUB
+chmod +x "$tmp/bin/systemctl" "$tmp/bin/loginctl" "$tmp/bin/journalctl"
+mkdir -p "$tmp/journal"
+export STUB_JOURNAL_DIR="$tmp/journal"
 PATH="$tmp/bin:$PATH"
 export PATH
 
@@ -134,7 +152,56 @@ for result in exit-code start-limit-hit timeout oom-kill; do
   check "unit result '$result' degrades" "$got" "degrades"
 done
 
+# --- watch_unit_verdict: journal evidence survives the morning switch -------
+#
+# The defect the fixture exists for: switch-to-configuration resets the failed
+# state, so `show -p Result` on a unit that failed at 02:46 reads `success`
+# after the 04:00 rebuild. Measured on frieren 2026-12-03 — the burgernas
+# backup failed 34 of 46 days while the ledger read green by morning.
+
+printf '%s\n' \
+  "restic-backups-frieren-burgernas.service: Failed with result 'exit-code'." \
+  >"$tmp/journal/restic-backups-frieren-burgernas.service"
+
+# THE regression: Result laundered to success by the reset, journal convicts.
+check "reset-laundered Result: journal failure wins" \
+  "$(watch_unit_verdict restic-backups-frieren-burgernas.service loaded inactive success system)" \
+  "exit-code"
+
+# A success since the failure clears it: the journal tail is the newer truth.
+printf '%s\n' \
+  "restic-backups-frieren-local.service: Failed with result 'exit-code'." \
+  "restic-backups-frieren-local.service: Deactivated successfully." \
+  >"$tmp/journal/restic-backups-frieren-local.service"
+check "journal success after failure clears a stale bad Result" \
+  "$(watch_unit_verdict restic-backups-frieren-local.service loaded inactive exit-code system)" \
+  "success"
+
+# No journal evidence at all: the Result property fallback still convicts, so
+# the fix cannot go blind where the journal rotated away or is unreadable.
+check "empty journal: Result fallback still convicts" \
+  "$(watch_unit_verdict never-journaled.service loaded inactive exit-code system)" \
+  "exit-code"
+check "empty journal: empty Result stays unknown" \
+  "$(watch_unit_verdict never-journaled.service loaded inactive '' system)" \
+  "unknown"
+
+# A running daemon's years-old failure line must not convict it: active wins.
+check "active unit keeps the Result semantic despite journal failure" \
+  "$(watch_unit_verdict restic-backups-frieren-burgernas.service loaded active success system)" \
+  "success"
+
+# User units never probe the system journal — a shared name cannot leak a
+# verdict across managers.
+check "user scope never reads the system journal" \
+  "$(watch_unit_verdict restic-backups-frieren-burgernas.service loaded inactive success user)" \
+  "success"
+check "user scope fallback still convicts" \
+  "$(watch_unit_verdict whatever.service loaded inactive timeout user)" \
+  "timeout"
+
 # `session-N.scope` is a login session's cgroup, not a unit of this host's
+
 # configuration: systemd marks it failed when one of the session's processes
 # exits nonzero, and nothing in this repo can answer for it. 93 ledger rows
 # named `session-2.scope` as a failed unit (last 2026-11-24), which kept the
@@ -226,6 +293,10 @@ grep -q 'bad_setting_units' "$mod" ||
   { echo "FAIL the event does not publish bad_setting_units"; fail=1; }
 grep -q 'unit_result_degrades' "$mod" ||
   { echo "FAIL the collector does not use the shared unit-result rule"; fail=1; }
+grep -q 'watch_unit_verdict' "$mod" ||
+  { echo "FAIL the collector does not use the journal-first verdict"; fail=1; }
+grep -q 'watch_unit_verdict' "$push" ||
+  { echo "FAIL the push host does not use the journal-first verdict"; fail=1; }
 # Both loops: the system manager and each logged-in user's manager.
 if [ "$(grep -c 'failed_unit_candidate "' "$mod")" -eq 2 ]; then
   echo "ok   both the system and user loops filter pseudo-units"

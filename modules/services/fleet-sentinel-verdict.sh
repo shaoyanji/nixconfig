@@ -64,6 +64,58 @@ collect_bad_setting_verdict() {
   done
 }
 
+# The verdict for one watched unit: journal evidence first, the `Result`
+# property only as fallback.
+#
+# `systemctl show -p Result` is not durable evidence: switch-to-configuration
+# resets the failed state, so a oneshot that failed at 02:46 reads `success`
+# after the 04:00 rebuild — measured 2026-12-03, when the burgernas backup
+# failed 34 of 46 days while the ledger read green every morning. The journal
+# is the durable record: `reset-failed` cannot rewrite it. For a unit whose
+# last journal outcome is a failure the verdict is that failure; a success
+# line clears it; no journal evidence at all (rotated away, no permission,
+# never ran) falls back to the Result property, which is still correct for
+# the fresh-install and never-reset cases.
+#
+# Two guards keep the evidence honest. A currently-active unit is running —
+# a daemon's months-old failure line must not convict it, so active units
+# keep the Result semantic. And the journal probe is system-manager only:
+# user units share names with system units rarely but consequentially, so
+# scope `user` skips the probe entirely and keeps the fallback.
+#
+# $1 unit  $2 LoadState  $3 ActiveState  $4 Result  $5 scope (system|user)
+watch_unit_verdict() {
+  local unit="$1" load="$2" active="$3" result="$4" scope="$5"
+  if [ "$load" = "not-found" ]; then
+    printf 'absent'
+    return 0
+  fi
+  local jline=""
+  if [ "$scope" = "system" ] && [ "$active" != "active" ]; then
+    jline=$(journalctl -u "$unit" -o cat --no-pager -n 60 -q 2>/dev/null       | grep -E "(Failed with result '|Deactivated successfully|Finished )" | tail -1 || true)
+  fi
+  case "$jline" in
+    *"Failed with result '"*)
+      # Quotes inside a double-quoted ${} pattern open quote contexts (bash
+      # quote removal), so the quote itself rides a variable.
+      local q="'"
+      local r=${jline##*Failed with result $q}
+      r=${r%%$q*}
+      printf '%s' "${r:-exit-code}"
+      return 0
+      ;;
+    *"Deactivated successfully"*|*"Finished "*)
+      printf 'success'
+      return 0
+      ;;
+  esac
+  if [ -n "$result" ]; then
+    printf '%s' "$result"
+  else
+    printf 'unknown'
+  fi
+}
+
 # Whether a watched unit's recorded `Result` convicts the host.
 #
 # Only a Result systemd actually recorded as something other than `success`

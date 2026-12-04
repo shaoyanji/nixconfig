@@ -61,19 +61,16 @@ unit_result() {
     return 0
   fi
   if [ "$scope" = "user" ]; then
-    out="$(sctl --user show "$unit" -p Result -p LoadState 2>/dev/null || true)"
+    out="$(sctl --user show "$unit" -p Result -p LoadState -p ActiveState 2>/dev/null || true)"
   else
-    out="$(sctl show "$unit" -p Result -p LoadState 2>/dev/null || true)"
+    out="$(sctl show "$unit" -p Result -p LoadState -p ActiveState 2>/dev/null || true)"
   fi
   load="$(printf '%s\n' "$out" | awk -F= '/^LoadState=/ {print $2}')"
+  active="$(printf '%s\n' "$out" | awk -F= '/^ActiveState=/ {print $2}')"
   result="$(printf '%s\n' "$out" | awk -F= '/^Result=/ {print $2}')"
-  if [ "$load" = "not-found" ]; then
-    printf 'absent'
-  elif [ -z "$result" ]; then
-    printf 'unknown'
-  else
-    printf '%s' "$result"
-  fi
+  # Journal-first evidence in the shared library: push hosts run the same
+  # morning switch as the hub, so a Result here is laundered the same way.
+  watch_unit_verdict "$unit" "$load" "$active" "$result" "$scope"
 }
 
 if [ ! -d /run/systemd/system ]; then

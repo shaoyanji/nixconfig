@@ -74,7 +74,11 @@ at all must carry `why` for the same reason.
 A host reachable only through another host is declared, not guessed: `via` names
 the host that carries the forward, `alias` is the address that resolves *there*
 (plus `alias_port` when it is not 22), `session` and `remote_window` name what
-to attach. Vera is the case this exists for — it holds no address this fleet can
+to attach. Every compiled window also carries `hostname` — the identity its host
+row declares — and `agents:panes:rebuild` compares the box's own `hostname`
+against that, never against the roster key: `vera` answers `vera-elven-goddess`,
+and comparing the key would refuse a lane that is the right box. Vera is the
+case this exists for — it holds no address this fleet can
 reach, and `vera-elven-goddess.lt.internal` resolves only inside lumi's
 generated config, so window 3 compiles to `lumi → dev@vera-elven-goddess.lt.internal`
 and runs as two hops. The jump itself must resolve by the same uniqueness rule,

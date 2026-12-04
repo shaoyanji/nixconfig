@@ -1861,7 +1861,7 @@ session = "0"
 remote_window = 0
 dir = "/home/dev/nixconfig-26-11"
 command = 'freebuff'
-note = "Measured 2026-12-01 through lumi's LiveTerminal alias: hostname vera-elven-goddess, kernel 7.0.0-44-generic, user dev, checkout /home/dev/nixconfig-26-11 (not a git repo, so no HEAD), tmux session 0 attached, freebuff pid 165334. Vera's own egress addresses (77.42.58.136, 2a01:4f9:fff1:77:0:5c:0:1) do not reach from delphi, so the window stays unproven and the host notes carry the measurement."
+note = "Measured 2026-12-01 through lumi's LiveTerminal alias: hostname vera-elven-goddess, kernel 7.0.0-44-generic, user dev, checkout /home/dev/nixconfig-26-11 (not a git repo, so no HEAD), tmux session 0 attached, freebuff pid 165334. Vera's own egress addresses (77.42.58.136, 2a01:4f9:fff1:77:0:5c:0:1) do not reach from delphi, so the window stays unproven and the host notes carry the measurement. Measured 2026-12-04 04:55 through the same two hops: vera answers hostname vera-elven-goddess and /home/dev/nixconfig-26-11 is there, but freebuff is no longer on PATH or in ~/.nix-profile/bin (claude, codex and agent-browser are), so this window's command exits at once and tmux closes its session — window 3 stays out of the session until freebuff is installed or the command names an agent vera actually has."
 
 [[panes.windows]]
 window = 4

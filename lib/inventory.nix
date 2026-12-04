@@ -473,6 +473,8 @@
     win
     // {
       inherit host user local jump;
+      # Identity vs roster key: docs/inventory-schema.md `[panes]`
+      hostname = h.hostname;
       dir =
         if win.dir != ""
         then win.dir

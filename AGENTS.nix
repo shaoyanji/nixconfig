@@ -2916,6 +2916,32 @@
         absent outright.
       '';
     };
+    appflow-board-header-wired-2026-12-05 = {
+      title = "The scout write 403 was a missing header, not a broken board — the transport reads the sops bearer";
+      kind = "open";
+      status = "DELIVERED";
+      priority = "P2";
+      date = "2026-12-05";
+      summary = "A scout write answered 403 on delphi's own loopback: the board's guard tests `Authorization: Bearer <appflow-board-bearer>` and apps-db sent no header unless APPS_WRITE_BEARER had been exported first. The write transport now reads the key from sops when the variable is unset, and a refusal names the header instead of the transport.";
+      from = ["devin-lane-appflow-write-auth"];
+      refs = {
+        modules = ["scripts/task/apps-db.sh" "tests/appflow-resolve/apps-db-guard.sh"];
+        tasks = ["checks:appflow"];
+      };
+      body = ''
+        Repro: a POST to /api/application-update with no header 403s, the same
+        write with the sops key 404s on an absent id — the guard is the only
+        thing between the row and the write. The lane depended on an operator
+        export, so the 403 read as the archive being down.
+
+        The key is resolved once, on the first write, through the one file that
+        names the secrets (scripts/task/lib/paths.sh). APPS_WRITE_BEARER still
+        wins; set but empty sends no header, which keeps the 403 repro.
+
+        sync.py still takes the variable only: a change there ships in the
+        packaged binary and needs a delphi rebuild, so it is not in this fix.
+      '';
+    };
     egress-lanes-research = {
       title = "Three egress lanes: delphi for bulk, frieren for identity, lumi for US geo";
       kind = "proposal";

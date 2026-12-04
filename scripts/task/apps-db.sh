@@ -29,14 +29,57 @@ delphi_host=${DELPHI_HOST:-delphi.cloudforest-kardashev.ts.net}
 # write routes are proxied behind the board's bearer (modules/services/
 # appflow-board.nix), and the board listens on loopback only, so the default is
 # right on delphi and needs APPS_WRITE_API on every other client.
-# APPS_WRITE_BEARER is the sops `appflow-board-bearer`; unset, the request
-# arrives unauthenticated and the 403 is the refusal you read.
+#
+# The guard tests one header and nothing else — `Authorization: Bearer <key>`
+# against the sops `appflow-board-bearer` — and answers 403 to a request without
+# it. So the key is read here, once, on the first write: making every lane export
+# APPS_WRITE_BEARER first is the step that gets forgotten, and the board's 403
+# then reads as a broken transport rather than a missing credential (a scout
+# write, 2026-12-05). APPS_WRITE_BEARER wins when it is set; set it to the empty
+# string to send no header, which is what a deliberate 403 probe wants.
 write_api=${APPS_WRITE_API:-http://127.0.0.1:8462}
 write_bearer=${APPS_WRITE_BEARER:-}
+board_bearer() {
+  # paths.sh is the one file that names the secrets file, and sops holds the only
+  # copy of the key. Silence on failure: the refused write reports the 403.
+  local lib
+  lib="$(dirname "${BASH_SOURCE[0]}")/lib/paths.sh"
+  [ -r "$lib" ] || return 1
+  ( . "$lib" && secret_get '["appflow-board-bearer"]' )
+}
 write_post() {
-  local auth=()
+  local auth=() out code
+  if [ -z "$write_bearer" ] && [ -z "${APPS_WRITE_BEARER+set}" ]; then
+    write_bearer=$(board_bearer 2>/dev/null) || write_bearer=""
+  fi
   [ -n "$write_bearer" ] && auth=(-H "authorization: Bearer $write_bearer")
-  curl -fsS -m 20 -X POST -H 'content-type: application/json' "${auth[@]}" -d @- "$write_api/api/$1"
+  out=$(mktemp) || { echo "apps-db: cannot make a temp file for the write" >&2; return 1; }
+  # No -f: the status code is the message, and the body is kept for the ones
+  # that are not a refusal.
+  code=$(curl -sS -m 20 -X POST -H 'content-type: application/json' "${auth[@]}" \
+    -d @- -o "$out" -w '%{http_code}' "$write_api/api/$1") || code=000
+  case $code in
+    2*)
+      cat "$out"
+      rm -f "$out"
+      return 0
+      ;;
+    401 | 403)
+      if [ -n "$write_bearer" ]; then
+        echo "apps-db: $1 was refused ($code) with a bearer sent — it is not the board's appflow-board-bearer: a stale APPS_WRITE_BEARER shadows sops, so unset it to read the key again" >&2
+      else
+        echo "apps-db: $1 was refused ($code) with no bearer — the write routes take one header, 'Authorization: Bearer <sops appflow-board-bearer>', and it could not be read here: set APPS_WRITE_BEARER, or run where the secrets submodule is checked out" >&2
+      fi
+      rm -f "$out"
+      return 1
+      ;;
+    *)
+      echo "apps-db: the write front did not answer $1 (HTTP ${code:-000} at ${write_api}) — check APPS_WRITE_API" >&2
+      if [ -s "$out" ]; then head -c 300 "$out" >&2; echo >&2; fi
+      rm -f "$out"
+      return 1
+      ;;
+  esac
 }
 verb=${1:-help}
 if [ "$#" -gt 0 ]; then shift; fi
@@ -147,7 +190,8 @@ usage: apps-db.sh <verb> [args]
 
 The API is $APPFLOW_API (default: delphi's tailnet mount, port 8450).
 Writes go to $APPS_WRITE_API (default http://127.0.0.1:8462, the board's
-loopback) with $APPS_WRITE_BEARER; they are the only routes that take one.
+loopback) with 'Authorization: Bearer <appflow-board-bearer>' — $APPS_WRITE_BEARER
+when set, read from sops otherwise; they are the only routes that take one.
 SQL reaches delphi at $DELPHI_HOST (default: the tailnet FQDN).
 Read verbs emit TOON — the record itself is what an agent reads. FORMAT=text
 prints a table for a person, FORMAT=json passes JSON through (toon-io.sh is

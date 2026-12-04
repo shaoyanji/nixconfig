@@ -224,6 +224,36 @@ check "an update writes" "$rc" 0
 check "the update goes to the write front" "$(jq -r '.path' <"$work/posts.log")" "/api/application-update"
 check "the update carries the bearer" "$(jq -r '.auth' <"$work/posts.log")" "Bearer test-bearer"
 
+# --- the board header is wired, not exported --------------------------------
+# A sweep files through this script in a lane that never exported a secret, and
+# the board tests the header rather than who sent it: with APPS_WRITE_BEARER
+# unset the key must come from sops. A stub sops answers the extract, so the
+# case stays offline, and the recorded header is what nginx compares.
+mkdir -p "$work/bin"
+cat >"$work/bin/sops" <<'SH'
+#!/usr/bin/env bash
+printf 'fixture-board-key\n'
+SH
+chmod +x "$work/bin/sops"
+: >"$work/secret.yaml"
+: >"$work/posts.log"
+set +e
+out=$(env -u APPS_WRITE_BEARER PATH="$work/bin:$PATH" NIXCONFIG_SECRETS="$work/secret.yaml" \
+  "$db" update open-row --status "Closed" --expect-stage prep --force 2>&1)
+rc=$?
+set -e
+check "an unset bearer still writes" "$rc" 0
+check "the key is read from sops" "$(jq -r '.auth' <"$work/posts.log")" "Bearer fixture-board-key"
+
+: >"$work/posts.log"
+set +e
+out=$(env APPS_WRITE_BEARER= PATH="$work/bin:$PATH" NIXCONFIG_SECRETS="$work/secret.yaml" \
+  "$db" update open-row --status "Closed" --expect-stage prep --force 2>&1)
+rc=$?
+set -e
+check "an empty bearer still writes" "$rc" 0
+check "an empty bearer sends no header" "$(jq -r '.auth' <"$work/posts.log")" "null"
+
 link_run m-ack
 check "link with one argument is refused" "$rc" 2
 

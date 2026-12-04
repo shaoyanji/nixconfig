@@ -8775,12 +8775,12 @@
       '';
     };
     burgernas-restic-ssh-auth-broken-2026-12-03 = {
-      title = "restic-backups-frieren-burgernas fails on SSH auth, not the sleeping vault - unprovisioned root key";
+      title = "restic-backups-frieren-burgernas has never exited 0 - boot race past auth into the volume-backed sftp-server";
       kind = "open";
       status = "OPEN";
       priority = "P1";
       date = "2026-12-03";
-      summary = "The burgernas backup has no successful snapshot since 2026-10-31 03:28 (33 days stale): the unit fails nightly at 02:46 with ssh Permission denied (publickey,password) after the NAS wakes fine. Root's /root/.ssh/id_ed25519 is unprovisioned in the repo; devji's user key authenticates. Two repairs, the choice is the operator's - a steward redispatch without that choice is a no-op.";
+      summary = "No successful snapshot since 2026-10-31 03:28. The 12-03 key theory is disproven (auth succeeds once the volume mounts); the failure is a boot-ordering race past auth into the volume-backed sftp-server, plus a structural 20-minute window against measured 52-89 minute runs (burgernas-window-decision-2026-12-04). Exit: a night the unit exits 0.";
       links = ["backlog-offsite-restic"];
       refs = {
         modules = ["hosts/frieren/infra-stack.nix" "modules/profiles/burgernas-client.nix"];

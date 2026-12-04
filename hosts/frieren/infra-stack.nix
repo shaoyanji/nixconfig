@@ -1080,9 +1080,9 @@ in {
       rm -rf /run/lumi-pull.new
       mkdir -p /run/lumi-pull.new
       if ${pkgs.openssh}/bin/ssh -i /home/devji/.ssh/id_ed25519 -o BatchMode=yes -o ConnectTimeout=15 \
-          -o StrictHostKeyChecking=accept-new devji@lumi \
+          -o StrictHostKeyChecking=accept-new devji@100.110.93.14 \
           'sudo -n /usr/bin/tar -cz -C / --ignore-failed-read etc/nix etc/cloudflared etc/ssh/ssh_host_ed25519_key etc/ssh/ssh_host_ed25519_key.pub var/lib/tailscale home/devji/.zeroclaw home/devji/vaults/personal home/devji/.config home/devji/.ssh/authorized_keys' \
-        | tar -xz -C /run/lumi-pull.new; then
+        | ${pkgs.gnutar}/bin/tar -xz -C /run/lumi-pull.new; then
         rm -rf /run/lumi-pull
         mv /run/lumi-pull.new /run/lumi-pull
         echo "lumi pull staged: $(du -sh /run/lumi-pull | cut -f1)"

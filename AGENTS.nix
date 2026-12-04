@@ -8604,6 +8604,75 @@
         per host, not wholesale.
       '';
     };
+    sentinel-ledger-audit-2026-12-03 = {
+      title = "Audit: the ledger is healthy, its green is not — the switch erases pre-dawn failure evidence";
+      kind = "decision";
+      status = "DELIVERED";
+      date = "2026-12-03";
+      summary = "4204 rows Oct 18–Dec 3: 41% degraded, known classes. Proven defect: the upgrade switch resets unit Result, so pre-dawn failures read success by morning — burgernas failed 34 of 46 days while the dashboard read clean. Burgernas cause: the 11-26 window fix, not keys or lockout.";
+      links = ["sentinel-ledger-eleven-active-hosts-silent"];
+      refs = {
+        hosts = ["frieren"];
+        modules = ["modules/services/fleet-sentinel.nix" "hosts/frieren/infra-stack.nix"];
+        tasks = ["checks:sentinel:ledger"];
+      };
+      body = ''
+        Measurement: 4204 rows, 2026-10-18..12-03 — 2485 ok / 1719 degraded
+        (failed-units 1673, unit-failed 796, peer-degraded 123, audit-failed 90);
+        the 10-29 loaded-column fix held.
+
+        Finding 1: the collector reads each unit's systemd Result, which
+        switch-to-configuration resets. Proof 12-03: 01:55 burgernas exit-code;
+        03:04-04:04 the switch; 03:12 success with no run, confirmed against the
+        journal. Every pre-dawn oneshot failure is invisible by morning — the
+        audit read "backups clean" while offsite failed 34 of 46 days. Fix:
+        sentinel-result-reset-fix.
+
+        Finding 2 (burgernas): not lockout (TCP pre-auth dies, full auth
+        completes) and not keys (unmanaged; identical script hash). Likely the
+        11-26 window fix: 02:45+WoL auths ~45s into a cold boot before /volume1
+        is ready; pre-start waits for TCP, never auth. Fix:
+        burgernas-auth-retry-prestage.
+
+        Finding 3: downloads-sort failed-readings 10-31..12-02 but now succeeds —
+        chronic intermittent, unexamined. peer-degraded: frieren fires 69×
+        (judges itself; incoming/frieren.json); harmless, worth excluding.
+      '';
+    };
+    sentinel-result-reset-fix = {
+      title = "Sentinel must not read systemd Result — the switch resets it every morning";
+      kind = "open";
+      status = "OPEN";
+      priority = "P1";
+      date = "2026-12-03";
+      summary = "Reads unit Result; the switch resets it, so pre-dawn failures read success by morning. Proven on the Dec 3 ledger. Exit: journal-derived evidence or InactiveEnterTimestamp recency, plus a fixture proving a failed-then-switched unit still reads failed.";
+      links = ["sentinel-ledger-audit-2026-12-03"];
+      refs = {
+        modules = ["modules/services/fleet-sentinel.nix"];
+        tasks = ["checks:sentinel:ledger"];
+      };
+      body = ''
+        Evidence in sentinel-ledger-audit-2026-12-03. Never wake a unit to
+        measure it; keep absent/unobservable semantics unchanged.
+      '';
+    };
+    burgernas-auth-retry-prestage = {
+      title = "Burgernas pre-start waits for TCP, never for auth — retry publickey before restic runs";
+      kind = "open";
+      status = "OPEN";
+      priority = "P1";
+      date = "2026-12-03";
+      summary = "Since the 11-26 window fix it auths ~45s into a cold DS220j boot and fails daily: pre-start treats port-open as ready. Exit: loop a real BatchMode ssh probe (auth, not TCP), bounded; one measured cold-wake backup closes it.";
+      links = ["sentinel-ledger-audit-2026-12-03"];
+      refs = {
+        modules = ["hosts/frieren/infra-stack.nix"];
+      };
+      body = ''
+        Evidence in sentinel-ledger-audit-2026-12-03 finding 2; lumi-offsite's
+        pre-start shares the shape — fix both or share the probe. Not ready by
+        ~03:30 must fail loudly; never widen past the 04:00 power-off.
+      '';
+    };
     frieren-vdirsyncer-unit-activation = {
       title = "frieren's vdirsyncer unit waits on a switch";
       kind = "open";

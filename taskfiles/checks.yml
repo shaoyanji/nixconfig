@@ -2343,15 +2343,14 @@ tasks:
     desc: Appflow gates — CV selector, tracker status, packet store, scout writer
     summary: >
       Seven offline fixtures plus a read-only API pass: the selector over a
-      fictional corpus (caps hold, German via glossary.json, identical
-      reruns, a missing corpus exits 2); the tracker via the API (no
-      ambiguous company/role pair, no `prep` row on a closed req, no shared
-      mail); the packet store (a row is a copy at 600, a dead link is refused,
-      a row with no tailored letter is refused with its path named); the scout
-      writer's dry records (sweep vs family origin, the owner on the status
-      line, the refusals); the write routes' param contract (every update and
-      upsert caller names exactly the SQL parameters — an extra key is ignored
-      server-side and a missing one is a 404, so both fail here).
+      fictional corpus (caps hold, German via glossary.json, rerun-stable,
+      missing corpus exits 2); the tracker via the API (no ambiguous
+      company/role pair, no `prep` row on a closed req, no shared mail); the
+      packet store (a row is a copy at 600, dead link refused, no tailored
+      letter refused with its path); the scout writer's dry records
+      (sweep vs family origin, owner on status, refusals); the write routes'
+      param contract (callers name exactly the SQL parameters — an
+      extra key is ignored server-side, a missing one is a 404).
     cmds:
       - bash tests/appflow-select/run.sh
       - bash tests/appflow-status/run.sh

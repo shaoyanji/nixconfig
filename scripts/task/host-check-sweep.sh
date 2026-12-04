@@ -103,7 +103,22 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-case "$MODE" in build | eval) ;; *) echo "host-check-sweep: --mode must be build or eval" >&2; exit 1 ;; esac
+case "$MODE" in build | eval) ;; *)
+  # MODE also arrives from the ENVIRONMENT: go-task fills {{.MODE}} from an
+  # exported MODE, so a shell that already carries MODE=plan (a pane rebuilt by
+  # agents:panes:rebuild, an agent spawned with a plan default) breaks the gate
+  # before it evaluates anything — and the old one-line refusal read like a host
+  # failure. Name the source and the way out.
+  cat >&2 <<MSG
+host-check-sweep: --mode '$MODE' is not build|eval.
+  checks:host and checks:hosts read MODE from the environment as well as the
+  command line, so an exported MODE=$MODE hijacks the gate before it evaluates.
+  Run one of:
+    env -u MODE task checks:host HOST=<h>        # default build
+    MODE=eval task checks:host HOST=<h>          # arch-independent
+MSG
+  exit 1 ;;
+esac
 
 if [ -z "${HOSTS// /}" ]; then
   cat >&2 <<'MSG'

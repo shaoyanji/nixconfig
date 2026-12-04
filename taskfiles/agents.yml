@@ -1047,14 +1047,14 @@ tasks:
   agents:apps:set:
     desc: "Record a pipeline change from mail (ID=, STATUS=, NEXT=, ROLE=; the write must name what the row is now — EXPECT_STAGE= or IF_STATUS= — or FORCE=1)"
     summary: >
-      `appflow-sync --update` goes through sync.py's `guard_write`, which
-      refuses a bare write: the caller has to say which row it believes it is
-      writing over. EXPECT_STAGE= pins the current stage, IF_STATUS= pins
-      sha256(status)[:12] (what a row read hands you), FORCE=1 skips both and
-      the ten-minute run ceiling for a write a person decided. The stage itself
-      is still derived by the sync, never passed in. ROLE= names a row's role
-      (the placeholder-hygiene class: role=undiscovered where the mail proves
-      real); empty keeps the current value, and a stale endpoint fails the write.
+      `appflow-sync --update` passes sync.py's `guard_write` — the write names its row: EXPECT_STAGE= pins the stage, IF_STATUS= pins
+      sha256(status)[:12], FORCE=1 skips both plus the ten-minute run ceiling.
+      The stage is derived, never passed. ROLE= fixes the placeholder-hygiene
+      class (role=undiscovered, mail-proven); empty keeps current, a
+      stale endpoint fails it. Writes post to the board front (env
+      APPS_WRITE_API, default 127.0.0.1:8462), never the archive base; the
+      bearer is sops appflow-board-bearer as APPS_WRITE_BEARER —
+      operator-supplied, never printed, without it the board's 403 refuses.
     vars:
       ID: '{{.ID | default ""}}'
       STATUS: '{{.STATUS | default ""}}'

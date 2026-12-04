@@ -8,6 +8,12 @@
 # still need himalaya and its config on the host that runs them — the draft
 # lands in the same mailbox regardless of where himalaya runs.
 #
+# Writes split from reads: --update posts to the board's write front (env
+# APPS_WRITE_API, default http://127.0.0.1:8462), never the archive base —
+# the archive's own route 404s while the board proxies it behind a bearer.
+# APPS_WRITE_BEARER supplies the token (sops appflow-board-bearer); unset, the
+# write goes unauthenticated and the board's 403 is the refusal you read.
+#
 #   appflow-sync.sh --report | --update ID --status S [--next N] [--role R]
 #   appflow-sync.sh --file apps.json [--link [--apply]] | --export OUT
 #   appflow-sync.sh --sync [--apply] | --draft ID --body F [--apply] | --drafts

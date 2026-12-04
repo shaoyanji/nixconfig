@@ -256,11 +256,14 @@ def get(url: str, timeout: float = 60.0) -> object:
         return json.loads(response.read().decode() or "null")
 
 
-def post(url: str, payload: dict, timeout: float = 60.0) -> object:
+def post(url: str, payload: dict, timeout: float = 60.0, bearer: str = "") -> object:
+    headers = {"content-type": "application/json"}
+    if bearer:
+        headers["Authorization"] = f"Bearer {bearer}"
     request = urllib.request.Request(
         url,
         data=json.dumps(payload).encode(),
-        headers={"content-type": "application/json"},
+        headers=headers,
         method="POST",
     )
     with urllib.request.urlopen(request, timeout=timeout) as response:
@@ -1278,6 +1281,8 @@ def list_drafts(himalaya_config: str, mailbox: str, limit: int) -> list[dict]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--api", default=os.environ.get("EMAIL_ARCHIVE_API", "http://127.0.0.1:8080"))
+    parser.add_argument("--write-api", default=os.environ.get("APPS_WRITE_API", "http://127.0.0.1:8462"),
+                        help="with --update: the board's write front — reads stay on --api")
     parser.add_argument("--file", default="", help="applications.json, or - for stdin")
     parser.add_argument("--link", action="store_true", help="match archived mail to applications")
     parser.add_argument("--link-limit", type=int, default=3000, help="messages considered when linking")
@@ -1368,7 +1373,7 @@ def main() -> int:
             return refusal
         stage = stage_of(args.status)
         result = post(
-            f"{api}/api/application-update",
+            f"{args.write_api}/api/application-update",
             {
                 "id": args.update,
                 "status": args.status,
@@ -1376,6 +1381,7 @@ def main() -> int:
                 "nextAction": args.next,
                 "role": args.role,
             },
+            bearer=os.environ.get("APPS_WRITE_BEARER", ""),
         )
         # Extra JSON keys are ignored server-side, so a stale endpoint answers
         # 200 and writes nothing: a role the response does not carry is a

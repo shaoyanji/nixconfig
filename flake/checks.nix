@@ -520,6 +520,23 @@ lib.genAttrs systems.work (
           ++ lib.optional (!(epistemicsCtl.carries "decision" "asserted")) "an authored decision must be allowed — the ladder is inverted"
           ++ lib.optional (epistemicsCtl.carries "fleet-fact" "extracted") "a token match must not carry a compiled fleet fact"
           ++ lib.optional (!(epistemicsCtl.carries "fleet-fact" "resolved")) "a resolved lookup must carry a fleet fact";
+        hbTable = epistemicsCtl.heartbeatTable;
+        heartbeatIssues =
+          (knownKinds
+            |> lib.concatMap (k: let
+              hb = hbTable.${k};
+            in
+              lib.optional (!hb.nonInference) "heartbeatTable.${k}.nonInference must be true"
+              ++ lib.optional (!hb.cassiniOk) "heartbeatTable.${k}.cassiniOk must be true"
+              ++ lib.optional (hb.totalCapacityBits < 0.0) "heartbeatTable.${k}.totalCapacityBits must be non-negative"
+              ++ lib.optional (hb.totalCost > hb.budget) "heartbeatTable.${k}.totalCost (${toString hb.totalCost}) exceeds budget (${toString hb.budget})"
+              ++ (hb.routes
+                |> lib.concatMap (r:
+                  lib.optional (!r.fanout) "heartbeatTable.${k} admitted fanout=false route ${r.name}"
+                  ++ lib.optional (builtins.elem r.metered ["quota" "paid"]) "heartbeatTable.${k} admitted metered=${r.metered} route ${r.name}"))))
+          ++ lib.optional (builtins.any (r: r.name == "zim-shelf") hbTable."personal-method".routes) "heartbeatTable.personal-method must exclude negative-Kelly zim-shelf"
+          ++ lib.optional (builtins.any (r: r.name == "zim-shelf") hbTable."software-behaviour".routes) "heartbeatTable.software-behaviour must exclude biased-high zim-shelf"
+          ++ lib.optional (hbTable."fleet-fact".totalCapacityBits <= 0.0 || hbTable."fleet-fact".totalFanout < 1) "heartbeatTable.fleet-fact must have positive Shannon-Hartley capacity and fanout";
         issues =
           badSettles
           ++ (badStanding |> map (n: "${n}.standing is not authored/recorded/snapshot/unvetted"))
@@ -534,7 +551,8 @@ lib.genAttrs systems.work (
           ++ evIssues
           ++ floorIssues
           ++ noteClaimIssues
-          ++ carryIssues;
+          ++ carryIssues
+          ++ heartbeatIssues;
       in
         if issues != []
         then builtins.throw "epistemics table is inconsistent (flake/epistemics.nix):\n  ${issues |> lib.concatStringsSep "\n  "}"

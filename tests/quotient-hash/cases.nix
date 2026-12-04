@@ -86,6 +86,71 @@ let
       (lib.range 1 200)));
   avalancheOk = moved >= 180;
 
+  cassiniOk = builtins.all (n: (qh.cassiniCheck n).ok) (lib.range 1 40);
+
+  approxEq = a: b: let
+    d = a - b;
+    ad =
+      if d < 0.0
+      then -d
+      else d;
+  in
+    ad < 1.0e-5;
+  log2Ok =
+    approxEq (qh.log2 1.0) 0.0
+    && approxEq (qh.log2 2.0) 1.0
+    && approxEq (qh.log2 8.0) 3.0
+    && approxEq (qh.log2 0.5) (-1.0)
+    && approxEq (qh.log2 10.0) 3.321928;
+
+  epochMove = let
+    e1 = qh.epochQuotient {
+      epoch = 1;
+      key = "host:frieren";
+      digits = 4;
+      remainderBits = 8;
+    };
+    e2 = qh.epochQuotient {
+      epoch = 2;
+      key = "host:frieren";
+      digits = 4;
+      remainderBits = 8;
+    };
+  in
+    e1.cassini.ok && e2.cassini.ok && e1.fp != e2.fp;
+
+  lazyIndexOk = let
+    sampleItems = map (k: {
+      id = k;
+      val = k;
+    }) (lib.take 200 keys);
+    idxObj = qh.mkLazyIndex {
+      epoch = 5;
+      items = sampleItems;
+    };
+    found = qh.lookup {
+      index = idxObj;
+      key = "key-42";
+    };
+    missed = qh.lookup {
+      index = idxObj;
+      key = "key-does-not-exist";
+    };
+    lazyShards = qh.mkEpochShards {
+      epoch = 5;
+      shardCount = 8;
+      shardFn = i:
+        if i == 3
+        then "ok-3"
+        else throw "forced unqueried shard ${toString i}";
+    };
+  in
+    idxObj.cassini.ok
+    && builtins.length found.hits == 1
+    && (builtins.head found.hits).id == "key-42"
+    && missed.hits == []
+    && lazyShards.shards."3" == "ok-3";
+
   checks = {
     zeckendorfSums = sumsOk;
     noAdjacentTerms = nonAdjacentOk;
@@ -94,6 +159,10 @@ let
     classicSplitReconstructs = classicOk;
     classicBucketsBalanced = balanceOk;
     avalancheMovesBucket = avalancheOk;
+    cassiniIdentity = cassiniOk;
+    log2Accurate = log2Ok;
+    epochQuotientSeparates = epochMove;
+    lazyIndexAndShards = lazyIndexOk;
   };
 
   failures = builtins.attrNames (lib.filterAttrs (_: v: v != true) checks);

@@ -9,16 +9,26 @@
   # The one Kelly expression in the tree: a second consumer (flake/epistemics.nix,
   # which gates a lookup by its measured settle rate) must not restate it.
   ev = p: save: cost: p * save - (1.0 - p) * cost;
+  kellyFraction = p: save: cost:
+    if save <= 0.0
+    then 0.0
+    else let
+      f = (ev p save cost) / save;
+    in
+      if f > 0.0
+      then f
+      else 0.0;
   mk = d: let
     evd = ev d.p d.save d.cost;
   in
     d
     // {
       ev = evd;
+      kelly = kellyFraction d.p d.save d.cost;
       clears = d.save > 0.0 && evd > 0.0;
     };
 in rec {
-  inherit tokenRate ev;
+  inherit tokenRate ev kellyFraction;
 
   tokens = bytes: bytes / bytesPerToken;
   seconds = toks: toks / tokenRate;

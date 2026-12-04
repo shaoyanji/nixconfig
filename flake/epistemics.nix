@@ -5,6 +5,7 @@
   lib,
   # Kelly formula owner: flake/daemons.nix — same expression, tokens here vs seconds there.
   daemons ? import ./daemons.nix {inherit lib;},
+  qh ? import ../lib/quotient-hash.nix {inherit lib;},
 }: let
   # `vintage` is load-bearing on frozen sources only (a live source's is "now"); the gate in checks.<system>.epistemics refuses a frozen source without one.
   sources = {
@@ -507,6 +508,134 @@
       |> map strip;
   };
 
+  standingPrior = {
+    authored = 0.85;
+    recorded = 0.80;
+    snapshot = 0.60;
+    unvetted = 0.25;
+  };
+
+  snrFor = kind: name: let
+    s = spendFor name kind;
+    rawP =
+      if s != null
+      then s.p
+      else standingPrior.${sources.${name}.standing} or 0.25;
+    p =
+      if rawP < 0.001
+      then 0.001
+      else if rawP > 0.999
+      then 0.999
+      else rawP;
+  in
+    p / (1.0 - p);
+
+  routeBandwidth = route:
+    if !(route.fanout or false)
+    then 0.0
+    else if builtins.elem (route.metered or "") ["quota" "paid"]
+    then 0.0
+    else if (route.offline or false) && (route.metered or "") == "none"
+    then 4.0
+    else if (route.metered or "") == "none"
+    then 2.0
+    else 1.0;
+
+  shannonHartley = {
+    bandwidth,
+    snr,
+  }:
+    if bandwidth <= 0.0 || snr <= 0.0
+    then 0.0
+    else bandwidth * qh.log2 (1.0 + snr);
+
+  heartbeatFor = {
+    kind,
+    budget ? 400,
+    epoch ? 1,
+  }: let
+    row = forKind kind;
+    q = qh.epochQuotient {
+      inherit epoch;
+      key = kind;
+      digits = 4;
+      remainderBits = 8;
+    };
+    eligible =
+      row.order
+      |> builtins.filter (v:
+        v.fanout
+        && !(builtins.elem v.metered ["quota" "paid"])
+        && v.cost <= budget);
+    allocated =
+      builtins.foldl' (
+        acc: v: let
+          s = spendFor v.name kind;
+          p =
+            if s != null
+            then s.p
+            else standingPrior.${sources.${v.name}.standing} or 0.25;
+          save =
+            if s != null
+            then s.save
+            else budget * 1.0;
+          kf = daemons.kellyFraction p save (v.cost * 1.0);
+          snr = snrFor kind v.name;
+          bandwidth = routeBandwidth v;
+          capacityBits = shannonHartley {inherit bandwidth snr;};
+          maxByBudget = builtins.div acc.rem v.cost;
+          scaled = builtins.floor (capacityBits * kf + 0.9999);
+          fanoutWidth =
+            if kf <= 0.0 || capacityBits <= 0.0 || maxByBudget < 1
+            then 0
+            else if scaled < 1
+            then 1
+            else if scaled > maxByBudget
+            then maxByBudget
+            else scaled;
+          routeCost = fanoutWidth * v.cost;
+        in
+          if fanoutWidth <= 0
+          then acc
+          else {
+            rem = acc.rem - routeCost;
+            routes =
+              acc.routes
+              ++ [
+                {
+                  inherit (v) name cost offline metered fanout how;
+                  kellyFraction = kf;
+                  inherit snr bandwidth capacityBits fanoutWidth routeCost;
+                }
+              ];
+          }
+      ) {
+        rem = budget;
+        routes = [];
+      }
+      eligible;
+    planned = allocated.routes;
+    totalCapacityBits = builtins.foldl' (acc: r: acc + r.capacityBits) 0.0 planned;
+    totalFanout = builtins.foldl' (acc: r: acc + r.fanoutWidth) 0 planned;
+    totalCost = budget - allocated.rem;
+  in {
+    inherit kind epoch budget totalCost totalCapacityBits totalFanout;
+    nonInference = true;
+    quotient = q.quotient;
+    remainder = q.remainder;
+    cassiniOk = q.cassini.ok;
+    epochTerms = q.epochTerms;
+    routes = planned;
+  };
+
+  heartbeatTable =
+    kindIds
+    |> map (k: {
+      name = k;
+      value = heartbeatFor {kind = k;};
+    })
+    |> builtins.listToAttrs;
+
   table =
     kindIds
     |> map (k: {
@@ -572,6 +701,7 @@
 in {
   inherit sources kinds judge table review samples sourceIds kindIds spend;
   inherit evidence evidenceIds noteClaims carries canCarry floorAxes;
+  inherit standingPrior snrFor routeBandwidth shannonHartley heartbeatFor heartbeatTable;
   inherit overrides;
   # The precedence as a function: returns the ids still in force, overturned ones filtered out.
   inForce = ids: ids |> builtins.filter (id: !(overrides ? ${id}));

@@ -184,16 +184,25 @@ cmd_sudoers_apply() {
   # Installing needs the pre-narrowing broad grant (or root through any other
   # path): after the narrow spec lands, this exact install command is no
   # longer inside it. That is the point, not a bug — a later spec revision is
-  # a deliberate root act, never something a devji process can do itself.
-  sudo -n install -m 0440 -o root -g root "$spec_tmp" /etc/sudoers.d/90-devji
+  # a deliberate root act, never something a devji process can do itself. The
+  # install therefore runs WITHOUT -n: once the narrowed spec is live a
+  # revision can only proceed by the operator typing the password, which is
+  # precisely the deliberateness the design wants. Non-interactive callers
+  # (timers, agents) must never run sudoers-apply.
+  sudo install -m 0440 -o root -g root "$spec_tmp" /etc/sudoers.d/90-devji
   # Verify the boundary in both directions before reporting success: the
   # probe and one pinned shape must pass, a bare root command must fail.
+  # The -k is load-bearing: the interactive install just primed sudo's
+  # timestamp cache, and within that window `sudo -n id` would pass on the
+  # cached credential through the %sudo group rule rather than on the spec —
+  # the negative test would convict a correct install.
+  sudo -k
   sudo -n true || { echo "lumi-control: post-install probe sudo -n true failed" >&2; exit 1; }
   if sudo -n id >/dev/null 2>&1; then
     echo "lumi-control: post-install negative test failed — sudo -n id still runs as root" >&2
     exit 1
   fi
-  echo 'sudoers: /etc/sudoers.d/90-devji narrowed to the pinned apt lane (probe pass, negative test pass)'
+  echo 'sudoers: /etc/sudoers.d/90-devji installed from the canonical spec (probe pass, negative test pass)'
 }
 
 cmd_debian_update() {

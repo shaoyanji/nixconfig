@@ -45,14 +45,29 @@ _: let
       revisit = "the miss leg now pays on frieren: measure the real doc-only-miss fraction p; if p ≥ ~33% the Kelly gate clears and the opt-in becomes a candidate default";
     };
     cassini-checksum = {
-      lens = "Cassini identity F(n-1)·F(n+1) − F(n)² = (−1)ⁿ — an O(1) checksum over any 3-window of a Fibonacci-partitioned sequence; no such sequence exists in the fleet, the turn ledger is append-only";
-      claim = "a Fibonacci-partitioned artifact table gains an O(1) triple integrity check";
-      status = "deferred";
+      lens = "Cassini identity F(n-1)·F(n+1) − F(n)² = (−1)ⁿ — an O(1) checksum over any 3-window of a Fibonacci-partitioned epoch";
+      claim = "an epoch-partitioned quotient table gains an O(1) triple integrity check in three multiplies";
+      status = "adopted";
+      adoptedBy = "lib/quotient-hash.nix epochQuotient / mkLazyIndex / mkEpochShards";
       basis = {
         note = "intent-capability-spec";
-        verdict = "rides with zeckendorf-epoch: the checksum is meaningful only on a Fibonacci-partitioned table, and that is the table the deferred option was for";
+        instrument = "task checks:quotient-hash";
+        verdict = "adopted alongside epochQuotient and mkLazyIndex — verified across indices 1..40 in pure Nix with zero binary rebuilds";
       };
-      revisit = "adopt the moment a build or artifact ledger is Fibonacci-partitioned — the identity then costs three multiplies per window";
+      revisit = "extend to multi-epoch delta compaction when cross-epoch diffs land";
+    };
+    shannon-hartley-fanout = {
+      lens = "Shannon-Hartley channel capacity C = B · log2(1 + S/N) paired with Kelly fraction f* = max(0, ev / save) for non-inference heartbeat fanout";
+      identity = "C = B * log2(1 + p / (1 - p)); width = min(floor(budget / cost), ceil(C * f*))";
+      claim = "a deterministic heartbeat can bound parallel non-inference probes by information gain per token without ever touching a metered inference route";
+      status = "adopted";
+      adoptedBy = "flake/epistemics.nix heartbeatFor via lib/quotient-hash.nix log2 and flake/daemons.nix kellyFraction";
+      basis = {
+        note = "epistemics-declared";
+        instrument = "nix build -L --no-link .?submodules=1#checks.x86_64-linux.epistemics";
+        verdict = "enforces nonInference=true (zero quota/paid/fanout=false routes) and Kelly refusal precedence over every claim kind";
+      };
+      revisit = "replace standing priors with measured settling rates in flake/epistemics.nix spend as unbiased turn-log samples accumulate";
     };
   };
   lensIds = builtins.attrNames lenses;

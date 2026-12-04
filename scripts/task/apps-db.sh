@@ -11,7 +11,7 @@
 # endpoint takes the bucket rather than deriving it. Changing one without the
 # other is the drift this comment exists to make visible.
 #
-# Usage: apps-db.sh <list|search|get|update|upsert|link|unlink|overview|queue|export|status|query|doctor> …
+# Usage: apps-db.sh <list|search|get|update|upsert|link|unlink|dedupe|overview|queue|export|status|query|doctor> …
 set -euo pipefail
 
 # TOON is the agent boundary: FORMAT=toon|json makes a read verb emit the
@@ -98,6 +98,13 @@ usage: apps-db.sh <verb> [args]
                            the `undiscovered` placeholder, closed only with the
                            mail proof behind it. Dry unless --send, and a row
                            with no linked mail is named and left alone
+  dedupe [--keep <id>]… [--send]
+                           the identical-requisition pairs `task checks:appflow`
+                           refuses: same (company, role), no row declared. A
+                           single mailed row wins its group; a group with no
+                           mail is a decision, so --keep names the survivor.
+                           Dry unless --send, all-or-nothing, and a row holding
+                           more mail than the survivor is never stamped
   search <company|words…>  an employer name resolves against `company` first, so a
                            legal suffix or a city ("B1 Systems GmbH") still finds
                            the row; a free-text query falls back to every word
@@ -862,6 +869,154 @@ case "$verb" in
       echo "          re-run with --send to archive the rows with mail proof"
     fi
     [ "$unproven" = 0 ] || exit 1
+    ;;
+
+  dedupe)
+    # An identical requisition discovered twice is one row's worth of work and
+    # two rows' worth of noise: the hygiene check refuses the pair until one row
+    # says it is not the row to work (`duplicate of …`). The election is
+    # evidence, not taste — mail is the only fact a row cannot invent — so a
+    # single mailed row wins its group, and a group where nothing distinguishes
+    # the rows is a decision this verb refuses to make for you: --keep names it.
+    #
+    # Two refusals keep the stamp honest. A row holding more mail than the
+    # survivor is never stamped, because the links would have to move first
+    # (apps:link/apps:unlink) and a status stamp cannot outrank mail. And the
+    # plan is all-or-nothing: one undecided group writes nothing, since a partial
+    # pass leaves the gate red and the operator re-running anyway.
+    send=0
+    lim=${LIM:-5000}
+    keeps=()
+    while [ "$#" -gt 0 ]; do
+      case "$1" in
+        --send) send=1; shift ;;
+        --dry) send=0; shift ;;
+        --keep) keeps+=("${2:-}"); shift 2 ;;
+        --lim) lim=${2:-}; shift 2 ;;
+        -*) echo "apps-db: unknown flag $1" >&2; exit 2 ;;
+        *) echo "apps-db: dedupe takes no positional argument ('$1') — --keep <id> elects a survivor" >&2; exit 2 ;;
+      esac
+    done
+    [ "${CONFIRM:-0}" = 1 ] && send=1
+
+    if [ -n "${APPFLOW_ROWS:-}" ] && [ -r "${APPFLOW_ROWS}" ]; then
+      dedupe_rows=$(cat "$APPFLOW_ROWS")
+    else
+      dedupe_rows=$(curl -fsS -G "$api/api/applications" --data-urlencode "lim=$lim") || {
+        echo "apps-db: the archive did not answer the row list" >&2
+        exit 2
+      }
+    fi
+    field() {
+      printf '%s' "$dedupe_rows" | jq -r --arg id "$1" --arg f "$2" '.[] | select(.id == $id) | .[$f] // ""'
+    }
+    # The group rule is the check's own — same (company, role), more than one row,
+    # none declared — so this verb sees exactly the pairs `task checks:appflow`
+    # refuses and nothing else.
+    groups=$(printf '%s' "$dedupe_rows" | jq -r '
+      def declared: ((.status // "") | test("duplicate|merged into"; "i"));
+      group_by([.company, .role])[]
+      | select(length > 1)
+      | select(all(.[]; declared | not))
+      | [.[0].company, .[0].role, ([.[] | .id] | join(","))] | @tsv')
+    if [ -z "$groups" ]; then
+      echo "no duplicate pairs: every (company, role) names one row"
+      exit 0
+    fi
+
+    pairs=0; undecided=0; refused=0
+    plan=(); used_keeps=()
+    while IFS=$'\t' read -r company role ids; do
+      [ -n "$ids" ] || continue
+      pairs=$((pairs + 1))
+      IFS=, read -ra members <<<"$ids"
+      survivor=""
+      for k in ${keeps[@]+"${keeps[@]}"}; do
+        for m in "${members[@]}"; do
+          [ "$k" = "$m" ] && survivor=$k
+        done
+        # A pair whose roles differ only by spacing still hides the employer's
+        # real row outside the group (virtual7 split three ways), so a keep from
+        # the same employer is honoured rather than refused as off-pair.
+        if [ -z "$survivor" ]; then
+          mine=$(printf '%s' "$dedupe_rows" | jq -r --arg id "$k" '.[] | select(.id == $id) | ((.company // "") | ascii_downcase)')
+          here=$(printf '%s' "$dedupe_rows" | jq -r --arg id "${members[0]}" '.[] | select(.id == $id) | ((.company // "") | ascii_downcase)')
+          if [ -n "$mine" ] && [ "$mine" = "$here" ]; then survivor=$k; fi
+        fi
+        if [ -n "$survivor" ]; then used_keeps+=("$k"); break; fi
+      done
+      mailed=()
+      for m in "${members[@]}"; do
+        n=$(field "$m" linkedMail); [ "${n:-0}" -gt 0 ] && mailed+=("$m")
+      done
+      if [ -z "$survivor" ] && [ "${#mailed[@]}" = 1 ]; then survivor=${mailed[0]}; fi
+      if [ -z "$survivor" ]; then
+        undecided=$((undecided + 1))
+        printf 'DECIDE    %s · %s\n' "$company" "$role"
+        for m in "${members[@]}"; do
+          printf '          %s (%s, %s mail)\n' "$m" "$(field "$m" stage)" "$(field "$m" linkedMail)"
+        done
+        printf '          no mail separates them: --keep <id> names the survivor\n'
+        continue
+      fi
+      printf 'pair      %s · %s\n' "$company" "$role"
+      printf 'keep      %s (%s, %s mail)\n' "$survivor" "$(field "$survivor" stage)" "$(field "$survivor" linkedMail)"
+      for m in "${members[@]}"; do
+        [ "$m" = "$survivor" ] && continue
+        mine=$(field "$m" linkedMail); theirs=$(field "$survivor" linkedMail)
+        if [ "${mine:-0}" -gt "${theirs:-0}" ]; then
+          refused=$((refused + 1))
+          printf 'REFUSE    %s holds %s mail against the survivor %s: move the link first (apps:link / apps:unlink)\n' \
+            "$m" "$mine" "$theirs"
+          continue
+        fi
+        plan+=("$m"$'\t'"$survivor"$'\t'"$(field "$m" status)"$'\t'"$(field "$m" stage)")
+        printf 'would     stamp %s duplicate of %s — %s mail, stage %s\n' \
+          "$m" "$survivor" "${mine:-0}" "$(field "$m" stage)"
+      done
+    done <<<"$groups"
+
+    for k in ${keeps[@]+"${keeps[@]}"}; do
+      found=0
+      for u in ${used_keeps[@]+"${used_keeps[@]}"}; do [ "$u" = "$k" ] && found=1; done
+      if [ "$found" = 0 ]; then
+        echo "apps-db: --keep $k names no row in any duplicate pair — refused as a typo" >&2
+        exit 2
+      fi
+    done
+
+    if [ "$undecided" -gt 0 ] || [ "$refused" -gt 0 ]; then
+      printf 'summary   %s pair(s): %s undecided group(s), %s refused stamp(s) — nothing written\n' \
+        "$pairs" "$undecided" "$refused"
+      echo "          name a survivor with --keep <id> (or move the mail), then re-run"
+      exit 1
+    fi
+    printf 'summary   %s pair(s), %s row(s) to stamp\n' "$pairs" "${#plan[@]}"
+    if [ "$send" = 0 ]; then
+      echo "          re-run with --send to stamp the duplicates"
+      exit 0
+    fi
+
+    wrote=0
+    for entry in "${plan[@]}"; do
+      IFS=$'\t' read -r dup keep status stage <<<"$entry"
+      new="duplicate of $keep — $status"
+      # The write goes through `update`, so it re-reads the row and re-enforces
+      # the ceiling; the fingerprint is the status this plan was built from, so a
+      # row that changed under the plan is refused rather than overwritten.
+      hash=$(printf '%s' "$status" | sha256sum | cut -c1-12)
+      set +e
+      "${BASH_SOURCE[0]}" update "$dup" --status "$new" --next-action none \
+        --expect-stage "$stage" --if-status "$hash" >/dev/null
+      urc=$?
+      set -e
+      case "$urc" in
+        0) wrote=$((wrote + 1)); printf 'stamped   %s -> duplicate of %s\n' "$dup" "$keep" ;;
+        4) echo "changed   $dup — the row moved since it was read; re-run dedupe" >&2 ;;
+        *) exit "$urc" ;;
+      esac
+    done
+    printf '%s row(s) stamped\n' "$wrote"
     ;;
 
   query)

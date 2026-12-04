@@ -227,5 +227,63 @@ check "the update carries the bearer" "$(jq -r '.auth' <"$work/posts.log")" "Bea
 link_run m-ack
 check "link with one argument is refused" "$rc" 2
 
+# --- dedupe: mail elects the survivor, and nothing else does -----------------
+# The rule this verb must not break: a status stamp never outranks mail, and a
+# group no fact separates is the operator's decision, not a guess. blog-a pair
+# carries one mailed row (elected), the khs pair carries none (undecided unless
+# --keep names one), beta's survivor is named by --keep against a row holding
+# three links (refused), and the declared pair is not a pair at all.
+cat >"$work/dedupe-rows.json" <<'JSON'
+[{"id":"mail-survivor","company":"Orbem","role":"Expert SRE","status":"Application Received (email 2026-11-23)","stage":"applied","linkedMail":2},
+ {"id":"mail-loser","company":"Orbem","role":"Expert SRE","status":"Discovered 2026-12-04 via Rezi search","stage":"scouted","linkedMail":0},
+ {"id":"tie-a","company":"KHS","role":"AI Platform Engineer","status":"Applied 2026-12-04 by email to hr@khs.com","stage":"applied","linkedMail":0},
+ {"id":"tie-b","company":"KHS","role":"AI Platform Engineer","status":"Blocked 2026-12-04: login on company-site","stage":"prep","linkedMail":0},
+ {"id":"heavy","company":"Beta","role":"DevOps","status":"Rejected (email 2026-12-04)","stage":"rejected","linkedMail":3},
+ {"id":"light","company":"Beta","role":"DevOps","status":"Packet ready","stage":"prep","linkedMail":0},
+ {"id":"decl-a","company":"Acme","role":"SRE","status":"duplicate of decl-b — merged","stage":"duplicate","linkedMail":0},
+ {"id":"decl-b","company":"Acme","role":"SRE","status":"Applied","stage":"applied","linkedMail":1},
+ {"id":"solo","company":"Gamma","role":"SRE","status":"Applied","stage":"applied","linkedMail":1}]
+JSON
+APPFLOW_ROWS="$work/dedupe-rows.json"
+: >"$work/posts.log"
+dedupe_run() { set +e; out=$("$db" dedupe "$@" 2>&1); rc=$?; set -e; }
+
+APPFLOW_ROWS="$work/dedupe-rows.json" dedupe_run
+check "an undecided pair keeps dedupe red" "$rc" 1
+case $out in *"DECIDE    KHS · AI Platform Engineer"*) note ok "the undecided group is named" ;; *) note FAIL "the undecided group is named: $out" ; fail=1 ;; esac
+case $out in *"keep      mail-survivor"*) note ok "the mailed row is elected" ;; *) note FAIL "the mailed row is elected: $out" ; fail=1 ;; esac
+case $out in *"would     stamp mail-loser duplicate of mail-survivor"*) note ok "the mailless twin is the one stamped" ;; *) note FAIL "the mailless twin is the one stamped: $out" ; fail=1 ;; esac
+case $out in *decl-a*|*decl-b*) note FAIL "a declared pair is not a pair" ; fail=1 ;; *) note ok "a declared pair is not a pair" ;; esac
+case $out in *solo*) note FAIL "a single row is not a pair" ; fail=1 ;; *) note ok "a single row is not a pair" ;; esac
+check "a dry dedupe writes nothing" "$(wc -l <"$work/posts.log" | tr -d ' ')" 0
+
+APPFLOW_ROWS="$work/dedupe-rows.json" dedupe_run --keep light
+check "a stamp against a row holding more mail is refused" "$rc" 1
+case $out in *"REFUSE    heavy holds 3 mail"*) note ok "the refusal names the mail it would bury" ;; *) note FAIL "the refusal names the mail it would bury: $out" ; fail=1 ;; esac
+check "a refused plan writes nothing" "$(wc -l <"$work/posts.log" | tr -d ' ')" 0
+
+APPFLOW_ROWS="$work/dedupe-rows.json" dedupe_run --keep nope
+check "--keep naming no row is a typo" "$rc" 2
+APPFLOW_ROWS="$work/dedupe-rows.json" dedupe_run --keep solo
+check "--keep naming a row outside every pair is a typo" "$rc" 2
+APPFLOW_ROWS="$work/dedupe-rows.json" dedupe_run some-id
+check "a positional argument is refused" "$rc" 2
+
+APPFLOW_ROWS="$work/dedupe-rows.json" dedupe_run --keep tie-a
+check "--keep decides the group nothing else separates" "$rc" 0
+case $out in *"would     stamp tie-b duplicate of tie-a"*) note ok "the keep names the survivor" ;; *) note FAIL "the keep names the survivor: $out" ; fail=1 ;; esac
+
+# The earlier ceiling case leaves 51 recent entries in the log, and an update
+# without --force is refused by count; the stamp is not a force, so start clean.
+: >"$APPS_DB_WRITE_LOG"
+APPFLOW_ROWS="$work/dedupe-rows.json" dedupe_run --keep tie-a --send
+check "a send stamps" "$rc" 0
+check "one POST per stamped row" "$(wc -l <"$work/posts.log" | tr -d ' ')" 3
+check "the stamp is an application-update" "$(jq -r '.path' <"$work/posts.log" | sort -u | tr '\n' ' ')" "/api/application-update "
+check "the stamp carries the bearer" "$(jq -r '.auth' <"$work/posts.log" | sort -u)" "Bearer test-bearer"
+check "the status names the survivor" "$(jq -r 'select(.body.id=="tie-b") | .body.status | startswith("duplicate of tie-a — ")' <"$work/posts.log")" "true"
+check "the stage is the duplicate bucket" "$(jq -r 'select(.body.id=="tie-b") | .body.stage' <"$work/posts.log")" "duplicate"
+check "the old status survives the stamp" "$(jq -r 'select(.body.id=="tie-b") | .body.status | test("login on company-site")' <"$work/posts.log")" "true"
+
 if [ "$fail" = 1 ]; then echo "apps-db guard fixture: a case does not hold"; exit 1; fi
 echo "apps-db guard fixture: every case holds"

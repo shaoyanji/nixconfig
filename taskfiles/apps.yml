@@ -276,6 +276,23 @@ tasks:
     cmds:
       - "{{.APPS_DB}} export {{.CLI_ARGS}}"
 
+  # The duplicate noise the hygiene gate refuses, stamped by evidence rather than
+  # by taste: mail elects the survivor, and a group nothing separates is a
+  # decision the operator makes with --keep.
+  apps:dedupe:
+    desc: Stamp identical-requisition twins — dry-run first, --keep <id> where no mail separates them (task apps:dedupe -- [--keep ID]… [--send])
+    summary: >
+      Same employer and same role, twice, is one row's work and two rows of
+      noise: `checks:appflow` refuses the pair until one row says it is not the
+      row to work. The survivor is elected by evidence — a single mailed row wins
+      its group — and a group with no mail is a decision, so `--keep <id>` names
+      it rather than letting a guess stamp a live row. Dry unless `--send`, the
+      plan is all-or-nothing so one undecided group writes nothing, and a row
+      holding more mail than the survivor is refused: move the link first with
+      `apps:link` / `apps:unlink`.
+    cmds:
+      - "{{.APPS_DB}} dedupe {{.CLI_ARGS}}"
+
   # The attach a person reads and no rule re-derives: an acknowledgement that
   # landed on a cluster-scrape row while the named role row holds none. Mirrors
   # apps:unlink — dry first, --send to write, and an existing link refused.

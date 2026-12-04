@@ -164,14 +164,21 @@ case "$mode" in
         --arg sha256 "$sha" \
         '{applicationId: $applicationId, kind: $kind, body: $body, source: $source, sha256: $sha256}')
 
-      resp=$(curl -sS --max-time 30 -w '\n%{http_code}' \
+      # The body is the payload: a live ad is 164 KiB and a Stepstone page
+      # 787 KiB, past the kernel's 128 KiB cap on one argv string, so curl
+      # reads the JSON out of a file instead of an argument.
+      payload_file=$(mktemp)
+      printf '%s' "$payload" >"$payload_file"
+      resp=$(curl -sS --max-time 60 -w '\n%{http_code}' \
         -X POST -H 'content-type: application/json' \
-        --data-binary "$payload" \
+        --data-binary "@$payload_file" \
         "$api/api/application-document-upsert") || {
+        rm -f "$payload_file"
         echo "failed $id: the API did not answer" >&2
         failed=$((failed + 1))
         continue
       }
+      rm -f "$payload_file"
       code=${resp##*$'\n'}
       body=${resp%$'\n'*}
       if [ "$code" != "200" ]; then

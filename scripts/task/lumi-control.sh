@@ -31,6 +31,7 @@ usage: lumi-control.sh <command>
   debian-update          apt update plus noninteractive upgrade (operator/systemd lane)
   sudoers-spec           print the canonical /etc/sudoers.d/90-devji content
   sudoers-apply          validate and install the narrowed devji sudo spec, then prove both directions
+  backup-probe           read-only truth about the frieren 02:30 pull lane: pin, boundary, tar stream
   vault-sync             clone or fast-forward the canonical Obsidian-Git-Sync vault
   qmd-index              refresh the qmd vault and nixconfig collections after vault-sync
   hm-status              Home Manager checkout/profile state
@@ -166,6 +167,48 @@ SPEC
 
 cmd_sudoers_spec() {
   sudoers_spec
+}
+
+cmd_backup_probe() {
+  # Read-only truth about lumi's half of the frieren 02:30 pull lane. Exit 0
+  # only when the tar stream actually flows; anything less is exit 1 with the
+  # first failing layer named, so a timer or an agent can gate on it.
+  # sudo -k first: a live timestamp cache would let the negative probe pass on
+  # cache rather than on the spec, so every measurement below is spec-only.
+  sudo -k 2>/dev/null
+  if sudo -n true 2>/dev/null; then
+    print_kv probe-positive "pass — sudo -n true"
+  else
+    print_kv probe-positive "FAIL — even the baseline pin is absent"
+    exit 1
+  fi
+  if sudo -n id >/dev/null 2>&1; then
+    print_kv probe-negative "FAIL — sudo -n id runs as root; the boundary is broken"
+    exit 1
+  fi
+  print_kv probe-negative "pass — sudo -n id refused"
+  # sudo -n -l is non-interactive once any NOPASSWD entry exists, so the live
+  # pin is directly readable — no root read of the fragment needed.
+  if sudo -n -l 2>/dev/null | grep -qF '/usr/bin/tar -cz'; then
+    print_kv tar-lane-in-pin "yes — the revision is live"
+  else
+    print_kv tar-lane-in-pin "NO — live pin predates the tar lane"
+    print_kv lane-state "BLOCKED — operator: bash scripts/task/lumi-control.sh sudoers-apply"
+    exit 1
+  fi
+  # The stream itself: exactly what frieren pulls, so bytes here mean the lane
+  # is live. wc -c keeps the archive off disk. The lane text is extracted from
+  # the spec itself rather than duplicated — one truth, drift impossible.
+  # Unquoted expansion is deliberate: the lane is a command plus arguments.
+  tar_lane=$(sudoers_spec | grep -o '/usr/bin/tar -cz.*' | head -1)
+  bytes=$(sudo -n $tar_lane 2>/dev/null | wc -c)
+  if [ "$bytes" -gt 1000000 ]; then
+    print_kv tar-stream "${bytes} bytes — the lane is LIVE"
+    print_kv lane-state "ready for the 02:30 pull"
+    exit 0
+  fi
+  print_kv tar-stream "FAIL — ${bytes} bytes (pin present but the stream broke)"
+  exit 1
 }
 
 cmd_sudoers_apply() {
@@ -402,6 +445,7 @@ case "${1:-}" in
   debian-update) cmd_debian_update ;;
   sudoers-spec) cmd_sudoers_spec ;;
   sudoers-apply) cmd_sudoers_apply ;;
+  backup-probe) cmd_backup_probe ;;
   vault-sync) cmd_vault_sync ;;
   qmd-index) cmd_qmd_index ;;
   hm-status) cmd_hm_status ;;

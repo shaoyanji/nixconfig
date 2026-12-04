@@ -297,7 +297,17 @@ fi
 mkdir -p "$target"
 chmod 700 "$target" 2>/dev/null || true
 for part in anschreiben.pdf lebenslauf.pdf selection.json; do
-  [ -f "$store_path/$part" ] || continue
+  if [ ! -f "$store_path/$part" ]; then
+    # A part the build did not produce is not this packet's. Skipping it kept the
+    # previous file in the row: a rebuild without a description left the old
+    # selection.json, so the row advertised a projection from another ad, and a
+    # build without a letter would have kept the letter it replaced (2026-12-04).
+    if [ -f "$target/$part" ]; then
+      rm -f "$target/$part"
+      echo "dropped   $target/$part — not in the build above"
+    fi
+    continue
+  fi
   cp -f "$store_path/$part" "$target/.$part.tmp"
   chmod 600 "$target/.$part.tmp"
   mv -f "$target/.$part.tmp" "$target/$part"

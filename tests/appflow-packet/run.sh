@@ -16,7 +16,9 @@
 #      letter.json exists — the CV-only packet appflow-send refused;
 #   6. a row with letters/<id>.json builds, and its own letter is the one copied;
 #   7. an explicit --letter naming a missing file fails and names it;
-#   8. --example still builds from the fictional corpus.
+#   8. --example still builds from the fictional corpus;
+#   9. a rebuild whose artifact carries no selection.json drops the previous
+#      projection instead of leaving it in the row.
 #
 # Exit: 0 every case behaves, 1 a case regressed, 2 the fixture cannot run.
 set -uo pipefail
@@ -120,6 +122,7 @@ printf '{"basics":{"phone":"+49 30 000000","location":{"address":"Musterstr. 1"}
 printf '{"salutation":"Sehr geehrte Damen und Herren"}' >"$lcfg/letters/with-letter.json"
 printf 'letter bytes' >"$store/anschreiben.pdf"
 printf 'cv bytes' >"$store/lebenslauf.pdf"
+printf '{"work":[{"kept":1,"of":2}],"projects":{"kept":[],"dropped":[]}}' >"$store/selection.json"
 
 cat >"$lbin/curl" <<'SH'
 #!/usr/bin/env bash
@@ -135,7 +138,7 @@ chmod +x "$lbin/curl" "$lbin/nix"
 
 packet_run() {
   PATH="$lbin:$PATH" APPFLOW_CONFIG="$lcfg" APPFLOW_PACKETS="$packets" \
-    APPFLOW_TEST_STORE="$store" bash "$script" "$@" 2>&1
+    APPFLOW_TEST_STORE="${APPFLOW_TEST_STORE:-$store}" bash "$script" "$@" 2>&1
 }
 
 # A generic letter is the fallback for a corpus probe, never for a row.
@@ -180,6 +183,33 @@ fi
 out="$(packet_run --example)"
 rc=$?
 if [ $rc -eq 0 ]; then note ok "--example builds with its fictional letter"; else note fail "--example builds with its fictional letter"; fi
+
+# A part the new artifact does not carry must leave the row (2026-12-04).
+printf 'a description\n' >"$tmp/jd.txt"
+packet_run --id with-letter --language de --jd "$tmp/jd.txt" >/dev/null
+if [ -f "$packets/with-letter/selection.json" ]; then
+  note ok "a build with a description lands its projection"
+else
+  note fail "a build with a description lands its projection"
+fi
+
+store2="$tmp/lstore2"
+mkdir -p "$store2"
+printf 'letter bytes' >"$store2/anschreiben.pdf"
+printf 'cv bytes' >"$store2/lebenslauf.pdf"
+out="$(APPFLOW_TEST_STORE="$store2" packet_run --id with-letter --language de)"
+rc=$?
+if [ $rc -eq 0 ]; then note ok "a rebuild without a description still builds"; else note fail "a rebuild without a description still builds"; fi
+if [ -e "$packets/with-letter/selection.json" ]; then
+  note fail "a stale projection is dropped from the row"
+else
+  note ok "a stale projection is dropped from the row"
+fi
+if [ "$(cat "$packets/with-letter/anschreiben.pdf" 2>/dev/null)" = "letter bytes" ]; then
+  note ok "the rebuild keeps the letter it did build"
+else
+  note fail "the rebuild keeps the letter it did build"
+fi
 
 if [ $fail -eq 0 ]; then echo "appflow-packet fixture: every case behaves"; fi
 exit $fail

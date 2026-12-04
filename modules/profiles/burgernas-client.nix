@@ -4,6 +4,7 @@
 {
   config,
   lib,
+  pkgs,
   ...
 }: let
   cfg = config.profiles.burgernas-client;
@@ -33,6 +34,46 @@ in {
       type = lib.types.str;
       default = "10min";
       description = "Unmount after this long without access, so the NAS can go back to sleep.";
+    };
+
+    wakeMac = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = "90:09:D0:06:C1:EE";
+      description = ''
+        MAC to wake with WoL, or null to send no packet. The default is this
+        profile's own device: it is normally powered off, so a 02:30 job wakes it
+        instead of trusting the DSM 03:25 self-wake.
+      '';
+    };
+
+    sshKey = lib.mkOption {
+      type = lib.types.str;
+      default = "/root/.ssh/id_ed25519";
+      description = "Key for the readiness probe and the sftp transport.";
+    };
+
+    sftpServer = lib.mkOption {
+      type = lib.types.str;
+      default = "/usr/local/bin/sftp-server";
+      description = ''
+        Remote sftp-server binary the transport execs. It lives on a volume, so it
+        is absent until `/volume1` mounts: auth alone is not a usable channel.
+      '';
+    };
+
+    sftpCommand = lib.mkOption {
+      type = lib.types.package;
+      readOnly = true;
+      description = "`sftp.command` for restic's sftp backend: ssh, then `sftpServer` on the NAS.";
+    };
+
+    readyScript = lib.mkOption {
+      type = lib.types.package;
+      readOnly = true;
+      description = ''
+        Bounded wait for a usable vault — WoL, port 22, publickey auth, then
+        `sftpServer` answering. A scheduler runs it before its first restic call.
+      '';
     };
   };
 
@@ -89,5 +130,63 @@ in {
     systemd.tmpfiles.rules = [
       "d ${dirOf cfg.mountPoint} 0755 root root -"
     ];
+
+    profiles.burgernas-client.sftpCommand = pkgs.writeShellScript "burgernas-sftp" ''
+      exec ${pkgs.openssh}/bin/ssh -i ${lib.escapeShellArg cfg.sshKey} \
+        -o BatchMode=yes -o StrictHostKeyChecking=accept-new \
+        ${cfg.host} ${lib.escapeShellArg cfg.sftpServer} "$@"
+    '';
+
+    profiles.burgernas-client.readyScript = pkgs.writeShellScript "burgernas-ready" ''
+      set -u
+      NAS=${lib.escapeShellArg cfg.host}
+      KEY=${lib.escapeShellArg cfg.sshKey}
+      SFTP_SERVER=${lib.escapeShellArg cfg.sftpServer}
+      SSH="${pkgs.openssh}/bin/ssh -i $KEY -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=5"
+
+      port_open() {
+        ${pkgs.coreutils}/bin/timeout 3 ${pkgs.bash}/bin/bash -c "cat < /dev/null > /dev/tcp/$NAS/22" 2>/dev/null
+      }
+
+      auth_ok() {
+        $SSH $NAS true 2>/dev/null
+      }
+
+      # docs/ops/frieren-system-audit.md — auth passed, the binary was absent.
+      sftp_ok() {
+        ${pkgs.coreutils}/bin/timeout 15 $SSH $NAS "test -x $SFTP_SERVER" 2>/dev/null
+      }
+
+      wait_for() {
+        what=$1
+        tries=$2
+        interval=$3
+        probe=$4
+        i=0
+        while [ "$i" -lt "$tries" ]; do
+          i=$((i + 1))
+          if "$probe"; then
+            echo "burgernas: $what after $((i * interval))s."
+            return 0
+          fi
+          ${pkgs.coreutils}/bin/sleep "$interval"
+        done
+        echo "burgernas: $what never happened in $((tries * interval))s." >&2
+        return 1
+      }
+
+      ${lib.optionalString (cfg.wakeMac != null) ''
+        ${pkgs.wakeonlan}/bin/wakeonlan -i ${lib.concatStringsSep "." (lib.init (lib.splitString "." cfg.host) ++ ["255"])} ${cfg.wakeMac} 2>/dev/null \
+          || ${pkgs.wakeonlan}/bin/wakeonlan ${cfg.wakeMac} 2>/dev/null \
+          || echo "burgernas: WoL send failed; waiting anyway" >&2
+      ''}
+
+      wait_for "SSH port 22 open" 150 2 port_open || exit 1
+      wait_for "publickey auth on $NAS" 30 5 auth_ok || exit 1
+      wait_for "$SFTP_SERVER present" 30 5 sftp_ok || {
+        echo "ERROR: BurgerNAS auths but $SFTP_SERVER never appeared — restic would die at the sftp handshake." >&2
+        exit 1
+      }
+    '';
   };
 }

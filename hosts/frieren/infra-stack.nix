@@ -82,9 +82,8 @@
     done
   '';
 
-  burgernasSftp = pkgs.writeShellScript "burgernas-sftp" ''
-    exec ${pkgs.openssh}/bin/ssh -i /root/.ssh/id_ed25519 -o StrictHostKeyChecking=accept-new devji@192.168.3.92 /usr/local/bin/sftp-server "$@"
-  '';
+  burgernasSftp = config.profiles.burgernas-client.sftpCommand;
+  burgernasReady = config.profiles.burgernas-client.readyScript;
 
   fleetGatusReport =
     pkgs.writers.writePython3Bin "fleet-gatus-report" {
@@ -951,56 +950,8 @@ in {
       "--keep-yearly 2"
     ];
 
-    # Lumi backup pull lane: the recipe is scripts/task/lumi-control.sh, the contract
-    # hosts/lumi.nix "Backup feasibility". /run staging keeps sops material off disk.
     backupPrepareCommand = ''
-      # Wake the vault over WoL — at 02:30 the DSM 03:25 schedule wake is an hour away,
-      # so this send does the boot every night and the auth probe below absorbs the boot
-      # race; the lumi-offsite lane's own 02:30 WoL shares the same wake.
-      ${pkgs.wakeonlan}/bin/wakeonlan -i 192.168.3.255 90:09:D0:06:C1:EE 2>/dev/null \
-        || ${pkgs.wakeonlan}/bin/wakeonlan 90:09:D0:06:C1:EE 2>/dev/null \
-        || echo "WoL send failed — the probe below is now the only hope; the DSM wake is an hour off"
-
-      # Verify BurgerNAS is reachable — a cold DS220j boot takes minutes, so
-      # the wait is longer than the schedule-wake probe this used to be.
-      echo "Waiting for BurgerNAS SSH (192.168.3.92:22) to become reachable..."
-      # NOTE: this runs inside the restic unit, whose PATH carries openssh and
-      # coreutils but NOT `bash`. Invoke bash by absolute path.
-      ONLINE=0
-      for i in $(seq 1 150); do
-        if timeout 3 ${pkgs.bash}/bin/bash -c 'cat < /dev/null > /dev/tcp/192.168.3.92/22' 2>/dev/null; then
-          echo "BurgerNAS SSH port 22 open after $((i * 2))s."
-          ONLINE=1
-          break
-        fi
-        sleep 2
-      done
-
-      if [ "$ONLINE" -ne 1 ]; then
-        echo "ERROR: BurgerNAS SSH unreachable within 300s (WoL missed and the NAS did not wake itself?)" >&2
-        exit 1
-      fi
-
-      # TCP-open is not auth-ready: on a cold DS220j sshd binds ~45s before it
-      # can answer a key exchange (the user homes live on the still-mounting
-      # /volume1), so a backup that starts at port-open dies at the handshake.
-      # Probe auth itself, same identity the sftp.command uses, BatchMode so a
-      # password prompt can never hang the unit unattended.
-      echo "Port open — probing SSH auth as devji@192.168.3.92..."
-      AUTH=0
-      for i in $(seq 1 30); do
-        if timeout 10 ${pkgs.openssh}/bin/ssh             -i /root/.ssh/id_ed25519             -o BatchMode=yes             -o StrictHostKeyChecking=accept-new             devji@192.168.3.92 true 2>/dev/null; then
-          echo "SSH auth ready after $((i * 5))s of probing."
-          AUTH=1
-          break
-        fi
-        sleep 5
-      done
-
-      if [ "$AUTH" -ne 1 ]; then
-        echo "ERROR: BurgerNAS port open but key auth rejected for 150s — not a boot race, the key itself is broken." >&2
-        exit 1
-      fi
+      exec ${burgernasReady}
     '';
     backupCleanupCommand = ''
       echo "=== [$(date)] BurgerNAS backup finished. NAS will shut down at DSM scheduled 04:00. ==="
@@ -1063,47 +1014,10 @@ in {
       "--keep-monthly 6"
     ];
     backupPrepareCommand = ''
-      ${pkgs.wakeonlan}/bin/wakeonlan -i 192.168.3.255 90:09:D0:06:C1:EE 2>/dev/null \
-        || ${pkgs.wakeonlan}/bin/wakeonlan 90:09:D0:06:C1:EE 2>/dev/null \
-        || echo "WoL send failed — relying on the NAS's own wake"
-      ONLINE=0
-      for i in $(seq 1 150); do
-        if timeout 3 ${pkgs.bash}/bin/bash -c 'cat < /dev/null > /dev/tcp/192.168.3.92/22' 2>/dev/null; then
-          ONLINE=1
-          break
-        fi
-        sleep 2
-      done
-      if [ "$ONLINE" -ne 1 ]; then
-        echo "ERROR: BurgerNAS SSH unreachable within 300s" >&2
+      ${burgernasReady} || {
+        echo "ERROR: vault not ready — lumi pull aborted, staging untouched" >&2
         exit 1
-      fi
-
-      # Same auth-ready probe the frieren-burgernas prepare carries, and needed
-      # more here: at 02:30 the DSM 03:25 self-wake is an hour away, so the WoL
-      # cold boot is this lane's normal path — sshd binds ~45s before it can
-      # answer a key exchange and a restic sftp that starts at port-open dies
-      # at the handshake. Same identity burgernasSftp uses, BatchMode so a
-      # password prompt can never hang the unit unattended.
-      echo "Port open — probing SSH auth as devji@192.168.3.92..."
-      AUTH=0
-      for i in $(seq 1 30); do
-        if timeout 10 ${pkgs.openssh}/bin/ssh \
-            -i /root/.ssh/id_ed25519 \
-            -o BatchMode=yes \
-            -o StrictHostKeyChecking=accept-new \
-            devji@192.168.3.92 true 2>/dev/null; then
-          echo "SSH auth ready after $((i * 5))s of probing."
-          AUTH=1
-          break
-        fi
-        sleep 5
-      done
-
-      if [ "$AUTH" -ne 1 ]; then
-        echo "ERROR: BurgerNAS port open but key auth rejected for 150s — not a boot race, the key itself is broken." >&2
-        exit 1
-      fi
+      }
 
       # Swap only on success, so a dropped stream never snapshots a partial tree.
       rm -rf /run/lumi-pull.new

@@ -4,10 +4,13 @@
 
   isDir = t: t == "directory";
   dirs =
-    root
-    |> builtins.readDir
-    |> lib.filterAttrs (_: isDir)
-    |> builtins.attrNames;
+    if builtins.pathExists root
+    then
+      root
+      |> builtins.readDir
+      |> lib.filterAttrs (_: isDir)
+      |> builtins.attrNames
+    else [];
 
   # --- small, total text helpers -------------------------------------------
   trimL = s:

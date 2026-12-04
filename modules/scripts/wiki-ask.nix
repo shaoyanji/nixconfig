@@ -1,5 +1,4 @@
-# wiki-ask — gated fan-out retrieval over the local ZIM archives. What it adds to
-# `wikisearch`, and the measured comparison: `.agents/skills/wikisearch/SKILL.md`.
+# wiki-ask — gated fan-out retrieval over the local ZIM archives.
 {pkgs, ...}:
 pkgs.writeShellApplication {
   name = "wiki-ask";

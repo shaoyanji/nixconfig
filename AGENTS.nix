@@ -3542,7 +3542,7 @@
       date = "2026-10-19";
       summary = "The lifecycle rule for design studies: option surface, evidence, exit criteria; graduates by becoming a module, not by staying enabled.";
       refs = {
-        docs = [".agents/SCHEMA.md" ".agents/skills/agents-notes/SKILL.md"];
+        docs = [".agents/SCHEMA.md"];
       };
       body = ''
         Experiments are **service-module design studies**. The deliverable is not "a thing that works on
@@ -3576,7 +3576,7 @@
         hosts = ["eisen"];
         modules = ["hosts/eisen/llm-server.nix" "modules/user/ai/default.nix"];
         tasks = ["infra:wol:eisen" "infra:rebuild:home-manager"];
-        docs = ["docs/pi-harness.md" ".agents/skills/eisen-status/SKILL.md"];
+        docs = ["docs/pi-harness.md"];
       };
       body = ''
         **No Pi 2.0 exists.** npm publishes 60 versions and no `2.x`; newest tag and `latest` are
@@ -4656,7 +4656,7 @@
       refs = {
         modules = ["taskfiles/codespace.yml" "scripts/task/codespace.sh"];
         tasks = ["codespace:exec" "codespace:put" "codespace:push" "codespace:stop"];
-        docs = [".agents/skills/codespace/SKILL.md"];
+        docs = [];
       };
       body = ''
         The mode is not fleet infrastructure: a codespace is absent from
@@ -4907,7 +4907,7 @@
           "modules/user/ai/hermes-persona/config.yaml"
         ];
         tasks = ["checks:hermes"];
-        docs = [".agents/skills/frieren-offload/SKILL.md"];
+        docs = [];
       };
       body = ''
         Moved to `docs/history/notes-hermes-tier3-never-ran.md` (2026-11-28): the -q/--oneshot parser bug, the two activation bugs and the deploy record.
@@ -4945,7 +4945,7 @@
         hosts = ["clanker"];
         modules = ["hosts/clanker.nix" "modules/roles/lean.nix" "scripts/task/clanker.sh" "scripts/task/clanker-container.sh" "scripts/task/clanker-janitor.sh"];
         tasks = ["clanker:profile" "clanker:nix" "clanker:job" "clanker:wait" "clanker:browser"];
-        docs = [".agents/skills/instabox/SKILL.md"];
+        docs = [];
       };
       body = ''
         **What it is.** Instabox VM: 4 vCPU, 8 GiB, `/data` 20 GiB, 120 min per run,
@@ -4988,7 +4988,7 @@
         hosts = ["vera"];
         modules = ["scripts/task/vera.sh" "taskfiles/vera.yml" "modules/sops.nix"];
         tasks = ["vera:auth" "vera:up" "vera:status" "vera:gc"];
-        docs = [".agents/skills/vera/SKILL.md" "taskfiles/README.md"];
+        docs = ["taskfiles/README.md"];
       };
       body = ''
         External to the flake: Ubuntu owns boot, kernel and accounts. Shape, the
@@ -5592,7 +5592,7 @@
           "taskfiles/apps.yml"
         ];
         tasks = ["apps:scout" "apps:update" "checks:quick"];
-        docs = [".agents/skills/apps/SKILL.md"];
+        docs = [];
       };
       body = ''
         Boards mined out; sweeping stopped. Exhausted: arbeitnow, the
@@ -5619,7 +5619,7 @@
           "taskfiles/apps.yml"
         ];
         tasks = ["apps:scout" "apps:update" "checks:quick"];
-        docs = [".agents/skills/apps/SKILL.md"];
+        docs = [];
       };
       body = ''
         Ten rows say `Sweep 2026-11-25c`; four more share the origin
@@ -5645,7 +5645,7 @@
           "taskfiles/apps.yml"
         ];
         tasks = ["apps:scout" "apps:query" "apps:update"];
-        docs = [".agents/skills/apps/SKILL.md"];
+        docs = [];
       };
       body = ''
         Nine employers, eleven rows, all `stage lead` after the three
@@ -5667,7 +5667,7 @@
           "scripts/task/apps-scout.sh"
         ];
         tasks = ["apps:scout" "apps:search" "apps:query" "matt:cv:check"];
-        docs = [".agents/skills/apps/SKILL.md"];
+        docs = [];
       };
       body = ''
         Ran 2026-11-27 prep-only: all seven vendor pages re-read live,
@@ -5694,7 +5694,7 @@
           "taskfiles/apps.yml"
         ];
         tasks = ["apps:scout" "apps:search" "checks:quick"];
-        docs = [".agents/skills/apps/SKILL.md"];
+        docs = [];
       };
       body = ''
         Swept the four families on 2026-11-24 evening: Greenhouse,
@@ -5717,7 +5717,7 @@
           "taskfiles/apps.yml"
         ];
         tasks = ["apps:scout" "apps:get"];
-        docs = [".agents/skills/apps/SKILL.md"];
+        docs = [];
       };
       body = ''
         Went to sixteen feed pages (3,767 postings) instead of the six
@@ -5740,7 +5740,7 @@
           "taskfiles/apps.yml"
         ];
         tasks = ["apps:scout" "agents:apps:packet"];
-        docs = [".agents/skills/apps/SKILL.md"];
+        docs = [];
       };
       body = ''
         Swept arbeitnow's Germany, Netherlands and Switzerland feeds on
@@ -6069,7 +6069,7 @@
           "taskfiles/apps.yml"
         ];
         tasks = ["agents:apps:draft" "agents:apps:drafts" "apps:gate:packet"];
-        docs = ["docs/email-archive.md" ".agents/skills/apps/SKILL.md"];
+        docs = ["docs/email-archive.md"];
       };
       body = ''
         The 02:54 sweep's four leads reduced to two applicable ones. Flink
@@ -6107,7 +6107,7 @@
       refs = {
         modules = ["modules/plugins/appflow/packet.nix"];
         tasks = ["apps:gate:packet"];
-        docs = [".agents/skills/apps/SKILL.md" ".agents/skills/neocities/SKILL.md"];
+        docs = [];
       };
       body = ''
         Order is the fit count, not the sweep order: Flink 14/32 of the
@@ -6426,7 +6426,7 @@
         hosts = ["delphi"];
         modules = ["scripts/task/apps-db.sh"];
         tasks = ["apps:add" "apps:update" "apps:dupes"];
-        docs = [".agents/skills/apps/SKILL.md"];
+        docs = [];
       };
       body = ''
         State on 2026-11-24, after the duplicate cleanup. The tracker is
@@ -6467,7 +6467,7 @@
         hosts = ["delphi"];
         modules = ["scripts/task/apps-db.sh"];
         tasks = ["apps:add" "apps:scout"];
-        docs = [".agents/skills/apps/SKILL.md"];
+        docs = [];
       };
       body = ''
         Five employers the record did not hold were filed on 2026-11-24,
@@ -6491,7 +6491,7 @@
         hosts = ["delphi"];
         modules = ["scripts/task/apps-db.sh"];
         tasks = ["apps:add" "apps:scout"];
-        docs = [".agents/skills/apps/SKILL.md"];
+        docs = [];
       };
       body = ''
         Origin scout-niche-2026-11-24. These sources had never been
@@ -6512,7 +6512,7 @@
         hosts = ["delphi"];
         modules = ["scripts/task/apps-db.sh" "scripts/task/appflow-docs.sh"];
         tasks = ["apps:add" "apps:sent" "apps:docs:import"];
-        docs = [".agents/skills/apps/SKILL.md"];
+        docs = [];
       };
       body = ''
         Sweep 2 (nixconfig:job-scout-sweep2) claimed five leads were
@@ -6532,7 +6532,7 @@
         hosts = ["delphi"];
         modules = ["scripts/task/apps-db.sh" "scripts/task/appflow-packet.sh"];
         tasks = ["apps:dupes" "apps:add"];
-        docs = [".agents/skills/apps/SKILL.md"];
+        docs = [];
       };
       body = ''
         The tracker carried nine employers with two live rows each.
@@ -6554,7 +6554,7 @@
         hosts = ["delphi"];
         modules = ["scripts/task/apps-db.sh" "scripts/task/appflow-packet.sh"];
         tasks = ["apps:query" "apps:update" "apps:upsert" "apps:gate:packet"];
-        docs = [".agents/skills/apps/SKILL.md"];
+        docs = [];
       };
       body = ''
         A request to mark completed packets `sent` met two facts: the
@@ -6577,7 +6577,7 @@
         hosts = ["delphi"];
         modules = ["scripts/task/apps-db.sh"];
         tasks = ["apps:get" "apps:upsert" "apps:query"];
-        docs = [".agents/skills/apps/SKILL.md"];
+        docs = [];
       };
       body = ''
         The send-pending pass had refused to write `sent` because
@@ -6599,7 +6599,7 @@
         hosts = ["delphi"];
         modules = ["modules/plugins/appflow/sync.py" "scripts/task/apps-db.sh"];
         tasks = ["apps:overview" "apps:query" "apps:update"];
-        docs = [".agents/skills/apps/SKILL.md"];
+        docs = [];
       };
       body = ''
         Five scouted leads were read in full on 2026-11-25 and decided;
@@ -6643,7 +6643,7 @@
           "scripts/task/apps-db.sh"
         ];
         tasks = ["apps:scout" "apps:update" "apps:dupes"];
-        docs = [".agents/skills/apps/SKILL.md"];
+        docs = [];
       };
       body = ''
         Four rows, read in full on 2026-11-25 from the employer's own
@@ -6683,7 +6683,7 @@
       refs = {
         modules = ["scripts/task/apps-db.sh"];
         tasks = ["apps:get" "apps:update"];
-        docs = [".agents/skills/apps/SKILL.md"];
+        docs = [];
       };
       body = ''
         The packet is two Typst sources and their PDFs under
@@ -6705,7 +6705,7 @@
       refs = {
         modules = ["scripts/task/apps-db.sh"];
         tasks = ["apps:get" "apps:update"];
-        docs = [".agents/skills/apps/SKILL.md"];
+        docs = [];
       };
       body = ''
         Read all five ads in full at source before deciding, and the
@@ -6725,7 +6725,7 @@
       refs = {
         modules = ["scripts/task/apps-db.sh"];
         tasks = ["apps:get" "apps:update"];
-        docs = [".agents/skills/apps/SKILL.md"];
+        docs = [];
       };
       body = ''
         Read each ad live before deciding, and the read answered a
@@ -6751,7 +6751,7 @@
           "scripts/task/apps-db.sh"
         ];
         tasks = ["apps:scout" "apps:update" "apps:dupes"];
-        docs = [".agents/skills/apps/SKILL.md"];
+        docs = [];
       };
       body = ''
         Sweep 2026-11-25e, prep only: arbeitnow's job-board API over
@@ -6794,7 +6794,7 @@
       refs = {
         modules = ["scripts/task/apps-db.sh"];
         tasks = ["apps:scout" "apps:search"];
-        docs = [".agents/skills/apps/SKILL.md"];
+        docs = [];
       };
       body = ''
         Sweep 2026-11-25e, boards pass, prep only, from delphi:
@@ -6815,7 +6815,7 @@
       refs = {
         modules = ["scripts/task/apps-db.sh"];
         tasks = ["apps:scout" "apps:search"];
-        docs = [".agents/skills/apps/SKILL.md"];
+        docs = [];
       };
       body = ''
         Scout 2026-11-25f: the mined pool, one Berlin systems admin,
@@ -6840,7 +6840,7 @@
       refs = {
         modules = ["scripts/task/apps-db.sh"];
         tasks = ["apps:get" "apps:update"];
-        docs = [".agents/skills/apps/SKILL.md"];
+        docs = [];
       };
       body = ''
         Sweep 2026-11-25g was the first German batch after the ATS pool
@@ -6864,7 +6864,7 @@
       refs = {
         modules = ["scripts/task/apps-db.sh"];
         tasks = ["apps:scout" "apps:search"];
-        docs = [".agents/skills/apps/SKILL.md"];
+        docs = [];
       };
       body = ''
         Scout 2026-11-25g: eight boards read in full, the first German
@@ -6888,7 +6888,7 @@
       refs = {
         modules = ["scripts/task/apps-db.sh"];
         tasks = ["apps:scout" "apps:search"];
-        docs = [".agents/skills/apps/SKILL.md"];
+        docs = [];
       };
       body = ''
         Scout 2026-11-25i: germantechjobs answered 586 items with 99
@@ -6908,7 +6908,7 @@
       refs = {
         modules = ["scripts/task/apps-db.sh"];
         tasks = ["apps:update" "apps:scout"];
-        docs = [".agents/skills/apps/SKILL.md"];
+        docs = [];
       };
       body = ''
         Nothing from 2026-11-25i has been sent. Send day and follow-up
@@ -6933,7 +6933,7 @@
       refs = {
         modules = ["scripts/task/apps-db.sh"];
         tasks = ["apps:scout" "apps:search"];
-        docs = [".agents/skills/apps/SKILL.md"];
+        docs = [];
       };
       body = ''
         Scout 2026-11-25j: germantechjobs came back byte-identical to
@@ -6953,7 +6953,7 @@
       refs = {
         modules = ["scripts/task/apps-db.sh"];
         tasks = ["apps:scout" "apps:search"];
-        docs = [".agents/skills/apps/SKILL.md"];
+        docs = [];
       };
       body = ''
         Scout 2026-11-25h: germantechjobs re-read in full and unchanged
@@ -6975,7 +6975,7 @@
       refs = {
         modules = ["scripts/task/apps-db.sh"];
         tasks = ["apps:scout" "apps:search"];
-        docs = [".agents/skills/apps/SKILL.md"];
+        docs = [];
       };
       body = ''
         Six rows at scouted on origin scout-2026-11-25i, all band 5,
@@ -7000,7 +7000,7 @@
       refs = {
         modules = ["scripts/task/apps-db.sh"];
         tasks = ["apps:scout" "apps:dupes"];
-        docs = [".agents/skills/apps/SKILL.md"];
+        docs = [];
       };
       body = ''
         Second pass over the six rows filed in
@@ -7021,7 +7021,7 @@
       refs = {
         modules = ["taskfiles/apps.yml" "scripts/task/apps-scout.sh"];
         tasks = ["apps:search" "apps:scout" "checks:quick"];
-        docs = [".agents/skills/apps/SKILL.md"];
+        docs = [];
       };
       body = ''
         Cycle 2026-11-25t, prep-only: no row minted, nothing sent. Per-board counts, the card lists and
@@ -7051,7 +7051,7 @@
       refs = {
         modules = ["scripts/task/apps-scout.sh"];
         tasks = ["apps:scout" "apps:search"];
-        docs = [".agents/skills/apps/SKILL.md"];
+        docs = [];
       };
       body = ''
         The 25s id was claimed by the Stepstone lane while this pass
@@ -7069,7 +7069,7 @@
       refs = {
         modules = ["scripts/task/apps-db.sh"];
         tasks = ["apps:update" "apps:scout:parked"];
-        docs = [".agents/skills/apps/SKILL.md"];
+        docs = [];
       };
       body = ''
         The row asked for verification only, and named two things to settle: the employer's own
@@ -7104,7 +7104,7 @@
       refs = {
         modules = ["scripts/task/apps-db.sh"];
         tasks = ["apps:update" "apps:emails" "agents:mail:attention" "apps:scout:parked"];
-        docs = [".agents/skills/apps/SKILL.md" ".agents/skills/mail-archive/SKILL.md"];
+        docs = [];
       };
       body = ''
         The brief asked for the new leads of a 25p attention sweep. There is no such artifact, and the
@@ -7138,7 +7138,7 @@
       refs = {
         modules = ["scripts/task/apps-scout.sh"];
         tasks = ["apps:scout" "apps:scout:sweep" "apps:scout:parked"];
-        docs = [".agents/skills/apps/SKILL.md" "docs/task-control-plane.md"];
+        docs = ["docs/task-control-plane.md"];
       };
       body = ''
         Read on 2026-11-25 in the four families. The 25r id was already
@@ -7157,7 +7157,7 @@
       refs = {
         modules = ["lib/matt-site.nix"];
         tasks = ["matt:build" "apps:scout" "checks:images"];
-        docs = ["docs/cv-ats-compliance.md" ".agents/skills/apps/SKILL.md"];
+        docs = ["docs/cv-ats-compliance.md"];
       };
       body = ''
         Read, not re-swept. The 25r network pass was already claimed in the turn log by another
@@ -7201,7 +7201,7 @@
       refs = {
         modules = ["lib/matt-site.nix"];
         tasks = ["matt:build" "apps:scout" "career:export:en"];
-        docs = ["docs/cv-ats-compliance.md" ".agents/skills/apps/SKILL.md"];
+        docs = ["docs/cv-ats-compliance.md"];
       };
       body = ''
         Read against the scout ledger on 2026-11-25. The input is the eleven rows under origin
@@ -7241,7 +7241,7 @@
       refs = {
         modules = ["scripts/task/apps-db.sh"];
         tasks = ["apps:vendors" "apps:scout" "apps:search"];
-        docs = [".agents/skills/apps/SKILL.md"];
+        docs = [];
       };
       body = ''
         Archived: `docs/history/notes-job-scout-sweep-2026-11-25r.md`
@@ -7261,7 +7261,7 @@
       refs = {
         modules = ["scripts/task/apps-db.sh" "scripts/task/appflow-send.sh"];
         tasks = ["apps:scout" "apps:send" "apps:scout:sweep"];
-        docs = [".agents/skills/apps/SKILL.md"];
+        docs = [];
       };
       body = ''
         Sweep id 25j is a closed cycle, so this pass re-read the boards.
@@ -7285,7 +7285,7 @@
       refs = {
         modules = ["scripts/task/apps-db.sh" "scripts/task/appflow-packet.sh"];
         tasks = ["apps:scout" "apps:scout:sweep" "apps:update"];
-        docs = [".agents/skills/apps/SKILL.md"];
+        docs = [];
       };
       body = ''
         Requested as 2026-11-25q, which is spent: note q plus 18 rows at
@@ -7304,7 +7304,7 @@
       refs = {
         modules = ["scripts/task/apps-db.sh"];
         tasks = ["apps:scout" "apps:search" "apps:scout:sweep"];
-        docs = [".agents/skills/apps/SKILL.md"];
+        docs = [];
       };
       body = ''
         Requested as 2026-11-25j, a closed cycle, so this pass lands as
@@ -7324,7 +7324,7 @@
       refs = {
         modules = ["modules/plugins/appflow/packet.nix"];
         tasks = ["apps:update" "agents:apps:packet" "apps:gate:packet"];
-        docs = [".agents/skills/apps/SKILL.md"];
+        docs = [];
       };
       body = ''
         The four are ALDB (band 5, Berlin), Creditreform (band 5,
@@ -7345,7 +7345,7 @@
       refs = {
         modules = ["scripts/task/apps-db.sh"];
         tasks = ["apps:scout" "apps:scout:sweep" "apps:scout:parked" "apps:search"];
-        docs = [".agents/skills/apps/SKILL.md"];
+        docs = [];
       };
       body = ''
         Sweep 2026-11-25p, the first run driven by apps:scout:sweep
@@ -7364,7 +7364,7 @@
       refs = {
         modules = ["scripts/task/apps-db.sh"];
         tasks = ["apps:add" "apps:scout"];
-        docs = [".agents/skills/apps/SKILL.md"];
+        docs = [];
       };
       body = ''
         One row: Almedia Staff Platform Engineer, Berlin on-site, filed
@@ -7384,7 +7384,7 @@
       refs = {
         modules = ["scripts/task/apps-db.sh"];
         tasks = ["apps:scout" "apps:search"];
-        docs = [".agents/skills/apps/SKILL.md"];
+        docs = [];
       };
       body = ''
         Sweep 2026-11-25q: germantechjobs answered byte-identical at
@@ -7404,7 +7404,7 @@
       refs = {
         modules = ["scripts/task/apps-db.sh"];
         tasks = ["apps:add" "apps:scout" "apps:update"];
-        docs = [".agents/skills/apps/SKILL.md"];
+        docs = [];
       };
       body = ''
         This pass ran the o boards before reading the record, which is
@@ -7423,7 +7423,7 @@
       refs = {
         modules = ["scripts/task/apps-db.sh"];
         tasks = ["apps:scout" "apps:search"];
-        docs = [".agents/skills/apps/SKILL.md"];
+        docs = [];
       };
       body = ''
         Scout 2026-11-25o, continued from note n. germantechjobs
@@ -7443,7 +7443,7 @@
       refs = {
         modules = ["scripts/task/apps-db.sh"];
         tasks = ["apps:scout" "apps:search"];
-        docs = [".agents/skills/apps/SKILL.md"];
+        docs = [];
       };
       body = ''
         Scout 2026-11-25m: germantechjobs byte-identical to 25i at
@@ -7463,7 +7463,7 @@
       refs = {
         modules = ["scripts/task/apps-db.sh"];
         tasks = ["apps:scout" "apps:search"];
-        docs = [".agents/skills/apps/SKILL.md"];
+        docs = [];
       };
       body = ''
         Sweep 2026-11-25n: the feed flat at sha256 cf313395 again;
@@ -7527,7 +7527,7 @@
           "lib/matt/cv-software.de.json"
         ];
         tasks = ["checks:appflow" "matt:build" "matt:cv:check"];
-        docs = [".agents/skills/apps/SKILL.md"];
+        docs = [];
       };
       body = ''
         Landed 2026-11-27 in `5ff0947f`; PDFs under `~/.local/state/appflow/`.
@@ -7599,7 +7599,7 @@
           "scripts/task/letter-pdf-check.sh"
         ];
         tasks = ["checks:appflow" "checks:quick"];
-        docs = [".agents/skills/apps/SKILL.md"];
+        docs = [];
       };
       body = ''
         Closed 2026-11-27. The three debts, and how each closed:
@@ -7645,7 +7645,7 @@
           "scripts/task/letter-pdf-check.sh"
         ];
         tasks = ["apps:gate:packet" "checks:appflow" "matt:cv:check"];
-        docs = [".agents/skills/apps/SKILL.md"];
+        docs = [];
       };
       body = ''
         Reviewed the 07:52 packet against both corpora and the letter record: selection.json JD mode
@@ -7995,7 +7995,7 @@
         hosts = ["lumi"];
         modules = ["hosts/lumi.nix" "modules/user/ai/zeroclaw.nix" "scripts/task/clanker.sh" "scripts/task/clanker-container.sh" "scripts/task/clanker-janitor.sh" "scripts/task/instabox.sh"];
         tasks = ["checks:host" "clanker:browser" "clanker:clean-overlay" "lumi:maintenance:report"];
-        docs = [".agents/skills/agent-browser/SKILL.md" ".agents/skills/instabox/SKILL.md"];
+        docs = [".agents/skills/agent-browser/SKILL.md"];
       };
       body = ''
         Proven: generation 30; ZeroClaw/firecrawl active; zettel stage passes the vault gates; closure import verifies transport shape. Repaired aft
@@ -8188,7 +8188,7 @@
         hosts = ["vera"];
         modules = ["scripts/task/vera-lane.sh" "taskfiles/vera.yml" "modules/secrets.yaml"];
         tasks = ["vera:mcp:sync"];
-        docs = [".agents/skills/magicpatterns/SKILL.md"];
+        docs = [];
       };
       body = ''
         An MCP entry per agent host is the same fact in three files, and it

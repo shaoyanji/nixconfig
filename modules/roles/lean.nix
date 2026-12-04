@@ -1,6 +1,6 @@
 # `role:lean` — the operator's toolbox only: no desktop, AI stack, nixvim or
 # sops, so it activates without an age key on a box that is not a fleet host
-# (not `role:minimal`, which imports the AI stack). .agents/skills/instabox/SKILL.md
+# (not `role:minimal`, which imports the AI stack). taskfiles/instabox.yml
 {
   pkgs,
   lib,

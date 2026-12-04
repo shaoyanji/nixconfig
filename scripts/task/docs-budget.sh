@@ -60,7 +60,7 @@ stub() {
   fi
 }
 
-check AGENTS.md 120
+check AGENTS.md 80
 check MANUAL.md 200
 stub ARCHITECTURE.md
 stub TODO.md

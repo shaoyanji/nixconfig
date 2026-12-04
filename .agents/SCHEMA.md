@@ -78,7 +78,7 @@ a skill instead of the manual.
 
 | Class | Files | Budget | Contains |
 | :--- | :--- | ---: | :--- |
-| **Manual** | `AGENTS.md`, `MANUAL.md` | 120 / 200 lines | routing, invariants, operator procedure |
+| **Manual** | `AGENTS.md`, `MANUAL.md` | 80 / 200 lines | routing, invariants, operator procedure |
 | **Notes** | `AGENTS.nix` | data file | decisions, proposals, open work, design studies: status + refs + a distilled body (≤30 lines), or a leaf with verbose intent |
 | **Stubs** | `ARCHITECTURE.md`, `TODO.md`, `HANDOFF.md`, `EXPERIMENTS.md` | 10 lines | a pointer to `AGENTS.nix`; content creeping back fails `docs-budget`; none under `hosts/` [[flake/policies.nix#no-host-handoff-md]] |
 | **Runbook** | `.agents/deploy/**`, `docs/*.md` | 400 lines | repeatable procedure; unique basenames [[flake/policies.nix#no-duplicate-doc-names]] |

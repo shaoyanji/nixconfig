@@ -99,8 +99,8 @@ watch_unit_verdict() {
       # Quotes inside a double-quoted ${} pattern open quote contexts (bash
       # quote removal), so the quote itself rides a variable.
       local q="'"
-      local r=${jline##*Failed with result $q}
-      r=${r%%$q*}
+      local r=${jline##*Failed with result "$q"}
+      r=${r%%"$q"*}
       printf '%s' "${r:-exit-code}"
       return 0
       ;;

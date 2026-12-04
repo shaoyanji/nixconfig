@@ -105,12 +105,13 @@ in {
 
     startAt = lib.mkOption {
       type = lib.types.str;
-      default = "*-*-* 03:10:00";
+      default = "*-*-* 02:15:00";
       description = ''
-        Nightly push. After delphi's agent-turn export (03:05) and before
-        frieren-local's restic snapshot (03:30, up to 10min jitter), which
-        carries the copy off the shelter host. The burgernas offsite snapshot
-        is later still (03:40); infra-stack.nix asserts it follows its producers.
+        Nightly push. After delphi's agent-turn export (02:05) and inside the
+        02:00-02:20 producer window, before frieren-local's restic snapshot
+        (03:30, up to 10min jitter), which carries the copy off the shelter
+        host. The burgernas offsite snapshot follows at 02:30;
+        infra-stack.nix asserts it follows its producers.
       '';
     };
 

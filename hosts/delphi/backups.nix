@@ -20,7 +20,7 @@
     enable = true;
     databases = ["email_archive" "umami" "miniflux"];
     location = "/var/backup/postgresql";
-    startAt = "*-*-* 02:50:00";
+    startAt = "*-*-* 02:00:00"; # first in the 02:00-02:20 producer window — the 02:15 offload push carries these dumps
   };
 
   services.offloadBridge.sets.delphi-postgres.path = "/var/backup/postgresql";

@@ -251,11 +251,12 @@ in {
 
       startAt = lib.mkOption {
         type = lib.types.str;
-        default = "*-*-* 03:05:00";
+        default = "*-*-* 02:05:00";
         description = ''
           When the export runs. Any host that copies these dumps has its own
           snapshot to make, so this is earlier than the snapshots and later than
-          the previous day's load.
+          the previous day's load. Inside the 02:00-02:20 producer window the
+          burgernas night chain expects (burgernas-window-decision-2026-12-04).
         '';
       };
 

@@ -671,8 +671,8 @@
       serviceConfig.ExecStart = resticDrill;
     };
 
-    # The lumi offsite lane's drill, inside the BurgerNAS wake window the 03:40
-    # frieren-local backup already opens: the NAS is awake, and a failed wake
+    # The lumi offsite lane's drill, inside the BurgerNAS wake window the 02:30
+    # burgernas backup already opens: the NAS is awake, and a failed wake
     # fails the drill loudly, which is the honest signal. Until the sudoers pin
     # on lumi lands the drill reports zero-snapshots and exits green.
     restic-drill-lumi = mkTimerJob {
@@ -863,7 +863,7 @@ in {
     enable = true;
     databases = ["immich"];
     location = "/srv/backup/postgresql";
-    startAt = "*-*-* 03:00:00"; # 30 min before 03:30 restic snapshot
+    startAt = "*-*-* 02:00:00"; # first producer of the night chain — snapshot order asserted below
   };
 
   # Pin and migration sequence: docs/ops/postgres-19-upgrade-plan.md
@@ -892,11 +892,11 @@ in {
       "/var/lib/audiobookshelf"
       "/srv/backup/postgresql"
       "/srv/backup/vaultwarden"
-      # Pushed from delphi at 03:05 and shipped by this snapshot 25 min later:
+      # Pushed from delphi at 02:05 and shipped by this snapshot 85 min later:
       # the turn store has no other copy, and it is the fleet's shared memory.
       "/srv/backup/agent-turns"
       # The live copies of the services that moved to delphi: paperless, the
-      # vault and anki, pushed at 03:10 by services.offloadBridge there. The
+      # vault and anki, pushed at 02:15 by services.offloadBridge there. The
       # trees above still hold the pre-move state, which is what a switch-back
       # restores from — keeping both is the point.
       "/srv/backup/offload"
@@ -915,8 +915,10 @@ in {
   };
 
   # Pushes encrypted & deduplicated snapshots of Sandy, user documents, and stateful databases to
-  # BurgerNAS: fires 03:40, after the producers it snapshots (asserted below) and 20 minutes
-  # before the fixed 04:00 poweroff; Frieren pushes, so the 512MB NAS only runs sftp-server.
+  # BurgerNAS: fires 02:30, after the producers it snapshots (asserted below, 02:00-02:20)
+  # and 90 minutes before the fixed 04:00 poweroff — the 03:40 slot could never hold a
+  # measured 52-89 min run (burgernas-window-decision-2026-12-04). Frieren pushes, so
+  # the 512MB NAS only runs sftp-server.
   services.restic.backups.frieren-burgernas = {
     initialize = true;
     repository = "sftp:devji@192.168.3.92:/volume1/backup/frieren/restic";
@@ -939,7 +941,7 @@ in {
       "/srv/backup/offload"
     ];
     timerConfig = {
-      OnCalendar = "*-*-* 03:40:00";
+      OnCalendar = "*-*-* 02:30:00";
       Persistent = true;
     };
     pruneOpts = [
@@ -952,11 +954,12 @@ in {
     # Lumi backup pull lane: the recipe is scripts/task/lumi-control.sh, the contract
     # hosts/lumi.nix "Backup feasibility". /run staging keeps sops material off disk.
     backupPrepareCommand = ''
-      # Wake the vault over WoL — 03:40 is after the DSM 03:25 schedule wake, so the send
-      # is normally a no-op covering a NAS that missed it; the run still lands before 04:00.
+      # Wake the vault over WoL — at 02:30 the DSM 03:25 schedule wake is an hour away,
+      # so this send does the boot every night and the auth probe below absorbs the boot
+      # race; the lumi-offsite lane's own 02:30 WoL shares the same wake.
       ${pkgs.wakeonlan}/bin/wakeonlan -i 192.168.3.255 90:09:D0:06:C1:EE 2>/dev/null \
         || ${pkgs.wakeonlan}/bin/wakeonlan 90:09:D0:06:C1:EE 2>/dev/null \
-        || echo "WoL send failed — relying on the NAS's own 03:25 wake"
+        || echo "WoL send failed — the probe below is now the only hope; the DSM wake is an hour off"
 
       # Verify BurgerNAS is reachable — a cold DS220j boot takes minutes, so
       # the wait is longer than the schedule-wake probe this used to be.
@@ -1004,7 +1007,7 @@ in {
     '';
   };
 
-  # Preceded by modules/services/agent-turns.nix 03:05 and modules/services/offload-bridge.nix 03:10.
+  # Preceded by modules/services/agent-turns.nix 02:05 and modules/services/offload-bridge.nix 02:15.
   assertions = let
     # Minutes after midnight from a daily `HH:MM:SS` timer; unreadable answers null and fails.
     minutesOf = calendar: let
@@ -1027,8 +1030,8 @@ in {
     snapshot = minutesOf config.services.restic.backups.frieren-burgernas.timerConfig.OnCalendar;
     producers = {
       postgresql = minutesOf config.services.postgresqlBackup.startAt;
-      turns = 3 * 60 + 5;
-      offload = 3 * 60 + 10;
+      turns = 2 * 60 + 5;
+      offload = 2 * 60 + 15;
     };
     early = lib.filterAttrs (_: at: snapshot == null || at == null || snapshot <= at) producers;
   in [

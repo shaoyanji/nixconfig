@@ -1132,7 +1132,7 @@ in {
 
   # --- Shelter for the services that moved off the NAS ------------------------
   # Paperless, Vaultwarden and Anki run here; frieren keeps the switch-back copy. The push lands
-  # at 03:10 inside that host's restic window, so one nightly chain protects both (docs/service-offload.md,
+  # at 02:15 inside that host's restic window, so one nightly chain protects both (docs/service-offload.md,
   # note open-frieren-offload). The ingestion probe asserts four paperless units active and nothing stalled.
   services.paperlessWatchdog = {
     enable = true;

@@ -2349,8 +2349,8 @@ tasks:
       packet store (a row is a copy at 600, dead link refused, no tailored
       letter refused with its path); the scout writer's dry records
       (sweep vs family origin, owner on status, refusals); the write routes'
-      param contract (callers name exactly the SQL parameters — an
-      extra key is ignored server-side, a missing one is a 404).
+      param contract (callers name exactly the SQL parameters — an extra key
+      ignored, a missing one a 404).
     cmds:
       - bash tests/appflow-select/run.sh
       - bash tests/appflow-status/run.sh

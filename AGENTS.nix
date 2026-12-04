@@ -2812,6 +2812,25 @@
       '';
     };
 
+    appflow-phantom-applied-archival-2026-12-04 = {
+      title = "53 phantom-applied rows: archive per-row, mail proof first";
+      kind = "open";
+      status = "OPEN";
+      priority = "P2";
+      date = "2026-12-04";
+      summary = "53 discovered-* rows sit in stage applied with no apply_url; the Anduril instance proved the shape (a 2025 rejection misread as an application). Each row archives only against its outcome mail, through the guarded update — never bare, never bulk.";
+      refs = {
+        modules = ["scripts/task/apps-db.sh"];
+        tasks = ["apps:update" "apps:query"];
+      };
+      body = ''
+        Route per row: outcome mail FIRST, then `apps:update -- <id> --status
+        Rejected --expect-stage applied --next-action none`; `--dry` proves
+        the write, no outcome mail means wait. Exit: count zero, or each
+        remainder names why it is real.
+      '';
+    };
+
     egress-lanes-research = {
       title = "Three egress lanes: delphi for bulk, frieren for identity, lumi for US geo";
       kind = "proposal";

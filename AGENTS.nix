@@ -1686,28 +1686,27 @@
       };
       links = ["decision-determinate-nix-fleet"];
       body = ''
-        Without the priority fix the trial is a trap, and not for the reason first
-        recorded: DN defines `nix.package` at the normal priority (100), so the old plain
-        fleet definition collided with it instead of being overridden. `global.nix` now
-        sets the fleet value with `lib.mkDefault`, so DN's definition wins and a host can
-        still take it back by defining `nix.package` normally.
+        Without the priority fix the trial is a trap: DN defines `nix.package` at
+        normal priority (100), so the plain fleet definition collided instead of
+        being overridden. `global.nix` now sets the fleet value with `lib.mkDefault`
+        — DN wins, and a host can still take it back normally.
 
-        Evaluated on eisen: `nix.package` = determinate-nix-3.23.3, `nix-daemon` ExecStart
-        = `determinate-nixd daemon`, `/etc/nix/nix.conf` retargeted to `nix.custom.conf`,
-        and `nix.registry.nixpkgs.to` forced back to nixpkgs `f20cd90e` because the module
-        otherwise repoints it at FlakeHub weekly (mkOverride 750, `exact = true`).
+        On eisen: `nix.package` = determinate-nix-3.23.3, nix-daemon ExecStart
+        `determinate-nixd daemon`, `/etc/nix/nix.conf` retargeted to `nix.custom.conf`,
+        `nix.registry.nixpkgs.to` forced back to nixpkgs `f20cd90e` (the module
+        otherwise repoints at FlakeHub weekly, mkOverride 750, `exact = true`).
 
-        Switched 2026-10-19 18:47 (generation 26.11.20261016.f20cd90): nix is
-        `Determinate Nix 3.23.3` on 2.35.3, `nix-daemon` ExecStart is determinate-nixd,
-        zero failed units, and a `/v1/chat/completions` against `qwen` returned 200
-        after a cold load. DN's CLI is not on cache.nixos.org; the substituter at
-        `install.determinate.systems` (key `cache.flakehub.com-3`) supplied it, so the
-        switch compiled nothing. Roll back by booting the previous generation.
+        Switched 2026-10-19 18:47 (generation 26.11.20261016.f20cd90): `Determinate
+        Nix 3.23.3` on 2.35.3, zero failed units, `/v1/chat/completions` against
+        `qwen` 200 after a cold load. DN's CLI is not on cache.nixos.org; the
+        substituter `install.determinate.systems` (key `cache.flakehub.com-3`)
+        supplied it, so the switch compiled nothing. Roll back by booting the
+        previous generation.
 
-        Models: stock `llama-cpp` with Vulkan replaced the 0.7.0 pin and both forks —
-        those forced a full C++ build (~15 min) per nixpkgs bump. Kolibri and Bonsai
-        are commented out, not deleted (binary, vars, fetch unit, model entry), and the
-        router default moved to `qwen3.6-35b-a3b`.
+        Models: stock `llama-cpp` with Vulkan replaced the 0.7.0 pin and both
+        forks — those forced a full C++ build (~15 min) per nixpkgs bump.
+        Kolibri and Bonsai are commented out, not deleted; the router default
+        moved to `qwen3.6-35b-a3b`.
       '';
     };
     open-kolibri-thread-bench = {
@@ -3744,30 +3743,30 @@
         tasks = ["checks:host" "checks:tasks"];
       };
       body = ''
-        **What was wrong.** A launcher menu derived its names, comments and icons by opening each
-        image's squashfs. That made a menu refresh a bulk read of a 6.9 GB library over NFS —
-        automatic, hourly, and on every client that mounted it. Nobody sees a menu job; everyone
-        sees the LAN and the TV stutter.
+        **What was wrong.** A launcher menu derived names, comments and icons by
+        opening each image's squashfs — a bulk read of a 6.9 GB library over NFS,
+        hourly, on every client. Nobody sees a menu job; everyone sees the LAN
+        and the TV stutter.
 
-        **What replaced it.** `appimage-menu`: a glob of `*.AppImage`, a picker (fuzzel, else
-        wmenu), `appimage-run` on the pick. No metadata, no cache, no timer. A stale icon cannot
-        exist because no icon is written; a launch reads the image it launches.
+        **What replaced it.** `appimage-menu`: a glob of `*.AppImage`, a picker
+        (fuzzel, else wmenu), `appimage-run` on the pick. No metadata, no cache,
+        no timer; a stale icon cannot exist because no icon is written.
 
         **The gate, not the deletion.** `#library-content-is-not-scheduled` fails the build when any
-        script pairs a network mount with `unsquashfs`/`readelf`, when any **systemd** file names
+        script pairs a network mount with `unsquashfs`/`readelf`, when any systemd file names
         such a script, or when a `systemd.paths` watcher points at a library. Operator audits may
         still hash and extract — a scheduled unit may not.
 
         **Same shape, second instance.** `mnt-burgernas-peachcable.mount` sat in `activating` for
-        30 min 1.47 s against a sleeping NAS: `x-systemd.mount-timeout` bounds mount(8), not the
+        30 min against a sleeping NAS: `x-systemd.mount-timeout` bounds mount(8), not the
         unit. The profile now sets `TimeoutStartSec = "10s"` on the unit itself.
 
         **Learning.** A timer that reads a shared mount is a bandwidth decision made by whoever
         wrote the unit, paid by every client on the LAN. Scheduled work may stat a library; only a
         user action may read it.
 
-        **Exit.** Delivered: the unit is gone, `checks:host` is green on netbook/scratch/frieren,
-        and the netbook's idle rx dropped from 974 KB/s to 59 KB/s.
+        **Exit.** Delivered: the unit is gone, `checks:host` green on
+        netbook/scratch/frieren, netbook idle rx dropped 974 KB/s to 59 KB/s.
       '';
     };
 
@@ -3937,29 +3936,27 @@
       summary = "One exit predicate per kind of change, one evidence record per predicate: FEATURE is checks:host plus the behaviour exercised, DEBLOAT is no consumers plus a negative closure delta, DESLOP is format and lint unchanged, INVESTIGATE is a graph path plus an evaluated attribute. Task citations on the page are gated against the compiled graph.";
       body = ''
         **Adopted.** `docs/agent-contract.md` names the predicate that makes a turn
-        finished, because "done" in prose drifts within twenty turns. The page is a
-        normative doc, so its `[[flake/policies.nix#…]]` citations are checked, and
-        `checks:tasks` fails any `task <name>` it names that the graph does not have
-        (wildcards resolve by prefix).
+        finished, because "done" in prose drifts within twenty turns. The page is
+        normative: its `[[flake/policies.nix#…]]` citations are checked, and
+        `checks:tasks` fails any `task <name>` it names that the graph does not
+        have (wildcards resolve by prefix).
 
         **Refused, with the instrument that replaces each.** A `nix flake check`
-        exit is the memory-gated force on an 11 GiB host, so DEBLOAT ends at
+        exit is the memory-gated force on an 11 GiB host — DEBLOAT ends at
         `checks:host` plus `dev:closure:diff`. A sha256 of `config` as the DESLOP
-        predicate is the whole-toplevel force (>120 s with swap), so DESLOP ends at
+        predicate is the whole-toplevel force (>120 s with swap) — DESLOP ends at
         the format and lint gates plus `checks:host` before and after. A `nix:eval`
-        catch-all task was refused too: it is the shortest path to both of the
-        above, and the ladder in `task-plane` says eval the attribute you need.
+        catch-all is the shortest path to both, so the ladder in `task-plane`
+        evals the attribute you need.
 
         **No deny hooks.** A `PreToolUse` hook on grep/cat binds one client and no
-        other, and this tree has none; the durable form is the read rule scoped to
-        *structure* (graph and evaluation, not prose) plus a gate. `prove:*` was not
-        created either — every predicate above already has a `checks:*` task, and a
-        second namespace would be a second home.
+        other; the durable form is the read rule scoped to *structure* (graph and
+        evaluation, not prose) plus a gate. `prove:*` was not created either —
+        every predicate already has a `checks:*` task.
 
-        **Frames stay as they are.** xs has `outcome` (`done`/`in_progress`/`blocked:`
-        /`failed:`) and `claims`, and no update or delete route: a live claim is read
-        from the tail, never mutated. A role/status machine on top is a service change,
-        not a doc change.
+        **Frames stay as they are.** xs has `outcome` and `claims`, no update or
+        delete route: a live claim is read from the tail, never mutated. A
+        role/status machine on top is a service change, not a doc change.
       '';
     };
 
@@ -4246,10 +4243,9 @@
         `pkgs.llm-agents.<name>`, and `modules/user/ai/default.nix` gates the heavy half of the
         suite on `profiles.ai.tier == "full"` so mobile clients (aristotle) keep the light set.
 
-        What that means for an agent, and the reason this note exists: a skill naming a tool is
-        not evidence the tool is on PATH. Check first, then run it from the flake instead of
-        substituting hand-rolled curl for the tool's own job — measured 2026-10-30, when
-        agent-browser was absent on this host but available in ~17 s (`agent-browser 0.41.0`).
+        The reason this note exists: a skill naming a tool is not evidence it is on
+        PATH. Check first, then run it from the flake instead of hand-rolled curl —
+        measured 2026-10-30: agent-browser absent here but available in ~17 s.
 
         ```bash
         nix shell --option builders "" github:numtide/llm-agents.nix#agent-browser \
@@ -4399,28 +4395,23 @@
         off anyway, and the arithmetic is why.
 
         **The gate that decided it.** `flake/daemons.nix` scores a resident helper
-        ev = p*save - (1-p)*cost against what the agent would do instead, at 50 tok/s:
-
-          p 0.5   save -1.0 s   cost 1.2 s   ev -1.1 s
-
-        `save` is negative because the dispatcher's call is 54 B generated against 40,
-        its answer 605 B read against 217, and its round trip 1073 ms against 145 — the
-        WIN case is a loss. No accuracy rescues that; the single-tool experiment
+        ev = p*save - (1-p)*cost at 50 tok/s: p 0.5, save -1.0 s, cost 1.2 s,
+        ev -1.1 s. `save` is negative because the dispatcher's call is 54 B
+        generated against 40, its answer 605 B read against 217, its round trip
+        1073 ms against 145 — the WIN case is a loss; the single-tool experiment
         (needle3-single-tool-surface) is the measurement of why accuracy does not
         matter here.
 
-        **What the diagnosis cost, and what it found.** Activation failed twice for
-        real reasons — the flake path is CWD-relative and systemd starts in $HOME, and
-        the surface cache pruned with `xargs`, which the unit's bounded PATH lacks —
-        and then the gate read 1/11: `*-needle-[0-9]*` matched a leftover needle-2, so
-        the one-shot half of the comparison ran a different model than the unit.
-        Pinned to `*-needle-3`, 11/11.
+        **What the diagnosis cost.** Activation failed twice for real reasons —
+        the flake path is CWD-relative and systemd starts in $HOME; the surface
+        cache pruned with `xargs`, which the unit's bounded PATH lacks — then the
+        gate read 1/11: `*-needle-[0-9]*` matched a leftover needle-2. Pinned to
+        `*-needle-3`, 11/11.
 
         **What survives.** `edge-serve.sh`, `EDGE_REQUIRE_UP=1`, `checks:edge:resident`
         and the module stay: the pipeline path (`agents:call:batch`) has no alternative
-        to NL→lookup, and the Pareto refusal gate is model-free. Enabling it for an
-        agent would need `ev > 0`, which this arithmetic cannot reach while the typed
-        task exists.
+        to NL→lookup, and the Pareto refusal gate is model-free. Enabling it would
+        need `ev > 0`, unreachable while the typed task exists.
       '';
     };
 
@@ -4517,15 +4508,15 @@
         still documented and one option restores the unit.
 
         **What the audit measured on frieren, 2026-11-09.**
-        - Mosquitto: zero `new client connected` lines in seven days, while the
-          journal held only "Saving in-memory database" every 30 minutes. Home
-          Assistant's telemetry is `command_line` sensors, so no feed was lost.
-        - InfluxDB: `/var/lib/influxdb2` at 200 KB with one file touched in 14 days,
+        - Mosquitto: zero `new client connected` in seven days, journal only
+          "Saving in-memory database" every 30 min. Home Assistant telemetry is
+          `command_line` sensors — no feed lost.
+        - InfluxDB: `/var/lib/influxdb2` at 200 KB, one file touched in 14 days,
           while Scrutiny's weekly collector ran. Scrutiny keeps its own store.
-        - 2026-11-11 correction: InfluxDB's retirement did not stick. Scrutiny
-          0.9.5's influxdb probe is unconditional — the web server panicked at
-          startup and restart-looped 264 times, so smart.frieren.lan answered
-          502. It stays on, narrowed to 127.0.0.1:8086.
+        - 2026-11-11 correction: InfluxDB's retirement did not stick — Scrutiny
+          0.9.5's influxdb probe is unconditional, the web server restart-looped
+          264 times and smart.frieren.lan answered 502. It stays on, narrowed
+          to 127.0.0.1:8086.
         - ModemManager: enabled, inactive, no `/dev/cdc-wdm*`, no `/dev/ttyUSB*`.
 
         **What looked idle and is not.** `pihole-ftl` is the primary resolver and PXE

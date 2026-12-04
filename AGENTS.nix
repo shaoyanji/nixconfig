@@ -8587,15 +8587,16 @@
         tasks = ["checks:sentinel:ledger"];
       };
       body = ''
-        Verified 2026-12-04: the wiring claim is true in the tree -
-        11 configuration.nix import profiles.sentinel-push, delphi
-        hubs the ingest.
-        Powered-off rows self-heal via Persistent. kellerbench is a
-        structural gap, not timing: poseidon/scratch appear on the
-        tailnet offline-but-present, kellerbench is absent entirely -
-        deleted or never joined, so inventory tailscale=true is wrong
-        either way. Exit: kellerbench rejoined or descoped and
-        inventory corrected; eisen resolves in its linked note.
+        Verified 2026-12-04: wiring true in the tree - 11 imports
+        plus the delphi hub; powered-off rows self-heal via
+        Persistent. Cause: inventory rot, not a sentinel defect -
+        config dates to "kellerbench built" 2026-03-28, managed=false,
+        no deploy runbook, and inventory itself has tailscale_ip,
+        lan_ip and mac all EMPTY (f46857d7: IPs only for "the seven
+        hosts the tailnet resolves"). No node even offline, so
+        tailscale=true is aspirational - enrollment never finished.
+        Exit: rejoin or descope, inventory corrected; eisen in its
+        linked note.
       '';
     };
     sentinel-ledger-audit-2026-12-03 = {

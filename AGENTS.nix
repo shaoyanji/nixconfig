@@ -1246,13 +1246,13 @@
       priority = "P3";
       date = "2026-10-19";
       links = ["exp-110"];
-      summary = "Adoption works locally and over ssh for a named set, but only frieren carries a measured baseline. The rest are blocked on the hosts being online.";
+      summary = "Measured 2026-12-04: 4 of 13 active nixos hosts baselined, the reachable two verified under budget; the rest wait on hosts booting. lumi is kind=home, structurally unbudgetable.";
       refs = {
         modules = ["closure-budgets.toml"];
         tasks = ["dev:closure:budget:adopt" "dev:closure:budget:adopt:hosts"];
       };
       body = ''
-        Exit: 11 of 11 active Nix hosts carry a measured baseline and the budget gate is green.
+        Exit: all active Nix hosts carry a baseline, gate green.
       '';
     };
     ci-closure-budget = {

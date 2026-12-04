@@ -82,6 +82,16 @@ trap 'rm -rf "$work"' EXIT
 pdftotext "$dir/anschreiben.pdf" "$work/body.txt"
 [ -s "$work/body.txt" ] || die "the letter PDF carries no text to put in the body"
 
+# The addressee is read out of the body that is about to leave, not out of the
+# letter json the packet was built from: a stale store path, a repaired packet
+# or a hand-edited PDF all bypass the source file, and the byte that matters is
+# the one in the envelope. The gate scans the source; this scans the payload.
+# Measured 2026-12-04: a letter written for another employer reached this point
+# once already, and nothing in the pipeline above looked at the text.
+if ! bash "$repo/scripts/task/appflow-addressee.sh" "$id" "$work/body.txt"; then
+  die "the letter names another employer — refusing to send it under $id's flag"
+fi
+
 [ -n "$to" ] || to=$(field recruiterEmail)
 [ -n "$to" ] || to=$(grep -oE '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}' <<<"$next" | head -1 || true)
 [ -n "$to" ] || die "$id names no recipient: pass --to, or put the address in the next action"

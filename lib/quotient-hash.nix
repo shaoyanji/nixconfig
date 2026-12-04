@@ -185,10 +185,19 @@
         inherit epoch digits remainderBits;
         key = k;
       }).quotient;
+    grouped = builtins.groupBy (item: bucketOf (keyOf item)) items;
   in {
     inherit epoch digits remainderBits bucketSpace bucketOf;
     cassini = cassiniCheck cassiniIdx;
-    buckets = builtins.groupBy (item: bucketOf (keyOf item)) items;
+    buckets =
+      builtins.genList (i: let
+        k = toString i;
+      in {
+        name = k;
+        value = grouped.${k} or [];
+      })
+      bucketSpace
+      |> builtins.listToAttrs;
   };
 
   mkEpochShards = {

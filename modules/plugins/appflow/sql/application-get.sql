@@ -20,6 +20,7 @@ select
   a.review_flag,
   a.notes,
   a.folder_path,
+  a.origin,
   a.message_id,
   a.recruiter_email,
   a.created_at,

@@ -58,7 +58,7 @@ capture_pane() {
 
 busy_re='working\.\.\.|working\.\.|■ Esc|esc twice to interrupt|running command|running \(|Thinking ·|Running tools ·|Typing ·|editing files|running tools'
 idle_re='Enter a coding task|Add to the current task|for commands|Ask Devin to build|Ask Devin to|^> *$|^❭'
-agent_re='Add to the current task|Enter a coding task|for commands|Ask Devin|DeepSeek|❭|working\.\.\.|working\.\.|Thinking ·|Running tools ·|Typing ·'
+agent_re='Add to the current task|Enter a coding task|for commands|Ask Devin|DeepSeek|❭|working\.\.\.|working\.\.|Thinking ·|Running tools ·|Typing ·|for shortcuts|Gemini [0-9]'
 
 has_busy() { grep -qiE "$busy_re" <<<"$1"; }
 
@@ -81,6 +81,10 @@ state_from_captures() {
       echo "UNKNOWN"
     fi
   elif grep -qE "$idle_re" <<<"$out"; then
+    echo "IDLE"
+  elif grep -qE '\? for shortcuts' <<<"$out"; then
+    # agy's prompt footer: `> Auto mode: …` plus `? for shortcuts`, no marker
+    # idle_re knows. No busy line above it means the composer is free.
     echo "IDLE"
   else
     echo "UNKNOWN"

@@ -1145,6 +1145,80 @@ tasks:
         [ "{{.DRY}}" != "1" ] && args+=(--apply)
         {{.APPS_SYNC}} "${args[@]}"
 
+  # `draft` stops at the mailbox, so a staged packet waited for an operator
+  # click — `apps-lane-has-no-send-task` recorded that gap, and `apps:send` is
+  # the ungated step beneath this one. This is the agent-facing path, and it
+  # carries the gate the row cannot: deliverability. Two reads must agree before
+  # the step is reached — a recipient the row or TO= actually names, and a
+  # transport that answers a TCP connect inside 3 s. A recipient in the wrong
+  # letter, a stale packet or a hold are the send script's own gates and still
+  # fire after this one. Nothing is transmitted unless CONFIRM/--send decides it,
+  # so DRY=1 prints the envelope and stops.
+  agents:apps:send:
+    desc: "Transmit a staged draft — deliverability gate first (recipient present, transport reachable), then the send step (ID=, TO=, DRY=1 to print only)"
+    vars:
+      ID: '{{.ID | default ""}}'
+      TO: '{{.TO | default ""}}'
+      DRY: '{{.DRY | default "0"}}'
+    cmds:
+      - |
+        [ -n "{{.ID}}" ] || {
+          echo "agents:apps:send: ID is required (task agents:apps:drafts names the staged ones)" >&2; exit 2; }
+        row=$(FORMAT=json {{.APPS_DB}} get "{{.ID}}" 2>/dev/null) || {
+          echo "agents:apps:send: {{.ID}} is not in the archive" >&2; exit 2; }
+        to="{{.TO}}"
+        if [ -z "$to" ]; then
+          to=$(jq -r '(.record // .) | .recruiterEmail // ""' <<<"$row")
+        fi
+        if [ -z "$to" ]; then
+          next=$(jq -r '(.record // .) | .nextAction // ""' <<<"$row")
+          to=$(grep -oE '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}' <<<"$next" | head -1 || true)
+        fi
+        [ -n "$to" ] || {
+          echo "agents:apps:send: {{.ID}} names no recipient — pass TO=, or put the address in the row's next action" >&2; exit 2; }
+        # The transport is the account's SMTP endpoint, read out of himalaya's
+        # own config because that is what will carry the bytes (name it with
+        # APPFLOW_SMTP=host:port to skip the walk). Reachable means a TCP
+        # connect inside 3 s, not that a config file exists.
+        endpoint=${APPFLOW_SMTP:-}
+        if [ -z "$endpoint" ]; then
+          endpoint=$(python3 - "${HIMALAYA_CONFIG:-$HOME/.config/himalaya/config.toml}" "${APPFLOW_ACCOUNT:-bountystash}" <<'PY'
+        import sys, tomllib
+
+        cfg, account = sys.argv[1:3]
+        try:
+            with open(cfg, "rb") as handle:
+                data = tomllib.load(handle)
+        except Exception as exc:
+            sys.exit(f"transport: cannot read {cfg}: {exc}")
+
+        found = []
+
+        def walk(node, path):
+            if isinstance(node, dict):
+                host = node.get("host")
+                if isinstance(host, str) and host:
+                    found.append((".".join(path), host, str(node.get("port") or 587)))
+                for key, value in node.items():
+                    walk(value, path + [str(key)])
+
+        walk(data, [])
+        ranked = sorted(found, key=lambda row: (account in row[0], "smtp" in row[0] or "send" in row[0]), reverse=True)
+        if ranked:
+            print(f"{ranked[0][1]} {ranked[0][2]}")
+        PY
+        )
+        fi
+        if [ -z "$endpoint" ]; then
+          echo "agents:apps:send: no SMTP endpoint in ${HIMALAYA_CONFIG:-$HOME/.config/himalaya/config.toml} — pass APPFLOW_SMTP=host:port" >&2; exit 2; fi
+        host=${endpoint%:*}; port=${endpoint##*:}
+        timeout 3 bash -c "</dev/tcp/$host/$port" 2>/dev/null || {
+          echo "agents:apps:send: transport unreachable — $host:$port did not answer in 3 s; nothing transmitted" >&2; exit 2; }
+        printf 'recipient %s\ntransport %s:%s reachable\n' "$to" "$host" "$port"
+        args=(-- "{{.ID}}" --to "$to")
+        [ "{{.DRY}}" != "1" ] && args+=(--send)
+        bash scripts/task/appflow-send.sh "${args[@]}"
+
   agents:apps:drafts:
     desc: "What is sitting in the Drafts folder: subjects and dates, newest first (TOON; FORMAT=text)"
     vars:

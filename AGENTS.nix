@@ -524,7 +524,7 @@
         docs = ["docs/task-control-plane.md"];
       };
       body = ''
-        Delivered: home card in Nix; MANUAL §1's identity table replaced by the generated host card; §2's service map compiled to `docs/generated/fleet-services.md`; `software.services` is a typed record (name, port, note) with duplicate-name/port issues, so every host's "what runs here" is data. Remaining: retire the `modules-menu.sh sync` wrapper once no hand table is left — §2's unit and reach columns are operational, so they stay prose.
+        Delivered: home card in Nix; MANUAL §1's identity table replaced by the generated host card; §2's service map compiled to `docs/generated/fleet-services.md`; `software.services` is a typed record (name, port, note) with duplicate-name/port issues, so every host's "what runs here" is data. Retired 2026-12-02 in d56b17cc: the sync wrapper is gone (no hand table survives anywhere in the tree — verified 2026-12-03: zero `sync` in modules-menu.sh, MANUAL forbids a second fleet table), and §2's unit and reach columns stay prose as operational columns.
       '';
     };
     p5-dms-widget = {

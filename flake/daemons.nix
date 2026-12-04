@@ -24,8 +24,7 @@ in rec {
   seconds = toks: toks / tokenRate;
 
   daemons = lib.mapAttrs (_: mk) {
-    # `kg-sidecar` (Elixir, 27 MB resident, 1383 lines) is gone as of 2026-11-07:
-    # re-measured at 28 ms against jq's 53 ms over the content-keyed graph file,
+    # `kg-sidecar` retired: 28 ms against jq's 53 ms over .#knowledgeGraph.graph,
     # so its 25 ms bought a resident BEAM and a parity gate. `task ops:kg:speed`
     # is the harness; the numbers are in docs/nix-patterns.md.
 

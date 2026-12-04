@@ -6019,46 +6019,45 @@
       '';
     };
     job-scout-sweep-2026-12-04 = {
-      title = "Sweep 2026-12-04: three passes, fifteen leads, and four new employers in the third";
+      title = "Sweep 2026-12-04: four passes, fifteen leads, the fourth a pipeline-verified null";
       kind = "open";
       status = "OPEN";
       priority = "P3";
       date = "2026-12-04";
-      summary = "Cycle 2026-12-04, three passes: fifteen leads filed, the third pass four new employers — Invisix (Eindhoven), Landesamt für Digitalisierung (München), Lawhive and ManyPets (London). Dedupe skipped Camunda, Kubermatic, 1KOMMA5° and Delivery Hero's LATAM-only reqs; germantechjobs' RSS is still frozen at 2026-11-17.";
+      summary = "Cycle 2026-12-04, four passes: fifteen leads filed, the third pass four new employers — Invisix (Eindhoven), Landesamt für Digitalisierung (München), Lawhive and ManyPets (London). The fourth re-read all ten surfaces, found every in-window employer already held, and filed nothing; germantechjobs' RSS is still frozen at 2026-11-17.";
       links = ["job-scout-sweep-2026-11-25u" "job-scout-fresh-packets-public"];
       refs = {
         modules = ["scripts/task/jobsearch-sweep.py" "scripts/task/apps-scout.sh" "taskfiles/apps.yml"];
         tasks = ["apps:sweep:pipeline" "apps:scout" "apps:scout:sweep"];
       };
       body = ''
-        In sweep order: germantechjobs, Stepstone's six lanes, Berlin Startup
-        Jobs, We Work Remotely, RemoteOK, Arbeitnow, jobs.ch and the ATS feeds.
-        First pass: 4,755 postings, 270 in the window, six filed — Conflux,
-        Albedis, CONCORDIA, Interstellar, Kantonspolizei Zürich, Peoplecert — 34
-        cards with no employer. Second pass: gtj 586, Stepstone 137, BSJ 12, WWR
-        154, RemoteOK 100, Arbeitnow 300, Camunda 52, Kubermatic 9, 1KOMMA5GRAD
-        350; gtj is frozen at 2026-11-17, so its 32 strong-lane names folded onto
-        held rows and five more were filed — Prowind, bonprix, Claranet GmbH (the
-        ledger held only Claranet Italia), ECE, KV Nordrhein. `Albedis` met held
-        `Albedis SA`, was retired as duplicate, and `norm()` now folds `sa`
-        outside `SAS`.
+        Three passes before this one: fifteen leads filed — pass one six
+        (Conflux, Albedis, CONCORDIA, Interstellar, Kantonspolizei Zürich,
+        Peoplecert), pass two five (Prowind, bonprix, Claranet GmbH, ECE, KV
+        Nordrhein, after gtj's frozen-at-2026-11-17 RSS folded 32 names onto
+        held rows), pass three (`2026-12-04b`) four (Invisix, Landesamt für
+        Digitalisierung München, Lawhive, ManyPets), each read at source.
+        `Albedis` met held `Albedis SA`, retired duplicate, and `norm()` now
+        folds `sa` outside `SAS`. Skipped: Camunda SRE (three rows), Kubermatic
+        (held at prep), 1KOMMA5° Edge & Cloud (held house), Delivery Hero
+        (LATAM only). Passes share the cycle, not the origin: `apps:scout:sweep`
+        gives a later pass the next free letter.
 
-        Third pass (`2026-12-04b`): 4,651 parsed, 211 in the window, four
-        employers outside the 2,530-row record, four filed, each read at source —
-        Invisix Measuring Systems (Eindhoven, 3; GPU-heavy HPC compute end to
-        end, Slurm, Ansible, Linux, Kubernetes optional, which reverses the
-        earlier place skip on the role), Landesamt für Digitalisierung (München,
-        3; PostgreSQL operators on Kubernetes, GitOps, CloudNativePG, German
-        required), Lawhive (London, 3; AWS/ECS/Kubernetes, Terraform, GitHub
-        Actions), ManyPets (London, 2; a mandatory associate cloud cert in front
-        of a security-led squad). Skipped: Camunda's SRE (three rows),
-        Kubermatic's consultant (held at prep), 1KOMMA5°'s Edge & Cloud (held
-        house, software role), Delivery Hero (LATAM only).
-
-        The day's passes share the cycle, not the origin: `apps:scout:sweep`
-        gives a later pass the next free letter, so a cycle query separates them.
-
-        Exit: after the 2026-12-07 hold each carries a packet or is dropped.
+        Fourth pass (`2026-12-04c`, devin, the pipeline task): 4,897 parsed,
+        262 in-window, zero filed. `Undisclosed employer` is a jobs.ch card
+        with no employer in the markup — never filed by design; Invisix
+        re-surfaced because the normaliser does not fold `Invisix` onto held
+        `Invisix Measuring Systems` — a dedupe hole worth naming, since a
+        guessed filing would be the duplicate the lane refuses. Everything
+        else fresh folded onto held rows. The pass measured the write path too:
+        `apps:scout` exits 1 on curl 403 when APPS_WRITE_BEARER is unset — the
+        bearer gate working as designed, but an unattended sweep lane that
+        cannot read the sops secret files nothing, so the bearer belongs in
+        the lane's environment. A second independent read the same evening
+        (4,650 parsed, 210 in the window) reached the same null, Invisix again
+        the only name outside the matcher, and found Personio on a new host:
+        `1komma5grad.jobs.personio.de/xml` serves 354 positions where the
+        `-gmbh` host 404s.
       '';
     };
     job-scout-sweep-2026-11-25q-supplement-2 = {

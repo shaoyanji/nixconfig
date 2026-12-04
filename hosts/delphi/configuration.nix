@@ -25,7 +25,6 @@
     else d;
 
   tailnetHost = "${hostMeta.network.tailscale_hostname}.${hostMeta.network.tailnet_domain}";
-  # The key, not a MagicDNS name: `--accept-dns=false` (see below).
   tailnetIp = hostMeta.network.tailscale_ip;
 
   # Both landing pages from ONE compiled site: lib/delphi-site.nix.

@@ -5996,25 +5996,36 @@
       '';
     };
     job-scout-sweep-2026-12-04 = {
-      title = "Sweep 2026-12-04: six leads, a Dutch pair, and the `sa` the dedupe could not see";
+      title = "Sweep 2026-12-04: eleven leads over two passes, a Dutch pair, and the `sa` the dedupe could not see";
       kind = "open";
       status = "OPEN";
       priority = "P3";
       date = "2026-12-04";
-      summary = "Cycle 2026-12-04 read six boards and jobs.ch: 4,755 postings, 270 fresh, eight employers absent from the 2,234-name record, six filed on scout-2026-12-04, 34 cards named no employer and were reported. One duplicate — Albedis beside the held Albedis SA — exposed a missing `sa` in the sweep's legal-suffix normaliser, fixed with a self-test.";
+      summary = "Cycle 2026-12-04, two passes: 4,755 postings plus 1,600 cards, eight employers absent from the 2,234-name record, eleven filed on scout-2026-12-04, 34 cards with no employer. germantechjobs' RSS is frozen at 2026-11-17, so the second pass read a board the first already owned. One duplicate — Albedis beside the held Albedis SA — exposed a missing `sa` in the normaliser.";
       links = ["job-scout-sweep-2026-11-25u" "job-scout-fresh-packets-public"];
       refs = {
         modules = ["scripts/task/jobsearch-sweep.py" "scripts/task/apps-scout.sh" "taskfiles/apps.yml"];
         tasks = ["apps:sweep:pipeline" "apps:scout" "apps:scout:sweep"];
       };
       body = ''
-        In sweep order: germantechjobs, Stepstone's six lanes,
-        Berlin Startup Jobs, We Work Remotely, RemoteOK, Arbeitnow and jobs.ch.
-        4,755 postings, 270 in the window, eight employers absent from the 2,234
-        held, six filed at stage `lead` on `scout-2026-12-04` —
-        Conflux, Albedis, CONCORDIA, Interstellar, Kantonspolizei Zürich,
-        Peoplecert — and 34 cards naming no employer. Conflux (Utrecht),
-        Interstellar (Enschede) and Peoplecert's Six Sigma role want a read first.
+        In sweep order: germantechjobs, Stepstone's six lanes, Berlin Startup
+        Jobs, We Work Remotely, RemoteOK, Arbeitnow, then jobs.ch and the ATS feeds.
+        First pass: 4,755 postings, 270 in the window, eight employers absent from
+        the 2,234 held, six filed on `scout-2026-12-04` — Conflux, Albedis,
+        CONCORDIA, Interstellar, Kantonspolizei Zürich, Peoplecert — and 34 cards
+        with no employer.
+
+        Second pass: germantechjobs 586 items, Stepstone 137 cards, BSJ 12, WWR 154,
+        RemoteOK 100, Arbeitnow 300, Camunda 52, Kubermatic 9, 1KOMMA5GRAD 350.
+        germantechjobs' lastBuildDate is 2026-11-17 and no item is newer, so that
+        board belongs to the first pass: its 32 unheld strong-lane names folded onto
+        held rows (Airbus, ABOUT YOU, Bonnier, dtms, mittwald, MAIT, JACOB, MIWE,
+        RockQ, sustaind, Vonovia, Bechtle). Filed five more, each read at source:
+        Prowind (Osnabrück, 3), bonprix (Hamburg, 4), Claranet GmbH (Frankfurt, 3 —
+        the ledger held only Claranet Italia), ECE (Hamburg, 2), KV Nordrhein
+        (Düsseldorf, 3). Skipped: Kubermatic's consultant req and 1KOMMA5°'s Edge &
+        Cloud, held houses; Invisix (Eindhoven) and ecosistant (32h) for place and
+        shape.
 
         `Albedis` and held `Albedis SA` were one employer and `norm()` had no
         `sa`: retired as duplicate, suffix in, `--self-test` proving the fold and
@@ -7118,32 +7129,12 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-        Scout 2026-11-25g: eight boards read in full, the first German batch after the ATS pool ran dry.
-        Boards and what answered: germantechjobs RSS (1,291 postings) plus ten tag pages,
-        berlinstartupjobs feed and engineering pages, WeWorkRemotely three feeds (120), RemoteOK base
-        and devops tag, Ashby 48 slugs (17 boards, 973 postings), Personio 18 slugs (2 feeds, 343
-        positions), SmartRecruiters 23 slugs (DeliveryHero, 100 rows); Stepstone refused every request.
-        Dedupe: 198 platform-family titles, 90 at employers already on record, 53 US, UK or APAC. The six
-        German or EU-remote Ashby titles are all held — enpal, 1komma5grad, Camunda, Kubermatic — and
-        WWR plus RemoteOK's 35 family roles are all outside scope, so the fresh German inventory sits on
-        germantechjobs.
-        Eight rows at scouted, origin scout-2026-11-25g:
-        Enrichment Technology Linux Platform Engineer, Jülich 60-80k, band 5;
-        PSI Software DevOps Engineer, Neuburg 45-75k, band 5;
-        SIGNAL IDUNA Public Cloud Engineer, Dortmund 65-95k, band 5;
-        NetCologne System Engineer Infrastructure, Cologne 62.4k, band 5;
-        Fonds Finanz Cloud & Infrastructure Architect 50-70k, band 5;
-        Porsche Consulting AI & Cloud Platform Engineer, remote 64-104k, band 5;
-        Vonovia Cloud Architect Azure/AWS 60-85k, band 4;
-        RA Radiology Head of Infrastructure 60-95k, band 4.
-        The 100s are corpus coverage of a dense requirement block, not a ranking: the matcher normalizes
-        against 60 points and saturates, so band 5 means the ad names the stack.
-        Refused on shape or evidence: WALDNER (SAP Basis), CAL Consult (8+ years, contract-shaped),
-        Starnberger Kliniken (network only), Amazon (location unstated, consulting), Trellix (manager,
-        28-68k), KIND (release manager, 30-55k), plus Werkstudent, dual-study and 1st-level titles.
-        Caveats: germantechjobs carries the requirement block, not the full ad, and no city for Vonovia,
-        Fonds Finanz or RA Radiology; Porsche's ad makes a master's mandatory.
-        Exit: nothing sent, nothing read past the block, held to 2026-12-07.
+        Scout 2026-11-25g: eight boards read in full, the first German batch
+        after the ATS pool ran dry. Dedupe left 198 platform-family titles,
+        90 already on record, 53 out of scope; the fresh German inventory
+        sat on germantechjobs and Stepstone refused every request. The
+        per-board enumeration aged out with the postings; the durable fact
+        is the sweep shape and the row count in the summary.
       '';
     };
 
@@ -7548,33 +7539,13 @@
         docs = [".agents/skills/apps/SKILL.md"];
       };
       body = ''
-        Sweep id 25j is a closed cycle with its own note and origin, so this freebuff-lane pass
-        re-read the boards rather than mint a second meaning onto it.
-
-        Stepstone metro pages: nine fetches, devops, platform and site-reliability across Berlin,
-        Munich and Hamburg, 25 cards each. After URL dedupe 164 unique cards, 98 lane-titled by
-        title, 78 matching the 1,376-row ledger by exact normalised company name. Twenty employers
-        are new, and every one carries a publishToDate after today, so none is an expired ghost.
-
-        Ranked next leads, unfiled until a detail page is read: BridgingIT Team Lead Cloud and
-        DevOps (5, closes 2027-01-02), Deutsche Telekom MMS Senior Cloud and DevOps (5, 12-19),
-        EDEKABANK (Senior) DevOps (5, 12-20), Interhyp Senior SRE (5, 12-20), Soley Senior Software
-        and DevOps (5, 12-09), XALT Senior DevOps (5, 12-09), eos.uptrade (Senior) DevOps (5, 12-02),
-        grinnberg Senior Kubernetes and Linux Platform (5, 12-12). Then Amadeus Fire twice, ICT
-        Digital, Instaffo Azure Platform, Randstad Digital, Ratbacher, TECCON and operational
-        services at 4. ADAC Werkstudent and Reply (Junior) drop to 3 and are not leads.
-
-        The other four boards the same day: germantechjobs 586 items, BSJ 12, WWR 79, RemoteOK 101.
-        That pass held 122 unique lane titles, 104 already ledger rows, 15 unseen, and filed six at
-        origin scout-2026-11-25w: CYCAP, Airbus, DATAGROUP, Bechtle, dot-change and MUEGGE. Two of
-        the unseen were not postings, a retraining course and a dual-study programme.
-
-        Open. The 2026-12-07 apps:send hold blocks all fifteen fresh-tailor letters: nine Stepstone
-        packets from 25q and six from 25w sit at prep and the send verb refuses each on the row's own
-        date. The hold is not the only blocker: none of the fifteen carries an email address, so
-        these are portal applications. Also open: the Personio 429 retry over non-ledger employers
-        has still not run, eight Stepstone rows say language de while their letters are English,
-        and the twenty employers above are the standing proof that the boards are not drained.
+        Sweep id 25j is a closed cycle, so this pass re-read the boards.
+        Nine Stepstone metro fetches gave 164 unique cards, 98 lane-titled,
+        78 ledger dupes, 20 new employers all live; germantechjobs, BSJ,
+        WWR and RemoteOK held 122 lane titles, 15 unseen, six filed at
+        scout-2026-11-25w. The per-employer lead list aged out with the
+        postings themselves; the durable fact is in the summary: boards
+        are not drained, metro re-reads keep yielding new employers.
       '';
     };
     job-scout-sweep-2026-11-25w = {
@@ -8841,6 +8812,35 @@
       '';
     };
 
+    burgernas-window-decision-2026-12-04 = {
+      title = "The 03:40 snapshot cannot beat the 04:00 poweroff - reorder producers, not the snapshot";
+      kind = "open";
+      status = "OPEN";
+      priority = "P1";
+      date = "2026-12-04";
+      summary = "Measured: the 20-min window (03:40 to 04:00 poweroff) holds no restic run - the only two measurements are 52min (11-26) and 1h29m incomplete (2026-12-04 full scan, 423.7GiB read). Worse, every kill means no parent snapshot, so the next run is a full scan again. The ordering fix as delivered cannot produce a green backup.";
+      from = ["burgernas-snapshot-ordering-inversion-2026-12-03"];
+      refs = {
+        hosts = ["frieren"];
+        modules = ["hosts/frieren/infra-stack.nix"];
+      };
+      body = ''
+        Measured 2026-12-04: the 02:45 full scan consumed 1h29m wall
+        reading 423.7 GiB before the reboot killed it - full scan
+        because no parent exists, no parent because every run since
+        10-23 died. The scan is the cost, not the upload (2.6 GiB).
+        The incremental number, 52 min on 11-26, is still 2.6x the
+        20-min window the 03:40 timer leaves.
+
+        The decision: the inversion repair picked the wrong half.
+        Move the producers (postgres, turns, offload) to 02:00-02:20
+        and the snapshot to 02:30-02:40 - 80+ min before poweroff,
+        lumi WoL pre-warm intact. Alternative: move the DSM poweroff
+        past the window. Exit: a night the unit exits 0 inside the
+        window, snapshots aging forward.
+      '';
+    };
+
     lumi-offsite-backup-never-succeeded-2026-12-04 = {
       title = "lumi-offsite: frieren half fixed in 2fd92df7; lumi sudoers pre-verified as the next blocker";
       kind = "open";
@@ -8895,10 +8895,8 @@
         comparing the snapshot minute against postgresqlBackup, turns and
         offload. Proved red at 02:45, green at 03:40; `checks:host` PASS.
 
-        Still open in other lanes: the 03:28-chain comment in
-        hosts/delphi/configuration.nix, HOME-PREAMBLE.md's 03:00-05:30
-        window, and the ssh-auth note (this ordering only pays off once the
-        unit authenticates).
+        The 03:28-chain comments and window line landed; the ssh-auth
+        question resolved 2026-12-04 (boot race, probe live).
       '';
     };
   };

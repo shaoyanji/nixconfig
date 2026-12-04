@@ -6009,11 +6009,10 @@
       };
       body = ''
         In sweep order: germantechjobs, Stepstone's six lanes, Berlin Startup
-        Jobs, We Work Remotely, RemoteOK, Arbeitnow, then jobs.ch and the ATS feeds.
+        Jobs, We Work Remotely, RemoteOK, Arbeitnow, jobs.ch and the ATS feeds.
         First pass: 4,755 postings, 270 in the window, eight employers absent from
-        the 2,234 held, six filed on `scout-2026-12-04` — Conflux, Albedis,
-        CONCORDIA, Interstellar, Kantonspolizei Zürich, Peoplecert — and 34 cards
-        with no employer.
+        the 2,234 held, six filed — Conflux, Albedis, CONCORDIA, Interstellar,
+        Kantonspolizei Zürich, Peoplecert — and 34 cards with no employer.
 
         Second pass: germantechjobs 586 items, Stepstone 137 cards, BSJ 12, WWR 154,
         RemoteOK 100, Arbeitnow 300, Camunda 52, Kubermatic 9, 1KOMMA5GRAD 350.
@@ -6023,8 +6022,8 @@
         RockQ, sustaind, Vonovia, Bechtle). Filed five more, each read at source:
         Prowind (Osnabrück, 3), bonprix (Hamburg, 4), Claranet GmbH (Frankfurt, 3 —
         the ledger held only Claranet Italia), ECE (Hamburg, 2), KV Nordrhein
-        (Düsseldorf, 3). Skipped: Kubermatic's consultant req and 1KOMMA5°'s Edge &
-        Cloud, held houses; Invisix (Eindhoven) and ecosistant (32h) for place and
+        (Düsseldorf, 3). Skipped: Kubermatic's consultant req and 1KOMMA5°'s Edge
+        & Cloud (held houses), Invisix (Eindhoven) and ecosistant (32h) by place and
         shape.
 
         `Albedis` and held `Albedis SA` were one employer and `norm()` had no

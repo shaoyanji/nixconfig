@@ -2715,7 +2715,7 @@
       status = "OPEN";
       priority = "P2";
       date = "2026-12-02";
-      summary = "frieren's restic-backups-lumi-offsite now pulls lumi's small valuable set over tailscale ssh at 02:30 daily into encrypted off-VM restic on BurgerNAS, sentinel-watched; the pin is in lumi-control sudoers-spec. Operator preflight left: sudoers-apply on lumi, key check, one restore drill.";
+      summary = "frieren's restic-backups-lumi-offsite pulls lumi's small valuable set over tailscale ssh at 02:30 daily into encrypted off-VM restic on BurgerNAS, sentinel-watched; the drill half landed 2026-12-03 in cb9f588b (weekly restic-drill-lumi Sun 03:50, zero-snapshots green until the pin lands). Operator preflight left: sudoers-apply on lumi, key check.";
       refs = {
         hosts = ["lumi" "frieren"];
         modules = ["hosts/lumi.nix" "hosts/frieren/infra-stack.nix"];
@@ -2743,8 +2743,14 @@
       };
       body = ''
         Landed 2026-12-02: declarative restic job, tmpfs-only staging,
-        sentinel watchUnit. Exit: schedule proven by a first snapshot,
-        drill evidenced.
+        sentinel watchUnit. Drill half landed 2026-12-03 in cb9f588b:
+        weekly restic-drill-lumi timer (Sun 03:50, inside the BurgerNAS
+        wake window) runs restic check plus a sampled restore against the
+        lumi-offsite repository, and reports zero-snapshots green until
+        the pin lands rather than failing silently; it activates on
+        frieren's next switch. Remaining operator preflight: sudoers-apply
+        on lumi plus the key check below. Exit: schedule proven by a
+        first snapshot, drill evidenced green against real content.
 
         Runbook — the sudoers revision (operator, interactive, five minutes).
         The installed fragment (Dec 1) predates the tar pin, and lumi-control

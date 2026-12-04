@@ -47,8 +47,7 @@
   # cannot disagree on store-path cache lifetime: modules/config/nginx-static-cache.nix.
   staticCache = import ../../modules/config/nginx-static-cache.nix;
 
-  # Command-line clients get the terminal edition (`terminalDoc` in lib/delphi-site.nix) — a POSITIVE match,
-  # never "not Mozilla": inverted, a crawler or unfurler gets plain text, and those are most of the audience.
+  # Command-line clients get the terminal edition (`terminalDoc` in lib/delphi-site.nix) — a POSITIVE match, never "not Mozilla".
   terminalClients = [
     "curl"
     "wget"
@@ -85,7 +84,6 @@
     deny all;
   '';
 
-  # A `location` inherits nothing, so each fragment takes the gate as a parameter; the trailing newline keeps the generated config byte-identical.
   gate = withGate: lib.optionalString withGate (tailnetOnly + "\n");
   healthzLocation = withGate: {
     "= /healthz".extraConfig =
@@ -119,7 +117,6 @@
     };
   };
 
-  # Machine surfaces are tailnet-only: the dossier carries `identity.tailnetIp`, which the public page never prints.
   dataLocation = withGate: let
     common =
       gate withGate
@@ -134,8 +131,6 @@
       # This one IS `delphiSite`, so it carries the staleness header.
       extraConfig = common + siteHeader;
     };
-    # No `X-Site-Path`: these bytes come from the portal's page package, not from
-    # `delphiSite`, and that header is what the deploy gate compares.
     "= /data/services.json" = {
       alias = "${config.services.servicePortal.pages.tailnet}/data/services.json";
       extraConfig = common;
@@ -239,8 +234,6 @@
     </html>
   '';
 
-  # The public ssh door: port 22 (2222 is the tenancy's to add, not ours), an account whose
-  # whole login is a hop into the guest, so the guest credential never leaves this machine.
   slidesHopEnabled = microvmGuest.sshHopTarget != null;
   slidesHopCommand = lib.concatStringsSep " " [
     "${pkgs.openssh}/bin/ssh"
@@ -505,7 +498,6 @@ in {
     interfaces = ["tailscale0"];
     services =
       {
-        # The fleet resolver. UDP is crab-hole's only plain DNS downstream.
         crabhole-dns = {
           port = 53;
           tcp = false;

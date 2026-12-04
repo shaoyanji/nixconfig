@@ -8521,26 +8521,22 @@
       '';
     };
     ops-health-push-host-blind-2026-12-03 = {
-      title = "ops:health is permanently red on push-variant hosts though their loop is healthy";
+      title = "ops:health judges the push shape instead of calling an HM-push host blind";
       kind = "open";
-      status = "OPEN";
+      status = "DELIVERED";
       priority = "P3";
-      date = "2026-12-03";
-      summary = "scripts/task/ops-health.sh reads only /var/lib/fleet-sentinel/www/health.txt, the NixOS-sentinel local shape. Measured blind on lumi, whose only sentinel is the HM user push — it can never write that root-owned path. eisen and poseidon are NOT this shape: both enable the full local services.fleetSentinel, so the blind-host class is the HM-push-only hosts, lumi today.";
+      date = "2026-12-04";
+      summary = "scripts/task/ops-health.sh reads the machine sentinel file first, then the user push timer: a missing file on an HM-push-only host (lumi) is a fresh trigger, an n/a trigger judged by its arming time, or a loud not-applicable when the shell has no user bus.";
       from = ["p1-sentinel-push"];
       refs = {
         hosts = ["lumi"];
-        modules = ["scripts/task/ops-health.sh" "modules/user/fleet-sentinel-push.nix"];
-        tasks = ["ops:health"];
+        modules = ["scripts/task/ops-health.sh" "tests/ops-health/run.sh"];
+        tasks = ["ops:health" "checks:ops:health"];
       };
       body = ''
-        Measured 2026-12-03 on lumi: ops:health rc=1 with "sentinel: no health
-        file" while fleet-sentinel-push.timer sat active, last run 14 min prior,
-        service finishing clean. Exit: the gate learns the push shape (probe the
-        ingest ledger for a fresh row from this host, or skip the sentinel half
-        with a loud not-applicable on hosts whose inventory kind cannot run the
-        local sentinel), or ops:health documents itself machine-only and callers
-        on push hosts stop reading it as a red.
+        Landed c81203d0; checks:ops:health PASS 19 cases, three of them the
+        real systemctl branch through a stub. Measured on lumi: rc 0, ok via
+        push-shape, last push 12m, 22 units parsed.
       '';
     };
     lumi-sentinel-push-open-2026-12-01 = {

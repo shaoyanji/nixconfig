@@ -273,29 +273,23 @@
         docs = ["docs/task-control-plane.md" "docs/control-plane-vision.md" "docs/nix-patterns.md" "AGENTS.md"];
       };
       body = ''
-        Claim: a gate's cost is its chain. Reproduce the split by evaluating the
-        same host on a desktop chain and on the lean role — the difference is the
-        chain, and a host file's 700 lines are the smaller half. The scaffolding
-        (`nix flake check` forbidden, oom-guard, phased protocol) exists because
-        the fleet check inherits that floor per configuration.
+        Claim: a gate's cost is its chain, not the host file — evaluate the same
+        host on desktop chain vs lean role for the split. The scaffolding (`nix
+        flake check` forbidden, oom-guard, phased protocol) exists because the
+        fleet check inherits that floor per configuration.
 
-        Six rungs, cheapest first; all landed, three of them differently.
-        1. Derivation equality as the refactor instrument — `checks:drv-equality`.
-        2. A host as a feature list — `mkHost` + `chainFeatures`
-           (`flake/module-sets.nix`); 30 configurations unchanged across it.
-        3. Cut the chain — the role was never the cost: `systemd-policy` alone
-           was +356 MiB, and every feature now evaluates at 897 MiB. Table and
-           method: `docs/control-plane-vision.md` §"A gate's cost is its chain".
-        4. Three verbs over one table — `taskfiles/checks.yml` plus
-           `check:leaf|host|cache` and `check:list`, with `check:verify` in
-           `checks:quick`. The 94 named tasks stay the implementation: `check.sh`
-           dispatches `task <name>`, so a deleted name moves its command into a
-           TOML string. Why: `docs/task-control-plane.md`.
-        5. Task plane — the PARSER moved, not the data, because `desc` has to live
-           in YAML for go-task. yq + `taskfile_graph.py` replaced
-           `lib/taskfile.nix` and the digest pin; parity proved before deletion.
-        6. Documents — every table that mirrored a source is compiled or gone;
-           AGENTS.md is 223 lines and its floor without deleting knowledge is ~200.
+        Six rungs, cheapest first; all landed. 1. derivation equality the
+        refactor instrument (`checks:drv-equality`). 2. a host as a feature list
+        (`mkHost` + `chainFeatures`); 30 configurations unchanged. 3. cut the
+        chain — the role was never the cost: `systemd-policy` alone +356 MiB,
+        every feature now at 897 MiB (docs/control-plane-vision.md). 4. three
+        verbs over one table — `check:leaf|host|cache`, `check:list`,
+        `check:verify`; the 94 named tasks stay the implementation, a deleted
+        name moves its command into a TOML string. 5. task plane — the PARSER
+        moved, not the data (`desc` lives in YAML for go-task); yq +
+        `taskfile_graph.py` replaced `lib/taskfile.nix`, parity proved before
+        deletion. 6. every mirrored table compiled or gone; AGENTS.md 223 lines,
+        floor ~200 without deleting knowledge.
 
         OPEN: rung 3's last item — the classification gate out of the host eval,
         beside `checks:units` — is a safety decision, not a refactor.
@@ -2813,28 +2807,34 @@
     };
 
     appflow-phantom-applied-archival-2026-12-04 = {
-      title = "53 url-less discovered rows: tiered by mail evidence, most are real";
+      title = "Url-less applied rows: tiered, gated, mostly real — the phantom frame is dead";
       kind = "open";
-      status = "OPEN";
+      status = "DELIVERED";
       priority = "P2";
       date = "2026-12-04";
-      summary = "53 discovered-* rows sit in applied with no apply_url; mail tiering refutes the phantom frame — 37 rows are confirmation-only real applications (missing url = import gap), 8 are security-code-only phantom candidates, 5 are company-aggregates one rejection does not close. Never bulk-reject.";
+      summary = "53 url-less discovered rows in applied: tiered by mail evidence, mostly real — never bulk-reject. The url-gate now fails unproven rows; of the first red set, 45 were proven by sent mail, 8 fabricated, 30 need operator attestation.";
       refs = {
-        modules = ["scripts/task/apps-db.sh"];
+        modules = ["scripts/task/apps-db.sh" "scripts/task/appflow-check.sh"];
         tasks = ["apps:update" "apps:query"];
       };
       body = ''
         Tiers (2026-12-04, 0/53 rows lack mail). C, 37 rows confirmation-only:
-        real, correctly applied — leave alone. S, 8 rows security-code-only,
-        no proof of submission — true phantom candidates: canonical-managed-posts,
-        hrtechx, graphcore, wikimedia-foundation, flexport, catapult-sports,
-        starburst, tailscale. R, 5 rows with negative-signal mail — canonical,
-        adyen, artefact, gitlab, clickhouse — but company-aggregates mixing
-        distinct roles: split per role, never archive the row.
-        Route per row: outcome mail FIRST, then `apps:update -- <id> --status
-        Rejected --expect-stage applied --next-action none`; `--dry` proves
-        the write, no outcome mail means wait. Exit: tier S resolved, tier R
-        split or justified, tier C untouched.
+        real, correctly applied. S, 8 rows security-code-only, no proof of
+        submission — true phantom candidates: canonical-managed-posts, hrtechx,
+        graphcore, wikimedia-foundation, flexport, catapult-sports, starburst,
+        tailscale. R, 5 rows with negative-signal mail but company-aggregates
+        mixing distinct roles: split per role, never archive the row.
+
+        Closure (same day): appflow-check's sixth rule fails any url-less
+        applied row without non-security-code mail. The first red set, 92
+        rows, classified against the sent archive (179 application mails
+        since 11-20 make it a reliable witness): 45 proven real by sent mail,
+        linked as matched_by sent-proof-2026-12-04 0.95; 8 fabricated email
+        claims (jacob, nt-ware, radiology-advanced, alimentiv, mavenclinic x3,
+        turntown); 30 unverifiable 11-22 imports — operator attestation; 3
+        twin merges, 3 review, 3 pure closure candidates. Frontier closed:
+        the question is answered, the gate tracks the residue; row-level
+        work rides the gate, not this note.
       '';
     };
 

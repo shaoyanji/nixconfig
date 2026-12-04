@@ -296,12 +296,16 @@
       randomizedDelaySec = "10m";
       after = ["npgsqlrest.service" "network-online.target"];
       wants = ["network-online.target"];
+      unitConfig.StartLimitBurst = 4;
+      unitConfig.StartLimitIntervalSec = "20min";
       serviceConfig = {
         ExecStart = "${importer}/bin/email-archive-import";
         # A backfill reads hundreds of messages over IMAP; the oneshot default
         # would kill the run partway through.
         TimeoutStartSec = "45min";
         StateDirectory = "email-archive-import";
+        Restart = "on-failure";
+        RestartSec = "90s";
         Environment = "HOME=/var/lib/email-archive-import";
         # root: the himalaya config and its password command belong to the login
         # user, and the attachment tree belongs to the archive service user.
@@ -321,10 +325,14 @@
       randomizedDelaySec = "15m";
       after = ["npgsqlrest.service" "network-online.target"];
       wants = ["network-online.target"];
+      unitConfig.StartLimitBurst = 4;
+      unitConfig.StartLimitIntervalSec = "20min";
       serviceConfig = {
         ExecStart = "${sentImporter}/bin/email-archive-import-sent";
         TimeoutStartSec = "45min";
         StateDirectory = "email-archive-import-sent";
+        Restart = "on-failure";
+        RestartSec = "90s";
         Environment = "HOME=/var/lib/email-archive-import-sent";
         User = "root";
         NoNewPrivileges = true;

@@ -1234,12 +1234,12 @@
       '';
     };
     closure-budget-tail-blocked-2026-12-04 = {
-      title = "The nine unbaselined nixos hosts were all unreachable on 2026-12-04 — retry when the tailnet returns them";
+      title = "The nine unbaselined nixos hosts stay unreachable — probed 2026-12-04 and 2026-12-05, retry when the tailnet returns them";
       kind = "open";
       status = "OPEN";
       priority = "P3";
       date = "2026-12-04";
-      summary = "closure-budget tail adoption measured zero of nine: aristotle (23d), diogenes (16d), minyx (36d), netbook (8d), poseidon (40d) and scratch (38d) tailnet-offline, fern live 27m prior but ssh timed out, guckloch and kellerbench resolve nowhere at all. Tailscale-ssh check-mode reauth now walls even online hosts (frieren). No bytes invented; adopt when they return.";
+      summary = "closure-budget adoption measured zero of nine, twice (2026-12-04, 12-05): aristotle 23d, diogenes 16d, minyx 36d, netbook 8d, poseidon 40d, scratch 38d offline, fern 6h; port 22 dead over tailnet and LAN. guckloch and kellerbench have no address. Tailnet alias is reauth-walled, LAN ssh works. No bytes invented.";
       links = ["closure-budget-coverage"];
       refs = {
         modules = ["closure-budgets.toml"];
@@ -1251,11 +1251,20 @@
         fern relay-live yet port 22 timed out twice (20 s).
         guckloch and kellerbench have no tailnet node, no ssh config
         entry and no lan_ip in the inventory — inventory-active on
-        paper only; a host-facts pass should say whether they are
-        retired in reality.
+        paper only.
         Tailscale-ssh check mode demands an interactive browser reauth
-        (frieren, online, refuses), so the ssh measurement path is dark
-        fleet-wide until an operator completes it.
+        (frieren, online, refuses over the tailnet alias); its LAN
+        address still answers BatchMode ssh, so only that alias path is
+        dark until an operator completes the reauth.
+        Retry 2026-12-05 ~02:20 UTC on delphi: still zero of nine. All
+        seven tailnet nodes remain offline (fern fell from relay-live to
+        6h) and port 22 times out for each. Tested from frieren's LAN
+        zone: diogenes (.29) and fern (.23) resolve but their port 22
+        times out, aristotle (.32) has no route. frieren answered ssh at
+        192.168.3.25, so ssh is not blocked fleet-wide.
+        guckloch is a nixos-wsl subsystem, not a retired host: with no
+        tailnet node while its Windows host runs no tailscaled, its store
+        cannot be read either; kellerbench has no address at all.
         Exit: an adoption pass reaches a host and
         `dev:closure:budget:adopt:hosts` lands its baseline; close per
         host, delete nothing. guckloch/kellerbench close by inventory

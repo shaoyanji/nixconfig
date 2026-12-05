@@ -174,8 +174,9 @@ client still gets its bytes.
   are whole objects, so this only costs the odd resume.
 - **One resolver per client** matters: a machine with a second DNS server may
   get the public answer and silently skip the cache. The LAN hands out the VIP
-  (`192.168.3.50`); the failover peer must carry the same `address=` lines or it
-  answers with the public CDN (slower, still correct).
+  (`192.168.3.50`); the failover peer carries none of these lines today, so
+  while it answers DNS the cache is bypassed — clients resolve the public CDN
+  (slower, still correct).
 - **Never set `Host` explicitly on a proxied location.** `recommendedProxySettings`
   already sets one, and a second makes nginx reject the upstream request — a
   `400` that comes from the cache itself (measured).

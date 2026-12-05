@@ -17,10 +17,10 @@ description = "Canonical hardware, operational status, network, and agent person
 version = "1.1.0"
 canonical_repo = "https://github.com/shaoyanji/nixconfig"
 total_devices = 41
-active_nix_devices = 16
+active_nix_devices = 15
 active_external_devices = 8
 wip_devices = 0
-preserved_devices = 17
+preserved_devices = 18
 
 # ------------------------------------------------------------------------------
 # 1. CORE SERVERS & INFRASTRUCTURE
@@ -747,8 +747,8 @@ constraints = ["Preserved host; do not target for live deployment."]
 
 [hosts.kellerbench]
 hostname = "kellerbench"
-status = "active"
-status_detail = "In active production as a dedicated benchmark and secondary GameStream rig."
+status = "preserved"
+status_detail = "Preserved as the benchmark and GameStream pattern; not actively deployed — never enrolled in the tailnet, and no LAN name or ledger row since it was built 2026-03-28."
 ci = false
 kind = "nixos"
 arch = "x86_64-linux"
@@ -756,6 +756,7 @@ role = "Headless GameStream & Benchmark Rig"
 category = "gaming-kiosk"
 desktop_environment = "Gamescope Session / Headless"
 users = ["devji"]
+notes = ["Descoped 2026-12-05: the sentinel push was wired but never exercised — no tailnet node, no DNS name and no ledger row. Re-enrolling means joining the tailnet, recording an address and setting status back to active."]
 
 [hosts.kellerbench.hardware]
 model = "Benchmarking Rig"
@@ -766,7 +767,7 @@ storage_type = "SATA SSD"
 storage_layout = "GRUB legacy boot (nodev)"
 
 [hosts.kellerbench.network]
-tailscale = true
+tailscale = false
 ssh_alias = "kellerbench"
 
 [hosts.kellerbench.software]

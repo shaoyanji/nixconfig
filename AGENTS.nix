@@ -8208,29 +8208,35 @@
       };
     };
     sentinel-ledger-eleven-active-hosts-silent = {
-      title = "Sentinel enrollment verified fleet-wide; kellerbench alone cannot push - no tailnet node";
+      title = "Kellerbench descoped: the last sentinel holdout was inventory rot, not a missed push";
       kind = "open";
-      status = "OPEN";
+      status = "DELIVERED";
       priority = "P2";
       date = "2026-12-03";
-      summary = "Re-audited 2026-12-04 in the tree: all 12 non-guckloch wired, guckloch descoped; silence is powered-off design for 7, eisen unproven until next boot. Measured: the tailnet has no kellerbench node even offline while inventory claims tailscale=true - the frieren.lan pin is unreachable. Remaining: rejoin or correct inventory and descope.";
+      summary = "Audited 2026-12-04: all 11 imports plus the delphi hub are healthy; kellerbench alone had no row because it was never on the tailnet while inventory claimed status=active and tailscale=true. Descoped 2026-12-05 in inventory.toml — status preserved, tailscale false — so the ledger gate asks nothing of a host with no address. Re-enrolling reverses those two lines.";
       links = ["sentinel-push-eisen-poseidon-never-arrived" "lumi-sentinel-push-open-2026-12-01"];
       refs = {
         hosts = ["kellerbench"];
         modules = ["modules/profiles/sentinel-push.nix"];
-        tasks = ["checks:sentinel:ledger"];
+        tasks = ["checks:sentinel:ledger" "checks:inventory:compiled"];
       };
       body = ''
-        Verified 2026-12-04: wiring true in the tree - 11 imports
-        plus the delphi hub; powered-off rows self-heal via
-        Persistent. Cause: inventory rot, not a sentinel defect -
-        config dates to "kellerbench built" 2026-03-28, managed=false,
-        no deploy runbook, and inventory itself has tailscale_ip,
-        lan_ip and mac all EMPTY (f46857d7: IPs only for "the seven
-        hosts the tailnet resolves"). No node even offline, so
-        tailscale=true is aspirational - enrollment never finished.
-        Exit: rejoin or descope, inventory corrected; eisen in its
-        linked note.
+        Measured 2026-12-05 from delphi: `getent hosts kellerbench` empty
+        while eisen and frieren resolve, no kellerbench node in
+        `tailscale status`, no ssh config entry, and zero ledger rows ever.
+        The module dates to "kellerbench built" 2026-03-28 and was never
+        deployed (managed=false), so the push wiring was authored, never
+        exercised.
+
+        Cause was inventory, not the sentinel: status=active and
+        tailscale=true described a host that never enrolled. The ledger
+        gate reads status and kind, so the descope is an inventory
+        correction, not a third DESCOPED name beside guckloch.
+
+        Exit met at 2026-12-05: inventory corrected (15 active nixos, 18
+        preserved) and the expected set no longer names kellerbench.
+        Re-enrollment is the reversal: join the tailnet, record an
+        address, status back to active.
       '';
     };
     sentinel-ledger-audit-2026-12-03 = {

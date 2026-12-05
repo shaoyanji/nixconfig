@@ -503,7 +503,7 @@ EVENTS: list[tuple[str, str, str]] = [
         # your application further for this particular role." Two of those sat in
         # `applied` for a day on 2026-11-22 because the subject reads like good
         # news ("An update on your application") and the body matched nothing.
-        r"|regret to inform|not be progressing|not progressing|not be moving forward"
+        r"|regret to inform|not be progressing|not progressing|not (?:be )?mov(?:ing|e) forward"
         r"|nicht berücksichtigen können|nicht beruecksichtigen koennen",
         "Rejected",
     ),

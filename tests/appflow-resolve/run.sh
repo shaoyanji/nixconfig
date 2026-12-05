@@ -61,6 +61,90 @@ check("domain attributes tieto", [row["id"] for row, _ in found], ["tieto-genai"
 found = resolve.candidates("human@example.com", "Application: Senior Solar Asset Manager", "", catalogue, [])
 check("unknown sender has no candidate", [row["id"] for row, _ in found], [])
 
+# --- a label that cannot appear verbatim is still the employer ---------------
+# 2026-12-05, both measured in the live queue. The Anduril interview invite
+# named the employer and the role yet matched three Anduril rows and none of
+# them the applied-for role, because the canonical row's label runs the name
+# together; the DoorDash rejection matched nothing, because the Wolt row keeps
+# its alias in parentheses and the mail only says DoorDash.
+employers = [
+    {"id": "anduril-mse", "company": "Andurilindustries", "role": "Mission Software Engineer", "status": "Applied", "stage": "applied"},
+    {"id": "anduril-nixos", "company": "Anduril Industries", "role": "Senior Embedded NixOS Engineer", "status": "Rejected", "stage": "rejected"},
+    {"id": "anduril-stub", "company": "Anduril", "role": "undiscovered", "status": "Discovered", "stage": "applied"},
+    {"id": "wolt-eu", "company": "Wolt (DoorDash)", "role": "Staff Engineer, EU Infrastructure", "status": "Applied", "stage": "applied"},
+    {"id": "cloudflare-swe", "company": "Cloudflare", "role": "Distributed Systems Engineer", "status": "Applied", "stage": "applied"},
+    {"id": "unive-frontend", "company": "Univé", "role": "IT Specialist Frontend Platform", "status": "Applied", "stage": "applied"},
+    {"id": "energy2market-devops", "company": "Energy2market", "role": "DevOps Engineer", "status": "Lead", "stage": "lead"},
+]
+
+found = resolve.candidates(
+    "Jodie Lazenby <jlazenby@anduril.com>",
+    "Anduril Industries Interview Availability",
+    "Thanks for your interest in the Mission Software Engineer position at Anduril Industries.",
+    employers,
+    [],
+)
+check("run-together label matches its own role", [(row["id"], why) for row, why in found], [("anduril-mse", "company-prefix")])
+check("run-together label is trusted", [row["id"] for row, _ in resolve.trusted(found)], ["anduril-mse"])
+
+found = resolve.candidates(
+    "no-reply@us.greenhouse-mail.io",
+    "DoorDash Application Status",
+    "Thank you for your interest in DoorDash and for taking the time to apply to the Staff Engineer, EU Infrastructure position.",
+    employers,
+    [],
+)
+check("parenthetical alias matches its role", [(row["id"], why) for row, why in found], [("wolt-eu", "company-alias")])
+
+# The two rules are narrow on purpose: a role word alone names no employer, and
+# an alias word inside a longer phrase is not the phrase.
+found = resolve.candidates("human@example.com", "Application received", "Mission accomplished — we will be in touch.", employers, [])
+check("a role word alone claims nothing", [row["id"] for row, _ in found], [])
+
+found = resolve.candidates("human@example.com", "Application: Senior Solar Asset Manager", "Austria based, energy analytics.", employers, [])
+check("an alias word is not the alias phrase", [row["id"] for row, _ in found], [])
+
+# A label variant is read from the headers only: an application letter is the
+# applicant's own prose, where "Cloud-Infrastruktur" is a technology and not
+# Cloudflare. Reading the body for a name fragment attributed self-sent copies
+# to tech-stack twins on 2026-12-05, the first time the rule existed.
+found = resolve.candidates(
+    "Shaoyan Ji <jisifu@gmail.com>",
+    "Application — Senior Software Engineer — Matt Ji",
+    "I run Cloud-Infrastruktur and a thirteen-host fleet in Go.",
+    employers,
+    [],
+)
+check("a label variant in the body is not the employer", [row["id"] for row, _ in found], [])
+
+# A company phrase is a whole phrase, and a run-together label only splits on
+# an employer suffix. Both were measured on the same self-sent letter: "unive"
+# sits inside "university" and "energy" sits at the front of Energy2market.
+found = resolve.candidates(
+    "Shaoyan Ji <jisifu@gmail.com>",
+    "Application — Energy Analyst (Renewable Energy) — Matt Ji",
+    "I hold an MSc in Renewable Energy Management from the University of Freiburg.",
+    employers,
+    [],
+)
+check("a company phrase does not match inside a word", [row["id"] for row, _ in found], [])
+
+found = resolve.candidates(
+    "Shaoyan Ji <jisifu@gmail.com>",
+    "Application — Senior Consultant (Energy & Technology Strategy)",
+    "Dear Hiring Team, I write about energy strategy.",
+    employers,
+    [],
+)
+check("a role word does not split a run-together label", [row["id"] for row, _ in found], [])
+
+# --- the decision wording, not just the noun -------------------------------
+check(
+    "decided to not move forward is a rejection",
+    resolve.sync.detect_event("DoorDash Application Status\nAfter careful consideration, we have decided to not move forward with your application at this time."),
+    ("rejected", "Rejected"),
+)
+
 # --- the model vocabulary is closed ----------------------------------------
 found = resolve.candidates("Hilbert.Pustilnik@pyur.com", "AW: Bewerbung", "", catalogue, [])
 state = "pyur\nAW: Bewerbung\n"

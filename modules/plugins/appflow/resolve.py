@@ -142,6 +142,48 @@ def handoff_reason(sender: str, subject: str, body: str) -> str:
     return ""
 
 
+PARENTHETICAL = re.compile(r"\(([^)]*)\)")
+
+# The words a sweep glues onto an employer when it files a label
+# ("Andurilindustries"). Only these may be split off a run-together name: a
+# split on any word would read "energy2market" as a role that starts with
+# energy, which is how a self-sent Energy Analyst letter claimed an employer.
+EMPLOYER_SUFFIXES = (
+    "industries",
+    "industry",
+    "systems",
+    "technologies",
+    "technology",
+    "solutions",
+    "consulting",
+    "services",
+    "holdings",
+    "ventures",
+    "labs",
+    "group",
+)
+
+
+def alias_phrase(company: str) -> str:
+    """The alias a label keeps in parentheses, as a phrase to look for.
+
+    "Wolt (DoorDash)" is one employer whose mail only ever says DoorDash. The
+    alias is matched as a whole phrase and never as a single word, so a label
+    like "Tietoevry Austria (Tieto Austria)" cannot claim a mail that merely
+    mentions Austria.
+    """
+    return " ".join(company_key(inner) for inner in PARENTHETICAL.findall(company or "") if company_key(inner))
+
+
+def role_words(row: dict) -> set[str]:
+    """Distinctive words of a row's role: what a mail names when it names the job."""
+    return {
+        word
+        for word in fold(row.get("role") or "").split()
+        if len(word) >= 4 and word not in sync.ROLE_WORDS and word not in sync.LEGAL_SUFFIXES
+    }
+
+
 def candidates(sender: str, subject: str, body: str, catalogue: list[dict], linked: list[dict]) -> list[tuple[dict, str]]:
     """Every application this message can plausibly name, in precedence order."""
     found: list[tuple[dict, str]] = []
@@ -157,10 +199,21 @@ def candidates(sender: str, subject: str, body: str, catalogue: list[dict], link
         add(row, "linked")
 
     haystack = fold(f"{sender or ''} {subject or ''} {body or ''}")
+    haystack_words = set(haystack.split())
+    # A label variant is an inference about the employer, so it may only be read
+    # from the headers. An application letter is the applicant's own prose —
+    # "Cloud-Infrastruktur" is a technology there, not Cloudflare — and reading
+    # the body for a name fragment attributed self-sent copies to tech-stack
+    # twins the first time it was tried (2026-12-05).
+    header = fold(f"{sender or ''} {subject or ''}")
+    header_words = set(header.split())
     labels = sender_labels(sender)
     for row in catalogue:
         key = company_key(row.get("company") or "")
-        if key and len(key) >= 4 and key in haystack:
+        # A phrase is a phrase: the bare `in` test matched "unive" inside
+        # "university" and "inform" inside "information", which is how a
+        # self-sent Energy Analyst letter offered Univé as its employer.
+        if key and len(key) >= 4 and re.search(rf"(?<![a-z0-9]){re.escape(key)}(?![a-z0-9])", haystack):
             add(row, "company")
     for row in catalogue:
         tokens = [
@@ -170,6 +223,36 @@ def candidates(sender: str, subject: str, body: str, catalogue: list[dict], link
         ]
         if tokens and labels and any(token in labels for token in tokens):
             add(row, "sender-domain")
+
+    # A label that cannot appear verbatim is still the employer. Two shapes
+    # defeat the phrase test in production: a sweep runs a name together
+    # ("Andurilindustries" where the mail says "Anduril Industries"), and a row
+    # keeps its brand in parentheses ("Wolt (DoorDash)" where the mail only
+    # says DoorDash). Measured 2026-12-05: the Anduril interview invite matched
+    # three Anduril rows by name and none of them the applied-for role, so it
+    # deferred to the model and the interview went unanswered.
+    for row in catalogue:
+        company = row.get("company") or ""
+        alias = alias_phrase(company)
+        if alias and f" {alias} " in f" {header} ":
+            add(row, "company-alias")
+            continue
+        key = company_key(company)
+        if key and " " not in key:
+            for suffix in EMPLOYER_SUFFIXES:
+                core = key[: -len(suffix)] if key.endswith(suffix) else ""
+                if len(core) >= 4 and core in header_words:
+                    add(row, "company-prefix")
+                    break
+
+    # One employer with several rows — the application, its discovery stub, and
+    # another requisition — is not the ambiguity a model should settle: the mail
+    # names the job. When a candidate's role words appear in the message, those
+    # candidates are the answer and the employer-only ones step back. A sender
+    # domain is a lead, so it never outranks a named role.
+    named = [(row, why) for row, why in found if why != "sender-domain" and role_words(row) & haystack_words]
+    if named:
+        return named
     return found
 
 
@@ -178,7 +261,7 @@ def trusted(found: list[tuple[dict, str]]) -> list[tuple[dict, str]]:
     turing.ac.uk matched a record by a word that was not in its name, and both
     engines then picked it over the actual employer. Only a company phrase in
     the message, or an existing link, may be put to the model."""
-    return [(row, why) for row, why in found if why in ("linked", "company")]
+    return [(row, why) for row, why in found if why in ("linked", "company", "company-alias", "company-prefix")]
 
 
 def ask(url: str, state: str, criteria: dict[str, str], timeout: float = 20.0) -> tuple[str, float, float] | None:

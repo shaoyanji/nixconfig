@@ -2159,6 +2159,15 @@ in {
   };
 
   config = lib.mkIf cfg.enable {
+    assertions = [
+      {
+        assertion =
+          cfg.router.enable
+          || (cfg.settings.agents.primary.model_provider or "custom.hermes_jev_router") != "custom.hermes_jev_router";
+        message = "programs.zeroclaw-user.router.enable = false requires setting programs.zeroclaw-user.settings.agents.primary.model_provider (and matching providers.models.*) to a non-router provider.";
+      }
+    ];
+
     home.packages = [
       cfg.package
       agentTmuxCap

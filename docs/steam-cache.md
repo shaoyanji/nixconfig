@@ -261,6 +261,14 @@ One trap paid for on the way: the script's `used_bytes` must not pipe through
 `awk`, which is gawk and therefore absent from `runtimeInputs`; the empty output
 then made `jq --argjson` reject it, and the unit failed with an empty baseline
 rather than a number. Anything the script shells out to has to be in that list.
+
+A baseline counts as this run's only while it is younger than `prefill.maxRuntime`
+plus ten minutes: the baseline and record units are pulled in by the same
+transaction as the fill, so that window *is* the fill. The bound is derived from
+`prefill.maxRuntime` in the module, never restated as a constant — a fixed hour
+discarded the numbers of every run that reached its cap (2026-12-03:
+`baseline_age_s: 4523`, `reason: stale-baseline`, on a 75 minute run).
+
 The newest line is projected into `/sentinel/status.json` as `prefill` when a host
 points `services.fleetSentinel.prefillRuns` at the same path — frieren does.
 

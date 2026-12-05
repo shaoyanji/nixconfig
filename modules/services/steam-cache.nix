@@ -51,6 +51,34 @@
     nscd = pkgs.runCommandLocal "steam-prefill-empty-nscd" {} "mkdir -p $out";
   };
 
+  timespanSeconds = span: let
+    unitSeconds = {
+      s = 1;
+      m = 60;
+      h = 3600;
+      d = 86400;
+    };
+    one = part: let
+      m = builtins.match "([0-9]+)([smhd]?)" part;
+    in
+      if m == null
+      then throw "services.steamCache: prefill.maxRuntime \"${span}\" is not a time span this module can read"
+      else
+        (builtins.fromJSON (builtins.elemAt m 0))
+        * (
+          if builtins.elemAt m 1 == ""
+          then 1
+          else unitSeconds.${builtins.elemAt m 1}
+        );
+    parts = lib.filter (p: p != "") (lib.splitString " " span);
+  in
+    if parts == []
+    then throw "services.steamCache: prefill.maxRuntime is empty"
+    else lib.foldl' (total: part: total + one part) 0 parts;
+
+  # The fill's window plus overhead — `docs/steam-cache.md` ("Every run records its own numbers").
+  baselineMaxAge = timespanSeconds cfg.prefill.maxRuntime + 600;
+
   # Growth and WAN per run, and why the progress line and `du` are not them:
   # `docs/steam-cache.md` ("Every run records its own numbers").
   recorder = pkgs.writeShellApplication {
@@ -64,7 +92,7 @@
       ledger="${cfg.prefill.ledger}"
       cache="${cfg.cacheDir}"
       # A baseline older than this is not this run's; see the record branch.
-      baseline_max_age=3600
+      baseline_max_age=${toString baselineMaxAge}
 
       now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 

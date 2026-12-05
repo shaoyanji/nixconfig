@@ -4281,7 +4281,7 @@
       date = "2026-10-28";
       priority = "P3";
       links = ["exp-127"];
-      summary = "Audited 2026-12-05: the 02:00 fill gets its 6h only on nights the 04:00 `nixos-upgrade` does not reboot — on 12-04 it rebooted at 04:14 and SIGTERMed the run after 2h13m, taking the record unit with it. Any run over an hour is also dropped as `stale-baseline`, so no long fill is ever measured.";
+      summary = "Audited 2026-12-05: the 02:00 fill gets its 6h only on nights the 04:00 `nixos-upgrade` does not reboot — on 12-04 it rebooted at 04:14 and SIGTERMed the run after 2h13m, taking the record unit with it. The `stale-baseline` guard dropped every run longer than an hour; it is derived from `prefill.maxRuntime` since 2026-12-05, so a filled window is measured.";
       refs = {
         hosts = ["frieren"];
         modules = ["modules/services/steam-cache.nix"];
@@ -4302,6 +4302,7 @@
           numbers, which is every fill that does real work.
         - **12-05 at 03:56:** 59 % after 1h54m; 17.2 GB from Valve, tier 109.418 -> 109.490 GB
           (+72 MB), with the cache already over `maxSize = "100g"`. It churns, it does not store.
+        - **Landed:** the guard is `prefill.maxRuntime` + 10 min at build time (frieren: `baseline_max_age=22200`).
         - `docs/steam-cache.md` gave the cap as `6h` in one section and "3 h" in "What a run
           costs"; corrected in place.
 

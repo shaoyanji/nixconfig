@@ -5,6 +5,7 @@ pkgs.writeShellApplication {
   runtimeInputs = with pkgs; [
     coreutils
     curl
+    findutils
     jq
     procps
     swaybg

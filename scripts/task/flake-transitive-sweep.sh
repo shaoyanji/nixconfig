@@ -14,10 +14,17 @@
 # rev is pinned by their parent flake's own lock are PINNED
 # (informational — they move when the parent root input updates).
 #
+# Two root pins are deliberate holds, not drift: nixpkgs-netbook and
+# nixpkgs-nvidia carry named exits in the AGENTS.nix note
+# `nixpkgs-pins-are-holds-2026-12-05`. `check` reports them as HOLD and
+# does not fail on them; `update` refuses to move either one unless its
+# path is named on the command line, which is how the exit is taken.
+#
 # Usage:
 #   flake-transitive-sweep.sh check            # read-only sweep; exit 1 on drift
 #   flake-transitive-sweep.sh update [path…]   # nix flake update each drifted path
-#                                              # (optional path filter, e.g. dms/dank-qml-common)
+#                                              # (optional path filter, e.g. dms/dank-qml-common;
+#                                              # a named hold moves only when named)
 #
 # Env:
 #   GITHUB_TOKEN  optional; used for GitHub API auth (avoids rate limits)
@@ -35,6 +42,14 @@ fi
 
 FLAKE_DIR="$(git rev-parse --show-toplevel)"
 LOCK="${FLAKE_DIR}/flake.lock"
+
+# Deliberate holds, keyed by their path in the lock graph. Both pin an exact
+# rev in flake.nix and must not move with a batch; the named exit that lifts
+# each one lives in the AGENTS.nix note `nixpkgs-pins-are-holds-2026-12-05`.
+declare -A HOLD_REASON=(
+  [nixpkgs-netbook]="upstream removed the scripted initrd; exit: systemd-initrd proven booting on netbook"
+  [nixpkgs-nvidia]="kernel+driver bump as one pair; exit: verified on one nvidia host, its own commit"
+)
 
 # ── BFS over the lock graph from root ────────────────────────────────
 # Follows edges ("nixpkgs": ["nixpkgs"]) do NOT extend the input path —
@@ -86,12 +101,18 @@ upstream_head() {
 }
 
 drifted=()  # path|node|upstream rows
+held=()
 failed=()
 ok=0
 for node in "${queue[@]}"; do
   [ "$node" = "root" ] && continue
   path="${path_of[$node]}"
   [ -z "$path" ] && continue # nodes reachable only via follows: nothing to update
+  if [ -n "${HOLD_REASON[$path]:-}" ]; then
+    echo "HOLD  ${path} (deliberate hold — ${HOLD_REASON[$path]})"
+    held+=("$path")
+    continue
+  fi
   row="$(jq -rn --arg n "$node" --argjson l "$(cat "$LOCK")" '
     ($l.nodes[$n].original // null) as $o
     | select($o != null)
@@ -155,7 +176,7 @@ else
 fi
 
 echo
-echo "Summary: ${ok} current, ${#movable[@]} drifted, ${#pinned[@]} parent-pinned, ${#failed[@]} lookup-failed (${#queue[@]}-1 lock nodes scanned)"
+echo "Summary: ${ok} current, ${#movable[@]} drifted, ${#pinned[@]} parent-pinned, ${#held[@]} held, ${#failed[@]} lookup-failed (${#queue[@]}-1 lock nodes scanned)"
 
 case "$MODE" in
 check)
@@ -163,9 +184,25 @@ check)
     echo "Run 'task dev:flake:update-transitive' to advance the drifted pins."
     exit 1
   fi
+  if [ "${#held[@]}" -gt 0 ]; then
+    echo "Held (deliberate, not drift): ${held[*]} — exits in 'task ops:notes:show ID=nixpkgs-pins-are-holds-2026-12-05'."
+  fi
   echo "All updatable transitive inputs current."
   ;;
 update)
+  # A hold moves only when its path is named explicitly on this command line.
+  for p in "${held[@]}"; do
+    named=0
+    for want in "$@"; do
+      [ "$want" = "$p" ] && named=1
+    done
+    if [ "$named" = 1 ]; then
+      movable+=("$p")
+      echo "HOLD  ${p} (named explicitly — moving it, as its exit requires)"
+    else
+      echo "HOLD  ${p} (refusing — deliberate hold; name it explicitly to move it)"
+    fi
+  done
   if [ "${#movable[@]}" -eq 0 ]; then
     echo "Nothing to update."
     exit 0

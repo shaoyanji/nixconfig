@@ -358,6 +358,29 @@ def recency(value: str) -> int | None:
         return None
 
 
+# The parser each board is expected to answer through. A board that yields not
+# one in-lane card has drifted markup, not an empty market: Stepstone read 61
+# named ads as unnamed on 2026-12-05a and berlinstartupjobs lost its separator
+# the same week, both silent until someone read the reject pile.
+BOARD_PARSERS = {
+    "germantechjobs": "the rss `@`-title match",
+    "weworkremotely": "the rss `company: title` split",
+    "remoteok": "the api position entries",
+    "berlinstartupjobs": "bsj_card",
+    "arbeitnow": "the company_name entries",
+    "linkedin": "the guest-search card regex",
+    "jobsch": "jobsch_card",
+    "stepstone": "stepstone_company",
+}
+
+
+def zero_lane_boards(boards: set[str], rows: list[dict], in_lane) -> list[str]:
+    """The requested boards that produced not one in-lane card. Age is not a
+    parse question, so the count runs before the recency filter."""
+    healthy = {r["board"] for r in rows if in_lane(r)}
+    return sorted(b for b in boards if b in BOARD_PARSERS and b not in healthy)
+
+
 def parse_boards(
     boards: set[str],
     stepstone_searches: list[tuple[str, str]],
@@ -705,6 +728,16 @@ def self_test() -> int:
     check("umlauts: für and fuer agree", norm("für"), norm("fuer"))
     check("age: a date-only stamp parses (LinkedIn emits this)", recency("2026-11-19") is not None, True)
     check("age: last week counts as seven days", recency("Last week"), 7)
+    lane_probe = lambda r: "devops" in r["title"].lower()
+    check("alarm: a zero-row board is named, a healthy one is not",
+          zero_lane_boards({"stepstone", "jobsch"},
+                           [dict(board="stepstone", title="Accountant"),
+                            dict(board="jobsch", title="DevOps Engineer")],
+                           lane_probe),
+          ["stepstone"])
+    check("alarm: a board with an in-lane card reads healthy",
+          zero_lane_boards({"stepstone"}, [dict(board="stepstone", title="DevOps Engineer")], lane_probe),
+          [])
     print(f"{total - failures}/{total} passed")
     return 1 if failures else 0
 
@@ -825,7 +858,15 @@ def main() -> int:
         )
     else:
         print(text)
-    return 0
+    zero = zero_lane_boards(boards, rows, in_lane)
+    for board in zero:
+        print(
+            f"jobsearch-sweep: ALARM — {board} parsed zero in-lane cards;"
+            f" the expected parser is {BOARD_PARSERS[board]}: the markup"
+            f" drifted, this is not an empty market",
+            file=sys.stderr,
+        )
+    return 1 if zero else 0
 
 
 if __name__ == "__main__":

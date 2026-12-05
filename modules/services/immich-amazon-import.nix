@@ -138,7 +138,12 @@
       fi
     done
     awk '!seen[$0]++' "$work/all.ids" > "$work/manifest.ids"
-    awk 'NR == FNR { seen[$0] = 1; next } !seen[$0]' "$state_file" "$work/manifest.ids" > "$work/new.ids"
+    # An empty first file makes awk read the second as file one: 0 new forever.
+    if [ -s "$state_file" ]; then
+      awk 'NR == FNR { seen[$0] = 1; next } !seen[$0]' "$state_file" "$work/manifest.ids" > "$work/new.ids"
+    else
+      cp "$work/manifest.ids" "$work/new.ids"
+    fi
 
     new_count=$(awk 'END { print NR }' "$work/new.ids")
     echo "immich-amazon-import: $new_count new media node(s), budget $budget_bytes bytes" >&2

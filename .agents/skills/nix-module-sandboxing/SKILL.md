@@ -66,6 +66,13 @@ must own every directory it needs, all the way down from a path that exists.
    list each one, `pkgs.gawk` included. A shell that exists on the host is not
    evidence the unit can see it.
 
+6. **`awk 'NR == FNR ...'` with an empty first file.** On a first run the
+   "already seen" file is empty, NR keeps counting across files, so the second
+   file's first line also satisfies `NR == FNR` and awk treats the whole file as
+   seen. The service then reports `0 new` forever with a valid manifest on disk.
+   Guard with `[ -s "$state_file" ]` and copy the input when it is empty, rather
+   than trusting the one-liner on both sides of the first run.
+
 ## Never swallow the CLI's stderr
 
 `tool --json > out.json 2>/dev/null || rc=$?` throws away the only sentence that

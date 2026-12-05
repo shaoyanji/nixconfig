@@ -4221,26 +4221,39 @@
     };
 
     open-manual-steam-fill = {
-      title = "The nightly prefill window is redundant once fills are operator-driven";
+      title = "The prefill window ends at the 04:14 upgrade reboot, and the ledger cannot see it";
       kind = "open";
       status = "OPEN";
       date = "2026-10-28";
       priority = "P3";
       links = ["exp-127"];
-      summary = "`steam-cache.prefill` fills the LAN cache at 02:00 by default (5 h cap), while the operator now fills by hand against the same cache. Two owners of one download window compete for the line.";
+      summary = "Audited 2026-12-05: the 02:00 fill is not capped at 08:00 — `nixos-upgrade` (04:00) reboots the host at ~04:14 and SIGTERMs the run after ~2h13m, and the non-persistent timer resumes nothing. The record unit dies with the host, and any run over an hour is dropped as `stale-baseline`, so no cold fill is ever measured.";
       refs = {
         hosts = ["frieren"];
         modules = ["modules/services/steam-cache.nix"];
         tasks = ["checks:host"];
       };
       body = ''
-        **Decision pending.** The operator fills Dota (and the next title) manually, watching the
-        line; the timer then only adds a second unattended window against the same WAN.
+        **Audit 2026-12-05, frieren.** The `6h` maxRuntime is never reached; a reboot is the ceiling.
 
-        **Exit.** Either delete the timer (`prefill.enable = false` and the calendar) once manual
-        fills are the habit, or keep it and record why the unattended window still earns its
-        bandwidth. Not both: the measured cost of two fills racing is the Dota accept failure of
-        2026-10-28.
+        - **12-04:** fill started 02:01:16, `SIGTERM` at 04:14:40 (`status=143`) while
+          `nixos-upgrade` had scheduled the reboot for 04:14:26; boot 04:18:43. 2h13m, 30.5 GB in.
+        - **No record:** `steam-prefill-record` died with the host, so `runs.jsonl` has no 12-04
+          line at all, and the non-persistent timer started nothing after boot.
+        - **12-03:** a 75 min run *was* recorded and then discarded — `reason: stale-baseline`,
+          `baseline_age_s: 4523`, against a 3600 s guard. Every fill longer than an hour loses its
+          numbers, which is every fill that does real work.
+        - **12-05 (live at 03:56):** 59 % after 1h54m; 17.2 GB from Valve, tier 109.418 -> 109.490 GB
+          (+72 MB), with the cache already over `maxSize = "100g"`. It churns, it does not store.
+        - `docs/steam-cache.md` gave the cap as `6h` in one section and "3 h" in "What a run
+          costs"; both are moot while the reboot is the boundary.
+
+        **Decision pending.** The operator fills Dota by hand; the timer adds a second unattended
+        window against the same WAN — and that window ends in a reboot, unmeasured.
+
+        **Exit.** Delete the timer (`prefill.enable = false`), or move the window clear of 04:00,
+        let the record unit measure the whole run (bound from `maxRuntime`, not 3600 s), and record
+        why the unattended window still earns the line. Not both owners.
       '';
     };
 

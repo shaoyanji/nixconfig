@@ -49,11 +49,14 @@ if [ -z "$targets" ]; then
   exit 0
 fi
 
+. "$ROOT/scripts/task/lib/pane-redact.sh"
+pane_redact_init
+
 capture_pane() {
   # `awk NF`, not `grep -v '^$'`: freebuff's composer box draws full-width rows of
   # spaces, and those count as non-empty lines for grep — eleven of them push the
   # `working... Ns` line out of the 12-line window and a working pane reads IDLE.
-  tmux capture-pane -t "$1" -p 2>/dev/null | awk 'NF' | tail -n 12
+  tmux capture-pane -t "$1" -p 2>/dev/null | awk 'NF' | tail -n 12 | pane_redact
 }
 
 busy_re='working\.\.\.|working\.\.|■ Esc|esc twice to interrupt|running command|running \(|Thinking ·|Running tools ·|Typing ·|editing files|running tools'
@@ -249,7 +252,7 @@ remote_capture() {
   raw=$(timeout -k 2 8 "${ssh_argv[@]}" 2>/dev/null)
   rc=$?
   [ "$rc" = 0 ] || return "$rc"
-  printf '%s\n' "$raw" | awk 'NF' | tail -n 12
+  printf '%s\n' "$raw" | awk 'NF' | tail -n 12 | pane_redact
 }
 
 remote_state() {

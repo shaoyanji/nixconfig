@@ -85,6 +85,7 @@ tasks:
       - task: checks:units:home:test
       - task: checks:pane-backoff:test
       - task: checks:pane-nudge:test
+      - task: checks:pane-redact:test
       - task: checks:pane-watch:test
       - task: checks:fleetpane:test
       - task: checks:pre-push:test
@@ -1880,6 +1881,19 @@ tasks:
       an unknown window exits 1.
     cmds:
       - bash tests/pane-nudge/run.sh
+
+  checks:pane-redact:test:
+    desc: "Regression fixture for pane-redact (exact sops values, token shapes, degraded mode, capture integration)"
+    summary: >
+      Pins the one filter every pane capture path shares: exact leaf values
+      from the sops-decrypted secrets files redact literally (nested keys and
+      multi-line blocks too), values under 8 characters stay untouched, token
+      shapes (age secret keys, OpenAI, GitHub, Telegram, Slack, JWT) redact
+      even when no secrets file decrypts, agent TUI marker lines pass
+      byte-identical so pane-watch classification survives, and agents-tmux
+      show emits redacted output against a stub tmux. Exit 0 = every case held.
+    cmds:
+      - bash tests/pane-redact/run.sh
 
   checks:pane-watch:test:
     desc: "Regression fixture for pane-watch (idle/busy/unknown, ssh TUI versus raw shell, TMUX_TMPDIR)"

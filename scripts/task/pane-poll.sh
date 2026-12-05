@@ -23,6 +23,9 @@ fi
 n=$(jq '.live | length' <<<"$out")
 [ "${n:-0}" -gt 0 ] || { echo "pane-poll: nothing live"; exit 1; }
 
+. "$ROOT/scripts/task/lib/pane-redact.sh"
+pane_redact_init
+
 now=$(date +%s)
 printf 'SUBJECT | SRC | OUTCOME | AGE | TEXT\n'
 jq -r '.live[] | [.subj, .src, .kind, .ts, .text] | @tsv' <<<"$out" |
@@ -31,4 +34,4 @@ jq -r '.live[] | [.subj, .src, .kind, .ts, .text] | @tsv' <<<"$out" |
     epoch=$(date -u -d "${ts}:00" +%s 2>/dev/null || echo "$now")
     age=$(( (now - epoch) / 60 ))
     printf '%s | %s | %s | %sm | %.60s\n' "$subj" "$src" "$kind" "$age" "$text"
-  done
+  done | pane_redact

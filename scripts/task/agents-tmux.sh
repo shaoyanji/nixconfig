@@ -41,7 +41,9 @@ case "${1:-list}" in
     lines="${3:-40}"
     target=$(resolve "$name")
     [ -n "$target" ] || die "no pane named or titled '$name' (try: agents-tmux.sh list)"
-    tmux capture-pane -p -S "-${lines}" -t "$target"
+    . "$(dirname "${BASH_SOURCE[0]}")/lib/pane-redact.sh"
+    pane_redact_init
+    tmux capture-pane -p -S "-${lines}" -t "$target" | pane_redact
     ;;
   *) die "usage: agents-tmux.sh [list | show <name> [lines]]" ;;
 esac

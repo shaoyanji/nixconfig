@@ -161,6 +161,7 @@
     "checks:live-leg" = "leaf";
     "checks:pre-push:test" = "leaf";
     "checks:pane-nudge:test" = "leaf";
+    "checks:pane-redact:test" = "leaf";
     "checks:pane-watch:test" = "leaf";
     "checks:paperless:watchdog" = "leaf";
     "checks:portfolio" = "leaf";

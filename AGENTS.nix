@@ -1348,6 +1348,34 @@
         Gates: eisen guckloch cassini lumi schneeeule demo; frozen nixpkgs-nvidia/nixpkgs-netbook. Exit: one PR per batch.
       '';
     };
+    nixpkgs-pins-are-holds-2026-12-05 = {
+      title = "nixpkgs-netbook and nixpkgs-nvidia are deliberate holds, not drift";
+      kind = "open";
+      status = "OPEN";
+      priority = "P3";
+      date = "2026-12-05";
+      summary = "The drift measurement reads both pins as movable (netbook 98d, nvidia 18.6d); both are deliberate holds with named exits, and an update lane must not move them with the batch.";
+      links = ["transitive-flake-drift"];
+      refs = {
+        hosts = ["netbook"];
+        modules = ["flake.nix"];
+        tasks = ["dev:flake:update-transitive"];
+        docs = [".agents/deploy/hosts/netbook.md"];
+      };
+      body = ''
+        **netbook** — pinned at c5c4a43 because upstream removed the scripted initrd
+        (`boot.initrd.systemd.enable` is mkRemovedOptionModule now), and scripted
+        stage-1 is the only variant this eMMC boots (gen 50 vs 51 in the deploy
+        doc). Exit: systemd-initrd proven booting on the hardware, then move the pin.
+        **nvidia** — pinned at e21fec3 because kernel and driver move as one pair
+        via `nvidiaPkgs` (flake/module-sets.nix); the pin is the rev the fleet last
+        ran. Exit: a paired kernel+driver bump verified on one nvidia host, moved
+        with `nix flake update nixpkgs-nvidia` as its own commit, never in a batch.
+        Both urls pin exact revs in flake.nix; the drift probe (ls-remote vs locked)
+        cannot tell a hold from neglect — this note is the difference.
+      '';
+    };
+
     mosquitto-auth = {
       title = "Mosquitto auth before the first device";
       kind = "open";

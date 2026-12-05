@@ -2,8 +2,10 @@
 
 The dated, one-time procedure for bringing delphi up from a fresh Always Free
 instance, moved out of [`.agents/deploy/hosts/delphi.md`](../.agents/deploy/hosts/delphi.md)
-when that runbook hit its 400-line budget. The live parts of delphi — guest layer,
-tailnet mounts, the two compiled surfaces, the traps — stay there.
+when that runbook hit its 400-line budget. What a running delphi serves — the tailnet
+mounts, the offloaded services, the Gemini capsule, the two compiled surfaces — is
+[`docs/delphi-runtime.md`](delphi-runtime.md); reaching the host stays the runbook's
+job.
 
 Phases, in order: 0 facts · 1 sops bootstrap · 2 install · 3 first-boot repairs ·
 4 cloud-side work no config can do · 4d the `10.99.0.53` failover pair ·

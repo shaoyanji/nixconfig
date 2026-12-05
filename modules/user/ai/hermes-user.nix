@@ -1,6 +1,7 @@
 # hermes — Nous Research's self-improving agent, frieren user-space persona.
 # The cascade it belongs to and what never ran: note hermes-tier3-never-ran.
 {
+  self,
   lib,
   config,
   pkgs,
@@ -119,8 +120,8 @@
   };
 in {
   imports = [
-    ./firecrawl-local.nix
-    ./mcp-node-deps.nix
+    self.modules."user.ai.firecrawl-local"
+    self.modules."user.ai.mcp-node-deps"
   ];
 
   options.programs.hermes-user = {

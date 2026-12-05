@@ -37,7 +37,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           submodules: false
           fetch-depth: 1
@@ -118,7 +118,7 @@ jobs:
           (github.event_name == 'push' ||
            (github.event_name == 'workflow_dispatch' && inputs.action == 'apply'))
         id: deploy-acl
-        uses: tailscale/gitops-acl-action@v1
+        uses: tailscale/gitops-acl-action@5a4a17f5708e9bf96f4ee915a95e9f83c2eebe1a # v1
         with:
           policy-file: modules/config/tailnet-policy.hujson
           tailnet: ${{ secrets.TS_TAILNET }}
@@ -134,7 +134,7 @@ jobs:
           (github.event_name == 'pull_request' ||
            (github.event_name == 'workflow_dispatch' && inputs.action != 'apply'))
         id: test-acl
-        uses: tailscale/gitops-acl-action@v1
+        uses: tailscale/gitops-acl-action@5a4a17f5708e9bf96f4ee915a95e9f83c2eebe1a # v1
         with:
           policy-file: modules/config/tailnet-policy.hujson
           tailnet: ${{ secrets.TS_TAILNET }}

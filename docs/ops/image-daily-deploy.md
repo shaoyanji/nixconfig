@@ -4,7 +4,7 @@ The image pipeline ships to exactly one host: frieren's `image-daily-slot-1..4`
 systemd timers (`hosts/frieren/infra-stack.nix`). The slot wrappers bake
 `daily=<store>/scripts/task/image-daily.sh` into the store at build time, so a
 script change is only live after a nixos-rebuild — a push to main alone changes
-nothing the timers run. Manual `task images:*` calls read the checkout directly
+nothing the timers run. Manual `images:` task calls read the checkout directly
 and are not the thing being deployed.
 
 ## plan
@@ -21,7 +21,7 @@ The plan is what tells you the slot units get new store paths — look for the
 
 ## apply
 
-`infra:deploy` applies the same plan it printed; on frieren the switch is
+`infra:deploy:host:*` applies the same plan it printed; on frieren the switch is
 `nixos-rebuild` on the host itself. One rebuild at a time — never retry-loop.
 
 ## validate

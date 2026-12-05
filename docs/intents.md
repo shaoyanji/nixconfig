@@ -30,7 +30,7 @@ The refusal classes are the point: a `drive` lane admitting a `chain-change` is
 names the paths it would not cover; a lane providing a kind whose `place` it
 cannot reach is `capReachMisses` — refused at the gate and at `admit`.
 Placement is [[flake/policies.nix#work-places-where-it-costs]]: frieren's
-disk is not a build farm, so anything spending local disk IO goes to clanker. Vera is not yet an intent `place`; use `task vera:*` directly for its language sandbox until a measured route exists.
+disk is not a build farm, so anything spending local disk IO goes to clanker. Vera is not yet an intent `place`; use the `vera:` tasks directly for its language sandbox until a measured route exists.
 
 ## Reading it
 

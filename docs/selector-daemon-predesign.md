@@ -107,7 +107,7 @@ a *small* dataset, which is the argument against training from scratch.
 
 ## 6. Model
 
-- **v0 — grammar only, `p = 1`.** `task q:notes STATUS=OPEN TOUCHES=sops`. If this
+- **v0 — grammar only, `p = 1`.** a `q:notes` verb taking `STATUS=OPEN TOUCHES=sops`. If this
   clears the gate, stop: the model is decoration. Build this first, always.
 - **v1 — fine-tune, not pre-train.** A 17–22 M sentence encoder
   (all-MiniLM-L6-v2 / bge-micro class) as a classifier over the closed label space

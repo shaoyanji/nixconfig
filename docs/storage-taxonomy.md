@@ -44,7 +44,7 @@ the writer, `task data:audit` the check, and neither is advisory: a widened mode
 is a finding, not a preference. [[flake/policies.nix#private-trees-restricted]]
 
 Secrets themselves are **not** stored in the taxonomy. `modules/secrets.yaml`
-(SOPS) is canonical; TOTP lives under `.cloak` (`task dev:cloak:*`); the master
+(SOPS) is canonical; TOTP lives under `.cloak` (the `dev:cloak:` tasks); the master
 key is `id_ed25519` at `0600` in `security/`, published encrypted as
 `id_ed25519.age` to the fleet age keys. `security/gist.nu` is the universal
 NuShell fallback: it finds `apikeys.yaml` in the standard workspaces and decrypts

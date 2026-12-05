@@ -1152,7 +1152,7 @@ tasks:
       `internal: true`, MATCH arity, desc/summary budgets, and an exit code a
       summary promises but its script never emits. The name set must equal
       `task --list-all --json`, the fixture must fire every bucket, and every
-      `task <name>` citation on docs/agent-contract.md must resolve.
+      citation on a live docs page must resolve.
 
       Exit 0 = clean, 1 = violation or drift, 2 = unreadable. ~1 s, no eval.
     cmds:

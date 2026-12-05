@@ -94,7 +94,7 @@ Writes `BLOG_REPO/_posts/YYYY-MM-DD-<slug>.md` in the blog's own front matter
 copied verbatim, then stops. Default checkout is `~/Documents/shaoyanji.is-a.dev`;
 `BLOG_REPO=` points elsewhere, `BLOG_AUTHOR=` overrides the blog's `matt`
 default. Categories and tags are that blog's vocabulary — set them there
-(`task post`) — and a `tags:` line in the idea frontmatter is carried across.
+(the blog repo's own post task) — and a `tags:` line in the idea frontmatter is carried across.
 
 It never commits and never pushes: that repo's CI deploys on push, so
 publication stays an operator decision, and an unattended run cannot make it.

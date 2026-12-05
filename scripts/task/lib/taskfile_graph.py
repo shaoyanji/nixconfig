@@ -16,7 +16,7 @@ Modes
              dispatcher (`toolcall.sh`), the registry (`q.sh tasks`) and the edge
              checker use
   names      one name per line, for the parity diff against go-task
-  citations  backticked `task <name>` citations in docs/agent-contract.md that name
+  citations  backticked task citations across live docs pages that name
              nothing; exit 1 when there are any
 
 Exit: 0 the graph was read · 1 yq could not parse a file (or a dangling citation)
@@ -595,25 +595,47 @@ def build() -> dict:
 
 
 CONTRACT_PAGE = "docs/agent-contract.md"
+DOCS_DIR = "docs"
+# Superseded narrative is a historical record: a citation there names the task
+# as it was the day the page was written, and rewriting history is not a fix.
+HISTORY_DIR = os.path.join("docs", "history")
+# A bare backticked token is a citation only when it is shaped like a task path
+# AND its first segment is a namespace the graph really has — `host:port` and
+# `go:embed` are key:value data and directives, not citations.
+BARE_TOKEN = re.compile(r"^[a-z][a-z0-9-]+(:[a-z0-9-]+)+$")
+
+
+def _doc_pages() -> list[str]:
+    base = os.path.join(ROOT, DOCS_DIR)
+    pages = []
+    for dirpath, _dirs, files in os.walk(base):
+        for fn in sorted(files):
+            if not fn.endswith(".md"):
+                continue
+            path = os.path.join(dirpath, fn)
+            if os.path.relpath(path, ROOT).startswith(HISTORY_DIR + os.sep):
+                continue
+            pages.append(path)
+    return pages
 
 
 def citations(graph: dict) -> list[str]:
-    """Backticked `task <name>` citations on the contract page that name nothing.
+    """Backticked task citations on live docs pages that name nothing.
 
     This was the policy `contract-tasks-resolve` in `flake/policies.nix`, which
     read the name set out of `lib/taskfile.nix` at eval time. A citation to a task
     nobody can run is worse than no citation — it makes the door look closed — so
     the rule stays, with the graph that can answer it.
 
-    A wildcard shard resolves by its static prefix (`find:<word>` -> `find:*`).
+    Two citation forms resolve: the prefixed `` `task <name>` `` and the bare
+    `` `<name>` `` when the token is task-shaped and rooted in a real namespace
+    (`infra:deploy` reads as a task whether or not the writer typed the prefix).
+    A wildcard shard resolves by its static prefix (`find:<word>` -> `find:*`),
+    and docs/history is out of scope because superseded narrative is a record.
     """
-    try:
-        with open(os.path.join(ROOT, CONTRACT_PAGE), encoding="utf-8") as fh:
-            text = fh.read()
-    except OSError:
-        return []
     names = set(graph["names"])
     wildcards = [n for n in graph["names"] if "*" in n]
+    namespaces = {n.split(":", 1)[0] for n in names}
 
     def resolves(name: str) -> bool:
         if name in names:
@@ -621,18 +643,37 @@ def citations(graph: dict) -> list[str]:
         return any(w.split("*")[0] in name for w in wildcards)
 
     unknown = []
-    for segment in text.split("`"):
-        if not segment.startswith("task "):
+    for page in _doc_pages():
+        try:
+            with open(page, encoding="utf-8") as fh:
+                text = fh.read()
+        except OSError:
             continue
-        name = segment[len("task ") :].split(" ", 1)[0]
-        # A flag (`task --list-all`) and a placeholder (`task <name>`, `task X`)
-        # are not citations of a task; only a name that claims to be one is.
-        if not name or name.startswith("-") or name.startswith("<"):
-            continue
-        if name in ("X", "NAME") or "…" in name:
-            continue
-        if not resolves(name) and name not in unknown:
-            unknown.append(name)
+        for segment in text.split("`"):
+            if segment.startswith("task "):
+                match = re.match(r"task\s+(\S+)", segment)
+                if not match:
+                    continue
+                name = match.group(1)
+                # A flag (`task --list-all`), a placeholder (`task <name>`), a
+                # template (`ops:kg[:host]`) and a VAR assignment form are not
+                # citations of a task; only a name that claims to be one is.
+                if not name or name.startswith("-") or name.startswith("<"):
+                    continue
+                if name in ("X", "NAME") or "…" in name:
+                    continue
+                if "[" in name or "]" in name or "=" in name:
+                    continue
+                if not re.match(r"^[a-z0-9][a-z0-9:_.-]*\*?$", name):
+                    continue
+            elif BARE_TOKEN.match(segment.strip()):
+                name = segment.strip()
+                if name.split(":", 1)[0] not in namespaces:
+                    continue
+            else:
+                continue
+            if not resolves(name) and name not in unknown:
+                unknown.append(name)
     return unknown
 
 

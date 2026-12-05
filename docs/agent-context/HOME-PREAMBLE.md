@@ -130,7 +130,7 @@ coordination signal, and the compiled chain (`AGENTS.nix` notes +
 
 1. **Coordination** — `task agents:xs:list Q="…"`. Append-only; authority for who is doing what.
 2. **Design record** — `task ops:notes:near Q="<intent>"`, then `:lineage`. Schema-gated, a graph node.
-3. **Structure** — `task ops:kg:*` ("what touches X"); prose search via `qmd`.
+3. **Structure** — `task ops:kg` ("what touches X"); prose search via `qmd`.
 4. **Personal prose** — the Obsidian vault (`/Volumes/data/Obsidian-Git-Sync`). Zettels, never repo facts.
 5. **Deep consult** — mem0 + supermemory (keys in hermes.env), Jev-selected. Advisory, never authority.
 6. **Scratch** — `ai-memory`: no schema, not in `.#knowledgeGraph`, no unit for its `:49374` server. Never authority for a repo fact.

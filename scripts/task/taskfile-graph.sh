@@ -77,7 +77,7 @@ if [ -n "${mismatch//[$'\n\t ']/}" ]; then
   fixture_fail=1
 fi
 
-# --- the contract page cites only tasks the graph has -------------------------
+# --- live docs pages cite only tasks the graph has ----------------------------
 cite_fail=0
 cite_report=""
 if ! cite_report=$(compile citations 2>"$work/cite.err"); then
@@ -140,12 +140,12 @@ else
 fi
 
 if [ "$cite_fail" -ne 0 ]; then
-  echo "== contract page =="
+  echo "== docs citations =="
   echo "  $cite_report"
   echo "  A citation nobody can run makes the door look closed: name a real task,"
   echo "  or a wildcard shard whose prefix matches."
 else
-  echo "== contract page: every 'task <name>' citation resolves =="
+  echo "== docs citations: every citation on a live page resolves =="
 fi
 
 if [ "$drift" -ne 0 ]; then

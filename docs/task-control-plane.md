@@ -247,12 +247,12 @@ Two precision rules matter, both learned from a noisy first version that reporte
 34 "dangling" refs of which ~30 were English:
 
 - A reference counts only in a **command position** — line start, or after
-  `$({`, `&&`, `||`, `;`, `|`. `task keys` inside a `summary` is not a call. Prose
+  `$({`, `&&`, `||`, `;`, `|`. a `task` line inside a `summary` is not a call. Prose
   mentions go to `proseRef`, which cannot fail a gate.
 - Resolution peels fixed arguments and matches wildcards **segment-for-segment**:
   `task checks:host:HOST=minyx` resolves to `checks:host`, `task
   infra:deploy:host:fern` matches `infra:deploy:host:*`. A prefix test accepted
-  `dev:nixbuild:pl` as a call to `dev:nixbuild:plan`.
+  the truncated prefix dev:nixbuild:pl as a call to `dev:nixbuild:plan`.
 
 ### Exit codes: the one clause prose can silently lose
 

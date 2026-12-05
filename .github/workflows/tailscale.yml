@@ -112,6 +112,15 @@ jobs:
           echo "::error::$msg"
           exit 1
 
+      - name: Guard against stale deployment rerun
+        if: github.event_name == 'push'
+        run: |
+          main_sha="$(git ls-remote origin refs/heads/main | awk '{print $1}')"
+          if [ -z "$main_sha" ] || [ "$main_sha" != "$GITHUB_SHA" ]; then
+            echo "::error::Refusing to apply stale commit ${GITHUB_SHA}; origin/main is currently ${main_sha:-unknown}."
+            exit 1
+          fi
+
       - name: Deploy ACL
         if: >-
           steps.creds.outputs.configured == 'true' &&

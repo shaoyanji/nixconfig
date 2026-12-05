@@ -88,6 +88,8 @@ tasks:
       - task: checks:pane-redact:test
       - task: checks:pane-watch:test
       - task: checks:fleetpane:test
+      - task: checks:secrets-push:test
+      - task: checks:submodule-attach:test
       - task: checks:pre-push:test
       - task: checks:live-leg
       - task: checks:jev-route:test
@@ -1843,6 +1845,32 @@ tasks:
       eval. Two leaf evals, no build. Exit 0 = the surface agrees with the fleet.
     cmds:
       - bash scripts/task/live-leg-check.sh
+
+  checks:secrets-push:test:
+    desc: "Regression fixture for secrets-push (branch resolution: .gitmodules by realpath, explicit arg wins, fallback never master)"
+    summary: >
+      Pins the rotation push's target branch, because the mistake is on record:
+      the script once defaulted to a hardcoded master and both infra rotation
+      callers pass no branch. The fixture copies the script into a mirror tree
+      so the shipped .gitmodules realpath lookup is exercised for real: no
+      argument lands the commit on the branch .gitmodules names with master
+      never written, an explicit argument wins, a directory outside every
+      entry falls back to main. End to end against a local bare origin.
+    cmds:
+      - bash tests/secrets-push/run.sh
+
+  checks:submodule-attach:test:
+    desc: "Regression fixture for submodule-attach (the quick-pull re-attach: .gitmodules branch, no worktree move, diverge warns)"
+    summary: >
+      Pins the re-attach half of dev:git:quick-pull, extracted to
+      scripts/task/submodule-attach.sh so the fixture tests the shipped rule:
+      the branch comes from .gitmodules never a hardcoded default (the fixture
+      builds a stale master one behind the pin so a wrong resolution is caught
+      by name), a missing or behind branch fast-forwards to the pin, a
+      diverged branch is left detached with a warning and exit stays 0, an
+      attached checkout is a no-op. Local repos only.
+    cmds:
+      - bash tests/submodule-attach/run.sh
 
   checks:pre-push:test:
     desc: "Regression fixture for the shared-checkout guard in .githooks/pre-push"

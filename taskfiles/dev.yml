@@ -82,30 +82,10 @@ tasks:
           exit 0
         fi
 
-        # The pin is a commit, so the checkout is detached. Attach the branch
-        # `.gitmodules` names WITHOUT moving the worktree. `git switch` is wrong
-        # here: it jumps to the branch tip, and the tip is not the pin whenever
-        # the submodule holds commits the superproject has not pointed at yet.
-        # Measured the hard way — a local `master` one commit ahead turned the
-        # parent gitlink dirty and made this task the thing it was fixing.
-        branch="$(git config -f .gitmodules --get "submodule.$sub.branch" || echo main)"
-        head="$(git -C "$sub" rev-parse HEAD)"
-        if git -C "$sub" symbolic-ref -q HEAD >/dev/null; then
-          echo "quick-pull: $sub already on $(git -C "$sub" branch --show-current)"
-        else
-          tip="$(git -C "$sub" rev-parse --verify -q "refs/heads/$branch" || true)"
-          if [ -z "$tip" ] || git -C "$sub" merge-base --is-ancestor "$tip" "$head" 2>/dev/null; then
-            # Missing or BEHIND the pin: moving the branch pointer to the pin is a
-            # fast-forward, so no commit can be lost. A stale local branch is the
-            # common case — `git switch` on it would move the worktree BACKWARDS.
-            git -C "$sub" update-ref "refs/heads/$branch" "$head"
-            git -C "$sub" symbolic-ref HEAD "refs/heads/$branch"
-            echo "quick-pull: $sub attached to $branch at the pin (${head:0:7}, branch was ${tip:0:7})"
-          else
-            echo "quick-pull: $sub left DETACHED — $branch ${tip:0:7} and the pin ${head:0:7} diverge," >&2
-            echo "            so $branch holds commits the superproject does not point at; push them and bump the pin" >&2
-          fi
-        fi
+        # The pin is a commit, so the checkout is detached; the re-attach logic
+        # is scripts/task/submodule-attach.sh so the fixture tests the shipped
+        # rule rather than a transcription of it.
+        bash scripts/task/submodule-attach.sh "$sub"
 
         git submodule status
 

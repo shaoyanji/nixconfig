@@ -171,6 +171,13 @@
       sh_lines.append('set -- "$@" "ZEROCLAW_decision_models__jev__api_key=''${TYPESAFE_API_KEY:-}"')
       with open(os.path.join(out_dir, "provider-env.sh"), "w", encoding="utf-8") as f:
           f.write("\n".join(sh_lines) + "\n")
+
+      all_aliases = list(aliases)
+      for k in sorted(existing_keys):
+          if k not in all_aliases:
+              all_aliases.append(k)
+      with open(os.path.join(out_dir, "aliases.txt"), "w", encoding="utf-8") as f:
+          f.write("\n".join(f"custom.{a}" for a in all_aliases) + "\n")
       PY
     '';
   configTemplate = "${hermesCompiled}/config.toml";
@@ -1844,10 +1851,7 @@
           value="$2"
           case "$path" in
             agents.primary.model_provider)
-              case "$value" in
-                custom.openference|custom.runcrate|custom.lebrel|custom.explabs|custom.tokenrouter|custom.nvidia|custom.openrouter|custom.crow|custom.infron|custom.apisfree|custom.sail) return 0 ;;
-                *) return 1 ;;
-              esac
+              ${pkgs.gnugrep}/bin/grep -Fxq -- "$value" ${hermesCompiled}/aliases.txt
               ;;
             runtime_profiles.lumi.max_tool_iterations) in_range "$value" 1 40 ;;
             runtime_profiles.lumi.max_actions_per_hour) in_range "$value" 1 100 ;;
@@ -1864,8 +1868,9 @@
         }
 
         print_paths() {
+          allowed_providers="$(${pkgs.coreutils}/bin/paste -sd '|' ${hermesCompiled}/aliases.txt)"
+          printf 'agents.primary.model_provider = %s\n' "$allowed_providers"
           cat <<'PATHS'
-    agents.primary.model_provider = custom.openference|custom.runcrate|custom.lebrel|custom.explabs|custom.tokenrouter|custom.nvidia|custom.openrouter|custom.crow|custom.infron|custom.apisfree|custom.sail
     runtime_profiles.lumi.max_tool_iterations = 1..40
     runtime_profiles.lumi.max_actions_per_hour = 1..100
     runtime_profiles.lumi.max_cost_per_day_cents = 0..100

@@ -661,7 +661,12 @@ case "$verb" in
       exit 0
     fi
     render() { jq -r '.[0] | "\(.id)\t\(.company)\t\(.stage)"' | rows; }
-    printf '%s' "$payload" | write_post application-upsert | toon_emit render
+    # The response is taken before the render, not piped into it: a refused write
+    # leaves an empty body, and the renderer's own "Input is empty" then lands on
+    # top of the 403 that caused it — the reason lost, the exit 1 left bare. This
+    # is the shape a scout sweep reported as an unexplained exit 1 (2026-12-05).
+    response=$(printf '%s' "$payload" | write_post application-upsert) || exit 1
+    printf '%s' "$response" | toon_emit render
     mkdir -p "$(dirname "${write_log:-$HOME/.local/state/appflow/apps-db-writes.log}")" 2>/dev/null || true
     printf '%s %s\n' "$(date +%s)" "$(printf '%s' "$payload" | jq -r '.id')" >>"${write_log:-$HOME/.local/state/appflow/apps-db-writes.log}" 2>/dev/null || true
     ;;

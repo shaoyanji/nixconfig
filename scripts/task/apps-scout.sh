@@ -17,7 +17,9 @@
 # Writes go through apps-db.sh, so the stage, the id slug and the API's
 # all-keys-required contract stay in one place instead of a second writer here.
 #
-# Exit 2 = bad input (nothing written). A refused write is the API's status.
+# Exit 2 = bad input (nothing written). Exit 1 = apps-db could not file the row
+# and said why on stderr: the board refused the bearer, or the front did not
+# answer. The last line is the write, so its status is this script's status.
 set -uo pipefail
 
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)

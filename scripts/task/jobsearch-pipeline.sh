@@ -122,7 +122,11 @@ if [ "$apply" = 1 ]; then
       2) refused=$((refused + 1)); printf '  refused %s (input refused — nothing written)\n' "$company" ;;
       *)
         failed=$((failed + 1))
-        printf '  FAILED  %s — %s\n' "$company" "$(printf '%s' "$out" | tail -1 | cut -c1-120)"
+        # go-task appends its own "Failed to run task" line last, so tail -1 used
+        # to report the wrapper instead of the reason: the writer's message is
+        # the last line that is not go-task's.
+        why=$(printf '%s\n' "$out" | grep -v '^task: ' | tail -1 | cut -c1-140)
+        printf '  FAILED  %s — %s\n' "$company" "${why:-no output from the writer}"
         ;;
     esac
   done < <(jq -r '.ranked[] | select(.agency | not) | select(.postings[0].url != "") |

@@ -2942,6 +2942,45 @@
         packaged binary and needs a delphi rebuild, so it is not in this fix.
       '';
     };
+    appflow-write-refusal-legible-2026-12-05 = {
+      title = "A failed scout write now says why: the refusal is read before the record is rendered";
+      kind = "open";
+      status = "DELIVERED";
+      priority = "P2";
+      date = "2026-12-05";
+      summary = "A refused write left an empty body that the TOON renderer then reported as 'Input is empty', so a sweep logged six bare exit 1s and the pipeline kept go-task's wrapper line instead of the 403: the status is taken before the render now, and the sweep reports the writer's last real line.";
+      from = ["appflow-board-header-wired-2026-12-05"];
+      refs = {
+        modules = [
+          "scripts/task/apps-db.sh"
+          "scripts/task/apps-scout.sh"
+          "scripts/task/jobsearch-pipeline.sh"
+          "tests/apps-scout/run.sh"
+        ];
+        tasks = ["checks:appflow"];
+      };
+      body = ''
+        Measured against a stub board on the add path: a 200 rendered the row, a
+        403 and a 500 rendered `Error: Input is empty` over the transport's own
+        message. The exit code was right either way — 1 — so nothing caught it;
+        what a reader lost was the reason, which is the only thing that
+        distinguishes a stale bearer from a board that is down.
+
+        The response is captured and rendered only when the write succeeded
+        (apps-db add|upsert), and jobsearch-pipeline drops go-task's `task: `
+        lines before taking the last one, so the sweep log carries the refusal.
+        tests/apps-scout grew the two cases a dry run cannot see: one files a row
+        through the stub board and checks the POST carried the bearer and landed
+        in the write log, one refuses with 403 and checks the renderer's error
+        never appears and the refusal was not counted as filed.
+
+        The exit 1 the ledger named was the missing bearer fixed at 212873db
+        (the sweep ran before it); the write itself was never broken. A real
+        HanseMerkur lead from that sweep was filed through apps:scout as the
+        live proof, and the `repro-test-2026-12-05` row an earlier attempt left
+        for the same lead was closed so the employer has one row.
+      '';
+    };
     egress-lanes-research = {
       title = "Three egress lanes: delphi for bulk, frieren for identity, lumi for US geo";
       kind = "proposal";

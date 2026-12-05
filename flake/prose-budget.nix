@@ -9,6 +9,7 @@
     ".agents/skills/cpg/SKILL.md" = 198;
     ".agents/skills/google-drive/SKILL.md" = 55;
     ".agents/skills/jevdecide/SKILL.md" = 171;
+    ".agents/skills/nix-module-sandboxing/SKILL.md" = 104;
     ".agents/skills/router/SKILL.md" = 68;
     ".agents/skills/stt/SKILL.md" = 74;
     ".agents/skills/voice-loop/SKILL.md" = 71;

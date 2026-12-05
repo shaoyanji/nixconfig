@@ -8,6 +8,7 @@
   ...
 }: let
   cfg = config.profiles.burgernas-client;
+  sshTarget = "${cfg.user}@${cfg.host}";
 in {
   options.profiles.burgernas-client = {
     enable = lib.mkEnableOption "the BurgerNAS cold-vault export as an automount";
@@ -16,6 +17,16 @@ in {
       type = lib.types.str;
       default = "192.168.3.92";
       description = "BurgerNAS LAN address. An automount's `What=` is fixed, so this cannot be a tailnet name.";
+    };
+
+    user = lib.mkOption {
+      type = lib.types.str;
+      default = "devji";
+      description = ''
+        SSH user for the readiness probe and the sftp transport. Kept apart from
+        `host`: the NFS `device` and the WoL broadcast are built from the bare
+        address, and a user in either would break both.
+      '';
     };
 
     export = lib.mkOption {
@@ -134,12 +145,13 @@ in {
     profiles.burgernas-client.sftpCommand = pkgs.writeShellScript "burgernas-sftp" ''
       exec ${pkgs.openssh}/bin/ssh -i ${lib.escapeShellArg cfg.sshKey} \
         -o BatchMode=yes -o StrictHostKeyChecking=accept-new \
-        ${cfg.host} ${lib.escapeShellArg cfg.sftpServer} "$@"
+        ${sshTarget} ${lib.escapeShellArg cfg.sftpServer} "$@"
     '';
 
     profiles.burgernas-client.readyScript = pkgs.writeShellScript "burgernas-ready" ''
       set -u
       NAS=${lib.escapeShellArg cfg.host}
+      TARGET=${lib.escapeShellArg sshTarget}
       KEY=${lib.escapeShellArg cfg.sshKey}
       SFTP_SERVER=${lib.escapeShellArg cfg.sftpServer}
       SSH="${pkgs.openssh}/bin/ssh -i $KEY -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=5"
@@ -148,13 +160,16 @@ in {
         ${pkgs.coreutils}/bin/timeout 3 ${pkgs.bash}/bin/bash -c "cat < /dev/null > /dev/tcp/$NAS/22" 2>/dev/null
       }
 
+      # DSM answers `devji` only: an ssh with no user tries root and is refused,
+      # which reads as "auth never ready". The timeout keeps a stalled sshd a
+      # retry rather than a hang.
       auth_ok() {
-        $SSH $NAS true 2>/dev/null
+        ${pkgs.coreutils}/bin/timeout 10 $SSH $TARGET true 2>/dev/null
       }
 
       # docs/ops/frieren-system-audit.md — auth passed, the binary was absent.
       sftp_ok() {
-        ${pkgs.coreutils}/bin/timeout 15 $SSH $NAS "test -x $SFTP_SERVER" 2>/dev/null
+        ${pkgs.coreutils}/bin/timeout 15 $SSH $TARGET "test -x $SFTP_SERVER" 2>/dev/null
       }
 
       wait_for() {
@@ -182,7 +197,7 @@ in {
       ''}
 
       wait_for "SSH port 22 open" 150 2 port_open || exit 1
-      wait_for "publickey auth on $NAS" 30 5 auth_ok || exit 1
+      wait_for "publickey auth on $TARGET" 30 5 auth_ok || exit 1
       wait_for "$SFTP_SERVER present" 30 5 sftp_ok || {
         echo "ERROR: BurgerNAS auths but $SFTP_SERVER never appeared — restic would die at the sftp handshake." >&2
         exit 1

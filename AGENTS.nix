@@ -2907,7 +2907,7 @@
     lumi-checkout-detached-2026-12-05 = {
       title = "The shared lumi checkout sits on detached HEAD — verify-only lanes leave it there";
       kind = "open";
-      status = "OPEN";
+      status = "DELIVERED";
       priority = "P2";
       date = "2026-12-05";
       links = ["lumi-operator-checklist-2026-12-05"];
@@ -2923,6 +2923,12 @@
         quiet window, or pin the detached state as deliberate in the
         shared-checkout discipline. Until then every lane that commits here
         must push HEAD:main, never plain main.
+        EXIT EXECUTED 2026-12-05 08:02Z: git switch -C main origin/main —
+        local main was stale at 212873db, pure ancestor, zero unique commits;
+        reattached at a5d1f026 tracking origin/main, tree clean. Plain pushes
+        work again. The pattern lesson stands: verify-only lanes leave a
+        detach; whoever reattaches must confirm the local branch is a pure
+        ancestor before -C.
       '';
     };
 

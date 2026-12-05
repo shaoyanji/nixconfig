@@ -20,14 +20,16 @@ claims="${CLAIMS:-modules/config/count-claims.tsv}"
 counts_json="${COUNTS_JSON:-}"
 
 if [ -z "$counts_json" ]; then
-  counts_json="$(nix eval --impure --json --expr '
-    let
-      inv = builtins.fromTOML (builtins.readFile ./inventory.toml);
-      mod = builtins.fromTOML (builtins.readFile ./modules.toml);
-    in {
-      hosts = builtins.length (builtins.attrNames inv.hosts);
-      knobs = builtins.length (builtins.attrNames mod.knobs);
-    }' 2>/dev/null)"
+  # The host count asks the compiled inventory, not the raw TOML: the gate then
+  # measures what every consumer sees, and a file that fails schema validation
+  # reads as cannot-tell instead of counting rows green while the fleet's own
+  # eval is broken. The knob count stays a raw parse — modules.toml has no
+  # compiled surface yet (flake/checks.nix re-parses it the same way).
+  hosts_n=$(nix eval --json .#inventory.hosts 2>/dev/null | jq 'length' 2>/dev/null)
+  knobs_n=$(nix eval --impure --json --expr 'builtins.length (builtins.attrNames (builtins.fromTOML (builtins.readFile ./modules.toml)).knobs)' 2>/dev/null)
+  if [ -n "$hosts_n" ] && [ -n "$knobs_n" ]; then
+    counts_json=$(jq -n --argjson hosts "$hosts_n" --argjson knobs "$knobs_n" '{hosts: $hosts, knobs: $knobs}')
+  fi
 fi
 if [ -z "$counts_json" ]; then
   echo "count-claims: cannot evaluate the compiled counts" >&2

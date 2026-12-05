@@ -325,7 +325,7 @@ here).
 ### What a run costs
 
 At 02:00 the WAN is 5–7 MB/s, so 100 GB would take ~4–5 h; `prefill.maxRuntime` is
-`6h` on frieren, but the ceiling that actually bites is the 04:00 `nixos-upgrade`:
-its reboot stopped the 2026-12-04 fill at 04:14, after 2 h 13 min, so a cold fill
-converges across nights. Each completed title leaves the stick write path
+`6h` on frieren, but the 04:00 `nixos-upgrade` can reboot under a fill: on
+2026-12-04 that stopped it at 04:14, after 2 h 13 min, so a cold fill converges
+across nights (on 12-05 no reboot was scheduled and the run reached its cap). Each completed title leaves the stick write path
 (8–10 MB/s) as the LAN's ceiling, not the internet.

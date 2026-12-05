@@ -2903,6 +2903,29 @@
       '';
     };
 
+
+    lumi-checkout-detached-2026-12-05 = {
+      title = "The shared lumi checkout sits on detached HEAD — verify-only lanes leave it there";
+      kind = "open";
+      status = "OPEN";
+      priority = "P2";
+      date = "2026-12-05";
+      links = ["lumi-operator-checklist-2026-12-05"];
+      summary = "Measured 2026-12-05 07:55Z: HEAD 962f1d29 detached, clean tree, pure ancestor of origin/main 66d6ab40 (9 behind, ff-safe). The detach is a leftover of the verify-only lane pattern (check out the tested tip, leave it). Consequence: ff lanes land fine but pushes must go HEAD:main, and an accidental local commit would be orphaned silently.";
+      refs = {
+        tasks = ["checks:host"];
+      };
+      body = ''
+        The measurement is perishable — re-verify with:
+          git rev-parse --short HEAD; git symbolic-ref -q --short HEAD
+          git merge-base --is-ancestor HEAD origin/main && echo ff-safe
+        Exit: re-attach (git switch main / checkout -B main origin/main) on a
+        quiet window, or pin the detached state as deliberate in the
+        shared-checkout discipline. Until then every lane that commits here
+        must push HEAD:main, never plain main.
+      '';
+    };
+
     appflow-phantom-applied-archival-2026-12-04 = {
       title = "Url-less applied rows: tiered, gated, mostly real — the phantom frame is dead";
       kind = "open";

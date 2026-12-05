@@ -162,12 +162,13 @@
 
         mapfile -t node_ids < "$batch"
         rc=0
-        aphotos download "''${node_ids[@]}" \
+        aphotos download \
           --timeout 1h \
           --out "$batch_dir" \
           --on-conflict rename \
           --continue-on-error \
-          --json > "$work/download.json" || rc=$?
+          --json \
+          -- "''${node_ids[@]}" > "$work/download.json" || rc=$?
 
         if [ "$rc" -eq 2 ]; then
           echo "immich-amazon-import: authentication failed during download" >&2

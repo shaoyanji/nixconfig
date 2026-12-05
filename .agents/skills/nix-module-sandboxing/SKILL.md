@@ -73,6 +73,11 @@ must own every directory it needs, all the way down from a path that exists.
    Guard with `[ -s "$state_file" ]` and copy the input when it is empty, rather
    than trusting the one-liner on both sides of the first run.
 
+7. **Node ids, filenames and paths that begin with `-`.** 819 of Amazon's ids
+   start with `-`, and a CLI reads the first one as a flag, exits 1, and prints
+   usage on *stdout* — which a `> out.json` redirect absorbs. Put flags first,
+   then `--`, then the operands: `tool --flag -- "${ids[@]}"`.
+
 ## Never swallow the CLI's stderr
 
 `tool --json > out.json 2>/dev/null || rc=$?` throws away the only sentence that

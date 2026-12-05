@@ -8237,16 +8237,32 @@
       kind = "open";
       status = "OPEN";
       priority = "P1";
-      date = "2026-12-03";
-      summary = "Since the 11-26 window fix it auths ~45s into a cold DS220j boot and fails daily: pre-start treats port-open as ready. Exit: loop a real BatchMode ssh probe (auth, not TCP), bounded; one measured cold-wake backup closes it.";
+      summary = "The probe is landed and compiled-verified: backupPrepareCommand execs a bounded WoL-port-auth-sftp chain (f211c9a4), the producers are reordered before a 02:30 snapshot (820371b4). What remains is the measurement only — one cold-wake night the unit exits 0.";
       links = ["sentinel-ledger-audit-2026-12-03"];
       refs = {
         modules = ["hosts/frieren/infra-stack.nix"];
       };
+      date = "2026-12-05";
       body = ''
-        Evidence in sentinel-ledger-audit-2026-12-03 finding 2; lumi-offsite's
-        pre-start shares the shape — fix both or share the probe. Not ready by
-        ~03:30 must fail loudly; never widen past the 04:00 power-off.
+        Landed and verified, in order:
+        - f211c9a4: backupPrepareCommand execs burgernas-ready — WoL, port 22
+          bounded 300 s, a BatchMode publickey auth probe 150 s, sftp-server
+          presence 150 s, exit 1 loud. Compiled proof: the unit's preStart
+          evals to the ready script.
+        - 949e59b7: lumi-offsite's prepare probes auth the same way.
+        - 820371b4: postgres 02:00, turns 02:05, offload 02:15, snapshot
+          02:30 — 90 min before the poweroff, and the ordering is an
+          eval-time assertion, so a wrong order cannot compile.
+        Both lanes verified 2026-12-05: checks:host frieren green.
+
+        What remains is the measurement, and only the measurement — do not
+        re-dispatch the implementation (two lanes already answered no-op
+        dispatches against it). Read the night:
+          journalctl -u restic-backups-frieren-burgernas.service --since today  (frieren)
+          the fleet-sentinel ledger's job row                                  (delphi)
+          restic snapshots aging forward
+        Close when the unit exits 0 on a cold wake; a failure line is the
+        next note's evidence, not a reason to rebuild what is compiled.
       '';
     };
     frieren-vdirsyncer-unit-activation = {
@@ -8427,7 +8443,7 @@
       kind = "open";
       status = "OPEN";
       priority = "P1";
-      date = "2026-12-04";
+      date = "2026-12-05";
       summary = "Measured: the 20-min window (03:40 to 04:00 poweroff) holds no restic run - the only two measurements are 52min (11-26) and 1h29m incomplete (2026-12-04 full scan, 423.7GiB read). Worse, every kill means no parent snapshot, so the next run is a full scan again. The ordering fix as delivered cannot produce a green backup.";
       from = ["burgernas-snapshot-ordering-inversion-2026-12-03"];
       refs = {
@@ -8448,6 +8464,14 @@
         lumi WoL pre-warm intact. Alternative: move the DSM poweroff
         past the window. Exit: a night the unit exits 0 inside the
         window, snapshots aging forward.
+
+        Landed as decided, verified compiled 2026-12-05: 820371b4 puts
+        postgres at 02:00, turns 02:05, offload 02:15 and the snapshot
+        at 02:30 (nix eval of the compiled timers, not the comments),
+        and the ordering is an eval-time assertion - a regression
+        cannot compile. What remains is the measurement only; do not
+        re-dispatch the reorder. Same night, same read as
+        burgernas-auth-retry-prestage.
       '';
     };
 

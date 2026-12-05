@@ -13,7 +13,8 @@
 #   2. control     — `--list` on the same binary: rc 0 and no such hint, so a
 #                    fixture that cannot tell the two apart fails itself
 #
-# Offline: no eval, no store; the only work is two go-task invocations.
+# Offline: no eval, no store; the only work is two go-task invocations — the
+# unknown name, captured once for both halves, and the --list control.
 #
 # Exit: 0 both cases behave, 1 a case regressed, 2 the fixture cannot run.
 set -uo pipefail
@@ -29,9 +30,11 @@ ok() { printf 'ok   %s\n' "$*"; }
 bad() { printf 'FAIL %s\n' "$*" >&2; fails=$((fails + 1)); }
 
 name="checks:this-task-does-not-exist-fixture"
-(cd "$repo" && task "$name" >/dev/null 2>&1)
-rc=$?
+# One invocation carries both halves: the substitution's status is rc and its
+# captured stderr is the hint. Run twice, each run re-loaded the whole task
+# graph (~5.5 s here) to answer one question.
 err="$(cd "$repo" && task "$name" 2>&1 >/dev/null)"
+rc=$?
 
 if [ "$rc" -ne 0 ]; then
   ok "unknown task name exits nonzero (rc=$rc)"

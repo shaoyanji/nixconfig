@@ -59,13 +59,13 @@ tasks:
       - bash scripts/task/git-push.sh
 
   dev:git:quick-pull:
-    desc: Pull, then move the private secrets submodule and re-attach it to master
+    desc: Pull, then move the private secrets submodule and re-attach it to the branch .gitmodules names
     summary: >
       `submodule.recurse` is off fleet-wide, so a plain `git pull` leaves
       `modules/secrets` alone — which is the point: a recursive fetch aborts the
       whole parent pull on a host without the private ssh key (exit 1, nothing
       pulled). This pulls the superproject fast-forward only, moves the submodule
-      to the pin, then puts its checkout back on `master` instead of the detached
+      to the pin, then puts its checkout back on the branch `.gitmodules` names instead of the detached
       HEAD that `git submodule update` always produces. A submodule that cannot
       be fetched leaves the superproject pull intact and says so. Exit 1 only when
       the superproject itself could not fast-forward.
@@ -88,7 +88,7 @@ tasks:
         # the submodule holds commits the superproject has not pointed at yet.
         # Measured the hard way — a local `master` one commit ahead turned the
         # parent gitlink dirty and made this task the thing it was fixing.
-        branch="$(git config -f .gitmodules --get "submodule.$sub.branch" || echo master)"
+        branch="$(git config -f .gitmodules --get "submodule.$sub.branch" || echo main)"
         head="$(git -C "$sub" rev-parse HEAD)"
         if git -C "$sub" symbolic-ref -q HEAD >/dev/null; then
           echo "quick-pull: $sub already on $(git -C "$sub" branch --show-current)"

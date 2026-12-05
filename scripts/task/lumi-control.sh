@@ -196,13 +196,32 @@ cmd_backup_probe() {
     print_kv lane-state "BLOCKED — operator: bash scripts/task/lumi-control.sh sudoers-apply"
     exit 1
   fi
+  # The pin check above is a substring read: it proves the live pin carries A
+  # tar lane, not THE lane. sudo matches argv exactly, so a stale revision
+  # whose path list differs would pass that check and then fail the stream
+  # test for the wrong reason — the verdict would read "stream broke" when the
+  # truth is "pin drift". Compare the live argv against the canonical spec
+  # token-for-token first; drift is its own verdict with the operator act named.
+  spec_lane=$(sudoers_spec | grep -o '/usr/bin/tar -cz.*' | head -1)
+  live_lane=$(sudo -n -l 2>/dev/null | grep -o '/usr/bin/tar -cz[^,]*' | head -1)
+  # sudo -l line-wraps and may comma-terminate; both forms normalize to one
+  # whitespace shape before the comparison.
+  norm() { printf '%s' "$1" | tr -s '[:space:]' ' ' | sed 's/,$//; s/^ //; s/ $//'; }
+  if [ "$(norm "$live_lane")" != "$(norm "$spec_lane")" ]; then
+    print_kv pin-drift "FAIL — live tar argv != canonical spec"
+    print_kv live-pin "${live_lane:-<unreadable>}"
+    print_kv lane-state "BLOCKED — operator: bash scripts/task/lumi-control.sh sudoers-apply"
+    exit 1
+  fi
+  print_kv pin-drift "none — live pin is the canonical spec"
   # The stream itself: exactly what frieren pulls, so bytes here mean the lane
   # is live. wc -c keeps the archive off disk. The lane text is extracted from
-  # the spec itself rather than duplicated — one truth, drift impossible.
+  # the spec itself rather than duplicated — one truth, drift impossible;
+  # and the drift gate above proves the spec argv IS the live argv here.
   # The split into argv words is deliberate: the lane is a command plus
   # arguments, and quoting would make sudo look for one binary literally named
   # "/usr/bin/tar -cz ...". The array keeps the split and satisfies shellcheck.
-  tar_lane=$(sudoers_spec | grep -o '/usr/bin/tar -cz.*' | head -1)
+  tar_lane="$spec_lane"
   read -r -a tar_argv <<<"$tar_lane"
   bytes=$(sudo -n "${tar_argv[@]}" 2>/dev/null | wc -c)
   if [ "$bytes" -gt 1000000 ]; then

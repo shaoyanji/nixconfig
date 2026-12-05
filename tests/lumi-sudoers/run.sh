@@ -76,5 +76,30 @@ else
   echo "note: no visudo on this host — parse case skipped, not judged"
 fi
 
+# 9. backup-probe compares the live pin's tar argv against the spec before the
+#    stream test — the regression it names: the substring check proves the pin
+#    carries A tar lane, not THE lane, and sudo matches argv exactly, so a stale
+#    revision would misread as "stream broke" when the truth is pin drift.
+grep -q 'live_lane=$(sudo -n -l' "$ctl"   && ok "probe reads the live tar argv out of sudo -n -l"   || bad "probe reads the live tar argv out of sudo -n -l"
+grep -q 'pin-drift' "$ctl"   && ok "pin drift is its own verdict, distinct from a broken stream"   || bad "pin drift is its own verdict"
+
+# 10. The drift comparison normalizes the shapes sudo -l actually prints:
+#     line-wraps collapse and a trailing comma strips, so a wrapped-but-correct
+#     pin is not convicted as drift.
+norm() { printf '%s' "$1" | tr -s '[:space:]' ' ' | sed 's/,$//; s/^ //; s/ $//'; }
+wrapped='/usr/bin/tar -cz -C /   --ignore-failed-read   etc/nix,'
+flat='/usr/bin/tar -cz -C / --ignore-failed-read etc/nix'
+if [ "$(norm "$wrapped")" = "$(norm "$flat")" ]; then
+  ok "drift normalization unifies wrap-and-comma with the flat form"
+else
+  bad "drift normalization unifies wrap-and-comma with the flat form"
+fi
+drifted='/usr/bin/tar -cz -C / --ignore-failed-read etc/nix etc/cloudflared'
+if [ "$(norm "$drifted")" != "$(norm "$flat")" ]; then
+  ok "a genuinely different path list still convicts"
+else
+  bad "a genuinely different path list still convicts"
+fi
+
 echo "lumi-sudoers fixture: pass=$pass fail=$fail"
 [ "$fail" -eq 0 ]

@@ -1849,31 +1849,30 @@ name = "lumi-devin"
 agent = "devin"
 host = "lumi"
 session = "lumi-agen0"
+remote_window = 0
 command = 'devin -c'
+note = "Measured 2026-12-05 17:45: delphi window 2 runs `ssh lumi` and lands on lumi-agen0:0 (devin, BUSY); the local window is named `ssh`, and the remote window index is 0."
 
 [[panes.windows]]
 window = 3
-name = "vera-claude"
-agent = "claude"
+name = "vera-free-pi"
+agent = "free-pi"
 host = "vera"
 via = "lumi"
 alias = "vera-elven-goddess.lt.internal"
-session = "0"
+session = "redeem"
 remote_window = 0
-dir = "/home/dev/nixconfig-26-11"
-command = 'claude'
-# ABSENT as of 2026-12-05, and the disagreement runs both ways: the live
-# session carries NO window 3 (`tmux list-windows -t =agents` → 1, 2, 4, 5) and
-# the lane cannot run. freebuff — the agent this window carried until f6b4930c —
-# is out of metered hours on this account and is no longer installed on vera;
-# claude, the agent the row names now, is installed but unauthenticated. The
-# address and jump above are kept on purpose: resuming this lane is clearing
-# `absent`, not re-deriving what the earlier lanes measured, and the index stays
-# 3 so a resume lands where it used to.
-absent = true
-absent_reason = "lane cannot run: freebuff has no metered hours left on this account and is absent from vera (no PATH entry, no ~/.nix-profile/bin — measured 2026-12-04 04:55, old command exited at once and tmux closed the session); claude 2.1.319 is installed at /usr/local/bin/claude but unauthenticated (~/.claude.json exists as a 464-byte authless stub, no ~/.credentials.json, no ~/.codex/auth.json — measured 2026-12-05 via ssh from lumi), so it holds at its first-run prompt"
-metered = "freebuff: metered hours exhausted on this account (operator, 2026-12-05) — a rebuild would attach an agent that dies on its first prompt; reattach only after the quota resets or the lane moves to a logged-in, unmetered agent on vera"
-note = "Measured 2026-12-01 through lumi's LiveTerminal alias: hostname vera-elven-goddess, kernel 7.0.0-44-generic, user dev, checkout /home/dev/nixconfig-26-11 (not a git repo, so no HEAD), tmux session 0 attached, freebuff pid 165334. Vera's own egress addresses (77.42.58.136, 2a01:4f9:fff1:77:0:5c:0:1) do not reach from delphi, so the window stays unproven and the host notes carry the measurement. Measured 2026-12-04 04:55 through the same two hops: freebuff is no longer on PATH or in ~/.nix-profile/bin, so the old command exited at once and tmux closed its session. Retargeted the same day to claude (Claude Code 2.1.319 at /usr/local/bin/claude, with ~/.claude/sessions and the lt-notify hooks on vera); codex-cli 0.167.0 is the other agent present, agent-browser is not a coding TUI and devin, freebuff and agy are absent. Neither agent is authenticated there (no ~/.claude.json or .credentials.json, no ~/.codex/auth.json), so the pane now holds instead of exiting but sits at claude's first-run prompt until an operator logs in."
+dir = "/home/dev"
+command = 'nix shell nixpkgs#nodejs_22 -c npx -y free-pi-cli --redeem QWEN4'
+# PRESENT as of 2026-12-05 17:45, and no longer the claude lane this row named
+# from f6b4930c: the live window is `ssh vera` attached to tmux session `redeem`
+# window 0, running free-pi-cli. claude is still installed on vera and still
+# unauthenticated (the same 464-byte ~/.claude.json stub, no credentials), and
+# vera carries no tmux session 0 at all, so a rebuild that created session `0`
+# would attach an agent that cannot answer. The address and jump above are the
+# measured path: delphi's `ssh vera` ProxyCommand goes through lumi too, and the
+# declared two-hop alias still answers from there.
+note = "Measured 2026-12-05 17:45 from delphi: window 3 runs `ssh vera` (ProxyCommand through lumi's `lt ssh proxy`), vera answers hostname vera-elven-goddess as user dev, and the pane is attached to tmux `redeem:0` (bash, cwd /home/dev) running `nix shell nixpkgs#nodejs_22 -c npx -y free-pi-cli --redeem QWEN4`; the lane's checkout is /home/dev/nixconfig-26-11. Re-measured the earlier block: claude 2.1.319 is at /usr/local/bin/claude, ~/.claude.json is still the 464-byte stub, ~/.credentials.json and ~/.codex/auth.json are absent. The declared path still resolves: lumi resolves vera-elven-goddess.lt.internal and ssh to it prints vera-elven-goddess."
 
 [[panes.windows]]
 window = 4
@@ -1888,6 +1887,14 @@ name = "agy"
 agent = "agy"
 host = "delphi"
 command = 'nu -c "agy --dangerously-skip-permissions --continue"'
+# ABSENT as of 2026-12-05 17:45: the live session carries NO window 5 (it runs
+# 1-4) and agy cannot answer — its individual quota is spent, filed the same day
+# as a blocked ledger row. The index and command stay recorded so the lane
+# resumes in place when the quota resets.
+absent = true
+absent_reason = "lane cannot run: agy's individual quota is exhausted — the ledger row nixconfig:agy-quota-blocked-2026-12-05 (tmux-pane-steward, 2026-12-05 11:27) reads: agy individual quota; resets ~2026-12-09. agy 1.5.24 is installed on delphi but a turn would be refused, and the live session has no window 5 (windows 1-4)"
+metered = "agy: individual quota, resets ~2026-12-09 — reattach after the reset; a rebuild before then parks an agent whose first prompt is refused"
+note = "Measured 2026-12-05 17:45: `tmux list-windows -t =agents` lists 1, 2, 3, 4 and no 5, and `agy --version` answers 1.5.24. The quota block is the steward's ledger row; no agy request was spent to re-prove it."
 
 # ------------------------------------------------------------------------------
 # REPOSITORIES OUTSIDE THIS TREE

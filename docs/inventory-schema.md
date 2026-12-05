@@ -94,9 +94,9 @@ A window can also be declared and deliberately NOT carried: `absent = true` with
 skips the window; `apply` never creates it; the address and jump above stay
 recorded, so resuming the lane is clearing the flag, not re-deriving what the
 earlier lanes measured. The index survives the hole on purpose: on 2026-12-05 the
-live session ran 1, 2, 4, 5 while the roster declared 3 absent for vera, and plan
-names that hole — and fails to explain it — instead of renumbering the four live
-lanes around it. Status is one compiled answer (`absent` › `local` › `unproven` ›
+session first ran 1, 2, 4, 5 with 3 absent for vera, then 1, 2, 3, 4 with 5
+absent on agy's quota, and plan names whichever hole an absent row explains —
+reporting one it does not — instead of renumbering the live lanes around it. Status is one compiled answer (`absent` › `local` › `unproven` ›
 `ssh`), so no script re-derives transport from three booleans.
 
 `builder` names the one host allowed to build and deploy this one, by hostname.

@@ -725,7 +725,7 @@ case "$verb" in
     if [ "$send" = 0 ]; then
       printf 'dry       would attach %s -> %s\n' "$msg" "$app"
       printf 'link      matched_by=%s confidence=%s\n' "$matched" "$conf"
-      [ -n "$others" ] && printf '%s\n' "$others"
+      if [ -n "$others" ]; then printf '%s\n' "$others"; fi
       echo "          re-run with --send to attach"
       exit 0
     fi
@@ -745,7 +745,7 @@ case "$verb" in
     # covers a client talking to a build that has not caught up. confidence
     # rides the payload only — application-link's returning clause omits it.
     printf '%s' "$got" | jq -r '.[0] | "link      matched_by=\(.matchedBy // .matched_by)\(if .confidence then " confidence=\(.confidence)" else "" end)"'
-    [ -n "$others" ] && printf '%s\n' "$others"
+    if [ -n "$others" ]; then printf '%s\n' "$others"; fi
     ;;
 
   unlink)

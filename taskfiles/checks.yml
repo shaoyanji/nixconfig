@@ -2544,6 +2544,30 @@ tasks:
     cmds:
       - python3 scripts/task/email-body-gate.py {{if .SAMPLE}}--sample {{.SAMPLE}}{{end}}
 
+  checks:email:endpoints:
+    desc: "[gate] Every archive route and schema parses against the schema, with no archive running"
+    summary: >
+      NpgsqlRest type-checks `modules/**/*.sql` at startup and exits, so a route
+      naming a column the schema lacks takes the API down on the activation that
+      ships it. This applies the schema in a throwaway cluster with pg_trgm, then
+      PREPAREs every route. Discovery is by content: an `HTTP` annotation is a
+      route, any other `.sql` a schema, so a plugin's directory needs no edit.
+      ~2.6 s for 62 routes. Exit 0 = parses, 1 = a file does not and the message
+      names it, 2 = no PostgreSQL or no routes — `cannot tell`, not green.
+    cmds:
+      - python3 scripts/task/endpoint-sql-parse.py
+
+  checks:email:endpoints:test:
+    desc: Fixture for checks:email:endpoints — bad column, syntax, two statements, bad schema, no route
+    summary: >
+      Six scratch trees through the parse gate: a clean one passes, and an
+      unknown column, a syntax error, two statements in one route, a schema that
+      cannot apply and a tree with no route each fail in the words an operator
+      needs. Coverage is asserted both ways, so deleting a case cannot pass as a
+      smaller suite. One throwaway cluster per case, ~15 s, no nix.
+    cmds:
+      - bash tests/endpoint-sql/run.sh
+
   checks:restic:drill:
     desc: Verify frieren's restic repository and restore a sample (HC-2)
     summary: >

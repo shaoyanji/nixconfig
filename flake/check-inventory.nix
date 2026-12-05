@@ -90,6 +90,8 @@
     "checks:egress:route" = "leaf";
     "checks:egress:route:test" = "leaf";
     "checks:email:bodies" = "leaf";
+    "checks:email:endpoints" = "leaf";
+    "checks:email:endpoints:test" = "leaf";
     "checks:entry" = "leaf";
     "checks:flake" = "leaf";
     "checks:flake:advisory" = "leaf";

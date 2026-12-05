@@ -173,6 +173,7 @@ in {
     self.modules."services.iventoy"
     self.modules."services.simplex-smp-server"
     self.modules."services.task-web"
+    self.modules."services.immich-amazon-import"
     self.modules."services.tailnet-forward-proxy"
     self.modules."profiles.nixbuild-client"
   ];
@@ -219,6 +220,7 @@ in {
       {unit = "restic-backups-frieren-burgernas.service";}
       {unit = "restic-drill.service";}
       {unit = "postgresqlBackup-immich.service";}
+      {unit = "immich-amazon-import.service";}
     ];
     ingest = {
       enable = true;
@@ -228,8 +230,28 @@ in {
 
   sops.secrets."agent-turns-token" = {};
 
-  # Nightly drift gate: evaluates the pushed flake's host configs (the same ref autoUpgrade
-  # installs) one host per process, so a broken assertion or misclassified unit is in the sentinel before deployment.
+  # Cookies: a raw Cookie header or JSON from a signed-in amazon.<tld>; key from Immich API Keys.
+  sops.secrets."aphotos-cookies" = {
+    owner = user.name;
+    group = "users";
+    mode = "0400";
+  };
+  sops.secrets."immich-api-key" = {
+    owner = user.name;
+    group = "users";
+    mode = "0400";
+  };
+
+  services."immich-amazon-import" = {
+    enable = true;
+    user = user.name;
+    stagingDir = "/srv/data/media/amazon-photos";
+    schedule = "hourly";
+    bandwidthLimitMbps = 20;
+    maxBytesPerRun = 50 * 1000 * 1000 * 1000;
+  };
+
+  # Nightly drift gate: evaluates the pushed flake's host configs one host per process, so a broken unit reaches the sentinel before deployment.
   services.fleetClassificationGate.enable = true;
 
   # Tailnet task control plane (modules/services/task-web.nix): loopback on 8490, published via the mount in hosts/frieren/reverse-proxy.nix.

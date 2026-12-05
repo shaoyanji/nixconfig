@@ -9,7 +9,7 @@ title = "Fleet Modular Control Knob Registry"
 description = "Declarative control knobs for optional profiles, services, and system roles across the fleet."
 version = "1.0.0"
 canonical_repo = "https://github.com/shaoyanji/nixconfig"
-total_knobs = 22
+total_knobs = 23
 
 # ------------------------------------------------------------------------------
 # 1. OPTIONAL PROFILES
@@ -236,6 +236,16 @@ description = "Fleet hardware and personal asset inventory in SQLite FTS5 (:8466
 port = 8466
 default = false
 hosts = ["delphi"]
+
+[knobs.immich-amazon-import]
+name = "Amazon Photos to Immich Backup"
+type = "service"
+category = "storage"
+option = "services.immich-amazon-import.enable"
+path = "modules/services/immich-amazon-import.nix"
+description = "Throttled aphotos download of Amazon Photos originals, uploaded into Immich by immich-go"
+default = false
+hosts = ["frieren"]
 
 [knobs.link-vault]
 name = "Link Vault"

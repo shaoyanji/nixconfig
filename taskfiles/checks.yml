@@ -86,6 +86,7 @@ tasks:
       - task: checks:pane-backoff:test
       - task: checks:pane-nudge:test
       - task: checks:pane-watch:test
+      - task: checks:fleetpane:test
       - task: checks:pre-push:test
       - task: checks:live-leg
       - task: checks:jev-route:test
@@ -1893,6 +1894,20 @@ tasks:
       is one UNKNOWN line at exit 0. Stubbed tmux, so no live session is touched.
     cmds:
       - bash tests/pane-watch/run.sh
+
+  checks:fleetpane:test:
+    desc: "Regression fixture for fleetpane (roster grouping, UNREAD/ABSENT/MISSING, the agent join, exit 3/4)"
+    summary: >
+      Pins the one screen of the fleet's agent panes: only the roster's windows
+      are printed, one block per host in roster order, and a pane elsewhere is
+      UNREAD (its witness is its own tmux server) while a local window the
+      server does not carry is MISSING, not IDLE. The join is the pane's agent,
+      never its window name — the newest entry per subject decides what is live
+      — and an agent with no claim or turn reads `-`. A report without the
+      ledger prints and exits 4; an unreadable roster exits 3. Stubbed
+      nix/tmux/curl, so no live pane or request is touched.
+    cmds:
+      - bash tests/fleetpane/run.sh
 
   checks:jev-route:test:
     desc: "Regression fixture for jev-route (hosted-TypeSafe fallback: binary path first, margin arithmetic, exit 0/2/1 contract)"

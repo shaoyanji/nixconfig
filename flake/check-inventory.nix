@@ -96,6 +96,7 @@
     "checks:flake" = "leaf";
     "checks:flake:advisory" = "leaf";
     "checks:flake:transitive" = "leaf";
+    "checks:fleetpane:test" = "leaf";
     "checks:fusion" = "leaf";
     "checks:gcal" = "leaf";
     "checks:ha:mqtt" = "leaf";

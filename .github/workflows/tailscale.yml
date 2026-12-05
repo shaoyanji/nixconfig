@@ -1,0 +1,145 @@
+name: Sync Tailscale ACLs
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - modules/config/tailnet-policy.hujson
+      - .github/workflows/tailscale.yml
+  pull_request:
+    branches:
+      - main
+    paths:
+      - modules/config/tailnet-policy.hujson
+      - .github/workflows/tailscale.yml
+  workflow_dispatch:
+    inputs:
+      action:
+        description: Tailscale GitOps action to run
+        required: true
+        default: test
+        type: choice
+        options:
+          - test
+          - apply
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: tailscale-gitops
+  cancel-in-progress: false
+
+jobs:
+  acls:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          submodules: false
+          fetch-depth: 1
+
+      - name: Validate HuJSON syntax
+        run: |
+          python3 - modules/config/tailnet-policy.hujson <<'PY'
+          import json, re, sys
+
+          path = sys.argv[1]
+          src = open(path, encoding="utf-8").read()
+          out, i, n = [], 0, len(src)
+          while i < n:
+              c = src[i]
+              if c == '"':
+                  j = i + 1
+                  while j < n:
+                      if src[j] == "\\":
+                          j += 2
+                          continue
+                      if src[j] == '"':
+                          j += 1
+                          break
+                      j += 1
+                  out.append(src[i:j])
+                  i = j
+                  continue
+              if src.startswith("//", i):
+                  k = src.find("\n", i)
+                  i = n if k < 0 else k
+                  continue
+              if src.startswith("/*", i):
+                  k = src.find("*/", i + 2)
+                  i = n if k < 0 else k + 2
+                  continue
+              out.append(c)
+              i += 1
+          stripped = re.sub(r",(\s*[}\]])", r"\1", "".join(out))
+          doc = json.loads(stripped)
+          print(f"{path}: valid HuJSON ({len(doc)} top-level keys)")
+          PY
+
+      - name: Check Tailscale GitOps secrets
+        id: creds
+        env:
+          TS_TAILNET: ${{ secrets.TS_TAILNET }}
+          TS_OAUTH_ID: ${{ secrets.TS_OAUTH_ID }}
+          TS_OAUTH_SECRET: ${{ secrets.TS_OAUTH_SECRET }}
+          TS_AUDIENCE: ${{ secrets.TS_AUDIENCE }}
+          TS_API_KEY: ${{ secrets.TS_API_KEY }}
+        run: |
+          has_auth=0
+          if [ -n "$TS_OAUTH_ID" ] && [ -n "$TS_AUDIENCE" ]; then
+            has_auth=1
+          elif [ -n "$TS_OAUTH_ID" ] && [ -n "$TS_OAUTH_SECRET" ]; then
+            has_auth=1
+          elif [ -n "$TS_API_KEY" ]; then
+            has_auth=1
+          fi
+
+          if [ -n "$TS_TAILNET" ] && [ "$has_auth" -eq 1 ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          echo "configured=false" >> "$GITHUB_OUTPUT"
+          msg="Tailscale GitOps secrets are not configured (need TS_TAILNET plus one of: TS_OAUTH_ID+TS_AUDIENCE, TS_OAUTH_ID+TS_OAUTH_SECRET, or TS_API_KEY)."
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            echo "::notice::$msg Skipping remote Tailscale ACL test on this PR."
+            exit 0
+          fi
+          echo "::error::$msg"
+          exit 1
+
+      - name: Deploy ACL
+        if: >-
+          steps.creds.outputs.configured == 'true' &&
+          (github.event_name == 'push' ||
+           (github.event_name == 'workflow_dispatch' && inputs.action == 'apply'))
+        id: deploy-acl
+        uses: tailscale/gitops-acl-action@v1
+        with:
+          policy-file: modules/config/tailnet-policy.hujson
+          tailnet: ${{ secrets.TS_TAILNET }}
+          oauth-client-id: ${{ secrets.TS_OAUTH_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          audience: ${{ secrets.TS_AUDIENCE }}
+          api-key: ${{ secrets.TS_API_KEY }}
+          action: apply
+
+      - name: Test ACL
+        if: >-
+          steps.creds.outputs.configured == 'true' &&
+          (github.event_name == 'pull_request' ||
+           (github.event_name == 'workflow_dispatch' && inputs.action != 'apply'))
+        id: test-acl
+        uses: tailscale/gitops-acl-action@v1
+        with:
+          policy-file: modules/config/tailnet-policy.hujson
+          tailnet: ${{ secrets.TS_TAILNET }}
+          oauth-client-id: ${{ secrets.TS_OAUTH_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          audience: ${{ secrets.TS_AUDIENCE }}
+          api-key: ${{ secrets.TS_API_KEY }}
+          action: test

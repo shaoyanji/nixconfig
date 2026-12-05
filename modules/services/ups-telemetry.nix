@@ -10,6 +10,12 @@
   ...
 }: let
   cfg = config.services.upsTelemetry;
+  hostRecord = config.fleet.inventory.hosts.${config.networking.hostName} or {};
+  hostBattery = (hostRecord.hardware or {}).battery or "";
+  batteryLabel =
+    if cfg.batteryPath == null
+    then "an unset batteryPath"
+    else cfg.batteryPath;
 in {
   options.services.upsTelemetry = {
     enable = lib.mkEnableOption "battery-as-UPS telemetry and clean poweroff";
@@ -88,6 +94,10 @@ in {
       {
         assertion = cfg.batteryPath != null;
         message = "services.upsTelemetry: batteryPath is unset. Verify /sys/class/power_supply on the host and name the battery device — a host with no battery device must not enable this module.";
+      }
+      {
+        assertion = hostBattery != "";
+        message = "services.upsTelemetry: ${config.networking.hostName} enables this module against ${batteryLabel}, but its inventory records no hardware.battery — there is no power-supply unit to watch, so the notice timer would exit 0 every minute instead of powering off. Disable it on this host, or record the battery in inventory.toml and name the real device.";
       }
     ];
 

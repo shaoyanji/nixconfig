@@ -69,10 +69,10 @@
     "harmoniaTailnet"
     "cachix"
     "edge"
+    "nixos"
+    "numtide"
     "nixCommunity"
     "nixGaming"
-    "numtide"
     "determinate"
-    "nixos"
   ];
 }

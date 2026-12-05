@@ -69,6 +69,32 @@ _: let
       };
       revisit = "replace standing priors with measured settling rates in flake/epistemics.nix spend as unbiased turn-log samples accumulate";
     };
+    shannon-hartley-pareto-rank = {
+      lens = "Shannon-Hartley channel capacity C = B · log2(1 + S/N) as Pareto-efficient parity check for O(1) linear speed ranking, hashed for deterministic benchmarking";
+      identity = "pareto(C, -latencyMs) ∧ linearRank = B·(1 + S/N)/latencyMs; hash = sha256(epoch:ranked)";
+      claim = "linear rank orders candidates faster than transcendental log2 while preserving Pareto parity with Shannon-Hartley capacity, and hashing the ranked vector makes benchmark regressions O(1) to detect";
+      status = "adopted";
+      adoptedBy = "lib/quotient-hash.nix paretoParityRank and flake/epistemics.nix routeSpeedRank";
+      basis = {
+        note = "epistemics-declared";
+        instrument = "bash tests/quotient-hash/run.sh";
+        verdict = "verified Pareto dominance filtering, linear-vs-Shannon top-1 parity, and deterministic benchmarkHash sensitivity in pure Nix";
+      };
+      revisit = "feed live measured route latencies from fleet-sentinel into routeSpeedRank";
+    };
+    bagua-8bit-oracle = {
+      lens = "8-bit Bagua oracle byte (3-bit trigram: epistemics × ontology × policy; 3-bit evidence rank; Pareto parity bit; holds bit) unifying policies into epistemics/ontology/evidence and flowing to AGENTS.nix";
+      identity = "byte = trigram(0..7) + 8*evidenceRank(0..7) + 64*paretoParity + 128*holds ∈ [0, 255]";
+      claim = "compressing policy + ontology + epistemic evidence into a single 8-bit oracle byte gives AGENTS.nix and callers a zero-prose mechanical truth code";
+      status = "adopted";
+      adoptedBy = "flake/bagua.nix -> flake/outputs.nix .#bagua and .#agentsNotes.bagua";
+      basis = {
+        note = "epistemics-declared";
+        instrument = "nix eval --json .#bagua.summary";
+        verdict = "all policies map to qian (111) with deterministic 8-bit oracle bytes and flow directly into .#agentsNotes.bagua";
+      };
+      revisit = "surface oracleByte drift in fleet-sentinel health checks";
+    };
   };
   lensIds = builtins.attrNames lenses;
 

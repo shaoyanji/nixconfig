@@ -236,6 +236,133 @@
     quotient = q;
     bucketSize = builtins.length bucket;
   };
+
+  shannonCapacity = {
+    bandwidth,
+    snr,
+  }:
+    if bandwidth <= 0.0 || snr <= 0.0
+    then 0.0
+    else (bandwidth * 1.0) * log2 (1.0 + (snr * 1.0));
+
+  linearRankScore = {
+    bandwidth,
+    snr,
+    latencyMs ? 1.0,
+  }: let
+    lat =
+      if latencyMs <= 0.0
+      then 1.0
+      else latencyMs * 1.0;
+  in
+    if bandwidth <= 0.0 || snr <= 0.0
+    then 0.0
+    else ((bandwidth * 1.0) * (1.0 + (snr * 1.0))) / lat;
+
+  paretoParityRank = {
+    items,
+    epoch ? 1,
+  }: let
+    scored =
+      map (it: let
+        bw = (it.bandwidth or 1.0) * 1.0;
+        snr = (it.snr or 1.0) * 1.0;
+        lat =
+          if (it.latencyMs or 1.0) <= 0.0
+          then 1.0
+          else (it.latencyMs or 1.0) * 1.0;
+        cBits = shannonCapacity {
+          bandwidth = bw;
+          inherit snr;
+        };
+        lin = linearRankScore {
+          bandwidth = bw;
+          inherit snr;
+          latencyMs = lat;
+        };
+      in {
+        id = it.id;
+        bandwidth = bw;
+        inherit snr;
+        latencyMs = lat;
+        shannonBits = cBits;
+        capacityPerMs = cBits / lat;
+        linearScore = lin;
+      })
+      items;
+
+    isDominated = x:
+      builtins.any (
+        y:
+          y.id
+          != x.id
+          && y.shannonBits >= x.shannonBits
+          && y.latencyMs <= x.latencyMs
+          && (y.shannonBits > x.shannonBits || y.latencyMs < x.latencyMs)
+      )
+      scored;
+
+    annotated = map (x:
+      x
+      // {
+        paretoEfficient = !(isDominated x);
+      })
+    scored;
+
+    linearRanked =
+      builtins.sort (
+        a: b:
+          if a.linearScore != b.linearScore
+          then a.linearScore > b.linearScore
+          else a.id < b.id
+      )
+      annotated;
+
+    shannonRanked =
+      builtins.sort (
+        a: b:
+          if a.capacityPerMs != b.capacityPerMs
+          then a.capacityPerMs > b.capacityPerMs
+          else a.id < b.id
+      )
+      annotated;
+
+    frontier = builtins.filter (x: x.paretoEfficient) linearRanked;
+    topLinear =
+      if linearRanked == []
+      then null
+      else builtins.head linearRanked;
+    topShannon =
+      if shannonRanked == []
+      then null
+      else builtins.head shannonRanked;
+    parityOk = topLinear == null || topLinear.paretoEfficient;
+
+    canonical = builtins.toJSON (map (x: {
+        inherit (x) id paretoEfficient;
+        c = builtins.floor (x.shannonBits * 1000.0);
+        l = builtins.floor (x.linearScore * 1000.0);
+        t = builtins.floor (x.latencyMs * 1000.0);
+      })
+      linearRanked);
+    benchmarkHash = builtins.hashString "sha256" "e${toString epoch}:${canonical}";
+    benchmarkQuotient = epochQuotient {
+      inherit epoch;
+      key = benchmarkHash;
+      digits = 4;
+      remainderBits = 8;
+    };
+  in {
+    inherit epoch linearRanked shannonRanked frontier parityOk benchmarkHash benchmarkQuotient;
+    topLinearId =
+      if topLinear == null
+      then null
+      else topLinear.id;
+    topShannonId =
+      if topShannon == null
+      then null
+      else topShannon.id;
+  };
 in {
   inherit
     fibs
@@ -256,5 +383,8 @@ in {
     mkLazyIndex
     mkEpochShards
     lookup
+    shannonCapacity
+    linearRankScore
+    paretoParityRank
     ;
 }

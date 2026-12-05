@@ -86,23 +86,15 @@
       else "\n## Notes\n\n" + (h.notes |> bullets) + "\n";
   in ''
     ${resourceAlert}${preamble}
-
     ---
 
-    # Host System Context: ${host}
+    # Host: ${host} (${badges.${h.status or "preserved"} or (h.status or "unknown")} · `${h.kind or "unknown"}` · `${h.arch or "unknown"}` · `${p.compute_tier or "unclassified"}`)
 
-    > **Target Identity**: ${p.title or ""}
-    > **Status**: ${badges.${h.status or "preserved"} or (h.status or "unknown")} | **Kind**: `${h.kind or "unknown"}` | **Arch**: `${h.arch or "unknown"}`
-    > **Role**: ${h.role or ""}
-    > **Compute Tier**: `${p.compute_tier or "unclassified"}`
+    > ${p.title or ""} — ${h.role or ""}
+    > Directive: ${p.system_prompt_hint or "Operate this host according to AGENTS.md."}
 
-    ## Hardware Profile & Ground Truth
-    ${hardware}
-    ## Network & Access
-    ${network}
-    ## System Directive
-    > ${p.system_prompt_hint or "Operate this host according to AGENTS.md."}
-
+    ## Hardware & Network
+    ${hardware}${network}
     ## Allowed Workloads
     ${tasks}
     ${constraints}${notes}

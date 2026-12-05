@@ -5,6 +5,73 @@
   # imports for its nixConfig. This file owns the per-host DECISION (which caches,
   # in what order); that one owns the addresses.
   registry = (import ./cache-registry.nix).caches;
+  qh = import ./quotient-hash.nix {inherit lib;};
+
+  cachePriors = {
+    harmonia = {
+      bandwidth = 10.0;
+      snr = 15.0;
+      latencyMs = 2.0;
+    };
+    cachix = {
+      bandwidth = 6.0;
+      snr = 12.0;
+      latencyMs = 18.0;
+    };
+    edge = {
+      bandwidth = 5.0;
+      snr = 9.0;
+      latencyMs = 22.0;
+    };
+    nixos = {
+      bandwidth = 8.0;
+      snr = 14.0;
+      latencyMs = 25.0;
+    };
+    numtide = {
+      bandwidth = 4.0;
+      snr = 8.0;
+      latencyMs = 35.0;
+    };
+    nixosCuda = {
+      bandwidth = 4.0;
+      snr = 7.0;
+      latencyMs = 40.0;
+    };
+    nixCommunity = {
+      bandwidth = 4.0;
+      snr = 7.0;
+      latencyMs = 45.0;
+    };
+    nixGaming = {
+      bandwidth = 3.0;
+      snr = 5.0;
+      latencyMs = 55.0;
+    };
+    determinate = {
+      bandwidth = 3.0;
+      snr = 6.0;
+      latencyMs = 50.0;
+    };
+  };
+
+  cacheSpeedRank = qh.paretoParityRank {
+    items = map (id:
+      {inherit id;}
+      // (cachePriors.${
+          id
+        } or {
+          bandwidth = 2.0;
+          snr = 3.0;
+          latencyMs = 80.0;
+        }))
+    lanOrder;
+  };
+
+  taskSubstituters = {
+    lan = urlOf lanOrder;
+    wan = urlOf wanOrder;
+  };
 
   urlOf = names: map (n: registry.${n}.url) names;
   keysOf = names: map (n: registry.${n}.key) names;
@@ -73,7 +140,7 @@
       |> urlOf;
   };
 in {
-  inherit registry forHost lanOrder wanOrder platformAppended;
+  inherit registry forHost lanOrder wanOrder platformAppended cacheSpeedRank taskSubstituters;
 
   # Convenience for callers holding the whole inventory.
   forHosts = hosts: hosts |> lib.mapAttrs (_: forHost);

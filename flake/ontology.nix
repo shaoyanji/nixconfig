@@ -13,13 +13,6 @@
       fields = ["label" "path" "cites"];
       claims = ["config-syntax" "decision" "definition" "fleet-fact" "historical-fact" "personal-method" "procedure" "software-behaviour"];
     };
-    idea = {
-      what = "an unfinished draft in ideas/, carrying frontmatter and nothing a reader routes by";
-      identity = "the basename of the file, without .md";
-      member = "lib/knowledge-graph.nix ideaFiles";
-      fields = ["label" "path"];
-      claims = [];
-    };
     host = {
       what = "a machine the fleet builds, registered in inventory.toml";
       identity = "the inventory key, which is also the flake attribute name";
@@ -100,14 +93,6 @@
       evidence = "the host's software.services record in inventory.toml";
       tier = "asserted";
       cannot = "that the service is running or listening: checks:services:ports ties the port to prose, checks:ports proves a local listener";
-    };
-    about = {
-      what = "a draft names the entity it is about";
-      from = ["idea"];
-      to = ["doc" "host" "skill"];
-      evidence = "the `about` list of the draft frontmatter, filtered to ids that exist";
-      tier = "asserted";
-      cannot = "that the draft is agreed or delivered: status is the note's, not the edge's";
     };
     cites = {
       what = "a page or a skill cites a policy id instead of restating the rule";

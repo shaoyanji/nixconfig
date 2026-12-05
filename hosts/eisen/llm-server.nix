@@ -61,7 +61,8 @@
 
     busy() {
       systemctl is-active --quiet strata.service \
-        || systemctl is-active --quiet llama-swap.service
+        || systemctl is-active --quiet llama-swap.service \
+        || systemctl is-active --quiet eisen-qwen4.service
     }
 
     while true; do
@@ -72,15 +73,16 @@
         # a switch activating a changed unit) is stopped again here, so the card
         # stays the game's for as long as it runs.
         if busy; then
-          echo "game detected - yielding, stopping llama-swap and strata"
-          systemctl stop llama-swap.service strata.service || true
+          echo "game detected - yielding, stopping llama-swap, strata, and eisen-qwen4"
+          systemctl stop llama-swap.service strata.service eisen-qwen4.service || true
         fi
       elif [ -e "$state" ]; then
-        echo "game exited - resuming llama-swap and strata"
+        echo "game exited - resuming llama-swap, strata, and eisen-qwen4"
         # Separate starts: llama-swap is dormant and its unit does not exist, and
         # one failing start must not skip strata.
         systemctl start strata.service || true
         systemctl start llama-swap.service || true
+        systemctl start eisen-qwen4.service || true
         rm -f "$state"
       fi
       # 5 s, not 15: a game that starts while the engine holds 6.1 GiB of 8.18 GiB
@@ -92,6 +94,14 @@
   qwenName = "Qwen_Qwen3.6-35B-A3B-Q4_K_M.gguf";
   qwenFile = "${modelDir}/${qwenName}";
   qwenUrl = "https://huggingface.co/bartowski/Qwen_Qwen3.6-35B-A3B-GGUF/resolve/main/${qwenName}";
+
+  qwen4Port = 8086;
+  qwen4Dir = "${modelDir}/qwen4-35b-a3b-ud-iq2-xs";
+  qwen4Shard1 = "${qwen4Dir}/Qwen4-35B-A3B-UD-IQ2_XS-00001-of-00002.gguf";
+  qwen4Shard2 = "${qwen4Dir}/Qwen4-35B-A3B-UD-IQ2_XS-00002-of-00002.gguf";
+  qwen4Url1 = "https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/main/UD-IQ2_XS/Qwen4-35B-A3B-UD-IQ2_XS-00001-of-00002.gguf";
+  qwen4Url2 = "https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/main/UD-IQ2_XS/Qwen4-35B-A3B-UD-IQ2_XS-00002-of-00002.gguf";
+  llamaVulkan = pkgs.llama-cpp.override {vulkanSupport = true;};
 
   # Dormant: note eisen-llm-stack; fork block below.
   /*
@@ -273,11 +283,74 @@ in {
   # Model weight repository on the persistent storage array.
   systemd.tmpfiles.rules = [
     "d ${modelDir} 0755 devji users - -"
+    "d ${qwen4Dir} 0755 devji users - -"
   ];
 
   systemd.services."eisen-llm-qwen" = mkFetch {
     file = qwenFile;
     url = qwenUrl;
+  };
+  systemd.services."eisen-llm-qwen4-shard1" = mkFetch {
+    file = qwen4Shard1;
+    url = qwen4Url1;
+  };
+  systemd.services."eisen-llm-qwen4-shard2" = mkFetch {
+    file = qwen4Shard2;
+    url = qwen4Url2;
+  };
+
+  systemd.services."eisen-qwen4" = {
+    description = "Unsloth Qwen4-35B-A3B UD-IQ2_XS (2-bit MoE + SSD Engram) on RX 5700 XT Vulkan";
+    after = [
+      "network-online.target"
+      "mnt-storage.mount"
+      "eisen-llm-qwen4-shard1.service"
+      "eisen-llm-qwen4-shard2.service"
+    ];
+    wants = [
+      "eisen-llm-qwen4-shard1.service"
+      "eisen-llm-qwen4-shard2.service"
+    ];
+    unitConfig = {
+      ConditionPathExists = [
+        "/dev/dri/renderD128"
+        qwen4Shard1
+        qwen4Shard2
+      ];
+      StartLimitBurst = 3;
+      StartLimitIntervalSec = 300;
+    };
+    environment = {
+      GGML_VK_VISIBLE_DEVICES = "0";
+      RADV_PERFTEST = "gpl";
+    };
+    serviceConfig = {
+      Type = "simple";
+      User = "devji";
+      Group = "users";
+      SupplementaryGroups = ["video" "render"];
+      ExecStart = lib.concatStringsSep " " [
+        (lib.getExe' llamaVulkan "llama-server")
+        "--host 127.0.0.1"
+        "--port ${toString qwen4Port}"
+        "--model ${qwen4Shard1}"
+        "--alias qwen4-35b-a3b-2bit"
+        "--threads 12"
+        "--threads-batch 24"
+        "--parallel 1"
+        "--ctx-size 32768"
+        "--flash-attn on"
+        "--jinja"
+        "--metrics"
+        "--reasoning-format none"
+        "--n-gpu-layers 99"
+        "--override-tensor exps=CPU"
+        "--cache-type-k q8_0"
+        "--cache-type-v q8_0"
+      ];
+      Restart = "on-failure";
+      RestartSec = 10;
+    };
   };
   # Dormant: note eisen-llm-stack.
   /*

@@ -120,12 +120,22 @@ else
   esac
 fi
 
+# The three blobs can each outgrow a single argv entry: beyond 128 KiB one
+# --argjson argument is E2BIG no matter how wide ARG_MAX is, and a 200-turn
+# ledger page crosses that line on a busy day. They go to jq as files.
+model_dir=$(mktemp -d)
+trap 'rm -rf "$model_dir"' EXIT
+printf '%s' "$roster" >"$model_dir/roster.json"
+printf '%s' "$states_json" >"$model_dir/states.json"
+printf '%s' "$events" >"$model_dir/events.json"
+
 model=$(jq -nc \
-  --argjson roster "$roster" \
-  --argjson states "$states_json" \
-  --argjson events "$events" '
+  --slurpfile roster "$model_dir/roster.json" \
+  --slurpfile states "$model_dir/states.json" \
+  --slurpfile events "$model_dir/events.json" '
   def clip($n): if length > $n then .[0:$n] + "…" else . end;
   def kind: ((.outcome // "") | split(" ")[0] | split(":")[0]);
+  ($roster[0]) as $roster | ($states[0]) as $states | ($events[0]) as $events |
   ($roster.session // "") as $session
   | ($events.events // []) as $ev
   | ($ev

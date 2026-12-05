@@ -42,6 +42,7 @@ an agent with no live claim reads -
 an agent with no turn reads -
 a report without the ledger still prints and exits 4
 an unreadable roster exits 3 with nothing printed
+a ledger beyond the argv limit still renders
 an out-of-range LIMIT exits 2
 FORMAT=text is one block per host for a person
 the default format is TOON"
@@ -257,6 +258,26 @@ expect_rc "an unreadable roster exits 3 with nothing printed" 3
 cases=$((cases + 1))
 ran+=("an unreadable roster exits 3 with nothing printed")
 if [ -z "$out" ]; then ok "an unreadable roster exits 3 with nothing printed"; else bad "an unreadable roster printed '$out'"; fi
+
+# --- a ledger too big for argv: beyond 128 KiB a single --argjson argument ---
+# is E2BIG no matter how wide ARG_MAX is, so the join dies with Argument list
+# too long. The blobs go to jq as files, and this case pins that they do.
+scenario big-ledger
+target big-ledger 'agents:1.0|bash'
+pane big-ledger 'agents:1.0' '  Add to the current task'
+jq -nc '{count:1,scanned:1,truncated:false,events:[range(2000) |
+  {ts:"2026-12-05T15:50:00Z",source:"freebuff",
+   subject:"nixconfig:freebuff-lane-1205",
+   action:("claim: " + "x" * 200),outcome:"in_progress",claims:[],files_changed:[]}]}' \
+  >"$work/big-events.json"
+[ "$(wc -c <"$work/big-events.json")" -gt 131072 ] || {
+  echo "fixture: big-events.json is not beyond the argv limit" >&2; exit 2; }
+events="$work/big-events.json"
+run big-ledger FORMAT=json
+expect_rc "a ledger beyond the argv limit still renders" 0
+expect "a ledger beyond the argv limit still renders" '.hosts[0].panes[0].claim' 'nixconfig:freebuff-lane-1205'
+events="$work/events.json"
+token=0123456789abcdef0123456789abcdef
 
 # --- usage -------------------------------------------------------------------
 scenario usage

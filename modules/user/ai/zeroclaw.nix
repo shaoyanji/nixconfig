@@ -509,7 +509,7 @@
     unit="$2"
     case "$unit" in
       lumi-vault-sync.service | lumi-memory-sync.service | lumi-zettel-stage.service | lumi-zettel-publish.service | lumi-home-manager-switch.service | lumi-home-manager-update.service | lumi-maintenance-report.service) ;;
-      zeroclaw.service | firecrawl-local.service | lumi-debian-update.service)
+      zeroclaw.service | zeroclaw-jev-router.service | firecrawl-local.service | lumi-debian-update.service)
         if [ "$action" = start ]; then
           echo "zeroclaw-lumi-unit: '$unit' is status-only in the agent lane" >&2
           exit 2
@@ -590,8 +590,10 @@
       disk_root=$(df -Pm / | awk 'NR==2 {printf "%s/%sM %s", $3, $2, $5}')
       disk_home=$(df -Pm "$HOME" | awk 'NR==2 {printf "%s/%sM %s", $3, $2, $5}')
       zc_state=$(timeout 3 systemctl --user is-active zeroclaw.service 2>/dev/null || true)
+      zr_state=$(timeout 3 systemctl --user is-active zeroclaw-jev-router.service 2>/dev/null || true)
       fc_state=$(timeout 3 systemctl --user is-active firecrawl-local.service 2>/dev/null || true)
       zc_mem=$(num_or_zero "$(timeout 3 systemctl --user show zeroclaw.service -p MemoryCurrent --value 2>/dev/null || printf 0)")
+      zr_mem=$(num_or_zero "$(timeout 3 systemctl --user show zeroclaw-jev-router.service -p MemoryCurrent --value 2>/dev/null || printf 0)")
       fc_mem=$(num_or_zero "$(timeout 3 systemctl --user show firecrawl-local.service -p MemoryCurrent --value 2>/dev/null || printf 0)")
       psi_some=$(awk '$1 == "some" {print; exit}' /proc/pressure/memory 2>/dev/null || printf 'unavailable')
       jq -nc \
@@ -603,6 +605,7 @@
         --arg disk_root "$disk_root" \
         --arg disk_home "$disk_home" \
         --arg zeroclaw_state "$zc_state" \
+        --arg zeroclaw_router_state "$zr_state" \
         --arg firecrawl_state "$fc_state" \
         --arg pressure "$psi_some" \
         --argjson mem_total "''${mem_total:-0}" \
@@ -610,8 +613,9 @@
         --argjson swap_total "''${swap_total:-0}" \
         --argjson swap_free "''${swap_free:-0}" \
         --argjson zeroclaw_memory_bytes "''${zc_mem:-0}" \
+        --argjson zeroclaw_router_memory_bytes "''${zr_mem:-0}" \
         --argjson firecrawl_memory_bytes "''${fc_mem:-0}" \
-        '{host:$host,time:$time,load:{one:$load1,five:$load5,fifteen:$load15},memory_mib:{total:$mem_total,available:$mem_avail},swap_mib:{total:$swap_total,free:$swap_free},disk:{root:$disk_root,home:$disk_home},services:{zeroclaw:{state:$zeroclaw_state,memory_bytes:$zeroclaw_memory_bytes},firecrawl_local:{state:$firecrawl_state,memory_bytes:$firecrawl_memory_bytes}},memory_pressure:$pressure}'
+        '{host:$host,time:$time,load:{one:$load1,five:$load5,fifteen:$load15},memory_mib:{total:$mem_total,available:$mem_avail},swap_mib:{total:$swap_total,free:$swap_free},disk:{root:$disk_root,home:$disk_home},services:{zeroclaw:{state:$zeroclaw_state,memory_bytes:$zeroclaw_memory_bytes},zeroclaw_jev_router:{state:$zeroclaw_router_state,memory_bytes:$zeroclaw_router_memory_bytes},firecrawl_local:{state:$firecrawl_state,memory_bytes:$firecrawl_memory_bytes}},memory_pressure:$pressure}'
     '';
   };
   scrapeTool = pkgs.writeShellApplication {
@@ -1281,47 +1285,100 @@
     };
   };
 
-  # Mirror origin/main:modules/user/ai/hermes-persona/config.yaml. Hermes is
-  # the fleet's probed-chain record; do not invent a different order here.
-  # ZeroClaw fallback shape is not Hermes' per-entry suffix shape: only the
-  # primary alias carries the complete ordered fallback list, and fallback
-  # aliases stay terminal. ZeroClaw recursively descends each alias's own
-  # fallback list; copying suffixes into every lane creates repeated nested
-  # provider construction, hits MAX_FALLBACK_DEPTH, and can stall the first
-  # daemon turn while it repeatedly warms duplicate connection pools.
-  #
-  # Tool-protocol invariant: this chain must stay uniform-native. ZeroClaw's
-  # ReliableModelProvider ANDs `supports_native_tools` across every fallback
-  # candidate (crates/zeroclaw-providers/src/reliable.rs), so a single
-  # `native_tools = false` entry silently degrades the WHOLE chain to the
-  # prompt-guided text protocol — and the DeepSeek/Qwen-family models on these
-  # endpoints answer that protocol with their own trained DSML markup
-  # (`<|DSML|invoke ...>`), which ZeroClaw does not parse: parsed_tool_calls=0
-  # (measured live Telegram turn 2026-11-28T16:32:03Z on runcrate). The
-  # `custom` family also defaults native tools OFF, so the explicit `true`
-  # below is load-bearing, never decorative. Probed 2026-11-28 with a direct
-  # OpenAI-compatible `tools` request per endpoint: runcrate, lebrel, explabs,
-  # nvidia, openrouter, crow, apisfree and sail all returned native
-  # `tool_calls` with finish_reason `tool_calls`. tokenrouter (403
-  # IP_NOT_ALLOWED from lumi) and infron (429 daily cap) could not be probed;
-  # both are OpenAI-compatible routers, and an endpoint that genuinely rejects
-  # the tools schema fails the candidate with HTTP 400, which the chain
-  # treats as a fallback signal — a safe degradation, unlike text mode.
-  # Never mix: a text-only provider may only join this chain if it is removed
-  # again, or every entry flips together.
-  providerOrder = [
-    "custom.openference"
-    "custom.runcrate"
-    "custom.lebrel"
-    "custom.explabs"
-    "custom.tokenrouter"
-    "custom.nvidia"
-    "custom.openrouter"
-    "custom.crow"
-    "custom.infron"
-    "custom.apisfree"
-    "custom.sail"
-  ];
+  zeroclawJevRouterPkg = pkgs.buildGoModule {
+    pname = "zeroclaw-jev-router";
+    version = "0.1.0";
+    src = ./zeroclaw-jev-router;
+    vendorHash = null;
+    env.CGO_ENABLED = 0;
+    doCheck = true;
+  };
+
+  # Compiled directly from modules/user/ai/hermes-persona/config.yaml; OAuth
+  # providers (e.g. Hermes' primary nous portal OAuth) are excluded.
+  hermesFallbackChain =
+    pkgs.runCommand "hermes-fallback-chain.json" {
+      nativeBuildInputs = [(pkgs.python3.withPackages (ps: [ps.pyyaml]))];
+    } ''
+      python3 - ${./hermes-persona/config.yaml} "$out" <<'PY'
+      import json, re, sys, urllib.parse, yaml
+
+      src_path, out_path = sys.argv[1], sys.argv[2]
+      with open(src_path, encoding="utf-8") as fh:
+          doc = yaml.safe_load(fh)
+
+      native_endpoints = {
+          "nvidia": ("https://integrate.api.nvidia.com/v1", "NVIDIA_API_KEY"),
+          "openrouter": ("https://openrouter.ai/api/v1", "OPENROUTER_API_KEY"),
+      }
+
+      def classify_tier(provider, base_url, model):
+          host = urllib.parse.urlparse(base_url).hostname or ""
+          ml = model.lower()
+          if provider in ("nvidia", "openrouter") or "cheapllm" in host or "apisfreellm" in host:
+              return "fast"
+          if "gpt-6" in ml or "xiaomi-mimo" in ml or "crowllm" in host:
+              return "general"
+          return "coding"
+
+      excluded_oauth = []
+      seen_ids = {}
+      lanes = []
+      for entry in doc.get("fallback_providers") or []:
+          provider = str(entry.get("provider", "")).strip()
+          model = str(entry.get("model", "")).strip()
+          if not provider or not model:
+              continue
+          if provider == "nous" or provider.endswith("-oauth"):
+              excluded_oauth.append(f"{provider}:{model}")
+              continue
+          base_url = str(entry.get("base_url", "")).strip()
+          key_env = str(entry.get("key_env", "")).strip()
+          api_key = str(entry.get("api_key", "")).strip()
+          if provider in native_endpoints:
+              default_url, default_env = native_endpoints[provider]
+              base_url = base_url or default_url
+              key_env = key_env or default_env
+          if not base_url:
+              continue
+          host = (urllib.parse.urlparse(base_url).hostname or provider).lower()
+          slug = re.sub(r"[^a-z0-9]+", "-", host.removeprefix("api.").removeprefix("attested.").removeprefix("llm.").split(".")[0]).strip("-") or provider
+          seen_ids[slug] = seen_ids.get(slug, 0) + 1
+          lane_id = slug if seen_ids[slug] == 1 else f"{slug}-{seen_ids[slug]}"
+          lane = {
+              "id": lane_id,
+              "provider": provider,
+              "model": model,
+              "base_url": base_url,
+              "tier": classify_tier(provider, base_url, model),
+          }
+          if key_env:
+              lane["key_env"] = key_env
+          if api_key:
+              lane["api_key"] = api_key
+          if isinstance(entry.get("extra_headers"), dict) and entry["extra_headers"]:
+              lane["extra_headers"] = {str(k): str(v) for k, v in entry["extra_headers"].items()}
+          if "openference.com" in host:
+              lane["requires_stream"] = True
+          lanes.append(lane)
+
+      if not lanes:
+          raise SystemExit("hermes-fallback-chain: zero non-OAuth fallback lanes extracted")
+
+      with open(out_path, "w", encoding="utf-8") as fh:
+          json.dump(
+              {
+                  "source": "modules/user/ai/hermes-persona/config.yaml",
+                  "excluded_oauth": excluded_oauth,
+                  "lanes": lanes,
+              },
+              fh,
+              indent=2,
+          )
+          fh.write("\n")
+      PY
+    '';
+
   # Intrinsic daemon defaults. `settings` is only the host/operator override
   # layer: a TOML option value is not a recursive merge primitive, so putting
   # these defaults inside the option default lets one nested override replace
@@ -1330,91 +1387,19 @@
     schema_version = 4;
 
     providers.models = {
-      # Main: custom.openference (DeepSeek-V4.1-Flash-1017-Free), PONG-proved; expiry in hermes config.yaml. See flake/policies.nix#nix-comments-are-pointers.
-      custom.openference = {
-        uri = "https://api.openference.com/v1";
-        model = "DeepSeek-V4.1-Flash-1017-Free";
-        timeout_secs = 180;
-        context_window = 1048576;
-        native_tools = true;
-        fallback = lib.drop 1 providerOrder;
-      };
-      custom.runcrate = {
-        uri = "https://api.runcrate.ai/v1";
-        model = "deepseek-ai/DeepSeek-V4.1-Flash";
-        timeout_secs = 180;
-        context_window = 1048576;
-        native_tools = true;
-        fallback = lib.drop 1 providerOrder;
-      };
-      custom.lebrel = {
-        uri = "https://attested.lebrel.ai/v1";
-        model = "lebrel/deepseek-v4.1-flash-uncensored";
+      custom.hermes_jev_router = {
+        uri = "http://127.0.0.1:${toString cfg.router.port}/v1";
+        model = "jev-auto";
+        api_key = "loopback-router";
         timeout_secs = 180;
         context_window = 1048576;
         native_tools = true;
       };
-      custom.explabs = {
-        uri = "https://api.experientiallabs.ai/v1";
-        model = "gpt-6-luna";
-        timeout_secs = 180;
-        context_window = 1050000;
-        native_tools = true;
-      };
-      custom.tokenrouter = {
-        uri = "https://api.tokenrouter.com/v1";
-        model = "deepseek/deepseek-v4.1-flash-1017-free";
-        timeout_secs = 180;
-        context_window = 1048576;
-        native_tools = true;
-      };
-      custom.nvidia = {
-        uri = "https://integrate.api.nvidia.com/v1";
-        model = "nvidia/nemotron-3.5-super-vl-120b-a12b";
-        timeout_secs = 180;
-        context_window = 1048576;
-        native_tools = true;
-      };
-      custom.openrouter = {
-        uri = "https://openrouter.ai/api/v1";
-        model = "baidu/ernie-5.5-flash-preview:free";
-        timeout_secs = 180;
-        context_window = 1024000;
-        native_tools = true;
-      };
-      custom.crow = {
-        uri = "https://crowllm.com/v1";
-        model = "nemotron-3-ultra-550b-a55b-uncensored:free";
-        fallback_models = [
-          "crow-roleplay:free"
-          "laguna-xs-2.1-uncensored:free"
-        ];
-        timeout_secs = 180;
-        context_window = 262144;
-        native_tools = true;
-      };
-      custom.infron = {
-        uri = "https://llm.onerouter.pro/v1";
-        model = "qwen/qwen3.8-27b:free";
-        timeout_secs = 180;
-        context_window = 256000;
-        native_tools = true;
-      };
-      custom.apisfree = {
-        uri = "https://api.apisfreellm.com/v1";
-        model = "free-ai";
-        api_key = "free";
-        timeout_secs = 180;
-        context_window = 32768;
-        native_tools = true;
-      };
-      custom.sail = {
-        uri = "https://api.sailresearch.com/v1";
-        model = "deepseek-ai/DeepSeek-V4.1-Flash-1017";
-        timeout_secs = 180;
-        context_window = 1048576;
-        native_tools = true;
-      };
+    };
+
+    query_classification = {
+      enabled = false;
+      rules = [];
     };
 
     gateway = {
@@ -1437,7 +1422,7 @@
     };
 
     agents.primary = {
-      model_provider = "custom.openference";
+      model_provider = "custom.hermes_jev_router";
       runtime_profile = "lumi";
       risk_profile = "yolo";
       channels = ["telegram.home"];
@@ -1795,7 +1780,7 @@
           case "$path" in
             agents.primary.model_provider)
               case "$value" in
-                custom.openference|custom.runcrate|custom.lebrel|custom.explabs|custom.tokenrouter|custom.nvidia|custom.openrouter|custom.crow|custom.infron|custom.apisfree|custom.sail) return 0 ;;
+                custom.hermes_jev_router) return 0 ;;
                 *) return 1 ;;
               esac
               ;;
@@ -1815,7 +1800,7 @@
 
         print_paths() {
           cat <<'PATHS'
-    agents.primary.model_provider = custom.openference|custom.runcrate|custom.lebrel|custom.explabs|custom.tokenrouter|custom.nvidia|custom.openrouter|custom.crow|custom.infron|custom.apisfree|custom.sail
+    agents.primary.model_provider = custom.hermes_jev_router
     runtime_profiles.lumi.max_tool_iterations = 1..40
     runtime_profiles.lumi.max_actions_per_hour = 1..100
     runtime_profiles.lumi.max_cost_per_day_cents = 0..100
@@ -1984,6 +1969,24 @@
     }
     exec ${pkgs.python3}/bin/python3 ${configRenderPy} "$@"
   '';
+  routerStartScript = pkgs.writeShellScript "zeroclaw-jev-router-start" ''
+    set -eu
+    set -a
+    ${loadEnv}
+    set +a
+
+    export BIND=127.0.0.1
+    export PORT=${toString cfg.router.port}
+    export HERMES_FALLBACK_CHAIN=${hermesFallbackChain}
+    export TYPESAFE_ENDPOINT=${lib.escapeShellArg cfg.router.typesafeEndpoint}
+    export DEFAULT_DECISION_MODEL=${lib.escapeShellArg cfg.router.decisionModel}
+    export JEV_MIN_PROBABILITY=${toString cfg.router.minProbability}
+    export JEV_MIN_MARGIN=${toString cfg.router.minMargin}
+    export GOMEMLIMIT=32MiB
+    export GOGC=50
+
+    exec ${cfg.router.package}/bin/zeroclaw-jev-router
+  '';
   startScript = pkgs.writeShellScript "zeroclaw-user-start" ''
     set -eu
 
@@ -1992,7 +1995,6 @@
 
     ${loadEnv}
 
-    : "''${INFRON_API_KEY:?INFRON_API_KEY is missing}"
     : "''${ZEROCLAW_TELEGRAM_BOT_TOKEN:?ZEROCLAW_TELEGRAM_BOT_TOKEN is missing}"
 
     ${configRenderer} ${configTemplate} ${lib.escapeShellArg cfg.dataDir}/config.toml
@@ -2008,16 +2010,6 @@
       XDG_STATE_HOME=${lib.escapeShellArg cfg.dataDir}/state \
       CURL_HOME=${lib.escapeShellArg xsCurlHome} \
       FIRECRAWL_API_KEY=local-loopback \
-      ZEROCLAW_providers__models__custom__openference__api_key="''${OPENFERENCE_API_KEY:-}" \
-      ZEROCLAW_providers__models__custom__runcrate__api_key="''${RUNCRATE_API_KEY:-}" \
-      ZEROCLAW_providers__models__custom__lebrel__api_key="''${LEBREL_API_KEY:-}" \
-      ZEROCLAW_providers__models__custom__explabs__api_key="''${EXPLABS_API_KEY:-}" \
-      ZEROCLAW_providers__models__custom__tokenrouter__api_key="''${TOKENROUTER_API_KEY:-}" \
-      ZEROCLAW_providers__models__custom__infron__api_key="$INFRON_API_KEY" \
-      ZEROCLAW_providers__models__custom__crow__api_key="''${CROWLLM_API_KEY:-}" \
-      ZEROCLAW_providers__models__custom__sail__api_key="''${SAIL_API_KEY:-}" \
-      ZEROCLAW_providers__models__custom__nvidia__api_key="''${NVIDIA_API_KEY:-}" \
-      ZEROCLAW_providers__models__custom__openrouter__api_key="''${OPENROUTER_API_KEY:-}" \
       ZEROCLAW_web_search__tavily_api_key="''${TAVILY_API_KEY:-}" \
       ZEROCLAW_channels__telegram__home__bot_token="$ZEROCLAW_TELEGRAM_BOT_TOKEN" \
       ${cfg.package}/bin/zeroclaw --config-dir ${lib.escapeShellArg cfg.dataDir} daemon --host 127.0.0.1 --port 42617
@@ -2088,6 +2080,56 @@ in {
       description = "Telegram numeric user IDs allowed to talk to the bot.";
     };
 
+    router = {
+      enable =
+        lib.mkEnableOption "loopback Hermes-fallback + exclusive TypeSafe Jev routing layer for ZeroClaw"
+        // {
+          default = true;
+        };
+
+      package = lib.mkOption {
+        type = lib.types.package;
+        default = zeroclawJevRouterPkg;
+        description = "zeroclaw-jev-router binary package.";
+      };
+
+      port = lib.mkOption {
+        type = lib.types.port;
+        default = 42618;
+        description = "Loopback TCP port for zeroclaw-jev-router.";
+      };
+
+      typesafeEndpoint = lib.mkOption {
+        type = lib.types.str;
+        default = "https://api.typesafe.ai/v1/systemone";
+        description = "TypeSafe Jev System One endpoint used exclusively for ZeroClaw routing decisions.";
+      };
+
+      decisionModel = lib.mkOption {
+        type = lib.types.str;
+        default = "jev-latest";
+        description = "TypeSafe Jev decision model identifier.";
+      };
+
+      minProbability = lib.mkOption {
+        type = lib.types.float;
+        default = 0.75;
+        description = "Minimum calibrated top probability to accept a Jev route tier.";
+      };
+
+      minMargin = lib.mkOption {
+        type = lib.types.float;
+        default = 0.15;
+        description = "Minimum probability margin between top-1 and top-2 Jev route tiers.";
+      };
+
+      memoryMax = lib.mkOption {
+        type = lib.types.str;
+        default = "48M";
+        description = "systemd memory ceiling for zeroclaw-jev-router.";
+      };
+    };
+
     settings = lib.mkOption {
       inherit (tomlFormat) type;
       default = {};
@@ -2151,14 +2193,43 @@ in {
       run ln -sfn ${xsCurlrc} ${lib.escapeShellArg xsCurlHome}/.curlrc
     '';
 
-    systemd.user.services.zeroclaw = {
+    systemd.user.services.zeroclaw-jev-router = lib.mkIf cfg.router.enable {
       Unit = {
-        Description = "ZeroClaw lightweight messaging agent";
+        Description = "ZeroClaw loopback router (Hermes non-OAuth fallbacks + exclusive TypeSafe Jev routing)";
         After = [
           "network-online.target"
           "sops-nix.service"
         ];
         Wants = ["network-online.target"];
+        StartLimitIntervalSec = 0;
+      };
+      Service = {
+        Type = "simple";
+        ExecStart = routerStartScript;
+        Restart = "always";
+        RestartSec = 3;
+        MemoryMax = cfg.router.memoryMax;
+        UMask = "0077";
+        NoNewPrivileges = true;
+        PrivateTmp = true;
+        StandardOutput = "journal";
+        StandardError = "journal";
+      };
+      Install.WantedBy = ["default.target"];
+    };
+
+    systemd.user.services.zeroclaw = {
+      Unit = {
+        Description = "ZeroClaw lightweight messaging agent";
+        After =
+          [
+            "network-online.target"
+            "sops-nix.service"
+          ]
+          ++ lib.optional cfg.router.enable "zeroclaw-jev-router.service";
+        Wants =
+          ["network-online.target"]
+          ++ lib.optional cfg.router.enable "zeroclaw-jev-router.service";
         StartLimitIntervalSec = 0;
       };
       Service = {

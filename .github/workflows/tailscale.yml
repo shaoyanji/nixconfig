@@ -57,14 +57,18 @@ jobs:
               c = src[i]
               if c == '"':
                   j = i + 1
+                  closed = False
                   while j < n:
                       if src[j] == "\\":
                           j += 2
                           continue
                       if src[j] == '"':
                           j += 1
+                          closed = True
                           break
                       j += 1
+                  if not closed:
+                      sys.exit(f"{path}: unterminated string literal at offset {i}")
                   out.append(src[i:j])
                   i = j
                   continue
@@ -74,7 +78,9 @@ jobs:
                   continue
               if src.startswith("/*", i):
                   k = src.find("*/", i + 2)
-                  i = n if k < 0 else k + 2
+                  if k < 0:
+                      sys.exit(f"{path}: unterminated /* comment at offset {i}")
+                  i = k + 2
                   continue
               out.append(c)
               i += 1

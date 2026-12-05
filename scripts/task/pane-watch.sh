@@ -56,9 +56,11 @@ capture_pane() {
   tmux capture-pane -t "$1" -p 2>/dev/null | awk 'NF' | tail -n 12
 }
 
-busy_re='working\.\.\.|working\.\.|■ Esc|esc twice to interrupt|running command|running \(|Thinking ·|Running tools ·|Typing ·|editing files|running tools'
+# `Working · 44s` is free-pi's timer; without it a working pane fell through to
+# UNKNOWN (measured 2026-12-05 on the free-pi lane).
+busy_re='working\.\.\.|working\.\.|■ Esc|esc twice to interrupt|running command|running \(|Thinking ·|Running tools ·|Typing ·|editing files|running tools|Working ·|Working…|Working\.\.\.'
 idle_re='Enter a coding task|Add to the current task|for commands|Ask Devin to build|Ask Devin to|^> *$|^❭'
-agent_re='Add to the current task|Enter a coding task|for commands|Ask Devin|DeepSeek|❭|working\.\.\.|working\.\.|Thinking ·|Running tools ·|Typing ·|for shortcuts|Gemini [0-9]'
+agent_re='Add to the current task|Enter a coding task|for commands|Ask Devin|DeepSeek|❭|working\.\.\.|working\.\.|Thinking ·|Running tools ·|Typing ·|Working ·|for shortcuts|Gemini [0-9]'
 
 has_busy() { grep -qiE "$busy_re" <<<"$1"; }
 

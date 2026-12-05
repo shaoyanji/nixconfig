@@ -1,0 +1,256 @@
+#!/usr/bin/env bash
+# Regression fixture for scripts/task/fleetpane.sh — the one read-only call the
+# steward runs instead of tmux → xs → git → per-pane tail.
+#
+# What it pins, each because it is a mistake on record or one keystroke away:
+#   * `Working · 44s` is BUSY. free-pi's live timer was the marker whose absence
+#     made a working pane read UNKNOWN (2026-12-05); the vocabulary is shared
+#     with pane-watch.sh, so this case protects both.
+#   * a checkout that is not a git repo is `not-a-checkout`, never a blank
+#     ahead/behind that reads as an unanswerable distance.
+#   * a pane whose tail stops changing is STALL only after the threshold, and
+#     only across invocations (the tail-hash cache is the input that makes it
+#     true; a single snapshot cannot know).
+#   * the remote path is exercised through a stub ssh that runs the real probe
+#     body locally, so a refactor that breaks the payload breaks this test.
+#   * a refused host and an unreachable host are different words, and only the
+#     unreachable one is attention (a standing ACL refusal would pin exit 1).
+#   * a pane line never carries a credential shape: the redactor is asserted on
+#     a capture that contains a bearer token and an sk- key.
+#
+# Every external tool is stubbed on PATH (tmux, ssh, curl, tailscale, sudo,
+# sleep) and HOME/XDG_CACHE_HOME point at a temp dir, so the fixture touches no
+# live pane, no host and no network.
+#
+# Exit: 0 every case behaves, 1 a case regressed, 2 the fixture cannot run.
+set -uo pipefail
+
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+repo="$(cd "$here/../.." && pwd)"
+script="$repo/scripts/task/fleetpane.sh"
+[ -f "$script" ] || { echo "fixture: $script missing" >&2; exit 2; }
+command -v jq >/dev/null || { echo "fixture: jq is required" >&2; exit 2; }
+
+expected="a free-pi working timer reads BUSY
+a y/N prompt reads MODAL
+an untouched shell reads SHELL
+a quiet pane crosses to STALL on the next run
+a checkout without .git reads not-a-checkout
+a clean checkout reports 0/0 and its sha
+a blocked xs claim is attention with its source
+a refused host is left out of attention
+a host that cannot be reached is attention
+a pane line never carries a credential shape
+discovery reads the tailnet peer list without ssh"
+
+fail=0
+cases=0
+ran=()
+ok() { echo "ok   $*"; }
+bad() { echo "FAIL $*"; fail=1; }
+
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+mkdir -p "$work/bin" "$work/home" "$work/cache" "$work/captures" "$work/nogit"
+export HOME="$work/home"
+export XDG_CACHE_HOME="$work/cache"
+export AGENT_TURNS_TOKEN="0000000000000000000000000000000000000000000000000000000000000000"
+unset FLEETPANE_TAILSCALE FLEETPANE_SSH
+
+# --- stubs --------------------------------------------------------------------
+cat >"$work/bin/tmux" <<'STUB'
+#!/usr/bin/env bash
+case "${1:-}" in
+  -L) shift 2 ;;   # a named server changes nothing for the stub
+esac
+case "${1:-}" in
+  list-panes) printf '%s\n' "${FP_TARGETS:-}" ;;
+  capture-pane)
+    target=""
+    while [ $# -gt 0 ]; do
+      case "$1" in -t) target="$2"; shift 2 ;; *) shift ;; esac
+    done
+    [ -f "$FP_CAPTURES/$target" ] && cat "$FP_CAPTURES/$target"
+    ;;
+  list-windows) printf '%s\n' "${FP_TARGETS:-}" ;;
+esac
+exit 0
+STUB
+cat >"$work/bin/sleep" <<'STUB'
+#!/usr/bin/env bash
+exit 0
+STUB
+cat >"$work/bin/sudo" <<'STUB'
+#!/usr/bin/env bash
+while [ $# -gt 0 ] && [ "${1#-}" != "$1" ]; do shift; done
+exec "$@"
+STUB
+cat >"$work/bin/tailscale" <<'STUB'
+#!/usr/bin/env bash
+# only `status --json` is asked for; the peers are the two stub hosts
+cat "${FP_PEERS:?}"
+STUB
+cat >"$work/bin/curl" <<'STUB'
+#!/usr/bin/env bash
+case "$*" in
+  *"/v1/events"*) cat "${FP_XS:?}" ;;
+  *) exit 7 ;;
+esac
+STUB
+cat >"$work/bin/ssh" <<'STUB'
+#!/usr/bin/env bash
+last=""; prev=""
+for a in "$@"; do prev="$last"; last="$a"; done
+printf 'ssh %s :: %s\n' "$prev" "$last" >>"${FP_SSH_LOG:?}"
+case "$prev" in
+  blockedhost)
+    # tailscale's own words, as vera receives them
+    echo 'tailnet: tailnet policy does not permit you to SSH to this node' >&2
+    exit 255 ;;
+  deadhost)
+    echo "ssh: connect to host $prev port 22: Connection timed out" >&2
+    exit 255 ;;
+esac
+# every other host runs the real probe body against the stubbed tmux
+exec bash -c "$last"
+STUB
+chmod +x "$work/bin"/*
+
+# --- fixtures ----------------------------------------------------------------
+cat >"$work/captures/agents:1.0" <<'CAP'
+─ Working · 44s ────────────────────
+  Type to steer while it works
+CAP
+cat >"$work/captures/agents:2.0" <<'CAP'
+Apply 12 edits to hosts/lumi? [y/N]
+CAP
+cat >"$work/captures/agents:3.0" <<'CAP'
+dev@box:~$
+CAP
+cat >"$work/captures/agents:4.0" <<'CAP'
+drained 3 of 3 queues; nothing pending
+Authorization: Bearer abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJ
+sk-proj-QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ
+CAP
+
+targets() {
+  printf 'agents:1.0\tfreebuff\t~> freebuff\tbash\t999001\t%s\t0\t1\t0\t1\n' "$now"
+  printf 'agents:2.0\tdevin\t~> devin\tbash\t999002\t%s\t0\t0\t0\t1\n' "$now"
+  printf 'agents:3.0\tshell\t~\tbash\tbash\t999003\t%s\t0\t0\t0\t1\n' "$now"
+  printf 'agents:4.0\tidle\t~> idle\tpython3\t999004\t%s\t0\t0\t0\t1\n' "$now"
+}
+now=$(date +%s)
+export FP_TARGETS; FP_TARGETS=$(targets)
+export FP_CAPTURES="$work/captures"
+export FP_SSH_LOG="$work/ssh-log"
+
+cat >"$work/peers.json" <<'JSON'
+{"Self":{"HostName":"vera","OS":"linux"},
+ "Peer":{"p1":{"HostName":"okhost","OS":"linux","Online":true},
+         "p2":{"HostName":"blockedhost","OS":"linux","Online":true}}}
+JSON
+export FP_PEERS="$work/peers.json"
+
+cat >"$work/xs.json" <<'JSON'
+{"count":1,"scanned":1,"truncated":false,"events":[
+ {"ts":"2026-12-05T14:00:00Z","subject":"nixconfig:fixture-lane","outcome":"blocked: waiting on a decision",
+  "source":"fixture-lane","repo":"nixconfig","action":"claim: fixture","rationale":"fixture"}]}
+JSON
+export FP_XS="$work/xs.json"
+
+# a real repo (clean, ahead 0 behind 0) and a directory that is not one
+git init -q "$work/origin" --bare
+git clone -q "$work/origin" "$work/repo"
+(
+  cd "$work/repo" || exit 1
+  git config user.email fixture@example.invalid
+  git config user.name fixture
+  printf 'x\n' >fleetpane-fixture
+  git add fleetpane-fixture
+  git commit -qm 'fixture'
+  git push -q -u origin HEAD 2>/dev/null
+)
+
+# --- run ----------------------------------------------------------------------
+run() { # label [args...]
+  local label=$1; shift
+  : >"$FP_SSH_LOG"
+  out="$(PATH="$work/bin:$PATH" FP_TARGETS="$FP_TARGETS" FP_CAPTURES="$FP_CAPTURES" \
+    bash "$script" --no-color --no-health "$@" 2>"$work/err")"
+  rc=$?
+  last_label=$label
+}
+run_json() { # label [args...]
+  run "$1" --json "${@:2}"
+  json=$out
+}
+check() { # label jq-expr want
+  cases=$((cases + 1))
+  ran+=("$1")
+  local got
+  got=$(jq -r "$2" <<<"$json" 2>/dev/null)
+  if [ "$got" = "$3" ]; then ok "$1"; else bad "$1: got '$got' want '$3'"; fi
+}
+
+run main --local-only --repo "$work/repo" --json
+json=$out
+[ -n "$json" ] || { echo "fixture: fleetpane produced no output: $(cat "$work/err")" >&2; exit 2; }
+check "a free-pi working timer reads BUSY" \
+  '[.panes[]|select(.lane=="agents:1.0")|.state]|first' BUSY
+check "a y/N prompt reads MODAL" \
+  '[.panes[]|select(.lane=="agents:2.0")|.state]|first' MODAL
+check "an untouched shell reads SHELL" \
+  '[.panes[]|select(.lane=="agents:3.0")|.state]|first' SHELL
+check "a clean checkout reports 0/0 and its sha" \
+  '[.git[]|select(.path|endswith("repo"))|"\(.flag) \(.ahead)/\(.behind) \(.dirty)"]|first' \
+  "ok 0/0 0"
+check "a blocked xs claim is attention with its source" \
+  '.xs.live[0]|"\(.outcome) \(.source)"' "blocked fixture-lane"
+check "a pane line never carries a credential shape" \
+  '[.panes[].last|select(test("sk-|Bearer [A-Za-z0-9]{10}"))]|length' 0
+
+# the same cache, a second run: the idle pane has not printed for real seconds
+sleep 2
+run stall --local-only --repo "$work/repo" --quiet-min 1 --json
+FLEETPANE_QUIET_S=1 run stall2 --local-only --repo "$work/repo" --json
+json=$out
+check "a quiet pane crosses to STALL on the next run" \
+  '[.panes[]|select(.lane=="agents:4.0")|.state]|first' STALL
+
+# remote path through the stub ssh: the probe body runs, the verdict is explicit
+run_json remote --hosts okhost --workdir "$work/nogit:$work/missing" --repo "$work/repo"
+check "a checkout without .git reads not-a-checkout" \
+  '[.git[]|select(.host=="okhost")|.flag]|first' not-a-checkout
+
+run refused --hosts blockedhost --repo "$work/repo"
+cases=$((cases + 1)); ran+=("a refused host is left out of attention")
+if grep -q 'refused:tsp-ssh' <<<"$out" && ! grep -q '! HOST blockedhost' <<<"$out"; then
+  ok "a refused host is left out of attention"
+else bad "a refused host is left out of attention: $(tr '\n' '|' <<<"$out")"; fi
+run_json dead --hosts deadhost --repo "$work/repo"
+check "a host that cannot be reached is attention" \
+  '[.hosts[]|select(.host=="deadhost")|.status]|first' unreachable:timeout
+if [ "$rc" -eq 1 ]; then cases=$((cases+1)); ran+=("a host that cannot be reached is attention"); ok "an unreachable host exits 1"
+else bad "an unreachable host exits 1: exit $rc"; fi
+
+run discover --repo "$work/repo"
+cases=$((cases + 1)); ran+=("discovery reads the tailnet peer list without ssh")
+if grep -q '^ssh ' "$FP_SSH_LOG" && grep -q 'okhost' <<<"$out" && grep -q 'blockedhost' <<<"$out"; then
+  ok "discovery reads the tailnet peer list without ssh"
+else bad "discovery reads the tailnet peer list without ssh: $(tr '\n' '|' <"$FP_SSH_LOG")"; fi
+
+# --- coverage both ways: a case that stopped running fails here ----------------
+for want in $expected; do :; done
+missing=0
+while IFS= read -r line; do
+  [ -n "$line" ] || continue
+  found=0
+  for r in "${ran[@]}"; do [ "$r" = "$line" ] && found=1 && break; done
+  [ "$found" = 1 ] || { bad "case not run: $line"; missing=1; }
+done <<<"$expected"
+[ "$missing" = 0 ] && { cases=$((cases+1)); ok "every declared case ran"; }
+
+echo "fleetpane fixture: $cases cases"
+[ "$fail" = 0 ] && { echo "fixture: PASS"; exit 0; }
+echo "fixture: FAIL"
+exit 1

@@ -623,6 +623,22 @@ tasks:
     cmds:
       - bash scripts/task/xs-reap.sh
 
+  agents:fleetpane:
+    desc: "One read-only call: panes and their states, live xs claims, checkout distance, host reach (scripts/task/fleetpane.sh)"
+    summary: >
+      The steward question in one call instead of four: which panes exist and
+      what each is running (the deepest process, not the shell that launched
+      it), BUSY/MODAL/STALL per pane, the live xs claims with outcomes, whether
+      each checkout is clean and how far it is from origin, and which hosts
+      refused us and in whose words. One ssh per host, all in parallel, each
+      hard-capped; a host that is down degrades to a timed verdict, never a
+      hang. Read-only: no send-keys, no restart, no write on a host. Exit 1 when
+      something needs a person (modal, stall, blocked/failed or stale claim,
+      dirty checkout, unreachable host), 0 otherwise, 2 when it cannot run.
+      xs stays the verified record (agents:xs:list); a quiet pane proves nothing.
+    cmds:
+      - bash scripts/task/fleetpane.sh {{.CLI_ARGS}}
+
   agents:tmux:
     desc: "Agent lane pane map — sessions and windows by name (scripts/task/agents-tmux.sh list)"
     summary: >

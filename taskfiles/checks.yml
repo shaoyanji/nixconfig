@@ -86,6 +86,7 @@ tasks:
       - task: checks:pane-backoff:test
       - task: checks:pane-nudge:test
       - task: checks:pane-watch:test
+      - task: checks:fleetpane:test
       - task: checks:pre-push:test
       - task: checks:live-leg
       - task: checks:jev-route:test
@@ -1893,6 +1894,22 @@ tasks:
       is one UNKNOWN line at exit 0. Stubbed tmux, so no live session is touched.
     cmds:
       - bash tests/pane-watch/run.sh
+
+  checks:fleetpane:test:
+    desc: "Regression fixture for fleetpane (working timer is BUSY, not-a-checkout verdict, stall across runs, refused versus unreachable)"
+    summary: >
+      Pins the one-call steward report against stubbed tmux/ssh/curl/tailscale:
+      free-pi's `Working · Ns` timer reads BUSY (its absence made a working pane
+      UNKNOWN on 2026-12-05), a directory that exists without .git reads
+      not-a-checkout instead of an unanswerable ahead/behind, a pane whose tail
+      stops changing becomes STALL only on a later run through the tail-hash
+      cache, a refused host and an unreachable one are different words and only
+      the second is attention, and a pane line passes a redactor over a capture
+      carrying a bearer token and an sk- key. The remote path runs the real
+      probe body through a stub ssh, so a payload change breaks the fixture.
+      Every case is listed and a case that stops running fails.
+    cmds:
+      - bash tests/fleetpane/run.sh
 
   checks:jev-route:test:
     desc: "Regression fixture for jev-route (hosted-TypeSafe fallback: binary path first, margin arithmetic, exit 0/2/1 contract)"

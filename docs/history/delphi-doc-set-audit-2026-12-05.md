@@ -19,10 +19,11 @@ lanes.
    `sandbox` guest as one of the host's four jobs.
 
 2. **HIGH — same file, the slides revival lever points at options that no longer exist.**
-   "`slidesUser = "slides"` plus `exposeSsh = 2222` in `flake/host-inventory.nix` brings
-   it back" — neither identifier exists anywhere in the tree (grep over `*.nix`,
-   `*.toml`: zero hits). An operator following it writes config that cannot eval.
-   The honest lever is the one the next sentence already names: git history.
+   It claimed that two inventory options in `flake/host-inventory.nix` — one naming
+   the deck user, one exposing its ssh port — would bring it back. Neither option
+   identifier exists anywhere in the tree (grep over `*.nix`, `*.toml`: zero hits).
+   An operator following it writes config that cannot eval. The honest lever is the
+   one the next sentence already names: git history.
 
 3. **LOW — `docs/delphi-install.md` intro misdirects where the live parts live.**
    "The live parts of delphi — guest layer, tailnet mounts, the two compiled surfaces,

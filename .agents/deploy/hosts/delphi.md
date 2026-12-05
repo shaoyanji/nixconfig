@@ -60,8 +60,11 @@ The `sandbox` microVM was removed at e8e87ea2 (OCI A1 exposes no KVM): no `micro
 units exist, `sandbox` resolves nowhere, and the `/microvm/*` proxy paths answer 404.
 Rationale and the traps that shaped the guest stay in the `AGENTS.nix` note
 `microvm-guests` (`task ops:notes:show ID=microvm-guests`); the guest module and the
-slides terminal deck it carried are git history — no inventory knob revives either,
+in-guest slides terminal deck are git history — no inventory knob revives either,
 and the only microvm shape in the fleet is frieren's canary (`task vm:canary:ssh`).
+Measured 2026-12-05: `/slideshow/` still answers 200 on the public name and a `slides`
+hop account exists, but the hop has no guest behind it. They are dead edge residue,
+not a revival path.
 
 ## Runtime layer (moved)
 
@@ -96,7 +99,6 @@ delphi is the only member today, so the /32 is served by delphi alone.
 
 ## Never on this host
 
-- **The microVM guest test.** It needs `/dev/kvm`, this host has none, and the attempt is a
-  known failure; `microvm@test_instance` and its runtime paths are not a fault to chase.
-  `checks:units` skips every `microvm*` unit for this reason — leave them alone, do not
-  start them to "see what happens".
+- **MicroVM guests.** No `microvm*` unit exists here, so one is not a fault to chase.
+  `checks:units` skips `microvm*` defensively because starting a guest on this KVM-less
+  host is a known failure — never start one to "see what happens".

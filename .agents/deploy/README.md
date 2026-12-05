@@ -11,7 +11,7 @@ A card exists only where a host departs from the chain, and each one is listed
 here so no card is an orphan:
 
 - [`hosts/delphi.md`](hosts/delphi.md) — OCI Ampere A1 provisioning and the
-  `sandbox` microVM guest (`ssh sandbox` on delphi; the deck is off).
+  retired `sandbox` microVM layer (no guest route; frieren's canary is the live shape).
 - [`hosts/eisen.md`](hosts/eisen.md) — LLM stack operations; architecture and
   measurements are [`docs/eisen-llm-architecture.md`](../../docs/eisen-llm-architecture.md).
 - [`hosts/frieren.md`](hosts/frieren.md) — NAS self-upgrade topology and its traps.

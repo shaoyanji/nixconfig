@@ -382,9 +382,7 @@ in {
     };
   };
 
-  # The sandbox microVM's resource controls. Why:
-  # .agents/deploy/hosts/delphi.md §"Guest layer — the `sandbox` microVM".
-  # The dsh-web cgroup guards retired with the unit — hosts/delphi/dsh-web.shadow.nix.
+  # Tailnet DNS is fleet-critical (docs/dns-failover.md): restart fast, keep CPU priority high.
 
   systemd.services.crab-hole = {
     unitConfig = {

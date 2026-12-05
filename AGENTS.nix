@@ -8588,40 +8588,34 @@
     };
 
     docs-citation-census-2026-12-05 = {
-      title = "9 doc citations run no task and checks:tasks reads one page, so they pass ungated";
+      title = "9 doc citations ran no task while checks:tasks read one page; a whole-tree exact-parity pass closed it";
       kind = "open";
-      status = "OPEN";
+      status = "DELIVERED";
       priority = "P2";
       date = "2026-12-05";
-      summary = "Census 2026-12-05 over 81 docs pages: 377 task citations resolve, 9 run no task. checks:tasks reads citations from docs/agent-contract.md only, so every live-page ghost passes ungated - worst is inventory-schema.md:195 `task checks:host:HOST=frieren`, which falls through to the default task and exits 0 without running the gate.";
+      summary = "Delivered 2026-12-05 at 0e5d5a24: the citation pass reads every live docs page with exact-name and exact wildcard parity, and the fixture convicts a planted ghost, so the 9 citations this census found run nothing in the open instead of passing ungated.";
       refs = {
         modules = ["scripts/task/lib/taskfile_graph.py"];
         tasks = ["checks:tasks"];
         docs = ["docs/agent-contract.md" "docs/inventory-schema.md" "docs/ops/image-daily-deploy.md"];
       };
       body = ''
-        Census 2026-12-05, 81 pages (docs/task-control-plane.md skipped):
-        377 `task <name>` citations resolve, 9 name nothing. No gate reads
-        them: `CONTRACT_PAGE = "docs/agent-contract.md"` in
-        `scripts/task/lib/taskfile_graph.py:597` pins the citation pass to
-        one page, so the other 80 were audited by hand.
+        Census 2026-12-05, 81 pages: 377 `task <name>` citations resolved
+        and 9 named nothing, because `CONTRACT_PAGE` pinned the pass to
+        docs/agent-contract.md and the other 80 pages were audited by hand.
 
-        Live pages: `docs/inventory-schema.md:195` writes
-        `task checks:host:HOST=frieren`; go-task reads the NAME=value tail as
-        a variable assignment, falls through to the default task, and exits 0
-        with `task help` - the tier-2 gate never runs and never fails.
-        `docs/ops/image-daily-deploy.md:24` cites bare `infra:deploy` (only
-        `infra:deploy:host:*` exists); `docs/selector-daemon-predesign.md:110`
-        cites `q:notes`.
+        4477a970 widened the pass to every live docs page and repaired the
+        live ghosts. 0e5d5a24 replaced substring wildcard membership with
+        exact segment parity and planted wrong-arity, substring-trap and ghost
+        citations behind positive controls, the convicted set asserted exactly.
 
-        docs/history/ holds six more (nullclaw smoke, audit:handoff,
-        vm:canary:agent, burgernas:bin:sync, docs:sync, checks:docs:sync) -
-        expected for superseded narrative, listed so the census is whole.
-        The resolver is also loose: it accepts a name whose prefix matches a
-        wildcard as a substring, so `infra:deploy:host:nonexistent` passes.
+        The page-level ghost was the tier-2 gate itself:
+        inventory-schema.md:195 quoted `task checks:host:HOST=frieren`, which
+        go-task read as one unknown name, so it printed `task help` and exited
+        0; 15ad8373 quotes `task checks:host HOST=frieren`, run green on
+        delphi in 6.5 s.
 
-        Exit: the citation pass reads every docs page with exact-name parity,
-        and inventory-schema.md quotes `checks:host HOST=frieren`.
+        Exit: `checks:tasks` PASS over every live docs page, exact parity.
       '';
     };
   };

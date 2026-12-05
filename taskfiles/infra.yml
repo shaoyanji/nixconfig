@@ -1269,10 +1269,13 @@ tasks:
       - sudo systemctl stop "microvm@{{.NAME}}"
 
   microvm:ssh:
-    desc: "SSH into a declarative microVM guest (NAME=sandbox|slides)"
+    desc: "SSH into a declarative microVM guest — retired shape, no host declares one"
     summary: >
-      Resolves `sandbox` / `slides` from `/etc/ssh/ssh_config` on the host that
-      declares them (delphi; the guest itself was removed at e8e87ea2), so the address is declared once.
+      Retired with the guests: delphi's `sandbox`/`slides` were removed at e8e87ea2
+      (no KVM on OCI A1) and no host in the fleet declares `microvm.vms` today, so a
+      NAME given here resolves nowhere. The live microvm shape is frieren's canary —
+      `task vm:canary:ssh`. Kept visible because a host that declares guests again
+      needs exactly this one-line shim.
     requires:
       vars: [NAME]
     cmds:

@@ -9,9 +9,9 @@ figure was the shape ceiling, not what was created), aarch64-linux, 200 GB parav
 boot volume on `/dev/sda` (GPT/UEFI, confirmed by `lsblk`).
 Reached as `ubuntu@92.5.115.103` pre-install, `devji@92.5.115.103` after.
 
-Four jobs: **webserver** (nginx + `/healthz`), **hermes agent** (CLI + gateway,
-own Telegram bot), **tailnet resolver** (crab-hole on the shared `10.99.0.53`), and
-the **`sandbox` microVM guest** that `/microvm/*` is served from.
+Jobs: **webserver** (nginx + `/healthz`), **hermes agent** (CLI + gateway,
+own Telegram bot), **tailnet resolver** (crab-hole on the shared `10.99.0.53`).
+The fourth job — the **`sandbox` microVM guest** — is retired (below).
 
 ## Switching this host from the NAS
 
@@ -54,27 +54,14 @@ happened (measured 2026-11-04; the retry took 9 s because everything was warm).
 Check the delta first with `nix build --dry-run --json --builders ""`: an aarch64
 paperless rebuild is ~41 minutes, a config-only change is ~18 small derivations.
 
-## Guest layer — the `sandbox` microVM
+## Guest layer — retired
 
-Removed at e8e87ea2 (OCI A1 exposes no KVM); the host keeps the proxy surface inline.
-Rationale and the traps that shaped the guest are in the `AGENTS.nix` note
-`microvm-guests` (`task ops:notes:show ID=microvm-guests`).
-
-| What | From a workstation | From delphi |
-| :--- | :--- | :--- |
-| Guest root shell | not reachable (bridge is host-local) | `ssh sandbox`, or `task microvm:ssh NAME=sandbox` |
-
-`ssh delphi.bountystash.com` is the **host** shell as `devji`. `sandbox` resolves only
-from delphi because `192.168.83.0/24` is host-local.
-
-The terminal deck (`slides`) is **off**: it is a development facility, not a service,
-and it leaked a TUI per abandoned login — under TCG three of them were 0.65 of the box's
-two cores. `slidesUser = "slides"` plus `exposeSsh = 2222` in
-`flake/host-inventory.nix` brings it back; the module side was
-the deleted guests.nix — revival is git history.
-
-HTTP lives in the guest too: `/microvm/one/` and `/microvm/two/` (busybox stubs) on
-both hostnames, `/microvm/stirling/` on the tailnet only (public answers 302).
+The `sandbox` microVM was removed at e8e87ea2 (OCI A1 exposes no KVM): no `microvm*`
+units exist, `sandbox` resolves nowhere, and the `/microvm/*` proxy paths answer 404.
+Rationale and the traps that shaped the guest stay in the `AGENTS.nix` note
+`microvm-guests` (`task ops:notes:show ID=microvm-guests`); the guest module and the
+slides terminal deck it carried are git history — no inventory knob revives either,
+and the only microvm shape in the fleet is frieren's canary (`task vm:canary:ssh`).
 
 ## Runtime layer (moved)
 

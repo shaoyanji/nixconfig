@@ -69,6 +69,27 @@
     trap 'rm -rf "$work"' EXIT
     run_start=$SECONDS
 
+    # --quiet: the per-chunk progress was 100k+ journal lines/day; aphotos_fail speaks instead.
+    aphotos_err="$work/aphotos.err"
+    aphotos_fail() { # rc what json-file
+      local rc=$1 what=$2 json=$3 detail lines
+      detail=$(jq -c '.error // empty' "$json" 2>/dev/null | head -c 300)
+      lines=$(awk 'END { print NR }' "$aphotos_err")
+      printf 'immich-amazon-import: %s failed (exit %s)' "$what" "$rc" >&2
+      case $rc in
+        2) printf ' — authentication expired: refresh the sops aphotos-cookies secret' >&2 ;;
+        8) printf ' — CONFIG_ERROR: check HOME and the cookies path' >&2 ;;
+      esac
+      printf '\n' >&2
+      if [ -n "$detail" ]; then
+        printf 'immich-amazon-import: aphotos error: %s\n' "$detail" >&2
+      fi
+      if [ "$lines" -gt 0 ]; then
+        printf 'immich-amazon-import: last %s aphotos line(s):\n' "$((lines < 15 ? lines : 15))" >&2
+        tail -n 15 "$aphotos_err" | sed 's/^/  /' >&2
+      fi
+    }
+
     current_year=$(date +%Y)
     years=()
     year=$current_year
@@ -96,15 +117,15 @@
         ok=0
         for attempt in 1 2 3; do
           rc=0
-          aphotos search --timeout 5m --year "$year" --limit "$page_size" --offset "$offset" --json \
-            > "$work/page.json" 2>/dev/null || rc=$?
+          aphotos search --quiet --timeout 5m --year "$year" --limit "$page_size" --offset "$offset" --json \
+            > "$work/page.json" 2> "$aphotos_err" || rc=$?
           if [ "$rc" -eq 0 ] || [ "$rc" -eq 5 ]; then
             ok=1
             break
           fi
-          if [ "$rc" -eq 2 ]; then
-            echo "immich-amazon-import: authentication failed; refresh the cookies" >&2
-            exit 2
+          if [ "$rc" -eq 2 ] || [ "$rc" -eq 8 ]; then
+            aphotos_fail "$rc" "search $year@$offset" "$work/page.json"
+            exit "$rc"
           fi
           echo "immich-amazon-import: search $year@$offset exit $rc; retrying" >&2
           sleep $((attempt * 30))
@@ -163,19 +184,20 @@
         mapfile -t node_ids < "$batch"
         rc=0
         aphotos download \
+          --quiet \
           --timeout 1h \
           --out "$batch_dir" \
           --on-conflict rename \
           --continue-on-error \
           --json \
-          -- "''${node_ids[@]}" > "$work/download.json" || rc=$?
+          -- "''${node_ids[@]}" > "$work/download.json" 2> "$aphotos_err" || rc=$?
 
-        if [ "$rc" -eq 2 ]; then
-          echo "immich-amazon-import: authentication failed during download" >&2
-          exit 2
+        if [ "$rc" -eq 2 ] || [ "$rc" -eq 8 ]; then
+          aphotos_fail "$rc" "download batch $key" "$work/download.json"
+          exit "$rc"
         fi
         if [ "$rc" -ne 0 ] && [ "$rc" -ne 5 ] && [ "$rc" -ne 3 ]; then
-          echo "immich-amazon-import: download batch failed with exit $rc" >&2
+          aphotos_fail "$rc" "download batch $key" "$work/download.json"
           exit "$rc"
         fi
 
@@ -208,6 +230,8 @@
       done
     fi
 
+    echo "immich-amazon-import: run done, $new_count new node(s), $run_bytes bytes staged this run" >&2
+
     immich-go upload from-folder \
       --server ${lib.escapeShellArg cfg.immichUrl} \
       --api-key "$(cat "$api_key_file")" \
@@ -228,6 +252,7 @@
     timerDescription = "Frequent Amazon Photos to Immich backup";
     onCalendar = cfg.schedule;
     randomizedDelaySec = cfg.randomizedDelaySec;
+    restartIfChanged = false;
     after = ["network-online.target" "immich-server.service"];
     wants = ["network-online.target"];
     requires = ["immich-server.service"];

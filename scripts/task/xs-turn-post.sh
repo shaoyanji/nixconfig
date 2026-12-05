@@ -101,8 +101,22 @@ fi
 
 # Filled in, not remembered: the commit the turn started from and the branch it
 # is on. Override them when the work landed on another branch or base.
-base_commit=${BASE_COMMIT:-$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || true)}
-branch=${BRANCH:-$(git -C "$ROOT" rev-parse --abbrev-ref HEAD 2>/dev/null || true)}
+#
+# `rev-parse HEAD` prints the literal word `HEAD` and exits 128 on an unborn
+# branch, and `$(… || true)` kept that word: on a checkout with no commits every
+# post was refused at exit 2 with "BASE_COMMIT must be a git hash: HEAD"
+# (measured on vera 2026-12-03, where the tree is intent-to-add only). `--verify`
+# prints nothing when the revision does not resolve, and `symbolic-ref` is the
+# ref lookup that still names the branch there. `${VAR-default}` rather than
+# `${VAR:-default}`, because an explicit empty value is how a caller says there
+# is no commit to record. Both fields are `string or null` in the shim, so an
+# empty value renders as null and validates.
+default_base=$(git -C "$ROOT" rev-parse --verify HEAD 2>/dev/null || true)
+base_commit=${BASE_COMMIT-$default_base}
+default_branch=$(git -C "$ROOT" symbolic-ref --short HEAD 2>/dev/null || true)
+[ -n "$default_branch" ] ||
+  default_branch=$(git -C "$ROOT" rev-parse --abbrev-ref HEAD 2>/dev/null || true)
+branch=${BRANCH-$default_branch}
 # A shape check is not enough: a hand-typed override with the right number of hex
 # digits records a base that does not exist, which is worse than none. Resolve it
 # against the object database when the hash is an override.

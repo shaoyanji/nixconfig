@@ -164,5 +164,26 @@ if [ "$rc" -eq 4 ]; then ok "an unreachable endpoint exits 4"; else bad "dead en
 if [ "$(queue_of "$work/s-dead")" -eq 1 ]; then ok "the undelivered body is queued once"; else bad "queued $(queue_of "$work/s-dead") line(s), want 1"; fi
 if grep -q 'queued' "$work/err"; then ok "stderr says the turn is queued"; else bad "queue not reported: $(cat "$work/err")"; fi
 
+# --- a tree with no commits: an absent base, not a refusal ---------------------
+# `rev-parse HEAD` prints the literal word `HEAD` and exits 128 on an unborn
+# branch, and `$(… || true)` kept that word, so every post from such a tree died
+# at exit 2 with "BASE_COMMIT must be a git hash: HEAD" (measured on vera
+# 2026-12-03, a tree that is intent-to-add only). A post from one now succeeds
+# and records a null base rather than the word HEAD.
+unborn="$work/unborn"
+mkdir -p "$unborn/scripts"
+cp -a "$repo/scripts/." "$unborn/scripts/"
+( cd "$unborn" && git init -q )
+rm -rf "$work/s-unborn"
+mkdir -p "$work/s-unborn"
+: >"$site/requests"
+printf '%s' 201 >"$site/code"
+env XDG_STATE_HOME="$work/s-unborn" XS_TURNS_URL="$url" AGENT_TURNS_TOKEN="$token" \
+  SUBJECT=fixture:unborn "ACTION=a turn from a tree with no commits" OUTCOME=done SOURCE=fixture \
+  bash "$unborn/scripts/task/xs-turn-post.sh" >"$work/out" 2>"$work/err"
+rc=$?
+if [ "$rc" -eq 0 ]; then ok "an unborn tree posts instead of refusing"; else bad "unborn tree: rc=$rc want 0 — $(cat "$work/err")"; fi
+if grep -q '"base_commit":null' "$site/requests"; then ok "an unborn tree records a null base_commit"; else bad "unborn base_commit: $(cat "$site/requests")"; fi
+
 [ "$fail" -eq 0 ] && echo "xs-turn-post:test: all cases pass"
 exit "$fail"

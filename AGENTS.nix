@@ -4106,46 +4106,46 @@
     exp-129 = {
       title = "EXP-129 — Quotient closures: a per-feature fanout probe and a CA cutoff demo";
       kind = "experiment";
-      status = "PROPOSED";
-      date = "2026-11-19";
+      status = "DELIVERED";
+      date = "2026-12-05";
       refs = {
         hosts = ["delphi"];
         modules = ["lib/cache-policy.nix"];
         tasks = ["dev:closure:native"];
         docs = ["docs/nix-patterns.md"];
       };
-      summary = "Measured on delphi: 19,034 drvs per toplevel, 28-29 s and 3.0 GiB to instantiate. Feature files are nested imports of configuration.nix, and disabledModules is a no-op even with the key read from the module graph, so per-feature fanout needs an import rewrite. Both delphi registries now guard on option presence, and CA early cutoff is demonstrated by drv hashes.";
+      summary = "Answered 2026-12-05: the import-cut instrument works and paperless alone owns 1,961 drvs — 10.2% of delphi's graph, not a rounding error. Eval cost does not partition: 19.8 s baseline vs 21.4 s with the feature cut, so a per-feature eval gate is dead, but structural fanout per feature is real and large.";
       body = ''
         **Question.** Split a host closure into an invariant core and per-feature deltas?
         The numeration system is a red herring: a cryptographic hash avalanches
         regardless, so the split has to be structural (which key is hashed) and the
         invariant half must be a *content* address.
 
-        **Cost, measured (delphi, 2026-11-19).** Toplevel: 19,034 drvs, 28-29 s
-        and 3.0 GiB peak, so ~30 s per feature — not a gate. Rebuilding the host
-        from its own assembly reproduces the real drv exactly, which is the
-        baseline an import rewrite can stand on.
+        **The fanout measurement, 2026-12-05 (xs exp-129-fanout-devin).** Cut one
+        feature's import line out of hosts/delphi/configuration.nix in a scratch
+        copy — nothing else, because both registries guard on option presence, so
+        the removal evals clean with zero sibling edits. Baseline: 19.8 s eval,
+        19,148 drvs. paperless cut: 21.4 s, 17,187 drvs. Two readings:
+        - structural: -1,961 drvs = 10.2% of the toplevel graph from ONE 108-line
+          feature (the OCR/document cone) — the exit question is answered, and at
+          least one feature owns far more than a rounding error.
+        - eval-cost: invariant within noise (the +1.6 s is cold cache on the
+          scratch path) — instantiation does not partition per feature, so the
+          ~30 s-per-feature verdict stands and a per-feature eval gate is dead.
+        Probe mechanics for a repeat: a plain directory copy rejects
+        `?submodules=1` (path: URLs have no such parameter); the scratch needs
+        git init plus one commit to resolve as a git flake.
 
-        **Removal is not a list operation.** Delphi's module list has 15 entries;
-        its feature files are `imports` *inside* configuration.nix. And
-        `disabledModules` is no better: with the exact key from the module graph
-        `extendModules` returns a byte-identical drv, as do relative, absolute and
-        path-value keys — a clean 0%, so no probe was registered.
-
-        **Removability, paid for.** Both delphi registries read each port from the
-        option that owns it, so a removed module failed the host eval; a row now
-        exists only while the option does (`lib.optionalAttrs (lib.hasAttr …`).
-        `checks:host delphi` passes and every mount is still listed.
-
-        **Early cutoff, measured.** ca-derivations is off daemon-side; a rooted
-        store with it on builds the demo. Two derivations, identical output,
-        different env: distinct drv hashes (54j0…, 85i2…), one output (wsapf…);
-        the dependent resolves to the same output (kzp6…) and is not rebuilt.
-
-        **Exit.** A fanout instrument that rewrites the host file's own imports,
-        proves the unfiltered rebuild equals `.#nixosConfigurations`, and collects
-        from one source copy. Then one row per feature says whether any feature
-        owns more than a rounding error of the graph.
+        **Prior measurements, kept.** Toplevel cost 2026-11-19: 19,034 drvs,
+        28-29 s and 3.0 GiB peak. Removal is not a list operation — feature files
+        are `imports` inside configuration.nix, and `disabledModules` is a no-op
+        even with the exact key from the module graph (`extendModules` returns a
+        byte-identical drv) — the import rewrite is the only probe shape.
+        Removability was paid for in the registries: a row exists only while the
+        option does (`lib.optionalAttrs (lib.hasAttr …`). Early cutoff, measured:
+        two derivations, identical output, different env — distinct drv hashes
+        (54j0…, 85i2…), one output (wsapf…); the dependent resolves to the same
+        output (kzp6…) and is not rebuilt.
       '';
     };
 

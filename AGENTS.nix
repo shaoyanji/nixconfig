@@ -8587,7 +8587,7 @@
       '';
     };
 
-    task-citation-census-2026-12-05 = {
+    docs-citation-census-2026-12-05 = {
       title = "9 doc citations run no task and checks:tasks reads one page, so they pass ungated";
       kind = "open";
       status = "OPEN";

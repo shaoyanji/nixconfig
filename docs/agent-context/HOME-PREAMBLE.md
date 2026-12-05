@@ -5,7 +5,7 @@
 ## Nix ground rules
 
 - **Pure flake eval:** untracked files are invisible to Nix (`git add` first); include `?submodules=1` when evaluating this repo.
-- **Eval ≠ build ≠ switch:** `nix eval` checks options/assertions, `nix build` checks derivations, `task infra:rebuild:*` proves activation. Never claim one proves another.
+- **Eval ≠ build ≠ switch:** `nix eval` checks options/assertions, `nix build` checks derivations, `task infra:rebuild:nixos` proves activation. Never claim one proves another.
 - **No `nix flake check` or fleet-wide eval on small hosts** (6 GiB → SIGKILL). Gate one host (`task checks:host HOST=<h>`), warm heavy builds via CI/remote builder (`task checks:build:route`), and never edit `/nix/store` or hand-hack `~/.config` for Nix-managed files.
 - **Query compiled surfaces, not prose:** `nix eval --json .#inventory.hosts.<host>`, `nix eval --json .#bagua.summary`, `nix eval --json .#epistemics.table`, `task ops:notes:near Q="..."` (never read `AGENTS.nix` in full).
 - **Formatting & edits:** edit Nix/YAML/TOML with `alejandra`/`yq`; stage named paths only (never `git add -A`, `git commit -a`, or `git stash` in a shared checkout).

@@ -135,6 +135,20 @@
     '';
   };
 in {
+  # frieren's 02:30 offsite pull rides exactly one sudo lane: the tar stream
+  # `lumi-control sudoers-spec` renders. The live pin is an operator act by
+  # design, but the spec itself must never silently lose the lane — without it
+  # the pull fails closed at sudo and the only signal is a missing snapshot.
+  assertions = [
+    {
+      assertion =
+        lib.hasInfix
+          "/usr/bin/tar -cz -C / --ignore-failed-read etc/nix etc/cloudflared etc/ssh/ssh_host_ed25519_key etc/ssh/ssh_host_ed25519_key.pub var/lib/tailscale home/devji/.zeroclaw home/devji/vaults/personal home/devji/.config home/devji/.ssh/authorized_keys"
+          (builtins.readFile ../scripts/task/lumi-control.sh);
+      message = "lumi-control sudoers-spec no longer grants the tar lane frieren's 02:30 offsite pull runs — the grant must cover exactly the pinned path list";
+    }
+  ];
+
   programs.home-manager.enable = true;
 
   # A 961 MiB host cannot absorb checks:quick's otherwise unbounded dependency

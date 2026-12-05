@@ -151,7 +151,8 @@ curl -sI -H 'Host: steamcdn-a.akamaihd.net' \
 du -sh /mnt/flash-cache/steam-cache; systemctl status steam-cache
 
 # take the cache out of the path without touching the cache host
-#   comment the two `address=` lines in hosts/frieren/dns.nix and switch
+#   set services.steamCache.dnsSteer = "off" in hosts/frieren/infra-stack.nix and switch
+#   — the address= lines are rendered by the module; dns.nix only splices them
 ```
 
 `X-Steam-Cache: MISS` on the first request and `HIT` on the second is the

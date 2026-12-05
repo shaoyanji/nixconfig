@@ -8586,5 +8586,43 @@
         question resolved 2026-12-04 (boot race, probe live).
       '';
     };
+
+    task-citation-census-2026-12-05 = {
+      title = "9 doc citations run no task and checks:tasks reads one page, so they pass ungated";
+      kind = "open";
+      status = "OPEN";
+      priority = "P2";
+      date = "2026-12-05";
+      summary = "Census 2026-12-05 over 81 docs pages: 377 task citations resolve, 9 run no task. checks:tasks reads citations from docs/agent-contract.md only, so every live-page ghost passes ungated - worst is inventory-schema.md:195 `task checks:host:HOST=frieren`, which falls through to the default task and exits 0 without running the gate.";
+      refs = {
+        modules = ["scripts/task/lib/taskfile_graph.py"];
+        tasks = ["checks:tasks"];
+        docs = ["docs/agent-contract.md" "docs/inventory-schema.md" "docs/ops/image-daily-deploy.md"];
+      };
+      body = ''
+        Census 2026-12-05, 81 pages (docs/task-control-plane.md skipped):
+        377 `task <name>` citations resolve, 9 name nothing. No gate reads
+        them: `CONTRACT_PAGE = "docs/agent-contract.md"` in
+        `scripts/task/lib/taskfile_graph.py:597` pins the citation pass to
+        one page, so the other 80 were audited by hand.
+
+        Live pages: `docs/inventory-schema.md:195` writes
+        `task checks:host:HOST=frieren`; go-task reads the NAME=value tail as
+        a variable assignment, falls through to the default task, and exits 0
+        with `task help` - the tier-2 gate never runs and never fails.
+        `docs/ops/image-daily-deploy.md:24` cites bare `infra:deploy` (only
+        `infra:deploy:host:*` exists); `docs/selector-daemon-predesign.md:110`
+        cites `q:notes`.
+
+        docs/history/ holds six more (nullclaw smoke, audit:handoff,
+        vm:canary:agent, burgernas:bin:sync, docs:sync, checks:docs:sync) -
+        expected for superseded narrative, listed so the census is whole.
+        The resolver is also loose: it accepts a name whose prefix matches a
+        wildcard as a substring, so `infra:deploy:host:nonexistent` passes.
+
+        Exit: the citation pass reads every docs page with exact-name parity,
+        and inventory-schema.md quotes `checks:host HOST=frieren`.
+      '';
+    };
   };
 }

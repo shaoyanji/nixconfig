@@ -232,6 +232,8 @@
       StateDirectory = cfg.stateDirectory;
       StateDirectoryMode = "0700";
       ExecStart = "${syncScript}";
+      # ProtectHome hides ~/.config/aphotos/config.yaml (CONFIG_ERROR, exit 8).
+      Environment = "HOME=${stateDir}";
       TimeoutStartSec = "12h";
       UMask = "0027";
       Nice = 10;

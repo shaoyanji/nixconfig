@@ -624,7 +624,6 @@ in {
     ];
   };
 
-  # Ensure directories exist
   systemd.tmpfiles.rules = [
     "d /nix/var/nix/gcroots/fleet 0755 root root -"
     "d /mnt/flash-cache 0755 root root -"
@@ -635,6 +634,7 @@ in {
     "d /mnt/flash-cache/immich-thumbs 0777 root root -"
     "d /Volumes/data 0755 root root -"
     "d /srv/data 0755 root root -"
+    "d /srv/data/media 0770 root users -"
     "d /srv/data/downloads 0775 aria2 users -"
     "d /srv/data/security 0700 ${user.name} users -"
     "d ${user.home}/security 0700 ${user.name} users -"

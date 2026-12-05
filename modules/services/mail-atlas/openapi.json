@@ -7,10 +7,10 @@
     "x-tables": [
       {"table": "mail_category", "read_by": ["/api/atlas-taxonomy"], "written_by": [], "note": "Ten fixed domains, curated by hand; no route writes one."},
       {"table": "mail_tag", "read_by": ["/api/atlas-taxonomy", "/api/atlas-tags", "/api/atlas-facets", "/api/atlas-search"], "written_by": [], "note": "A new tag is a row in mail_tag_rule plus a mail_tag row, applied by a rebuild, not by a route."},
-      {"table": "mail_tag_rule", "read_by": [], "written_by": [], "note": "No route reads it: mail_atlas_autotag() does, from mail-atlas-tag.service."},
-      {"table": "email_tag", "read_by": ["/api/atlas-taxonomy", "/api/atlas-tags", "/api/atlas-facets", "/api/atlas-search", "/api/atlas-message", "/api/atlas-thread", "/api/atlas-analytics"], "written_by": [], "note": "The tagger function writes verdicts; no route does."},
-      {"table": "mail_action", "read_by": ["/api/atlas-actions", "/api/atlas-message", "/api/atlas-facets"], "written_by": ["/api/atlas-act", "/api/atlas-close"], "note": "A request, then its record: atlas-act inserts or reopens, atlas-close closes."},
-      {"table": "mail_box", "read_by": ["/api/atlas-search", "/api/atlas-boxes", "/api/atlas-message", "/api/atlas-thread", "/api/atlas-stats", "/api/atlas-facets", "/api/atlas-newsletters"], "written_by": ["/api/atlas-act", "/api/atlas-close", "/api/atlas-box-set"], "note": "Where a letter is now: the decision writes queued, the drain writes archived/trashed/gone."},
+      {"table": "mail_tag_rule", "read_by": ["/api/atlas-next"], "written_by": [], "note": "/api/atlas-next asks whether a sender rule claims the address; mail_atlas_autotag() applies them from mail-atlas-tag.service."},
+      {"table": "email_tag", "read_by": ["/api/atlas-taxonomy", "/api/atlas-tags", "/api/atlas-facets", "/api/atlas-search", "/api/atlas-message", "/api/atlas-thread", "/api/atlas-analytics", "/api/atlas-next"], "written_by": [], "note": "The tagger function writes verdicts; no route does."},
+      {"table": "mail_action", "read_by": ["/api/atlas-actions", "/api/atlas-message", "/api/atlas-facets", "/api/atlas-next"], "written_by": ["/api/atlas-act", "/api/atlas-close"], "note": "A request, then its record: atlas-act inserts or reopens, atlas-close closes."},
+      {"table": "mail_box", "read_by": ["/api/atlas-search", "/api/atlas-boxes", "/api/atlas-message", "/api/atlas-thread", "/api/atlas-stats", "/api/atlas-facets", "/api/atlas-newsletters", "/api/atlas-next"], "written_by": ["/api/atlas-act", "/api/atlas-close", "/api/atlas-box-set"], "note": "Where a letter is now: the decision writes queued, the drain writes archived/trashed/gone."},
       {"table": "mail_box_event", "read_by": ["/api/atlas-message", "/api/atlas-search"], "written_by": ["/api/atlas-act", "/api/atlas-close", "/api/atlas-box-set"], "note": "Append-only trail; the reader shows the last four moves."},
       {"table": "mail_command", "read_by": ["/api/atlas-commands", "/api/atlas-facets"], "written_by": ["/api/atlas-command", "/api/atlas-command-close"], "note": "A mailbox-wide instruction is not a letter and has no message_id."},
       {"table": "saved_view", "read_by": ["/api/atlas-views", "/api/atlas-view-run"], "written_by": ["/api/atlas-view-save", "/api/atlas-view-delete"], "note": "Operator state, not taxonomy: saving a view moves no mail."}
@@ -51,6 +51,19 @@
               }
             }
           }
+        }
+      }
+    },
+    "/api/atlas-next": {
+      "get": {
+        "summary": "Where to start: letters ranked by why they need a decision",
+        "parameters": [
+          {"name": "lim", "in": "query", "required": true, "schema": {"type": "integer", "minimum": 1}, "description": "How many letters to return; the SQL clamps it at 1."}
+        ],
+        "description": "One row per thread, ordered by `rank` — the tier of the primary reason, not a sum of them — then by the longest wait inside `pending` and newest first in every other tier. `reason` is the strongest reason that applies and `detail` says it in a sentence; `reasons` carries every reason that applies, strongest first. `pending` includes letters that have left the inbox for `queued`, because a recorded decision that has not executed is still work. `no-sender-rule` means no `mail_tag_rule` with `field = 'sender'` claims the address; `new-thread` is a conversation no letter of which carries a tag; `untagged` is a letter with no tag at all.",
+        "operationId": "next",
+        "responses": {
+          "200": {"description": "The ranked work, best first", "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/NextLetter"}}}}}
         }
       }
     },
@@ -430,6 +443,23 @@
           "glyph": {"type": "string"},
           "mailCount": {"type": "integer"},
           "score": {"type": "number"}
+        }
+      },
+      "NextLetter": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "integer"},
+          "messageId": {"type": "string"},
+          "threadId": {"type": "string"},
+          "sender": {"type": "string"},
+          "subject": {"type": "string"},
+          "sentAt": {"type": "string", "format": "date-time"},
+          "box": {"type": "string"},
+          "reason": {"type": "string", "enum": ["pending", "no-sender-rule", "new-thread", "untagged"]},
+          "detail": {"type": "string", "description": "The reason in one sentence: how long a decision waited, which address no rule claims, how large the untagged thread is."},
+          "reasons": {"type": "array", "items": {"type": "string"}, "description": "Every reason that applies, strongest first"},
+          "rank": {"type": "integer", "minimum": 1, "maximum": 4, "description": "1 pending, 2 no sender rule, 3 new thread, 4 untagged — the sort key, and the tier a caller can stop after"},
+          "pendingSince": {"type": "string", "format": "date-time", "nullable": true, "description": "When the oldest pending decision was recorded; null when nothing is queued for the letter"}
         }
       },
       "SearchHit": {

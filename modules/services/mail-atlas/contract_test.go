@@ -51,6 +51,7 @@ func TestEndpointContracts(t *testing.T) {
 		"endpoints/atlas-view-run.sql":     {"-- HTTP GET", "from saved_view", "v.sender", "v.tier", "offset greatest(coalesce(:off, 0), 0)"},
 		"endpoints/atlas-thread.sql":       {"-- HTTP GET", "with anchor as", "participants", "order by c.sent_at asc", "limit :lim"},
 		"endpoints/atlas-analytics.sql":    {"-- HTTP GET", "domains", "tags", "triage", "timeline", "attachments"},
+		"endpoints/atlas-next.sql":         {"-- HTTP GET", "limit greatest(:lim, 1)", "no-sender-rule", "new-thread", "row_number() over"},
 	}
 	for file, needles := range tests {
 		t.Run(file, func(t *testing.T) {

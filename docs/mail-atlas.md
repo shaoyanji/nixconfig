@@ -81,6 +81,7 @@ running API is right.
 | `/api/atlas-box-set` | POST | `messageId`, `box` | set one letter's box from outside a decision |
 | `/api/atlas-senders` | GET | `q`, `lim` | the archive by sender domain: letters, distinct addresses, how many are untagged, oldest and newest — the sources drawer reads it |
 | `/api/atlas-newsletters` | GET | `days`, `lim` | the newsletter batch by tag, with its triage tier and working box — see [`email-archive`](email-archive.md) and the `mail-archive` skill |
+| `/api/atlas-next` | GET | `lim` | where to start: letters ranked by `reason` — `pending`, `no-sender-rule`, `new-thread`, `untagged` — each with a `detail` sentence and a `score`, one row per thread |
 
 **A POST body is camelCase.** NpgsqlRest binds a JSON property to a SQL parameter
 by name, and the response aliases arrive camelCased too: `{"messageId": "<RFC

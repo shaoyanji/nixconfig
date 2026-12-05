@@ -6076,6 +6076,43 @@
         1KOMMA5° Edge & Cloud (held house), Delivery Hero (LATAM only).
       '';
     };
+    job-scout-sweep-2026-12-05 = {
+      title = "Sweep 2026-12-05a: two boards were reading empty — 61 Stepstone ads and all of berlinstartupjobs";
+      kind = "open";
+      status = "DELIVERED";
+      priority = "P3";
+      date = "2026-12-05";
+      summary = "Cycle 2026-12-05a read 5,350 postings over seven boards: 374 in lane and fresh, 369 at employers the record already holds, two filed at fit 3 (ETH Zürich, FARO Insight). Stepstone's logo alt and berlinstartupjobs' `//` separator both went unread, so 61 named ads and twelve items looked like empty boards.";
+      links = ["job-scout-sweep-2026-12-04"];
+      refs = {
+        modules = ["scripts/task/jobsearch-sweep.py" "taskfiles/checks.yml"];
+        tasks = ["apps:scout" "apps:scout:sweep" "checks:appflow"];
+      };
+      body = ''
+        Seven boards, 5,350 postings, 374 in lane and within seven days.
+        Per board (read / in lane / held): germantechjobs 2,148 / 111 /
+        111, arbeitnow 2,400 / 49 / 49, stepstone 267 / 150 / 149, jobsch
+        253 / 53 / 49, weworkremotely 171 / 11 / 11, remoteok 99 / 0 / 0,
+        berlinstartupjobs 12 / 0 / 0.
+
+        Filed at fit 3: ETH Zürich, Network and Infrastructure Engineer
+        (jobs.ch); FARO Insight, Senior Platform Engineer (Stepstone, whose
+        card mis-names the ad under a Korntal restaurant while the body
+        names FARO — the second row carries that caveat as its next
+        action). Parked: the Geneva private-bank DevOps ad, because jobs.ch
+        publishes no employer for it; S-Payment, held at 25v and now folded
+        by its parent clause; and the restaurant name Stepstone put on
+        FARO's ad.
+
+        Two reader defects: Stepstone moved the employer into the logo
+        `<img alt>` inside the anchor, so every card fell to a
+        city-whitelisted slug and 61 in-lane ads read as unnamed;
+        berlinstartupjobs switched to `Role // Company`, so twelve items
+        read as no cards at all. Both fixed, `norm()` cuts a
+        `- Ein Unternehmen der <parent>` attribution, and the sweep's
+        42-case `--self-test` now runs inside `checks:appflow`.
+      '';
+    };
     job-scout-sweep-2026-11-25q-supplement-2 = {
       title = "Sweep 25q re-read: Personio answers 200, Airbus deduped, four fit-3 rows";
       kind = "open";

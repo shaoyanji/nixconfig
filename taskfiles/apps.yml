@@ -145,8 +145,8 @@ tasks:
         printf '%s\t%s\n' 'board' 'trap that makes it read wrong'
         printf '%s\t%s\n' \
           'germantechjobs.de/rss.xml' 'www answers 301; a 167-byte 301 body reads as an empty feed' \
-          'stepstone.de, six lane queries' 'detail pages need Referer: https://www.stepstone.de/jobs/devops-engineer; cards sit in an embedded companyName JSON' \
-          'berlinstartupjobs /engineering/feed/' 'a listing is not a posting' \
+          'stepstone.de, six lane queries' 'detail pages need Referer: https://www.stepstone.de/jobs/devops-engineer; the employer is the logo img alt, and the card slug only names one when its city is a known place' \
+          'berlinstartupjobs /engineering/feed/' 'a listing is not a posting; titles separate role and employer with //' \
           'weworkremotely remote-devops-sysadmin' 'US-only unless the ad says otherwise' \
           'remoteok /api' 'US-only unless the ad says otherwise' \
           'arbeitnow /api/job-board-api?page=1' '300 per page; page one is not the board' \

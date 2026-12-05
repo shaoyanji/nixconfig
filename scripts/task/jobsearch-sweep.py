@@ -143,6 +143,56 @@ def company_from_slug(slug: str) -> str:
     return " ".join(parts[boundary + 1:])
 
 
+def bsj_card(raw: str) -> tuple[str, str] | None:
+    """One berlinstartupjobs feed title as (role, employer).
+
+    The feed now separates with `//` (`Founding Principal Engineer (m/f/d) //
+    Ferto AI`); the lane was written against `Role at Company`. Sweep
+    2026-12-05a read twelve items and reported a flat board because only ` at `
+    was tried, which is the trap the sweep docstring names: a listing is not a
+    posting, and a separator change is not an empty market.
+    """
+    text = html.unescape(raw or "")
+    for pattern in (r"(.+?)\s*//\s*(.+)$", r"(.*?)\s+(?:at|@)\s+(.+)$"):
+        found = re.match(pattern, text)
+        if found and found.group(1).strip() and found.group(2).strip():
+            return clean(found.group(1)), clean(found.group(2))
+    return None
+
+
+def stepstone_company(block: str, url: str = "") -> str:
+    """The employer named on one Stepstone card, or "" when the card names none.
+
+    Stepstone nests the name twice over: the logo anchor holds an `<img alt>` and
+    the text node wraps its words in `<style>` and `<div>` wrappers, so a pattern
+    that wants `alt` on the anchor's own tag matches nothing. Every card then
+    fell through to the slug, whose city whitelist knows Berlin but not
+    Ravensburg — sweep 2026-12-05a rejected 61 in-lane ads as unnamed while each
+    card's logo alt carried the employer verbatim. The logo region stops at the
+    company-name node so a neighbouring card's logo cannot answer for this one.
+    """
+    logo = block.find('data-at="company-logo"')
+    if logo >= 0:
+        region = block[logo:logo + 6000]
+        stop = region.find('data-at="job-item-company-name"')
+        if stop > 0:
+            region = region[:stop]
+        found = re.search(r'alt="([^"]+)"', region)
+        if found:
+            name = clean(found.group(1))
+            if name:
+                return name
+    found = re.search(r'data-at="job-item-company-name"[^>]*>(.*?)(?=data-at="|$)', block, re.S)
+    if found:
+        text = re.sub(r"<style[^>]*>.*?</style>", " ", found.group(1), flags=re.S)
+        for line in re.sub(r"<[^>]+>", "\n", text).split("\n"):
+            name = clean(line)
+            if name and "box-sizing" not in name and "{" not in name:
+                return name
+    slug = re.search(r"stellenangebote--(.+?)--\d+-inline", url or block)
+    return company_from_slug(slug.group(1)) if slug else ""
+
+
 def jobsch_card(chunk: str) -> dict | None:
     """One jobs.ch vacancy, read from the region its own link opens.
 
@@ -245,6 +295,12 @@ def fold_umlauts(text: str) -> str:
 def norm(text: str) -> str:
     """Fold a company name to the token a duplicate check compares."""
     text = fix_mojibake(html.unescape(text or "")).lower()
+    # `S-Payment GmbH - Ein Unternehmen der DSV-Gruppe` names the parent, not a
+    # second employer: sweep 2026-12-05a read it as new while the record held
+    # `S-Payment GmbH` from 25v. The clause is cut so both fold to `spayment`;
+    # the record's own `S-Management Services GmbH - Ein Unternehmen der
+    # DSV-Gruppe` keeps its brand and stays a different employer.
+    text = re.split(r"\s*[-–—|]\s*ein unternehmen\b", text)[0]
     text = re.sub(r"\(?\b[mwfdx]{1,2}(?:/[mwdx]{1,2}){1,3}\)?", " ", text)
     text = re.sub(
         r"\b(gmbh|ag|se|sa|mbh|kg|ug|ohg|ev|inc|ltd|llc|group|holding|deutschland"
@@ -350,9 +406,9 @@ def parse_boards(
         try:
             root = load_xml(fetch("https://berlinstartupjobs.com/feed/", referer="https://berlinstartupjobs.com/"))
             for item in root.find("channel").findall("item"):
-                match = re.match(r"(.*?)\s+(?:at|@)\s+(.+)$", item.findtext("title") or "")
-                if match:
-                    add("berlinstartupjobs", match.group(2), match.group(1), "Berlin",
+                card = bsj_card(item.findtext("title") or "")
+                if card:
+                    add("berlinstartupjobs", card[1], card[0], "Berlin",
                         item.findtext("link"), item.findtext("pubDate"))
         except Exception as exc:  # a board that refuses is unfetched, not empty
             print(f"jobsearch-sweep: bsj unavailable: {exc}", file=sys.stderr)
@@ -489,25 +545,7 @@ def parse_boards(
                     fresh_cards += 1
                     loc = re.search(r'data-at="job-item-location"[^>]*>(.*?)</', block, re.S)
                     when = re.search(r'data-at="job-item-timeago"[^>]*>(.*?)</', block, re.S)
-                    company = ""
-                    for pattern in (
-                        r'data-at="company-logo"[^>]*alt="([^"]+)"',
-                        r'data-at="company-logo"[^>]*title="([^"]+)"',
-                    ):
-                        found = re.search(pattern, block)
-                        if found:
-                            company = clean(found.group(1))
-                            break
-                    if not company:
-                        found = re.search(
-                            r'data-at="job-item-company-name"[^>]*>(.*?)</(?:span|div|p|a)>', block, re.S
-                        )
-                        if found:
-                            company = clean(found.group(1))
-                    if not company:
-                        slug = re.search(r"stellenangebote--(.+?)--\d+-inline", link.group(1))
-                        company = company_from_slug(slug.group(1)) if slug else ""
-                    company = strip_place_prefix(company)
+                    company = strip_place_prefix(stepstone_company(block, link.group(1)))
                     add("stepstone", company, link.group(2),
                         clean(loc.group(1)) if loc else "", link.group(1),
                         clean(when.group(1)) if when else "")
@@ -582,6 +620,42 @@ def self_test() -> int:
     check("slug: SRE Muenchen", company_from_slug("Senior-SRE-Muenchen-Acme-AG"), "Acme AG")
     check("slug: no city is not a name", company_from_slug("DevOps-Engineer"), "")
     check("slug: city alone is not a name", company_from_slug("Berlin"), "")
+    check("parent clause: the board's DSV attribution folds onto the held brand",
+          norm("S-Payment GmbH - Ein Unternehmen der DSV-Gruppe"), norm("S-Payment GmbH"))
+    check("parent clause: a sibling under the same parent stays distinct",
+          norm("S-Management Services GmbH - Ein Unternehmen der DSV-Gruppe") == norm("S-Payment GmbH"), False)
+    check("bsj: the current `//` separator names role and employer",
+          bsj_card("Founding Principal Engineer (m/f/d) // Ferto AI"),
+          ("Founding Principal Engineer", "Ferto AI"))
+    check("bsj: the older `at` separator still reads",
+          bsj_card("DevOps Engineer at Acme GmbH"), ("DevOps Engineer", "Acme GmbH"))
+    check("bsj: a digest title naming no employer is not a card",
+          bsj_card("Berlin Startup Jobs weekly digest"), None)
+    # The 2026-12-05a card markup: the logo alt moved onto an <img> inside the
+    # anchor, and the name node wraps its words in <style> + <div>. Both read.
+    card_markup = (
+        '<a data-at="company-logo" data-genesis-element="COMPANY_LOGO_LINK" href="https://www.stepstone.de/cmp/de/x-123/jobs">'
+        '<style>.res-1m{box-sizing:border-box;margin:0;}</style>'
+        '<img class="res-1m" alt="Vetter Pharma-Fertigung GmbH &amp; Co. KG" src="data:image/gif;base64,AA"/></a>'
+        '<span data-at="job-item-company-name"><style>.res-215{box-sizing:border-box;}</style>'
+        '<span><div>Vetter Pharma-Fertigung GmbH &amp; Co. KG</div></span></span>'
+        '<span data-at="job-item-location">Ravensburg</span>'
+    )
+    check("stepstone: the logo img alt names the employer",
+          stepstone_company(card_markup), "Vetter Pharma-Fertigung GmbH & Co. KG")
+    check("stepstone: without the alt the name node still names it",
+          stepstone_company(card_markup.replace('alt="Vetter Pharma-Fertigung GmbH &amp; Co. KG"', 'alt=""')),
+          "Vetter Pharma-Fertigung GmbH & Co. KG")
+    # The slug fallback keeps its rule: a city outside the whitelist names no
+    # employer, so the card must answer from its own markup instead.
+    check("stepstone: a small-town slug alone names nobody",
+          stepstone_company('<div><span data-at="job-item-company-name"></span></div>',
+                            "https://www.stepstone.de/stellenangebote--DevOps-Engineer-Ravensburg-Vetter-Pharma-Fertigung-GmbH-Co-KG--14764161-inline.html"),
+          "")
+    check("stepstone: the same slug names it when the city is known",
+          stepstone_company("",
+                            "https://www.stepstone.de/stellenangebote--DevOps-Engineer-Berlin-Upvest-GmbH--14845346-inline.html"),
+          "Upvest GmbH")
     # A jobs.ch region opens at the vacancy's own link, whose block repeats the
     # title and carries the employer: the pair can be filed. A region that
     # repeats another title is a shifted one and files nothing, which is the

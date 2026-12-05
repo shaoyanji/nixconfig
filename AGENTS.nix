@@ -2903,7 +2903,6 @@
       '';
     };
 
-
     lumi-checkout-detached-2026-12-05 = {
       title = "The shared lumi checkout sits on detached HEAD — verify-only lanes leave it there";
       kind = "open";

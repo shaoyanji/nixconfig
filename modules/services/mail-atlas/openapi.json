@@ -1,0 +1,674 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "mail-atlas",
+    "version": "1.0.0",
+    "description": "The reading surface over the email archive: one ranked query, a curated taxonomy, the decision queue and the box it stands in. Same Postgres database as `email-archive`, no second copy of the mail.\n\nThis document is the reviewed contract for the atlas routes. It is not the document the service generates: NpgsqlRest publishes its own contract at `/openapi.json` on the archive API, built from the SQL files it loaded, and that generated document is the authority for the schemas it was built from. Where the two disagree, the running API is right and this file is stale. `x-unverified` lists what this document does not claim because it was not measured.\n\nThe rules that hold for every route here:\n\n- **Every parameter is required.** NpgsqlRest never registers a defaulted parameter, so no route in this file carries a default. A query string that omits one, or sends one the SQL file does not declare, answers `404` with an empty body. That is the same answer an undeployed route gives, which is why `scripts/task/mail-atlas.sh` refuses to append a parameter (measured 2026-11-26: `?q=nixos&lim=2` was a 404 while `?q=nixos` answered).\n- **A JSON body binds by name, camelCased in both directions.** A POST property must match the SQL parameter; the response aliases arrive camelCased too, so `message_id` in a body is a `404` with no body, not a `400` (measured 2026-11-05 on `/api/atlas-act`).\n- **An empty query-string value is `NULL`, not `''`.** `coalesce(:cat, '')` in the SQL is what makes `?cat=` mean every category rather than match nothing.\n- **No credential.** `/api/` is a proxy from the atlas vhost to NpgsqlRest on loopback, and both are reachable only through the tailnet mount; there is no token in a URL and no header to set. The browser reaches `/api/` on the same origin as the page, so no CORS grant exists either.\n- **A read is a `GET`; a write is a `POST` or `DELETE` and returns the rows it touched.** No route writes as a side effect of reading it.\n\nThe archive API also serves `/health` (the database check) on its own port, but the atlas vhost does not proxy it: `GET /health` here is `404` with `text/html`, the nginx page (measured 2026-12-05).",
+    "x-tables": [
+      {"table": "mail_category", "read_by": ["/api/atlas-taxonomy"], "written_by": [], "note": "Ten fixed domains, curated by hand; no route writes one."},
+      {"table": "mail_tag", "read_by": ["/api/atlas-taxonomy", "/api/atlas-tags", "/api/atlas-facets", "/api/atlas-search"], "written_by": [], "note": "A new tag is a row in mail_tag_rule plus a mail_tag row, applied by a rebuild, not by a route."},
+      {"table": "mail_tag_rule", "read_by": [], "written_by": [], "note": "No route reads it: mail_atlas_autotag() does, from mail-atlas-tag.service."},
+      {"table": "email_tag", "read_by": ["/api/atlas-taxonomy", "/api/atlas-tags", "/api/atlas-facets", "/api/atlas-search", "/api/atlas-message", "/api/atlas-thread", "/api/atlas-analytics"], "written_by": [], "note": "The tagger function writes verdicts; no route does."},
+      {"table": "mail_action", "read_by": ["/api/atlas-actions", "/api/atlas-message", "/api/atlas-facets"], "written_by": ["/api/atlas-act", "/api/atlas-close"], "note": "A request, then its record: atlas-act inserts or reopens, atlas-close closes."},
+      {"table": "mail_box", "read_by": ["/api/atlas-search", "/api/atlas-boxes", "/api/atlas-message", "/api/atlas-thread", "/api/atlas-stats", "/api/atlas-facets", "/api/atlas-newsletters"], "written_by": ["/api/atlas-act", "/api/atlas-close", "/api/atlas-box-set"], "note": "Where a letter is now: the decision writes queued, the drain writes archived/trashed/gone."},
+      {"table": "mail_box_event", "read_by": ["/api/atlas-message", "/api/atlas-search"], "written_by": ["/api/atlas-act", "/api/atlas-close", "/api/atlas-box-set"], "note": "Append-only trail; the reader shows the last four moves."},
+      {"table": "mail_command", "read_by": ["/api/atlas-commands", "/api/atlas-facets"], "written_by": ["/api/atlas-command", "/api/atlas-command-close"], "note": "A mailbox-wide instruction is not a letter and has no message_id."},
+      {"table": "saved_view", "read_by": ["/api/atlas-views", "/api/atlas-view-run"], "written_by": ["/api/atlas-view-save", "/api/atlas-view-delete"], "note": "Operator state, not taxonomy: saving a view moves no mail."}
+    ]
+  },
+  "servers": [
+    {
+      "url": "https://delphi.cloudforest-kardashev.ts.net:8452",
+      "description": "The tailnet mount (`tailscale serve`). Nothing here answers outside the tailnet."
+    },
+    {
+      "url": "http://127.0.0.1:8085",
+      "description": "The loopback vhost on delphi. `/api/` proxies to NpgsqlRest on 127.0.0.1:8080."
+    }
+  ],
+  "paths": {
+    "/openapi.json": {
+      "get": {
+        "summary": "The contract the running API publishes",
+        "description": "Proxied to the archive API's own generated document (73 607 bytes on 2026-12-05, built by NpgsqlRest from the SQL files it loaded). It answers `200 application/json`. This is the authority for every path, parameter and untouched response schema below; the file you are reading is the reviewed prose around it, not a replacement for it.",
+        "operationId": "openapi",
+        "responses": {
+          "200": {"description": "The generated OpenAPI document", "content": {"application/json": {"schema": {"type": "object"}}}}
+        }
+      }
+    },
+    "/api/atlas-facets": {
+      "get": {
+        "summary": "The working set as counts, in one call",
+        "description": "One row of facet counts, no parameters. `boxes` covers the whole archive, while `categories` and `tiers` cover the working set (`box = inbox`) only. `actionsPending` and `commandsPending` are what waits on an agent now, and `oldestPendingMin` is the age that tells a stopped queue from an empty one. Every count is DISTINCT messages except `tiers`, which counts open verdicts (`open`).",
+        "operationId": "facets",
+        "responses": {
+          "200": {
+            "description": "One row",
+            "content": {
+              "application/json": {
+                "schema": {"type": "array", "maxItems": 1, "items": {"$ref": "#/components/schemas/FacetCounts"}}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/atlas-stats": {
+      "get": {
+        "summary": "The numbers the header shows",
+        "description": "No parameters. `letters`, `tags` and `tagged` are distinct messages and tags, `associations` is the join count (a larger fact wearing the same word), `inbox` is the working set, `queued` is asked-for and not executed, and `oldestPendingMin` / `oldestQueuedMin` are the ages.",
+        "operationId": "stats",
+        "responses": {
+          "200": {"description": "One row", "content": {"application/json": {"schema": {"type": "array", "maxItems": 1, "items": {"$ref": "#/components/schemas/Stats"}}}}}
+        }
+      }
+    },
+    "/api/atlas-taxonomy": {
+      "get": {
+        "summary": "The taxonomy as compiled data",
+        "description": "No parameters. Every category with its glyph, its label, its one-line stance, its tags and a `mailCount` of distinct messages. The page renders its navigation from this, so a category exists in exactly one place. Passing any parameter is a `404` (measured 2026-12-05: `?x=1` answered 404 while the bare route answered `200 application/json`, 3 097 bytes).",
+        "operationId": "taxonomy",
+        "responses": {
+          "200": {"description": "Every category", "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/TaxonomyCategory"}}}}}
+        }
+      }
+    },
+    "/api/atlas-tags": {
+      "get": {
+        "summary": "Fuzzy tag completion",
+        "parameters": [
+          {"name": "q", "in": "query", "required": true, "schema": {"type": "string"}, "description": "A typed prefix or misspelling; the SQL lowercases it."},
+          {"name": "lim", "in": "query", "required": true, "schema": {"type": "integer", "minimum": 1}, "description": "Row cap."}
+        ],
+        "description": "Ranked by similarity, then by how much mail a tag holds: a tag with no mail is never suggested over one that has mail.",
+        "operationId": "tags",
+        "responses": {
+          "200": {"description": "Suggestions", "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/TagSuggestion"}}}}}
+        }
+      }
+    },
+    "/api/atlas-search": {
+      "get": {
+        "summary": "Fuzzy finding over the archive",
+        "parameters": [
+          {"name": "q", "in": "query", "required": true, "schema": {"type": "string"}, "description": "The query. Empty means the newest mail."},
+          {"name": "cat", "in": "query", "required": true, "schema": {"type": "string"}, "description": "A category id. Empty means every category."},
+          {"name": "box", "in": "query", "required": true, "schema": {"type": "string", "enum": ["inbox", "queued", "done", "all"]}, "description": "The working set: `inbox` (default and what a decision removes a letter from), `queued`, `done` (archived, trashed or gone), `all`."},
+          {"name": "off", "in": "query", "required": true, "schema": {"type": "integer"}, "description": "Offset; the SQL clamps it at 0."},
+          {"name": "lim", "in": "query", "required": true, "schema": {"type": "integer", "minimum": 1}}
+        ],
+        "description": "One query that is a full-text match, a substring hit and a trigram near-miss at once, so `invoce` finds the invoice. `score` mixes three signals rather than picking one: `ts_rank` the body, `similarity` the subject and sender, and tag similarity to route a query through the taxonomy first. `snippet` is `ts_headline` with `<<`/`>>` marks, or the first 200 characters when `q` is empty.",
+        "operationId": "search",
+        "responses": {
+          "200": {"description": "Ranked hits", "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/SearchHit"}}}}}
+        }
+      }
+    },
+    "/api/atlas-message": {
+      "get": {
+        "summary": "One message in full, by row id",
+        "parameters": [
+          {"name": "id", "in": "query", "required": true, "schema": {"type": "integer"}, "description": "The numeric `id` from search, not the Message-ID string."}
+        ],
+        "description": "The whole body, which the search endpoint never ships (a result list of 2 000 bodies would be a megabyte per keystroke). `boxHistory` is the trail and `actions` the decisions already taken, so a second visit shows \"queued for Hermes\" instead of offering the same button again. An unknown id answers `200` with `[]`.",
+        "operationId": "message",
+        "responses": {
+          "200": {"description": "One row, or []", "content": {"application/json": {"schema": {"type": "array", "maxItems": 1, "items": {"$ref": "#/components/schemas/Message"}}}}}
+        }
+      }
+    },
+    "/api/atlas-thread": {
+      "get": {
+        "summary": "One conversation in chronological order",
+        "parameters": [
+          {"name": "id", "in": "query", "required": true, "schema": {"type": "integer"}, "description": "Any envelope id in the thread; the endpoint resolves `thread_id` itself, and a letter with no thread id is a one-letter thread."},
+          {"name": "lim", "in": "query", "required": true, "schema": {"type": "integer", "minimum": 1}}
+        ],
+        "operationId": "thread",
+        "responses": {
+          "200": {"description": "The letters, oldest first", "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/ThreadLetter"}}}}}
+        }
+      }
+    },
+    "/api/atlas-analytics": {
+      "get": {
+        "summary": "The atlas as aggregates",
+        "parameters": [
+          {"name": "days", "in": "query", "required": true, "schema": {"type": "integer"}, "description": "Window in days measured from now; `0` is the whole archive."},
+          {"name": "lim", "in": "query", "required": true, "schema": {"type": "integer"}, "description": "Cap on each ranked breakdown."}
+        ],
+        "description": "One row: `totals`, plus `domains`, `tags`, `triage` and a `timeline` of at most 180 daily buckets.",
+        "operationId": "analytics",
+        "responses": {
+          "200": {"description": "One row", "content": {"application/json": {"schema": {"type": "array", "maxItems": 1, "items": {"$ref": "#/components/schemas/Analytics"}}}}}
+        }
+      }
+    },
+    "/api/atlas-senders": {
+      "get": {
+        "summary": "Who writes to you, by sender domain",
+        "parameters": [
+          {"name": "q", "in": "query", "required": true, "schema": {"type": "string"}, "description": "A substring of the domain; empty lists every domain."},
+          {"name": "lim", "in": "query", "required": true, "schema": {"type": "integer", "minimum": 1}}
+        ],
+        "description": "The domain comes from the address, never the display name, so `Stripe <no-reply@stripe.com>` and `billing@stripe.com` are one shore. `untagged` is what tells a flood from a mailbox nobody has triaged, and `newest` what tells a quiet source from a silent one.",
+        "operationId": "senders",
+        "responses": {
+          "200": {"description": "One row per domain", "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/SenderRow"}}}}}
+        }
+      }
+    },
+    "/api/atlas-newsletters": {
+      "get": {
+        "summary": "The newsletter batch by tag",
+        "parameters": [
+          {"name": "days", "in": "query", "required": true, "schema": {"type": "integer"}},
+          {"name": "lim", "in": "query", "required": true, "schema": {"type": "integer", "minimum": 1}}
+        ],
+        "description": "Selected by the `newsletter` tag rather than by a triage tier: `tier = 'digest'` is every receipt and store feed (4 312 rows measured 2026-11-28), where the tag is 348 messages. A letter in box `gone` is history, not a batch.",
+        "operationId": "newsletters",
+        "responses": {
+          "200": {"description": "The batch", "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/Newsletter"}}}}}
+        }
+      }
+    },
+    "/api/atlas-boxes": {
+      "get": {
+        "summary": "Every letter and its box, flat",
+        "description": "No parameters; at most 20 000 rows. This is the reconcile's index: comparing the whole archive against the mailbox in one pass. A letter with no `mail_box` row is `inbox`, written here rather than materialised. Measured 2026-12-05: 14 278 rows, 1 395 079 bytes — the largest response on this surface.",
+        "operationId": "boxes",
+        "responses": {
+          "200": {"description": "The archive as (messageId, box) pairs", "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/BoxRow"}}}}}
+        }
+      }
+    },
+    "/api/atlas-box-set": {
+      "post": {
+        "summary": "Set one letter's box from outside a decision",
+        "description": "`kind` is left alone: it records what was asked for, not where the letter now is. A write that changes nothing is not a move — the upsert is skipped when the box already matches, so `changedAt` does not churn hourly and the trail stays a list of changes rather than of looks.",
+        "operationId": "boxSet",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BoxSetRequest"}}}
+        },
+        "responses": {
+          "200": {"description": "The resulting box", "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/BoxSetResult"}}}}},
+          "404": {"$ref": "#/components/responses/Unbound"},
+          "500": {"$ref": "#/components/responses/Refused"}
+        }
+      }
+    },
+    "/api/atlas-act": {
+      "post": {
+        "summary": "Record one decision about one message",
+        "description": "`kind` is `archive`, `delete` or `hermes`; `instruction` is the sentence Hermes acts on and stays empty for the two mechanical kinds. A repeat is an update, not a second request. The same statement also closes the message's open `email_triage` verdicts and moves the letter out of the working set to `queued`, because a decision is acted on when it is made, not when the drain reaches it. Nothing here touches the mailbox: execution is the drain's job.",
+        "operationId": "act",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ActRequest"}}}
+        },
+        "responses": {
+          "200": {"description": "The recorded request", "content": {"application/json": {"schema": {"type": "array", "maxItems": 1, "items": {"$ref": "#/components/schemas/ActResult"}}}}},
+          "404": {"$ref": "#/components/responses/Unbound"},
+          "500": {"$ref": "#/components/responses/Refused"}
+        }
+      }
+    },
+    "/api/atlas-actions": {
+      "get": {
+        "summary": "The decision queue an agent drains",
+        "parameters": [
+          {"name": "status", "in": "query", "required": true, "schema": {"type": "string", "enum": ["pending", "done", "dismissed"]}, "description": "`pending` is the work; `done` and `dismissed` are the record."},
+          {"name": "lim", "in": "query", "required": true, "schema": {"type": "integer", "minimum": 1}}
+        ],
+        "description": "Oldest first, so a handed-off instruction does not sit behind whatever an operator clicked a second ago. Measured 2026-12-05: `status=pending` answered `200` with `[]`, an empty queue.",
+        "operationId": "actions",
+        "responses": {
+          "200": {"description": "The queue", "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/ActionRow"}}}}}
+        }
+      }
+    },
+    "/api/atlas-close": {
+      "post": {
+        "summary": "Close a queued decision as done or dismissed",
+        "description": "`status` is `done` or `dismissed` and `result` one line of what happened. The instruction itself is never rewritten: the row is the record of the request. The letter's box follows the outcome here — `done` means the mailbox really moved it (archived, or trashed for a deletion), `dismissed` means it had already left the inbox. Closing an id that is not there answers `200` with `[]` (measured 2026-12-05).",
+        "operationId": "close",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CloseRequest"}}}
+        },
+        "responses": {
+          "200": {"description": "The closed row, or []", "content": {"application/json": {"schema": {"type": "array", "maxItems": 1, "items": {"$ref": "#/components/schemas/CloseResult"}}}}},
+          "404": {"$ref": "#/components/responses/Unbound"},
+          "500": {"$ref": "#/components/responses/Refused"}
+        }
+      }
+    },
+    "/api/atlas-command": {
+      "post": {
+        "summary": "Record a command about the mailbox, not a letter",
+        "description": "A free sentence in the person's own words (\"every newsletter older than a month goes\"), with no row behind it, so it cannot ride on `mail_action`. A blank instruction fails the table's `btrim(instruction) <> ''` check (measured 2026-12-05: `500` with SQLSTATE 23514).",
+        "operationId": "command",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CommandRequest"}}}
+        },
+        "responses": {
+          "200": {"description": "The recorded command", "content": {"application/json": {"schema": {"type": "array", "maxItems": 1, "items": {"$ref": "#/components/schemas/CommandResult"}}}}},
+          "404": {"$ref": "#/components/responses/Unbound"},
+          "500": {"$ref": "#/components/responses/Refused"}
+        }
+      }
+    },
+    "/api/atlas-commands": {
+      "get": {
+        "summary": "The commands waiting on an agent",
+        "parameters": [
+          {"name": "status", "in": "query", "required": true, "schema": {"type": "string", "enum": ["pending", "done", "dismissed"]}},
+          {"name": "lim", "in": "query", "required": true, "schema": {"type": "integer", "minimum": 1}}
+        ],
+        "description": "Same read shape as `/api/atlas-actions`, only without a message behind each row.",
+        "operationId": "commands",
+        "responses": {
+          "200": {"description": "The commands", "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/CommandRow"}}}}}
+        }
+      }
+    },
+    "/api/atlas-command-close": {
+      "post": {
+        "summary": "Close a general command with one line of result",
+        "description": "The instruction is never rewritten, and no row is returned when the id is not there.",
+        "operationId": "commandClose",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CloseRequest"}}}
+        },
+        "responses": {
+          "200": {"description": "The closed row, or []", "content": {"application/json": {"schema": {"type": "array", "maxItems": 1, "items": {"$ref": "#/components/schemas/CommandCloseResult"}}}}},
+          "404": {"$ref": "#/components/responses/Unbound"},
+          "500": {"$ref": "#/components/responses/Refused"}
+        }
+      }
+    },
+    "/api/atlas-views": {
+      "get": {
+        "summary": "Saved operator views, pinned first",
+        "parameters": [
+          {"name": "lim", "in": "query", "required": true, "schema": {"type": "integer", "minimum": 1}}
+        ],
+        "description": "Replayable filter combinations, not folders: saving one never moves or reclassifies mail. Measured 2026-12-05: `200` with `[]`.",
+        "operationId": "views",
+        "responses": {
+          "200": {"description": "The views", "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/SavedView"}}}}}
+        }
+      }
+    },
+    "/api/atlas-view-run": {
+      "get": {
+        "summary": "Replay one saved view",
+        "parameters": [
+          {"name": "id", "in": "query", "required": true, "schema": {"type": "integer"}},
+          {"name": "off", "in": "query", "required": true, "schema": {"type": "integer"}, "description": "Offset; clamped at 0."},
+          {"name": "lim", "in": "query", "required": true, "schema": {"type": "integer", "minimum": 1}}
+        ],
+        "description": "Deliberately a separate read from `/api/atlas-search`: the older route keeps its exact parameter contract, while a saved view can carry `sender` and `tier` restrictions the original grammar predates. An unknown view id returns no rows.",
+        "operationId": "viewRun",
+        "responses": {
+          "200": {"description": "The view's hits", "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/SearchHit"}}}}}
+        }
+      }
+    },
+    "/api/atlas-view-save": {
+      "post": {
+        "summary": "Save or replace a named view",
+        "description": "The name is the stable handle: replaying it reads the current archive, so the same view changes as mail changes. `box` defaults to `inbox` and `pinned` to true when the field is empty; `tier` must be one of the values `saved_view` allows.",
+        "operationId": "viewSave",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ViewSaveRequest"}}}
+        },
+        "responses": {
+          "200": {"description": "The saved row", "content": {"application/json": {"schema": {"type": "array", "maxItems": 1, "items": {"$ref": "#/components/schemas/SavedView"}}}}},
+          "404": {"$ref": "#/components/responses/Unbound"},
+          "500": {"$ref": "#/components/responses/Refused"}
+        }
+      }
+    },
+    "/api/atlas-view-delete": {
+      "delete": {
+        "summary": "Remove one saved view",
+        "description": "This touches only operator state: no mail, tag, triage verdict or box history is deleted with it. A missing id answers `200` with `[]`.",
+        "operationId": "viewDelete",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"type": "object", "required": ["id"], "properties": {"id": {"type": "integer"}}}}}
+        },
+        "responses": {
+          "200": {"description": "The deleted id and name, or []", "content": {"application/json": {"schema": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "integer"}, "name": {"type": "string"}}}}}}},
+          "404": {"$ref": "#/components/responses/Unbound"}
+        }
+      }
+    }
+  },
+  "components": {
+    "responses": {
+      "Unbound": {
+        "description": "A parameter the SQL file does not declare, or one it declares and was not sent. The body is empty (measured 2026-12-05 on a GET, a POST with a snake_case property, and an unknown query parameter: `404`, 0 bytes).",
+        "content": {}
+      },
+      "Refused": {
+        "description": "Postgres refused the write (a `CHECK` or foreign key violation). The body is an RFC 9110 problem: `type`, `title` carrying the SQLSTATE and the constraint, `status`, and `detail` carrying the SQLSTATE class.",
+        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Problem"}}}
+      }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "properties": {"error": {"type": "string", "description": "One sentence naming what was refused"}},
+        "required": ["error"]
+      },
+      "Problem": {
+        "type": "object",
+        "description": "The error body NpgsqlRest returns for a database refusal (measured 2026-12-05: a foreign key violation answered 500 with these four fields).",
+        "properties": {
+          "type": {"type": "string", "format": "uri", "example": "https://tools.ietf.org/html/rfc9110#section-15.6.1"},
+          "title": {"type": "string", "description": "SQLSTATE and the constraint that refused the row", "example": "23503: insert or update on table \"mail_action\" violates foreign key constraint \"mail_action_message_id_fkey\""},
+          "status": {"type": "integer", "example": 500},
+          "detail": {"type": "string", "description": "SQLSTATE class", "example": "23503"}
+        }
+      },
+      "FacetCounts": {
+        "type": "object",
+        "description": "One row. Counts are distinct messages; `tiers` counts open verdicts.",
+        "properties": {
+          "letters": {"type": "integer"},
+          "inbox": {"type": "integer"},
+          "queued": {"type": "integer"},
+          "untagged": {"type": "integer", "description": "Working-set letters carrying no tag at all"},
+          "boxes": {"type": "array", "items": {"type": "object", "properties": {"box": {"type": "string", "enum": ["inbox", "queued", "archived", "trashed", "gone"]}, "letters": {"type": "integer"}}}},
+          "categories": {"type": "array", "description": "Facets of the working set only", "items": {"type": "object", "properties": {"category": {"type": "string"}, "letters": {"type": "integer"}}}},
+          "tiers": {"type": "array", "description": "Open verdicts, not letters", "items": {"type": "object", "properties": {"tier": {"type": "string"}, "owner": {"type": "string"}, "open": {"type": "integer"}}}},
+          "actionsPending": {"type": "integer"},
+          "commandsPending": {"type": "integer"},
+          "oldestPendingMin": {"type": "integer"}
+        }
+      },
+      "Stats": {
+        "type": "object",
+        "properties": {
+          "letters": {"type": "integer"},
+          "tags": {"type": "integer"},
+          "tagged": {"type": "integer"},
+          "associations": {"type": "integer"},
+          "newest": {"type": "string", "format": "date-time"},
+          "inbox": {"type": "integer"},
+          "queued": {"type": "integer"},
+          "commands": {"type": "integer"},
+          "oldestPendingMin": {"type": "integer"},
+          "oldestQueuedMin": {"type": "integer"}
+        }
+      },
+      "TaxonomyCategory": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string"},
+          "glyph": {"type": "string"},
+          "label": {"type": "string"},
+          "description": {"type": "string"},
+          "position": {"type": "integer"},
+          "mailCount": {"type": "integer", "description": "Distinct messages, not tag associations"},
+          "tags": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "string"}, "count": {"type": "integer"}}}}
+        }
+      },
+      "TagSuggestion": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string"},
+          "label": {"type": "string"},
+          "category": {"type": "string"},
+          "glyph": {"type": "string"},
+          "mailCount": {"type": "integer"},
+          "score": {"type": "number"}
+        }
+      },
+      "SearchHit": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "integer"},
+          "messageId": {"type": "string"},
+          "sender": {"type": "string"},
+          "subject": {"type": "string"},
+          "sentAt": {"type": "string", "format": "date-time"},
+          "attachmentPath": {"type": "string"},
+          "bodyLength": {"type": "integer"},
+          "box": {"type": "string"},
+          "boxChangedAt": {"type": "string", "format": "date-time"},
+          "boxReason": {"type": "string"},
+          "snippet": {"type": "string"},
+          "score": {"type": "number"},
+          "tags": {"type": "array", "items": {"type": "string"}},
+          "categories": {"type": "array", "items": {"type": "string"}}
+        }
+      },
+      "Message": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "integer"},
+          "messageId": {"type": "string"},
+          "sender": {"type": "string"},
+          "recipients": {"type": "string"},
+          "subject": {"type": "string"},
+          "sentAt": {"type": "string", "format": "date-time"},
+          "bodyPlain": {"type": "string"},
+          "attachmentPath": {"type": "string"},
+          "box": {"type": "string"},
+          "tags": {"type": "array", "items": {"type": "string"}},
+          "boxHistory": {"type": "array", "description": "At most eight moves, newest first on the wire", "items": {"type": "object", "properties": {"box": {"type": "string"}, "fromBox": {"type": "string"}, "reason": {"type": "string"}, "at": {"type": "string", "format": "date-time"}}}},
+          "actions": {"type": "array", "items": {"type": "object", "properties": {"kind": {"type": "string"}, "status": {"type": "string"}, "instruction": {"type": "string"}, "requestedAt": {"type": "string", "format": "date-time"}}}}
+        }
+      },
+      "ThreadLetter": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "integer"},
+          "messageId": {"type": "string"},
+          "threadId": {"type": "string"},
+          "sender": {"type": "string"},
+          "recipients": {"type": "string"},
+          "subject": {"type": "string"},
+          "sentAt": {"type": "string", "format": "date-time"},
+          "attachmentPath": {"type": "string"},
+          "threadCount": {"type": "integer"},
+          "attachments": {"type": "integer"},
+          "participants": {"type": "string"},
+          "box": {"type": "string"},
+          "tags": {"type": "array", "items": {"type": "string"}},
+          "triage": {"type": "array", "items": {"type": "string"}}
+        }
+      },
+      "Analytics": {
+        "type": "object",
+        "properties": {
+          "days": {"type": "integer"},
+          "generatedAt": {"type": "string", "format": "date-time"},
+          "totals": {"type": "object"},
+          "domains": {"type": "array", "items": {"type": "object", "properties": {"domain": {"type": "string"}, "letters": {"type": "integer"}, "attachments": {"type": "integer"}}}},
+          "tags": {"type": "array", "items": {"type": "object", "properties": {"tag": {"type": "string"}, "letters": {"type": "integer"}}}},
+          "triage": {"type": "array", "items": {"type": "object", "properties": {"tier": {"type": "string"}, "owner": {"type": "string"}, "verdicts": {"type": "integer"}, "open": {"type": "integer"}}}},
+          "timeline": {"type": "array", "maxItems": 180, "items": {"type": "object", "properties": {"day": {"type": "string", "format": "date"}, "letters": {"type": "integer"}, "attachments": {"type": "integer"}}}}
+        }
+      },
+      "SenderRow": {
+        "type": "object",
+        "properties": {
+          "domain": {"type": "string"},
+          "letters": {"type": "integer"},
+          "addresses": {"type": "integer"},
+          "untagged": {"type": "integer"},
+          "oldest": {"type": "string", "format": "date-time"},
+          "newest": {"type": "string", "format": "date-time"}
+        }
+      },
+      "Newsletter": {
+        "type": "object",
+        "properties": {
+          "messageId": {"type": "string"},
+          "sentAt": {"type": "string", "format": "date-time"},
+          "sender": {"type": "string"},
+          "subject": {"type": "string"},
+          "bodyLength": {"type": "integer"},
+          "tier": {"type": "string"},
+          "box": {"type": "string"}
+        }
+      },
+      "BoxRow": {
+        "type": "object",
+        "properties": {"messageId": {"type": "string"}, "box": {"type": "string"}}
+      },
+      "BoxSetRequest": {
+        "type": "object",
+        "required": ["messageId", "box"],
+        "properties": {
+          "messageId": {"type": "string", "description": "The RFC Message-ID string, not a row id"},
+          "box": {"type": "string", "enum": ["inbox", "queued", "archived", "trashed", "gone"]},
+          "reason": {"type": "string", "description": "Recorded on the trail; `reconcile` when empty"}
+        }
+      },
+      "BoxSetResult": {
+        "type": "object",
+        "properties": {"messageId": {"type": "string"}, "box": {"type": "string"}, "changed": {"type": "integer", "description": "1 when the box moved, 0 when it already matched"}}
+      },
+      "ActRequest": {
+        "type": "object",
+        "required": ["messageId", "kind", "instruction"],
+        "properties": {
+          "messageId": {"type": "string"},
+          "kind": {"type": "string", "enum": ["archive", "delete", "hermes"]},
+          "instruction": {"type": "string", "description": "One sentence for Hermes; empty for archive and delete"}
+        }
+      },
+      "ActResult": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "integer"},
+          "messageId": {"type": "string"},
+          "kind": {"type": "string"},
+          "instruction": {"type": "string"},
+          "status": {"type": "string"},
+          "requestedAt": {"type": "string", "format": "date-time"},
+          "resolvedVerdicts": {"type": "integer"},
+          "boxed": {"type": "integer"},
+          "logged": {"type": "integer"}
+        }
+      },
+      "ActionRow": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "integer"},
+          "messageId": {"type": "string"},
+          "kind": {"type": "string"},
+          "instruction": {"type": "string"},
+          "status": {"type": "string"},
+          "requestedAt": {"type": "string", "format": "date-time"},
+          "result": {"type": "string"},
+          "sender": {"type": "string"},
+          "subject": {"type": "string"},
+          "sentAt": {"type": "string", "format": "date-time"}
+        }
+      },
+      "CloseRequest": {
+        "type": "object",
+        "required": ["id", "status", "result"],
+        "properties": {
+          "id": {"type": "integer"},
+          "status": {"type": "string", "enum": ["done", "dismissed"]},
+          "result": {"type": "string", "description": "One line of what happened; NULL when empty"}
+        }
+      },
+      "CloseResult": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "integer"},
+          "messageId": {"type": "string"},
+          "kind": {"type": "string"},
+          "status": {"type": "string"},
+          "closedAt": {"type": "string", "format": "date-time"},
+          "result": {"type": "string"},
+          "boxed": {"type": "integer"},
+          "logged": {"type": "integer"}
+        }
+      },
+      "CommandRequest": {
+        "type": "object",
+        "required": ["instruction"],
+        "properties": {"instruction": {"type": "string", "description": "Must not be blank"}}
+      },
+      "CommandResult": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "integer"},
+          "instruction": {"type": "string"},
+          "status": {"type": "string"},
+          "requestedAt": {"type": "string", "format": "date-time"}
+        }
+      },
+      "CommandRow": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "integer"},
+          "instruction": {"type": "string"},
+          "status": {"type": "string"},
+          "requestedAt": {"type": "string", "format": "date-time"},
+          "closedAt": {"type": "string", "format": "date-time"},
+          "result": {"type": "string"}
+        }
+      },
+      "CommandCloseResult": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "integer"},
+          "instruction": {"type": "string"},
+          "status": {"type": "string"},
+          "closedAt": {"type": "string", "format": "date-time"},
+          "result": {"type": "string"}
+        }
+      },
+      "SavedView": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "integer"},
+          "name": {"type": "string"},
+          "q": {"type": "string"},
+          "cat": {"type": "string"},
+          "box": {"type": "string"},
+          "sender": {"type": "string"},
+          "tier": {"type": "string"},
+          "pinned": {"type": "boolean"},
+          "createdAt": {"type": "string", "format": "date-time"},
+          "updatedAt": {"type": "string", "format": "date-time"}
+        }
+      },
+      "ViewSaveRequest": {
+        "type": "object",
+        "required": ["name", "q", "cat", "box", "sender", "tier", "pinned"],
+        "properties": {
+          "name": {"type": "string"},
+          "q": {"type": "string"},
+          "cat": {"type": "string"},
+          "box": {"type": "string", "enum": ["inbox", "queued", "done", "all"]},
+          "sender": {"type": "string"},
+          "tier": {"type": "string", "enum": ["", "person", "action", "digest", "robot", "review", "ignore"]},
+          "pinned": {"type": "boolean"}
+        }
+      }
+    }
+  },
+  "x-unverified": [
+    "The status for a body that is not application/json, and for one over the upload cap: not measured, not claimed here.",
+    "The status when Postgres is unreachable rather than refusing a row: not measured. The service's own health check is at /health on the archive API, which this vhost does not proxy.",
+    "Whether an empty body on a POST that declares no required property answers 200 with every parameter NULL: not measured.",
+    "Whether the generated document at /openapi.json changes shape when an endpoint file is added or removed: it is built at startup from the loaded files, so it does.",
+    "The exact size and shape of the generated document beyond 200 application/json, 73 607 bytes measured 2026-12-05."
+  ]
+}

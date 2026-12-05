@@ -938,6 +938,18 @@ tasks:
         }
         printf '%s' "$rows" | toon_emit render
 
+  agents:mail:atlas:facets:
+    desc: "The working set as counts — boxes, categories, open verdicts and queue depth — in one call, no parameters (TOON; FORMAT=text for a table)"
+    vars:
+      FORMAT: '{{.FORMAT | default "toon"}}'
+    cmds:
+      - |
+        # One row, no parameters: nothing to page and nothing to guess, so an
+        # agent reads the shape of the queue before deciding what to batch.
+        FORMAT="{{.FORMAT}}"; . scripts/task/toon-io.sh
+        rows="$(curl -fsS --max-time 20 "${EMAIL_ARCHIVE_API:-https://delphi.cloudforest-kardashev.ts.net:8450}/api/atlas-facets")"
+        printf '%s' "$rows" | toon_emit jq -r '.[0]? | "letters \(.letters)  inbox \(.inbox)  queued \(.queued)  untagged \(.untagged)  open actions \(.actionsPending)  commands \(.commandsPending)  oldest \(.oldestPendingMin)m", (.[0]?.boxes[]? | "  box \(.box) \(.letters)"), (.[0]?.tiers[]? | "  tier \(.tier) \(.owner) open \(.open)")'
+
   agents:mail:atlas:drain:
     desc: "Execute the atlas decision queue now (APPLY=1 moves mail; default is a dry run that names the uid)"
     vars:

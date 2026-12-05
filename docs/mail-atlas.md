@@ -12,6 +12,7 @@ in [`docs/email-archive.md`](email-archive.md), no second copy of the mail.
 | Schema | `modules/services/mail-atlas/schema.sql` |
 | Endpoints | `modules/services/mail-atlas/endpoints/*.sql` |
 | Page | `modules/services/mail-atlas/site/` (HTML, CSS, JS, one `.wat`) |
+| Contract | `modules/services/mail-atlas/openapi.json` — the reviewed surface; the running API's own document is at `/openapi.json` |
 | Queue | `task agents:mail:atlas` — the decisions waiting on an agent |
 
 The frontend and the API share an origin on purpose: the browser needs no CORS
@@ -58,7 +59,9 @@ misspelling resolve instead of returning nothing.
 
 All are proxied under `/api/`, and every parameter is required — NpgsqlRest never
 registers a defaulted one, and an unregistered parameter is a 404 rather than a
-400.
+400. The reviewed contract is `openapi.json` beside this module; the document the
+service actually generates is at `/openapi.json`, and where the two disagree the
+running API is right.
 
 | Route | Method | Parameters | What |
 | :--- | :--- | :--- | :--- |
@@ -67,6 +70,7 @@ registers a defaulted one, and an unregistered parameter is a 404 rather than a
 | `/api/atlas-tags` | GET | `q`, `lim` | fuzzy tag completion for the chip row |
 | `/api/atlas-message` | GET | `id` | one message in full, with its tags and the decisions already taken |
 | `/api/atlas-stats` | GET | — | letters / tags / tagged / associations / newest |
+| `/api/atlas-facets` | GET | — | the working set as counts: boxes, categories, open verdicts, queue depth and its age |
 | `/api/atlas-act` | POST | `messageId`, `kind`, `instruction` | record a decision; also closes the open verdicts for that message |
 | `/api/atlas-actions` | GET | `status`, `lim` | the queue a drainer executes, oldest first |
 | `/api/atlas-close` | POST | `id`, `status`, `result` | close a queued decision as `done` or `dismissed` |

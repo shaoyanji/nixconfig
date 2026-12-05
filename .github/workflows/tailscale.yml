@@ -29,8 +29,11 @@ permissions:
   id-token: write
 
 concurrency:
-  group: tailscale-gitops
-  cancel-in-progress: false
+  group: >-
+    ${{ github.event_name == 'pull_request'
+      && format('tailscale-gitops-pr-{0}', github.event.pull_request.number)
+      || 'tailscale-gitops-apply' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   acls:

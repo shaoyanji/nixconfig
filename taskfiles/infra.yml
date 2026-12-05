@@ -537,16 +537,18 @@ tasks:
       - |
         set -o pipefail
         host=$(hostname)
-        resolver=0
-        # A resolver is a host that ANSWERS DNS, not a host that keeps its config in
-        # dns.nix. delphi carries crab-hole in configuration.nix and was therefore
-        # invisible to this guard: a switch there compiled under both cores while the
-        # box answered 10.99.0.53 for the tailnet, which is the same mistake the
-        # dnsFailover check was written for. Both shapes count now.
-        if grep -qs "profiles.dnsFailover\|services.crab-hole" hosts/"$host"/*.nix; then
-          resolver=1
-        fi
-        if [ "$resolver" = "1" ] && [ "${REMOTE_BUILD:-0}" != "1" ] && [ "${ALLOW_LOCAL_BUILD:-0}" != "1" ]; then
+        # "Answers DNS" is a compiled fact, not a text shape. The grep this replaced
+        # matched the literal strings profiles.dnsFailover|services.crab-hole in the
+        # host's own files — blind to a resolver enabled through an import chain or
+        # a nested attrset, and unable to tell "mentions" from "enables" (infra-stack
+        # matched on delphi either way). One eval answers it instead: crab-hole, the
+        # dnsFailover profile, a dnsmasq answerer or a pihole-ftl unit, whichever
+        # shape the host compiled. Cost is ~1s warm and the switch evals the same
+        # config moments later, so the cache is shared. A host with no
+        # nixosConfiguration (darwin, home) cannot be a resolver; an eval failure
+        # reads as false, matching the grep's no-match default.
+        resolver=$(nix eval --json ".#nixosConfigurations.$host.config" --apply 'cfg: (cfg.services.crab-hole.enable or false) || (cfg.profiles.dnsFailover.enable or false) || (cfg.services.dnsmasq.enable or false) || builtins.hasAttr "pihole-ftl" cfg.systemd.services' 2>/dev/null || echo false)
+        if [ "$resolver" = "true" ] && [ "${REMOTE_BUILD:-0}" != "1" ] && [ "${ALLOW_LOCAL_BUILD:-0}" != "1" ]; then
           echo "infra:switch [$host] REFUSED — this host is a fleet DNS resolver." >&2
           echo "  A full local compile here saturates the disk that answers DNS for every" >&2
           echo "  client; on 2026-10-26 it aborted the boot test and left pihole-ftl stopped" >&2

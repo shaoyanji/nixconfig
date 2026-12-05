@@ -324,6 +324,8 @@ in {
       {unit = "tailscaled.service";}
       {unit = "dsh-free-models.service";}
       {unit = "tailscale-serve-free-models.service";}
+      {unit = "ntfy.service";}
+      {unit = "tailscale-serve-ntfy.service";}
       {
         unit = "email-archive-import.service";
         reason = "Hourly inbox import; a failed run stops new mail reaching the archive and only mail-stalled (old mail ageing out) would notice.";

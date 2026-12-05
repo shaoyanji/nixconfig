@@ -280,6 +280,7 @@ in {
     ./mataroa-console.nix
     ./minyx-keeper.nix
     ./needle-router.nix
+    ./mail-status.nix
     ./paperless.nix
     ./status.nix
     ./vaultwarden.nix

@@ -5,11 +5,16 @@ namespace is the entry surface for operators and agents alike.
 
 ## Current namespace structure
 
-- `infra:*`: Host lifecycle operations (plan/apply/deploy/rollback/logs), secrets management, SOPS operations
-- `agents:*`: Operator helpers and legacy operator menus
-- `checks:*`: Validation and health checks (host evals, Nix lint/format, sops drift, flake transitive-input sweep)
-- `dev:*`: Git workflows, flake updates, site deployment, and local development tasks
-- `services:*`: Legacy compatibility wrappers (routes to `infra:*` tasks)
+The five core planes:
+
+- `infra:*` (66): Host lifecycle operations (plan/apply/deploy/rollback/logs), secrets management, SOPS operations
+- `agents:*` (78): Operator helpers, xs turn log, pane orchestration and legacy operator menus
+- `checks:*` (295): Validation and health checks (host evals, Nix lint/format, sops drift, flake transitive-input sweep)
+- `dev:*` (96): Git workflows, flake updates, site deployment, and local development tasks
+- `ops:*` (56): Observation of the running system (`ops:health`, `ops:ledger`, sentinel) and the compiled context plane (`ops:skills`, `ops:kg`); never spends build budget
+- `services:*` (7): Wildcard host-parameterized routes (`services:deploy:host:*` and kin) kept as a compatibility surface over `infra:*`
+
+Then the lane families, one shard each: `apps:*` (37, application pipeline), `serv00:*` (28), `vera:*` (26), `dragoncourt:*` (26), `images:*` (24), `clanker:*` (22), `envs:*` (20), `bountystash:*` (18), `burgernas:*` (16), `instabox:*` (14), and a long tail of site and single-host families (`matt`, `lumi`, `data`, `career`, `neocities`, `moto`, `pythonanywhere`, `portfolio`, `codespace`, `mail`, `bitlockerpremium`, `vox`, `vm`, `freeapi`, `cal` and smaller). Counts are the 2026-12-05 census — verify with `task --list-all`, never quote them as constants.
 
 ## Taskfile organization
 

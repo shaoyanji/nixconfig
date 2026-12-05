@@ -9,6 +9,11 @@
 # documented destination is a retirement hold, declared here with its evidence;
 # anything else is an undocumented retirement and fails.
 #
+# A hyphenated attribute is quoted in Nix (`services."immich-amazon-import"`), so
+# the option name and the enable line are matched on quote-stripped text. The
+# literal dotted path used until 2026-12-05 truncated at the quote, printed
+# `services..enable = true`, and called a service live on frieren dead.
+#
 # Exit 0 = every enable-gated service is enabled somewhere or a declared hold,
 # 1 = an undocumented never-enabled module, 2 = cannot scan.
 set -uo pipefail
@@ -17,6 +22,7 @@ cd "$root" || exit 2
 
 python3 - <<'PYEOF'
 import re, os, subprocess, sys
+from pathlib import Path
 
 # Retirement holds: documented consolidations and moves, pinned false on
 # frieren 2026-11-xx with the destination in the adjacent comment. Prune or
@@ -27,16 +33,28 @@ holds = {
     'kiwix-watchdog': 'pinned false on frieren',
     'postgres-pgvector-audit': 'pinned false on frieren; audit moved with the service',
     'postgres-upgrade': 'both hosts reached 19 on 2026-12-03; the vchord preload fix stays for the next major — docs/ops/postgres-19-upgrade-plan.md',
+    'dsh-web': 'retired to hosts/delphi/dsh-web.shadow.nix; the import stays on delphi for a revive (delphi-ops-traps)',
     'tls-cert-watchdog': 'pinned false on frieren',
 }
 
 def enabled_true(opt):
-    r = subprocess.run(['grep','-rn',f'{opt}.enable = true','hosts','modules','--include=*.nix'],capture_output=True,text=True)
-    for l in r.stdout.splitlines():
-        if 'mkEnableOption' not in l and 'modules/services/' not in l:
-            return True
-    r = subprocess.run(['grep','-rn','-A4',f'{opt} = {{','hosts','--include=*.nix'],capture_output=True,text=True)
-    return 'enable = true' in r.stdout
+    # Match on quote-stripped text: `services."immich-amazon-import".enable = true`
+    # and a quoted `services."immich-amazon-import" = {` both become the same
+    # dotted path once the quotes are gone.
+    for base in ('hosts', 'modules'):
+        for p in Path(base).rglob('*.nix'):
+            s = str(p)
+            if 'modules/services/' in s or '.shadow.' in p.name:
+                continue
+            lines = p.read_text(errors='ignore').replace('"', '').splitlines()
+            for i, line in enumerate(lines):
+                if 'mkEnableOption' in line or line.lstrip().startswith('#'):
+                    continue
+                if f'{opt}.enable = true' in line:
+                    return True
+                if f'{opt} = {{' in line and 'enable = true' in '\n'.join(lines[i:i + 6]):
+                    return True
+    return False
 
 dead = []
 held = []
@@ -46,10 +64,10 @@ for f in sorted(os.listdir('modules/services')):
     src = open(f'modules/services/{f}').read()
     if 'mkEnableOption' not in src or 'mkIf' not in src:
         continue
-    cfgm = re.search(r'cfg\s*=\s*config\.([\w.-]+)', src)
+    cfgm = re.search(r'cfg\s*=\s*config\.([\w."-]+)', src)
     if not cfgm:
         continue
-    opt = cfgm.group(1)
+    opt = cfgm.group(1).replace('"', '').rstrip('.')
     if enabled_true(opt):
         continue
     name = f[:-4]

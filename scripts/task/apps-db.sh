@@ -525,11 +525,15 @@ case "$verb" in
       done
       [ -n "$company" ] && [ -n "$role" ] || {
         echo "apps-db: add needs --company and --role" >&2; exit 2; }
+      # The cap is 96 to match the one jobsearch-pipeline computes before it
+      # passes --id: at 80 a long lead filed by hand and the same lead filed by
+      # the sweep were two rows, so a re-run of `apps:scout` minted the duplicate
+      # it was supposed to refuse (HanseMerkur, 2026-12-05).
       if [ -z "$id" ]; then
         id=$(printf '%s %s' "$company" "$role" \
           | tr '[:upper:]' '[:lower:]' \
           | sed -E 's/[^a-z0-9]+/-/g; s/^-+|-+$//g; s/-{2,}/-/g' \
-          | cut -c1-80)
+          | cut -c1-96)
       fi
       if [ -z "$next" ]; then
         if [ "$(printf '%s' "$status" | jq -Rr "$stage"' stage')" = "rejected" ]; then
@@ -961,12 +965,14 @@ case "$verb" in
     }
     # The group rule is the check's own — same (company, role), more than one row,
     # none declared — so this verb sees exactly the pairs `task checks:appflow`
-    # refuses and nothing else.
+    # refuses and nothing else. Declared rows are dropped from the group rather
+    # than dropping the group: one stamp used to hide every later duplicate of
+    # the same requisition.
     groups=$(printf '%s' "$dedupe_rows" | jq -r '
       def declared: ((.status // "") | test("duplicate|merged into"; "i"));
       group_by([.company, .role])[]
+      | [.[] | select(declared | not)]
       | select(length > 1)
-      | select(all(.[]; declared | not))
       | [.[0].company, .[0].role, ([.[] | .id] | join(","))] | @tsv')
     if [ -z "$groups" ]; then
       echo "no duplicate pairs: every (company, role) names one row"

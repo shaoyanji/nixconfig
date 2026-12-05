@@ -93,9 +93,12 @@ report=$(jq -r '
   | ([$rows[] | select(bare)]) as $bare
   | ([$rows[] | select(unnamed)]) as $unnamed
   | ([$rows[] | select(unresolved_mail)]) as $unresolved
+  # A declared row is off the list, not the whole group: `all(.[]; declared | not)`
+  # skipped any group that held one stamp, so declaring the first duplicate hid
+  # the second (HanseMerkur held a stamped stub and two live rows, 2026-12-05).
   | ([$rows | group_by([.company, .role])[]
-      | select(length > 1)
-      | select(all(.[]; declared | not))]) as $pairs
+      | [.[] | select(declared | not)]
+      | select(length > 1)]) as $pairs
   | [
       "total=\($rows | length)",
       "prep=\([$rows[] | select((.stage // "") == "prep")] | length)",

@@ -45,6 +45,7 @@ EXPECTED=(
   "a shared active mail still fails"
   "a vacuous pipeline is refused"
   "a declared duplicate pair passes"
+  "a declared stub does not hide a second duplicate"
   "a url-less applied row without proof fails"
   "a url-less applied row with proving mail passes"
   "a security-code-only mail is not proof"
@@ -149,6 +150,17 @@ case_run "a declared duplicate pair passes" 0 \
     {id: "two", company: "Acme", role: "SRE", stage: "other", status: "Duplicate of one"}
   ]')" \
   '[]' "every duplicate pair declares its canonical row"
+
+# A stamp retires the row it is on, not the group: the three-row shape that hid a
+# hand-filed lead beside the sweep's row (HanseMerkur, 2026-12-05).
+case_run "a declared stub does not hide a second duplicate" 1 \
+  "$(jq -nc '[
+    {id: "canon", company: "Acme", role: "SRE", stage: "applied", status: "Applied 2026-11-22 — 1 mail linked", applyUrl: "https://example.com/apply/1"},
+    {id: "stub", company: "Acme", role: "SRE", stage: "other", status: "Duplicate of canon"},
+    {id: "by-hand", company: "Acme", role: "SRE", stage: "lead", status: "lead (scout platform, owner agent:apps)"},
+    {id: "by-sweep", company: "Acme", role: "SRE", stage: "lead", status: "lead (sweep 2026-12-05, platform, owner agent:apps)"}
+  ]')" \
+  '[]' "Acme · SRE (3 rows: canon, by-hand, by-sweep)"
 
 # --- the url/proof rule ----------------------------------------------------
 # The proof feed answers for url-less applied rows only — the SQL does that

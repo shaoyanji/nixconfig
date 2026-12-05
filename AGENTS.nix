@@ -2981,6 +2981,43 @@
         for the same lead was closed so the employer has one row.
       '';
     };
+    appflow-duplicate-group-rule-2026-12-05 = {
+      title = "One declared duplicate hid the rest of its group — the check and dedupe drop the row, not the group";
+      kind = "open";
+      status = "DELIVERED";
+      priority = "P1";
+      date = "2026-12-05";
+      summary = "Re-filing a lead by hand minted a second row at 80 characters while the sweep's sat at 96, and the hygiene check then called the pair clean because a stamped stub in the same group short-circuited `all(.[]; declared | not)`: declaring the first duplicate hid every later one. The group now keeps only its undeclared members, and one id cap serves both spellings.";
+      from = ["appflow-write-refusal-legible-2026-12-05"];
+      refs = {
+        modules = [
+          "scripts/task/apps-db.sh"
+          "scripts/task/appflow-check.sh"
+          "tests/appflow-status/run.sh"
+          "tests/apps-scout/run.sh"
+        ];
+        tasks = ["checks:appflow"];
+      };
+      body = ''
+        Found while verifying the write path: `apps:scout` derives its id at 80
+        characters, `jobsearch-pipeline` computes one at 96 and passes it as
+        --id, so a lead filed by hand and the same lead filed by the sweep were
+        two rows and the re-run refused nothing. HanseMerkur was that pair.
+
+        The second half was worse: with the pair in place `apps-db dedupe`
+        answered "no duplicate pairs", because a group holding one stamped stub
+        skipped whole. The check and the verb shared the predicate, so the gate
+        agreed with the blindness. Both now filter the declared row out of the
+        group and keep the rest, and tests/appflow-status pins the three-row
+        shape (canonical, stamped stub, two live rows) that used to pass.
+
+        Seeing the rest of the tracker cost six stamps, each decided by the
+        precedent row already merged for that requisition: deepl, enpal-staff-
+        platform and gitlab won on mail, sumup on its applied row, the
+        loewenstein spelling over its truncated 80-character twin, and the
+        96-character HanseMerkur row (the one carrying the apply URL).
+      '';
+    };
     egress-lanes-research = {
       title = "Three egress lanes: delphi for bulk, frieren for identity, lumi for US geo";
       kind = "proposal";

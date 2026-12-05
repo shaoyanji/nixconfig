@@ -50,6 +50,7 @@ EXPECTED=(
   "an unknown family is refused"
   "a missing summary is refused"
   "a dry run needs no archive"
+  "a long lead derives the pipeline's id"
   "a scout files the row through the board"
   "a refused write names the board, not the renderer"
 )
@@ -246,6 +247,18 @@ if [ "$code" != 0 ] || [ -z "$(field .id)" ]; then
   fail "$case" "exit $code, record $(printf '%s' "$out" | head -c 120)"
 elif [ -s "$work/writes.log" ]; then
   fail "$case" "a dry run wrote to the write log"
+fi
+
+case="a long lead derives the pipeline's id"
+# The sweep computes its id at 96 characters and passes it as --id; a hand-filed
+# lead must land on the same one, or the re-run mints the duplicate the guard is
+# there to refuse (HanseMerkur, 2026-12-05, 80 against 96).
+want="hansemerkur-versicherungsgruppe-platform-engineer-schwerpunkt-platform-enablement-developer-expe"
+run "$case" --family platform --company "HanseMerkur Versicherungsgruppe" \
+  --role "Platform Engineer – Schwerpunkt Platform Enablement & Developer Experience" \
+  --summary "the one line every row carries"
+if [ "$code" != 0 ] || [ "$(field .id)" != "$want" ]; then
+  fail "$case" "exit $code id [$(field .id)]"
 fi
 
 case="a scout files the row through the board"

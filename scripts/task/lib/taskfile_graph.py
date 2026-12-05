@@ -640,7 +640,11 @@ def citations(graph: dict) -> list[str]:
     def resolves(name: str) -> bool:
         if name in names:
             return True
-        return any(w.split("*")[0] in name for w in wildcards)
+        # Exact segment-wise parity with the report path's Resolver.wild_match:
+        # a wildcard covers exactly one non-empty segment in the same position —
+        # substring membership would let `find:` or a name merely containing the
+        # prefix pass for a citation nobody can run.
+        return any(wild_match(w, name) for w in wildcards)
 
     unknown = []
     for page in _doc_pages():

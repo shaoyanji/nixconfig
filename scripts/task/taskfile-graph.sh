@@ -84,6 +84,21 @@ if ! cite_report=$(compile citations 2>"$work/cite.err"); then
   cite_fail=1
 fi
 
+# --- the citation negative control: the fixture plants one ghost per defect ----
+# shape (wrong arity, substring-not-prefix, plain ghost) behind positive controls
+# that must survive. A resolver too lax to convict them — or too strict to pass
+# the positives — fails here, before the live tree ever sees it.
+if ! compile citations --root tests/taskfile-graph >"$work/fixture-cite.out" 2>"$work/fixture-cite.err"; then
+  cite_fixture_got=$(sed 's/^citations that name no task: //' "$work/fixture-cite.out" | tr ',' '\n' | sed 's/^ //' | sort | paste -sd, -)
+else
+  cite_fixture_got=""
+fi
+cite_fixture_want=$(jq -r 'sort | join(",")' tests/taskfile-graph/expected-citations.json)
+if [ "$cite_fixture_got" != "$cite_fixture_want" ]; then
+  echo "taskfile-graph: citation negative control mismatch — fixture convicts [$cite_fixture_got], expected [$cite_fixture_want]" >&2
+  fixture_fail=1
+fi
+
 # --- the oracle: go-task's own name set ---------------------------------------
 jq -r '.names[]' "$work/report.json" | sort >"$work/nix"
 drift=0

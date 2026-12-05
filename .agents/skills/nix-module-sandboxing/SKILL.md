@@ -58,6 +58,14 @@ must own every directory it needs, all the way down from a path that exists.
    by the login user is unreadable to a `DynamicUser` or a service account, and
    the unit dies on `cat` with a bare exit 1.
 
+5. **`awk` (or any tool) not in `makeBinPath`.** A `writeShellScript` gets only
+   the PATH it declares, with no `/run/current-system/sw/bin` fallback, so a
+   script that runs for eight minutes and then reports `awk: command not found`
+   is missing a `buildInputs` entry, not logic. Grep the script body for every
+   binary it calls (`awk`, `sha1sum`, `split`, `jq`, `find`, `sed`, `grep`) and
+   list each one, `pkgs.gawk` included. A shell that exists on the host is not
+   evidence the unit can see it.
+
 ## Never swallow the CLI's stderr
 
 `tool --json > out.json 2>/dev/null || rc=$?` throws away the only sentence that

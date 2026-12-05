@@ -36,7 +36,7 @@
 
   syncScript = pkgs.writeShellScript "immich-amazon-import" ''
     set -euo pipefail
-    export PATH="${lib.makeBinPath [aphotos pkgs.immich-go pkgs.jq pkgs.coreutils pkgs.findutils pkgs.gnused pkgs.gnugrep]}"
+    export PATH="${lib.makeBinPath [aphotos pkgs.immich-go pkgs.jq pkgs.gawk pkgs.coreutils pkgs.findutils pkgs.gnused pkgs.gnugrep]}"
 
     cookies_file=${lib.escapeShellArg cfg.cookiesFile}
     api_key_file=${lib.escapeShellArg cfg.apiKeyFile}

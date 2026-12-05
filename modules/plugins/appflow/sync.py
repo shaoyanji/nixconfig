@@ -686,6 +686,29 @@ def asks_question(text: str) -> bool:
     return re.search(QUESTION_SIGNALS, (text or "").lower()) is not None
 
 
+# A scheduling request is a class of its own: the mail states no decision on the
+# application, it asks the applicant to choose a time. "Are you available" was
+# already a question, but the shape real schedulers write is a link — "please let
+# us know when you're available by selecting the online calendar link below"
+# (Anduril, 2026-12-05) — which matched nothing, so the mail reached the resolver
+# as "no provable event" and was closed with nobody told that an interview had
+# been offered. Narrow on purpose, for the same reason as a question: a false
+# positive parks a message in a person's queue.
+AVAILABILITY_SIGNALS = (
+    r"let us know[^.]{0,40}available"
+    r"|availabilit(?:y|ies)\s*(?:link|calendar|window|request|form)"
+    r"|(?:select|pick|choose|enter|share|send|provide)[^.]{0,60}availabilit"
+    r"|when (?:are|would|will) you(?: be)? available"
+    r"|(?:teilen|nennen|senden) sie uns[^.]{0,60}(?:verf(?:ü|ue)gbar|termin(?:vorschl|wunsch))"
+    r"|wann (?:w(?:ä|ae)ren|sind) sie verf(?:ü|ue)gbar"
+)
+
+
+def availability_request(text: str) -> bool:
+    """Does this mail ask the applicant to choose or state a time?"""
+    return re.search(AVAILABILITY_SIGNALS, (text or "").lower()) is not None
+
+
 def notify_question(company: str, subject: str) -> None:
     """Push a parked question to a phone, when a channel is configured.
 
@@ -766,6 +789,7 @@ def sync(api: str, apply: bool, limit: int, ledger_path: str, only: str = "") ->
         return 0
 
     questions = 0
+    availability = 0
 
     # Oldest first: the newest message is the one that decides the current status.
     queue.sort(key=lambda row: row.get("sentAt") or "")
@@ -946,6 +970,40 @@ def sync(api: str, apply: bool, limit: int, ledger_path: str, only: str = "") ->
         body = get(f"{api}/api/message-body?messageId={urllib.parse.quote(message_id)}") or [{}]
         text = f"{subject}\n{(body[0] or {}).get('bodyPlain') or ''}"
         event = detect_event(text)
+        if event is None and availability_request(text):
+            # No status is written: a scheduling request states nothing about
+            # the application, and rewriting the row's status to itself is how
+            # the question branch would have touched a record this class has no
+            # evidence for. The class goes on the ledger and the mail parks in
+            # the person's queue, which is the action it actually asks for.
+            availability += 1
+            ledger.write(
+                json.dumps(
+                    {
+                        "action": "availability-to-human" if apply else "would-availability-to-human",
+                        "message_id": message_id,
+                        "application": target["id"],
+                        "subject": subject,
+                    }
+                )
+                + "\n"
+            )
+            if apply:
+                post(
+                    f"{api}/api/triage-upsert",
+                    {
+                        "messageId": message_id,
+                        "classifier": "appflow-availability",
+                        "tier": "review",
+                        "owner": "human",
+                        "reason": f"availability request: {subject[:80]}",
+                        "confidence": 0.8,
+                    },
+                )
+                notify_question(target["company"], subject)
+            print(f"{'parked' if apply else 'would park'}  {target['company'][:30]:<30} availability request")
+            continue
+
         if event is None and asks_question(text):
             # No status is provable, but the mail asks something only a person can
             # answer. Resolving it is how the Eat Happy question disappeared: the
@@ -1075,7 +1133,7 @@ def sync(api: str, apply: bool, limit: int, ledger_path: str, only: str = "") ->
             f" {alerts} job alert(s) closed, {closed} already reflected in the stage,"
             f" {ambiguous} ambiguous or unnamed, {unprovable} with no provable event,"
             f" {refused} decision(s) with no application behind them,"
-            f" {questions} question(s) parked for a person (ledger: {ledger_path})"
+            f" {questions} question(s) and {availability} availability request(s) parked for a person (ledger: {ledger_path})"
         )
     return 0
 

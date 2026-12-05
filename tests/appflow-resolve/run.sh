@@ -51,6 +51,26 @@ check(
 )
 check("ordinary ack is not a handoff", resolve.handoff_reason("jobs@x.com", "Deine Bewerbung als Engineer", ""), "")
 
+# --- a scheduling request is its own class, and writes no status -------------
+# 2026-12-05: Anduril's availability link reached the resolver as "no provable
+# event" — the interview was offered, the class that answers it did not exist,
+# and closing the mail left nobody told to pick a time.
+anduril_text = (
+    "Anduril Industries Interview Availability\n"
+    "We're excited to move forward with the interview process. To help us schedule "
+    "your next interview(s), please let us know when you're available by selecting "
+    "the online calendar link below."
+)
+check("an availability link is an availability request", resolve.sync.availability_request(anduril_text), True)
+check("a rejection is not an availability request", resolve.sync.availability_request("DoorDash Application Status\nwe have decided to not move forward"), False)
+check("an acknowledgement is not an availability request", resolve.sync.availability_request("Deine Bewerbung als Engineer\nwir haben deine Unterlagen erhalten"), False)
+check("a German scheduling question is an availability request", resolve.sync.availability_request("Bitte teilen Sie uns mit, wann Sie verfügbar sind."), True)
+check(
+    "availability hands off, never a status",
+    resolve.handoff_reason("Jodie Lazenby <jlazenby@anduril.com>", "Anduril Industries Interview Availability", anduril_text),
+    "interview availability request",
+)
+
 # --- sender-domain attribution (Tieto, PŸUR) --------------------------------
 found = resolve.candidates("Hilbert.Pustilnik@pyur.com", "AW: Bewerbung als Senior Generative AI Engineer", "", catalogue, [])
 check("domain attributes pyur", [row["id"] for row, _ in found], ["pyur-genai"])

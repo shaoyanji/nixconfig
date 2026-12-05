@@ -139,6 +139,8 @@ def handoff_reason(sender: str, subject: str, body: str) -> str:
     """A request a person must answer; it leaves the agent queue, not the mail."""
     if CONSENT.search(f"{subject or ''}\n{body or ''}"):
         return "retention/consent request"
+    if sync.availability_request(f"{subject or ''}\n{body or ''}"):
+        return "interview availability request"
     return ""
 
 
@@ -610,6 +612,23 @@ def resolve(
             if apply:
                 sync.post(f"{api}/api/triage-resolve", {"messageId": message_id})
 
+        def handoff(reason: str, classifier: str = IGNORE_CLASSIFIER) -> None:
+            """A message a person must answer: it leaves the agent queue, not the mail."""
+            counts["handoff"] += 1
+            note({"action": "handoff" if apply else "would-handoff", "message_id": message_id, "reason": reason, "subject": subject})
+            if apply:
+                sync.post(
+                    f"{api}/api/triage-upsert",
+                    {
+                        "messageId": message_id,
+                        "classifier": classifier,
+                        "tier": "review",
+                        "owner": "human",
+                        "reason": reason,
+                        "confidence": 0.9,
+                    },
+                )
+
         def context(reason: str) -> dict:
             return {
                 "message_id": message_id,
@@ -710,21 +729,16 @@ def resolve(
                 continue
             reason = handoff_reason(sender, subject, body)
             if reason:
-                counts["handoff"] += 1
-                note({"action": "handoff" if apply else "would-handoff", "message_id": message_id, "reason": reason, "subject": subject})
-                if apply:
-                    sync.post(
-                        f"{api}/api/triage-upsert",
-                        {
-                            "messageId": message_id,
-                            "classifier": IGNORE_CLASSIFIER,
-                            "tier": "review",
-                            "owner": "human",
-                            "reason": reason,
-                            "confidence": 0.9,
-                        },
-                    )
+                handoff(reason)
                 continue
+
+        # A scheduling request is answered by a person and writes no status, so it
+        # leaves the agent queue whatever the link state: the 2026-12-05 Anduril
+        # availability link arrived already linked, and without this class it
+        # closed as "no provable event" with the interview offer unrecorded.
+        if sync.availability_request(f"{subject or ''}\n{body or ''}"):
+            handoff("interview availability request", "appflow-availability")
+            continue
 
         found = candidates(sender, subject, body, catalogue, linked)
 

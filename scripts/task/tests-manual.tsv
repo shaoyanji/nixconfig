@@ -7,6 +7,7 @@
 checks:cv:blog:test	builds the blog bundle: about 15 s, and a blog checkout that trails origin makes it environmental
 checks:cv:evidence:test	reads the built CV artifact and the resume corpus: 12 s, and an in-flight resume.json edit turns it red for reasons the sweep did not cause
 checks:drv-equality:test	two host evals: 35 s, a byte-proof instrument rather than a sweep case
+checks:email:endpoints:test	one throwaway PostgreSQL cluster per case: 15 s, and a sweep host without initdb/pg_ctl cannot run it at all
 checks:sops:key-coverage:test	KNOWN RED (2026-11-28): fails here on the sops key set; wire it once this host holds the keys
 checks:site:orphans:ats:test	walks .#sites.cv-ats-site, so it needs that build realised: task dev:site:build:cv-ats first, and a fixture spends no build budget
 checks:site:orphans:test	enumerates the live Pages site: 49 s and network-bound

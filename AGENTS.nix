@@ -3586,8 +3586,8 @@
     cloud-quota-one-door = {
       title = "One authenticated door for cloud quotas, not another inference server";
       kind = "proposal";
-      status = "PROPOSED";
-      date = "2026-11-11";
+      status = "REJECTED";
+      date = "2026-12-05";
       summary = "The Steam Link's `aichat --serve` is bound to 0.0.0.0:8000 with no auth over four provider keys, launched by a script whose `age` is not on PATH; the fleet's door is eisen's :8000 router, which forwards the caller's auth and holds no key.";
       links = ["pi-eisen-ondemand"];
       refs = {
@@ -3599,32 +3599,30 @@
         ];
       };
       body = ''
-        Measured 2026-11-11, aichat 0.30.0: `--serve` answers `GET /v1/models` with **no Authorization header**,
-        enumerating every client, plus `/v1/embeddings`, `/v1/rerank`, `/playground`, `/arena`; it dispatches on
-        `<client>:<model>` and 400s an unknown id — local config routing, not passthrough.
+        Measured 2026-11-11, aichat 0.30.0: `--serve` answers `GET /v1/models` with no Authorization
+        header, enumerating every client plus embeddings/rerank/playground/arena; it dispatches on
+        `<client>:<model>` — local config routing, not passthrough. Installed on the Steam Link:
+        `~/run-aichat.sh` decrypts `.env.age` with a 0644 key.txt and execs `--serve` bound to
+        0.0.0.0:8000 on one client (groq); `age` is not on PATH, so the service starts keyless, 401
+        on every request. It does not remove the hop — Groq's quota is Groq's: a proxy redistributes
+        failures, creates no capacity; with one client a 429 stays a 429. The fleet already owns the
+        door on a better host: services.llm-decision-router on eisen (127.0.0.1:8000, nginx /router/)
+        forwards the caller's auth, holds no key, answers in 0.1 ms where the Steam Link takes
+        10-1126 ms. Secrets are the wrong cargo: one plane is the win — decrypted file to tmpfs,
+        `set -a; . file` so values with spaces survive, non-zero exit when decryption fails; a key
+        beside its identity is storage protection, not host protection, and an OpenAI-compatible
+        endpoint is a token-spend oracle. Loopback or an authenticating proxy, no Playground.
 
-        **What is installed on the Steam Link now.** `~/run-aichat.sh` decrypts `.env.age` with a 0644
-        `key.txt` and execs `aichat --serve`, bound to `0.0.0.0:8000` on one client, `groq`. `age` is not on
-        PATH, so the substitution is empty and the service starts keyless: 401 on every request.
-
-        **It does not remove the hop.** Groq's quota is Groq's: a proxy redistributes failures, creates no capacity;
-        with one client a 429 stays a 429. It buys one stable base_url for a consumer that cannot hop — a static
-        config, a script, an HA `rest_command` — and one process holding the key.
-
-        **The fleet already owns that door, on a better host.** `services.llm-decision-router` on eisen listens on
-        127.0.0.1:8000 (nginx `/router/`), routes chat to llama-swap and decisions to Jev then Laya, and forwards the
-        caller's auth rather than holding a key — at 0.1 ms, where the Steam Link answers in 10-1126 ms.
-
-        **Secrets are the wrong cargo for this train.** One plane is the win, not more endpoints: write the decrypted
-        file to tmpfs, `set -a; . file; set +a` so a value with a space survives, exit non-zero when decryption fails.
-        A key beside its identity is storage protection, not host protection; an OpenAI-compatible endpoint is a
-        token-spend oracle. Loopback or an authenticating proxy, no Playground.
-
-        **Home fit.** Good: a scheduled curator (sentinel ledger, xs turns, mail archive) and an HA
-        `rest_command` needing a judgement. Bad: HA Assist voice — Parakeet and Qwen run locally.
-
-        **Kill measurement.** Count client-side 429/quota errors in the journals over a week against the number of places
-        the key is plumbed. Few errors and a stable key list means there is no hop to consolidate: REJECTED.
+        Kill measurement, measured 2026-12-05 — REJECTED, by a stronger mechanism than framed. The
+        reject condition failed both axes: 429s were not few (249 distinct RateLimitError plus 514
+        retry warnings in hermes on frieren over 7 days, 220/242/36 per day Dec 02-04 and declining;
+        dominant cause org_token_rate_limit_day, the free tier's shared daily token quota), and the
+        plumbing is not a stable short list (~12 points — zeroclaw alone plumbs 10 provider lanes,
+        plus sops gemini/groq and hermes.env). Yet the door dies anyway: the measured pain is
+        free-tier quota exhaustion, and the door forwards auth and holds no key — it redistributes
+        failures and creates no capacity, so consolidation cannot relieve the only pain measured.
+        The wide plumbing is not sprawl but the deliberate fallback mesh that is the actual quota
+        mitigation. There is no hop to consolidate.
       '';
     };
 

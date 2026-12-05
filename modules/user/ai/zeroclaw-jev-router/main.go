@@ -30,6 +30,7 @@ type FallbackLane struct {
 	ExtraHeaders   map[string]string `json:"extra_headers,omitempty"`
 	RequiresStream bool              `json:"requires_stream,omitempty"`
 	Tier           string            `json:"tier,omitempty"`
+	Metered        bool              `json:"metered,omitempty"`
 }
 
 type ChainFile struct {
@@ -383,7 +384,7 @@ func (r *Router) classifyWithJev(ctx context.Context, userText string) jevDecisi
 }
 
 func (r *Router) orderCandidates(route, requestedModel string, wantStream bool) []FallbackLane {
-	var primary, rest, cooled []FallbackLane
+	var primary, rest, metered, cooled []FallbackLane
 
 	pinnedLane := strings.TrimPrefix(requestedModel, "lane:")
 	isPinned := strings.HasPrefix(requestedModel, "lane:") && pinnedLane != ""
@@ -402,9 +403,15 @@ func (r *Router) orderCandidates(route, requestedModel string, wantStream bool) 
 		if isPinned {
 			if lane.ID == pinnedLane {
 				primary = append(primary, lane)
+			} else if lane.Metered {
+				metered = append(metered, lane)
 			} else {
 				rest = append(rest, lane)
 			}
+			continue
+		}
+		if lane.Metered {
+			metered = append(metered, lane)
 			continue
 		}
 		if route != "" && route != "hermes-default" && lane.Tier == route {
@@ -414,9 +421,10 @@ func (r *Router) orderCandidates(route, requestedModel string, wantStream bool) 
 		}
 	}
 
-	ordered := make([]FallbackLane, 0, len(primary)+len(rest)+len(cooled))
+	ordered := make([]FallbackLane, 0, len(primary)+len(rest)+len(metered)+len(cooled))
 	ordered = append(ordered, primary...)
 	ordered = append(ordered, rest...)
+	ordered = append(ordered, metered...)
 	ordered = append(ordered, cooled...)
 	return ordered
 }

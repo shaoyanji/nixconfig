@@ -1360,6 +1360,8 @@
               lane["extra_headers"] = {str(k): str(v) for k, v in entry["extra_headers"].items()}
           if "openference.com" in host:
               lane["requires_stream"] = True
+          if "sailresearch.com" in host or "hiapi.ai" in host:
+              lane["metered"] = True
           lanes.append(lane)
 
       if not lanes:

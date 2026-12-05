@@ -274,6 +274,27 @@ func TestStreamingSSEAndToolContinuationCache(t *testing.T) {
 	}
 }
 
+func TestMeteredLanesNeverJumpFreeLanes(t *testing.T) {
+	router := NewRouter(Config{
+		EnvLookup: testEnv(map[string]string{"K1": "v1", "K2": "v2", "K3": "v3"}),
+	}, ChainFile{
+		Lanes: []FallbackLane{
+			{ID: "orcarouter", Model: "m1", BaseURL: "http://127.0.0.1:1", KeyEnv: "K1", Tier: "coding"},
+			{ID: "nvidia", Model: "m2", BaseURL: "http://127.0.0.1:2", KeyEnv: "K2", Tier: "fast"},
+			{ID: "sailresearch", Model: "m3", BaseURL: "http://127.0.0.1:3", KeyEnv: "K3", Tier: "coding", Metered: true},
+		},
+	})
+
+	ordered := router.orderCandidates("coding", "jev-auto", false)
+	if len(ordered) != 3 {
+		t.Fatalf("expected 3 lanes, got %d", len(ordered))
+	}
+	if ordered[0].ID != "orcarouter" || ordered[1].ID != "nvidia" || ordered[2].ID != "sailresearch" {
+		t.Fatalf("expected free lanes before metered sailresearch, got [%s, %s, %s]",
+			ordered[0].ID, ordered[1].ID, ordered[2].ID)
+	}
+}
+
 func TestExclusiveDecisionsEndpointFailsClosedWithoutKey(t *testing.T) {
 	router := NewRouter(Config{
 		TypeSafeAPIKey: "",

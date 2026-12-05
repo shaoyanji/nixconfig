@@ -34,6 +34,7 @@ script="$repo/scripts/task/pane-watch.sh"
 expected="an idle composer reads IDLE
 an advancing working timer reads BUSY
 an advancing thinking spinner reads BUSY
+an advancing free-pi Working row reads BUSY
 a stale typing timer beside a live composer reads IDLE
 a capture with no marker reads UNKNOWN
 no window list is one UNKNOWN line at exit 0
@@ -201,6 +202,15 @@ pane thinking 'agents:2.0' '⠋ Thinking · 8s (esc twice to interrupt)'
 pane thinking 'agents:2.0.2' '⠋ Thinking · 9s (esc twice to interrupt)'
 watch thinking
 check "an advancing thinking spinner reads BUSY" thinking 'BUSY: agents:2.0'
+
+scenario free-pi-working
+target free-pi-working 'agents:3.0|bash'
+pane free-pi-working 'agents:3.0' '── ⠧ Working · 54s ──
+  Type to steer while it works'
+pane free-pi-working 'agents:3.0.2' '── ⠧ Working · 55s ──
+  Type to steer while it works'
+watch free-pi-working
+check "an advancing free-pi Working row reads BUSY" free-pi-working 'BUSY: agents:3.0'
 
 scenario stale-typing
 target stale-typing 'agents:4.0|bash'

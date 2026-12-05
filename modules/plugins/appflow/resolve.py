@@ -33,7 +33,7 @@ triage row, and `/api/agent-queue` skips that tier. The mail stays archived and
 one `--restore` puts it back — a model's judgement must be reversible, because a
 resolved message is not.
 
-docs: modules/plugins/appflow/README.md, `.agents/skills/apps/SKILL.md`.
+docs: modules/plugins/appflow/README.md, `taskfiles/apps.yml`.
 """
 
 from __future__ import annotations

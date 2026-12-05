@@ -7,7 +7,7 @@ never see it: the device description is only reachable by a direct GET on port
 allows) hands out a tokenless <res> URL, and the set fetches that itself.
 
 Verified 2026-11-11 on the 65OLED759/12: transport reaches PLAYING with a real
-TrackDuration. Detail and the traps: `.agents/skills/philips-tv-cast`.
+TrackDuration. Task surface: `taskfiles/media.yml`.
 """
 
 import argparse

@@ -20,8 +20,8 @@ nix build .#artifacts.docs                          # generated fleet/module/hos
 1. **Intent first:** `router` names the shape and ending gate; new tasks walk eval → jq → Nix lib → check → task → script → Go [[flake/policies.nix#router-labels-are-routed]].
 2. **Truth order:** compiled data (`inventory.toml`, `modules.toml`) → host/module Nix → taskfiles → docs. Epistemics (`.#epistemics.table`) outranks prose.
 3. **Never `nix flake check` on a small host** [[flake/policies.nix#flake-check-memory-gated]]: gate one host (`task checks:host HOST=<h>`) [[flake/policies.nix#no-fleet-default]] or a named set under `scripts/task/oom-guard.sh` [[flake/policies.nix#sweeps-under-watchdog]]. Do not gate before a local rebuild; a gate never runs `nix build` and passes `--builders ""`.
-4. **Live host discipline:** one host per process, nothing top-level 02:30–05:30, no unattended ssh, run `task ops:health` before blaming config. A green socket is not a finished job (`fleet-sentinel` skill).
-5. **Where to write:** new intent → `AGENTS.nix` note (`agents-notes` skill), what happened → xs turn, superseded narrative → `docs/history/`, procedure → `docs/` or skill [[flake/policies.nix#root-markdown-closed]]; private packets → `~/.local/state/appflow/` [[flake/policies.nix#submissions-are-private-state]].
+4. **Live host discipline:** one host per process, nothing top-level 02:30–05:30, no unattended ssh, run `task ops:health` before blaming config. A green socket is not a finished job (`task ops:ledger`).
+5. **Where to write:** new intent → `AGENTS.nix` note (`task ops:notes:near`), what happened → xs turn, superseded narrative → `docs/history/`, procedure → `docs/` or skill [[flake/policies.nix#root-markdown-closed]]; private packets → `~/.local/state/appflow/` [[flake/policies.nix#submissions-are-private-state]].
 6. **Agent boundary:** JSON links tools; TOON is agent-facing (`toon -e`, `task dev:toon:fix`, `checks:toon*`). Edit TOML/YAML/Nix with format-aware tools (`yq`, `alejandra`).
 
 ## Agent turns (xs)

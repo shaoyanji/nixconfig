@@ -2,7 +2,7 @@
 # clanker as an extension of the fleet: Nix on the box, jobs that outlive the
 # API call that started them, and results that come back through InstaBox's file
 # endpoint. Job control and file transport use the HTTP API, so ssh is only the
-# optional interactive/forwarding path. Procedure: .agents/skills/instabox.
+# optional interactive/forwarding path. Surface: taskfiles/instabox.yml.
 #
 # The box gives 4 vCPU and 8 GiB for at most 120 minutes per run and suspends
 # after 30 idle ones, so a job is written to be resumable from its log and is

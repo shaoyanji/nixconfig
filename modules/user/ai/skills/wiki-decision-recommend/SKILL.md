@@ -1,8 +1,9 @@
 ---
 name: wiki-decision-recommend
-description: Offline article and technical manual recommendations powered by System One decision models (Julia-1 and Laya) linked to Kiwix offline knowledge bases. Classifies technical incidents and gates article retrieval based on calibrated confidence thresholds.
+description: "Offline Kiwix article recommendations powered by System One (Julia-1/Laya) with calibrated confidence threshold gating."
 version: 0.1.0
 platforms: [linux]
+tags: [wiki, kiwix, systemone]
 ---
 
 # Wiki decision recommender

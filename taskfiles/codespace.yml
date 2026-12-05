@@ -1,8 +1,7 @@
 version: "3"
 
-# GitHub Codespaces as a repeatable mode, not a one-off. The flags and
-# transports that each cost a failed attempt live in scripts/task/codespace.sh;
-# the procedure and the measured traps are .agents/skills/codespace.
+# GitHub Codespaces as a repeatable mode, not a one-off. The flags,
+# transports, and measured traps live in scripts/task/codespace.sh.
 #
 # Nothing here is declarative: a codespace is a remote disk that can be deleted
 # without a trace, so the only durable truth is what has been pushed out of it.

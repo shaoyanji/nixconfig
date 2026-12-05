@@ -14,12 +14,12 @@ This directory is the agent context plane: a router, a schema, deploy/design spe
 | Per-host deploy notes | `deploy/README.md`, `deploy/hosts/*.md` |
 | Rules & budgets | [`SCHEMA.md`](SCHEMA.md) |
 
-## Skills (compiled from `.agents/skills/*/SKILL.md`)
+## Skills (compiled from `.agents/skills/` and `modules/user/ai/skills/`)
 
 ```bash
-nix eval .#agentSkills.count                      # skill count
+nix eval .#agentSkills.count                      # skill count (repo + runtime)
 nix eval --json .#agentSkills | toon -e           # full compiled index
 nix build .#checks.x86_64-linux.skills-schema -L  # schema gate
 ```
 
-`lib/skills.nix` parses each `SKILL.md` frontmatter and enforces [`SCHEMA.md`](SCHEMA.md). Only skills coupled to executable scripts, policies, or tests remain in `.agents/skills/`; runtime skills live in `modules/user/ai/skills/` and are materialized by `modules/user/ai/skills/default.nix`.
+`lib/skills.nix` indexes and validates every `SKILL.md` across both `.agents/skills/` (repo skills) and `modules/user/ai/skills/` (runtime skills materialized by `modules/user/ai/skills/default.nix`) against [`SCHEMA.md`](SCHEMA.md).

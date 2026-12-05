@@ -17,8 +17,8 @@ in {
   config = {
     programs.antigravity-cli = {
       enable = lib.mkDefault true;
-      # Binary is on-demand, not in the profile — the `nix run` convention is
-      # .agents/skills/antigravity/SKILL.md. null keeps HM managing settings,
+      # Binary is on-demand, not in the profile (`nix run` convention).
+      # null keeps HM managing settings,
       # commands and GEMINI.md; the subagent wrappers below carry their own copy.
       package = null;
       # Main model, set via $GEMINI_MODEL (HM module behavior). Hydrogen is a

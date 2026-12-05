@@ -65,8 +65,8 @@
   '';
 
   # The LLM hop prefers clanker — scripts/task/clanker.sh job, the same line
-  # task clanker:job runs, drops a detached job that `nix run`s agy per
-  # .agents/skills/antigravity/SKILL.md. GEMINI_API_KEY rides inside the job
+  # task clanker:job runs, drops a detached job that `nix run`s agy
+  # (modules/user/ai/antigravity-cli.nix). GEMINI_API_KEY rides inside the job
   # file (self-deletes at EXIT); failures fall back to run_agent_cascade.
   clankerAgentDispatch = ''
         run_via_clanker() {

@@ -7,7 +7,7 @@ to play. Verification is the server's own /status/sessions, which the client kee
 up to date — an HTTP 200 from playMedia proves nothing on its own.
 
 The token is read from Preferences.xml (PlexOnlineToken), never stored twice.
-Detail and traps: `.agents/skills/philips-tv-cast`.
+Task surface: `taskfiles/media.yml`.
 """
 
 import argparse

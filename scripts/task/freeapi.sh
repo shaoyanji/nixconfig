@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # freeapi.sh — the repo's one call site for apisfreellm.com's keyless APIs and
-# the free search APIs it advertises (.agents/skills/apisfreellm).
+# the free search APIs it advertises (taskfiles/freeapi.yml).
 #
 # Usage
 #   freeapi.sh ask QUESTION          /ask -> the answer as plain text

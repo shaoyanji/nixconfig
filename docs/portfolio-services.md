@@ -284,5 +284,4 @@ task --list-all --json | jq -r '.tasks[].name' | grep -E '^(apps|deals|agents:we
 
 The sibling surfaces are [`email-archive`](email-archive.md) on `:8450` (the
 mailbox the job lane reads for replies), [`agent-turns`](agent-turns.md) on
-`:8460`, and the reader skills `.agents/skills/agent-browser`,
-`.agents/skills/instabox` and `.agents/skills/apps`.
+`:8460`, `.agents/skills/agent-browser`, `taskfiles/instabox.yml`, and `taskfiles/apps.yml`.

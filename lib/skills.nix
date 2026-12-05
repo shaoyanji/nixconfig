@@ -1,16 +1,32 @@
 # Skills as compiled data.
 {lib}: let
-  root = ../.agents/skills;
+  repoRoot = ../.agents/skills;
+  runtimeRoot = ../modules/user/ai/skills;
 
   isDir = t: t == "directory";
-  dirs =
-    if builtins.pathExists root
+  dirsOf = dir:
+    if builtins.pathExists dir
     then
-      root
+      dir
       |> builtins.readDir
-      |> lib.filterAttrs (_: isDir)
+      |> lib.filterAttrs (n: t: isDir t && !(lib.hasPrefix "." n))
       |> builtins.attrNames
     else [];
+  repoDirs = dirsOf repoRoot;
+  runtimeDirs = dirsOf runtimeRoot;
+  dirs = lib.unique (repoDirs ++ runtimeDirs);
+  rootFor = name:
+    if builtins.elem name runtimeDirs
+    then runtimeRoot
+    else repoRoot;
+  relPathFor = name:
+    if builtins.elem name runtimeDirs
+    then "modules/user/ai/skills/${name}"
+    else ".agents/skills/${name}";
+  sourceKindFor = name:
+    if builtins.elem name runtimeDirs
+    then "runtime"
+    else "repo";
 
   # --- small, total text helpers -------------------------------------------
   trimL = s:
@@ -115,7 +131,7 @@
   in {inherit fields body bodyFirst lines;};
 
   readSkill = name: let
-    text = root + "/${name}/SKILL.md" |> builtins.readFile;
+    text = (rootFor name) + "/${name}/SKILL.md" |> builtins.readFile;
     p = text |> parse;
     declared = (p.fields.name or "") |> trim |> unquote;
     description = (p.fields.description or "") |> trim |> unquote;
@@ -132,7 +148,8 @@
     # itself — currently the task-mirror check. `index` does not project it.
     inherit (p) body;
     declaredName = declared;
-    path = ".agents/skills/${name}";
+    path = relPathFor name;
+    source = sourceKindFor name;
     bodyHeading = p.bodyFirst |> trim;
     inherit truthLines truthRefs truthBroken;
     truthCitesPolicy = truthLines |> lib.any (l: l |> lib.hasInfix "[[flake/policies.nix#");
@@ -190,7 +207,7 @@
     skills =
       skills
       |> lib.mapAttrs (_: s: {
-        inherit (s) description version tags platforms lineCount path;
+        inherit (s) description version tags platforms lineCount path source;
       });
     inherit byTag;
   };

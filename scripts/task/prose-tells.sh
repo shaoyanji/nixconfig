@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# prose-tells.sh — the unslop vocabulary, as a gate (`.agents/skills/unslop`).
+# prose-tells.sh — the unslop vocabulary, as a gate (`modules/config/prose-tells.tsv`).
 #
 # The words are NOT in this file. modules/config/prose-tells.tsv is the one copy;
 # this script and the skill both read it, so the gate and the procedure cannot
@@ -31,7 +31,7 @@ fi
 data="${PROSE_TELLS:-modules/config/prose-tells.tsv}"
 if [ ! -r "$data" ]; then
   echo "prose-tells: cannot read $data (the vocabulary list)" >&2
-  echo "  It is the source the gate and .agents/skills/unslop/SKILL.md share." >&2
+  echo "  It is the single vocabulary source for this gate." >&2
   exit 2
 fi
 
@@ -109,7 +109,7 @@ fi
 # The archive keeps its voice, the unslop skill lists these words on purpose, and
 # the persona files are written in a character's voice (rules 13 and 32 exempt
 # them).
-skip='docs/history/|\.agents/skills/unslop/SKILL\.md$|(^|/)SOUL\.md$'
+skip='docs/history/|(^|/)SOUL\.md$'
 
 # `projects/` is submodules: `git ls-files` does not list their files, but the
 # store copy checked out by the flake check does, so the fallback excludes them

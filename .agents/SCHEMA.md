@@ -213,8 +213,8 @@ Read the answer by status, not by relevance alone:
 - `PROPOSED` **leaf** — an idea that owes a commit; promote or reject it rather
   than adding a second leaf beside it.
 
-Authoring contract, field rules, templates and the verification commands:
-`.agents/skills/agents-notes/SKILL.md`.
+Authoring contract, field rules, and verification live in `lib/agents-notes.nix`
+and `checks.<system>.agents-notes-schema` (`task ops:notes:near`).
 
 ## 6. Anti-pollution checklist (before adding a paragraph)
 

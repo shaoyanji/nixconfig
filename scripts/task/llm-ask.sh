@@ -18,7 +18,7 @@
 #   LOCAL_ONLY=1       no fallback: a local failure is the answer
 #   SYSTEM=, MAX_TOKENS=, FORMAT=   read here and passed to freeapi.sh on fallback
 #
-# Task: freeapi:fallback · fallback facts: .agents/skills/apisfreellm
+# Task: freeapi:fallback · fallback surface: taskfiles/freeapi.yml
 # Exit: 0 answered (local or free-ai) · 1 neither answered · 2 bad input
 set -euo pipefail
 

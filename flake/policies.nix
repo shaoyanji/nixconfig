@@ -629,6 +629,32 @@
     |> lib.filterAttrs (_: t: t == "directory")
     |> builtins.attrNames;
   duplicateSkillDirs = agentSkillDirs |> builtins.filter (n: runtimeSkillDirs |> builtins.elem n);
+  allSkillDirs = lib.unique (agentSkillDirs ++ runtimeSkillDirs);
+
+  # No broken .agents/skills/<name> citations outside history/notes/turns: flake/policies.nix#no-broken-skill-refs
+  skillRefScanExts = [".nix" ".md" ".yml" ".yaml" ".sh" ".py" ".tsv"];
+  skillRefMatches = p: let
+    txt = builtins.readFile p;
+    parts = builtins.split "\\.agents/skills/([A-Za-z0-9][A-Za-z0-9_-]*)" txt;
+    names =
+      parts
+      |> builtins.filter builtins.isList
+      |> map builtins.head
+      |> lib.unique;
+  in
+    names |> builtins.filter (n: !(builtins.elem n allSkillDirs));
+  brokenSkillRefs =
+    treeFiles
+    |> builtins.filter (p: let
+      r = rel p;
+    in
+      (skillRefScanExts |> lib.any (ext: lib.hasSuffix ext r))
+      && !(lib.hasPrefix "docs/history/" r)
+      && !(lib.hasPrefix "lib/agent-turns/" r)
+      && r != "AGENTS.nix"
+      && r != "flake/policies.nix")
+    |> lib.concatMap (p:
+      map (n: "${rel p} -> .agents/skills/${n}") (skillRefMatches p));
 
   # No handoff/todo/experiments markdown under hosts/: flake/policies.nix#no-host-handoff-md
   hostDisallowedNames = ["HANDOFF.md" "TODO.md" "EXPERIMENTS.md"];
@@ -867,6 +893,13 @@
       proof = "disjoint directory names between .agents/skills/ and modules/user/ai/skills/";
       holds = duplicateSkillDirs == [];
       detail = "duplicate skill dirs: ${duplicateSkillDirs |> lib.concatStringsSep ", "}";
+    };
+
+    no-broken-skill-refs = {
+      rule = "Every `.agents/skills/<name>` citation in living code, taskfiles, scripts, or docs must resolve to an existing skill in `.agents/skills/` or `modules/user/ai/skills/`.";
+      proof = "all .agents/skills/<name> references outside docs/history/, AGENTS.nix, and lib/agent-turns/ resolve";
+      holds = brokenSkillRefs == [];
+      detail = "broken skill ref(s): ${brokenSkillRefs |> lib.concatStringsSep ", "}";
     };
 
     no-host-handoff-md = {

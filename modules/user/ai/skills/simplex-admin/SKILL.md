@@ -1,11 +1,9 @@
 ---
 name: simplex-admin
-description: >-
-  Declarative administration, WebSocket JSON-RPC automation, and inter-agent coordination
-  for SimpleX Chat across the NixOS fleet. Use to manage daemon lifecycle, inspect group state,
-  issue invitations, and route encrypted messages between autonomous host agents and human users.
+description: "Declarative SimpleX Chat daemon administration, WebSocket JSON-RPC automation, and encrypted agent-to-user messaging across the NixOS fleet."
 version: 0.1.0
 platforms: [linux]
+tags: [simplex, messaging, fleet]
 ---
 
 # SimpleX admin skill

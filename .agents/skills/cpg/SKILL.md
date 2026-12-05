@@ -100,7 +100,7 @@ exits 1, so a script branches on status. 1024² takes 13–16 s.
   same prompt returns different pixels, so a diff means nothing.
 
 An asset for a site is unfinished when the PNG exists: upload to Cloudinary
-(`scripts/task/cloudinary.sh`), rebuild the manifest (`task images:publish`),
+and rebuild the manifest (`task images:publish`),
 deploy the pages (`scripts/task/pages-deploy.sh` through
 `scripts/task/wrangler.sh`). A committed PNG is bytes nobody can resize; a
 hand-edited manifest is overwritten by the next publish.

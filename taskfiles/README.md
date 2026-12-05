@@ -14,8 +14,8 @@ Quick reference to who owns each taskfile and where to go for lifecycle, deploym
 - `taskfiles/codespace.yml` owns GitHub Codespaces as a mode (`codespace:*`) for work that runs in someone else's remote devcontainer: the file transport `gh codespace cp` cannot do, a push that happens on the host holding the git auth, a reset for the post-rewrite clone, and a stop that waits for `Shutdown`.
 - `taskfiles/deals.yml` owns price watching (`deals:*`): `deals:page` reads deal cards off a rendered board and `deals:ingest` pipes them into private-deals, which owns the index.
 - `taskfiles/dev.yml` contains git/flake/local helper workflows, including site build/preview/deploy tasks.
-- `taskfiles/instabox.yml` owns InstaBox machines (`instabox:*`) as a dependency-free surface: the HTTP API with the sops key, an SSH token minted through it for a plain `ssh`, and `exec` when no shell is needed. Skill: `.agents/skills/instabox`.
-- `taskfiles/vera.yml` owns vera, the LiveTerminal development sandbox (`vera:*`): sops-backed `lt` token renewal, generated SSH access, single-user Nix bring-up and garbage collection. Skill: `.agents/skills/vera`.
+- `taskfiles/instabox.yml` owns InstaBox machines (`instabox:*`) as a dependency-free surface: the HTTP API with the sops key, an SSH token minted through it for a plain `ssh`, and `exec` when no shell is needed.
+- `taskfiles/vera.yml` owns vera, the LiveTerminal development sandbox (`vera:*`): sops-backed `lt` token renewal, generated SSH access, single-user Nix bring-up and garbage collection.
 - `taskfiles/services-core.yml` holds the canonical `services:*` wrappers (`services:validate:*`, `services:record:*`, `services:rollback:*`, `services:evidence:*`) that route to `infra:*`; `taskfiles/services-legacy.yml` is the deprecated wildcard-alias layer (`switch:*`, `boot:*` — a Task `aliases:` entry cannot carry `*`).
 - Rebuild flags have exactly one home: `scripts/task/rebuild-flags.sh` renders
   builders / substitutes / flakes and nothing else, so a switch task states the host and
@@ -63,7 +63,7 @@ Quick reference to who owns each taskfile and where to go for lifecycle, deploym
 - `taskfiles/freeapi.yml` – keyless free-API lane (`freeapi:*`) to apisfreellm.com: the repo's one call site, so its 1 req/s limit and row shape live in `scripts/task/freeapi.sh`; nothing secret goes through it
 - `taskfiles/gravatar.yml` – Gravatar OAuth token mint/renew into sops, profile check and signature (`gravatar:*`)
 - `taskfiles/images.yml` – generated-image pipeline (`images:*`): plates, batch generation, judging, variants, publish and GC; originals stay on the pool, never in the repo
-- `taskfiles/media.yml` – living-room Philips 65OLED759 playback (`media:*`) over UPnP AVTransport on 49152; recipe in `.agents/skills/philips-tv-cast`
+- `taskfiles/media.yml` – living-room Philips 65OLED759 playback (`media:*`) over UPnP AVTransport on 49152
 - `taskfiles/vox.yml` – vox explainer layer (`vox:*`) with its three model roles, optional engines, and doctor/battery checks; pinned in `flake/cli.nix`
 - `taskfiles/services-core.yml` – canonical `services:*` wrappers routed to `infra:*`
 - `taskfiles/services-legacy.yml` – deprecated wildcard aliases (`switch:*`, `boot:*`)
@@ -79,7 +79,7 @@ Quick reference to who owns each taskfile and where to go for lifecycle, deploym
 - A rebuild or any long task → `task infra:job:start RUN=<task>`, then `infra:job:status` for its exit code
 - Operator helpers → `taskfiles/agents.yml` (`agents:menu`, legacy menus)
 - Validation checks → `taskfiles/checks.yml` (`checks:*`)
-- A GitHub Codespace → `taskfiles/codespace.yml` (`codespace:*`), procedure in `.agents/skills/codespace`
+- A GitHub Codespace → `taskfiles/codespace.yml` (`codespace:*`)
 - Observation, skills, knowledge graph → `taskfiles/ops.yml` (`ops:*`)
 - Git/flake workflows, site deployment → `taskfiles/dev.yml` (`dev:*`)
 - NAS storage taxonomy, hygiene, permissions, tool library → `taskfiles/data.yml` (`data:*`)

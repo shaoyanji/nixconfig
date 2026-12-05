@@ -2847,6 +2847,34 @@
       '';
     };
 
+    lumi-operator-checklist-2026-12-05 = {
+      title = "Lumi operator drill: the commands only an operator can run";
+      kind = "open";
+      status = "OPEN";
+      priority = "P1";
+      date = "2026-12-05";
+      links = ["lumi-hermes-key-rotation-2026-12-04" "lumi-no-backup-open-2026-12-02"];
+      summary = "Every lumi-side verification is green; what remains is a small set of deliberately interactive operator acts. This is the checklist, in order, with the verification each step carries.";
+      refs = {
+        modules = ["scripts/task/lumi-control.sh"];
+        tasks = ["checks:lumi-sudoers"];
+      };
+      body = ''
+        1. bash scripts/task/lumi-control.sh sudoers-apply — installs the
+           narrowed spec incl. the tar lane (one-way door: interactive by
+           design, agents barred). Verify: backup-probe exits 0 printing
+           streamed bytes. Unblocks frieren's 02:30 pull; the next pull is
+           the end-to-end proof.
+        2. On frieren, once: task burgernas:backup:seed — breaks the
+           full-scan/90min-window deadlock (no snapshot since 10-23; the
+           reorder alone cannot bootstrap). Daylight run, WoL is automatic.
+        3. task infra:deploy:host:delphi — only if not yet deployed since
+           63dd9c8f: bakes the resolve.py role-key fix into the closure.
+        Everything else on lumi is done or agent-doable: CA auth byte-exact,
+        both sudo probes pass, timers clear of the 02:30 slot, gates green.
+      '';
+    };
+
     appflow-phantom-applied-archival-2026-12-04 = {
       title = "Url-less applied rows: tiered, gated, mostly real — the phantom frame is dead";
       kind = "open";

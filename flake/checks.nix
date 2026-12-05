@@ -15,6 +15,7 @@
   knowledgeGraphCtl,
   taskList,
   taskListJsonFor,
+  modulesRegistry,
 }:
 # Cheap checks only: nothing here may force a host configuration — AGENTS.md §Gates and
 # `flake/policies.nix#flake-check-memory-gated`; the per-host half is `flake/host-checks.nix`.
@@ -850,7 +851,7 @@ lib.genAttrs systems.work (
       # declare a toggle, and every host it claims must be in the inventory —
       # the three ways a stale registry misleads someone reading the docs page.
       knobs = let
-        registry = ../modules.toml |> builtins.readFile |> builtins.fromTOML;
+        registry = modulesRegistry;
         entries = registry.knobs;
         ids = entries |> builtins.attrNames;
         pathOf = id: ../. + "/${entries.${id}.path}";
@@ -880,7 +881,7 @@ lib.genAttrs systems.work (
 
       registry-schema = let
         schema = import ../lib/registry-schema.nix;
-        inherit ((../modules.toml |> builtins.readFile |> builtins.fromTOML)) knobs;
+        inherit (modulesRegistry) knobs;
         ids = knobs |> builtins.attrNames;
         checkNames = (import ./check-inventory.nix).byName |> builtins.attrNames;
         inherit ((../inventory.toml |> builtins.readFile |> builtins.fromTOML)) hosts;

@@ -23,6 +23,8 @@
   # Compiled fleet inventory (lib/inventory.nix). Parsed once here and shared
   # into module chains, checks and packages — hosts never re-parse inventory.toml.
   inventory = import ../lib/inventory.nix {inherit lib;};
+  # modules.toml parsed once like the inventory: flake/policies.nix eval-first.
+  modulesRegistry = ../modules.toml |> builtins.readFile |> builtins.fromTOML;
   # The names a chain uses (`moduleFiles.<name>`) come from the walk, not from
   # this file's outputs, so the chains can be named without a cycle.
   nixFilesCtl = import ../lib/nix-files.nix {inherit lib;};
@@ -65,6 +67,7 @@
       inherit lib inventory;
       notes = agentsNotesCtl.pages;
       inherit moduleSets hostInventory tasks;
+      modules = modulesRegistry;
     };
 
   # Skills are compiled the same way the inventory is: parsed once, validated
@@ -196,7 +199,7 @@ in {
   # `checks` is the CHEAP set — it must never force a host configuration (see
   # the budget rule at the top of flake/checks.nix).
   checks = import ./checks.nix {
-    inherit lib systems pkgsFor self hostInventory moduleSets skillsCtl agentsNotesCtl policiesCtl epistemicsCtl ontologyCtl knowledgeGraphCtl taskList taskListJsonFor;
+    inherit lib systems pkgsFor self hostInventory moduleSets skillsCtl agentsNotesCtl policiesCtl epistemicsCtl ontologyCtl knowledgeGraphCtl taskList taskListJsonFor modulesRegistry;
   };
 
   # Resident helpers and their Kelly arithmetic: `nix eval --json .#daemons`. The
@@ -395,6 +398,7 @@ in {
   # Fast, cached entry point: `nix eval .#inventory.hosts.<host>.role` reads the
   # compiled registry WITHOUT evaluating a single host configuration.
   inherit inventory;
+  inherit modulesRegistry;
 
   # --- the .nix tree as flake outputs ---------------------------------------
   # `nixFiles` is the walk (every tracked file, nested by directory, path-valued)

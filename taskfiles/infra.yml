@@ -546,8 +546,11 @@ tasks:
         # shape the host compiled. Cost is ~1s warm and the switch evals the same
         # config moments later, so the cache is shared. A host with no
         # nixosConfiguration (darwin, home) cannot be a resolver; an eval failure
-        # reads as false, matching the grep's no-match default.
-        resolver=$(nix eval --json ".#nixosConfigurations.$host.config" --apply 'cfg: (cfg.services.crab-hole.enable or false) || (cfg.profiles.dnsFailover.enable or false) || (cfg.services.dnsmasq.enable or false) || builtins.hasAttr "pihole-ftl" cfg.systemd.services' 2>/dev/null || echo false)
+        # reads as false, matching the grep's no-match default. The ?submodules=1 pin is
+        # the same one every eval in this tree carries: a host path pinned to the
+        # submodules fetch evaluates nothing without it, and a failed eval reads as
+        # false here — without the pin the guard fails open exactly where it matters.
+        resolver=$(nix eval --json ".?submodules=1#nixosConfigurations.$host.config" --apply 'cfg: (cfg.services.crab-hole.enable or false) || (cfg.profiles.dnsFailover.enable or false) || (cfg.services.dnsmasq.enable or false) || builtins.hasAttr "pihole-ftl" cfg.systemd.services' 2>/dev/null || echo false)
         if [ "$resolver" = "true" ] && [ "${REMOTE_BUILD:-0}" != "1" ] && [ "${ALLOW_LOCAL_BUILD:-0}" != "1" ]; then
           echo "infra:switch [$host] REFUSED — this host is a fleet DNS resolver." >&2
           echo "  A full local compile here saturates the disk that answers DNS for every" >&2

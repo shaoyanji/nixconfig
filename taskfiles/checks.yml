@@ -1952,16 +1952,22 @@ tasks:
       - bash tests/pane-watch/run.sh
 
   checks:fleetpane:test:
-    desc: "Regression fixture for fleetpane (roster grouping, UNREAD/ABSENT/MISSING, the agent join, exit 3/4)"
+    desc: "Regression fixture for fleetpane (roster four words + agent join, BUSY/MODAL/STALL, not-a-checkout, refused versus unreachable, redaction)"
     summary: >
-      Pins the one screen of the fleet's agent panes: only the roster's windows
-      are printed, one block per host in roster order, and a pane elsewhere is
-      UNREAD (its witness is its own tmux server) while a local window the
-      server does not carry is MISSING, not IDLE. The join is the pane's agent,
-      never its window name — the newest entry per subject decides what is live
-      — and an agent with no claim or turn reads `-`. A report without the
-      ledger prints and exits 4; an unreadable roster exits 3. Stubbed
-      nix/tmux/curl, so no live pane or request is touched.
+      Pins both halves of the one call. Declaration: only the roster's windows
+      are named, a pane elsewhere is UNREAD (its witness is its own tmux
+      server), a local window the server does not carry is MISSING rather than
+      IDLE, an absent lane keeps its recorded reason, and the join is the pane's
+      agent, never its window name. Evidence: free-pi's `Working · Ns` timer
+      reads BUSY (its absence made a working pane UNKNOWN on 2026-12-05), a
+      directory that exists without .git reads not-a-checkout instead of an
+      unanswerable ahead/behind, a tail that stops changing becomes STALL only
+      on a later run through the tail-hash cache, a refused host and an
+      unreachable one are different words and only the second is attention, and
+      a pane line passes a redactor over a capture carrying a bearer token and
+      an sk- key. The remote path runs the real probe body through a stub ssh.
+      Stubbed nix/tmux/ssh/curl/tailscale, so no live pane or request is
+      touched. Every case is listed and a case that stops running fails.
     cmds:
       - bash tests/fleetpane/run.sh
 

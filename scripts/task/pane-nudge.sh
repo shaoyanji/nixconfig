@@ -42,11 +42,16 @@ buf="pane-nudge-$$"
 trap 'tmux delete-buffer -b "$buf" 2>/dev/null || true' EXIT
 
 # Clear any half-typed input so the nudge doesn't paste over it, then the
-# three-step send: load, paste, Enter.
+# three-step send: load, paste, Enter. The pause before Enter is load-bearing:
+# a wrapped nudge (devin's TUI reflows it over several composer rows) is still
+# being ingested when Enter arrives immediately, so the key becomes a newline in
+# the box and the turn never starts — measured 2026-12-05, agents:4 sat IDLE with
+# the nudge text sitting in its composer until a second Enter was sent by hand.
 tmux send-keys -t "$target" C-u
 sleep 0.2
 printf '%s\n' "$line" | tmux load-buffer -b "$buf" -
 tmux paste-buffer -b "$buf" -t "$target"
+sleep 0.4
 tmux send-keys -t "$target" Enter
 
 printf 'pane-nudge: sent to %s — %s\n' "$target" "$line"

@@ -88,6 +88,7 @@ tasks:
       - task: checks:pane-redact:test
       - task: checks:pane-watch:test
       - task: checks:fleetpane:test
+      - task: checks:immich-amazon-import:test
       - task: checks:secrets-push:test
       - task: checks:submodule-attach:test
       - task: checks:pre-push:test
@@ -1845,6 +1846,19 @@ tasks:
       eval. Two leaf evals, no build. Exit 0 = the surface agrees with the fleet.
     cmds:
       - bash scripts/task/live-leg-check.sh
+
+  checks:immich-amazon-import:test:
+    desc: "Regression fixture for the aphotos_fail reporter (jq/awk under set -euo pipefail cannot kill it)"
+    summary: >
+      Pins the one function that speaks since --quiet removed the progress
+      stream: the reporter is extracted from the module file itself and run
+      under the sync script's exact shell options. A missing or malformed JSON
+      envelope and a missing stderr capture must never exit the shell inside
+      the reporter — red-proven, the unguarded form dies with zero output —
+      while the healthy paths still print the exit-code action, the error
+      detail and the bounded stderr tail.
+    cmds:
+      - bash tests/immich-amazon-import/run.sh
 
   checks:secrets-push:test:
     desc: "Regression fixture for secrets-push (branch resolution: .gitmodules by realpath, explicit arg wins, fallback never master)"

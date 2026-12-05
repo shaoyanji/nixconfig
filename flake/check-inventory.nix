@@ -162,6 +162,7 @@
     "checks:pre-push:test" = "leaf";
     "checks:pane-nudge:test" = "leaf";
     "checks:pane-redact:test" = "leaf";
+    "checks:immich-amazon-import:test" = "leaf";
     "checks:secrets-push:test" = "leaf";
     "checks:submodule-attach:test" = "leaf";
     "checks:pane-watch:test" = "leaf";

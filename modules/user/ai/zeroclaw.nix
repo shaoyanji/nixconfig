@@ -1851,6 +1851,9 @@
           value="$2"
           case "$path" in
             agents.primary.model_provider)
+              case "$value" in
+                *$'\n'*) return 1 ;;
+              esac
               ${pkgs.gnugrep}/bin/grep -Fxq -- "$value" ${hermesCompiled}/aliases.txt
               ;;
             runtime_profiles.lumi.max_tool_iterations) in_range "$value" 1 40 ;;

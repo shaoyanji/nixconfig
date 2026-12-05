@@ -13,6 +13,11 @@ in {
     letter ? null,
     name ? "application",
     jd ? null,
+    # The advert's URL, recorded in selection.json so two packets for one posting
+    # can be found by URL. `jdselect --apply-url` writes it into the audit, but
+    # this file calls the selector itself, so the value has to be passed here or
+    # the packet's audit loses it (it did on 2026-12-03).
+    applyUrl ? null,
     # The page budget, not the corpus: four highlights per role and four projects
     # is about one A4 page of material.
     select ? {},
@@ -48,7 +53,8 @@ in {
             --min-highlights ${toString (select.minHighlights or 1)} \
             --max-projects ${toString (select.maxProjects or 4)} \
             --min-projects ${toString (select.minProjects or 1)} \
-            --max-keywords ${toString (select.maxKeywords or 6)}
+            --max-keywords ${toString (select.maxKeywords or 6)} \
+            ${if applyUrl == null then "" else "--apply-url ${pkgs.lib.escapeShellArg applyUrl}"}
         ''
       }
 

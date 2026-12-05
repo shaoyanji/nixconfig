@@ -305,8 +305,13 @@ class FallbackTest(unittest.TestCase):
         def refused(*_a, **_k):
             raise scrape.Unavailable("the browser could not open the page")
 
+        def no_firecrawl(*_a, **_k):
+            raise scrape.Unavailable("this fixture tests the browser -> http fallback")
+
         original_browser, original_http = scrape.fetch_browser, scrape.fetch_http
+        original_firecrawl = scrape.fetch_firecrawl
         scrape.fetch_browser = refused
+        scrape.fetch_firecrawl = no_firecrawl
         scrape.fetch_http = lambda url, timeout: (
             f'<a href="{GREENHOUSE}">Platform Engineer</a>'
         )
@@ -316,6 +321,7 @@ class FallbackTest(unittest.TestCase):
             )
         finally:
             scrape.fetch_browser, scrape.fetch_http = original_browser, original_http
+            scrape.fetch_firecrawl = original_firecrawl
         self.assertEqual(used, "http")
         self.assertEqual(jobs[0]["title"], "Platform Engineer")
         self.assertTrue(warnings)
@@ -324,17 +330,89 @@ class FallbackTest(unittest.TestCase):
         args = type(
             "Args", (), {"timeout": 5, "agent_browser": "definitely-not-a-binary"}
         )()
+        def no_firecrawl(*_a, **_k):
+            raise scrape.Unavailable("this fixture tests the browser -> http fallback")
+
         original = scrape.fetch_http
+        original_firecrawl = scrape.fetch_firecrawl
         scrape.fetch_http = lambda url, timeout: (
             f'<a href="{GREENHOUSE}">Site Reliability Engineer</a>'
         )
+        scrape.fetch_firecrawl = no_firecrawl
         try:
             jobs, used, warnings = scrape.collect(LEVER, "auto", args, {})
         finally:
             scrape.fetch_http = original
+            scrape.fetch_firecrawl = original_firecrawl
         self.assertEqual(used, "http")
         self.assertEqual(jobs[0]["title"], "Site Reliability Engineer")
         self.assertTrue(any(w.startswith("browser:") for w in warnings))
+
+
+class RawHtmlFallbackTest(unittest.TestCase):
+    """A JS board that renders nothing to markdown still ships its links."""
+
+    BOARD = "https://jobs.ashbyhq.com/acme"
+    POST_ID = "3f2a9b1c-2e4d-4c5b-8a6f-1d2c3b4a5e6f"
+    HTML = (
+        '<script>window.__appData = {"jobPostings": [{"id": "%s", '
+        '"title": "Account Executive, Enterprise", "locationName": "Singapore"}]}</script>'
+        '<a href="/acme/%s"><span>Account Executive, Enterprise</span>'
+        "<span>GTM</span></a>"
+    ) % (POST_ID, POST_ID)
+
+    def test_embedded_state_carries_the_title_and_place(self):
+        self.assertEqual(
+            scrape.from_embedded(self.HTML),
+            {self.POST_ID: ("Account Executive, Enterprise", "Singapore")},
+        )
+
+    def test_block_tags_bound_the_title_from_the_location(self):
+        html = (
+            f'<a href="https://job-boards.greenhouse.io/acme/jobs/4567890">'
+            "<p>Manager, Support Engineering</p>"
+            "<p>Remote, Canada</p></a>"
+        )
+        jobs = scrape.from_html(html, LEVER)
+        self.assertEqual(jobs[0]["title"], "Manager, Support Engineering")
+        self.assertEqual(jobs[0]["location"], "Remote, Canada")
+
+    def test_empty_markdown_falls_back_to_the_returned_html(self):
+        args = type("Args", (), {"timeout": 5, "agent_browser": "agent-browser"})()
+
+        original = scrape.fetch_firecrawl
+        scrape.fetch_firecrawl = lambda *_a, **_k: ("", self.HTML)
+        try:
+            jobs, used, warnings = scrape.collect(self.BOARD, "firecrawl", args, {})
+        finally:
+            scrape.fetch_firecrawl = original
+        self.assertEqual(used, "firecrawl")
+        self.assertEqual(warnings, [])
+        self.assertEqual(jobs[0]["title"], "Account Executive, Enterprise")
+        self.assertEqual(jobs[0]["location"], "Singapore")
+        self.assertEqual(jobs[0]["url"], self.BOARD + "/" + self.POST_ID)
+
+    def test_firecrawl_asks_for_markdown_and_html(self):
+        captured = {}
+
+        class Response:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_exc):
+                return False
+
+            def read(self):
+                return json.dumps({"data": {"markdown": "", "rawHtml": "<html></html>"}}).encode()
+
+        def opener(request, timeout=None):
+            captured["body"] = json.loads(request.data)
+            return Response()
+
+        with mock.patch.object(scrape.urllib.request, "urlopen", opener):
+            markdown, raw_html = scrape.fetch_firecrawl(LEVER, 5, "", "")
+        self.assertEqual(captured["body"]["formats"], ["markdown", "rawHtml"])
+        self.assertEqual((markdown, raw_html), ("", "<html></html>"))
 
 
 if __name__ == "__main__":

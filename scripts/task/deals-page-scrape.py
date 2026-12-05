@@ -6,7 +6,7 @@ plain GET returns a shell and the numbers only exist after a browser runs. This
 reads the page through the widest layer that can answer, in cost order:
 
   browser    agent-browser (headless Chrome): open, read the cards, close
-  firecrawl  POST /v1/scrape, markdown back
+  firecrawl  POST /v2/scrape, markdown back (Firecrawl Local by default, else a keyed host)
   context    POST /v1/web/scrape on api.context.dev, markdown back
   tavily     POST /extract, raw content back
   http       a plain GET — enough for a server-rendered page, and the control
@@ -548,12 +548,26 @@ def fetch_browser(url: str, timeout: int, binary: str):
     return [(item.get("h"), item.get("t")) for item in value]
 
 
+FIRECRAWL_LOCAL = "http://127.0.0.1:3002"
+
+
+def firecrawl_endpoint(base: str, key: str = "") -> str:
+    """A v2 scrape URL from either base form: port 3002 or .../v2."""
+    root = (base or ("https://api.firecrawl.dev" if key else FIRECRAWL_LOCAL)).rstrip("/")
+    return root + ("/scrape" if root.endswith("/v2") else "/v2/scrape")
+
+
+def firecrawl_is_local(endpoint: str) -> bool:
+    return urllib.parse.urlsplit(endpoint).hostname in {"127.0.0.1", "localhost", "::1"}
+
+
 def fetch_markdown(provider: str, url: str, timeout: int, keys: dict) -> str:
     if provider == "firecrawl":
         key = keys.get("FIRECRAWL_API_KEY", "")
-        if not key:
+        endpoint = firecrawl_endpoint(keys.get("FIRECRAWL_API_URL", ""), key)
+        # Firecrawl Local needs no key; a remote v2 host still does.
+        if not key and not firecrawl_is_local(endpoint):
             raise Unavailable("FIRECRAWL_API_KEY is not set")
-        endpoint = "https://api.firecrawl.dev/v1/scrape"
         body = {"url": url, "formats": ["markdown"], "onlyMainContent": True}
     elif provider == "context":
         key = keys.get("CONTEXT_API_KEY", "") or keys.get("CONTEXT_DEV_API_KEY", "")
@@ -571,10 +585,13 @@ def fetch_markdown(provider: str, url: str, timeout: int, keys: dict) -> str:
             raise Unavailable("TAVILY_API_KEY is not set")
         endpoint = "https://api.tavily.com/extract"
         body = {"urls": [url], "api_key": key}
+    headers = {"Content-Type": "application/json"}
+    if key:
+        headers["Authorization"] = f"Bearer {key}"
     request = urllib.request.Request(
         endpoint,
         data=json.dumps(body).encode(),
-        headers={"Content-Type": "application/json", "Authorization": f"Bearer {key}"},
+        headers=headers,
     )
     with urllib.request.urlopen(request, timeout=timeout) as response:
         payload = json.load(response)
@@ -659,7 +676,13 @@ def main() -> int:
 
     keys = load_keys(
         args.env_file,
-        ("FIRECRAWL_API_KEY", "TAVILY_API_KEY", "CONTEXT_API_KEY", "CONTEXT_DEV_API_KEY"),
+        (
+            "FIRECRAWL_API_KEY",
+            "FIRECRAWL_API_URL",
+            "TAVILY_API_KEY",
+            "CONTEXT_API_KEY",
+            "CONTEXT_DEV_API_KEY",
+        ),
     )
     results = []
     for url in args.url:

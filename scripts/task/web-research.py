@@ -46,10 +46,28 @@ from datetime import datetime, timezone
 
 UA = "nixconfig-web-research/1.0"
 KEYS_FILE = "~/.hermes/.env"
-KEY_NAMES = ("FIRECRAWL_API_KEY", "TAVILY_API_KEY", "CONTEXT_API_KEY", "CONTEXT_DEV_API_KEY")
+KEY_NAMES = (
+    "FIRECRAWL_API_KEY",
+    "FIRECRAWL_API_URL",
+    "TAVILY_API_KEY",
+    "CONTEXT_API_KEY",
+    "CONTEXT_DEV_API_KEY",
+)
 # v2 answers `{success, data: {web: [...]}}`; v1's flat `data` list is what the
 # deprecated endpoint returned, and its parser is kept so an older key still works.
 FIRECRAWL_SEARCH = "https://api.firecrawl.dev/v2/search"
+FIRECRAWL_LOCAL = "http://127.0.0.1:3002"
+
+
+def firecrawl_endpoint(base: str, key: str = "") -> str:
+    """A v2 scrape URL from either base form: port 3002 or .../v2."""
+    root = (base or ("https://api.firecrawl.dev" if key else FIRECRAWL_LOCAL)).rstrip("/")
+    return root + ("/scrape" if root.endswith("/v2") else "/v2/scrape")
+
+
+def firecrawl_is_local(endpoint: str) -> bool:
+    return urllib.parse.urlsplit(endpoint).hostname in {"127.0.0.1", "localhost", "::1"}
+
 
 # Pages that answer 200 and still say nothing: a shell that needs JavaScript.
 MIN_RENDERED_CHARS = 200
@@ -356,10 +374,12 @@ def search_provider(provider: str, query: str, limit: int, keys: dict, timeout: 
 def extract_markdown(provider: str, url: str, keys: dict, timeout: int) -> str:
     if provider == "firecrawl":
         key = keys.get("FIRECRAWL_API_KEY", "")
-        if not key:
+        endpoint = firecrawl_endpoint(keys.get("FIRECRAWL_API_URL", ""), key)
+        # Firecrawl Local needs no key; a remote v2 host still does.
+        if not key and not firecrawl_is_local(endpoint):
             raise Unavailable("FIRECRAWL_API_KEY is not set")
         payload = post_json(
-            "https://api.firecrawl.dev/v1/scrape",
+            endpoint,
             {"url": url, "formats": ["markdown"], "onlyMainContent": True},
             key=key,
             timeout=timeout,

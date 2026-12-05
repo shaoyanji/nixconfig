@@ -7,7 +7,7 @@ the list in a framework, so the links exist only once a browser has run. This is
 that browser, chosen by cost and falling through when a layer cannot answer:
 
   browser    agent-browser (headless Chrome): open, read the anchors, close
-  firecrawl  POST /v1/scrape, markdown back (a hosted browser, no local Chrome)
+  firecrawl  POST /v2/scrape, markdown back (Firecrawl Local by default, else a keyed host)
   context    POST /v1/web/scrape on api.context.dev, markdown back
   tavily     POST /extract, raw content back
   http       a plain GET plus JSON-LD — the page's own JobPosting data
@@ -312,6 +312,12 @@ def from_markdown(text: str, page_url: str):
 
 
 class AnchorParser(HTMLParser):
+    # Greenhouse puts the title and the location in two <p> elements inside one
+    # link, and a parser that only concatenates text nodes hands that back as
+    # `Manager, Support Engineering (AMER)Remote, Canada` — one string with no
+    # boundary for the title/location split. A block tag is that boundary.
+    BLOCK = {"p", "div", "li", "tr", "br", "h1", "h2", "h3", "h4", "h5", "h6"}
+
     def __init__(self):
         super().__init__()
         self.pairs = []
@@ -322,6 +328,8 @@ class AnchorParser(HTMLParser):
         if tag == "a":
             self._href = dict(attrs).get("href")
             self._text = []
+        elif self._href is not None and tag in self.BLOCK:
+            self._text.append("\n")
 
     def handle_data(self, data):
         if self._href is not None:
@@ -376,6 +384,35 @@ def from_jsonld(html: str):
     return jobs
 
 
+POSTINGS = re.compile(r'"jobPostings"\s*:\s*\[', re.S)
+
+
+def from_embedded(html: str) -> dict:
+    """Titled postings from a board's own JSON state, keyed by posting id.
+
+    Ashby renders the card title and its team as two spans with no separator, so
+    the anchor label reads `Account Executive, EnterpriseGTM`; the page's state
+    carries the title and location apart. Only the id and title are taken.
+    """
+    match = POSTINGS.search(html)
+    if not match:
+        return {}
+    try:
+        items, _ = json.JSONDecoder().raw_decode(html[match.end() - 1 :])
+    except json.JSONDecodeError:
+        return {}
+    found = {}
+    for item in items if isinstance(items, list) else []:
+        if not isinstance(item, dict):
+            continue
+        title = clean_title(str(item.get("title") or ""))
+        post_id = str(item.get("id") or "").strip().lower()
+        if title and post_id:
+            location = str(item.get("locationName") or "").strip()[:80] or None
+            found[post_id] = (title, location)
+    return found
+
+
 def from_html(html: str, page_url: str):
     jobs = from_jsonld(html)
     if jobs:
@@ -385,7 +422,14 @@ def from_html(html: str, page_url: str):
         parser.feed(html)
     except Exception:  # noqa: BLE001 - a malformed page is a page with fewer anchors
         pass
-    return from_anchors(parser.pairs, page_url)
+    jobs = from_anchors(parser.pairs, page_url)
+    embedded = from_embedded(html)
+    for job in jobs:
+        post_id = job["url"].rstrip("/").rsplit("/", 1)[-1].lower()
+        if post_id in embedded:
+            job["title"] = embedded[post_id][0]
+            job["location"] = job["location"] or embedded[post_id][1]
+    return jobs
 
 
 def load_keys(path: str, names) -> dict:
@@ -472,21 +516,43 @@ def fetch_browser(url: str, timeout: int, binary: str) -> str:
     return json.dumps([{"h": item.get("h"), "t": item.get("t")} for item in value])
 
 
-def fetch_firecrawl(url: str, timeout: int, key: str) -> str:
-    if not key:
+FIRECRAWL_LOCAL = "http://127.0.0.1:3002"
+
+
+def firecrawl_endpoint(base: str, key: str = "") -> str:
+    """A v2 scrape URL from either base form: port 3002 or .../v2."""
+    root = (base or ("https://api.firecrawl.dev" if key else FIRECRAWL_LOCAL)).rstrip("/")
+    return root + ("/scrape" if root.endswith("/v2") else "/v2/scrape")
+
+
+def firecrawl_is_local(endpoint: str) -> bool:
+    return urllib.parse.urlsplit(endpoint).hostname in {"127.0.0.1", "localhost", "::1"}
+
+
+def fetch_firecrawl(url: str, timeout: int, key: str, base: str = "") -> tuple[str, str]:
+    endpoint = firecrawl_endpoint(base, key)
+    # Firecrawl Local needs no key; a remote v2 host still does.
+    if not key and not firecrawl_is_local(endpoint):
         raise Unavailable("FIRECRAWL_API_KEY is not set")
-    body = json.dumps({"url": url, "formats": ["markdown"], "onlyMainContent": True})
+    body = json.dumps({"url": url, "formats": ["markdown", "rawHtml"], "onlyMainContent": True})
+    headers = {"Content-Type": "application/json"}
+    if key:
+        headers["Authorization"] = f"Bearer {key}"
     request = urllib.request.Request(
-        "https://api.firecrawl.dev/v1/scrape",
+        endpoint,
         data=body.encode(),
-        headers={"Content-Type": "application/json", "Authorization": f"Bearer {key}"},
+        headers=headers,
     )
     with urllib.request.urlopen(request, timeout=timeout) as response:
         payload = json.load(response)
-    markdown = (payload.get("data") or {}).get("markdown") or ""
-    if not markdown:
-        raise Unavailable("firecrawl returned no markdown")
-    return markdown
+    data = payload.get("data") or {}
+    markdown = data.get("markdown") or ""
+    # A JS board can render nothing to markdown and still ship its posting links
+    # (and JSON-LD) in the HTML, so both come back and the caller picks.
+    raw_html = data.get("rawHtml") or data.get("html") or ""
+    if not markdown and not raw_html:
+        raise Unavailable("firecrawl returned neither markdown nor HTML")
+    return markdown, raw_html
 
 
 def fetch_tavily(url: str, timeout: int, key: str) -> str:
@@ -553,7 +619,15 @@ def collect(url: str, backend: str, args, keys: dict):
                     url,
                 )
             elif name == "firecrawl":
-                jobs = from_markdown(fetch_firecrawl(url, args.timeout, keys.get("FIRECRAWL_API_KEY", "")), url)
+                markdown, raw_html = fetch_firecrawl(
+                    url,
+                    args.timeout,
+                    keys.get("FIRECRAWL_API_KEY", ""),
+                    keys.get("FIRECRAWL_API_URL", ""),
+                )
+                jobs = from_markdown(markdown, url)
+                if not jobs and raw_html:
+                    jobs = from_html(raw_html, url)
             elif name == "context":
                 context_key = keys.get("CONTEXT_API_KEY", "") or keys.get("CONTEXT_DEV_API_KEY", "")
                 jobs = from_markdown(fetch_context(url, args.timeout, context_key), url)
@@ -594,7 +668,13 @@ def main() -> int:
 
     keys = load_keys(
         args.env_file,
-        ("FIRECRAWL_API_KEY", "TAVILY_API_KEY", "CONTEXT_API_KEY", "CONTEXT_DEV_API_KEY"),
+        (
+            "FIRECRAWL_API_KEY",
+            "FIRECRAWL_API_URL",
+            "TAVILY_API_KEY",
+            "CONTEXT_API_KEY",
+            "CONTEXT_DEV_API_KEY",
+        ),
     )
     results = []
     for url in args.url:

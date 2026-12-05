@@ -261,16 +261,22 @@ class ButtonLinkTest(unittest.TestCase):
 class FallbackTest(unittest.TestCase):
     def test_missing_browser_falls_through_to_http(self):
         args = type("Args", (), {"timeout": 5, "agent_browser": "definitely-not-a-binary"})()
+        def no_firecrawl(provider, *_a, **_k):
+            raise deals.Unavailable(f"{provider} skipped in this fixture")
+
         original = deals.fetch_http
+        original_markdown = deals.fetch_markdown
         deals.fetch_http = lambda url, timeout: (
             '<a href="https://shop.example/tv">LG OLED 55 1.499,00 € 1.199,00 €</a>'
         )
+        deals.fetch_markdown = no_firecrawl
         try:
             found, used, warnings = deals.collect(
                 PAGE, "auto", args, {}, category="", merchant="", keep_single=False
             )
         finally:
             deals.fetch_http = original
+            deals.fetch_markdown = original_markdown
         self.assertEqual(used, "http")
         self.assertEqual(found[0]["category"], "tv")
         self.assertEqual(found[0]["price"], 1199.0)

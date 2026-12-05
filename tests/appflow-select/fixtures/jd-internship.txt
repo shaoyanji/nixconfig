@@ -1,0 +1,10 @@
+# Stagiaire développement logiciel — Kubernetes
+
+## Vos tâches
+
+Participer au développement d'outils internes et découvrir les opérations
+Kubernetes de l'équipe plateforme. Le stage dure six mois.
+
+## Votre profil
+
+Vous êtes en dernière année d'études et souhaitez découvrir le métier.

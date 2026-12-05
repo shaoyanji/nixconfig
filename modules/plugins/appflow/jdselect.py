@@ -241,6 +241,112 @@ def vocabulary_of(resume):
     return words
 
 
+SHELL_CHROME = re.compile(
+    r"^\s*[-*]\s*(Jobs|Transparente Arbeitgeber|Gehälter|Brutto-Netto-Rechner)\s*$",
+    re.IGNORECASE | re.MULTILINE,
+)
+SECTION = re.compile(
+    r"\b(Anforderungen|Aufgaben|Profil|Beschreibung|Verantwortlichkeiten"
+    r"|responsibilities|requirements|qualifications|what you(?:'ll| will) do"
+    r"|about the (?:role|job)|your profile|we offer|wir bieten)\b",
+    re.IGNORECASE,
+)
+
+
+def looks_like_shell(jd_text):
+    """True for a board's navigation page rather than an advert.
+
+    On 2026-12-03 nine packets were built from one: the same 4,927-byte page,
+    starting `- Jobs / - Transparente Arbeitgeber`, was filed for seven
+    unrelated employers, and the selector happily projected a CV from it. A page
+    carrying the chrome list and no section heading is not an advert.
+    """
+    if SECTION.search(jd_text):
+        return False
+    return bool(SHELL_CHROME.search(jd_text))
+
+
+DE_LABELS = ("aufgaben", "dein profil", "ihr profil", "anforderungen", "beschreibung",
+              "verantwortlichkeiten", "zuständigkeiten", "wir bieten", "das bringst du mit",
+              "deine benefits", "kenntnisse")
+EN_LABELS = ("responsibilities", "requirements", "qualifications", "your profile",
+              "what you'll do", "what you will do", "about the role", "about the job",
+              "we offer", "the role", "your tasks", "your experience")
+
+
+def advert_language(jd_text):
+    """"de" or "en" from the advert's own section labels, else None.
+
+    Word counts over the whole page are wrong on arbeitnow: its English cookie
+    banner runs to hundreds of words below the advert, so four German ads
+    (ANGEHEUERT, Alexander Thamm, KENBUN, LeySelect) were flagged as English
+    on 2026-12-03 even though each carries `Deine Aufgaben` / `Dein Profil`.
+    Only lines that look like a section label are read.
+    """
+    de = en = 0
+    for line in jd_text.splitlines():
+        stripped = line.strip().lstrip("#").strip().rstrip(":").strip().lower()
+        if not stripped or len(stripped) > 80:
+            continue
+        if any(stripped.startswith(label) or stripped == label for label in DE_LABELS):
+            de += 1
+        elif any(stripped.startswith(label) for label in EN_LABELS):
+            en += 1
+    if de == en:
+        return None
+    return "de" if de > en else "en"
+
+
+AGENCY_BODY = re.compile(
+    r"(premier supplier to our client|on behalf of our client|our client is (?:a|an|looking)"
+    r"|we are a (?:recruitment|staffing|personnel|executive search)"
+    r"|recruitment (?:agency|consultancy|firm)|staffing (?:agency|firm)"
+    r"|executive search (?:firm|company)|personalberatung|personalvermittlung"
+    r"|for our client, a)",
+    re.IGNORECASE,
+)
+
+
+def looks_like_agency(jd_text):
+    """True when the page is a recruiter placing for an unnamed client.
+
+    jobs.ch listed one as `Kantonsspital Baden AG — Infrastructure Engineer`
+    on 2026-12-03, but the page read "As the premier supplier to our client,
+    a leading financial service company in Geneva … Swisslinx is looking for",
+    so the card's name was the client's, not the employer's. The lane excludes
+    agencies and consultancies, and its name regex cannot see a recruiter that
+    only appears in the body.
+    """
+    # Only the advert's own opening: a page's related-jobs cards can name other
+    # employers' recruiters. `art-LeySelect-GmbH` carried "ANGEHEUERT GmbH
+    # Personalberatung" at line 1021, in the recommendations, not the advert.
+    return bool(AGENCY_BODY.search(jd_text[:8000]))
+
+
+INTERNSHIP_BODY = re.compile(
+    r"\b(?:Praktikum|Praktikant(?:in)?|Werkstudent(?:in)?|Stagiaire|Trainee|Internship|Intern)\b",
+    re.IGNORECASE,
+)
+
+
+def looks_like_internship(jd_text):
+    """True when the advert is an internship rather than a role.
+
+    The lane is matched on technology words, so `Kubernetes` in a *Stagiaire*
+    advert put one internship in the queue on 2026-12-03 and a packet was built
+    from it before anyone read the title. A ten-year engineer does not send
+    that letter, so the selector refuses it like a shell or an agency page.
+
+    Only the title and the first headings count: the German boards list
+    `- Praktikum - Werkstudent` among their sidebar's job-type links, which
+    matched twelve genuine senior adverts when the whole opening was scanned.
+    """
+    lines = [line.strip() for line in jd_text.splitlines()]
+    title_area = [line for line in lines[:6] if line]
+    headings = [line for line in lines if re.match(r"^#{1,6} ", line)][:3]
+    return any(INTERNSHIP_BODY.search(line) for line in title_area + headings)
+
+
 def select(resume, jd_text, budget, glossary=None):
     """Return (projected resume, audit). Pure: same inputs, same bytes."""
     resume = json.loads(json.dumps(resume))
@@ -389,6 +495,13 @@ def main(argv=None):
     parser.add_argument("--min-projects", type=int, default=1)
     parser.add_argument("--max-keywords", type=int, default=6)
     parser.add_argument("--glossary", help="German-to-English term map (default: glossary.json beside this file)")
+    parser.add_argument("--allow-shell", action="store_true",
+                        help="accept a page that has only navigation chrome and no advert sections")
+    parser.add_argument("--allow-agency", action="store_true",
+                        help="accept an advert from a recruiter placing for an unnamed client")
+    parser.add_argument("--allow-internship", action="store_true",
+                        help="accept an internship advert, which the lane otherwise excludes")
+    parser.add_argument("--apply-url", help="the advert's URL, recorded in the audit so two packets for one posting can be spotted")
     args = parser.parse_args(argv)
 
     budget = {
@@ -426,11 +539,30 @@ def main(argv=None):
             print(f"select: cannot read {args.application}: {error}", file=sys.stderr)
             return 2
 
+    if args.jd and not args.allow_shell and looks_like_shell(jd_text):
+        print(f"select: {args.jd} looks like a navigation page, not an advert "
+              f"(no section heading, only the board's chrome list); "
+              f"pass --allow-shell if it really is the description", file=sys.stderr)
+        return 3
+    if args.jd and not args.allow_agency and looks_like_agency(jd_text):
+        print(f"select: {args.jd} is a recruiter's advert (it places for an "
+              f"unnamed client), which the lane excludes; pass --allow-agency "
+              f"if the client is the employer you want", file=sys.stderr)
+        return 4
+    if args.jd and not args.allow_internship and looks_like_internship(jd_text):
+        print(f"select: {args.jd} is an internship, not a role the lane wants; "
+              f"pass --allow-internship if that is intended", file=sys.stderr)
+        return 5
+
     projection, audit = select(resume, jd_text, budget, load_glossary(args.glossary))
 
     with open(args.out, "w", encoding="utf-8") as handle:
         json.dump(projection, handle, ensure_ascii=False, indent=2, sort_keys=True)
         handle.write("\n")
+    if args.apply_url:
+        # A packet carried no provenance, so on 2026-12-03 two pairs of packets
+        # for one posting could only be found by comparing letter subjects.
+        audit["apply_url"] = args.apply_url
     if args.audit:
         with open(args.audit, "w", encoding="utf-8") as handle:
             json.dump(audit, handle, ensure_ascii=False, indent=2, sort_keys=True)

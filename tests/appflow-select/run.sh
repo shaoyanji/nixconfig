@@ -57,6 +57,11 @@ EXPECTED=(
   "an inflection still names the same term"
   "the same input produces the same bytes"
   "an unreadable corpus is refused"
+  "a navigation shell is refused"
+  "a recruiter's advert is refused"
+  "an internship is refused"
+  "the advert's URL is recorded in the audit"
+  "an advert's language comes from its section labels"
 )
 
 fail=0
@@ -188,7 +193,11 @@ assert "an unrelated description still yields a CV" '
 ' unrelated.json "a description matching nothing in the corpus produced an empty CV"
 
 # --- German description against the English corpus -----------------------
-run deutsch.json --resume "$corpus" --jd "$here/fixtures/jd-deutsch.txt" --max-highlights 1
+# The fixture's own first line names a Personalberatung, so it is an agency
+# advert by the rule above: the glossary case builds it with --allow-agency,
+# which keeps the German-to-English assertion while the refusal stays asserted
+# by the case below.
+run deutsch.json --resume "$corpus" --jd "$here/fixtures/jd-deutsch.txt" --allow-agency --max-highlights 1
 assert "a German description reaches the English corpus" '
   ([.work[] | select(.name == "Acme") | .highlights[]] | join(" ")) | test("certificat|keys"; "i")
 ' deutsch.json "the glossary did not carry Verschlüsselung/Schlüssel onto certificates/keys"
@@ -216,6 +225,59 @@ else
   bad "an inflection still names the same term" "the matcher lost an inflection, a plural or a negative case"
 fi
 
+# --- a recruiter's advert ------------------------------------------------
+# jobs.ch listed one as `Kantonsspital Baden AG`, but the page read "As the
+# premier supplier to our client … Swisslinx is looking for" on 2026-12-03, so
+# the card named the client and the lane excludes agencies.
+run agency.json --resume "$corpus" --jd "$here/fixtures/jd-agency.txt" --audit "$work/agency.report"
+rc=$?
+if [ "$rc" = 4 ]; then
+  if [ -e "$work/agency.json" ]; then
+    bad "a recruiter's advert is refused" "the agency advert still produced a projection"
+  else
+    pass "a recruiter's advert is refused"
+  fi
+else
+  bad "a recruiter's advert is refused" "exit $rc, want 4"
+fi
+
+# --- the advert's language -----------------------------------------------
+# arbeitnow puts an English cookie banner below the advert, so counting words
+# over the whole page called four German ads English on 2026-12-03
+# (ANGEHEUERT, Alexander Thamm, KENBUN, LeySelect). The rule reads section
+# labels only.
+if python3 - "$selector" "$here/fixtures" <<'PY'
+import importlib.util, os, sys
+spec = importlib.util.spec_from_file_location("appflow_select", sys.argv[1])
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+fixtures = sys.argv[2]
+read = lambda name: open(os.path.join(fixtures, name), encoding="utf-8").read()
+assert module.advert_language(read("jd-deutsch.txt")) == "de"
+assert module.advert_language("## Responsibilities\n\n- Run it.\n\n## Your profile\n\n- Ten years.") == "en"
+assert module.advert_language("### Deine Aufgaben\n\n- Betrieb.\n\n### Dein Profil\n") == "de"
+assert module.advert_language(read("jd-shell.txt")) is None
+assert module.advert_language(read("jd-kubernetes.txt")) is None
+assert module.advert_language("Platform Engineer\n\nrun the platform for a team") is None
+PY
+then
+  pass "an advert's language comes from its section labels"
+else
+  bad "an advert's language comes from its section labels" "a label case was missed"
+fi
+
+# --- the advert's URL -----------------------------------------------------
+# A packet carried no provenance, so on 2026-12-03 two pairs of packets for a
+# single posting could only be found by comparing letter subjects. The audit
+# now records the URL it was built from.
+run provenance.json --resume "$corpus" --jd "$here/fixtures/jd-kubernetes.txt" \
+  --audit "$work/provenance.report" --apply-url "https://example.test/jobs/42"
+if python3 -c 'import json,sys; sys.exit(0 if json.load(open(sys.argv[1])).get("apply_url") == "https://example.test/jobs/42" else 1)' "$work/provenance.report"; then
+  pass "the advert's URL is recorded in the audit"
+else
+  bad "the advert's URL is recorded in the audit" "the audit has no apply_url for the posting"
+fi
+
 # --- determinism ---------------------------------------------------------
 run twice-a.json --resume "$corpus" --jd "$here/fixtures/jd-kubernetes.txt" --audit "$work/twice-a.report"
 run twice-b.json --resume "$corpus" --jd "$here/fixtures/jd-kubernetes.txt" --audit "$work/twice-b.report"
@@ -235,6 +297,39 @@ else
   else
     bad "an unreadable corpus is refused" "exit $rc, want 2"
   fi
+fi
+
+# --- a navigation shell --------------------------------------------------
+# Nine packets were built from one page of chrome on 2026-12-03: the same
+# 4,927-byte file, starting `- Jobs / - Transparente Arbeitgeber`, was filed
+# for seven unrelated employers. The selector must refuse it, because a CV
+# projected from the board's navigation is not a packet anyone can send.
+run shell.json --resume "$corpus" --jd "$here/fixtures/jd-shell.txt" --audit "$work/shell.report"
+rc=$?
+if [ "$rc" = 3 ]; then
+  if [ -e "$work/shell.json" ]; then
+    bad "a navigation shell is refused" "the shell still produced a projection"
+  else
+    pass "a navigation shell is refused"
+  fi
+else
+  bad "a navigation shell is refused" "exit $rc, want 3"
+fi
+
+# --- an internship --------------------------------------------------------
+# The lane matches technology words, so `Kubernetes` in a Stagiaire advert put
+# one internship in the queue on 2026-12-03 and a packet was built from it. A
+# ten-year engineer does not send that letter.
+run internship.json --resume "$corpus" --jd "$here/fixtures/jd-internship.txt" --audit "$work/internship.report"
+rc=$?
+if [ "$rc" = 5 ]; then
+  if [ -e "$work/internship.json" ]; then
+    bad "an internship is refused" "the internship still produced a projection"
+  else
+    pass "an internship is refused"
+  fi
+else
+  bad "an internship is refused" "exit $rc, want 5"
 fi
 
 # --- coverage, both ways -------------------------------------------------

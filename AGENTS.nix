@@ -8324,7 +8324,7 @@
       kind = "open";
       status = "OPEN";
       priority = "P1";
-      summary = "The probe is landed and compiled-verified: backupPrepareCommand execs a bounded WoL-port-auth-sftp chain (f211c9a4), the producers are reordered before a 02:30 snapshot (820371b4). What remains is the measurement only — one cold-wake night the unit exits 0.";
+      summary = "The probe is landed and verified in production 2026-12-05: WoL, port 22 in 2s, publickey auth in 5s of a cold wake. Auth is disproven as the blocker — the night fails because the window cannot fit the initial full scan (see burgernas-window-decision-2026-12-04). What remains is the measurement only — one cold-wake night the unit exits 0.";
       links = ["sentinel-ledger-audit-2026-12-03"];
       refs = {
         modules = ["hosts/frieren/infra-stack.nix"];
@@ -8342,7 +8342,12 @@
           eval-time assertion, so a wrong order cannot compile.
         Both lanes verified 2026-12-05: checks:host frieren green.
 
-        What remains is the measurement, and only the measurement — do not
+        Night read 2026-12-05: the chain fired exactly as written —
+        magic packet, port open after 2s, "SSH auth ready after 5s of
+        probing" — so this note's auth question is answered in
+        production. The unit still failed, for the window reason the
+        sibling note carries. What remains is the measurement, and only
+        the measurement — do not
         re-dispatch the implementation (two lanes already answered no-op
         dispatches against it). Read the night:
           journalctl -u restic-backups-frieren-burgernas.service --since today  (frieren)
@@ -8541,24 +8546,28 @@
         Measured 2026-12-04: the 02:45 full scan consumed 1h29m wall
         reading 423.7 GiB before the reboot killed it - full scan
         because no parent exists, no parent because every run since
-        10-23 died. The scan is the cost, not the upload (2.6 GiB).
-        The incremental number, 52 min on 11-26, is still 2.6x the
-        20-min window the 03:40 timer leaves.
+        10-23 died. The scan is the cost, not the upload (2.6 GiB);
+        the incremental number, 52 min on 11-26, is still 2.6x the
+        20-min window the 03:40 timer left. Decision: move producers to
+        02:00-02:20, snapshot to 02:30 - landed in 820371b4, verified
+        compiled (nix eval of the timers), the ordering an eval-time
+        assertion. Do not re-dispatch the reorder.
 
-        The decision: the inversion repair picked the wrong half.
-        Move the producers (postgres, turns, offload) to 02:00-02:20
-        and the snapshot to 02:30-02:40 - 80+ min before poweroff,
-        lumi WoL pre-warm intact. Alternative: move the DSM poweroff
-        past the window. Exit: a night the unit exits 0 inside the
-        window, snapshots aging forward.
-
-        Landed as decided, verified compiled 2026-12-05: 820371b4 puts
-        postgres at 02:00, turns 02:05, offload 02:15 and the snapshot
-        at 02:30 (nix eval of the compiled timers, not the comments),
-        and the ordering is an eval-time assertion - a regression
-        cannot compile. What remains is the measurement only; do not
-        re-dispatch the reorder. Same night, same read as
-        burgernas-auth-retry-prestage.
+        Night read 2026-12-05 (xs burgernas-night-read): FAILED again,
+        and the blocker is the window, never auth - the prestart chain
+        measured perfect in production (WoL, port 22 in 2s, publickey
+        auth in 5s). The timer fired 03:40, not the compiled 02:30 -
+        anomaly, likely a late deploy plus Persistent catch-up, not a
+        timer defect; unverified. restic read 195G in 42 min before the
+        04:00 poweroff killed it (status 130, context canceled); zero
+        snapshots in 14 days. Structural verdict: the window is
+        shrink-only - the 04:00 DSM poweroff fixes the ceiling and the
+        producers floor the start, so even a punctual 02:30 cannot fit
+        the initial full scan, and restic re-reads everything nightly.
+        Levers left: shrink what the first scan reads (excludes), seed
+        the first snapshot manually inside one long window, or move the
+        DSM poweroff. Exit: a night the unit exits 0 inside the window,
+        snapshots aging forward.
       '';
     };
 

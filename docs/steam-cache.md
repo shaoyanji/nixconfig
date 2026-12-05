@@ -12,7 +12,7 @@ certificate, no client configuration.
 | :--- | :--- |
 | Front vhost (`:80`, always on) | `services.nginx.virtualHosts.steam-cache` — `modules/services/steam-cache.nix` |
 | Cache process (`127.0.0.1:8081`) | `systemd.services.steam-cache`, cache root `/mnt/flash-cache/steam-cache` |
-| DNS steering (**off**, opt-in) | `services.steamCache.dnsmasqLines`, spliced by `hosts/frieren/dns.nix` |
+| DNS steering (**on**: `content` since 2026-11-09) | `services.steamCache.dnsmasqLines`, spliced by `hosts/frieren/dns.nix` |
 | Health | gatus endpoint `steam cache` → `http://127.0.0.1:8081/__health` |
 
 ## Steering, and the shape that broke matchmaking
@@ -37,20 +37,26 @@ is the shape that works:
 | `dnsSteer` | writes | verdict |
 | :--- | :--- | :--- |
 | `off` (default) | nothing | cache inert for clients; only the prefill fills it |
-| `content` | `address=/cdn.steampipe.steamcontent.com/…`, `/lancache.steamcontent.com/…`, `/steamcdn-a.akamaihd.net/…` | steers downloads; `cm-*` and `cache9-*` cannot match because nobody listed them |
+| `content` | `address=/cdn.steampipe.steamcontent.com/…`, `/lancache.steamcontent.com/…`, `/steamcdn-a.akamaihd.net/…` | steers downloads; `cm-*` cannot match because nobody listed it, and `dnsSteerDomains` adds a further name only by exact suffix |
 | `zone` | `address=/steamcontent.com/…` | the 2026-10-28 shape; refused unless `dnsSteerZoneAcknowledged = true` |
 
 Verified against dnsmasq 2.93 before writing it: the suffix form answers for
 `fastly.` and `alibaba.cdn.steampipe.steamcontent.com` while `cache9-fra1` and
-`cm-01-fra1` keep resolving publicly. The assertion fires exactly once for
+`cm-01-fra1` resolved publicly — the first of those two is now steered by name
+(see below), the second must not be. The assertion fires exactly once for
 `zone` without the acknowledgement, and not at all for `content` (measured).
 
-Not covered by the preset: `cache9-fra1.steamcontent.com`, Valve's own cache
-host, seen once. If a client is observed downloading from it instead of these
-CDNs, name that exact suffix in `dnsSteerDomains` — never widen to the zone,
-which is the edit that broke matchmaking. Frieren runs `off`; flipping to
-`content` is one value on one host, and the front's `X-Steam-Cache` header shows
-whether the traffic arrived.
+`cache9-fra1.steamcontent.com`, Valve's own cache host, is not under any of the
+preset's suffixes; it was seen once, so frieren names it in `dnsSteerDomains`.
+That is the pattern for any further host a client is observed using: the exact
+name, never the zone, which is the edit that broke matchmaking.
+
+Frieren has run `content` since 2026-11-09 — one value on one host. Measured
+2026-12-05: the four names answer `192.168.3.25` from the fleet resolver, and
+`cm-01-fra1` is `NXDOMAIN` there and at `1.1.1.1` alike, so the matchmaking name
+can no longer be re-tested. What is still unproven is steering itself: no client
+download has been observed arriving through these names. The front's
+`X-Steam-Cache` header on a client fetch is the proof, and none is recorded yet.
 
 The prefill does not depend on steering either way: the fill pins the name
 inside its own mount namespace.

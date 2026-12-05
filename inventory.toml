@@ -1862,6 +1862,17 @@ session = "0"
 remote_window = 0
 dir = "/home/dev/nixconfig-26-11"
 command = 'claude'
+# ABSENT as of 2026-12-05, and the disagreement runs both ways: the live
+# session carries NO window 3 (`tmux list-windows -t =agents` → 1, 2, 4, 5) and
+# the lane cannot run. freebuff — the agent this window carried until f6b4930c —
+# is out of metered hours on this account and is no longer installed on vera;
+# claude, the agent the row names now, is installed but unauthenticated. The
+# address and jump above are kept on purpose: resuming this lane is clearing
+# `absent`, not re-deriving what the earlier lanes measured, and the index stays
+# 3 so a resume lands where it used to.
+absent = true
+absent_reason = "lane cannot run: freebuff has no metered hours left on this account and is absent from vera (no PATH entry, no ~/.nix-profile/bin — measured 2026-12-04 04:55, old command exited at once and tmux closed the session); claude 2.1.319 is installed at /usr/local/bin/claude but unauthenticated (no ~/.claude.json, no .credentials.json), so it holds at its first-run prompt"
+metered = "freebuff: metered hours exhausted on this account (operator, 2026-12-05) — a rebuild would attach an agent that dies on its first prompt; reattach only after the quota resets or the lane moves to a logged-in, unmetered agent on vera"
 note = "Measured 2026-12-01 through lumi's LiveTerminal alias: hostname vera-elven-goddess, kernel 7.0.0-44-generic, user dev, checkout /home/dev/nixconfig-26-11 (not a git repo, so no HEAD), tmux session 0 attached, freebuff pid 165334. Vera's own egress addresses (77.42.58.136, 2a01:4f9:fff1:77:0:5c:0:1) do not reach from delphi, so the window stays unproven and the host notes carry the measurement. Measured 2026-12-04 04:55 through the same two hops: freebuff is no longer on PATH or in ~/.nix-profile/bin, so the old command exited at once and tmux closed its session. Retargeted the same day to claude (Claude Code 2.1.319 at /usr/local/bin/claude, with ~/.claude/sessions and the lt-notify hooks on vera); codex-cli 0.167.0 is the other agent present, agent-browser is not a coding TUI and devin, freebuff and agy are absent. Neither agent is authenticated there (no ~/.claude.json or .credentials.json, no ~/.codex/auth.json), so the pane now holds instead of exiting but sits at claude's first-run prompt until an operator logs in."
 
 [[panes.windows]]

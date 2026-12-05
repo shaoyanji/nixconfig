@@ -65,6 +65,9 @@ fi
 # never parses it.
 declare -a plan
 unproven=0
+absent=0
+declared_csv=""
+absent_csv=""
 for w in "${windows[@]}"; do
   idx=$(jq -r '.window' <<<"$w")
   name=$(jq -r '.name' <<<"$w")
@@ -74,19 +77,32 @@ for w in "${windows[@]}"; do
   target=$(jq -r '.target' <<<"$w")
   dir="${dir/#\~/$HOME}"
   [ -n "$dir" ] || die "window $idx ('$name') has no directory"
-  if [ "$(jq -r '.local' <<<"$w")" = "true" ]; then
-    status="local"
+  declared_csv="${declared_csv:+$declared_csv,}$idx"
+  # One compiled answer, not three booleans re-read here: lib/inventory.nix
+  # ranks the transports absent › local › unproven › ssh.
+  status=$(jq -r '.status' <<<"$w")
+  case "$status" in
+  absent)
+    # Absent is NOT unproven: the address is known and is kept (an unproven
+    # row has no address at all). The window is skipped, because attaching it
+    # would start an agent that dies on its first prompt.
+    absent=$((absent + 1))
+    absent_csv="${absent_csv:+$absent_csv,}$idx"
+    disp=$(jq -r '.absent_reason' <<<"$w")
+    cmdstr=""
+    ;;
+  local)
     disp="$cmd"
     cmdstr="$cmd"
-  elif [ "$(jq -r '.unproven' <<<"$w")" = "true" ]; then
+    ;;
+  unproven)
     # No guess here: the compile step already refused every address another
     # host claims, so the window prints WHY and stays out of the session.
-    status="unproven"
     unproven=$((unproven + 1))
     disp=$(jq -r '.because' <<<"$w")
     cmdstr=""
-  else
-    status="ssh"
+    ;;
+  ssh)
     remote_session=$(jq -r '.session // ""' <<<"$w")
     [ -n "$remote_session" ] ||
       die "window $idx ('$name') is on $host but names no remote tmux session"
@@ -128,7 +144,11 @@ for w in "${windows[@]}"; do
     fi
     cmdstr=$(printf '%q ' "${ssh_argv[@]}")
     cmdstr=${cmdstr% }
-  fi
+    ;;
+  *)
+    die "window $idx ('$name') has unknown compiled status '$status'"
+    ;;
+  esac
   plan+=("$idx|$name|$host|$dir|$status|$target|$disp|$cmdstr")
 done
 
@@ -138,13 +158,22 @@ printf '\n%-2s %-15s %-7s %s\n' "#" "WINDOW" "HOST" "TARGET"
 for p in "${plan[@]}"; do
   IFS='|' read -r idx name host dir status target disp _ <<<"$p"
   printf '%-2s %-15s %-7s %s\n' "$idx" "$name" "${host:-—}" "$target"
-  if [ "$status" = unproven ]; then
-    printf '%-27s UNPROVEN: %s\n' "" "$disp"
-  else
-    printf '%-27s %s  (cwd %s)\n' "" "$disp" "$dir"
-  fi
+  case "$status" in
+    absent)
+      printf '%-27s ABSENT: %s\n' "" "$disp"
+      printf '%-27s metered: %s\n' "" "$(jq -r '.metered // ""' <<<"$(jq -c --argjson i "$idx" '.windows[] | select(.window == $i)' <<<"$roster")")"
+      printf '%-27s apply will not attach this lane; its address and jump stay recorded (clear `absent` to resume)\n' ""
+      ;;
+    unproven) printf '%-27s UNPROVEN: %s\n' "" "$disp" ;;
+    *) printf '%-27s %s  (cwd %s)\n' "" "$disp" "$dir" ;;
+  esac
 done
 printf '\n'
+
+if [ "$absent" != 0 ]; then
+  printf 'plan: %s of %s declared window(s) absent — apply skips them and the other %s stay unchanged\n' \
+    "$absent" "${#plan[@]}" "$(( ${#plan[@]} - absent ))"
+fi
 
 if [ "$unproven" != 0 ]; then
   if [ "$mode" = apply ]; then
@@ -157,6 +186,19 @@ fi
 if tmux has-session -t "=$session" 2>/dev/null; then
   printf 'existing %s: %s\n' "$session" \
     "$(tmux list-windows -t "=$session" -F '#{window_index}:#{window_name}' 2>/dev/null | paste -sd' ' -)"
+  # The numbering hole is deliberate, so plan names it rather than leaving a
+  # reader to wonder why 3 is missing — and a hole no absent row explains is
+  # reported as drift instead of passing as intentional.
+  live_csv=$(tmux list-windows -t "=$session" -F '#{window_index}' 2>/dev/null | sort -n | paste -sd, -)
+  printf 'numbering roster %s | live %s\n' "$declared_csv" "${live_csv:-none}"
+  missing_csv=$(comm -23 <(tr ',' '\n' <<<"$declared_csv" | sort -n) <(tr ',' '\n' <<<"$live_csv" | grep . | sort -n) 2>/dev/null | paste -sd, -)
+  if [ -n "$missing_csv" ]; then
+    if [ "$missing_csv" = "$absent_csv" ]; then
+      printf 'hole %s explained: the roster declares it absent, and the index is kept so a resume reattaches the same window\n' "$missing_csv"
+    else
+      printf 'hole %s is not explained: no absent row names it — reconcile the roster and the session\n' "$missing_csv"
+    fi
+  fi
   if [ "$mode" = plan ]; then
     # A plan is informational: it prints both refusals and still succeeds.
     printf 'apply would refuse: the session is alive (RECREATE=1 kills and rebuilds it)\n'
@@ -226,7 +268,12 @@ launcher_dir="${XDG_STATE_HOME:-$HOME/.local/state}/agent-panes"
 mkdir -p "$launcher_dir"
 first=1
 for p in "${plan[@]}"; do
-  IFS='|' read -r idx name host dir _transport target _disp cmdstr <<<"$p"
+  IFS='|' read -r idx name host dir transport target _disp cmdstr <<<"$p"
+  if [ "$transport" = absent ]; then
+    printf 'skipped %s:%s (%s, %s → %s) — absent, so nothing was created\n' \
+      "$session" "$idx" "$name" "$host" "$target"
+    continue
+  fi
   safe_name=${name//[^A-Za-z0-9_.-]/-}
   launcher="$launcher_dir/$session-$idx-$safe_name.sh"
   {
@@ -257,7 +304,8 @@ while :; do
   watch_out=$(bash scripts/task/pane-watch.sh 2>/dev/null || true)
   dead=0
   for p in "${plan[@]}"; do
-    IFS='|' read -r idx _name _host _dir _status _target _disp _cmdstr <<<"$p"
+    IFS='|' read -r idx _name _host _dir status _target _disp _cmdstr <<<"$p"
+    if [ "$status" = absent ]; then continue; fi
     case "$(state_of "$session:$idx.1")" in
       BUSY | IDLE) ;;
       *) dead=$((dead + 1)) ;;
@@ -271,7 +319,11 @@ done
 printf '\n%-2s %-14s %s\n' "#" "WINDOW" "PANE"
 failed=0
 for p in "${plan[@]}"; do
-  IFS='|' read -r idx name _host _dir _status _target _disp _cmdstr <<<"$p"
+  IFS='|' read -r idx name _host _dir status _target _disp _cmdstr <<<"$p"
+  if [ "$status" = absent ]; then
+    printf '%-2s %-14s ABSENT — not attached, by design\n' "$idx" "$name"
+    continue
+  fi
   s=$(state_of "$session:$idx.1")
   case "$s" in
     BUSY) verdict="BUSY — trusted" ;;
@@ -288,4 +340,5 @@ if [ "$failed" != 0 ]; then
   printf 'panes-rebuild: %s pane(s) never came up; read `agents:tmux:show NAME=` before trusting the session\n' "$failed" >&2
   exit 1
 fi
-printf '\nsession %s rebuilt: %s pane(s) up. Trust only BUSY.\n' "$session" "${#plan[@]}"
+printf '\nsession %s rebuilt: %s pane(s) up, %s absent (skipped on purpose). Trust only BUSY.\n' \
+  "$session" "$(( ${#plan[@]} - absent ))" "$absent"

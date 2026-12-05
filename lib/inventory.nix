@@ -215,6 +215,12 @@
       session = str "";
       dir = str "";
       command = mkOption {type = types.str;};
+      absent = mkOption {
+        type = types.bool;
+        default = false;
+      };
+      absent_reason = str "";
+      metered = str "";
       note = str "";
       why = str "";
     };
@@ -481,6 +487,17 @@
         else panesRaw.workdir;
       unproven = problem != "";
       because = problem;
+      absent = win.absent;
+      absent_reason = win.absent_reason;
+      metered = win.metered;
+      status =
+        if win.absent
+        then "absent"
+        else if local
+        then "local"
+        else if problem != ""
+        then "unproven"
+        else "ssh";
       port =
         if local || problem != ""
         then 0
@@ -528,7 +545,11 @@
         lib.optional (w.name == "" || w.command == "")
         "panes: window ${toString w.window} has an empty name or command"
         ++ lib.optional (w.host == "" && w.why == "")
-        "panes: window ${toString w.window} names no host and no `why`, so nothing records which box it is"));
+        "panes: window ${toString w.window} names no host and no `why`, so nothing records which box it is"
+        ++ lib.optional (w.absent && w.absent_reason == "")
+        "panes: window ${toString w.window} is absent but records no `absent_reason`, so nothing says why the lane cannot run"
+        ++ lib.optional (!w.absent && (w.absent_reason != "" || w.metered != ""))
+        "panes: window ${toString w.window} records an absent reason or a metering block but is not `absent` — the lane would attach and nothing would read it"));
 
   # The cache decision, compiled from the same `category` the hosts carry. It is
   # exposed here so that `global.nix`, `activate-host.sh` and `warm-host.sh` read

@@ -50,7 +50,7 @@ reads `hosts.<h>.network.mac` from the compiled artifact.
 | `[[hosts.<name>.network.links]]` | `label`, `port`, `scheme` (`http`/`https`, default `https`), `path`, `note` — a clickable tailnet endpoint |
 | `[hosts.<name>.software]` | `module_chain`, `impermanence`, `key_services`, `traits` |
 | `[hosts.<name>.persona]` | `title`, `system_prompt_hint`, `compute_tier`, `allowed_tasks`, `constraints` |
-| `[panes]` | `host` (the box that owns the session), `session`, `workdir`, and `[[panes.windows]]` rows: `window`, `name`, `agent`, `host`, `via`, `alias`, `alias_port`, `session`, `remote_window`, `dir`, `command`, `note` |
+| `[panes]` | `host` (the box that owns the session), `session`, `workdir`, and `[[panes.windows]]` rows: `window`, `name`, `agent`, `host`, `via`, `alias`, `alias_port`, `session`, `remote_window`, `dir`, `command`, `absent`, `absent_reason`, `metered`, `note` |
 
 A `network.links` row is what the docs site and the service portal render as a
 clickable card; the URL is compiled from `tailscale_hostname` + `tailnet_domain` +
@@ -87,6 +87,17 @@ a path, not as an address. An address is also not proof of the filesystem
 behind it: `93.127.139.146:10033` presents lumi's own host keys while the lane
 behind it is vera's, which is why that endpoint is claimed by no host row. Like `[repos.*]` it
 is a registry, not a device: no derived count, catalog row, deploy or warm path.
+
+A window can also be declared and deliberately NOT carried: `absent = true` with
+`absent_reason` (what was measured) and `metered` (the block that keeps it unable
+— a quota or a login state, not a guess). `agents:panes:rebuild` prints both and
+skips the window; `apply` never creates it; the address and jump above stay
+recorded, so resuming the lane is clearing the flag, not re-deriving what the
+earlier lanes measured. The index survives the hole on purpose: on 2026-12-05 the
+live session ran 1, 2, 4, 5 while the roster declared 3 absent for vera, and plan
+names that hole — and fails to explain it — instead of renumbering the four live
+lanes around it. Status is one compiled answer (`absent` › `local` › `unproven` ›
+`ssh`), so no script re-derives transport from three booleans.
 
 `builder` names the one host allowed to build and deploy this one, by hostname.
 It exists because a cross-architecture member has exactly one builder in this

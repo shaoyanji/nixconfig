@@ -2348,7 +2348,10 @@ tasks:
       company/role pair, no `prep` row on a closed req, no shared mail); the
       packet store (a row is a copy at 600, dead link refused, no tailored
       letter refused with its path); the scout writer's dry records
-      (sweep vs family origin, owner on status, refusals); the write routes'
+      (sweep vs family origin, owner on status, refusals); the sweep's offline
+      name rules and its per-board read/lane/fresh/held/new table, which now
+      names a board that parsed zero in-lane cards instead of reporting a flat
+      market; the write routes'
       param contract (callers name exactly the SQL parameters — an extra key
       ignored, a missing one a 404).
     cmds:

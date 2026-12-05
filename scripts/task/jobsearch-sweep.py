@@ -14,6 +14,11 @@ Two rules are why this exists rather than an ad-hoc script per sweep:
   * an unverifiable employer name is not a lead either — a truncated name is
     reported under `rejected` with its reason instead of being filed, since a
     guessed name never matches the next sweep.
+
+The pass also prints one row per board — cards read, in-lane cards, fresh cards
+inside the age window, cards a held employer already covers, postings that
+became new candidates — because a single total per stage let Stepstone's 61
+unnamed cards and berlinstartupjobs' broken separator read as flat markets.
 """
 
 from __future__ import annotations
@@ -381,6 +386,82 @@ def zero_lane_boards(boards: set[str], rows: list[dict], in_lane) -> list[str]:
     return sorted(b for b in boards if b in BOARD_PARSERS and b not in healthy)
 
 
+# The order the sweep reads them, so the per-board table reads the same way in
+# every pass and a board that answered nothing keeps its line.
+BOARD_READ_ORDER = (
+    "germantechjobs", "stepstone", "berlinstartupjobs", "weworkremotely",
+    "remoteok", "arbeitnow", "jobsch", "linkedin",
+)
+
+
+def _board_order(boards) -> list[str]:
+    return sorted(
+        boards,
+        key=lambda b: (BOARD_READ_ORDER.index(b) if b in BOARD_READ_ORDER else len(BOARD_READ_ORDER), b),
+    )
+
+
+def count_by_board(
+    boards,
+    rows: list[dict],
+    fresh: list[dict],
+    held_rows: list[dict],
+    filed: dict[str, list[dict]],
+    unnameable: list[dict],
+    in_lane,
+) -> dict[str, dict]:
+    """One count row per requested board, in read order.
+
+    `lane` runs before the age window on purpose: a board that parsed nothing is
+    markup drift, and that question is not about recency. `held` and `new` cover
+    only the fresh cards, so a pass that returns nothing new still shows which
+    stage emptied it: unread cards, out-of-lane cards, an employer the record
+    already holds, or a card whose title was lane material and whose employer
+    could not be named (`unnamed`).
+    """
+    counts = {
+        board: dict(read=0, lane=0, fresh=0, held=0, new=0, unnamed=0)
+        for board in _board_order(boards)
+    }
+    for row in rows:
+        if row["board"] in counts:
+            counts[row["board"]]["read"] += 1
+            if in_lane(row):
+                counts[row["board"]]["lane"] += 1
+    for row in fresh:
+        if row["board"] in counts:
+            counts[row["board"]]["fresh"] += 1
+    for row in held_rows:
+        if row["board"] in counts:
+            counts[row["board"]]["held"] += 1
+    for group in filed.values():
+        for row in group:
+            if row["board"] in counts:
+                counts[row["board"]]["new"] += 1
+    for row in unnameable:
+        if row["board"] in counts:
+            counts[row["board"]]["unnamed"] += 1
+    return counts
+
+
+def board_count_lines(counts: dict[str, dict]) -> list[str]:
+    """The per-board table, under a header that names every column."""
+    width = max((len(board) for board in counts), default=5)
+    width = max(width, len("board"))
+    lines = [
+        f"  {'board':<{width}} {'read':>6} {'lane':>6} {'fresh':>5} {'held':>5} {'new':>5}"
+    ]
+    for board, row in counts.items():
+        line = (
+            f"  {board:<{width}} {row['read']:>6} {row['lane']:>6}"
+            f" {row['fresh']:>5} {row['held']:>5} {row['new']:>5}"
+        )
+        if row["unnamed"]:
+            line += f"  unnamed {row['unnamed']}"
+        lines.append(line)
+    return lines
+
+
 def parse_boards(
     boards: set[str],
     stepstone_searches: list[tuple[str, str]],
@@ -738,6 +819,37 @@ def self_test() -> int:
     check("alarm: a board with an in-lane card reads healthy",
           zero_lane_boards({"stepstone"}, [dict(board="stepstone", title="DevOps Engineer")], lane_probe),
           [])
+    # The per-board table is the fix for the quiet failure: one total per stage
+    # let a board that parsed nothing look like a flat market, so each stage is
+    # counted per board and printed with its header.
+    count_rows = [
+        dict(board="stepstone", title="DevOps Engineer"),
+        dict(board="stepstone", title="Accountant"),
+        dict(board="jobsch", title="Platform Engineer"),
+    ]
+    counts = count_by_board(
+        {"jobsch", "stepstone"}, count_rows,
+        fresh=[count_rows[0], count_rows[2]],
+        held_rows=[count_rows[0]],
+        filed={norm("Acme AG"): [count_rows[2]]},
+        unnameable=[dict(board="stepstone", title="SRE (m/f/d)")],
+        in_lane=lambda r: "engineer" in r["title"].lower(),
+    )
+    check("counts: the table follows read order, not the set's",
+          list(counts), ["stepstone", "jobsch"])
+    check("counts: stepstone read two, one in lane, one held, one unnamed",
+          counts["stepstone"],
+          dict(read=2, lane=1, fresh=1, held=1, new=0, unnamed=1))
+    check("counts: jobsch's single fresh card became a candidate",
+          counts["jobsch"], dict(read=1, lane=1, fresh=1, held=0, new=1, unnamed=0))
+    check("counts: a board nobody requested has no line",
+          list(count_by_board({"stepstone"}, [], [], [], {}, [], lane_probe)), ["stepstone"])
+    table = board_count_lines(counts)
+    check("counts: the header names every column",
+          table[0].split(), ["board", "read", "lane", "fresh", "held", "new"])
+    check("counts: an unnamed card is called out on its board's line",
+          [line for line in table if line.startswith("  stepstone")],
+          ["  stepstone      2      1     1     1     0  unnamed 1"])
     print(f"{total - failures}/{total} passed")
     return 1 if failures else 0
 
@@ -798,9 +910,11 @@ def main() -> int:
 
     candidates: dict[str, list[dict]] = {}
     rejected: list[dict] = list(unnameable)
+    held_rows: list[dict] = []
     for row in fresh:
         company = row["company"]
         if held_match(company, held):
+            held_rows.append(row)
             continue
         if not company or len(company) < 4 or TRUNCATED.search(company):
             rejected.append(dict(company=company, title=row["title"], board=row["board"],
@@ -838,6 +952,7 @@ def main() -> int:
         )
     ranked.sort(key=lambda o: (not o["has_link"], -o["score"], -len(o["postings"]), o["company"]))
 
+    by_board = count_by_board(boards, rows, fresh, held_rows, candidates, unnameable, in_lane)
     payload = dict(
         parsed=len(rows),
         fresh_in_lane=len(fresh),
@@ -845,6 +960,7 @@ def main() -> int:
         new=sum(len(v) for v in candidates.values()),
         linked=sum(1 for o in ranked if o["has_link"]),
         boards=dict(Counter(r["board"] for v in candidates.values() for r in v)),
+        by_board=by_board,
         ranked=ranked[: args.limit],
         rejected=rejected[:40],
     )
@@ -858,6 +974,8 @@ def main() -> int:
         )
     else:
         print(text)
+    print("jobsearch-sweep: per board, cards read then the pass's stages")
+    print("\n".join(board_count_lines(by_board)))
     zero = zero_lane_boards(boards, rows, in_lane)
     for board in zero:
         print(

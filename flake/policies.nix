@@ -903,16 +903,17 @@
     };
 
     zeroclaw-follows-hermes-and-jev = {
-      rule = "ZeroClaw's provider endpoints are compiled from Hermes' non-OAuth fallback chain (`modules/user/ai/hermes-persona/config.yaml`, excluding Nous OAuth), its built-in heuristic query classifier stays disabled, and routing decisions go exclusively through TypeSafe Jev (`zeroclaw-jev-router`).";
-      proof = "modules/user/ai/zeroclaw.nix compiles hermesFallbackChain from hermes-persona/config.yaml, disables query_classification, and routes agents.primary via custom.hermes_jev_router backed by modules/user/ai/zeroclaw-jev-router/main.go";
+      rule = "ZeroClaw compiles its native provider endpoints from Hermes' non-OAuth fallback chain (`modules/user/ai/hermes-persona/config.yaml`, excluding Nous OAuth), configures ZeroClaw's native `[decision_models.jev]` exclusively to TypeSafe Jev (no Laya, no Go proxy shim), and keeps heuristic `query_classification` disabled.";
+      proof = "modules/user/ai/zeroclaw.nix compiles providers.models.custom.* directly from hermes-persona/config.yaml without buildGoModule, sets decision_models.jev.provider = \"jev\", and disables query_classification";
       holds =
         has "modules/user/ai/zeroclaw.nix" "./hermes-persona/config.yaml"
         && has "modules/user/ai/zeroclaw.nix" "provider == \"nous\""
-        && has "modules/user/ai/zeroclaw.nix" "model_provider = \"custom.hermes_jev_router\""
+        && has "modules/user/ai/zeroclaw.nix" "decision_models.jev = {"
+        && has "modules/user/ai/zeroclaw.nix" "provider = \"jev\";"
         && has "modules/user/ai/zeroclaw.nix" "query_classification = {"
-        && has "modules/user/ai/zeroclaw-jev-router/main.go" "typesafe-jev-exclusive"
-        && !(has "modules/user/ai/zeroclaw-jev-router/main.go" "laya");
-      detail = "ZeroClaw must compile endpoints from hermes-persona/config.yaml without OAuth, disable built-in query_classification, and route exclusively through TypeSafe Jev without Laya fallback";
+        && !(has "modules/user/ai/zeroclaw.nix" "buildGoModule")
+        && !(has "modules/user/ai/zeroclaw.nix" "provider = \"laya\"");
+      detail = "ZeroClaw must compile endpoints from hermes-persona/config.yaml without OAuth or a Go shim, use native decision_models.jev (TypeSafe Jev only), and disable query_classification";
     };
 
     no-host-handoff-md = {

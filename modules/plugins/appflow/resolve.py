@@ -186,8 +186,20 @@ def role_words(row: dict) -> set[str]:
     }
 
 
-def candidates(sender: str, subject: str, body: str, catalogue: list[dict], linked: list[dict]) -> list[tuple[dict, str]]:
-    """Every application this message can plausibly name, in precedence order."""
+def candidates(
+    sender: str,
+    subject: str,
+    body: str,
+    catalogue: list[dict],
+    linked: list[dict],
+    outbound: bool = False,
+) -> list[tuple[dict, str]]:
+    """Every application this message can plausibly name, in precedence order.
+
+    `outbound` is the archive's `direction`: the copy we sent. Its body is the
+    applicant's own prose, so only the headers may name an employer there — a
+    letter that lists Tailscale in its stack is not a mail from Tailscale.
+    """
     found: list[tuple[dict, str]] = []
     seen: set[str] = set()
 
@@ -200,7 +212,7 @@ def candidates(sender: str, subject: str, body: str, catalogue: list[dict], link
     for row in linked:
         add(row, "linked")
 
-    haystack = fold(f"{sender or ''} {subject or ''} {body or ''}")
+    haystack = fold(f"{sender or ''} {subject or ''} {'' if outbound else (body or '')}")
     haystack_words = set(haystack.split())
     # A label variant is an inference about the employer, so it may only be read
     # from the headers. An application letter is the applicant's own prose —
@@ -209,7 +221,7 @@ def candidates(sender: str, subject: str, body: str, catalogue: list[dict], link
     # twins the first time it was tried (2026-12-05).
     header = fold(f"{sender or ''} {subject or ''}")
     header_words = set(header.split())
-    labels = sender_labels(sender)
+    labels = set() if outbound else sender_labels(sender)
     for row in catalogue:
         key = company_key(row.get("company") or "")
         # A phrase is a phrase: the bare `in` test matched "unive" inside
@@ -600,10 +612,13 @@ def resolve(
         sender = item.get("sender") or ""
         subject = item.get("subject") or ""
         sent = (item.get("sentAt") or "")[:10]
-        body = sync.get(f"{api}/api/message-body?messageId={sync.urllib.parse.quote(message_id)}") or [{}]
-        body = (body[0] or {}).get("bodyPlain") or ""
+        message = (sync.get(f"{api}/api/message-body?messageId={sync.urllib.parse.quote(message_id)}") or [{}])[0] or {}
+        body = message.get("bodyPlain") or ""
+        # Our own copy proves the send, never the employer, and it states no
+        # event either: the employer has not spoken yet.
+        outbound = (message.get("direction") or "in") == "out"
         linked = sync.get(f"{api}/api/message-applications?messageId={sync.urllib.parse.quote(message_id)}") or []
-        event = sync.detect_event(f"{subject}\n{body}")
+        event = None if outbound else sync.detect_event(f"{subject}\n{body}")
         state = f"{sender}\n{subject}\n{body[:900]}"
 
         def close(reason: str) -> None:
@@ -740,7 +755,22 @@ def resolve(
             handoff("interview availability request", "appflow-availability")
             continue
 
-        found = candidates(sender, subject, body, catalogue, linked)
+        found = candidates(sender, subject, body, catalogue, linked, outbound)
+
+        if outbound and not found:
+            # Nothing may be guessed from a letter we wrote. It stays in the
+            # queue for a person to record against a row, which is also what
+            # keeps the only evidence of an unrecorded application alive.
+            counts["deferred"] += 1
+            note(
+                {
+                    "action": "defer",
+                    "message_id": message_id,
+                    "reason": "outbound copy; no employer named in the headers",
+                    "subject": subject,
+                }
+            )
+            continue
 
         if len(found) == 1:
             target, why = found[0]

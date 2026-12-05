@@ -205,6 +205,18 @@ relink_links = {
 }
 relink_bodies = {"m-relay": "Thank you for applying to Acme for the SRE role."}
 
+# The copy we sent is never evidence of the employer, however plainly its body
+# names the company: 2026-12-05, a Systems Engineer letter listed Tailscale in
+# its stack and re-proved a link on that word. The archive marks it `{sent}`.
+relink_rows["outbound-row"] = {"id": "outbound-row", "company": "Acme", "role": "SRE",
+                               "origin": "import", "messageId": "m-other"}
+relink_links["outbound-row"] = [
+    {"messageId": "m-ours", "sender": "Shaoyan Ji <me@example>",
+     "subject": "Application — Matt Ji", "matchedBy": "sent-proof-2026-12-04",
+     "confidence": 0.95},
+]
+relink_bodies["m-ours"] = "I would like to work at Acme on the SRE team."
+
 
 def relink_get(url, timeout=60.0):
     if "/api/application-get" in url:
@@ -213,7 +225,11 @@ def relink_get(url, timeout=60.0):
     if "/api/application-mail" in url:
         return relink_links.get(url.split("applicationId=", 1)[-1].split("&", 1)[0], [])
     if "/api/message-body" in url:
-        return [{"bodyPlain": relink_bodies.get(url.split("messageId=", 1)[-1], "")}]
+        message_id = url.split("messageId=", 1)[-1]
+        return [{
+            "bodyPlain": relink_bodies.get(message_id, ""),
+            "direction": "out" if message_id == "m-ours" else "in",
+        }]
     return []
 
 
@@ -271,6 +287,9 @@ check("discovery provenance outlives a relink", (rc, written), (0, []))
 
 rc, written, _ = run_relink("no-such-row")
 check("an unknown row is refused", (rc, written), (2, []))
+
+rc, written, _ = run_relink("outbound-row", "--apply")
+check("an outbound copy is not re-proved from its body", (rc, written), (0, []))
 
 print("link guard fixture: every case holds" if not fail
       else "link guard fixture: a case does not hold")

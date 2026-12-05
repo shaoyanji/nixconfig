@@ -95,6 +95,7 @@ employers = [
     {"id": "cloudflare-swe", "company": "Cloudflare", "role": "Distributed Systems Engineer", "status": "Applied", "stage": "applied"},
     {"id": "unive-frontend", "company": "Univé", "role": "IT Specialist Frontend Platform", "status": "Applied", "stage": "applied"},
     {"id": "energy2market-devops", "company": "Energy2market", "role": "DevOps Engineer", "status": "Lead", "stage": "lead"},
+    {"id": "tailscale-sec", "company": "Tailscale", "role": "Security Infrastructure Engineer", "status": "Applied", "stage": "applied"},
 ]
 
 found = resolve.candidates(
@@ -163,6 +164,28 @@ check(
     "decided to not move forward is a rejection",
     resolve.sync.detect_event("DoorDash Application Status\nAfter careful consideration, we have decided to not move forward with your application at this time."),
     ("rejected", "Rejected"),
+)
+
+# --- an outbound copy names no employer from its own prose ------------------
+# 2026-12-05: the Systems Engineer copy to careers@omnifederal.com offered
+# Tailscale as its employer, because the letter lists Tailscale in its stack.
+# The archive marks the copy `{sent}`, and the endpoint now says so.
+letter_subject = "Application — Systems Engineer / Infrastructure — Matt Ji"
+letter_body = "I run a thirteen-host NixOS fleet, Tailscale included, and I use Docker for the rest."
+check(
+    "an outbound body names no employer",
+    [row["id"] for row, _ in resolve.candidates("Shaoyan Ji <jisifu@gmail.com>", letter_subject, letter_body, employers, [], True)],
+    [],
+)
+check(
+    "the same body inbound names the employer",
+    [row["id"] for row, _ in resolve.candidates("Shaoyan Ji <jisifu@gmail.com>", letter_subject, letter_body, employers, [], False)],
+    ["tailscale-sec"],
+)
+check(
+    "an outbound subject may still name the employer",
+    [row["id"] for row, _ in resolve.candidates("Shaoyan Ji <jisifu@gmail.com>", "Application — Cloudflare — Matt Ji", letter_body, employers, [], True)],
+    ["cloudflare-swe"],
 )
 
 # --- the model vocabulary is closed ----------------------------------------

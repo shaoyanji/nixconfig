@@ -452,11 +452,15 @@ def relink(api: str, application_id: str, apply: bool = False) -> dict:
         # why the sweep reads the body before it gives up on a message. The read
         # is made only when the two cheaper rules were silent.
         if derived is None and phrase:
-            body = get(
+            message = (get(
                 f"{api}/api/message-body?messageId={urllib.parse.quote(message_id, safe='')}"
-            ) or [{}]
-            body = (body[0] or {}).get("bodyPlain") or ""
-            if detect_event(f"{subject}\n{body}") and phrase in normalize(f"{sender} {subject} {body}"):
+            ) or [{}])[0] or {}
+            body = message.get("bodyPlain") or ""
+            # The copy we sent is the applicant's prose, so it is no evidence of
+            # the employer: a letter that lists the company's product is not a
+            # mail from the company (2026-12-05).
+            outbound = (message.get("direction") or "in") == "out"
+            if not outbound and detect_event(f"{subject}\n{body}") and phrase in normalize(f"{sender} {subject} {body}"):
                 derived = ("body", 0.8)
         if derived is None:
             unproven.append(row)

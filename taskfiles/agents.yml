@@ -45,17 +45,21 @@ tasks:
     desc: Interactive SSH picker across active fleet devices
     cmds:
       - |
-        selected=$(yq -r '.hosts | to_entries | .[] | select(.value.status == "active") |
+        inv=$(nix eval --json .#inventory.hosts 2>/dev/null) || {
+          echo "agents:ssh:fleet — the compiled inventory did not eval" >&2
+          exit 2
+        }
+        selected=$(echo "$inv" | jq -r 'to_entries | .[] | select(.value.status == "active") |
           [
             .key,
             .value.kind,
-            (.value.network.lan_ip // "dynamic"),
+            (if (.value.network.lan_ip // "") == "" then "dynamic" else .value.network.lan_ip end),
             (if .value.network.tailscale then "tailscale" else "lan" end),
             .value.role
-          ] | @tsv' inventory.toml | awk -F'\t' '{printf "%-14s [%-7s | %-15s | %-9s] %s\n", $1, $2, $3, $4, $5}' | gum filter --placeholder "Select active host to SSH...")
+          ] | @tsv' | awk -F'\t' '{printf "%-14s [%-7s | %-15s | %-9s] %s\n", $1, $2, $3, $4, $5}' | gum filter --placeholder "Select active host to SSH...")
         [ -z "$selected" ] && exit 0
         host=$(echo "$selected" | awk '{print $1}')
-        kind=$(yq -r ".hosts[\"$host\"].kind" inventory.toml)
+        kind=$(echo "$inv" | jq -r --arg h "$host" '.[$h].kind')
         # External shards own their connection details (user@host, non-22 ports).
         # network.ssh_alias is a label there, not an ~/.ssh/config entry: that file
         # is Home Manager generated and only carries `Host *`, so `ssh serv00`
@@ -70,7 +74,7 @@ tasks:
         # Use network.ssh_alias, not the inventory key: external hosts can need an
         # explicit remote user (bitlockerpremium -> benutzer@bitlockerpremium).
         # For every other active host the alias equals the key, so this is a no-op.
-        target=$(yq -r ".hosts[\"$host\"].network.ssh_alias // \"$host\"" inventory.toml)
+        target=$(echo "$inv" | jq -r --arg h "$host" '.[$h].network.ssh_alias // $h')
         echo "Connecting to $target..."
         ssh "$target"
 

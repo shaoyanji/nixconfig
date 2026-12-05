@@ -157,9 +157,11 @@ boot only, so a switch does not re-run `tailscaled-set.service`. Approval, the
 
 ## Phase 4c — HTTPS (done 2026-10-20)
 
-`publicDomain = "delphi.bountystash.com"` in the host config is the whole switch:
-`enableACME` + `forceSSL` generate the :443 server, the :80 redirect and the ACME
-renewal timer. The only non-declarable step is the **DNS record**: a **DNS-only**
+The domain is the whole switch, and the lever is the inventory, not the host
+file: `network.domain = "delphi.bountystash.com"` in `inventory.toml`, which the
+host config reads as `hostMeta.network.domain` into `publicDomain`. Where it is
+non-empty, `enableACME` + `forceSSL` generate the :443 server, the :80 redirect
+and the ACME renewal timer. The only non-declarable step is the **DNS record**: a **DNS-only**
 A record to the instance (`proxied = false`). A proxied (orange-cloud) record
 cannot work — HTTP-01 would be answered by Cloudflare, not the origin.
 

@@ -89,3 +89,26 @@ re-argued there.
 - **The `failed:`/`blocked:` note rides in `OUTCOME`, never in `ACTION`.** The server wants `OUTCOME='failed: <why>'` (the whole string is the outcome field) with `ACTION=<what landed>`; `OUTCOME=failed` plus the why in ACTION answers 400 "a blocked or failed outcome needs a one-line note after ': '" (measured twice, then 201 on the OUTCOME form, 2026-12-04 09:27).
 - **A route label that is itself a sensitive word is refused by the xs shim.** `jev-route` returns the label verbatim, and a lane whose top label is `secret` produced `ACTION="secret .73: …"`, which the shim rejects as a credential (`sensitiveWord` matches `secret` anywhere in free text) — twice, once with the label and once after rewording around "key pair", which the label still preceded. Reword the ACTION so no `password|secret|api_key|token|private_key` word appears, or keep the label out of it (measured 2026-12-04 20:15: two 400s, then 201 on `verify .73: …`).
 - **A freebuff pane whose `Esc`/arrow keys echo as literal `^[` / `^[[B` in the footer is wedged, not idle.** Every submit key (`Enter`, `C-m`, `KPEnter`), `Tab` and `Down` is swallowed, the pasted brief sits in the composer forever, and the pty is back in cooked mode over the TUI's last frame — there is no shell prompt under it either, so a `C-l` does not help. `respawn-pane -k` with the roster command can come back wedged the same way. Killing the pane's command closes the WINDOW (`nu -c freebuff` IS the window command), so restore the roster index instead of respawning into it: `tmux new-window -t agents:<index> -n freebuff -c ~/Documents/nixconfig 'nu -c freebuff'`, then submit in the fresh window with `send-keys -l '<one-line brief>'` plus one `Enter` — a `paste-buffer` brief landed visibly there and still never submitted (measured 2026-12-04 23:55–00:15 on agents:1: two respawns, five Enter variants, then first-try submit after the recreate).
+- **A freshly recreated freebuff window buffers keys during its first paint; an empty
+  composer is not proof the keys were lost.** After `tmux new-window -t agents:1 -n
+  freebuff -c ~/Documents/nixconfig 'nu -c freebuff'`, `send-keys -l 'probe'` at 18 s
+  left the composer empty; the same `probe` surfaced ~40 s later prepended to a second
+  test key ("probezz"), and the coordinate then submitted on the first Enter. Wait for
+  the echo and then the Enter; never re-send the brief, which would queue twice
+  (measured 2026-12-05 03:30–03:40 on agents:1). A respawn in place restored no input
+  at all across two attempts at 180x48 — only the recreated window did.
+- **A note's OPEN status is not a work order; its exit is.** Two consecutive burgernas
+  dispatches (2026-12-04 23:07 auth probe, 2026-12-05 02:14 window order) both found
+  the implementation already landed and compiled-verified — the auth probe landed in
+  f211c9a4, the producer reorder in the same commit with `checks:host frieren` PASS on
+  2,344 assertions — because each note's exit is a measurement ("a night the unit exits
+  0 inside the window"), not a code change. devin named the loop verbatim. Read the
+  note summary's exit before routing: a measurement exit dispatches a probe or nothing
+  (measured 2026-12-05 03:50 on agents:4).
+- **`checks:quick` can go red on `checks:oom-guard:quiet:test` while other agent panes
+  run.** At 368a7a20 with four panes busy the fixture's busy-then-quiet case lost its
+  timing and the whole gate exited 1 (`task: Failed to run task
+  "checks:oom-guard:quiet:test": exit status 1`); the same fixture passed standalone
+  immediately (2330 ms real wait, every case), and the full gate passed on the idle
+  rerun at the same HEAD. Re-run the fixture alone before calling a red gate, and run
+  gates after the panes idle (measured 2026-12-05 04:05–04:35 on delphi).

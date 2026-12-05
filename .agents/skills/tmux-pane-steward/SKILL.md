@@ -210,7 +210,10 @@ keeps one line per rule, so a reader knows what exists without loading it.
 - A freebuff pane pinned at 100% context answers a broad brief with a recap, not work.
 - A devin at `✓ Goal complete` can swallow the first Enter on a pasted brief.
 - A freebuff pane can read IDLE while it is mid-command.
-- A freebuff pane can read IDLE and take no input at all: respawn the pane.
+- A freebuff pane can read IDLE and take no input at all: recreate the window, not respawn.
+- A recreated freebuff buffers keys during its first paint — wait for the echo, never re-send.
+- An OPEN note is not a work order: route by its exit, and a measurement exit dispatches nothing.
+- `checks:quick` flakes on `checks:oom-guard:quiet:test` under concurrent panes: rerun it idle.
 - A freebuff pane echoing `^[` on Esc/arrows is wedged — recreate the window and `send-keys -l`, never paste.
 - The whole TUI footer line is chrome, not an idle indicator.
 - A freebuff "Submit" dialog needs `Enter` to confirm the task.

@@ -192,7 +192,7 @@ task checks:inventory:compiled   # tier 1
 ```
 
 ```bash
-task checks:host:HOST=frieren    # tier 2, ONE host, under the OOM watchdog
+task checks:host HOST=frieren    # tier 2, ONE host, under the OOM watchdog
 task checks:hosts HOSTS="a b"    # tier 2, a NAMED set, one at a time (no default)
 task checks:flake                # refuses `nix flake check` below 16 GiB RAM
 ```
@@ -255,7 +255,7 @@ login, a box to reach — is what it actually is.
    pinned nixpkgs (netbook) passes `nixpkgs = inputs.<pin>` and must carry
    `inventoryModules` explicitly, because it uses no global chain.
 3. `task checks:inventory:compiled` — names any missing registration or stale
-   count — then `task checks:host:HOST=<name>` to prove the host compiles the
+   count — then `task checks:host HOST=<name>` to prove the host compiles the
    registry through its own module system.
 
 ## Related

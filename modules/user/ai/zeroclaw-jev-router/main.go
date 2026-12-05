@@ -187,6 +187,15 @@ func (r *Router) getCachedRoute(key string) (jevDecision, bool) {
 	return d, true
 }
 
+func (r *Router) deleteCachedRoute(key string) {
+	if key == "" {
+		return
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	delete(r.cache, key)
+}
+
 func (r *Router) putCachedRoute(key string, d jevDecision) {
 	if key == "" {
 		return
@@ -230,7 +239,7 @@ func extractTextContent(raw interface{}) string {
 }
 
 func conversationKey(msgs []interface{}) string {
-	var firstSystem, firstUser string
+	var firstSystem, lastUser string
 	for _, item := range msgs {
 		m, ok := item.(map[string]interface{})
 		if !ok {
@@ -239,17 +248,16 @@ func conversationKey(msgs []interface{}) string {
 		role, _ := m["role"].(string)
 		if role == "system" && firstSystem == "" {
 			firstSystem = extractTextContent(m["content"])
-		} else if role == "user" && firstUser == "" {
-			firstUser = extractTextContent(m["content"])
-		}
-		if firstSystem != "" && firstUser != "" {
-			break
+		} else if role == "user" {
+			if txt := extractTextContent(m["content"]); txt != "" {
+				lastUser = txt
+			}
 		}
 	}
-	if firstUser == "" {
+	if lastUser == "" {
 		return ""
 	}
-	h := sha256.Sum256([]byte(firstSystem + "\x00" + firstUser))
+	h := sha256.Sum256([]byte(firstSystem + "\x00" + lastUser))
 	return hex.EncodeToString(h[:12])
 }
 
@@ -517,6 +525,8 @@ func (r *Router) handleChatCompletions(w http.ResponseWriter, req *http.Request)
 			decision = r.classifyWithJev(req.Context(), lastUser)
 			if decision.Status == "selected" {
 				r.putCachedRoute(convKey, decision)
+			} else {
+				r.deleteCachedRoute(convKey)
 			}
 		}
 	}

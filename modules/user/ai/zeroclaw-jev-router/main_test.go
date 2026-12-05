@@ -295,6 +295,86 @@ func TestMeteredLanesNeverJumpFreeLanes(t *testing.T) {
 	}
 }
 
+func TestInconclusiveTurnDoesNotReuseStaleCachedRoute(t *testing.T) {
+	var jevTurn int32
+	jevSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		n := atomic.AddInt32(&jevTurn, 1)
+		w.Header().Set("Content-Type", "application/json")
+		if n == 1 {
+			_ = json.NewEncoder(w).Encode(map[string]interface{}{
+				"answers": map[string]interface{}{
+					"route": map[string]interface{}{
+						"choice":        "fast",
+						"probabilities": map[string]float64{"fast": 0.92, "coding": 0.05, "general": 0.03},
+					},
+				},
+			})
+			return
+		}
+		// Turn 2 and its tool continuation return inconclusive needs_review
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{
+			"answers": map[string]interface{}{
+				"route": map[string]interface{}{
+					"choice":        "fast",
+					"probabilities": map[string]float64{"fast": 0.51, "coding": 0.49},
+				},
+			},
+		})
+	}))
+	defer jevSrv.Close()
+
+	defaultSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"choices":[{"message":{"role":"assistant","content":"default"}}]}`))
+	}))
+	defer defaultSrv.Close()
+
+	fastSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"choices":[{"message":{"role":"assistant","content":"fast"}}]}`))
+	}))
+	defer fastSrv.Close()
+
+	router := NewRouter(Config{
+		TypeSafeEndpoint: jevSrv.URL,
+		TypeSafeAPIKey:   "apikey_test",
+		EnvLookup:        testEnv(map[string]string{"K1": "v1", "K2": "v2"}),
+	}, ChainFile{
+		Lanes: []FallbackLane{
+			{ID: "orcarouter", Model: "m1", BaseURL: defaultSrv.URL, KeyEnv: "K1", Tier: "coding"},
+			{ID: "nvidia", Model: "m2", BaseURL: fastSrv.URL, KeyEnv: "K2", Tier: "fast"},
+		},
+	})
+
+	// Turn 1 selects fast
+	r1 := httptest.NewRequest(http.MethodPost, "/v1/chat/completions",
+		strings.NewReader(`{"model":"jev-auto","messages":[{"role":"system","content":"s"},{"role":"user","content":"ping"}]}`))
+	rec1 := httptest.NewRecorder()
+	router.Handler().ServeHTTP(rec1, r1)
+	if rec1.Header().Get("X-Upstream-Lane") != "nvidia" {
+		t.Fatalf("turn 1 expected nvidia, got %q", rec1.Header().Get("X-Upstream-Lane"))
+	}
+
+	// Turn 2 gets needs_review -> hermes-default
+	r2 := httptest.NewRequest(http.MethodPost, "/v1/chat/completions",
+		strings.NewReader(`{"model":"jev-auto","messages":[{"role":"system","content":"s"},{"role":"user","content":"ping"},{"role":"assistant","content":"pong"},{"role":"user","content":"do something ambiguous"}]}`))
+	rec2 := httptest.NewRecorder()
+	router.Handler().ServeHTTP(rec2, r2)
+	if rec2.Header().Get("X-Jev-Route") != "hermes-default" {
+		t.Fatalf("turn 2 expected hermes-default, got %q", rec2.Header().Get("X-Jev-Route"))
+	}
+
+	// Turn 2 tool continuation must NOT reuse turn 1's cached "fast" route
+	r3 := httptest.NewRequest(http.MethodPost, "/v1/chat/completions",
+		strings.NewReader(`{"model":"jev-auto","messages":[{"role":"system","content":"s"},{"role":"user","content":"ping"},{"role":"assistant","content":"pong"},{"role":"user","content":"do something ambiguous"},{"role":"assistant","content":""},{"role":"tool","content":"tool output"}]}`))
+	rec3 := httptest.NewRecorder()
+	router.Handler().ServeHTTP(rec3, r3)
+	if rec3.Header().Get("X-Jev-Route") != "hermes-default" || rec3.Header().Get("X-Upstream-Lane") != "orcarouter" {
+		t.Fatalf("turn 2 tool continuation reused stale route: route=%q lane=%q",
+			rec3.Header().Get("X-Jev-Route"), rec3.Header().Get("X-Upstream-Lane"))
+	}
+}
+
 func TestExclusiveDecisionsEndpointFailsClosedWithoutKey(t *testing.T) {
 	router := NewRouter(Config{
 		TypeSafeAPIKey: "",

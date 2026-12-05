@@ -45,12 +45,27 @@ check "empty PROMPT refuses fast" "PROMPT" PROMPT=
 check "DETACH cannot skip the gate" "PROMPT" DETACH=1
 
 # The taskfile form is the same gate one level up: PROMPT="" must refuse
-# before generation, not spend an image on an empty string.
+# before generation, not spend an image on an empty string. The warm-up runs
+# outside the timed case on purpose: the 30 s bound is meant for the guard,
+# and cold go-task/nix caches after a flake bump can eat all of it in toolchain
+# startup — measured 2026-12-05 as a spurious rc=124 red the morning after a
+# 19-input batch bump. A warm-up that itself times out means the fixture
+# cannot measure (exit 2), never a failure of the guard.
 if command -v task >/dev/null 2>&1; then
+  warm_rc=0
+  (cd "$repo" && env -u PROMPT timeout 240 task images:ship >/dev/null 2>&1) || warm_rc=$?
+  if [ "$warm_rc" -eq 124 ]; then
+    echo "fixture: warm-up timed out at 240 s — the guard cannot be measured" >&2
+    exit 2
+  fi
   out="$(cd "$repo" && env -u PROMPT timeout 30 task images:ship 2>&1)"
   rc=$?
   if [ "$rc" -eq 0 ] || [ "$rc" -eq 124 ]; then
     echo "FAIL task images:ship: rc=$rc — the spend guard did not fire" >&2
+    fail=1
+  elif ! grep -q "PROMPT" <<<"$out"; then
+    echo "FAIL task images:ship: rc=$rc but output lacks 'PROMPT'" >&2
+    echo "$out" | head -3 >&2
     fail=1
   else
     echo "ok   task images:ship refuses an unset PROMPT (rc=$rc)"

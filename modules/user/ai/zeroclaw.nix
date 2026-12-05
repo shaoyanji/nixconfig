@@ -1928,18 +1928,28 @@
 
     rendered = []
     in_gateway = False
+    in_router = False
     inserted = False
+    router_inserted = False
+    router_token = os.environ.get("ROUTER_AUTH_TOKEN", "").strip()
     token_line = "paired_tokens = [" + ", ".join(json.dumps(token) for token in tokens) + "]"
+    router_key_line = "api_key = " + json.dumps(router_token)
     for line in lines:
         stripped = line.strip()
         if stripped.startswith("[") and stripped.endswith("]"):
             in_gateway = stripped == "[gateway]"
+            in_router = stripped == "[providers.models.custom.hermes_jev_router]"
             rendered.append(line)
             if in_gateway and tokens and not inserted:
                 rendered.append(token_line)
                 inserted = True
+            if in_router and router_token and not router_inserted:
+                rendered.append(router_key_line)
+                router_inserted = True
             continue
         if in_gateway and stripped.startswith("paired_tokens"):
+            continue
+        if in_router and stripped.startswith("api_key"):
             continue
         rendered.append(line)
     if tokens and not inserted:

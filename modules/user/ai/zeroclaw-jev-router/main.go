@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -42,6 +43,7 @@ type ChainFile struct {
 type Config struct {
 	BindAddr         string
 	ChainPath        string
+	AuthToken        string
 	TypeSafeEndpoint string
 	TypeSafeAPIKey   string
 	DecisionModel    string
@@ -751,13 +753,28 @@ func (r *Router) handleHealth(w http.ResponseWriter, req *http.Request) {
 	})
 }
 
+func (r *Router) requireAuth(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, req *http.Request) {
+		expected := strings.TrimSpace(r.cfg.AuthToken)
+		if expected != "" {
+			got := strings.TrimSpace(strings.TrimPrefix(req.Header.Get("Authorization"), "Bearer "))
+			if !strings.HasPrefix(req.Header.Get("Authorization"), "Bearer ") ||
+				subtle.ConstantTimeCompare([]byte(got), []byte(expected)) != 1 {
+				writeJSONError(w, http.StatusUnauthorized, "unauthorized", "valid bearer token required")
+				return
+			}
+		}
+		next(w, req)
+	}
+}
+
 func (r *Router) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/health", r.handleHealth)
-	mux.HandleFunc("/v1/models", r.handleModels)
-	mux.HandleFunc("/v1/chat/completions", r.handleChatCompletions)
-	mux.HandleFunc("/v1/decisions", r.handleDecisions)
-	mux.HandleFunc("/v1/systemone", r.handleDecisions)
+	mux.HandleFunc("/v1/models", r.requireAuth(r.handleModels))
+	mux.HandleFunc("/v1/chat/completions", r.requireAuth(r.handleChatCompletions))
+	mux.HandleFunc("/v1/decisions", r.requireAuth(r.handleDecisions))
+	mux.HandleFunc("/v1/systemone", r.requireAuth(r.handleDecisions))
 	return mux
 }
 
@@ -810,6 +827,7 @@ func main() {
 	cfg := Config{
 		BindAddr:         bind + ":" + port,
 		ChainPath:        chainPath,
+		AuthToken:        os.Getenv("ROUTER_AUTH_TOKEN"),
 		TypeSafeEndpoint: getEnv("TYPESAFE_ENDPOINT", "https://api.typesafe.ai/v1/systemone"),
 		TypeSafeAPIKey:   os.Getenv("TYPESAFE_API_KEY"),
 		DecisionModel:    getEnv("DEFAULT_DECISION_MODEL", "jev-latest"),

@@ -1392,7 +1392,6 @@
       custom.hermes_jev_router = {
         uri = "http://127.0.0.1:${toString cfg.router.port}/v1";
         model = "jev-auto";
-        api_key = "loopback-router";
         timeout_secs = 180;
         context_window = 1048576;
         native_tools = true;
@@ -1971,11 +1970,29 @@
     }
     exec ${pkgs.python3}/bin/python3 ${configRenderPy} "$@"
   '';
+  routerTokenFile = "${cfg.dataDir}/state/jev-router.token";
+  ensureRouterToken = ''
+    mkdir -p ${lib.escapeShellArg "${cfg.dataDir}/state"}
+    chmod 700 ${lib.escapeShellArg "${cfg.dataDir}/state"}
+    if [ ! -s ${lib.escapeShellArg routerTokenFile} ]; then
+      tmp_tok="${routerTokenFile}.tmp.$$"
+      (umask 077 && ${pkgs.coreutils}/bin/od -An -N32 -tx1 /dev/urandom | ${pkgs.coreutils}/bin/tr -d ' \n' > "$tmp_tok")
+      if ! ln "$tmp_tok" ${lib.escapeShellArg routerTokenFile} 2>/dev/null; then
+        rm -f "$tmp_tok"
+      else
+        rm -f "$tmp_tok"
+      fi
+    fi
+    ROUTER_AUTH_TOKEN="$(cat ${lib.escapeShellArg routerTokenFile})"
+    export ROUTER_AUTH_TOKEN
+  '';
   routerStartScript = pkgs.writeShellScript "zeroclaw-jev-router-start" ''
     set -eu
     set -a
     ${loadEnv}
     set +a
+
+    ${ensureRouterToken}
 
     export BIND=127.0.0.1
     export PORT=${toString cfg.router.port}
@@ -1996,6 +2013,7 @@
     chmod 700 ${lib.escapeShellArg cfg.dataDir} ${lib.escapeShellArg cfg.workspace}
 
     ${loadEnv}
+    ${lib.optionalString cfg.router.enable ensureRouterToken}
 
     : "''${ZEROCLAW_TELEGRAM_BOT_TOKEN:?ZEROCLAW_TELEGRAM_BOT_TOKEN is missing}"
 
@@ -2012,6 +2030,7 @@
       XDG_STATE_HOME=${lib.escapeShellArg cfg.dataDir}/state \
       CURL_HOME=${lib.escapeShellArg xsCurlHome} \
       FIRECRAWL_API_KEY=local-loopback \
+      ZEROCLAW_providers__models__custom__hermes_jev_router__api_key="''${ROUTER_AUTH_TOKEN:-}" \
       ZEROCLAW_web_search__tavily_api_key="''${TAVILY_API_KEY:-}" \
       ZEROCLAW_channels__telegram__home__bot_token="$ZEROCLAW_TELEGRAM_BOT_TOKEN" \
       ${cfg.package}/bin/zeroclaw --config-dir ${lib.escapeShellArg cfg.dataDir} daemon --host 127.0.0.1 --port 42617

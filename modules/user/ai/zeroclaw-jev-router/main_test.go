@@ -375,6 +375,54 @@ func TestInconclusiveTurnDoesNotReuseStaleCachedRoute(t *testing.T) {
 	}
 }
 
+func TestRouterAuthRejectsUnauthenticatedAndAllowsBearerToken(t *testing.T) {
+	router := NewRouter(Config{
+		AuthToken: "secret-loopback-token",
+	}, ChainFile{
+		Lanes: []FallbackLane{{ID: "a", Model: "m", BaseURL: "http://127.0.0.1:1"}},
+	})
+
+	// /health stays unauthenticated
+	healthRec := httptest.NewRecorder()
+	router.Handler().ServeHTTP(healthRec, httptest.NewRequest(http.MethodGet, "/health", nil))
+	if healthRec.Code != http.StatusOK {
+		t.Fatalf("expected /health 200, got %d", healthRec.Code)
+	}
+
+	// /v1/models, /v1/chat/completions, /v1/systemone reject missing/wrong bearer token
+	for _, tc := range []struct {
+		method string
+		path   string
+	}{
+		{http.MethodGet, "/v1/models"},
+		{http.MethodPost, "/v1/chat/completions"},
+		{http.MethodPost, "/v1/systemone"},
+	} {
+		rec := httptest.NewRecorder()
+		router.Handler().ServeHTTP(rec, httptest.NewRequest(tc.method, tc.path, strings.NewReader(`{}`)))
+		if rec.Code != http.StatusUnauthorized {
+			t.Fatalf("%s %s without token: expected 401, got %d", tc.method, tc.path, rec.Code)
+		}
+
+		badReq := httptest.NewRequest(tc.method, tc.path, strings.NewReader(`{}`))
+		badReq.Header.Set("Authorization", "Bearer wrong-token")
+		badRec := httptest.NewRecorder()
+		router.Handler().ServeHTTP(badRec, badReq)
+		if badRec.Code != http.StatusUnauthorized {
+			t.Fatalf("%s %s with wrong token: expected 401, got %d", tc.method, tc.path, badRec.Code)
+		}
+	}
+
+	// /v1/models succeeds with valid bearer token
+	okReq := httptest.NewRequest(http.MethodGet, "/v1/models", nil)
+	okReq.Header.Set("Authorization", "Bearer secret-loopback-token")
+	okRec := httptest.NewRecorder()
+	router.Handler().ServeHTTP(okRec, okReq)
+	if okRec.Code != http.StatusOK {
+		t.Fatalf("expected /v1/models 200 with valid token, got %d", okRec.Code)
+	}
+}
+
 func TestExclusiveDecisionsEndpointFailsClosedWithoutKey(t *testing.T) {
 	router := NewRouter(Config{
 		TypeSafeAPIKey: "",

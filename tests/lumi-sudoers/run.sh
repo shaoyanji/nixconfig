@@ -101,5 +101,19 @@ else
   bad "a genuinely different path list still convicts"
 fi
 
+# 11. The spec's tar grant and frieren's lumi-offsite prepare argv are one
+#     logical lane living in two files — nothing else ties them, and the only
+#     other detector is the live 02:30 probe. Token-for-token comparison:
+#     order and content must match exactly, whitespace may not be a conviction.
+prepare="$root/hosts/frieren/infra-stack.nix"
+spec_tar=$(printf '%s\n' "$grant" | grep -o '/usr/bin/tar -cz[^,]*' | head -1)
+prep_tar=$(grep -o "sudo -n /usr/bin/tar -cz[^']*" "$prepare" 2>/dev/null | head -1 | sed 's/^sudo -n //')
+toks() { printf '%s' "$1" | tr -s '[:space:]' ' ' | sed 's/^ //; s/ $//'; }
+if [ -n "$spec_tar" ] && [ -n "$prep_tar" ] && [ "$(toks "$spec_tar")" = "$(toks "$prep_tar")" ]; then
+  ok "spec tar grant and frieren prepare argv are the same lane token-for-token"
+else
+  bad "spec tar grant and frieren prepare argv are the same lane token-for-token (spec [$spec_tar] vs prepare [$prep_tar])"
+fi
+
 echo "lumi-sudoers fixture: pass=$pass fail=$fail"
 [ "$fail" -eq 0 ]

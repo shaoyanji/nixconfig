@@ -1,10 +1,9 @@
 ---
 name: wsl-browser-controller
-description: >-
-  Inspect and control active Windows browsers (Google Chrome, Microsoft Edge) directly from WSL2 using Windows UI Automation.
-  Enumerate open tabs, inspect active tab, switch tabs, open URLs, and close tabs without requiring browser flags or remote debugging ports.
+description: "Inspect and control live Windows Chrome/Edge tabs from WSL2 via Windows UI Automation without CDP flags."
 version: 0.1.0
 platforms: [linux]
+tags: [browser, wsl]
 ---
 
 # WSL browser controller skill

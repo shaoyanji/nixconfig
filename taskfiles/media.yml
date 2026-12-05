@@ -4,8 +4,7 @@ version: "3"
 #
 # The set is a UPnP MediaRenderer on port 49152 that answers nothing on SSDP, so
 # discovery never finds it. Jellyfin serves the file on 8096 (already open in the
-# host firewall) and the set fetches it itself. Traps and the full recipe:
-# `.agents/skills/philips-tv-cast`.
+# host firewall) and the set fetches it itself (scripts/task/play-on-tv.py).
 
 tasks:
   media:play:

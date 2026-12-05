@@ -1,0 +1,59 @@
+name: Auto-Upgrade Flake & Pins
+
+on:
+  schedule:
+    - cron: '15 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: auto-upgrade-pins
+  cancel-in-progress: true
+
+jobs:
+  upgrade-pins:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: false
+          fetch-depth: 1
+
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@main
+
+      - name: Update root flake inputs and transitive pins
+        run: |
+          nix flake update
+          nix flake update impermanence/nixpkgs dms/dank-qml-common 2>/dev/null || true
+
+      - name: Check for lockfile changes
+        id: diff
+        run: |
+          if git diff --quiet flake.lock; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Verify cheap policy & epistemic gates
+        if: steps.diff.outputs.changed == 'true'
+        run: |
+          nix build -L --no-link .#checks.x86_64-linux.policies
+          nix eval --json .#bagua.summary
+
+      - name: Open or update auto-upgrade PR
+        if: steps.diff.outputs.changed == 'true'
+        uses: peter-evans/create-pull-request@v7
+        with:
+          branch: chore/auto-upgrade-pins
+          commit-message: 'chore(flake): auto-upgrade flake inputs and pins'
+          title: 'chore(flake): auto-upgrade flake inputs and pins'
+          body: |
+            Automated daily flake & transitive pin upgrade.
+            Merging triggers `nixcachix.yml` to build and cache updated host closures and modules.
+          delete-branch: true

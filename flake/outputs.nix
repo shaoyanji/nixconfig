@@ -163,6 +163,15 @@
     epistemics = epistemicsCtl;
     taskIds = taskList |> builtins.attrNames;
   };
+  philosophyCtl = import ./philosophy.nix {};
+  baguaCtl = import ./bagua.nix {
+    inherit lib;
+    inherit (policiesCtl) policies;
+    philosophy = philosophyCtl;
+    epistemics = epistemicsCtl;
+    ontology = ontologyCtl;
+    agentsNotes = agentsNotesCtl;
+  };
   # nixFilesCtl / nixRegistry are bound above the chains: `flake/nix-registry.nix`
   # is the walk's naming layer, shared with the knowledge graph.
   # The CLI table is compiled once and projected into `legacyPackages.<system>.cli` only: a flake
@@ -222,7 +231,11 @@ in {
 
   # flake/philosophy.nix — the mathematical lenses, each with the measurement
   # that adopted or deferred it. `nix eval --json .#philosophy | toon -e`.
-  philosophy = import ./philosophy.nix {};
+  philosophy = philosophyCtl;
+
+  # flake/bagua.nix — 8-bit Bagua oracle unifying policies × epistemics ×
+  # ontology × evidence; flows into `.#agentsNotes.bagua`.
+  bagua = baguaCtl;
 
   epistemicIndex = let
     qh = import ../lib/quotient-hash.nix {inherit lib;};
@@ -455,6 +468,7 @@ in {
   agentsNotes = {
     inherit (agentsNotesCtl) api schemaVersion counts issues ok index notes byHost byModule byTask byDoc byStatus lineage origins frontier open;
     agentTurns = turnsCtl.api;
+    bagua = baguaCtl.toAgentsNotes;
   };
 
   # Structural projection: hosts × skills × docs × mentions. `jq`-queryable

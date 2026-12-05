@@ -65,8 +65,8 @@
   '';
 
   # The LLM hop prefers clanker — scripts/task/clanker.sh job, the same line
-  # task clanker:job runs, drops a detached job that `nix run`s agy per
-  # .agents/skills/antigravity/SKILL.md. GEMINI_API_KEY rides inside the job
+  # task clanker:job runs, drops a detached job that `nix run`s agy
+  # (modules/user/ai/antigravity-cli.nix). GEMINI_API_KEY rides inside the job
   # file (self-deletes at EXIT); failures fall back to run_agent_cascade.
   clankerAgentDispatch = ''
         run_via_clanker() {
@@ -324,6 +324,8 @@ in {
       {unit = "tailscaled.service";}
       {unit = "dsh-free-models.service";}
       {unit = "tailscale-serve-free-models.service";}
+      {unit = "ntfy.service";}
+      {unit = "tailscale-serve-ntfy.service";}
       {
         unit = "email-archive-import.service";
         reason = "Hourly inbox import; a failed run stops new mail reaching the archive and only mail-stalled (old mail ageing out) would notice.";

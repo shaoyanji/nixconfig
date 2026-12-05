@@ -1,6 +1,7 @@
 # hermes — Nous Research's self-improving agent, frieren user-space persona.
 # The cascade it belongs to and what never ran: note hermes-tier3-never-ran.
 {
+  self,
   lib,
   config,
   pkgs,
@@ -118,7 +119,10 @@
     "SOUL.md" = soulRel;
   };
 in {
-  imports = [./firecrawl-local.nix];
+  imports = [
+    self.modules."user.ai.firecrawl-local"
+    self.modules."user.ai.mcp-node-deps"
+  ];
 
   options.programs.hermes-user = {
     enable = lib.mkOption {
@@ -220,6 +224,8 @@ in {
   # profiles/hermes.nix — coupling the two meant a cloud host had to install
   # the whole AI stack to get one agent.
   config = lib.mkIf config.programs.hermes-user.enable {
+    programs.agentNodeMcp.enable = lib.mkDefault true;
+
     # Compatibility facade: the hermes option name is retained for frieren,
     # while the package, cleanup, and unit have one implementation owner.
     programs.firecrawl-local = {
@@ -455,11 +461,13 @@ in {
           # stopped carrying nodejs, which reads as a dead session and blocks
           # every `cpg` call. Say PATH out loud: `path =` inside `Service` is not a
           # unit directive, and systemd drops an unknown key without a word.
-          Environment = [
-            "PATH=${pkgs.nodejs}/bin:/run/current-system/sw/bin:/usr/bin:/bin"
-            "HOME=${config.home.homeDirectory}"
-            "USER=${config.home.username}"
-          ];
+          Environment =
+            [
+              "PATH=${config.programs.agentNodeMcp.runtimePath}:/run/current-system/sw/bin:/usr/bin:/bin"
+              "HOME=${config.home.homeDirectory}"
+              "USER=${config.home.username}"
+            ]
+            ++ config.programs.agentNodeMcp.runtimeEnv;
         }
         // lib.getAttrs ["StandardOutput" "StandardError"] serviceTail;
     };
@@ -493,36 +501,38 @@ in {
         EnvironmentFile =
           lib.mkIf (config.programs.hermes-user.envFile != null)
           "-${config.programs.hermes-user.envFile}";
-        Environment = [
-          "HERMES_HOME=${config.home.homeDirectory}/.hermes"
-          "HERMES_SUPERVISED_CHILD=1"
-          "HERMES_CRON_TIMEOUT=600"
-          "HOME=${config.home.homeDirectory}"
-          "USER=${config.home.username}"
-          # agy is the subagent a hermes turn shells out to. Home Manager's
-          # sessionVariables never reach a systemd unit, so without these the
-          # daemon calls the local agy with no model and may attempt a
-          # self-update against the read-only store. The model comes from the
-          # antigravity module, not a second literal.
-          "AGY_CLI_DISABLE_AUTO_UPDATE=true"
-          "GEMINI_MODEL=${
-            # A null attr is not a missing one: attrByPath returns the value it
-            # finds, so an unset model coerced here and failed the whole switch
-            # (measured 2026-11-06 on delphi). Fall back rather than crash.
-            let
-              model = config.programs.antigravity-cli.defaultModel or null;
-            in
-              if model == null
-              then "gemini-3.8-flash"
-              else model
-          }"
-          # /run/wrappers/bin MUST come first: it holds the setuid sudo
-          # wrapper. A pkgs.sudo pulled into ~/.nix-profile (e.g. via the
-          # hermes-agent dependency tree) is a plain store binary without
-          # setuid and makes child agents fail escalation with "sudo binary
-          # lacks setuid" (seen 2026-10-08).
-          "PATH=/run/wrappers/bin:${pkgs.nodejs}/bin:${pkgs.ffmpeg}/bin:${config.home.homeDirectory}/.nix-profile/bin:/etc/profiles/per-user/${config.home.username}/bin:/run/current-system/sw/bin"
-        ];
+        Environment =
+          [
+            "HERMES_HOME=${config.home.homeDirectory}/.hermes"
+            "HERMES_SUPERVISED_CHILD=1"
+            "HERMES_CRON_TIMEOUT=600"
+            "HOME=${config.home.homeDirectory}"
+            "USER=${config.home.username}"
+            # agy is the subagent a hermes turn shells out to. Home Manager's
+            # sessionVariables never reach a systemd unit, so without these the
+            # daemon calls the local agy with no model and may attempt a
+            # self-update against the read-only store. The model comes from the
+            # antigravity module, not a second literal.
+            "AGY_CLI_DISABLE_AUTO_UPDATE=true"
+            "GEMINI_MODEL=${
+              # A null attr is not a missing one: attrByPath returns the value it
+              # finds, so an unset model coerced here and failed the whole switch
+              # (measured 2026-11-06 on delphi). Fall back rather than crash.
+              let
+                model = config.programs.antigravity-cli.defaultModel or null;
+              in
+                if model == null
+                then "gemini-3.8-flash"
+                else model
+            }"
+            # /run/wrappers/bin MUST come first: it holds the setuid sudo
+            # wrapper. A pkgs.sudo pulled into ~/.nix-profile (e.g. via the
+            # hermes-agent dependency tree) is a plain store binary without
+            # setuid and makes child agents fail escalation with "sudo binary
+            # lacks setuid" (seen 2026-10-08).
+            "PATH=/run/wrappers/bin:${config.programs.agentNodeMcp.runtimePath}:${pkgs.ffmpeg}/bin:${config.home.homeDirectory}/.nix-profile/bin:/etc/profiles/per-user/${config.home.username}/bin:/run/current-system/sw/bin"
+          ]
+          ++ config.programs.agentNodeMcp.runtimeEnv;
         RestartSec = 5;
         RestartForceExitStatus = 75;
         SuccessExitStatus = 75;

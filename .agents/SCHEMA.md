@@ -78,11 +78,11 @@ a skill instead of the manual.
 
 | Class | Files | Budget | Contains |
 | :--- | :--- | ---: | :--- |
-| **Manual** | `AGENTS.md`, `MANUAL.md` | 1 200 lines each | routing, invariants, operator procedure |
+| **Manual** | `AGENTS.md`, `MANUAL.md` | 80 / 200 lines | routing, invariants, operator procedure |
 | **Notes** | `AGENTS.nix` | data file | decisions, proposals, open work, design studies: status + refs + a distilled body (≤30 lines), or a leaf with verbose intent |
-| **Stubs** | `ARCHITECTURE.md`, `TODO.md`, `HANDOFF.md`, `EXPERIMENTS.md` | 10 lines | a pointer to `AGENTS.nix`; content creeping back fails `docs-budget` |
-| **Runbook** | `.agents/deploy/**`, `docs/*.md` | 400 lines | repeatable procedure |
-| **Skill** | `.agents/skills/*/SKILL.md` | 400 lines | routing + procedure, not a novel |
+| **Stubs** | `ARCHITECTURE.md`, `TODO.md`, `HANDOFF.md`, `EXPERIMENTS.md` | 10 lines | a pointer to `AGENTS.nix`; content creeping back fails `docs-budget`; none under `hosts/` [[flake/policies.nix#no-host-handoff-md]] |
+| **Runbook** | `.agents/deploy/**`, `docs/*.md` | 400 lines | repeatable procedure; unique basenames [[flake/policies.nix#no-duplicate-doc-names]] |
+| **Skill** | `.agents/skills/*/SKILL.md` | 400 lines | routing + procedure; references ≤100 lines [[flake/policies.nix#skill-references-bounded]], no runtime duplicates [[flake/policies.nix#no-duplicate-skills]] |
 | **History** | `docs/history/*.md` | unlimited | superseded narrative, never linked as current |
 
 Over budget is a signal to move detail to `docs/` and leave a pointer — not to
@@ -213,8 +213,8 @@ Read the answer by status, not by relevance alone:
 - `PROPOSED` **leaf** — an idea that owes a commit; promote or reject it rather
   than adding a second leaf beside it.
 
-Authoring contract, field rules, templates and the verification commands:
-`.agents/skills/agents-notes/SKILL.md`.
+Authoring contract, field rules, and verification live in `lib/agents-notes.nix`
+and `checks.<system>.agents-notes-schema` (`task ops:notes:near`).
 
 ## 6. Anti-pollution checklist (before adding a paragraph)
 

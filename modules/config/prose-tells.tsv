@@ -1,7 +1,6 @@
 # prose-tells.tsv — the unslop vocabulary, as data.
 #
-# ONE COPY. scripts/task/prose-tells.sh gates the `gate` rows, and
-# .agents/skills/unslop/SKILL.md points here instead of restating the words.
+# ONE COPY. scripts/task/prose-tells.sh gates the `gate` rows directly from this file.
 # Print it: task checks:prose VOCAB=1
 #
 # rule<TAB>word<TAB>pattern<TAB>mode

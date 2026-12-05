@@ -1,12 +1,9 @@
 ---
 name: jev-ultrafast
-description: >-
-  Ultra-low-latency web browsing and DOM navigation agent powered by TypeSafe Jev (50-100ms per step).
-  Indexes page DOM controls into a structured action space and predicts next actions in a single network round-trip.
-  Drives Windows Chrome.exe directly across the WSL2 boundary without requiring Chromium in Nix.
-  Use when the user requests ultrafast browser automation, rapid form filling, or quick web goal navigation.
+description: "Low-latency DOM browser automation powered by TypeSafe Jev (50-100ms/step), driving Windows Chrome across WSL2 without Nix Chromium."
 version: 0.1.0
 platforms: [linux]
+tags: [browser, jev, wsl]
 ---
 
 # Jev ultrafast browser skill

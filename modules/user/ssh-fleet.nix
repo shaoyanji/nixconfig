@@ -1,4 +1,4 @@
-# Field truth: lib/inventory.nix; vera procedure: .agents/skills/vera/SKILL.md.
+# Field truth: lib/inventory.nix; vera surface: taskfiles/vera.yml.
 {
   self,
   lib,

@@ -151,6 +151,60 @@ let
     && missed.hits == []
     && lazyShards.shards."3" == "ok-3";
 
+  paretoParityRankOk = let
+    sample = [
+      {
+        id = "harmonia-lan";
+        bandwidth = 4.0;
+        snr = 9.0;
+        latencyMs = 2.0;
+      }
+      {
+        id = "cachix-wan";
+        bandwidth = 2.0;
+        snr = 4.0;
+        latencyMs = 25.0;
+      }
+      {
+        id = "dominated-slow";
+        bandwidth = 1.0;
+        snr = 2.0;
+        latencyMs = 50.0;
+      }
+      {
+        id = "high-cap-batch";
+        bandwidth = 6.0;
+        snr = 15.0;
+        latencyMs = 20.0;
+      }
+    ];
+    r1 = qh.paretoParityRank {
+      items = sample;
+      epoch = 3;
+    };
+    r2 = qh.paretoParityRank {
+      items = sample;
+      epoch = 3;
+    };
+    r3 = qh.paretoParityRank {
+      items = map (x:
+        if x.id == "harmonia-lan"
+        then x // {latencyMs = 4.0;}
+        else x)
+      sample;
+      epoch = 3;
+    };
+    frontierIds = map (x: x.id) r1.frontier;
+  in
+    r1.parityOk
+    && r1.topLinearId == "harmonia-lan"
+    && builtins.elem "harmonia-lan" frontierIds
+    && builtins.elem "high-cap-batch" frontierIds
+    && !(builtins.elem "dominated-slow" frontierIds)
+    && r1.benchmarkHash == r2.benchmarkHash
+    && r1.benchmarkHash != r3.benchmarkHash
+    && r1.benchmarkQuotient.cassini.ok;
+
   checks = {
     zeckendorfSums = sumsOk;
     noAdjacentTerms = nonAdjacentOk;
@@ -163,6 +217,7 @@ let
     log2Accurate = log2Ok;
     epochQuotientSeparates = epochMove;
     lazyIndexAndShards = lazyIndexOk;
+    paretoParityRank = paretoParityRankOk;
   };
 
   failures = builtins.attrNames (lib.filterAttrs (_: v: v != true) checks);

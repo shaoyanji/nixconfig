@@ -297,7 +297,7 @@
       fi
 
       # Tier 4 was Crush. Retired 2026-11-06: free credits exhausted, so a call there burned a turn
-      # and failed. Three tiers is the cascade — do not add Crush back without a paid quota (see `.agents/skills/crush`).
+      # and failed. Three tiers is the cascade — do not add Crush back without a paid quota.
       echo "=== [$(date)] ERROR: All agent execution tiers in cascade failed. ===" >&2
       return 1
     }

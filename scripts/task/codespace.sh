@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # scripts/task/codespace.sh — the gh-codespace operations that cost trial and
-# error, written once. Task surface: taskfiles/codespace.yml; procedure and the
-# measured traps: .agents/skills/codespace/SKILL.md.
+# error, written once. Task surface: taskfiles/codespace.yml.
 #
 # Four things here are not obvious, and each one cost a failed attempt:
 #   * `gh codespace ssh` has no -q; the first word after the codespace flag is

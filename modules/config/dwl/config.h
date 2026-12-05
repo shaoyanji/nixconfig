@@ -247,6 +247,7 @@ static const Key keys[] = {
 	{ MODKEY,                      XKB_KEY_t,           spawn,            {.v = termcmd} },
 	{ MODKEY,                      XKB_KEY_Return,      spawn,            {.v = termcmd} },
 	{ MODKEY|WLR_MODIFIER_SHIFT,   XKB_KEY_Return,      spawn,            {.v = termcmd} },
+	{ MODKEY,                      XKB_KEY_a,           spawn,            {.v = menucmd} },
 
 	/* niri: Mod+Q close, Mod+W float, Mod+F fullscreen. In niri Mod+F gives
 	 * the focused column the screen and Mod+Shift+F is the explicit
@@ -256,7 +257,9 @@ static const Key keys[] = {
 	{ MODKEY,                      XKB_KEY_w,           togglefloating,   {0} },
 	{ MODKEY,                      XKB_KEY_f,           togglefullscreen, {0} },
 	{ MODKEY|WLR_MODIFIER_SHIFT,   XKB_KEY_f,           togglefullscreen, {0} },
-	{ MODKEY,                      XKB_KEY_Return,      zoom,             {0} },
+	{ MODKEY|WLR_MODIFIER_SHIFT,   XKB_KEY_z,           zoom,             {0} },
+	{ MODKEY,                      XKB_KEY_bracketleft, incnmaster,       {.i = +1} },
+	{ MODKEY,                      XKB_KEY_bracketright,incnmaster,       {.i = -1} },
 
 	/* niri: Mod+H/L focus column, Mod+J/K workspace down/up */
 	{ MODKEY,                      XKB_KEY_h,           focusstack,       {.i = -1} },
@@ -268,9 +271,10 @@ static const Key keys[] = {
 	{ MODKEY,                      XKB_KEY_i,           viewlast,         {0} },
 	{ MODKEY,                      XKB_KEY_0,           viewlast,         {0} },
 
-	/* niri: Mod+Shift+H/L focus the neighbouring monitor */
+	/* niri: Mod+Shift+H/L focus the neighbouring monitor, Mod+U previous monitor */
 	{ MODKEY|WLR_MODIFIER_SHIFT,   XKB_KEY_h,           focusmon,         {.i = WLR_DIRECTION_LEFT} },
 	{ MODKEY|WLR_MODIFIER_SHIFT,   XKB_KEY_l,           focusmon,         {.i = WLR_DIRECTION_RIGHT} },
+	{ MODKEY,                      XKB_KEY_u,           focusmon,         {.i = WLR_DIRECTION_LEFT} },
 
 	/* niri: Mod+Ctrl+H/L move the column, Mod+Ctrl+J/K move it to the next
 	 * workspace, Mod+Ctrl+Shift+H/L move it to another monitor. */
@@ -294,6 +298,7 @@ static const Key keys[] = {
 	 * visibly does something. */
 	{ MODKEY,                      XKB_KEY_s,           spawn,            SHCMD("dwl-screenshot region") },
 	{ MODKEY,                      XKB_KEY_Print,       spawn,            SHCMD("dwl-screenshot screen") },
+	{ MODKEY|WLR_MODIFIER_SHIFT,   XKB_KEY_w,           spawn,            SHCMD("bountystash-wallpaper --next") },
 
 	/* media keys, as niri binds them */
 	{ 0, XKB_KEY_XF86AudioRaiseVolume, spawn,           {.v = volup} },

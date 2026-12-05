@@ -1,4 +1,4 @@
-# The email archive from a terminal, on the routes and camelCase rule in .agents/skills/mail-archive/SKILL.md
+# The email archive from a terminal, over the mail archive API in docs/email-archive.md
 {pkgs, ...}: let
   mail =
     pkgs.writers.writeBashBin "mail" {

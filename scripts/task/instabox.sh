@@ -2,7 +2,7 @@
 # InstaBox machines over the HTTP API and plain ssh — curl, jq and ssh, no
 # provider CLI and nothing it installs. The key is the one sops already holds
 # (`INSTABOX.API.KEY` in apikeys.yaml); `INSTABOX_API_KEY` overrides it for a
-# host without the keys. Procedure and measured traps: .agents/skills/instabox.
+# host without the keys. Task surface: taskfiles/instabox.yml.
 #
 # Exit: 0 ok · 1 refused (bad key, unknown machine, API error) · 2 usage ·
 # for `exec`/`run`, the command's own status.

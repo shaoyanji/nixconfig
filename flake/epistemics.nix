@@ -541,13 +541,20 @@
     then 2.0
     else 1.0;
 
-  shannonHartley = {
-    bandwidth,
-    snr,
-  }:
-    if bandwidth <= 0.0 || snr <= 0.0
-    then 0.0
-    else bandwidth * qh.log2 (1.0 + snr);
+  shannonHartley = qh.shannonCapacity;
+
+  routeSpeedRank = kind: let
+    row = forKind kind;
+    items =
+      map (v: {
+        id = v.name;
+        bandwidth = routeBandwidth v;
+        snr = snrFor kind v.name;
+        latencyMs = v.cost * 1.0;
+      })
+      row.order;
+  in
+    qh.paretoParityRank {inherit items;};
 
   heartbeatFor = {
     kind,
@@ -701,7 +708,7 @@
 in {
   inherit sources kinds judge table review samples sourceIds kindIds spend;
   inherit evidence evidenceIds noteClaims carries canCarry floorAxes;
-  inherit standingPrior snrFor routeBandwidth shannonHartley heartbeatFor heartbeatTable;
+  inherit standingPrior snrFor routeBandwidth shannonHartley routeSpeedRank heartbeatFor heartbeatTable;
   inherit overrides;
   # The precedence as a function: returns the ids still in force, overturned ones filtered out.
   inForce = ids: ids |> builtins.filter (id: !(overrides ? ${id}));

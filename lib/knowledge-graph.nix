@@ -138,7 +138,7 @@
   # Markdown inline links: the relation a token scan cannot see, and the source
   # of `references`. Only a target that IS a doc becomes an edge, so a stale path
   # cannot invent a node — `checks:docs:links` gates those. Extraction is a split
-  # on `](` (glibc ERE rejects `\]`); traps in `.agents/skills/knowledge-base` §3.
+  # on `](` (glibc ERE rejects `\]`).
   linkTargets = text: let
     parts = lib.splitString "](" text;
   in

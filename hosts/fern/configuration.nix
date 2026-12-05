@@ -59,6 +59,7 @@
   # side of the fork instead of evaluating them behind disabled options.
   profiles.dwlDesktop = {
     enable = true;
+    wallpaperSource = "bountystash";
     renderDrmDevice = "/dev/dri/by-path/pci-0000:04:00.0-render";
     clamshellInternalOutput = "eDP-1";
     clamshellExternalOutput = "DVI-I-1";

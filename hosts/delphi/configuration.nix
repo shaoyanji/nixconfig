@@ -1020,6 +1020,7 @@ in {
     listen-http: 127.0.0.1:8096
     base-url: https://${tailnetHost}:8458
     behind-proxy: true
+    enable-login: true
     cache-file: /var/lib/ntfy/cache.db
     cache-duration: 12h
     attachment-cache-dir: /var/lib/ntfy/attachments
@@ -1030,15 +1031,28 @@ in {
     description = "ntfy push notification server";
     wantedBy = ["multi-user.target"];
     after = ["network.target"];
+    restartTriggers = [config.environment.etc."ntfy/server.yml".source];
     # A push server has to come back on its own; it is not a job that retires.
     unitConfig."X-Fleet-Role" = "daemon";
     serviceConfig = {
       ExecStart = "${lib.getExe pkgs.ntfy-sh} serve --config /etc/ntfy/server.yml";
       ExecStartPost = pkgs.writeShellScript "ntfy-provision" ''
         set -euo pipefail
-        NTFY_PASSWORD="$(cat ${config.sops.secrets."ntfy/fleet-password".path})" \
-          ${lib.getExe pkgs.ntfy-sh} user add --ignore-exists --role=user fleet
-        ${lib.getExe pkgs.ntfy-sh} access fleet fleet read-write
+        ready=0
+        for ((i = 0; i < 50; i++)); do
+          if ${lib.getExe pkgs.curl} -sf http://127.0.0.1:8096/v1/health >/dev/null 2>&1; then
+            ready=1
+            break
+          fi
+          ${pkgs.coreutils}/bin/sleep 0.2
+        done
+        if [ "$ready" -ne 1 ]; then
+          echo "ntfy-provision: /v1/health did not come up on 127.0.0.1:8096" >&2
+          exit 1
+        fi
+        NTFY_PASSWORD="$(${pkgs.coreutils}/bin/cat ${config.sops.secrets."ntfy/fleet-password".path})" \
+          ${lib.getExe pkgs.ntfy-sh} user --config /etc/ntfy/server.yml add --ignore-exists --role=user fleet
+        ${lib.getExe pkgs.ntfy-sh} access --config /etc/ntfy/server.yml fleet fleet read-write
       '';
       User = "ntfy";
       Group = "ntfy";

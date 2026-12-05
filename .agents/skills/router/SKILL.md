@@ -8,15 +8,15 @@ platforms: [linux, darwin]
 metadata:
   hermes:
     tags: ['router', 'mode', 'playbook', 'jev', 'triage', 'discipline']
-    related_skills: ['jevdecide', 'task-plane', 'prove-it-works', 'agents-notes', 'confirm-before-destructive']
+    related_skills: ['jevdecide', 'checks']
 ---
 
 # router: choose the playbook before the first edit
 
 A wrong-shaped turn looks efficient while it runs. This is pstack's
 `/poteto-mode` in this repo's vocabulary: one classification, one playbook, one
-gate. It grants nothing — a destructive step still goes through
-`confirm-before-destructive`, and a decision still belongs to a check.
+gate. It grants nothing — a destructive step still requires explicit operator
+confirmation, and a decision still belongs to a check.
 
 ## The turn, in four moves
 
@@ -66,14 +66,14 @@ and write `jev_called: false`. One call per turn.
 The first cell of a playbook row is a falsifier. If the first read shows a
 different shape, stop, say so and reclassify. A misclassification that repeats
 belongs in the rule table or `assets/labels.json`, not in a memory of the
-incident (`correct`).
+incident.
 
 ## Where the procedure lives
 
 - Playbooks, one row each: `references/playbooks.md`.
 - Labels: `assets/labels.json`, flat, no nesting.
-- Which task answers an intent: `task-plane`; `task help`, `task find:<word>`.
-- The decision lane: `jevdecide`. The evidence rule: `prove-it-works`.
+- Which task answers an intent: `task help`, `task find:<word>`.
+- The decision lane: `jevdecide`.
 - The rule behind the gate: [[flake/policies.nix#router-labels-are-routed]].
 - This page's own budget: `flake/prose-budget.nix`. [[flake/policies.nix#agent-prose-budget]]
 

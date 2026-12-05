@@ -598,6 +598,96 @@
     );
 
   # Agent-facing prose is a cost, not an aesthetic: flake/policies.nix#agent-prose-budget
+  # Unbudgeted skill markdown: flake/policies.nix#skill-references-bounded
+  skillExtraMd =
+    treeFiles
+    |> builtins.filter (p: let
+      r = rel p;
+    in
+      lib.hasPrefix ".agents/skills/" r
+      && lib.hasSuffix ".md" r
+      && !(lib.hasSuffix "/SKILL.md" r));
+  skillExtraViolations =
+    skillExtraMd
+    |> builtins.filter (p: let
+      r = rel p;
+    in
+      !(hasInfix "/references/" r) || lineCount p > 100)
+    |> map (p: "${rel p} (${toString (lineCount p)} lines)");
+
+  # Duplicate skill dirs across .agents/skills and modules/user/ai/skills: flake/policies.nix#no-duplicate-skills
+  agentSkillDirs =
+    root
+    + "/.agents/skills"
+    |> builtins.readDir
+    |> lib.filterAttrs (_: t: t == "directory")
+    |> builtins.attrNames;
+  runtimeSkillDirs =
+    root
+    + "/modules/user/ai/skills"
+    |> builtins.readDir
+    |> lib.filterAttrs (_: t: t == "directory")
+    |> builtins.attrNames;
+  duplicateSkillDirs = agentSkillDirs |> builtins.filter (n: runtimeSkillDirs |> builtins.elem n);
+  allSkillDirs = lib.unique (agentSkillDirs ++ runtimeSkillDirs);
+
+  # No broken .agents/skills/<name> citations outside history/notes/turns: flake/policies.nix#no-broken-skill-refs
+  skillRefScanExts = [".nix" ".md" ".yml" ".yaml" ".sh" ".py" ".tsv"];
+  skillRefMatches = p: let
+    txt = builtins.readFile p;
+    parts = builtins.split "\\.agents/skills/([A-Za-z0-9][A-Za-z0-9_-]*)" txt;
+    names =
+      parts
+      |> builtins.filter builtins.isList
+      |> map builtins.head
+      |> lib.unique;
+  in
+    names |> builtins.filter (n: !(builtins.elem n allSkillDirs));
+  brokenSkillRefs =
+    treeFiles
+    |> builtins.filter (p: let
+      r = rel p;
+    in
+      (skillRefScanExts |> lib.any (ext: lib.hasSuffix ext r))
+      && !(lib.hasPrefix "docs/history/" r)
+      && !(lib.hasPrefix "lib/agent-turns/" r)
+      && r != "AGENTS.nix"
+      && r != "flake/policies.nix")
+    |> lib.concatMap (p:
+      map (n: "${rel p} -> .agents/skills/${n}") (skillRefMatches p));
+
+  # No handoff/todo/experiments markdown under hosts/: flake/policies.nix#no-host-handoff-md
+  hostDisallowedNames = ["HANDOFF.md" "TODO.md" "EXPERIMENTS.md"];
+  hostHandoffMd =
+    treeFiles
+    |> builtins.filter (p: let
+      r = rel p;
+    in
+      lib.hasPrefix "hosts/" r && (hostDisallowedNames |> builtins.elem (builtins.baseNameOf r)))
+    |> map rel;
+
+  # No duplicate living doc basenames outside docs/history/: flake/policies.nix#no-duplicate-doc-names
+  sharedDocNames = ["README.md" "SKILL.md" "DESIGN.md" "SOUL.md" "AGENTS.md" "MANUAL.md"];
+  livingMd =
+    treeFiles
+    |> builtins.filter (p: let
+      r = rel p;
+    in
+      lib.hasSuffix ".md" r
+      && !(lib.hasPrefix "docs/history/" r)
+      && !(sharedDocNames |> builtins.elem (builtins.baseNameOf r)))
+    |> map rel;
+  livingByBase =
+    livingMd
+    |> lib.foldl' (acc: r: let
+      b = builtins.baseNameOf r;
+    in
+      acc // {"${b}" = (acc."${b}" or []) ++ [r];}) {};
+  duplicateDocNames =
+    livingByBase
+    |> lib.filterAttrs (_: ps: builtins.length ps > 1)
+    |> lib.mapAttrsToList (b: ps: "${b}: ${ps |> lib.concatStringsSep ", "}");
+
   lineCount = p: (p |> builtins.readFile |> lib.splitString "\n" |> builtins.length) - 1;
   agentsLines = lineCount (root + "/AGENTS.md");
   skillFiles = treeFiles |> builtins.filter (p: p |> toString |> lib.hasSuffix "/SKILL.md");
@@ -789,6 +879,41 @@
         && budgetDrift == []
         && budgetUnargued == [];
       detail = "corpus ${toString (skillLines + agentsLines)} lines over ${toString (builtins.length budgetedPages)} pages, recorded ${toString proseBudget.total}\n    unrecorded: ${budgetMissing |> lib.concatStringsSep ", "}\n    stale: ${budgetStale |> lib.concatStringsSep ", "}\n    drift: ${budgetDrift |> lib.concatStringsSep ", "}\n    over ${toString proseBudget.argueAbove} without a reason: ${budgetUnargued |> lib.concatStringsSep ", "}";
+    };
+
+    skill-references-bounded = {
+      rule = "No markdown inside `.agents/skills/` may bypass `flake/prose-budget.nix`: nested `AGENTS.md` and `rules/*.md` are forbidden, and every `references/*.md` stays at or under 100 lines.";
+      proof = "every non-SKILL.md markdown file under .agents/skills/ lives in references/ and is <= 100 lines";
+      holds = skillExtraViolations == [];
+      detail = "unbudgeted or oversized skill markdown: ${skillExtraViolations |> lib.concatStringsSep ", "}";
+    };
+
+    no-duplicate-skills = {
+      rule = "A skill has one home: no skill directory name may appear in both `.agents/skills/` and `modules/user/ai/skills/`.";
+      proof = "disjoint directory names between .agents/skills/ and modules/user/ai/skills/";
+      holds = duplicateSkillDirs == [];
+      detail = "duplicate skill dirs: ${duplicateSkillDirs |> lib.concatStringsSep ", "}";
+    };
+
+    no-broken-skill-refs = {
+      rule = "Every `.agents/skills/<name>` citation in living code, taskfiles, scripts, or docs must resolve to an existing skill in `.agents/skills/` or `modules/user/ai/skills/`.";
+      proof = "all .agents/skills/<name> references outside docs/history/, AGENTS.nix, and lib/agent-turns/ resolve";
+      holds = brokenSkillRefs == [];
+      detail = "broken skill ref(s): ${brokenSkillRefs |> lib.concatStringsSep ", "}";
+    };
+
+    no-host-handoff-md = {
+      rule = "No `HANDOFF.md`, `TODO.md`, or `EXPERIMENTS.md` under `hosts/`: per-host deploy notes live in `.agents/deploy/hosts/<h>.md`, decisions in `AGENTS.nix`, and handoffs in xs turns.";
+      proof = "hosts/** contains no HANDOFF.md, TODO.md, or EXPERIMENTS.md";
+      holds = hostHandoffMd == [];
+      detail = "disallowed host markdown: ${hostHandoffMd |> lib.concatStringsSep ", "}";
+    };
+
+    no-duplicate-doc-names = {
+      rule = "Living documents outside `docs/history/` do not duplicate another document's basename (except index/persona files README, SKILL, DESIGN, SOUL, AGENTS, MANUAL).";
+      proof = "unique basenames across tracked non-history markdown files";
+      holds = duplicateDocNames == [];
+      detail = "duplicate doc basenames: ${duplicateDocNames |> lib.concatStringsSep "; "}";
     };
     router-labels-are-routed = {
       rule = "A router label is a route, not a procedure: its row in `.agents/skills/router/references/playbooks.md` names the read to run and the gate that ends the turn, and the row never restates what the taskfile already does. The label set (`assets/labels.json`) and the rows are the same fact in two files, so they are gated against each other — a label with no row is a request the router accepts and cannot dispatch. Neither file may grow into a playbook library: the procedure is the task.";

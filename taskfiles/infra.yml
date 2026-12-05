@@ -1239,7 +1239,7 @@ tasks:
         done
 
   microvm:start:
-    desc: "Start a declarative microVM guest and wait for ssh (NAME=sandbox|slides)"
+    desc: "Start a declarative microVM guest and wait for ssh — retired shape, no host declares one"
     summary: >
       `microvm@<name>` then a wait on the CONDITION, not a fixed sleep: ssh answers
       for the guest once systemd is up. WAIT=180 because a guest on a host without
@@ -1262,7 +1262,7 @@ tasks:
         exit 1
 
   microvm:stop:
-    desc: "Stop a declarative microVM guest (NAME=sandbox|slides)"
+    desc: "Stop a declarative microVM guest — retired shape, no host declares one"
     requires:
       vars: [NAME]
     cmds:

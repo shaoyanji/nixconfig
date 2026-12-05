@@ -8,9 +8,179 @@
 }: let
   cfg = config.programs.zeroclaw-user;
   tomlFormat = pkgs.formats.toml {};
-  configTemplate = tomlFormat.generate "zeroclaw-config.toml" (
+  baseConfigTemplate = tomlFormat.generate "zeroclaw-base-config.toml" (
     lib.recursiveUpdate baseSettings cfg.settings
   );
+  hasExplicitPrimaryProvider =
+    (cfg.settings ? agents)
+    && (cfg.settings.agents ? primary)
+    && (cfg.settings.agents.primary ? model_provider);
+  hermesCompiled =
+    pkgs.runCommand "zeroclaw-hermes-compiled" {
+      nativeBuildInputs = [
+        (pkgs.python3.withPackages (ps: [ps.pyyaml]))
+      ];
+    } ''
+      mkdir -p "$out"
+      python3 - ${./hermes-persona/config.yaml} ${baseConfigTemplate} ${lib.boolToString hasExplicitPrimaryProvider} "$out" <<'PY'
+      import json
+      import os
+      import re
+      import sys
+      import tomllib
+      from urllib.parse import urlparse
+      import yaml
+
+      hermes_path, base_toml_path, has_explicit_primary, out_dir = sys.argv[1:5]
+      explicit_primary = has_explicit_primary == "true"
+
+      with open(hermes_path, "r", encoding="utf-8") as f:
+          hermes = yaml.safe_load(f) or {}
+
+      with open(base_toml_path, "rb") as f:
+          base_cfg = tomllib.load(f)
+
+      builtin_map = {
+          "nvidia": ("https://integrate.api.nvidia.com/v1", "NVIDIA_API_KEY"),
+          "openrouter": ("https://openrouter.ai/api/v1", "OPENROUTER_API_KEY"),
+      }
+      host_slugs = {
+          "api.orcarouter.ai": "orcarouter",
+          "api.openference.com": "openference",
+          "api.runcrate.ai": "runcrate",
+          "attested.lebrel.ai": "lebrel",
+          "api.experientiallabs.ai": "explabs",
+          "api.tokenrouter.com": "tokenrouter",
+          "integrate.api.nvidia.com": "nvidia",
+          "openrouter.ai": "openrouter",
+          "aihubmix.com": "aihubmix",
+          "llm.onerouter.pro": "infron",
+          "cheapllm.shop": "cheapllm",
+          "crowllm.com": "crow",
+          "api.apisfreellm.com": "apisfree",
+          "api.sailresearch.com": "sail",
+          "api.hiapi.ai": "hiapi",
+      }
+      context_windows = {
+          "orcarouter": 1048576,
+          "openference": 1048576,
+          "runcrate": 1048576,
+          "lebrel": 1048576,
+          "explabs": 1050000,
+          "tokenrouter": 1048576,
+          "nvidia": 1048576,
+          "openrouter": 1024000,
+          "aihubmix": 262144,
+          "infron": 256000,
+          "cheapllm": 1048576,
+          "crow": 262144,
+          "apisfree": 32768,
+          "sail": 1048576,
+          "hiapi": 1048576,
+      }
+
+      aliases = []
+      custom_models = {}
+      env_bindings = []
+      counts = {}
+
+      for entry in hermes.get("fallback_providers") or []:
+          if not isinstance(entry, dict):
+              continue
+          provider = str(entry.get("provider", "")).strip().lower()
+          model = str(entry.get("model", "")).strip()
+          if not provider or not model:
+              continue
+          # Exclude Hermes OAuth primary/fallback lanes (Nous Portal OAuth).
+          if provider == "nous" or provider.endswith("-oauth"):
+              continue
+          if provider in builtin_map:
+              uri, key_env = builtin_map[provider]
+              static_key = ""
+          else:
+              uri = str(entry.get("base_url", "")).strip()
+              key_env = str(entry.get("key_env", "")).strip()
+              static_key = str(entry.get("api_key", "")).strip()
+          if not uri:
+              continue
+
+          host = (urlparse(uri).hostname or provider).lower()
+          base_slug = host_slugs.get(host, re.sub(r"[^a-z0-9]+", "_", host).strip("_"))
+          counts[base_slug] = counts.get(base_slug, 0) + 1
+          alias = base_slug if counts[base_slug] == 1 else f"{base_slug}_{counts[base_slug]}"
+          aliases.append(alias)
+
+          spec = {
+              "uri": uri,
+              "model": model,
+              "timeout_secs": 180,
+              "context_window": context_windows.get(base_slug, 262144),
+              "native_tools": True,
+          }
+          if static_key:
+              spec["api_key"] = static_key
+          custom_models[alias] = spec
+          if key_env:
+              env_bindings.append((f"ZEROCLAW_providers__models__custom__{alias}__api_key", key_env))
+
+      if not aliases:
+          raise SystemExit("hermes-persona/config.yaml produced zero non-OAuth fallback lanes")
+
+      if len(aliases) > 1:
+          custom_models[aliases[0]]["fallback"] = [f"custom.{a}" for a in aliases[1:]]
+
+      existing_custom = base_cfg.get("providers", {}).get("models", {}).get("custom", {})
+      existing_keys = set(existing_custom.keys()) if isinstance(existing_custom, dict) else set()
+
+      with open(base_toml_path, "r", encoding="utf-8") as f:
+          base_text = f.read()
+
+      if not explicit_primary:
+          base_text = base_text.replace(
+              'model_provider = "__HERMES_PRIMARY__"',
+              f'model_provider = "custom.{aliases[0]}"',
+          )
+
+      def toml_val(v):
+          if isinstance(v, bool):
+              return "true" if v else "false"
+          if isinstance(v, int):
+              return str(v)
+          if isinstance(v, str):
+              return json.dumps(v)
+          if isinstance(v, list):
+              return "[" + ", ".join(toml_val(x) for x in v) + "]"
+          raise TypeError(f"unsupported TOML value: {v!r}")
+
+      sections = [base_text.rstrip(), ""]
+      for alias in aliases:
+          if alias in existing_keys:
+              continue
+          spec = custom_models[alias]
+          sections.append(f"[providers.models.custom.{alias}]")
+          for key, val in spec.items():
+              sections.append(f"{key} = {toml_val(val)}")
+          sections.append("")
+
+      with open(os.path.join(out_dir, "config.toml"), "w", encoding="utf-8") as f:
+          f.write("\n".join(sections))
+
+      sh_lines = []
+      for target_var, src_var in env_bindings:
+          sh_lines.append(f'set -- "$@" "{target_var}=''${{{src_var}:-}}"')
+      sh_lines.append('set -- "$@" "ZEROCLAW_decision_models__jev__api_key=''${TYPESAFE_API_KEY:-}"')
+      with open(os.path.join(out_dir, "provider-env.sh"), "w", encoding="utf-8") as f:
+          f.write("\n".join(sh_lines) + "\n")
+
+      all_aliases = list(aliases)
+      for k in sorted(existing_keys):
+          if k not in all_aliases:
+              all_aliases.append(k)
+      with open(os.path.join(out_dir, "aliases.txt"), "w", encoding="utf-8") as f:
+          f.write("\n".join(f"custom.{a}" for a in all_aliases) + "\n")
+      PY
+    '';
+  configTemplate = "${hermesCompiled}/config.toml";
   tmuxSocket = "${cfg.dataDir}/runtime/agent-tmux.sock";
   xsCurlHome = "${cfg.dataDir}/curl-home";
   fleetWorkerSkill = pkgs.writeText "fleet-worker-plane-SKILL.md" ''
@@ -1281,47 +1451,9 @@
     };
   };
 
-  # Mirror origin/main:modules/user/ai/hermes-persona/config.yaml. Hermes is
-  # the fleet's probed-chain record; do not invent a different order here.
-  # ZeroClaw fallback shape is not Hermes' per-entry suffix shape: only the
-  # primary alias carries the complete ordered fallback list, and fallback
-  # aliases stay terminal. ZeroClaw recursively descends each alias's own
-  # fallback list; copying suffixes into every lane creates repeated nested
-  # provider construction, hits MAX_FALLBACK_DEPTH, and can stall the first
-  # daemon turn while it repeatedly warms duplicate connection pools.
-  #
-  # Tool-protocol invariant: this chain must stay uniform-native. ZeroClaw's
-  # ReliableModelProvider ANDs `supports_native_tools` across every fallback
-  # candidate (crates/zeroclaw-providers/src/reliable.rs), so a single
-  # `native_tools = false` entry silently degrades the WHOLE chain to the
-  # prompt-guided text protocol — and the DeepSeek/Qwen-family models on these
-  # endpoints answer that protocol with their own trained DSML markup
-  # (`<|DSML|invoke ...>`), which ZeroClaw does not parse: parsed_tool_calls=0
-  # (measured live Telegram turn 2026-11-28T16:32:03Z on runcrate). The
-  # `custom` family also defaults native tools OFF, so the explicit `true`
-  # below is load-bearing, never decorative. Probed 2026-11-28 with a direct
-  # OpenAI-compatible `tools` request per endpoint: runcrate, lebrel, explabs,
-  # nvidia, openrouter, crow, apisfree and sail all returned native
-  # `tool_calls` with finish_reason `tool_calls`. tokenrouter (403
-  # IP_NOT_ALLOWED from lumi) and infron (429 daily cap) could not be probed;
-  # both are OpenAI-compatible routers, and an endpoint that genuinely rejects
-  # the tools schema fails the candidate with HTTP 400, which the chain
-  # treats as a fallback signal — a safe degradation, unlike text mode.
-  # Never mix: a text-only provider may only join this chain if it is removed
-  # again, or every entry flips together.
-  providerOrder = [
-    "custom.openference"
-    "custom.runcrate"
-    "custom.lebrel"
-    "custom.explabs"
-    "custom.tokenrouter"
-    "custom.nvidia"
-    "custom.openrouter"
-    "custom.crow"
-    "custom.infron"
-    "custom.apisfree"
-    "custom.sail"
-  ];
+  # Provider aliases are compiled directly from ./hermes-persona/config.yaml
+  # (excluding Nous OAuth) in `hermesCompiled` above, keeping `native_tools = true`
+  # uniform across the chain and `fallback` only on the primary alias.
   # Intrinsic daemon defaults. `settings` is only the host/operator override
   # layer: a TOML option value is not a recursive merge primitive, so putting
   # these defaults inside the option default lets one nested override replace
@@ -1329,92 +1461,17 @@
   baseSettings = {
     schema_version = 4;
 
-    providers.models = {
-      # Main: custom.openference (DeepSeek-V4.1-Flash-1017-Free), PONG-proved; expiry in hermes config.yaml. See flake/policies.nix#nix-comments-are-pointers.
-      custom.openference = {
-        uri = "https://api.openference.com/v1";
-        model = "DeepSeek-V4.1-Flash-1017-Free";
-        timeout_secs = 180;
-        context_window = 1048576;
-        native_tools = true;
-        fallback = lib.drop 1 providerOrder;
-      };
-      custom.runcrate = {
-        uri = "https://api.runcrate.ai/v1";
-        model = "deepseek-ai/DeepSeek-V4.1-Flash";
-        timeout_secs = 180;
-        context_window = 1048576;
-        native_tools = true;
-        fallback = lib.drop 1 providerOrder;
-      };
-      custom.lebrel = {
-        uri = "https://attested.lebrel.ai/v1";
-        model = "lebrel/deepseek-v4.1-flash-uncensored";
-        timeout_secs = 180;
-        context_window = 1048576;
-        native_tools = true;
-      };
-      custom.explabs = {
-        uri = "https://api.experientiallabs.ai/v1";
-        model = "gpt-6-luna";
-        timeout_secs = 180;
-        context_window = 1050000;
-        native_tools = true;
-      };
-      custom.tokenrouter = {
-        uri = "https://api.tokenrouter.com/v1";
-        model = "deepseek/deepseek-v4.1-flash-1017-free";
-        timeout_secs = 180;
-        context_window = 1048576;
-        native_tools = true;
-      };
-      custom.nvidia = {
-        uri = "https://integrate.api.nvidia.com/v1";
-        model = "nvidia/nemotron-3.5-super-vl-120b-a12b";
-        timeout_secs = 180;
-        context_window = 1048576;
-        native_tools = true;
-      };
-      custom.openrouter = {
-        uri = "https://openrouter.ai/api/v1";
-        model = "baidu/ernie-5.5-flash-preview:free";
-        timeout_secs = 180;
-        context_window = 1024000;
-        native_tools = true;
-      };
-      custom.crow = {
-        uri = "https://crowllm.com/v1";
-        model = "nemotron-3-ultra-550b-a55b-uncensored:free";
-        fallback_models = [
-          "crow-roleplay:free"
-          "laguna-xs-2.1-uncensored:free"
-        ];
-        timeout_secs = 180;
-        context_window = 262144;
-        native_tools = true;
-      };
-      custom.infron = {
-        uri = "https://llm.onerouter.pro/v1";
-        model = "qwen/qwen3.8-27b:free";
-        timeout_secs = 180;
-        context_window = 256000;
-        native_tools = true;
-      };
-      custom.apisfree = {
-        uri = "https://api.apisfreellm.com/v1";
-        model = "free-ai";
-        api_key = "free";
-        timeout_secs = 180;
-        context_window = 32768;
-        native_tools = true;
-      };
-      custom.sail = {
-        uri = "https://api.sailresearch.com/v1";
-        model = "deepseek-ai/DeepSeek-V4.1-Flash-1017";
-        timeout_secs = 180;
-        context_window = 1048576;
-        native_tools = true;
-      };
+    # Native ZeroClaw System One decision model: exclusively TypeSafe Jev
+    # (no Laya or custom fallback). Heuristic keyword query_classification stays off.
+    decision_models.jev = {
+      provider = "jev";
+      base_url = "https://api.typesafe.ai";
+      model = "jev-latest";
+    };
+
+    query_classification = {
+      enabled = false;
+      rules = [];
     };
 
     gateway = {
@@ -1437,7 +1494,7 @@
     };
 
     agents.primary = {
-      model_provider = "custom.openference";
+      model_provider = "__HERMES_PRIMARY__";
       runtime_profile = "lumi";
       risk_profile = "yolo";
       channels = ["telegram.home"];
@@ -1795,9 +1852,9 @@
           case "$path" in
             agents.primary.model_provider)
               case "$value" in
-                custom.openference|custom.runcrate|custom.lebrel|custom.explabs|custom.tokenrouter|custom.nvidia|custom.openrouter|custom.crow|custom.infron|custom.apisfree|custom.sail) return 0 ;;
-                *) return 1 ;;
+                *$'\n'*) return 1 ;;
               esac
+              ${pkgs.gnugrep}/bin/grep -Fxq -- "$value" ${hermesCompiled}/aliases.txt
               ;;
             runtime_profiles.lumi.max_tool_iterations) in_range "$value" 1 40 ;;
             runtime_profiles.lumi.max_actions_per_hour) in_range "$value" 1 100 ;;
@@ -1814,8 +1871,9 @@
         }
 
         print_paths() {
+          allowed_providers="$(${pkgs.coreutils}/bin/paste -sd '|' ${hermesCompiled}/aliases.txt)"
+          printf 'agents.primary.model_provider = %s\n' "$allowed_providers"
           cat <<'PATHS'
-    agents.primary.model_provider = custom.openference|custom.runcrate|custom.lebrel|custom.explabs|custom.tokenrouter|custom.nvidia|custom.openrouter|custom.crow|custom.infron|custom.apisfree|custom.sail
     runtime_profiles.lumi.max_tool_iterations = 1..40
     runtime_profiles.lumi.max_actions_per_hour = 1..100
     runtime_profiles.lumi.max_cost_per_day_cents = 0..100
@@ -1998,7 +2056,7 @@
     ${configRenderer} ${configTemplate} ${lib.escapeShellArg cfg.dataDir}/config.toml
     ${selfConfig}/bin/zeroclaw-self-config apply
 
-    exec ${pkgs.coreutils}/bin/env -i \
+    set -- \
       HOME="$HOME" \
       USER="''${USER:-devji}" \
       SHELL=/bin/bash \
@@ -2008,18 +2066,12 @@
       XDG_STATE_HOME=${lib.escapeShellArg cfg.dataDir}/state \
       CURL_HOME=${lib.escapeShellArg xsCurlHome} \
       FIRECRAWL_API_KEY=local-loopback \
-      ZEROCLAW_providers__models__custom__openference__api_key="''${OPENFERENCE_API_KEY:-}" \
-      ZEROCLAW_providers__models__custom__runcrate__api_key="''${RUNCRATE_API_KEY:-}" \
-      ZEROCLAW_providers__models__custom__lebrel__api_key="''${LEBREL_API_KEY:-}" \
-      ZEROCLAW_providers__models__custom__explabs__api_key="''${EXPLABS_API_KEY:-}" \
-      ZEROCLAW_providers__models__custom__tokenrouter__api_key="''${TOKENROUTER_API_KEY:-}" \
-      ZEROCLAW_providers__models__custom__infron__api_key="$INFRON_API_KEY" \
-      ZEROCLAW_providers__models__custom__crow__api_key="''${CROWLLM_API_KEY:-}" \
-      ZEROCLAW_providers__models__custom__sail__api_key="''${SAIL_API_KEY:-}" \
-      ZEROCLAW_providers__models__custom__nvidia__api_key="''${NVIDIA_API_KEY:-}" \
-      ZEROCLAW_providers__models__custom__openrouter__api_key="''${OPENROUTER_API_KEY:-}" \
       ZEROCLAW_web_search__tavily_api_key="''${TAVILY_API_KEY:-}" \
-      ZEROCLAW_channels__telegram__home__bot_token="$ZEROCLAW_TELEGRAM_BOT_TOKEN" \
+      ZEROCLAW_channels__telegram__home__bot_token="$ZEROCLAW_TELEGRAM_BOT_TOKEN"
+
+    . ${hermesCompiled}/provider-env.sh
+
+    exec ${pkgs.coreutils}/bin/env -i "$@" \
       ${cfg.package}/bin/zeroclaw --config-dir ${lib.escapeShellArg cfg.dataDir} daemon --host 127.0.0.1 --port 42617
   '';
 in {

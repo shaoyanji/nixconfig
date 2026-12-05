@@ -902,6 +902,20 @@
       detail = "broken skill ref(s): ${brokenSkillRefs |> lib.concatStringsSep ", "}";
     };
 
+    zeroclaw-follows-hermes-and-jev = {
+      rule = "ZeroClaw compiles its native provider endpoints from Hermes' non-OAuth fallback chain (`modules/user/ai/hermes-persona/config.yaml`, excluding Nous OAuth), configures ZeroClaw's native `[decision_models.jev]` exclusively to TypeSafe Jev (no Laya, no Go proxy shim), and keeps heuristic `query_classification` disabled.";
+      proof = "modules/user/ai/zeroclaw.nix compiles providers.models.custom.* directly from hermes-persona/config.yaml without buildGoModule, sets decision_models.jev.provider = \"jev\", and disables query_classification";
+      holds =
+        has "modules/user/ai/zeroclaw.nix" "./hermes-persona/config.yaml"
+        && has "modules/user/ai/zeroclaw.nix" "provider == \"nous\""
+        && has "modules/user/ai/zeroclaw.nix" "decision_models.jev = {"
+        && has "modules/user/ai/zeroclaw.nix" "provider = \"jev\";"
+        && has "modules/user/ai/zeroclaw.nix" "query_classification = {"
+        && !(has "modules/user/ai/zeroclaw.nix" "buildGoModule")
+        && !(has "modules/user/ai/zeroclaw.nix" "provider = \"laya\"");
+      detail = "ZeroClaw must compile endpoints from hermes-persona/config.yaml without OAuth or a Go shim, use native decision_models.jev (TypeSafe Jev only), and disable query_classification";
+    };
+
     no-host-handoff-md = {
       rule = "No `HANDOFF.md`, `TODO.md`, or `EXPERIMENTS.md` under `hosts/`: per-host deploy notes live in `.agents/deploy/hosts/<h>.md`, decisions in `AGENTS.nix`, and handoffs in xs turns.";
       proof = "hosts/** contains no HANDOFF.md, TODO.md, or EXPERIMENTS.md";

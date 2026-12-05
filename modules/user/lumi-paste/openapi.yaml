@@ -1,0 +1,190 @@
+openapi: 3.1.0
+info:
+  title: lumi-paste
+  version: 1.0.0
+  description: >-
+    An authenticated paste drop on lumi.bountystash.com, written for one real
+    user before any hypothetical many: the fleet operator and the agents that
+    work across this fleet's hosts. Their recurring need is moving a slab of
+    text — a log excerpt, a config diff, a letter draft — between machines and
+    sessions that share no filesystem, often from networks where the tailnet
+    is unavailable but the public edge is not. Every alternative is wrong in a
+    measured way: a git round-trip is minutes of ceremony for a disposable
+    artifact, the vault is curated memory rather than scratch, and a public
+    paste bin leaks fleet content to a third party. One table, one process,
+    one port is the honest size of that need on a 960 MiB host; a read-later
+    queue or shortener would be a second product wearing the first one's
+    budget. Everything except /v1/healthz requires a bearer token; the
+    credential travels in the Authorization header and never in a URL, so it
+    cannot leak through access logs, browser history or referrer headers.
+  contact:
+    name: fleet operator
+servers:
+  - url: https://lumi.bountystash.com
+    description: Public edge (cloudflared → traefik → service)
+  - url: http://127.0.0.1:8082
+    description: Loopback listener, direct
+paths:
+  /v1/healthz:
+    get:
+      operationId: healthz
+      summary: Liveness and storage state
+      description: Unauthenticated by design — the edge probe must answer before any credential exists.
+      security: []
+      responses:
+        "200":
+          description: Service is up; reports paste count and database size.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, pastes, db_bytes]
+                properties:
+                  ok: {type: boolean, const: true}
+                  pastes: {type: integer, minimum: 0}
+                  db_bytes: {type: integer, minimum: 0}
+  /v1/pastes:
+    post:
+      operationId: createPaste
+      summary: Store a paste
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [content]
+              properties:
+                content:
+                  type: string
+                  maxLength: 65536
+                  description: The paste body, UTF-8. Hard ceiling 64 KiB.
+                title:
+                  type: string
+                  maxLength: 200
+      responses:
+        "201":
+          description: Created. Location header carries the read URL.
+          headers:
+            Location:
+              schema: {type: string}
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, created_at, bytes]
+                properties:
+                  id: {type: string, pattern: "^[a-z2-7]{8}$"}
+                  created_at: {type: string, format: date-time}
+                  bytes: {type: integer}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "413": {$ref: "#/components/responses/TooLarge"}
+    get:
+      operationId: listPastes
+      summary: List paste metadata, newest first
+      parameters:
+        - name: limit
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+      responses:
+        "200":
+          description: Metadata only — never content — so a list call cannot leak a paste into a log.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [pastes]
+                properties:
+                  pastes:
+                    type: array
+                    items: {$ref: "#/components/schemas/PasteMeta"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+  /v1/pastes/{id}:
+    get:
+      operationId: readPaste
+      summary: Read a paste back
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, pattern: "^[a-z2-7]{8}$"}
+      responses:
+        "200":
+          description: The paste.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/PasteMeta"
+                  - type: object
+                    required: [content]
+                    properties:
+                      content: {type: string}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "404": {$ref: "#/components/responses/NotFound"}
+    delete:
+      operationId: deletePaste
+      summary: Delete a paste
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, pattern: "^[a-z2-7]{8}$"}
+      responses:
+        "204": {description: Deleted — or never existed; delete is idempotent by design.}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+  /v1/openapi.yaml:
+    get:
+      operationId: openapiDoc
+      summary: This document
+      security: []
+      responses:
+        "200":
+          description: The OpenAPI 3.1 contract, served verbatim from the file the repo pins.
+          content:
+            application/yaml:
+              schema: {type: string}
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: "Token read from sops at service start; sent as the Authorization bearer header, never in a URL."
+  schemas:
+    PasteMeta:
+      type: object
+      required: [id, title, bytes, created_at]
+      properties:
+        id: {type: string, pattern: "^[a-z2-7]{8}$"}
+        title: {type: string}
+        bytes: {type: integer}
+        created_at: {type: string, format: date-time}
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: {type: string}
+  responses:
+    BadRequest:
+      description: Malformed JSON or missing/oversized fields.
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+    Unauthorized:
+      description: Missing or wrong bearer token. WWW-Authenticate header present.
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+    NotFound:
+      description: No paste with that id.
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+    TooLarge:
+      description: Body beyond the 64 KiB request ceiling.
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+security:
+  - bearerAuth: []

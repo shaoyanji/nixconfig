@@ -297,6 +297,7 @@ in {
   # otherwise unused Morrow bot for the first incarnation; rotate this secret name
   # when a purpose-built @lumi bot is created.
   sops.secrets."ai-services-shared-env" = {};
+  sops.secrets."lumi-paste-token" = {};
   sops.secrets."morrow-telegram" = {};
   sops.templates."zeroclaw-lumi.env" = {
     mode = "0400";
@@ -460,6 +461,13 @@ in {
           middlewares:
             - security-headers
           service: lumi-site
+        lumi-paste:
+          rule: "Host(`lumi.bountystash.com`) && PathPrefix(`/v1`)"
+          entryPoints:
+            - web
+          middlewares:
+            - security-headers
+          service: lumi-paste
       middlewares:
         security-headers:
           headers:
@@ -471,6 +479,10 @@ in {
           loadBalancer:
             servers:
               - url: "http://127.0.0.1:8081"
+        lumi-paste:
+          loadBalancer:
+            servers:
+              - url: "http://127.0.0.1:8082"
   '';
 
   services.fleetSentinelPush = {
@@ -519,6 +531,28 @@ in {
       Restart = "always";
       RestartSec = 2;
       MemoryMax = "32M";
+      NoNewPrivileges = true;
+      PrivateTmp = true;
+    };
+    Install.WantedBy = ["default.target"];
+  };
+
+  systemd.user.services.lumi-paste = {
+    Unit = {
+      Description = "lumi-paste — authenticated paste drop behind lumi.bountystash.com/v1";
+      StartLimitIntervalSec = 300;
+      StartLimitBurst = 5;
+    };
+    Service = {
+      ExecStart = "${pkgs.python3}/bin/python3 ${../modules/user/lumi-paste/server.py}";
+      Environment = [
+        "PASTE_TOKEN_FILE=${config.sops.secrets."lumi-paste-token".path}"
+        "PASTE_SPEC=${../modules/user/lumi-paste/openapi.yaml}"
+        "PASTE_DB=${config.xdg.stateHome}/lumi-paste/pastes.sqlite"
+      ];
+      Restart = "always";
+      RestartSec = 2;
+      MemoryMax = "48M";
       NoNewPrivileges = true;
       PrivateTmp = true;
     };

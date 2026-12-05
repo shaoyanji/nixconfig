@@ -13,7 +13,7 @@ certificate, no client configuration.
 | Front vhost (`:80`, always on) | `services.nginx.virtualHosts.steam-cache` — `modules/services/steam-cache.nix` |
 | Cache process (`127.0.0.1:8081`) | `systemd.services.steam-cache`, cache root `/mnt/flash-cache/steam-cache` |
 | DNS steering (**on**: `content` since 2026-11-09) | `services.steamCache.dnsmasqLines`, spliced by `hosts/frieren/dns.nix` |
-| Health | gatus endpoint `steam cache` → `http://127.0.0.1:8081/__health` |
+| Health | `/__health` is loopback-only — the prefill units enforce it as `ExecCondition`; no outside probe can carry it (delphi's `services.fleetMonitors` excludes it by design), so the fleet signal is the sentinel ledger's `prefill` projection in `/sentinel/status.json` — frieren's gatus retired 2026-11-04 |
 
 ## Steering, and the shape that broke matchmaking
 

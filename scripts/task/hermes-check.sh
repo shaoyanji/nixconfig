@@ -224,7 +224,11 @@ if [ ! -r "$rendered" ]; then
   skip "$rendered not readable (sops not rendered on this host)"
 elif command -v hermes-env-sync >/dev/null 2>&1; then
   if drift="$(hermes-env-sync --check 2>&1)"; then
-    ok "$dotenv matches $rendered (+ $(wc -l <"$home/.hermes/.env.local" 2>/dev/null || echo 0) local key(s))"
+    local_keys=0
+    if [ -f "$home/.hermes/.env.local" ]; then
+      local_keys="$(wc -l <"$home/.hermes/.env.local" 2>/dev/null || echo 0)"
+    fi
+    ok "$dotenv matches $rendered (+ $local_keys local key(s))"
   else
     bad "credential file drifted: $drift"
   fi

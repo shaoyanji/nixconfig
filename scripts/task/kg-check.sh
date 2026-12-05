@@ -74,7 +74,7 @@ flush_checks() {
 
 echo "== schema =="
 
-idea_files="$(ls "$REPO"/ideas/*.md 2>/dev/null | wc -l | tr -d ' ')"
+idea_files="$( (ls "$REPO"/ideas/*.md 2>/dev/null || true) | wc -l | tr -d ' ')"
 if schema_report=$(python3 - "$G" "$idea_files" <<'PYSCHEMA'
 import json
 import sys

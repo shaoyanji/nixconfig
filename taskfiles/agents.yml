@@ -638,12 +638,13 @@ tasks:
     summary: >
       scripts/task/panes-rebuild.sh — `[panes]` in inventory.toml, compiled to
       `.#inventory.panes`: window order, agent and host per window, and the tmux
-      session a remote one attaches to (`-A`). A window gets a target only when
-      exactly one host claims its address, so `plan` (default, exit 0) prints one
-      unambiguous target each, or UNPROVEN with the measured reason. `APPLY=1`
-      checks the target answers the roster's hostname, builds the session, and
-      reports each pane BUSY / IDLE / DEAD via pane-watch.sh. Exits: 1 pane dead,
-      3 alive, 4 wrong host, 5 unproven window, 6 target answers another host.
+      session a remote one attaches to. A target exists only when one host claims
+      its address, so `plan` prints it, or UNPROVEN with the reason. `APPLY=1`
+      checks the target's hostname, builds the session, and reports each pane
+      BUSY / IDLE / DEAD via pane-watch.sh. A window recorded `absent` prints why
+      and is SKIPPED, never created; its address and jump stay recorded. Exits:
+      1 pane dead, 3 alive, 4 wrong host, 5 unproven, 6 target answers another
+      host.
     vars:
       MODE: '{{.MODE | default "plan"}}'
       APPLY: '{{.APPLY | default "0"}}'

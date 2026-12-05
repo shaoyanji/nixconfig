@@ -281,6 +281,7 @@ in {
     ./minyx-keeper.nix
     ./needle-router.nix
     ./paperless.nix
+    ./status.nix
     ./vaultwarden.nix
     ./zettel-graph.nix
     self.modules."profiles.base-node"

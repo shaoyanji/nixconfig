@@ -222,6 +222,7 @@ keeps one line per rule, so a reader knows what exists without loading it.
 - A released session is not a dead pane.
 - Visible task text is not proof of submission.
 - A detached session silently drops pastes and send-keys.
+- An unattended ssh to a fleet node stops at Tailscale SSH's check: a pane's remote read is asserted.
 - A devin pane can vanish with no crash: its REPL exits after a long idle.
 - Delphi over ssh can ignore the first Enter.
 - Do not re-paste when the text landed.

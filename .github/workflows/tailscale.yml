@@ -124,9 +124,11 @@ jobs:
       - name: Guard against stale deployment rerun
         if: github.event_name == 'push'
         run: |
-          main_sha="$(git ls-remote origin refs/heads/main | awk '{print $1}')"
-          if [ -z "$main_sha" ] || [ "$main_sha" != "$GITHUB_SHA" ]; then
-            echo "::error::Refusing to apply stale commit ${GITHUB_SHA}; origin/main is currently ${main_sha:-unknown}."
+          git fetch --no-tags --depth=1 origin refs/heads/main
+          head_blob="$(git rev-parse HEAD:modules/config/tailnet-policy.hujson)"
+          main_blob="$(git rev-parse FETCH_HEAD:modules/config/tailnet-policy.hujson)"
+          if [ "$head_blob" != "$main_blob" ]; then
+            echo "::error::Refusing to apply stale policy blob ${head_blob}; origin/main currently has ${main_blob}."
             exit 1
           fi
 

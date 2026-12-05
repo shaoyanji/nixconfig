@@ -42,10 +42,11 @@ write_bearer=${APPS_WRITE_BEARER:-}
 board_bearer() {
   # paths.sh is the one file that names the secrets file, and sops holds the only
   # copy of the key. Silence on failure: the refused write reports the 403.
-  local lib
-  lib="$(dirname "${BASH_SOURCE[0]}")/lib/paths.sh"
-  [ -r "$lib" ] || return 1
-  ( . "$lib" && secret_get '["appflow-board-bearer"]' )
+  [ -r "$(dirname "${BASH_SOURCE[0]}")/lib/paths.sh" ] || return 1
+  (
+    . "$(dirname "${BASH_SOURCE[0]}")/lib/paths.sh"
+    secret_get '["appflow-board-bearer"]'
+  )
 }
 write_post() {
   local auth=() out code

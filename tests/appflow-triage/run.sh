@@ -267,7 +267,39 @@ if not verdict or verdict[:2] != ("digest", "none"):
 else:
     print("ok    Malt opportunity match is digest")
 
-total = len(cases) + len(stages) + 1 + len(questions) + 1 + 1 + 1
+# The Gumloop assistant's daily digest was a declared pointer, which is how a
+# machine's summary got a place in a person's queue every morning. A digest is
+# archived and counted, so the tier is `digest` and nobody owns it.
+verdict = triage.classify_rules(
+    {
+        "sender": "Gumball <gumball@gumloop.ai>",
+        "subject": "Daily digest: three things worth a look",
+        "labels": [],
+    },
+    set(),
+)
+if not verdict or verdict[:2] != ("digest", "none"):
+    print(f"FAIL  Gumloop digest: got {verdict!r}")
+    failed += 1
+else:
+    print("ok    Gumloop digest is digest, not a pointer")
+
+verdict = triage.classify_rules(
+    {
+        "sender": "Gumball <gumball@gumloop.ai>",
+        "subject": "Daily digest: three things worth a look",
+        "labels": [],
+    },
+    set(),
+    pointers={"gumball@gumloop.ai"},
+)
+if not verdict or verdict[:2] != ("action", "human"):
+    print(f"FAIL  a declared pointer still wins: got {verdict!r}")
+    failed += 1
+else:
+    print("ok    a declared pointer still wins")
+
+total = len(cases) + len(stages) + 1 + len(questions) + 1 + 1 + 1 + 2
 print(f"{total - failed}/{total} passed")
 sys.exit(1 if failed else 0)
 PY

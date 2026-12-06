@@ -58,6 +58,11 @@ CI_BODY = re.compile(r"(github\.com/[^/\s]+/[^/\s]+/actions/runs/\d+|run #?\d+)"
 # otherwise splits them between review and robot.
 MALT_OPPORTUNITY = re.compile(r"^new opportunity with\b", re.IGNORECASE)
 
+# Gumloop's assistant (Gumball) mails one digest a day about what it thinks
+# matters. It was a declared pointer, which put a machine's summary in front of
+# a person every day; a digest is where an agent's report belongs.
+GUMLOOP_DIGEST = "@gumloop.ai"
+
 MACHINE_LOCALS = (
     "noreply",
     "no-reply",
@@ -402,6 +407,9 @@ def classify_rules(
     # person's queue item: the engine was splitting them across review and robot.
     if MALT_OPPORTUNITY.search(subject) and "@malt.com" in (message.get("sender") or "").lower():
         return "digest", "none", "Malt opportunity match", 0.9
+
+    if addr.endswith(GUMLOOP_DIGEST):
+        return "digest", "none", "Gumloop agent digest", 0.92
 
     if addr and (addr in CI_SENDERS or addr.endswith("@github.com")):
         if CI_SUBJECT.search(subject):

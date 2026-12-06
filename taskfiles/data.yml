@@ -9,6 +9,42 @@ tasks:
     cmds:
       - task -d {{.VOLUMES_DATA}} audit 2>/dev/null || bash scripts/task/data-ops.sh audit
 
+  data:git:audit:
+    desc: Audit git object stores in the NAS pool and collapse duplicate remotes across URL schemes
+    cmds:
+      - bash scripts/task/data-ops.sh git-audit
+
+  data:git:separate:
+    desc: Move one clean checkout's object store to /var/lib/git (dry-run unless --apply)
+    summary: >
+      Migrates one clean repository under the pool's projects/ tree to the
+      off-pool object store /var/lib/git/<name>.git and leaves the standard
+      .git pointer file. Bare invocation scans candidates and never touches
+      nixconfig; pass a repository name and --apply to migrate it. Exit 0 =
+      reported or migrated, 1 = unsafe target or dirty checkout, 2 = usage.
+    cmds:
+      - bash scripts/task/data-ops.sh separate-git {{.CLI_ARGS}}
+
+  data:index:
+    desc: Build the NAS document browser manifest.json and inlined index.html
+    cmds:
+      - bash scripts/task/data-ops.sh index {{.CLI_ARGS}}
+
+  data:clean:caches:
+    desc: Remove reproducible Python and tool caches from the NAS pool (dry-run unless --apply)
+    cmds:
+      - bash scripts/task/data-ops.sh clean-caches {{.CLI_ARGS}}
+
+  data:clean:deps:
+    desc: Remove per-checkout dependency/build output under projects/ and p/ (dry-run unless --apply)
+    cmds:
+      - bash scripts/task/data-ops.sh clean-deps {{.CLI_ARGS}}
+
+  data:dups:
+    desc: Report exact SHA256 document duplicates from manifest.json (read-only)
+    cmds:
+      - bash scripts/task/data-ops.sh dup-docs
+
   data:clean:metadata:
     desc: Scan and delete macOS metadata noise (._*, .DS_Store, @eaDir) across NAS storage
     cmds:

@@ -41,10 +41,9 @@
       # Bumped because the routing changed: a new name re-judges the archive, and
       # the newest verdict per message is the one every read uses.
       classifier = "rules+engine+apps+v5";
-      # The Gumloop assistant writes one daily digest. It is an agent pointing at
-      # what it thinks matters — regular, not bulk — so it stays in front of a
-      # person and the feed rule may not close it.
-      pointers = ["gumball@gumloop.ai"];
+      # No declared pointer: the classifier routes `@gumloop.ai` to `digest`
+      # (`GUMLOOP_DIGEST`), so the daily Gumloop summary is archived and counted
+      # instead of being parked in front of a person every morning.
       secondBackend = "openai";
       secondModel = "moonshotai/kimi-k3.1-pro:free";
       secondFallbackModel = "qwen/qwen3.8-27b:free";

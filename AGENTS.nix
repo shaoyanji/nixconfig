@@ -8429,55 +8429,24 @@
       };
       date = "2026-12-05";
       body = ''
-        Landed and verified, in order:
-        - f211c9a4: backupPrepareCommand execs burgernas-ready — WoL, port 22
-          bounded 300 s, a BatchMode publickey auth probe 150 s, sftp-server
-          presence 150 s, exit 1 loud. Compiled proof: the unit's preStart
-          evals to the ready script.
-        - 949e59b7: lumi-offsite's prepare probes auth the same way.
-        - 820371b4: postgres 02:00, turns 02:05, offload 02:15, snapshot
-          02:30 — 90 min before the poweroff, and the ordering is an
-          eval-time assertion, so a wrong order cannot compile.
-        Both lanes verified 2026-12-05: checks:host frieren green.
+        Landed and verified: f211c9a4 (backupPrepareCommand execs
+        burgernas-ready — WoL, port 22 bounded 300s, publickey probe 150s,
+        sftp-server presence 150s, exit 1 loud), 949e59b7 (lumi-offsite
+        same), 820371b4 (postgres 02:00, turns 02:05, offload 02:15,
+        snapshot 02:30 — ordering is an eval-time assertion). Both lanes
+        checks:host frieren green 2026-12-05.
 
-        Night read 2026-12-05: the chain fired exactly as written —
-        magic packet, port open after 2s, "SSH auth ready after 5s of
-        probing" — so this note's auth question is answered in
-        production. The unit still failed, for the window reason the
-        sibling note carries. What remains is the measurement, and only
-        the measurement — do not
-        re-dispatch the implementation (two lanes already answered no-op
-        dispatches against it). Read the night:
-          journalctl -u restic-backups-frieren-burgernas.service --since today  (frieren)
-          the fleet-sentinel ledger's job row                                  (delphi)
-          restic snapshots aging forward
-        Close when the unit exits 0 on a cold wake; a failure line is the
-        next note's evidence, not a reason to rebuild what is compiled.
-
-        Night read 2026-12-06 (the measurement this note exists for):
-        - wake chain healthy: magic packet 02:30:09, port open +40s,
-          publickey +10s, sftp-server +40s — restic scanning by 02:33:14,
-          3min08s total. The compiled prestart is not the problem.
-        - "no parent snapshot found, will read all files" — no usable
-          parent exists AT ALL (not even 10-31), so every night is a
-          full scan: 306.7G read in 107min before death, ~48MB/s, and
-          the scan was still incomplete. Full-scan need exceeds 110min
-          against the 87min the window leaves after wake (02:33->04:00).
-        - dedup proof the write side is small: 1.8G outgoing in 107min.
-          With a parent, incrementals measure in minutes, not hours.
-        - death: DSM poweroff 04:00 killed ssh mid-scan (exit 255 from
-          04:03:14), restic flailed 17min on lock refreshes, context
-          canceled 04:20:45, status=130. autoUpgrade also fired 04:00
-          this night — its move to 05:00 landed after this run, but the
-          DSM poweroff is the unchanged wall.
-        - the compounding trap: no parent -> full scan -> cannot fit the
-          window -> no snapshot -> no parent. restic does not resume
-          incomplete snapshots, so the window math never improves by
-          itself. The measurement answer: the window cannot produce a
-          first snapshot at any scanning throughput this host has shown;
-          the bootstrap has to come from outside the window (one daytime
-          seed or one extended night), after which the window fits.
-        Sentinel ledger job row 12-06: exit-code, matching the journal.
+        Night reads answer the auth question in production: the chain
+        fires as written and restic scans within 3min08s of the magic
+        packet. The failure is the window, not auth — and the 12-06
+        measurement shows the window cannot bootstrap itself: no parent
+        snapshot exists at all, so every night full-scans (306.7G in
+        107min at ~48MB/s, still incomplete) against the 87min the window
+        leaves, while dedup writes only 1.8G — with a parent, incrementals
+        measure in minutes. Full evidence: docs/burgernas-window-measurement.md.
+        Do not re-dispatch the implementation — two lanes already answered
+        no-op dispatches against it. Close when the unit exits 0 on a cold
+        wake; a failure line is the next note's evidence.
       '';
     };
     frieren-vdirsyncer-unit-activation = {

@@ -509,6 +509,27 @@
         "type": "github"
       }
     },
+    "mail-atlas-tui": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796515832,
+        "narHash": "sha256-fRIdmpRkQgzLCBpQ10MqJkRcApa322MQiztsKTu+yMA=",
+        "owner": "shaoyanji",
+        "repo": "mail-atlas-tui",
+        "rev": "1a86d1c0b1b3fa09e35544e08023069a347f9d68",
+        "type": "github"
+      },
+      "original": {
+        "owner": "shaoyanji",
+        "ref": "main",
+        "repo": "mail-atlas-tui",
+        "type": "github"
+      }
+    },
     "microvm": {
       "inputs": {
         "nixpkgs": [
@@ -912,6 +933,7 @@
         "impermanence": "impermanence",
         "kickstart-nixvim": "kickstart-nixvim",
         "llm-agents": "llm-agents",
+        "mail-atlas-tui": "mail-atlas-tui",
         "microvm": "microvm",
         "niri": "niri",
         "nix-darwin": "nix-darwin",

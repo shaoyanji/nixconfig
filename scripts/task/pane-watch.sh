@@ -67,7 +67,12 @@ idle_re='Enter a coding task|Add to the current task|for commands|Ask Devin to b
 # the composer was: typing into it starts nothing, and reading it as IDLE is
 # what would make a steward nudge a lane that cannot take a turn.
 released_re='This session was released|Choose a model to start a new session'
-agent_re='Add to the current task|Enter a coding task|for commands|Ask Devin|DeepSeek|❭|working\.\.\.|working\.\.|Thinking ·|Running tools ·|Typing ·|Working ·|Type to steer while it works|for shortcuts|Gemini [0-9]|This session was released|Choose a model to start a new session'
+# agy (antigravity) runs a long tool as a background task: a timestamped task row
+# ending in `running` and `N task(s) · /tasks` in the footer sit above a free
+# composer. Static across two samples, so the two-sample rule called it IDLE and a
+# steward would have typed into a working lane (agents:5.1, 2026-12-06 05:05).
+live_task_re='● \[[0-9]{2}:[0-9]{2}:[0-9]{2}\].*running|[0-9]+ task\(s\)'
+agent_re='Add to the current task|Enter a coding task|for commands|Ask Devin|DeepSeek|❭|working\.\.\.|working\.\.|Thinking ·|Running tools ·|Typing ·|Working ·|Type to steer while it works|for shortcuts|Gemini [0-9]|This session was released|Choose a model to start a new session|[0-9]+ task\(s\)'
 
 has_busy() { grep -qiE "$busy_re" <<<"$1"; }
 
@@ -79,6 +84,9 @@ state_from_captures() {
   local out="$1" next="${2:-}" work work_next
   if grep -qiE "$released_re" <<<"$out"; then
     echo "RELEASED"
+  elif grep -qE "$live_task_re" <<<"${next:-$out}"; then
+    # a background task row says running right now — no advancing line needed
+    echo "BUSY"
   elif has_busy "$out"; then
     work=$(grep -iE "$busy_re" <<<"$out" || true)
     work_next=$(grep -iE "$busy_re" <<<"$next" || true)

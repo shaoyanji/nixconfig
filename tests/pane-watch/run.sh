@@ -37,6 +37,7 @@ a released session on an ssh pane reads RELEASED, not SKIP
 an advancing working timer reads BUSY
 an advancing thinking spinner reads BUSY
 an advancing free-pi Working row reads BUSY
+an agy background task bar reads BUSY
 a stale typing timer beside a live composer reads IDLE
 a capture with no marker reads UNKNOWN
 no window list is one UNKNOWN line at exit 0
@@ -232,6 +233,32 @@ pane free-pi-working 'agents:3.0.2' '── ⠧ Working · 55s ──
   Type to steer while it works'
 watch free-pi-working
 check "an advancing free-pi Working row reads BUSY" free-pi-working 'BUSY: agents:3.0'
+
+# agy keeps a free composer while a background task runs: the only busy signal is
+# the task row (`● [HH:MM:SS] … running`) and `N task(s) · /tasks` in the footer,
+# both static across two samples. Read as IDLE, a steward typed into a working lane.
+scenario agy-task
+target agy-task 'agents:5.0|bash'
+pane agy-task 'agents:5.0' 'Running task checks:quick to gate docs/storage-hygiene.md.
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+────────────────────────────────────────────────────────────────────────────────
+  ● [05:05:00] task checks:quick running
+────────────────────────────────────────────────────────────────────────────────
+                             auto · Gemini 4 Hydrogen · low · 1 task(s) · /tasks'
+pane agy-task 'agents:5.0.2' 'Running task checks:quick to gate docs/storage-hygiene.md.
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+────────────────────────────────────────────────────────────────────────────────
+  ● [05:05:00] task checks:quick running
+────────────────────────────────────────────────────────────────────────────────
+                             auto · Gemini 4 Hydrogen · low · 1 task(s) · /tasks'
+watch agy-task
+check "an agy background task bar reads BUSY" agy-task 'BUSY: agents:5.0'
 
 scenario stale-typing
 target stale-typing 'agents:4.0|bash'

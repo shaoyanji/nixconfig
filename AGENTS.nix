@@ -8453,6 +8453,31 @@
           restic snapshots aging forward
         Close when the unit exits 0 on a cold wake; a failure line is the
         next note's evidence, not a reason to rebuild what is compiled.
+
+        Night read 2026-12-06 (the measurement this note exists for):
+        - wake chain healthy: magic packet 02:30:09, port open +40s,
+          publickey +10s, sftp-server +40s — restic scanning by 02:33:14,
+          3min08s total. The compiled prestart is not the problem.
+        - "no parent snapshot found, will read all files" — no usable
+          parent exists AT ALL (not even 10-31), so every night is a
+          full scan: 306.7G read in 107min before death, ~48MB/s, and
+          the scan was still incomplete. Full-scan need exceeds 110min
+          against the 87min the window leaves after wake (02:33->04:00).
+        - dedup proof the write side is small: 1.8G outgoing in 107min.
+          With a parent, incrementals measure in minutes, not hours.
+        - death: DSM poweroff 04:00 killed ssh mid-scan (exit 255 from
+          04:03:14), restic flailed 17min on lock refreshes, context
+          canceled 04:20:45, status=130. autoUpgrade also fired 04:00
+          this night — its move to 05:00 landed after this run, but the
+          DSM poweroff is the unchanged wall.
+        - the compounding trap: no parent -> full scan -> cannot fit the
+          window -> no snapshot -> no parent. restic does not resume
+          incomplete snapshots, so the window math never improves by
+          itself. The measurement answer: the window cannot produce a
+          first snapshot at any scanning throughput this host has shown;
+          the bootstrap has to come from outside the window (one daytime
+          seed or one extended night), after which the window fits.
+        Sentinel ledger job row 12-06: exit-code, matching the journal.
       '';
     };
     frieren-vdirsyncer-unit-activation = {

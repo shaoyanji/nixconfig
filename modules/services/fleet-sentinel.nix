@@ -61,7 +61,6 @@
       # Assigned rather than used inline: a `case` on a literal word trips
       # SC2194, and writeShellApplication fails the build on any finding.
       IGNORE_UNITS="${IGNORE}"
-      PEER_MAX_BY_HOST="${PEER_MAX_BY_HOST}"
 
       # `absent` means "not installed on this host" and is neutral by design, so
       # a host with no systemd manager would answer `absent` for every watched
@@ -370,6 +369,7 @@
             REASONS+=("peer-degraded:$peer:$peer_state")
           fi
           PEER_MAX="${toString cfg.ingest.peerMaxAgeHours}"
+          PEER_MAX_BY_HOST="${PEER_MAX_BY_HOST}"
           PEER_PAD=" $PEER_MAX_BY_HOST "
           case $PEER_PAD in
             *" $peer="*) PEER_MAX="''${PEER_PAD##* "$peer"=}"; PEER_MAX="''${PEER_MAX%% *}" ;;

@@ -304,6 +304,22 @@ func (s *server) reexport() (map[string]any, error) {
 	return readMeta(www), nil
 }
 
+func (s *server) vaultContext(args []string, timeout time.Duration) ([]byte, error) {
+	fullArgs := append([]string{"scripts/vault_context.py", "--root", "."}, args...)
+	out, errOut, code, err := s.run(s.cfg.python, fullArgs, s.cfg.vault, timeout)
+	if err != nil || code != 0 {
+		msg := strings.TrimSpace(errOut)
+		if msg == "" {
+			msg = strings.TrimSpace(out)
+		}
+		if len(msg) > 600 {
+			msg = msg[len(msg)-600:]
+		}
+		return nil, refuse(500, "vault_context.py failed: %s", msg)
+	}
+	return []byte(out), nil
+}
+
 func (s *server) handleContext(w http.ResponseWriter, r *http.Request) error {
 	query := strings.TrimSpace(r.URL.Query().Get("q"))
 	if query == "" {
@@ -316,21 +332,54 @@ func (s *server) handleContext(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 	format := strings.TrimSpace(r.URL.Query().Get("format"))
-	args := []string{"scripts/vault_context.py", "--root", ".", "context", query, "-k", strconv.Itoa(k)}
+	args := []string{"context", query, "-k", strconv.Itoa(k)}
 	ctype := "text/plain; charset=utf-8"
 	if format == "json" {
 		args = append(args, "--json")
 		ctype = "application/json"
 	}
-	out, errOut, code, err := s.run(s.cfg.python, args, s.cfg.vault, 30*time.Second)
-	if err != nil || code != 0 {
-		msg := strings.TrimSpace(errOut)
-		if msg == "" {
-			msg = strings.TrimSpace(out)
-		}
-		return refuse(500, "context query failed: %s", msg)
+	out, err := s.vaultContext(args, 30*time.Second)
+	if err != nil {
+		return err
 	}
-	return sendBytes(w, []byte(out), ctype)
+	return sendBytes(w, out, ctype)
+}
+
+func (s *server) handleRadar(w http.ResponseWriter) error {
+	out, err := s.vaultContext([]string{"radar", "--json"}, 60*time.Second)
+	if err != nil {
+		return err
+	}
+	return sendBytes(w, out, "application/json")
+}
+
+func (s *server) handleCollision(w http.ResponseWriter, r *http.Request) error {
+	spec, err := readBody(r)
+	if err != nil {
+		return err
+	}
+	claim := strings.TrimSpace(specString(spec, "claim"))
+	if claim == "" {
+		return refuse(400, "body is {claim: <candidate claim>}")
+	}
+	if len([]byte(claim)) > 16384 {
+		return refuse(413, "a candidate claim over 16 KiB is a note, not a claim")
+	}
+	threshold := 0.78
+	if _, present := spec["threshold"]; present {
+		parsed, err := strconv.ParseFloat(specString(spec, "threshold"), 64)
+		if err != nil || parsed <= 0 || parsed > 1 {
+			return refuse(400, "threshold is a number in (0, 1]")
+		}
+		threshold = parsed
+	}
+	out, err := s.vaultContext([]string{
+		"collision", claim, "--json", "--threshold", strconv.FormatFloat(threshold, 'f', -1, 64),
+	}, 60*time.Second)
+	if err != nil {
+		return err
+	}
+	return sendBytes(w, out, "application/json")
 }
 
 func (s *server) createNote(spec map[string]any, author, bearer, subject string) (map[string]any, error) {

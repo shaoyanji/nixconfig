@@ -58,6 +58,17 @@ func fakePython() {
 				}
 			}
 		}
+	case strings.HasSuffix(args[0], "vault_context.py"):
+		for _, arg := range args {
+			switch arg {
+			case "radar":
+				fmt.Println(`{"unmoc_count":1,"implicit_clusters":[],"resurface":[]}`)
+				return
+			case "collision":
+				fmt.Println(`{"collisions":[]}`)
+				return
+			}
+		}
 	case strings.HasSuffix(args[0], "create_note.py"):
 		title := "untitled"
 		for i, arg := range args {
@@ -271,9 +282,9 @@ func TestWriteRefusesOversizedNote(t *testing.T) {
 func TestCreateNote(t *testing.T) {
 	h := newHarness(t)
 	for name, body := range map[string]string{
-		"no title":  `{"type":"zettel"}`,
-		"bad type":  `{"title":"x","type":"note"}`,
-		"not json":  `title=`,
+		"no title":   `{"type":"zettel"}`,
+		"bad type":   `{"title":"x","type":"note"}`,
+		"not json":   `title=`,
 		"empty body": ``,
 	} {
 		code := h.do(t, "POST", "/api/new", body, writeHeaders()).Code
@@ -292,6 +303,42 @@ func TestCreateNote(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(h.vault, "zettels", "my-new-note.md")); err != nil {
 		t.Fatalf("the note is not on disk: %v", err)
+	}
+}
+
+func TestRadarReturnsVaultContextJSON(t *testing.T) {
+	h := newHarness(t)
+	recorder := h.do(t, "GET", "/api/radar", "", nil)
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("status %d body %s, want 200", recorder.Code, recorder.Body.String())
+	}
+	payload := decodeBody(t, recorder)
+	if payload["unmoc_count"] != float64(1) {
+		t.Fatalf("radar %v, want unmoc_count 1", payload)
+	}
+}
+
+func TestCollisionIsGuardedAndReturnsVaultContextJSON(t *testing.T) {
+	h := newHarness(t)
+	body := `{"claim":"One checkout per agent prevents merge races.","threshold":0.8}`
+	if code := h.do(t, "POST", "/api/collision", body, map[string]string{"Content-Type": "application/json"}).Code; code != http.StatusForbidden {
+		t.Fatalf("no write header: status %d, want 403", code)
+	}
+	recorder := h.do(t, "POST", "/api/collision", body, writeHeaders())
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("status %d body %s, want 200", recorder.Code, recorder.Body.String())
+	}
+	payload := decodeBody(t, recorder)
+	if collisions, ok := payload["collisions"].([]any); !ok || len(collisions) != 0 {
+		t.Fatalf("collision %v, want an empty collisions array", payload)
+	}
+	for name, bad := range map[string]string{
+		"missing claim": `{"threshold":0.8}`,
+		"bad threshold": `{"claim":"x","threshold":2}`,
+	} {
+		if code := h.do(t, "POST", "/api/collision", bad, writeHeaders()).Code; code != http.StatusBadRequest {
+			t.Fatalf("%s: status %d, want 400", name, code)
+		}
 	}
 }
 
@@ -349,7 +396,7 @@ func TestStaticAndUnknownRoutes(t *testing.T) {
 
 // The contract is an artifact like graph.json, so what needs pinning is that it
 // still describes the handler: every route the switch answers is in the
-// document, and the four verbs that change the vault name the write scheme.
+// document, and every vault-mutating or authoring-guard verb names the write scheme.
 func TestOpenAPIDescribesEveryRouteAndTheWriteFence(t *testing.T) {
 	h := newHarness(t)
 	recorder := h.do(t, "GET", "/openapi.json", "", nil)
@@ -357,8 +404,8 @@ func TestOpenAPIDescribesEveryRouteAndTheWriteFence(t *testing.T) {
 		t.Fatalf("openapi: status %d, want 200", recorder.Code)
 	}
 	var spec struct {
-		OpenAPI string                                `json:"openapi"`
-		Paths   map[string]map[string]json.RawMessage `json:"paths"`
+		OpenAPI    string                                `json:"openapi"`
+		Paths      map[string]map[string]json.RawMessage `json:"paths"`
 		Components struct {
 			Schemas map[string]json.RawMessage `json:"schemas"`
 		} `json:"components"`
@@ -370,20 +417,22 @@ func TestOpenAPIDescribesEveryRouteAndTheWriteFence(t *testing.T) {
 		t.Fatalf("openapi %q, want 3.0.3", spec.OpenAPI)
 	}
 	for _, path := range []string{
-		"/openapi.json", "/api/health", "/api/graph.json", "/api/note/{id}",
-		"/api/new", "/api/reload", "/api/publish", "/publish/{name}",
+		"/openapi.json", "/api/health", "/api/graph.json", "/api/context",
+		"/api/radar", "/api/collision", "/api/note/{id}", "/api/new",
+		"/api/reload", "/api/publish", "/publish/{name}",
 	} {
 		if _, ok := spec.Paths[path]; !ok {
 			t.Errorf("openapi.json does not document %s", path)
 		}
 	}
-	writes := map[string]string{
+	guardedRoutes := map[string]string{
+		"/api/collision": "post",
 		"/api/note/{id}": "put",
 		"/api/new":       "post",
 		"/api/reload":    "post",
 		"/api/publish":   "post",
 	}
-	for path, method := range writes {
+	for path, method := range guardedRoutes {
 		op, ok := spec.Paths[path][method]
 		if !ok {
 			t.Errorf("openapi.json does not document %s %s", method, path)

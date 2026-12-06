@@ -35,7 +35,10 @@ mount card and the write guard cannot disagree.
                   authorship call that injects frontmatter
 /api/health       {notes, links, vault HEAD, write, publish}
 /api/note/<id>    the real file, frontmatter included
-/api/new          POST {title, type, tags} -> the vault's create_note.py
+/api/context?q=   BM25 + graph context pack for one query
+/api/radar        un-MOC'd implicit clusters and resurfacing candidates
+/api/collision    POST {claim, threshold} -> near-duplicate claims, mutating nothing
+/api/new          POST {title, type, tags, moc, content} -> the vault's create_note.py
 /publish/<x>.pdf  a rendered PDF
 ```
 
@@ -69,6 +72,13 @@ in the checkout (`zettel-graph: edit <path>`), pushes to the vault branch, and
 re-exports the graph. `POST /api/publish` runs the vault's `publish_md.py`, so
 the PDF comes out of the same template and presets the vault already uses.
 
+The merge lane is three reads around that write: `GET /api/radar` names the
+vault's un-MOC'd implicit clusters, `POST /api/collision` checks one candidate
+`## Claim` against the claim index before a research zettel is created, and
+`GET /api/context?q=` returns the BM25 + graph pack the author should cite. A
+collision check mutates nothing; it carries the write header because the
+candidate is unpublished authoring content, not because it changes the vault.
+
 The contract is an artifact, not a sketch: `/openapi.json` is compiled into the
 server (`go:embed`) and `main_test.go` fails if a route, the write fence or the
 `Error`/`WriteResult` schemas stop being described. **That is the authorship
@@ -82,8 +92,10 @@ it and the body alone would delete the note's title and tags.
 Two headers make a write a write: `X-Zettel-Write: 1`, and — when the browser
 sends one — an `Origin` equal to `https://<tailnetHost>:<tailnetPort>`. A public
 page can send a cross-site request at a tailnet address without reading the
-answer; the pair is what stops that. There is no second credential: the listener
-is loopback and `tailscale serve` is the fence.
+answer; the pair is what stops that. The listener is loopback and
+`tailscale serve` is the fence. When xs claim checking is configured, an agent
+may instead send its bearer token so the commit and xs turn carry its name; the
+token is audit identity, not a second required credential.
 
 The page asks `/api/health` once at boot. When it answers, `e` opens the **file**
 rather than the export's body — the export strips frontmatter, so writing the

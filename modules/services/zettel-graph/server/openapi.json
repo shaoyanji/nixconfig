@@ -76,6 +76,51 @@
         }
       }
     },
+    "/api/radar": {
+      "get": {
+        "summary": "Vault merge triage radar",
+        "description": "Runs the vault's deterministic radar: implicit un-MOC'd clusters and high-centrality notes due for resurfacing. This is the read an aggregation lane uses before deciding where new project research belongs.",
+        "operationId": "radar",
+        "responses": {
+          "200": {"description": "Radar JSON", "content": {"application/json": {"schema": {"type": "object", "properties": {"unmoc_count": {"type": "integer"}, "implicit_clusters": {"type": "array"}, "resurface": {"type": "array"}}}}}},
+          "500": {"description": "vault_context.py failed", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        }
+      }
+    },
+    "/api/collision": {
+      "post": {
+        "summary": "Check a candidate claim before merging it",
+        "description": "Runs the vault's claim-collision guard over one candidate `## Claim` and returns the near-duplicates it would merge into. It mutates nothing; the write scheme is required because the candidate is unpublished authoring content.",
+        "operationId": "claimCollision",
+        "security": [{"ZettelWrite": []}],
+        "parameters": [
+          {"name": "X-Zettel-Write", "in": "header", "required": true, "schema": {"type": "string", "enum": ["1"]}},
+          {"name": "Origin", "in": "header", "required": false, "schema": {"type": "string"}, "description": "When present it must equal the mount origin."}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "claim": {"type": "string", "maxLength": 16384, "description": "The candidate claim text, without frontmatter"},
+                  "threshold": {"type": "number", "minimum": 0, "exclusiveMinimum": true, "maximum": 1, "default": 0.78}
+                },
+                "required": ["claim"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {"description": "Collision verdict", "content": {"application/json": {"schema": {"type": "object", "properties": {"collisions": {"type": "array", "items": {"type": "object"}}}}}}},
+          "400": {"description": "Missing claim or a threshold outside (0, 1]", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+          "403": {"description": "Missing X-Zettel-Write, or an Origin that is not the mount", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+          "413": {"description": "Candidate claim over 16 KiB", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+          "500": {"description": "vault_context.py failed", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        }
+      }
+    },
     "/api/note/{id}": {
       "parameters": [
         {"name": "id", "in": "path", "required": true, "schema": {"type": "string", "example": "zettels/2026-11-07-a-note"}, "description": "Vault-relative path without `.md`; an explicit `.md` is accepted. Must be under zettels/, 010 - MOCs/ or journal/."}
@@ -151,7 +196,9 @@
                 "properties": {
                   "title": {"type": "string", "maxLength": 120, "description": "Whitespace is collapsed; the title becomes the frontmatter title and the filename slug", "example": "A note authored over HTTP"},
                   "type": {"type": "string", "enum": ["zettel", "moc"], "default": "zettel", "description": "Which directory and template create_note.py uses"},
-                  "tags": {"type": "string", "description": "Space- or comma-separated; create_note.py writes them as the frontmatter tags"}
+                  "tags": {"type": "string", "description": "Space- or comma-separated; create_note.py writes them as the frontmatter tags"},
+                  "moc": {"type": "string", "description": "Optional MOC title create_note.py links after creation"},
+                  "content": {"type": "string", "description": "Optional markdown body. For a research zettel include ## Claim, ## Context and ## Links; create_note.py still owns the schema-v2 frontmatter."}
                 },
                 "required": ["title"]
               }

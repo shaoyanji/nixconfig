@@ -339,6 +339,8 @@ git_audit() {
   tmp=$(mktemp)
   stores=0
   total=0
+  declare -A tree_stores=()
+  declare -A tree_kb=()
   while IFS= read -r -d '' g; do
     repo=$(dirname "$g")
     # `|| true` throughout: a root-owned store makes du exit 1, and pipefail
@@ -348,8 +350,15 @@ git_audit() {
     kb=${kb:-0}
     stores=$((stores + 1))
     total=$((total + kb))
+    rel=${repo#$DATA_ROOT/}
+    if [ "$rel" = "$repo" ]; then
+      rel=.
+    fi
+    tree=${rel%%/*}
+    tree_stores[$tree]=$(( ${tree_stores[$tree]:-0} + 1 ))
+    tree_kb[$tree]=$(( ${tree_kb[$tree]:-0} + kb ))
     remote=$(git -c safe.directory='*' -C "$repo" config --get remote.origin.url 2>/dev/null || true)
-    printf '  %6s  %s\n' "${size:-?}" "${repo#$DATA_ROOT/}"
+    printf '  %6s  %s\n' "${size:-?}" "$rel"
     if [ -n "$remote" ]; then
       printf '          %s\n' "$(redact_remote "$remote")"
     else
@@ -357,11 +366,20 @@ git_audit() {
     fi
     if [ -n "$remote" ]; then
       canonical=$(normalize_remote "$remote")
-      printf '%s\t%s\n' "$canonical" "${repo#$DATA_ROOT/}" >> "$tmp"
+      printf '%s\t%s\n' "$canonical" "$rel" >> "$tmp"
     fi
   done < <(find "$DATA_ROOT" -name .git -type d -prune -print0 2>/dev/null)
   echo ""
   echo "  $stores stores, $((total / 1024)) MiB total"
+  echo ""
+  echo "--- Store breakdown by top-level tree ---"
+  if [ "$stores" -gt 0 ]; then
+    printf '%s\n' "${!tree_kb[@]}" | sort | while IFS= read -r tree; do
+      printf '  %-18s %4d store(s) %7d MiB\n' "$tree" "${tree_stores[$tree]}" "$(( ${tree_kb[$tree]} / 1024 ))"
+    done
+  else
+    echo "  none"
+  fi
   echo ""
   echo "--- Duplicate remotes ---"
   dups=$(sort "$tmp" | awk -F'\t' '{c[$1]++; l[$1]=l[$1]"\n              "$2} END {for (k in c) if (c[k]>1) printf "  %dx %s%s\n", c[k], k, l[k]}')

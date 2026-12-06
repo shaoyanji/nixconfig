@@ -133,7 +133,10 @@ output.
 ## Document browser index
 
 `lib/docs-browser/` is the generator and template for the document index at the
-pool root. `build.py` writes two artifacts atomically:
+pool root. `build.py` writes two artifacts through a sibling-temp atomic
+replace; when the output directory refuses a temp file but the existing artifact
+itself is writable, it deliberately falls back to an in-place overwrite rather
+than leaving the index stale:
 
 | Artifact | Shape |
 | :--- | :--- |
@@ -158,7 +161,7 @@ names over it:
 
 ```sh
 bash scripts/task/data-ops.sh audit                 # taxonomy, bloat, loose roots, sentinels
-bash scripts/task/data-ops.sh git-audit             # every store, size, canonical remote, duplicates
+bash scripts/task/data-ops.sh git-audit             # stores by tree, size, canonical remote, duplicates
 bash scripts/task/data-ops.sh separate-git          # scan projects/ candidates (dry run)
 bash scripts/task/data-ops.sh index                 # write manifest.json + index.html
 bash scripts/task/data-ops.sh dup-docs              # exact duplicate report (read-only)

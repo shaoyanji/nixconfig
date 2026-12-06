@@ -90,10 +90,16 @@ def sha256_of(path: Path, cap: int) -> str:
 
 
 def write_atomic(path: Path, text: str) -> None:
-    """Replace an output atomically, so a reader never sees half a manifest."""
+    """Replace atomically; fall back in-place only when a temp file is denied."""
     tmp = path.with_name(f".{path.name}.tmp-{os.getpid()}")
     try:
-        tmp.write_text(text, encoding="utf-8")
+        try:
+            tmp.write_text(text, encoding="utf-8")
+        except PermissionError:
+            if not path.is_file() or not os.access(path, os.W_OK):
+                raise
+            path.write_text(text, encoding="utf-8")
+            return
         os.replace(tmp, path)
     finally:
         try:

@@ -321,6 +321,36 @@ state_get() { # key -> "hash<TAB>changed<TAB>seen"
 # --- run probes ---------------------------------------------------------------
 tmpd=$(mktemp -d "${TMPDIR:-/tmp}/fleetpane.XXXXXX") || die "no temp dir"
 trap 'rm -rf "$tmpd"' EXIT
+local_host=$(hostname -s 2>/dev/null || echo local)
+
+# --- roster: what the fleet DECLARES, per controlling host ---------------------
+# .#inventory.panes is the compiled roster (policy: compiled data outranks prose);
+# FLEETPANE_ROSTER is the fixture's way in. A roster that cannot be read is a
+# missing section, not a failed report: the observed table still answers.
+: >"$tmpd/roster.json"; roster_src=
+if [ -n "${FLEETPANE_ROSTER:-}" ] && [ -r "${FLEETPANE_ROSTER}" ]; then
+  cp "${FLEETPANE_ROSTER}" "$tmpd/roster.json" && roster_src=override
+elif command -v nix >/dev/null 2>&1; then
+  if ( cd "$ROOT" && timeout 20 nix eval --json .#inventory.panes 2>/dev/null ) >"$tmpd/roster.nix" &&
+     jq -e '(type == "array" or type == "object") and (length > 0)' "$tmpd/roster.nix" >/dev/null 2>&1; then
+    mv "$tmpd/roster.nix" "$tmpd/roster.json"; roster_src=nix
+  fi
+fi
+roster_rows=$(jq -r '
+  # .#inventory.panes is one block for the evaluating host; a topology that
+  # compiles several is an array or an object of blocks. Accept all three.
+  def blocks:
+    if type == "array" then .[]
+    elif type == "object" and has("windows") then .
+    elif type == "object" then .[]
+    else empty end;
+  blocks | .host as $ctrl | (.session // "") as $s
+  | (.windows // [])[]
+  | [ $ctrl, $s, (.window // 0 | tostring), (.name // ""), (.agent // ""),
+      (if .absent then "1" else "0" end), (.absent_reason // ""),
+      (.host // ""), (.status // "") ] | join("\u001f")
+' "$tmpd/roster.json" 2>/dev/null)
+[ -z "$roster_src" ] || printf '%s\n' "$roster_rows" >"$tmpd/roster.raw"
 : >"$tmpd/hosts"; : >"$tmpd/panes"; : >"$tmpd/git"; : >"$tmpd/notes"
 
 host_names=()
@@ -520,7 +550,7 @@ fi
 if [ -z "$token" ] && [ -r "$HOME/.config/fleet/env" ]; then
   token=$(awk -F= '/^AGENT_TURNS_TOKEN=/{sub(/^AGENT_TURNS_TOKEN=/,"");print;exit}' "$HOME/.config/fleet/env" 2>/dev/null)
 fi
-: >"$tmpd/xs"; xs_state=ok; xs_meta=
+: >"$tmpd/xs"; : >"$tmpd/agents"; xs_state=ok; xs_meta=
 if [ -z "$token" ]; then
   xs_state=unavailable:no-token
 elif [ "${#token}" -lt 32 ]; then
@@ -549,6 +579,13 @@ else
           (if $age > $stale then "stale" else "live" end)
         ] | join("\u001f")' >"$tmpd/xs" 2>/dev/null
     xs_meta=$(printf '%s' "$body" | jq -r '"\(.count // 0) scanned / \(.scanned // 0) frames"' 2>/dev/null)
+    # the roster joins a pane to its AGENT, never its window name, so the newest
+    # turn per source is a second read of the same page.
+    printf '%s' "$body" | jq -r '
+      (.events // []) | group_by(.source) | map(sort_by(.ts) | last) | sort_by(.ts) | reverse
+      | .[] | [ (.source // "-"), (.ts // ""),
+               ((.outcome // "?") | split(" ")[0] | sub(":$"; "")),
+               (.subject // "-") ] | join("\u001f")' >"$tmpd/agents" 2>/dev/null
   fi
 fi
 
@@ -573,6 +610,48 @@ if [ "$want_health" = 1 ] && [ "$want_remote" = 1 ]; then
         END {for (h in tot) { d=dn[h]; sub(/^, /,"",d);
               printf "%s\037%s\037%s\037%s\n", h, up[h]+0, tot[h], d }}' >"$tmpd/svc"
   fi
+fi
+
+# --- roster join: a declared window -> the observed pane, or the reason it is not
+# A declaration is not evidence and evidence is not a declaration: this keeps both
+# columns apart. ABSENT comes from the roster and is a fact about the lane (quota,
+# retired), MISSING is "declared here and not open", UNREAD is "the block belongs
+# to a host we could not read from here" — the three words main's fleetpane uses.
+: >"$tmpd/roster.rows"
+if [ -s "$tmpd/roster.raw" ]; then
+  while IFS=$'\x1f' read -r ctrl sess win name agent absent reason rhost rstatus; do
+    [ -n "$ctrl" ] || continue
+    obs=$(awk -F'\037' -v h="$ctrl" -v k="$sess:$win" '$1 == h && index($2, k ".") == 1 {print $6; exit}' "$tmpd/panes")
+    st=; note=
+    if [ "$absent" = 1 ]; then st=ABSENT; note=$reason
+    elif [ -n "$obs" ]; then st=$obs
+    elif awk -F'\037' -v h="$ctrl" '$2=="ok" && $3==h {f=1} END {exit !f}' "$tmpd/hosts"; then st=MISSING
+    else
+      st=UNREAD
+      note=$(awk -F'\037' -v h="$ctrl" '$3==h {print $2; exit}' "$tmpd/hosts")
+      [ -n "$note" ] || note="block belongs to $ctrl"
+    fi
+    claim=-; newest=-
+    if [ -n "$agent" ]; then
+      c=$(awk -F'\037' -v a="$agent" '$4==a {print $5; exit}' "$tmpd/xs")
+      [ -n "$c" ] && claim=$c
+      n=$(awk -F'\037' -v a="$agent" '$1==a {printf "%s %s", substr($2,12,5), $3; exit}' "$tmpd/agents")
+      [ -n "$n" ] && newest=$n
+    fi
+    printf '%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\n' \
+      "$ctrl" "$sess" "$win" "$name" "$agent" "$st" "$note" "$claim" "$newest" >>"$tmpd/roster.rows"
+  done <"$tmpd/roster.raw"
+fi
+r_total=$(wc -l <"$tmpd/roster.rows" | tr -d ' ')
+r_absent=$(awk -F'\037' '$6=="ABSENT"' "$tmpd/roster.rows" | wc -l | tr -d ' ')
+r_missing=$(awk -F'\037' '$6=="MISSING"' "$tmpd/roster.rows" | wc -l | tr -d ' ')
+r_unread=$(awk -F'\037' '$6=="UNREAD"' "$tmpd/roster.rows" | wc -l | tr -d ' ')
+r_undeclared=0
+if [ -s "$tmpd/roster.rows" ]; then
+  r_undeclared=$(awk -F'\037' '
+    NR==FNR { k[$1"|"$2"|"$3]=1; next }
+    { split($2, a, "."); if (!(($1"|"a[1]"|"a[2]) in k)) n++ }
+    END { print n + 0 }' <(cut -f1,2,3 "$tmpd/roster.rows") "$tmpd/panes")
 fi
 
 # --- render ------------------------------------------------------------------
@@ -642,7 +721,8 @@ if [ "$fmt" = json ]; then
   jq -Rn --arg ts "$stamp" --arg host "$short_host" --arg version "$VERSION" \
     --arg xs "$xs_state" --arg xsmeta "$xs_meta" --arg health "$health" \
     --rawfile hosts "$tmpd/hosts" --rawfile panes "$tmpd/panes" \
-    --rawfile git "$tmpd/git" --rawfile xsr "$tmpd/xs" --rawfile notes "$tmpd/notes" '
+    --rawfile git "$tmpd/git" --rawfile xsr "$tmpd/xs" --rawfile notes "$tmpd/notes" \
+    --rawfile roster "$tmpd/roster.rows" --arg rsrc "${roster_src:-none}" '
     def rows: split("\n") | map(select(length>0) | split("\u001f"));
     def num: if . == null or . == "-" or . == "" then null else tonumber? end;
     { ts:$ts, host:$host, version:$version, read_only:true,
@@ -652,6 +732,9 @@ if [ "$fmt" = json ]; then
                                  flag:.[7],last:.[8],title:.[9]})),
       git:     ($git|rows|map({host:.[0],path:.[1],branch:.[2],sha:.[3],dirty:(.[4]|num),
                                ahead:(.[5]|num),behind:(.[6]|num),flag:.[7],note:.[8],fetched:.[9]})),
+      roster:  {source:$rsrc, declared:(($roster|rows|length)),
+                rows:(($roster|rows|map({control:.[0],session:.[1],window:.[2],name:.[3],
+                     agent:.[4],state:.[5],note:.[6],claim:.[7],newest:.[8]})))},
       xs:      {state:$xs, meta:$xsmeta,
                 live:($xsr|rows|map({ts:.[0],age_s:(.[1]|num),outcome:.[2],source:.[3],
                                      subject:.[4],rationale:.[5],freshness:.[6]}))},
@@ -666,8 +749,9 @@ if [ "$fmt" = json ]; then
 fi
 
 if [ "$fmt" = ledger ]; then
-  printf 'fleetpane %s %s panes=%s busy=%s modal=%s stall=%s git_dirty=%s xs=%s/%s hosts=%sok,%srefused,%sdown%s\n' \
-    "$stamp" "$short_host" "$n_panes" "$n_busy" "$n_modal" "$n_stall" "$n_dirty" \
+  printf 'fleetpane %s %s panes=%s busy=%s modal=%s stall=%s roster=%s(absent%s,missing%s,unread%s) git_dirty=%s xs=%s/%s hosts=%sok,%srefused,%sdown%s\n' \
+    "$stamp" "$short_host" "$n_panes" "$n_busy" "$n_modal" "$n_stall" \
+    "${r_total:-0}" "${r_absent:-0}" "${r_missing:-0}" "${r_unread:-0}" "$n_dirty" \
     "$n_xs" "$xs_state" "$n_hosts_ok" "$n_refused" "$n_down" \
     "$([ ${#attention[@]} -gt 0 ] && printf ' ATTENTION=%s' "${#attention[@]}")"
   for a in "${attention[@]}"; do printf '  ! %s\n' "$a"; done
@@ -678,8 +762,9 @@ fi
 # table
 printf '%s%s%s  %s  %s· read-only, no restarts%s\n' \
   "$C_B" "fleetpane $VERSION" "$C_RST" "$stamp" "$C_DIM" "$C_RST"
-printf '%s  panes %s · busy %s · modal %s · stall %s · xs live %s · git dirty %s%s\n' \
-  "$short_host" "$n_panes" "$n_busy" "$n_modal" "$n_stall" "$n_xs" \
+printf '%s  panes %s · busy %s · modal %s · stall %s · roster %s · xs live %s · git dirty %s%s\n' \
+  "$short_host" "$n_panes" "$n_busy" "$n_modal" "$n_stall" \
+  "${r_total:-0}$([ "${r_absent:-0}" -gt 0 ] && printf ',%s absent' "$r_absent")$([ "${r_unread:-0}" -gt 0 ] && printf ',%s unread' "$r_unread")" "$n_xs" \
   "${n_dirty}$([ "${n_nochk:-0}" -gt 0 ] 2>/dev/null && printf ' (+%s not-a-checkout)' "$n_nochk")" \
   "${health:+ · health $health}${health_down:+ (down: $health_down)}"
 
@@ -713,6 +798,25 @@ else
       "$col" "$st" "$C_RST" "$(fmt_age "$qt")" "$(trunc 16 "${flag:--}")" \
       "$C_DIM" "$(trunc 40 "${last:-}")" "$C_RST"
   done <"$tmpd/panes"
+fi
+
+if [ -s "$tmpd/roster.rows" ]; then
+  printf '\n%sROSTER%s %sdeclared %s · absent %s · missing %s · unread %s · undeclared %s%s\n' \
+    "$C_B" "$C_RST" "$C_DIM" "$r_total" "$r_absent" "$r_missing" "$r_unread" "$r_undeclared" "$C_RST"
+  printf '  %s%-8s %-3s %-13s %-10s %-7s %-12s %-11s %s%s\n' \
+    "$C_DIM" HOST WIN NAME AGENT STATE CLAIM NEWEST NOTE "$C_RST"
+  while IFS=$'\x1f' read -r ctrl sess win name agent st note claim newest; do
+    [ -n "$ctrl" ] || continue
+    case $st in ABSENT|MISSING) col=$C_RED ;; UNREAD) col=$C_YEL ;;
+                 BUSY|MODAL) col=$C_GRN ;; *) col=$C_DIM ;; esac
+    printf '  %-8s %-3s %-13s %-10s %s%-7s%s %-12s %-11s %s%s%s\n' \
+      "$(trunc 8 "$ctrl")" "$(trunc 3 "$win")" "$(trunc 13 "${name:--}")" "$(trunc 10 "${agent:--}")" \
+      "$col" "$st" "$C_RST" "$(trunc 12 "$claim")" "$(trunc 11 "$newest")" \
+      "$C_DIM" "$(trunc 40 "$note")" "$C_RST"
+  done <"$tmpd/roster.rows"
+else
+  printf '\n%sROSTER%s %sunavailable — nix eval .#inventory.panes gave nothing; the observed table is the whole answer%s\n' \
+    "$C_B" "$C_RST" "$C_YEL" "$C_RST"
 fi
 
 printf '\n%sGIT%s %s(branch sha dirty ahead/behind · fetched)%s\n' "$C_B" "$C_RST" "$C_DIM" "$C_RST"

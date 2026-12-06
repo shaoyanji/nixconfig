@@ -17,6 +17,10 @@
 #     unreachable one is attention (a standing ACL refusal would pin exit 1).
 #   * a pane line never carries a credential shape: the redactor is asserted on
 #     a capture that contains a bearer token and an sk- key.
+#   * the roster is a declaration, not evidence: a declared window that matches
+#     an observed pane takes its state, one that is not open reads MISSING, an
+#     absent lane keeps its recorded reason, and a block belonging to another
+#     host reads UNREAD — the same four words main's fleetpane uses.
 #
 # Every external tool is stubbed on PATH (tmux, ssh, curl, tailscale, sudo,
 # sleep) and HOME/XDG_CACHE_HOME point at a temp dir, so the fixture touches no
@@ -41,6 +45,11 @@ a blocked xs claim is attention with its source
 a refused host is left out of attention
 a host that cannot be reached is attention
 a pane line never carries a credential shape
+a declared pane that matches an observed one takes its state
+a declared pane that is not open reads MISSING
+a roster-absent lane reads ABSENT with its reason
+a block from another host reads UNREAD
+the roster joins a pane to its agent's newest turn
 discovery reads the tailnet peer list without ssh"
 
 fail=0
@@ -84,6 +93,12 @@ cat >"$work/bin/sudo" <<'STUB'
 #!/usr/bin/env bash
 while [ $# -gt 0 ] && [ "${1#-}" != "$1" ]; do shift; done
 exec "$@"
+STUB
+cat >"$work/bin/nix" <<'STUB'
+#!/usr/bin/env bash
+# only `eval --json .#inventory.panes` is asked for
+[ -n "${FP_ROSTER:-}" ] || exit 1
+cat "$FP_ROSTER"
 STUB
 cat >"$work/bin/tailscale" <<'STUB'
 #!/usr/bin/env bash
@@ -238,6 +253,33 @@ cases=$((cases + 1)); ran+=("discovery reads the tailnet peer list without ssh")
 if grep -q '^ssh ' "$FP_SSH_LOG" && grep -q 'okhost' <<<"$out" && grep -q 'blockedhost' <<<"$out"; then
   ok "discovery reads the tailnet peer list without ssh"
 else bad "discovery reads the tailnet peer list without ssh: $(tr '\n' '|' <"$FP_SSH_LOG")"; fi
+
+# --- roster: declaration joined to observation --------------------------------
+me=$(hostname -s)
+jq -n --arg me "$me" '[
+  {host:$me, session:"agents", windows:[
+    {window:1, name:"busy-lane", agent:"y", absent:false, absent_reason:"", host:$me},
+    {window:7, name:"gone-lane", agent:"", absent:false, absent_reason:"", host:$me},
+    {window:3, name:"agy", agent:"agy", absent:true,
+     absent_reason:"individual quota exhausted", host:$me}
+  ]},
+  {host:"delphi", session:"agents", windows:[
+    {window:1, name:"freebuff", agent:"fixture-lane", absent:false, absent_reason:"", host:"delphi"}
+  ]}
+]' >"$work/roster.json"
+export FP_ROSTER="$work/roster.json"
+run_json roster --local-only --repo "$work/repo"
+check "a declared pane that matches an observed one takes its state" \
+  '[.roster.rows[]|select(.name=="busy-lane")|.state]|first' BUSY
+check "a declared pane that is not open reads MISSING" \
+  '[.roster.rows[]|select(.name=="gone-lane")|.state]|first' MISSING
+check "a roster-absent lane reads ABSENT with its reason" \
+  '[.roster.rows[]|select(.name=="agy")|"\(.state) \(.note)"]|first' "ABSENT individual quota exhausted"
+check "a block from another host reads UNREAD" \
+  '[.roster.rows[]|select(.control=="delphi")|.state]|first' UNREAD
+check "the roster joins a pane to its agent's newest turn" \
+  '[.roster.rows[]|select(.agent=="fixture-lane")|.newest]|first' "14:00 blocked"
+unset FP_ROSTER
 
 # --- coverage both ways: a case that stopped running fails here ----------------
 for want in $expected; do :; done

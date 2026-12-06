@@ -487,7 +487,9 @@ tasks:
       the ledger is append-only. The file, not a fetch, is the mechanism — the
       shim wants a bearer header and the public mount answers 404 for the JSON.
       Since 2026-11-28 this is the only refresh path; the pin is `manual` in
-      lib/pins.toml. Vars: OUT=, LIMIT= (1-200), XS_TURNS_URL=.
+      lib/pins.toml. The read is the Go client's (`os xs list --format json`,
+      XS_CLI= overrides); it owns the bearer. Vars: OUT=, LIMIT= (1-200),
+      XS_CLI=, XS_TURNS_URL=.
     cmds:
       - bash scripts/task/turns-snapshot.sh
 

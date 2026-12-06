@@ -88,6 +88,7 @@ tasks:
       - task: checks:pane-redact:test
       - task: checks:pane-watch:test
       - task: checks:fleetpane:test
+      - task: checks:turns-snapshot:test
       - task: checks:immich-amazon-import:test
       - task: checks:secrets-push:test
       - task: checks:submodule-attach:test
@@ -1965,11 +1966,27 @@ tasks:
       on a later run through the tail-hash cache, a refused host and an
       unreachable one are different words and only the second is attention, and
       a pane line passes a redactor over a capture carrying a bearer token and
-      an sk- key. The remote path runs the real probe body through a stub ssh.
-      Stubbed nix/tmux/ssh/curl/tailscale, so no live pane or request is
-      touched. Every case is listed and a case that stops running fails.
+      an sk- key. The remote path runs the real probe body through a stub ssh,
+      and the xs read goes through the stubbed `os xs live --with-agents`
+      envelope rather than curl. Stubbed nix/tmux/ssh/os/tailscale, so no live
+      pane or request is touched. Every case is listed and a case that stops
+      running fails.
     cmds:
       - bash tests/fleetpane/run.sh
+
+  checks:turns-snapshot:test:
+    desc: "Regression fixture for turns-snapshot (Go-client read, pin, append-only refusal, preflight exits)"
+    summary: >
+      Pins the committed view of the ledger: `os xs list --format json` is the
+      only read (the stub records the call, and no token exists in the fixture),
+      the pin is the sha256 of the sorted frame ids and `turns[].frame` keeps the
+      xs frame, an unchanged page does not rewrite the file, a committed frame
+      inside the new window that comes back missing is refused with exit 1 while
+      a frame older than the window may fall out at exit 0, and LIMIT outside
+      1-200 or a failing client exits 2 before writing. Stubbed os, temp OUT, no
+      network.
+    cmds:
+      - bash tests/turns-snapshot/run.sh
 
   checks:jev-route:test:
     desc: "Regression fixture for jev-route (hosted-TypeSafe fallback: binary path first, margin arithmetic, exit 0/2/1 contract)"

@@ -6,6 +6,9 @@
 //
 //	GET  /openapi.json      this contract, for an agent that cannot read the HTML
 //	GET  /api/health        what is being served (note/link counts, vault HEAD)
+//	GET  /api/context       BM25 + graph context pack for one query
+//	GET  /api/radar         unmoc'd clusters and spaced-resurfacing candidates
+//	POST /api/collision     near-duplicate claims for one candidate claim
 //	GET  /api/note/<id>     raw markdown of one note
 //	PUT  /api/note/<id>     write it back, commit, re-export the graph, push
 //	POST /api/new           create a note through the vault's create_note.py
@@ -206,6 +209,13 @@ func (s *server) route(w http.ResponseWriter, r *http.Request) error {
 		return nil
 	case decoded == "/api/context" && method == "GET":
 		return s.handleContext(w, r)
+	case decoded == "/api/radar" && method == "GET":
+		return s.handleRadar(w)
+	case decoded == "/api/collision" && method == "POST":
+		if _, _, err := s.guardWrite(r); err != nil {
+			return err
+		}
+		return s.handleCollision(w, r)
 	case strings.HasPrefix(decoded, "/api/note/") && method == "GET":
 		relative, file, err := s.noteFile(strings.TrimPrefix(decoded, "/api/note/"))
 		if err != nil {

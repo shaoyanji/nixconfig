@@ -366,7 +366,7 @@
           PEER_MAX="${toString cfg.ingest.peerMaxAgeHours}"
           PEER_PAD=" $PEER_MAX_BY_HOST "
           case $PEER_PAD in
-            *" $peer="*) PEER_MAX="''${PEER_PAD##* $peer=}"; PEER_MAX="''${PEER_MAX%% *}" ;;
+            *" $peer="*) PEER_MAX="''${PEER_PAD##* "$peer"=}"; PEER_MAX="''${PEER_MAX%% *}" ;;
           esac
           if awk -v age="$PEER_AGE_H" -v max="$PEER_MAX" 'BEGIN { exit !(age > max) }'; then
             REASONS+=("peer-stale:$peer:''${PEER_AGE_H}h")

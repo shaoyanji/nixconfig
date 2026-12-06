@@ -290,7 +290,7 @@ in {
   systemd.services.fleet-warm-cache = fleetWarmCacheJob.service;
   systemd.timers.fleet-warm-cache = fleetWarmCacheJob.timer;
 
-  # --- Daily self-upgrade (04:00) --- .agents/deploy/hosts/frieren.md
+  # --- Daily self-upgrade (05:00) --- .agents/deploy/hosts/frieren.md
   # `github:` eval needs no submodule: modules/secrets.yaml is tracked.
   system.autoUpgrade = {
     enable = true;
@@ -298,10 +298,28 @@ in {
     # --upgrade once unpacked a channel for ~2.5min at 04:02 — flakes ignore it
     # (Story: note frieren-ops-history).
     upgrade = false;
-    dates = "04:00";
+    # 04:00 collided with the 02:30 burgernas backup: the 04:20 switch SIGINTed
+    # it 17 s after the upgrade finished, 1 h 50 m in (2026-12-06 incident).
+    # 05:00 puts the switch after the backup's observed worst end, and the
+    # defer guard below covers the tail the schedule cannot promise.
+    dates = "05:00";
     allowReboot = true;
     persistent = true;
   };
+
+  # The upgrade must never start while the backup runs: a switch stops units
+  # whose closure moved, and restic's moves most bumps. systemd ordering does
+  # not hold a timer's start job against a running oneshot, so the guard waits
+  # in ExecStartPre. A backup still active after an hour is a wedged night —
+  # the pre fails, the upgrade is skipped, and persistent retries tomorrow.
+  systemd.services.nixos-upgrade.serviceConfig.ExecStartPre = pkgs.writeShellScript "upgrade-waits-for-backup" ''
+    for _ in $(${pkgs.coreutils}/bin/seq 1 60); do
+      ${pkgs.systemd}/bin/systemctl is-active --quiet restic-backups-frieren-burgernas.service || exit 0
+      ${pkgs.coreutils}/bin/sleep 60
+    done
+    echo "nixos-upgrade: burgernas backup still active after 60 min — skipping tonight" >&2
+    exit 1
+  '';
 
   # --- Checkout fast-forward (02:45) --- .agents/deploy/hosts/frieren.md
   systemd.services.checkout-ff = checkoutFfJob.service;

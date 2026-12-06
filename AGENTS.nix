@@ -8647,20 +8647,22 @@
         compiled (nix eval of the timers), the ordering an eval-time
         assertion. Do not re-dispatch the reorder.
 
-        Night read 2026-12-05 (xs burgernas-night-read): FAILED again,
-        and the blocker is the window, never auth - the prestart chain
-        measured perfect in production (WoL, port 22 in 2s, publickey
-        auth in 5s). The timer fired 03:40, not the compiled 02:30 -
-        anomaly, likely a late deploy plus Persistent catch-up, not a
-        timer defect; unverified. restic read 195G in 42 min before the
-        04:00 poweroff killed it (status 130, context canceled); zero
-        snapshots in 14 days. Structural verdict: the window is
-        shrink-only - the 04:00 DSM poweroff fixes the ceiling and the
-        producers floor the start, so even a punctual 02:30 cannot fit
-        the initial full scan, and restic re-reads everything nightly.
-        Levers left: shrink what the first scan reads (excludes), seed
-        the first snapshot manually inside one long window, or move the
-        DSM poweroff. Exit: a night the unit exits 0 inside the window,
+        Night read 2026-12-05: FAILED again; the blocker is the window,
+        never auth (prestart perfect: port 22 in 2s, auth in 5s). The
+        timer fired 03:40, not the compiled 02:30 - settled 2026-12-06:
+        the pre-reorder generation, no defect. 820371b4 landed 12-04
+        03:08, past the 12-04 upgrade, so the 12-05 night still ran the
+        old slot this note is titled after; the reorder reached frieren
+        in the 12-05 upgrade. Proof live and exact: the 12-06 journal
+        fires 02:30:00 on the second, no RandomizedDelaySec compiled
+        (docs/burgernas-window-measurement.md); only frieren-local can
+        start near 03:40 (03:30 + 10min random). That night restic read
+        195G in 42min before the poweroff (status 130); zero snapshots
+        in 14 days. Structural verdict: the window is shrink-only - the
+        poweroff fixes the ceiling, the producers floor the start, so
+        even punctual 02:30 cannot fit the initial full scan. Levers:
+        excludes, a manual seed in one long window, or moving the DSM
+        poweroff. Exit: a night the unit exits 0 inside the window,
         snapshots aging forward.
       '';
     };

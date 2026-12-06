@@ -42,6 +42,8 @@ a blank target row is skipped
 an ssh pane showing an agent TUI reads IDLE
 an ssh pane showing a working timer reads BUSY
 an ssh pane at a raw remote shell reads SKIP
+an ssh pane with a dead TUI above its shell prompt reads SKIP
+a local pane with a dead TUI above its shell prompt reads UNKNOWN
 a dot-only ssh tunnel capture reads the remote agent as IDLE
 a dot-only ssh tunnel uses the pane command host and session
 a blank ssh tunnel capture reads the remote agent as BUSY through the roster
@@ -265,6 +267,23 @@ agents: 3 windows (created Mon Nov 24 09:11:04 2026)'
 watch ssh-shell
 check "an ssh pane at a raw remote shell reads SKIP" ssh-shell 'SKIP: agents:3.0 (remote shell, not driven)'
 
+# A dead TUI's scrollback is not a composer: its `❭ /exit` and `devin -r` hints
+# sit above the bash prompt the pane dropped back to (agents:2.1 on 2026-12-06,
+# after the orchestrator exited devin and ran its session-db vacuum). The tmux
+# status line an attached ssh pane ends on is chrome, not the last content row.
+scenario ssh-dead-tui-shell
+target ssh-dead-tui-shell 'agents:2.1|ssh'
+pane ssh-dead-tui-shell 'agents:2.1' ' Both ledger rows are posted under nixconfig:redaction-remediation-1205.
+❭ /exit
+ devin -r pointed-verbena
+ resumes this session · devin -r lists recent sessions
+devji@lumi:~/Documents/nixconfig$ python3 -c "import sqlite3; db.close()" && echo VACUUM_DONE
+VACUUM_DONE
+devji@lumi:~/Documents/nixconfig$
+[lumi-agen0:bash*                                                                          "lumi" 18:37 05-Dec-26'
+watch ssh-dead-tui-shell
+check "an ssh pane with a dead TUI above its shell prompt reads SKIP" ssh-dead-tui-shell 'SKIP: agents:2.1 (remote shell, not driven)'
+
 scenario ssh-dots-remote-idle
 target ssh-dots-remote-idle 'agents:2.1|ssh|100'
 pane ssh-dots-remote-idle 'agents:2.1' '................................................................'
@@ -320,6 +339,17 @@ pane local-shell 'agents:1.0' 'devji@frieren:~/Documents/nixconfig$ git status -
 ## main...origin/main'
 watch local-shell
 check "a local shell pane is UNKNOWN, not SKIP" local-shell 'UNKNOWN: agents:1.0'
+
+# Same scrollback trap on a local window: devin was started in the window and
+# exited, so its `❭ /exit` row is history and the shell prompt below it is the
+# truth. UNKNOWN keeps the steward's hands off without claiming SKIP (ssh-only).
+scenario local-dead-tui-shell
+target local-dead-tui-shell 'agents:1.0|bash'
+pane local-dead-tui-shell 'agents:1.0' '❭ /exit
+ resumes this session · devin -r lists recent sessions
+devji@delphi:~/Documents/nixconfig$'
+watch local-dead-tui-shell
+check "a local pane with a dead TUI above its shell prompt reads UNKNOWN" local-dead-tui-shell 'UNKNOWN: agents:1.0'
 
 # --- chrome is not a state ----------------------------------------------------
 scenario footer

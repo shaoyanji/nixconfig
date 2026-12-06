@@ -94,6 +94,21 @@ state_from_captures() {
   fi
 }
 
+# A dead agent TUI leaves its own scrollback — `❭ /exit`, `devin -r …` hints —
+# above the shell prompt it dropped back to, so those rows are history, not a
+# composer: agents:2.1 (devin on lumi, exited then at bash) read IDLE on a
+# `❭ /exit` row while a nudge would have been typed into the shell. Whatever is
+# on the last screen line answers, skipping blank rows and the tmux status line
+# an ssh pane attached to the remote server ends on.
+shell_prompt_re='[A-Za-z0-9_.-]+@[A-Za-z0-9_.-]+:[^[:space:]]*[$#]([[:space:]]|$)'
+at_shell_prompt() {
+  local cap="$1" line
+  line=$(grep -vE '^\[.*[0-9]{2}-[A-Za-z]{3}-[0-9]{2}[[:space:]]*$' <<<"$cap" \
+    | awk 'NF' | tail -n 1)
+  [ -n "$line" ] || return 1
+  grep -qE "$shell_prompt_re" <<<"$line"
+}
+
 ssh_descendant_args() {
   local root="${1:-}"
   [ -n "$root" ] || return 1
@@ -296,6 +311,16 @@ while IFS='|' read -r p cmd pid; do
       fi
       continue
     fi
+  fi
+  # A shell prompt on the last screen line means no agent is attached, whatever
+  # a dead TUI's scrollback above it still says.
+  if at_shell_prompt "$out"; then
+    if [ "$is_ssh" = 1 ]; then
+      echo "SKIP: $p (remote shell, not driven)"
+    else
+      echo "UNKNOWN: $p"
+    fi
+    continue
   fi
   # ssh pane: drive only when the capture shows an agent TUI. A raw remote shell
   # has none of these markers and is never typed into.

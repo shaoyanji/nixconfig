@@ -390,6 +390,17 @@
         tasks = ["ops:sentinel:run"];
       };
     };
+    frieren-unit-failures-1206 = {
+      title = "frieren hub degraded: 2 unexplained failures (warm-cache signal, classification-gate exit-code), 2 known restic failures";
+      kind = "open";
+      status = "ACCEPTED";
+      date = "2026-12-06";
+      summary = "frieren.lan/sentinel/status.json reports 4 failed units: fleet-warm-cache.service (signal) and fleet-classification-gate.service (exit-code) are unexplained and need investigation; restic-backups-frieren-burgernas.service and restic-backups-lumi-offsite.service (exit-code) are known.";
+      refs = {
+        hosts = ["frieren"];
+        tasks = ["ops:health"];
+      };
+    };
     d4-no-neo4j = {
       title = "D4 — no Neo4j server; the graph is a projection + Cypher export";
       kind = "decision";

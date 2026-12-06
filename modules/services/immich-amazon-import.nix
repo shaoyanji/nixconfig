@@ -79,7 +79,7 @@
       # exists to speak — quiet mode removed every other witness.
       detail=$(jq -c '.error // empty' "$json" 2>/dev/null | head -c 300) || true
       lines=$(awk 'END { print NR }' "$aphotos_err" 2>/dev/null) || true
-      lines=${lines:-0}
+      lines=''${lines:-0}
       printf 'immich-amazon-import: %s failed (exit %s)' "$what" "$rc" >&2
       case $rc in
         2) printf ' — authentication expired: refresh the sops aphotos-cookies secret' >&2 ;;

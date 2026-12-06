@@ -18,7 +18,9 @@
 # Ported from the fleet's `~/.hermes/scripts/pane-watch.sh`; `tests/pane-watch`
 # is the regression fixture for the states and the ssh rule below.
 #
-# stdout: one `IDLE|BUSY|UNKNOWN|SKIP: <target>` line per pane.
+# stdout: one `IDLE|BUSY|UNKNOWN|RELEASED|SKIP: <target>` line per pane.
+# RELEASED is a parked session (its model picker is where the composer was):
+# alive as a process, not driveable until a model is chosen.
 # Exit: 0 always — a state report, never a failure.
 set -uo pipefail
 
@@ -61,7 +63,11 @@ capture_pane() {
 
 busy_re='working\.\.\.|working\.\.|■ Esc|esc twice to interrupt|running command|running \(|Thinking ·|Running tools ·|Typing ·|Working ·|Type to steer while it works|editing files|running tools'
 idle_re='Enter a coding task|Add to the current task|for commands|Ask Devin to build|Ask Devin to|^> *$|^❭'
-agent_re='Add to the current task|Enter a coding task|for commands|Ask Devin|DeepSeek|❭|working\.\.\.|working\.\.|Thinking ·|Running tools ·|Typing ·|Working ·|Type to steer while it works|for shortcuts|Gemini [0-9]'
+# A released session keeps its header and model footer but offers a picker where
+# the composer was: typing into it starts nothing, and reading it as IDLE is
+# what would make a steward nudge a lane that cannot take a turn.
+released_re='This session was released|Choose a model to start a new session'
+agent_re='Add to the current task|Enter a coding task|for commands|Ask Devin|DeepSeek|❭|working\.\.\.|working\.\.|Thinking ·|Running tools ·|Typing ·|Working ·|Type to steer while it works|for shortcuts|Gemini [0-9]|This session was released|Choose a model to start a new session'
 
 has_busy() { grep -qiE "$busy_re" <<<"$1"; }
 
@@ -71,7 +77,9 @@ blank_or_dots() {
 
 state_from_captures() {
   local out="$1" next="${2:-}" work work_next
-  if has_busy "$out"; then
+  if grep -qiE "$released_re" <<<"$out"; then
+    echo "RELEASED"
+  elif has_busy "$out"; then
     work=$(grep -iE "$busy_re" <<<"$out" || true)
     work_next=$(grep -iE "$busy_re" <<<"$next" || true)
     if [ -n "$work_next" ] && [ "$work" != "$work_next" ]; then
@@ -325,7 +333,7 @@ while IFS='|' read -r p cmd pid; do
   # ssh pane: drive only when the capture shows an agent TUI. A raw remote shell
   # has none of these markers and is never typed into.
   if [ "$is_ssh" = 1 ]; then
-    if ! grep -qiE "Add to the current task|Enter a coding task|for commands|Ask Devin|DeepSeek|❭" <<<"$out"; then
+    if ! grep -qiE "Add to the current task|Enter a coding task|for commands|Ask Devin|DeepSeek|❭|$released_re" <<<"$out"; then
       echo "SKIP: $p (remote shell, not driven)"
       continue
     fi

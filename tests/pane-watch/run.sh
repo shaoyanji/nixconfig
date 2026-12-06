@@ -32,6 +32,8 @@ script="$repo/scripts/task/pane-watch.sh"
 [ -f "$script" ] || { echo "fixture: $script missing" >&2; exit 2; }
 
 expected="an idle composer reads IDLE
+a released session reads RELEASED, not IDLE
+a released session on an ssh pane reads RELEASED, not SKIP
 an advancing working timer reads BUSY
 an advancing thinking spinner reads BUSY
 an advancing free-pi Working row reads BUSY
@@ -191,6 +193,23 @@ pane idle 'agents:2.0' '  Add to the current task'
 watch idle
 check "an idle composer reads IDLE" idle 'IDLE: agents:2.0'
 
+# A released freebuff session (agents:1.1, 2026-12-05 23:25 → 2026-12-06 03:38)
+# keeps its header, model footer and hints but drops a model picker where the
+# composer sat. UNKNOWN hid it for 193 minutes; IDLE would invite a nudge that
+# cannot start a turn.
+scenario released
+target released 'agents:1.0|bash'
+pane released 'agents:1.0' '  One limitation worth stating:  checks:quick  proves repo hygiene, not the new behavior.
+                                                                                              ⎘ • 5m 16s • △▽
+┌───────────────────────────────────────────────────────────────────────────────────────────────┐
+│ This session was released. Choose a model to start a new session.                                             │
+│ Enter: retry  Esc: back to draft                                                                              │
+└───────────────────────────────────────────────────────────────────────────────────────────────┘
+ DeepSeek V4.1 Flash Fast • high · ~/Documents/nixconfig · /model to change · Chat: do a system sweep
+ ← for history · ? for help'
+watch released
+check "a released session reads RELEASED, not IDLE" released 'RELEASED: agents:1.0'
+
 scenario working
 target working 'agents:2.0|bash'
 pane working 'agents:2.0' '⠋ working... 12s  ■ Esc'
@@ -250,6 +269,17 @@ target ssh-idle 'agents:3.0|ssh'
 pane ssh-idle 'agents:3.0' '  Enter a coding task or / for commands'
 watch ssh-idle
 check "an ssh pane showing an agent TUI reads IDLE" ssh-idle 'IDLE: agents:3.0'
+
+# The same released picker seen through an ssh pane is a live agent TUI, not a
+# raw remote shell: SKIP would be the wrong answer, RELEASED is the right one.
+scenario ssh-released
+target ssh-released 'agents:3.0|ssh'
+pane ssh-released 'agents:3.0' '│ This session was released. Choose a model to start a new session. │
+│ Enter: retry  Esc: back to draft                                   │
+ DeepSeek V4.1 Flash Fast • high · ~/Documents/nixconfig
+ ← for history · ? for help'
+watch ssh-released
+check "a released session on an ssh pane reads RELEASED, not SKIP" ssh-released 'RELEASED: agents:3.0'
 
 scenario ssh-busy
 target ssh-busy 'agents:3.0|ssh'

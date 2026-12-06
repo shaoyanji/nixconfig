@@ -328,6 +328,10 @@ for p in "${plan[@]}"; do
   case "$s" in
     BUSY) verdict="BUSY — trusted" ;;
     IDLE) verdict="IDLE — alive, no turn running (not trusted until its work starts)" ;;
+    RELEASED)
+      verdict="RELEASED — session parked on a model picker, not ready to work"
+      failed=$((failed + 1))
+      ;;
     *)
       verdict="DEAD — no agent TUI in the pane"
       failed=$((failed + 1))

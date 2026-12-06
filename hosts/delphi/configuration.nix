@@ -9,8 +9,7 @@
   user,
   ...
 }: let
-  # The tailnet's DNS address: an active/passive /32 failover pair with frieren — subnet routes
-  # fail over, member addresses never (~15 s move). docs/delphi-install.md §"Phase 4d"; docs/dns-failover.md.
+  # Tailnet DNS failover /32: docs/delphi-install.md §"Phase 4d"; docs/dns-failover.md.
   dnsServiceAddress = "10.99.0.53";
 
   hostMeta = config.fleet.inventory.hosts.delphi;
@@ -43,8 +42,7 @@
   # A staleness gate compares `X-Site-Path` against `.#delphi-site.outPath` byte for byte; each `location` sets it itself.
   siteHeader = ''add_header X-Site-Path "${delphiSite}" always;'';
 
-  # One cache policy for compiled static trees, shared with frieren's vhosts so the two
-  # cannot disagree on store-path cache lifetime: modules/config/nginx-static-cache.nix.
+  # Shared static-tree cache policy: modules/config/nginx-static-cache.nix.
   staticCache = import ../../modules/config/nginx-static-cache.nix;
 
   # Command-line clients get the terminal edition (`terminalDoc` in lib/delphi-site.nix) — a POSITIVE match, never "not Mozilla".
@@ -915,16 +913,10 @@ in {
     };
   };
 
-  # uptime-kuma retired 2026-11-26: zero monitors; the :8448 mount is free — docs/delphi-runtime.md.
-
-  # --- Miniflux: the reading, not the mail queue -----------------------------
-  # Every newsletter with a feed belongs here instead of the inbox. BASE_URL is the tailnet origin
-  # (not loopback) because Miniflux puts it in feed URLs; the database is created locally.
   sops.secrets."miniflux/admin_password" = {
     sopsFile = ../../modules/secrets.yaml;
     mode = "0400";
   };
-  # `EnvironmentFile` format is ADMIN_USERNAME=… / ADMIN_PASSWORD=… — why this is a template and not the raw secret.
   sops.templates."miniflux-admin.env" = {
     mode = "0400";
     content = ''
@@ -943,8 +935,6 @@ in {
     adminCredentialsFile = config.sops.templates."miniflux-admin.env".path;
   };
 
-  # --- Umami: first-party analytics for the fleet's own pages ----------------
-  # Replaces a third-party script on pages we own. APP_SECRET signs sessions; a sops secret, never a literal.
   sops.secrets."umami/app-secret" = {
     sopsFile = ../../modules/secrets.yaml;
     mode = "0400";

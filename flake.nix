@@ -118,6 +118,10 @@
     flake-parts.url = "github:hercules-ci/flake-parts";
     flake-compat.url = "github:edolstra/flake-compat";
     kickstart-nixvim.url = "github:shaoyanji/kickstart.nixvim";
+    mail-atlas-tui = {
+      url = "github:shaoyanji/mail-atlas-tui/main";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     kickstart-nixvim.inputs.nixpkgs.follows = "nixpkgs";
     kickstart-nixvim.inputs.flake-parts.follows = "flake-parts";
     kickstart-nixvim.inputs.nixvim.inputs.flake-parts.follows = "flake-parts";

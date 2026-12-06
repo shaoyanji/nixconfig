@@ -396,6 +396,7 @@
       status = "ACCEPTED";
       date = "2026-12-06";
       summary = "fleet-warm-cache.service (signal) was stopped by Conflicts=nixos-upgrade.service because Sun 01:30 ran into the 04:00/05:00 upgrade window; moved onCalendar to Sun 06:00 rather than muting sentinel. fleet-classification-gate.service (exit-code) fails when >=1 per-host check fails. restic burgernas/lumi-offsite are known.";
+      body = "Compiled timer confirmed via nix eval: fleet-warm-cache OnCalendar = Sun, 06:00. frieren.lan/sentinel/status.json (ts 2026-12-06T12:31:36Z) only reports aggregate fleet-classification-gate.service: exit-code; naming the specific fleet-classification-check-<host> unit requires interactive systemctl on frieren (no unattended ssh).";
       refs = {
         hosts = ["frieren"];
         modules = ["hosts/frieren/configuration.nix" "modules/services/fleet-classification-gate.nix"];

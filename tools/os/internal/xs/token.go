@@ -19,6 +19,7 @@ func ResolveURL() string {
 // order an agent's environment already supplies it:
 //
 //	AGENT_TURNS_TOKEN
+//	$AGENT_TURNS_TOKEN_FILE        (sops-nix units hand the path, not the value)
 //	$XDG_CONFIG_HOME/agent-turns/token
 //	~/.config/agent-turns/token
 //	~/.config/fleet/env            (AGENT_TURNS_TOKEN=…)
@@ -28,6 +29,11 @@ func ResolveURL() string {
 func ResolveToken() (string, error) {
 	if v := strings.TrimSpace(os.Getenv("AGENT_TURNS_TOKEN")); v != "" {
 		return v, nil
+	}
+	if path := strings.TrimSpace(os.Getenv("AGENT_TURNS_TOKEN_FILE")); path != "" {
+		if v := readTokenFile(path); v != "" {
+			return v, nil
+		}
 	}
 	for _, path := range tokenPaths() {
 		if v := readTokenFile(path); v != "" {

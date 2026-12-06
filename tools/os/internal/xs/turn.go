@@ -79,16 +79,16 @@ func (t Turn) Time() time.Time {
 // Live is one subject's verdict: its newest turn plus whether that turn has been
 // silent long enough that the lane is presumed crashed.
 type Live struct {
-	Subject string
-	Turn    Turn
-	Stale   bool
+	Subject string `json:"subject"`
+	Turn    Turn   `json:"turn"`
+	Stale   bool   `json:"stale"`
 }
 
 // LiveStates returns one row per unresolved subject, newest first. Liveness is
 // decided by the newest entry per subject, exactly as xs-turn-query.jq does:
 // an in_progress that a later done superseded is closed. Input order is not
 // trusted; ties fall back to the frame order the shim returned.
-func LiveStates(events []Turn, staleDays int, now time.Time) []Live {
+func LiveStates(events []Turn, staleAfter time.Duration, now time.Time) []Live {
 	ordered := make([]Turn, len(events))
 	copy(ordered, events)
 	sort.SliceStable(ordered, func(i, j int) bool {
@@ -106,14 +106,34 @@ func LiveStates(events []Turn, staleDays int, now time.Time) []Live {
 			continue
 		}
 		stale := false
-		if staleDays > 0 {
+		if staleAfter > 0 {
 			if at := event.Time(); !at.IsZero() {
-				stale = now.Sub(at) > time.Duration(staleDays)*24*time.Hour
+				stale = now.Sub(at) > staleAfter
 			}
 		}
 		live = append(live, Live{Subject: event.Subject, Turn: event, Stale: stale})
 	}
 	return live
+}
+
+// NewestPerSource is the roster's join: one newest turn per agent, done turns
+// included. It is the second reading of the same page, not a second request.
+func NewestPerSource(events []Turn) []Turn {
+	ordered := make([]Turn, len(events))
+	copy(ordered, events)
+	sort.SliceStable(ordered, func(i, j int) bool {
+		return ordered[i].Time().After(ordered[j].Time())
+	})
+	seen := make(map[string]bool, len(ordered))
+	newest := make([]Turn, 0, len(ordered))
+	for _, event := range ordered {
+		if seen[event.Source] {
+			continue
+		}
+		seen[event.Source] = true
+		newest = append(newest, event)
+	}
+	return newest
 }
 
 // Overlap is the claim rule the list task enforces: either area contains the

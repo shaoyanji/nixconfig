@@ -42,6 +42,8 @@
 #   --ledger           one line, ledger-pasteable
 #   --no-color         plain text
 #   -h|--help
+#
+# Env: FLEETPANE_XS_CLI  turn-log command (default `os xs`; `xs` after install)
 set -uo pipefail
 
 VERSION=1.0.0
@@ -540,6 +542,11 @@ for r in "${repo_list[@]}"; do
 done
 
 # --- xs: live claims and their outcomes --------------------------------------
+# The Go client owns the read, the liveness rule and the staleness window; this
+# block only discovers the credential and turns its JSON envelope into the two
+# TSV tables the renderer and the roster join already read. FLEETPANE_XS_CLI
+# overrides the command (the alias is `xs` when the umbrella is installed).
+XS_CLI=${FLEETPANE_XS_CLI:-os xs}
 token=${AGENT_TURNS_TOKEN:-}
 if [ -z "$token" ] && [ -r "$ROOT/scripts/task/lib/paths.sh" ]; then
   . "$ROOT/scripts/task/lib/paths.sh"
@@ -556,36 +563,33 @@ if [ -z "$token" ]; then
 elif [ "${#token}" -lt 32 ]; then
   xs_state=unavailable:token-too-short
 else
-  body=$(printf 'header = "Authorization: Bearer %s"\n' "$token" |
-    curl -sS --max-time 8 --config - "$XS_URL/v1/events?limit=200" 2>/dev/null)
+  read -r -a xs_cli <<<"$XS_CLI"
+  # One GET: live rows and the newest turn per source come from the same page.
+  body=$(AGENT_TURNS_TOKEN="$token" "${xs_cli[@]}" live --format json --with-agents \
+           --stale-min "$stale_min" 2>/dev/null)
   if [ -z "$body" ]; then xs_state=unavailable:no-answer
-  elif ! printf '%s' "$body" | jq -e '.events' >/dev/null 2>&1; then
+  elif ! printf '%s' "$body" | jq -e '.live' >/dev/null 2>&1; then
     xs_state="unavailable:$(printf '%s' "$body" | jq -r '.error // "bad-body"' 2>/dev/null | head -1)"
   else
-    printf '%s' "$body" | jq -r --argjson now "$now" --argjson stale "$((stale_min*60))" '
-      (.events // []) as $e
-      | ($e | group_by(.subject) | map(sort_by(.ts) | last)) as $newest
-      | $newest
-      | map(select((.outcome // "") | test("^(in_progress|blocked|failed)")))
-      | sort_by(.ts) | reverse
-      | .[]
-      | (.ts | fromdateiso8601? // $now) as $t
-      | ($now - $t) as $age
-      | [ .ts, ($age|tostring),
-          ((.outcome // "?") | split(" ")[0] | sub(":$"; "")),
-          (.source // "-"),
-          ((.subject // "-") | gsub("[\t\n]"; " ") | .[0:60]),
-          ((.rationale // "") | gsub("[\t\n]"; " ") | .[0:60]),
-          (if $age > $stale then "stale" else "live" end)
+    printf '%s' "$body" | jq -r --argjson now "$now" '
+      (.live // [])[]
+      | .turn as $t
+      | [ $t.ts,
+          (($now - ($t.ts | fromdateiso8601? // $now)) | tostring),
+          (($t.outcome // "?") | split(" ")[0] | sub(":$"; "")),
+          ($t.source // "-"),
+          (($t.subject // "-") | gsub("[\t\n]"; " ") | .[0:60]),
+          (($t.rationale // "") | gsub("[\t\n]"; " ") | .[0:60]),
+          (if .stale then "stale" else "live" end)
         ] | join("\u001f")' >"$tmpd/xs" 2>/dev/null
     xs_meta=$(printf '%s' "$body" | jq -r '"\(.count // 0) scanned / \(.scanned // 0) frames"' 2>/dev/null)
     # the roster joins a pane to its AGENT, never its window name, so the newest
-    # turn per source is a second read of the same page.
+    # turn per source is the second reading of the same envelope.
     printf '%s' "$body" | jq -r '
-      (.events // []) | group_by(.source) | map(sort_by(.ts) | last) | sort_by(.ts) | reverse
-      | .[] | [ (.source // "-"), (.ts // ""),
-               ((.outcome // "?") | split(" ")[0] | sub(":$"; "")),
-               (.subject // "-") ] | join("\u001f")' >"$tmpd/agents" 2>/dev/null
+      (.agents // [])[]
+      | [ (.source // "-"), (.ts // ""),
+          ((.outcome // "?") | split(" ")[0] | sub(":$"; "")),
+          (.subject // "-") ] | join("\u001f")' >"$tmpd/agents" 2>/dev/null
   fi
 fi
 

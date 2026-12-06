@@ -371,7 +371,7 @@ func TestLiveStatesNewestWinsAndSorts(t *testing.T) {
 		{Subject: "a", TS: now.Add(-time.Hour).Format(time.RFC3339), Outcome: "done"},
 		{Subject: "c", TS: now.Add(-4 * time.Hour).Format(time.RFC3339), Outcome: "done"},
 	}
-	live := LiveStates(events, 7, now)
+	live := LiveStates(events, 7*24*time.Hour, now)
 	if len(live) != 1 || live[0].Subject != "b" {
 		t.Fatalf("live %+v", live)
 	}
@@ -418,5 +418,57 @@ func TestShowAcceptsFlagsAfterTheSubject(t *testing.T) {
 		if !strings.Contains(stdout, "nixconfig:show") {
 			t.Fatalf("%v stdout %q", args, stdout)
 		}
+	}
+}
+
+func TestLiveWithAgentsIsOneEnvelope(t *testing.T) {
+	now := time.Now().UTC()
+	live := Turn{
+		ID: "364e1b2a-4d8d-4a1f-9b4f-9f4eb1a4c111", TS: now.Add(-time.Hour).Format(time.RFC3339),
+		Source: "lane-a", Kind: "turn", Subject: "nixconfig:a", Action: "claim", Outcome: "in_progress",
+	}
+	done := Turn{
+		ID: "464e1b2a-4d8d-4a1f-9b4f-9f4eb1a4c112", TS: now.Add(-2 * time.Hour).Format(time.RFC3339),
+		Source: "lane-b", Kind: "turn", Subject: "nixconfig:b", Action: "landed", Outcome: "done",
+	}
+	shim := &fakeShim{page: Page{Count: 2, Scanned: 2, Events: []Turn{live, done}}}
+	_, run := newHarness(t, shim)
+	code, stdout, stderr := run("live", "--format", "json", "--with-agents", "--quiet")
+	if code != 1 {
+		t.Fatalf("exit %d, want 1 (%s)", code, stderr)
+	}
+	var report LiveReport
+	if err := json.Unmarshal([]byte(stdout), &report); err != nil {
+		t.Fatalf("envelope: %v (%s)", err, stdout)
+	}
+	if len(report.Live) != 1 || report.Live[0].Subject != "nixconfig:a" {
+		t.Fatalf("live rows %+v", report.Live)
+	}
+	if len(report.Agents) != 2 {
+		t.Fatalf("agents %+v, want the done lane too", report.Agents)
+	}
+	if report.Agents[0].Source != "lane-a" || report.Agents[1].Source != "lane-b" {
+		t.Fatalf("agents order %+v", report.Agents)
+	}
+	if report.Scanned != 2 || report.Truncated {
+		t.Fatalf("metadata lost: %+v", report)
+	}
+}
+
+func TestLiveWithAgentsNeedsJSON(t *testing.T) {
+	shim := &fakeShim{}
+	_, run := newHarness(t, shim)
+	code, _, _ := run("live", "--with-agents")
+	if code != 2 {
+		t.Fatalf("exit %d, want 2", code)
+	}
+}
+
+func TestStaleWindowPrefersMinutes(t *testing.T) {
+	if got := staleWindow(7, 45); got != 45*time.Minute {
+		t.Fatalf("minutes override: %v", got)
+	}
+	if got := staleWindow(7, 0); got != 7*24*time.Hour {
+		t.Fatalf("days: %v", got)
 	}
 }

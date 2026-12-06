@@ -22,9 +22,10 @@
 #     absent lane keeps its recorded reason, and a block belonging to another
 #     host reads UNREAD — the same four words main's fleetpane uses.
 #
-# Every external tool is stubbed on PATH (tmux, ssh, curl, tailscale, sudo,
+# Every external tool is stubbed on PATH (tmux, ssh, os, tailscale, sudo,
 # sleep) and HOME/XDG_CACHE_HOME point at a temp dir, so the fixture touches no
-# live pane, no host and no network.
+# live pane, no host and no network. `os xs live` answers from a canned envelope,
+# which is the same JSON the Go client reads from the shim.
 #
 # Exit: 0 every case behaves, 1 a case regressed, 2 the fixture cannot run.
 set -uo pipefail
@@ -50,6 +51,7 @@ a declared pane that is not open reads MISSING
 a roster-absent lane reads ABSENT with its reason
 a block from another host reads UNREAD
 the roster joins a pane to its agent's newest turn
+the xs block reads the Go envelope, not curl
 discovery reads the tailnet peer list without ssh"
 
 fail=0
@@ -105,10 +107,12 @@ cat >"$work/bin/tailscale" <<'STUB'
 # only `status --json` is asked for; the peers are the two stub hosts
 cat "${FP_PEERS:?}"
 STUB
-cat >"$work/bin/curl" <<'STUB'
+cat >"$work/bin/os" <<'STUB'
 #!/usr/bin/env bash
+# only `os xs live --format json --with-agents` is asked for
+printf '%s\n' "$*" >>"${FP_XS_LOG:?}"
 case "$*" in
-  *"/v1/events"*) cat "${FP_XS:?}" ;;
+  *"xs live"*) cat "${FP_XS_LIVE:?}" ;;
   *) exit 7 ;;
 esac
 STUB
@@ -166,12 +170,22 @@ cat >"$work/peers.json" <<'JSON'
 JSON
 export FP_PEERS="$work/peers.json"
 
-cat >"$work/xs.json" <<'JSON'
-{"count":1,"scanned":1,"truncated":false,"events":[
- {"ts":"2026-12-05T14:00:00Z","subject":"nixconfig:fixture-lane","outcome":"blocked: waiting on a decision",
-  "source":"fixture-lane","repo":"nixconfig","action":"claim: fixture","rationale":"fixture"}]}
+cat >"$work/xs-live.json" <<'JSON'
+{"count":1,"scanned":1,"truncated":false,
+ "live":[{"subject":"nixconfig:fixture-lane","stale":false,"turn":
+   {"id":"364e1b2a-4d8d-4a1f-9b4f-9f4eb1a4c111","ts":"2026-12-05T14:00:00Z",
+    "source":"fixture-lane","kind":"turn","subject":"nixconfig:fixture-lane",
+    "action":"claim: fixture","rationale":"fixture","base_commit":null,"branch":null,
+    "files_changed":[],"commits":[],"claims":["inventory.toml"],
+    "outcome":"blocked: waiting on a decision"}}],
+ "agents":[{"id":"364e1b2a-4d8d-4a1f-9b4f-9f4eb1a4c111","ts":"2026-12-05T14:00:00Z",
+   "source":"fixture-lane","kind":"turn","subject":"nixconfig:fixture-lane",
+   "action":"claim: fixture","rationale":"fixture","base_commit":null,"branch":null,
+   "files_changed":[],"commits":[],"claims":["inventory.toml"],
+   "outcome":"blocked: waiting on a decision"}]}
 JSON
-export FP_XS="$work/xs.json"
+export FP_XS_LIVE="$work/xs-live.json"
+export FP_XS_LOG="$work/xs-log"
 
 # a real repo (clean, ahead 0 behind 0) and a directory that is not one
 git init -q "$work/origin" --bare
@@ -223,6 +237,10 @@ check "a blocked xs claim is attention with its source" \
   '.xs.live[0]|"\(.outcome) \(.source)"' "blocked fixture-lane"
 check "a pane line never carries a credential shape" \
   '[.panes[].last|select(test("sk-|Bearer [A-Za-z0-9]{10}"))]|length' 0
+cases=$((cases + 1)); ran+=("the xs block reads the Go envelope, not curl")
+if grep -q 'xs live --format json --with-agents --stale-min 45' "$FP_XS_LOG"; then
+  ok "the xs block reads the Go envelope, not curl"
+else bad "the xs block reads the Go envelope, not curl: $(tr '\n' '|' <"$FP_XS_LOG")"; fi
 
 # the same cache, a second run: the idle pane has not printed for real seconds
 sleep 2

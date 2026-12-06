@@ -20,10 +20,10 @@ const usageText = `os xs — the fleet turn log, read and written from one binar
 
 usage:
   os xs list   [--repo R] [--subject S] [--source A] [--q WORDS]
-               [--claim AREA] [--limit N] [--stale-days D]
+               [--claim AREA] [--limit N] [--stale-days D | --stale-min N]
                [--format toon|text|json] [--quiet]
-  os xs live   [--repo R] [--q WORDS] [--stale-days D]
-               [--format toon|text|json] [--quiet]
+  os xs live   [--repo R] [--q WORDS] [--stale-days D | --stale-min N]
+               [--format toon|text|json] [--with-agents] [--quiet]
   os xs show   <subject> [--limit N] [--format toon|text|json]
   os xs post   --subject S --action A [--outcome done|in_progress|blocked: why|failed: why]
                [--rationale TEXT] [--source AGENT] [--files A,B] [--commits A,B]
@@ -39,7 +39,8 @@ exit:
   other 0 ok · 2 could not answer (no token, bad input, transport)
 
 Endpoint: XS_TURNS_URL, default ` + DefaultURL + `
-Token:    AGENT_TURNS_TOKEN, ~/.config/agent-turns/token, ~/.config/fleet/env
+Token:    AGENT_TURNS_TOKEN, $AGENT_TURNS_TOKEN_FILE,
+          ~/.config/agent-turns/token, ~/.config/fleet/env
 `
 
 // Main is the domain entry the umbrella cli calls.
@@ -74,6 +75,28 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprint(stderr, usageText)
 		return 2
 	}
+}
+
+// LiveReport is the --with-agents envelope: the read metadata, the unresolved
+// subjects, and the newest turn per source, all from one GET.
+type LiveReport struct {
+	Count     int    `json:"count"`
+	Scanned   int    `json:"scanned"`
+	Truncated bool   `json:"truncated"`
+	Live      []Live `json:"live"`
+	Agents    []Turn `json:"agents"`
+}
+
+// staleWindow prefers the finer minute flag, because fleetpane's threshold is
+// 45 minutes and a day-granularity flag cannot say that.
+func staleWindow(days, minutes int) time.Duration {
+	if minutes > 0 {
+		return time.Duration(minutes) * time.Minute
+	}
+	if days > 0 {
+		return time.Duration(days) * 24 * time.Hour
+	}
+	return 0
 }
 
 func newClient(token string) *Client {
@@ -141,6 +164,7 @@ func runList(args []string, stdout, stderr io.Writer) int {
 	q := fs.String("q", "", "every word must appear; subject hits rank first")
 	limit := fs.Int("limit", 20, "rows to display (1-200)")
 	staleDays := fs.Int("stale-days", 7, "age at which an unresolved subject is stale")
+	staleMin := fs.Int("stale-min", 0, "stale age in minutes; overrides --stale-days")
 	format := fs.String("format", FormatTOON, "toon, text or json")
 	quiet := fs.Bool("quiet", false, "no summary line on stderr")
 	if err := fs.Parse(args); err != nil {
@@ -201,7 +225,7 @@ func runList(args []string, stdout, stderr io.Writer) int {
 		}
 		verdictPage = wide
 	}
-	live := LiveStates(verdictPage.Events, *staleDays, time.Now())
+	live := LiveStates(verdictPage.Events, staleWindow(*staleDays, *staleMin), time.Now())
 	if collision, ok := Collision(live, *subject, *claim); ok {
 		fmt.Fprintf(stderr, "xs: collision — %s is %s (%s), claimed %s\n",
 			collision.Subject, collision.Turn.Outcome, collision.Turn.Source,
@@ -219,13 +243,19 @@ func runLive(args []string, stdout, stderr io.Writer) int {
 	repo := fs.String("repo", "", "subject prefix before the first ':'")
 	q := fs.String("q", "", "every word must appear")
 	staleDays := fs.Int("stale-days", 7, "age at which an unresolved subject is stale")
+	staleMin := fs.Int("stale-min", 0, "stale age in minutes; overrides --stale-days")
 	format := fs.String("format", FormatTOON, "toon, text or json")
+	withAgents := fs.Bool("with-agents", false, "JSON envelope: also the newest turn per source (one read)")
 	quiet := fs.Bool("quiet", false, "no summary line on stderr")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
 	if !validFormat(*format) {
 		fmt.Fprintf(stderr, "os xs live: format must be toon, text or json\n")
+		return 2
+	}
+	if *withAgents && *format != FormatJSON {
+		fmt.Fprintln(stderr, "os xs live: --with-agents needs --format json")
 		return 2
 	}
 	client, code := readClient(stderr)
@@ -238,7 +268,7 @@ func runLive(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	words := strings.Fields(*q)
-	rows := LiveStates(page.Events, *staleDays, time.Now())
+	rows := LiveStates(page.Events, staleWindow(*staleDays, *staleMin), time.Now())
 	filtered := rows[:0]
 	for _, row := range rows {
 		if matchesQuery(row.Turn, words) {
@@ -246,7 +276,18 @@ func runLive(args []string, stdout, stderr io.Writer) int {
 		}
 	}
 	rows = filtered
-	if err := renderLive(stdout, rows, time.Now(), *format); err != nil {
+	if *withAgents {
+		report := LiveReport{
+			Count: page.Count, Scanned: page.Scanned, Truncated: page.Truncated,
+			Live: rows, Agents: NewestPerSource(page.Events),
+		}
+		encoder := json.NewEncoder(stdout)
+		encoder.SetIndent("", "  ")
+		if err := encoder.Encode(report); err != nil {
+			fmt.Fprintf(stderr, "os xs live: %v\n", err)
+			return 2
+		}
+	} else if err := renderLive(stdout, rows, time.Now(), *format); err != nil {
 		fmt.Fprintf(stderr, "os xs live: %v\n", err)
 		return 2
 	}

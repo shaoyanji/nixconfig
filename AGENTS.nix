@@ -371,7 +371,8 @@
       kind = "decision";
       status = "DELIVERED";
       date = "2026-12-06";
-      summary = "The hub degraded every evening on peer-stale:stark while the gaming kiosk was simply powered off — silence inside a host's normal shape is not a fault. ingest.peerMaxAgeHoursByHost overrides the 1 h default per peer (stark 48 h: covers a weekend away; past it the collector is dead or the host is gone, which is the signal the hub exists for). Peers absent from the map keep the default — an always-on host has no such excuse. Shell side the lookup strips from a space-padded copy: the raw string first entry has no leading space and is otherwise invisible to the strip.";
+      summary = "The hub degraded every evening on peer-stale:stark while the gaming kiosk was powered off — silence inside a host's normal shape is not a fault. ingest.peerMaxAgeHoursByHost overrides the 1 h default per peer (stark 48 h: covers a weekend away; past it the collector is dead or host is gone). Peers absent from the map keep the default.";
+      body = "Shell side the lookup strips from a space-padded copy: the raw string first entry has no leading space and is otherwise invisible to the strip.";
       refs = {
         modules = ["modules/services/fleet-sentinel.nix" "hosts/frieren/configuration.nix"];
         tasks = ["ops:sentinel:run"];

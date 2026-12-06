@@ -391,13 +391,14 @@
       };
     };
     frieren-unit-failures-1206 = {
-      title = "frieren hub degraded: 2 unexplained failures (warm-cache signal, classification-gate exit-code), 2 known restic failures";
+      title = "frieren hub degraded: warm-cache stopped by Conflicts=nixos-upgrade (moved to Sun 06:00); classification-gate exit-code";
       kind = "open";
       status = "ACCEPTED";
       date = "2026-12-06";
-      summary = "frieren.lan/sentinel/status.json reports 4 failed units: fleet-warm-cache.service (signal) and fleet-classification-gate.service (exit-code) are unexplained and need investigation; restic-backups-frieren-burgernas.service and restic-backups-lumi-offsite.service (exit-code) are known.";
+      summary = "fleet-warm-cache.service (signal) was stopped by Conflicts=nixos-upgrade.service because Sun 01:30 ran into the 04:00/05:00 upgrade window; moved onCalendar to Sun 06:00 rather than muting sentinel. fleet-classification-gate.service (exit-code) fails when >=1 per-host check fails. restic burgernas/lumi-offsite are known.";
       refs = {
         hosts = ["frieren"];
+        modules = ["hosts/frieren/configuration.nix" "modules/services/fleet-classification-gate.nix"];
         tasks = ["ops:health"];
       };
     };

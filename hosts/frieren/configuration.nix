@@ -113,8 +113,8 @@
       Nice = 10;
       IOSchedulingClass = "idle";
     };
-    onCalendar = "Sun, 01:30";
-    randomizedDelaySec = "30min";
+    onCalendar = "Sun, 06:00";
+    randomizedDelaySec = "15min";
   };
   checkoutFfJob = systemdJobs.mkTimerJob {} {
     description = "Fast-forward the nixconfig and console checkouts on /Volumes/data";

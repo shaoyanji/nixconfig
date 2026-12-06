@@ -56,6 +56,18 @@ tasks:
     cmds:
       - FORMAT="{{.FORMAT | default "toon"}}" {{.APPS_DB}} update {{.CLI_ARGS}}
 
+  apps:archive:
+    desc: Archive active placeholder rows whose only proof is mail — dry-run first (task apps:archive -- [<id>] [--send])
+    summary: >
+      For the discovered-row shape `checks:appflow` refuses: an active row
+      whose role is still `undiscovered`. Mail proof is the guard — a linked
+      message named the employer, no requisition was ever named, and a row
+      without a link is reported rather than archived because inventing a role
+      out of silence would make the tracker lie. Dry unless `--send`; naming an
+      id narrows the scan to that row.
+    cmds:
+      - FORMAT="{{.FORMAT | default "toon"}}" {{.APPS_DB}} archive {{.CLI_ARGS}}
+
   apps:add:
     desc: Add one application — flags, no JSON (task apps:add -- --company C --role R [--apply-url U] [--expect-stage S])
     summary: >

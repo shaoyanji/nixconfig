@@ -8637,33 +8637,28 @@
         modules = ["hosts/frieren/infra-stack.nix"];
       };
       body = ''
-        Measured 2026-12-04: the 02:45 full scan consumed 1h29m wall
-        reading 423.7 GiB before the reboot killed it - full scan
-        because no parent exists, no parent because every run since
-        10-23 died. The scan is the cost, not the upload (2.6 GiB);
-        the incremental number, 52 min on 11-26, is still 2.6x the
-        20-min window the 03:40 timer left. Decision: move producers to
-        02:00-02:20, snapshot to 02:30 - landed in 820371b4, verified
-        compiled (nix eval of the timers), the ordering an eval-time
-        assertion. Do not re-dispatch the reorder.
-
-        Night read 2026-12-05: FAILED again; the blocker is the window,
-        never auth (prestart perfect: port 22 in 2s, auth in 5s). The
-        timer fired 03:40, not the compiled 02:30 - settled 2026-12-06:
-        the pre-reorder generation, no defect. 820371b4 landed 12-04
-        03:08, past the 12-04 upgrade, so the 12-05 night still ran the
-        old slot this note is titled after; the reorder reached frieren
-        in the 12-05 upgrade. Proof live and exact: the 12-06 journal
-        fires 02:30:00 on the second, no RandomizedDelaySec compiled
-        (docs/burgernas-window-measurement.md); only frieren-local can
-        start near 03:40 (03:30 + 10min random). That night restic read
-        195G in 42min before the poweroff (status 130); zero snapshots
-        in 14 days. Structural verdict: the window is shrink-only - the
-        poweroff fixes the ceiling, the producers floor the start, so
-        even punctual 02:30 cannot fit the initial full scan. Levers:
-        excludes, a manual seed in one long window, or moving the DSM
-        poweroff. Exit: a night the unit exits 0 inside the window,
-        snapshots aging forward.
+        Measured 2026-12-04: full scan 1h29m wall, 423.7 GiB read,
+        reboot-killed - full because no parent, no parent because every
+        run since 10-23 died; upload is not the cost (2.6 GiB). The
+        11-26 incremental, 52min, is still 2.6x the 20min the 03:40
+        timer left. Decision: producers 02:00-02:20, snapshot 02:30 -
+        landed 820371b4, ordering an eval-time assertion. Do not
+        re-dispatch the reorder. Night read 12-05: failed on the window,
+        never auth; timer fired 03:40 - settled 12-06: the pre-reorder
+        generation (820371b4 missed the 12-04 upgrade), proven by the
+        12-06 journal firing 02:30:00 sharp, no RandomizedDelaySec
+        compiled (docs/burgernas-window-measurement.md). Lever picked
+        2026-12-06: extend the poweroff for one seed night, not
+        excludes. Measured fit: the set is ~916G (Sandy 774, immich 132,
+        rest ~10); at the two measured scan rates the seed needs
+        3.3-5.4h from the 02:33 scan start, ending 05:50-07:58 - a
+        poweroff moved to 08:00 for one night covers the worst rate.
+        Excludes cannot substitute: the mass IS the coverage (Sandy is
+        84% of the set). The 05:00 upgrade is no hazard: its defer
+        guard skips past a running backup and retries tomorrow. After
+        the seed the 52min incremental fits the 87min window. Exit: a
+        night the unit exits 0 inside the window, snapshots aging
+        forward.
       '';
     };
 

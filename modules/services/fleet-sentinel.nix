@@ -28,6 +28,13 @@
     };
   };
 
+  pushUrlEffective =
+    if cfg.ingest.enable && cfg.push.url != ""
+    then let
+      parts = lib.splitString "/" cfg.push.url;
+    in "${builtins.elemAt parts 0}//127.0.0.1/${lib.concatStringsSep "/" (lib.drop 3 parts)}"
+    else cfg.push.url;
+
   collect = pkgs.writeShellApplication {
     name = "fleet-sentinel-collect";
     runtimeInputs = with pkgs; [coreutils gnugrep gawk jq systemd findutils curl];
@@ -49,7 +56,6 @@
       # is always present on NixOS and needs no extra runtime input.
       HOST="$(cat /etc/hostname)"
       HOST="''${HOST%%.*}"
-      NOW="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
       REASONS=()
       FAILED_UNITS=()
       # Assigned rather than used inline: a `case` on a literal word trips
@@ -428,6 +434,7 @@
         BAD_JSON="null"
       fi
 
+      NOW="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
       EVENT="$(jq -cn \
         --arg ts "$NOW" \
         --arg host "$HOST" \
@@ -893,10 +900,10 @@ in {
           ]
           ++ lib.optional (cfg.notify.passwordFile != null)
           "NOTIFY_PASSWORD_FILE=${toString cfg.notify.passwordFile}"
-          ++ lib.optionals (cfg.push.url != "") ["PUSH_URL=${cfg.push.url}"]
+          ++ lib.optionals (cfg.push.url != "") ["PUSH_URL=${pushUrlEffective}"]
           ++ lib.optional (cfg.push.tokenFile != null)
           "PUSH_TOKEN_FILE=${toString cfg.push.tokenFile}";
-        TimeoutStartSec = 300;
+        TimeoutStartSec = 840;
         Nice = 10;
         IOSchedulingClass = "idle";
         # Read-only view of the system; the only write is its own state dir.

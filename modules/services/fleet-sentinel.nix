@@ -15,6 +15,8 @@
   # Space-delimited for the shell loop below; empty is harmless (`case " " in`).
   IGNORE = lib.concatStringsSep " " cfg.ignoreFailedUnits;
 
+  PEER_MAX_BY_HOST = lib.concatStringsSep " " (lib.mapAttrsToList (h: m: "${h}=${toString m}") cfg.ingest.peerMaxAgeHoursByHost);
+
   ingestPackage = pkgs.buildGoModule {
     pname = "fleet-sentinel-ingest";
     version = "0.1.0";
@@ -53,6 +55,7 @@
       # Assigned rather than used inline: a `case` on a literal word trips
       # SC2194, and writeShellApplication fails the build on any finding.
       IGNORE_UNITS="${IGNORE}"
+      PEER_MAX_BY_HOST="${PEER_MAX_BY_HOST}"
 
       # `absent` means "not installed on this host" and is neutral by design, so
       # a host with no systemd manager would answer `absent` for every watched
@@ -360,7 +363,12 @@
           if [ "$peer_state" != "ok" ]; then
             REASONS+=("peer-degraded:$peer:$peer_state")
           fi
-          if awk -v age="$PEER_AGE_H" -v max="${toString cfg.ingest.peerMaxAgeHours}" 'BEGIN { exit !(age > max) }'; then
+          PEER_MAX="${toString cfg.ingest.peerMaxAgeHours}"
+          PEER_PAD=" $PEER_MAX_BY_HOST "
+          case $PEER_PAD in
+            *" $peer="*) PEER_MAX="''${PEER_PAD##* $peer=}"; PEER_MAX="''${PEER_MAX%% *}" ;;
+          esac
+          if awk -v age="$PEER_AGE_H" -v max="$PEER_MAX" 'BEGIN { exit !(age > max) }'; then
             REASONS+=("peer-stale:$peer:''${PEER_AGE_H}h")
           fi
         done
@@ -830,6 +838,22 @@ in {
           four missed collections at the 15-minute default: long enough not to
           fire on a slow run, short enough to report a dead collector the same
           morning rather than never.
+        '';
+      };
+
+      peerMaxAgeHoursByHost = lib.mkOption {
+        type = lib.types.attrsOf lib.types.float;
+        default = {};
+        example = {stark = 48.0;};
+        description = ''
+          Per-peer staleness budget, overriding peerMaxAgeHours for that peer.
+          A host that powers off by design — a gaming kiosk sleeps most of the
+          day — is silent for hours without anything being wrong, and the
+          one-hour default degraded the hub every evening (stark, 2026-12-06).
+          The budget is the expectation: inside it the silence reads as the
+          host's shape, past it the collector is dead or the host is gone,
+          which is exactly the signal the hub exists for. Peers absent here
+          keep the default — an always-on host has no such excuse.
         '';
       };
     };

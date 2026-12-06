@@ -225,6 +225,8 @@ in {
     ingest = {
       enable = true;
       tokenFile = config.sops.secrets."agent-turns-token".path;
+      # 48 h for the powered-off kiosk: note sentinel-peer-expectation, gate task ops:sentinel:run.
+      peerMaxAgeHoursByHost = {stark = 48.0;};
     };
   };
 

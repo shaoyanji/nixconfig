@@ -60,20 +60,37 @@ in {
           eval "$(jq -r 'to_entries | .[] | "export " + .key + "=" + (.value | @sh)' "$_sec_cache" 2>/dev/null)" && export NU_SECRETS_LOADED=1 NU_SECRETS_STAMP="$_sec_stamp"
         fi
 
-        # starship: a repo on the NAS automount answers `git status` in seconds,
-        # and starship has no per-directory module switch. STARSHIP_CONFIG *is*
+        # starship: a repo on the NAS answers `git status` in seconds — the
+        # automount on a client, and /srv/data on the NAS host itself — and
+        # starship has no per-directory module switch. STARSHIP_CONFIG *is*
         # that switch — starship re-reads it on every render — and
         # starship_precmd_user_func runs inside starship's own precmd before it
         # builds PS1, so the prompt after a `cd` already uses the right config
         # (no one-prompt lag, and no PROMPT_COMMAND ordering to get wrong).
         _starship_config_for_pwd() {
           case "$PWD" in
-            /Volumes/data | /Volumes/data/*) STARSHIP_CONFIG="$HOME/.config/starship-no-git.toml" ;;
+            /Volumes/data | /Volumes/data/* | /srv/data | /srv/data/*)
+              STARSHIP_CONFIG="$HOME/.config/starship-no-git.toml" ;;
             *) STARSHIP_CONFIG="$HOME/.config/starship.toml" ;;
           esac
           export STARSHIP_CONFIG
         }
         starship_precmd_user_func=_starship_config_for_pwd
+
+        # task data:clean:caches policy: share fetch caches; build caches stay local. `/proc/mounts` first: offline clients must not trip the automount.
+        export GOCACHE="$HOME/.cache/go-build"
+        export CARGO_TARGET_DIR="$HOME/.cache/cargo-target"
+        _devcache_root=""
+        if [ -d /srv/data/devcache ]; then
+          _devcache_root=/srv/data/devcache
+        elif grep -qs ' /Volumes/data nfs' /proc/mounts && [ -d /Volumes/data/devcache ]; then
+          _devcache_root=/Volumes/data/devcache
+        fi
+        if [ -n "$_devcache_root" ]; then
+          export GOMODCACHE="$_devcache_root/go-mod"
+          export CARGO_HOME="$_devcache_root/cargo-registry"
+        fi
+        unset _devcache_root
 
         if [ -f "$HOME/.bash_aliases" ]; then
           source "$HOME/.bash_aliases"

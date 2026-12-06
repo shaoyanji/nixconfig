@@ -1,0 +1,718 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>/srv/data — documents</title>
+<meta name="description" content="Browse and fuzzy-find the document trees of the NAS pool. Reads the same manifest schema as the media library (.index.json: generated + files[path,size,ext]).">
+<style>
+  :root {
+    --bg:#f4f2ee; --panel:#fbfaf8; --ink:#1c1b19; --dim:#6d6a64; --line:#e0dcd4;
+    --acc:#0f6f6a; --mark:#ffe28a; --sel:#e6efed; --row:#ffffff;
+    --doc:#0f6f6a; --sheet:#3f6b2f; --slide:#8a5a12; --text:#4a4a8a;
+    --image:#8a3b6b; --media:#7a2f2f; --archive:#5a5a5a; --other:#7a6a4f;
+    --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#15171a; --panel:#1c1f23; --ink:#e8e6e1; --dim:#8d9199; --line:#2a2e34;
+      --acc:#6fd7cd; --mark:#5c4a12; --sel:#1f302e; --row:#1c1f23;
+      --doc:#6fd7cd; --sheet:#8fc97a; --slide:#e0b063; --text:#a2a2e8;
+      --image:#e79ac4; --media:#e08a8a; --archive:#a8a8a8; --other:#c9b38c; }
+  }
+  * { box-sizing:border-box; }
+  html,body { height:100%; }
+  body { margin:0; background:var(--bg); color:var(--ink);
+    font:14px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+    display:grid; grid-template-rows:auto 1fr auto; }
+
+  header { border-bottom:1px solid var(--line); padding:.95rem 1.15rem .7rem;
+    background:var(--bg); position:sticky; top:0; z-index:3; }
+  .title { display:flex; align-items:baseline; gap:.6rem; flex-wrap:wrap; }
+  h1 { font-size:1.02rem; margin:0; font-weight:650; letter-spacing:.01em; }
+  h1 .pool { color:var(--dim); font-weight:450; font-family:var(--mono); font-size:.9rem; }
+  .sub { color:var(--dim); font-size:.76rem; margin:.1rem 0 .7rem; }
+  .bar { display:flex; gap:.5rem; align-items:center; flex-wrap:wrap; }
+  input[type=search] { flex:1 1 22rem; min-width:12rem; padding:.55rem .75rem; font:inherit;
+    color:inherit; background:var(--panel); border:1px solid var(--line); border-radius:7px; outline:none; }
+  input[type=search]:focus { border-color:var(--acc); }
+  select { font:inherit; color:inherit; background:var(--panel); border:1px solid var(--line);
+    border-radius:7px; padding:.45rem .5rem; }
+  .chip { cursor:pointer; border:1px solid var(--line); background:var(--panel); color:var(--dim);
+    border-radius:999px; padding:.3rem .7rem; font-size:.76rem; letter-spacing:.01em; user-select:none; }
+  .chip[aria-pressed=true] { color:var(--bg); background:var(--acc); border-color:var(--acc); }
+  .chip .n { opacity:.65; font-variant-numeric:tabular-nums; margin-left:.25rem; }
+  .count { color:var(--dim); font-size:.76rem; margin-left:auto; font-variant-numeric:tabular-nums; }
+
+  .shell { display:grid; grid-template-columns:14.5rem minmax(0,1fr) 19rem; min-height:0; }
+  .tree { border-right:1px solid var(--line); overflow:auto; padding:.55rem .4rem 2rem; }
+  .tree h2, .detail h2 { font-size:.66rem; text-transform:uppercase; letter-spacing:.09em;
+    color:var(--dim); font-weight:600; margin:.5rem .6rem .4rem; }
+  .tree button { display:flex; width:100%; gap:.4rem; align-items:baseline; text-align:left;
+    background:none; border:0; border-radius:6px; color:var(--ink); font:inherit;
+    padding:.26rem .5rem; cursor:pointer; overflow:hidden; }
+  .tree button:hover { background:var(--panel); }
+  .tree button[aria-current=true] { background:var(--sel); color:var(--acc); font-weight:600; }
+  .tree button .nm { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .tree button .n { margin-left:auto; color:var(--dim); font-size:.72rem; font-variant-numeric:tabular-nums; }
+
+  .listpane { display:grid; grid-template-rows:auto 1fr; min-height:0; }
+  .crumbbar { display:flex; align-items:center; gap:.15rem; padding:.45rem .9rem;
+    border-bottom:1px solid var(--line); font-family:var(--mono); font-size:.78rem;
+    color:var(--dim); overflow:auto; white-space:nowrap; }
+  .crumbbar button { font:inherit; color:var(--acc); background:none; border:0; padding:.1rem .25rem;
+    cursor:pointer; border-radius:4px; }
+  .crumbbar button:hover { background:var(--panel); }
+  .crumbbar .sep { opacity:.5; }
+  .crumbbar .hint { margin-left:auto; color:var(--dim); font-family:inherit; font-size:.72rem; padding-left:.8rem; }
+
+  .list { overflow:auto; min-height:0; }
+  .row { display:grid; grid-template-columns:1.35rem minmax(0,1fr) auto 4.6rem 5.6rem;
+    gap:.6rem; align-items:center; padding:.3rem .9rem; cursor:default;
+    border-bottom:1px solid color-mix(in srgb, var(--line) 45%, transparent); }
+  .row:hover { background:var(--panel); }
+  .row[aria-selected=true] { background:var(--sel); }
+  .row.dir { cursor:pointer; }
+  .row.dir .nm { font-weight:600; }
+  .row .nm { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .row .nm b { background:var(--mark); color:inherit; font-weight:650; border-radius:2px; }
+  .row .dir { color:var(--dim); font-size:.72rem; font-family:var(--mono);
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:16rem; text-align:right; }
+  .row .sz, .row .dt { color:var(--dim); font-size:.74rem; font-variant-numeric:tabular-nums; text-align:right; }
+  .glyph { display:grid; place-items:center; width:1.35rem; height:1.35rem; border-radius:5px;
+    font:600 .62rem/1 var(--mono); text-transform:uppercase; color:var(--bg); background:var(--other); }
+  .g-document{background:var(--doc)} .g-sheet{background:var(--sheet)} .g-slide{background:var(--slide)}
+  .g-text{background:var(--text)} .g-image{background:var(--image)} .g-media{background:var(--media)}
+  .g-archive{background:var(--archive)} .g-other{background:var(--other)} .g-dir{background:var(--acc)}
+
+  .detail { border-left:1px solid var(--line); overflow:auto; padding:0 .9rem 2rem; }
+  .detail dl { margin:.2rem 0; display:grid; grid-template-columns:5.2rem minmax(0,1fr);
+    gap:.3rem .55rem; font-size:.78rem; }
+  .detail dt { color:var(--dim); }
+  .detail dd { margin:0; overflow-wrap:anywhere; }
+  .detail dd.mono { font-family:var(--mono); font-size:.74rem; }
+  .acts { display:flex; gap:.4rem; flex-wrap:wrap; margin:.7rem 0 .2rem; }
+  .acts button, .acts a { font:inherit; font-size:.75rem; color:var(--dim); background:var(--panel);
+    border:1px solid var(--line); border-radius:6px; padding:.3rem .6rem; cursor:pointer;
+    text-decoration:none; }
+  .acts button:hover, .acts a:hover { color:var(--acc); border-color:var(--acc); }
+  .dups { margin-top:.8rem; font-size:.76rem; color:var(--dim); }
+  .dups ul { list-style:none; margin:.3rem 0 0; padding:0; }
+  .dups li { font-family:var(--mono); font-size:.72rem; padding:.15rem 0; overflow-wrap:anywhere; }
+  .empty { color:var(--dim); padding:2.6rem 1rem; text-align:center; }
+  .empty code { background:var(--panel); border:1px solid var(--line); border-radius:4px;
+    padding:.12rem .35rem; font-family:var(--mono); font-size:.78em; }
+
+  footer { border-top:1px solid var(--line); color:var(--dim); font-size:.72rem;
+    padding:.45rem 1.15rem; display:flex; gap:.9rem; flex-wrap:wrap; align-items:center; }
+  kbd { font:600 .68rem var(--mono); border:1px solid var(--line); border-bottom-width:2px;
+    border-radius:4px; padding:.05rem .3rem; color:var(--ink); background:var(--panel); }
+  footer .grow { margin-left:auto; font-variant-numeric:tabular-nums; }
+  @media (max-width:62rem) {
+    .shell { grid-template-columns:12rem minmax(0,1fr); }
+    .detail { display:none; }
+  }
+  @media (max-width:44rem) {
+    .shell { grid-template-columns:minmax(0,1fr); }
+    .tree { display:none; }
+    .row { grid-template-columns:1.35rem minmax(0,1fr) auto; }
+    .row .dir, .row .dt { display:none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="title">
+    <h1>documents <span class="pool" id="poolRoot">/srv/data</span></h1>
+  </div>
+  <div class="sub" id="sub">static index · fuzzy find · reads the library manifest schema</div>
+  <div class="bar">
+    <input id="q" type="search" autocomplete="off" spellcheck="false"
+           placeholder="fuzzy find — e.g. “wohnung 2019”, “kelly”, “tax 2019”" aria-label="Fuzzy find files">
+    <select id="sort" aria-label="Sort order">
+      <option value="relevance">relevance</option>
+      <option value="name">name</option>
+      <option value="size">size</option>
+      <option value="newest">newest</option>
+    </select>
+    <button class="chip" id="dupsBtn" aria-pressed="false" title="Only files whose content appears more than once">duplicates</button>
+    <span class="count" id="count"></span>
+  </div>
+  <div class="bar" id="kinds" role="group" aria-label="Filter by kind" style="margin-top:.5rem"></div>
+</header>
+
+<div class="shell">
+  <nav class="tree" id="tree" aria-label="Folders"><h2>Folders</h2></nav>
+  <section class="listpane">
+    <div class="crumbbar" id="crumb"></div>
+    <div class="list" id="list" role="listbox" aria-label="Files" tabindex="0"></div>
+  </section>
+  <aside class="detail" id="detail" aria-label="Details"><h2>Details</h2><div id="detailBody" class="empty">select a file</div></aside>
+</div>
+
+<footer>
+  <span><kbd>/</kbd> search</span>
+  <span><kbd>j</kbd><kbd>k</kbd> move</span>
+  <span><kbd>Enter</kbd> open</span>
+  <span><kbd>Backspace</kbd> up</span>
+  <span><kbd>Esc</kbd> clear</span>
+  <span class="grow" id="stats"></span>
+</footer>
+
+<script id="manifest" type="application/json">/*__MANIFEST__*/</script>
+<script>
+'use strict';
+
+/* ------------------------------------------------------------------ schema --
+   The manifest is the media library's `.index.json` shape, so one generator
+   idiom feeds both pages: `generated` plus `files[]` rows carrying `path`,
+   `size`, `ext`. Everything else is additive and optional, which is what lets
+   this page outlive a field being added or dropped:
+     path (required) · name · dir · ext · size · mtime · kind · sha256
+   A different producer may call the rows `items` or `assets`; accepting all
+   three costs one line and means this page reads today's and yesterday's
+   manifests alike. */
+const SCHEMA_VERSION = 1;
+
+const EXT_KIND = {
+  pdf:'document', epub:'document', mobi:'document', azw3:'document', djvu:'document',
+  docx:'document', doc:'document', odt:'document', rtf:'document', pages:'document', tex:'document',
+  xlsx:'sheet', xls:'sheet', csv:'sheet', ods:'sheet',
+  pptx:'slide', ppt:'slide', key:'slide',
+  md:'text', txt:'text', json:'text', yml:'text', yaml:'text', sh:'text', py:'text', typ:'text',
+  toml:'text', nix:'text', html:'text', htm:'text', css:'text', js:'text', log:'text', sgf:'text',
+  jpg:'image', jpeg:'image', png:'image', gif:'image', webp:'image', heic:'image', svg:'image',
+  mp4:'media', mkv:'media', mov:'media', webm:'media', mp3:'media', flac:'media', m4b:'media', wav:'media',
+  zip:'archive', '7z':'archive', tar:'archive', gz:'archive', tgz:'archive', xz:'archive', zst:'archive', rar:'archive',
+};
+const KINDS = ['all', 'document', 'sheet', 'slide', 'text', 'image', 'media', 'archive', 'other'];
+const GLYPH = { document:'pdf', sheet:'xls', slide:'ppt', text:'txt', image:'img',
+                media:'av', archive:'zip', other:'·', dir:'dir' };
+
+const els = {
+  q: document.getElementById('q'), sort: document.getElementById('sort'),
+  dups: document.getElementById('dupsBtn'), kinds: document.getElementById('kinds'),
+  count: document.getElementById('count'), tree: document.getElementById('tree'),
+  crumb: document.getElementById('crumb'), list: document.getElementById('list'),
+  detailBody: document.getElementById('detailBody'), stats: document.getElementById('stats'),
+  sub: document.getElementById('sub'), poolRoot: document.getElementById('poolRoot'),
+};
+
+const state = {
+  files: [], dirs: [], dirCount: new Map(), dirBytes: new Map(),
+  q: '', kind: 'all', dir: '', sort: 'relevance', dups: false,
+  rows: [], sel: -1, dupOf: new Map(), generated: null, root: '/srv/data',
+};
+
+/* -------------------------------------------------------------- formatting -- */
+const fmtSize = (b) => {
+  if (!b) return '0 B';
+  const u = ['B', 'K', 'M', 'G', 'T'];
+  let i = 0, n = b;
+  while (n >= 1024 && i < u.length - 1) { n /= 1024; i += 1; }
+  return `${n < 10 && i > 0 ? n.toFixed(1) : Math.round(n)} ${u[i]}`;
+};
+const fmtDate = (t) => {
+  if (!t) return '';
+  const d = new Date(t * 1000);
+  return d.toISOString().slice(0, 10);
+};
+const relDate = (t) => {
+  if (!t) return '';
+  const days = Math.round((Date.now() / 1000 - t) / 86400);
+  if (days <= 0) return 'today';
+  if (days === 1) return 'yesterday';
+  if (days < 31) return `${days} days ago`;
+  if (days < 365) return `${Math.round(days / 30)} months ago`;
+  return `${(days / 365).toFixed(1)} years ago`;
+};
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c]));
+const dirOf = (p) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
+const baseOf = (p) => p.slice(p.lastIndexOf('/') + 1);
+const parentOf = (d) => (d.includes('/') ? d.slice(0, d.lastIndexOf('/')) : '');
+
+/* ------------------------------------------------------------------ fuzzy --
+   The shared matcher (media-relay `/* fuzzy:start *\/`): subsequence scored the
+   way a person expects — adjacent runs and word starts count, gaps cost — with
+   diacritics folded and every whitespace token required. Identical behaviour to
+   the media library is the point: two pages that search differently are two
+   pages you have to learn. */
+const norm = (s) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+
+function fuzzy(needle, hay) {
+  const n = norm(needle).trim();
+  if (!n) return { score: 0, hits: [] };
+  const h = norm(hay);
+  const hits = [];
+  let score = 0, from = 0;
+  for (const tok of n.split(/\s+/)) {
+    let best = -1, bestScore = -Infinity;
+    for (let start = from; start <= h.length - tok.length; start += 1) {
+      let i = start, last = -2, s = 0, ok = true;
+      for (const ch of tok) {
+        const j = h.indexOf(ch, i);
+        if (j === -1) { ok = false; break; }
+        s += 1;
+        if (j === last + 1) s += 3;
+        if (j === 0) s += 6;
+        if (j === 0 || /[\s/_\-[\]]/.test(h[j - 1])) s += 4;
+        s -= Math.min(4, j - i);
+        last = j; i = j + 1;
+      }
+      if (ok && s > bestScore) { bestScore = s; best = start; }
+    }
+    if (best === -1) return null;
+    score += bestScore;
+    let i = best;
+    for (const ch of tok) { const j = h.indexOf(ch, i); hits.push(j); i = j + 1; }
+    from = i;
+  }
+  return { score, hits };
+}
+
+// Mark the characters a query actually hit. Falls back to plain text whenever
+// the needle did not match this string (the dir column, a size label).
+function marks(text, needle) {
+  const n = [...norm(needle)].filter((c) => c !== ' ');
+  if (!n.length) return esc(text);
+  const low = norm(text);
+  let hi = 0, out = '', buf = '';
+  for (let i = 0; i < text.length; i += 1) {
+    if (hi < n.length && low[i] === n[hi]) {
+      hi += 1;
+      if (buf) { out += esc(buf); buf = ''; }
+      out += '<b>' + esc(text[i]) + '</b>';
+    } else buf += text[i];
+  }
+  if (buf) out += esc(buf);
+  return hi === n.length ? out : esc(text);
+}
+
+/* ------------------------------------------------------------------- boot -- */
+function kindOf(f) { return f.kind || EXT_KIND[(f.ext || '').toLowerCase()] || 'other'; }
+
+function normalize(m) {
+  const rows = m.files || m.items || m.assets || [];
+  const files = rows
+    .filter((r) => r && r.path && !String(r.path).split('/').some((s) => s === '..'))
+    .map((r) => {
+      const path = String(r.path).replace(/^\/+/, '');
+      const ext = (r.ext || path.slice(path.lastIndexOf('.') + 1)).toLowerCase();
+      const f = {
+        path, name: r.name || baseOf(path), dir: r.dir || dirOf(path),
+        ext, size: Number(r.size) || 0, mtime: Number(r.mtime) || 0,
+        kind: r.kind || EXT_KIND[ext] || 'other',
+        sha256: r.sha256 || '',
+      };
+      return f;
+    });
+  return { files, generated: m.generated || null, root: m.root || state.root };
+}
+
+function buildIndex() {
+  state.dirCount.clear();
+  state.dirBytes.clear();
+  for (const f of state.files) {
+    let d = f.dir;
+    while (true) {
+      state.dirCount.set(d, (state.dirCount.get(d) || 0) + 1);
+      state.dirBytes.set(d, (state.dirBytes.get(d) || 0) + f.size);
+      if (!d) break;
+      d = parentOf(d);
+    }
+  }
+  state.dirs = [...state.dirCount.keys()].filter(Boolean).sort();
+
+  state.dupOf.clear();
+  const bySha = new Map();
+  for (const f of state.files) {
+    if (!f.sha256) continue;
+    if (!bySha.has(f.sha256)) bySha.set(f.sha256, []);
+    bySha.get(f.sha256).push(f);
+  }
+  for (const group of bySha.values()) if (group.length > 1) {
+    for (const f of group) state.dupOf.set(f.path, group);
+  }
+}
+
+/* --------------------------------------------------------------- rendering -- */
+function matches(f, needle) {
+  if (!needle) return { score: 0, hits: [] };
+  // The haystack is the whole path: a folder word is as good a hit as the name,
+  // which is what makes "steuer 2019" find documents/taxes/2019_TaxReturn.pdf.
+  return fuzzy(needle, f.path);
+}
+
+function visible() {
+  const needle = state.q.trim();
+  // A query searches every folder. Scoping a fuzzy find to the folder you are
+  // standing in is how you conclude a file is missing when it is two levels up.
+  const scoped = !needle && state.dir;
+  const out = [];
+  for (const f of state.files) {
+    if (state.kind !== 'all' && f.kind !== state.kind) continue;
+    if (state.dups && !state.dupOf.has(f.path)) continue;
+    if (scoped && f.dir !== state.dir && !f.dir.startsWith(state.dir + '/')) continue;
+    const m = matches(f, needle);
+    if (!m) continue;
+    out.push({ f, score: m.score, needle });
+  }
+  return out;
+}
+
+function sortRows(rows) {
+  // Relevance without a needle is every score zero, so it degrades to name
+  // rather than to whatever order the walk produced.
+  const mode = state.sort === 'relevance' && !state.q.trim() ? 'name' : state.sort;
+  const cmp = {
+    name: (a, b) => a.f.name.localeCompare(b.f.name) || a.f.path.localeCompare(b.f.path),
+    size: (a, b) => b.f.size - a.f.size || a.f.name.localeCompare(b.f.name),
+    newest: (a, b) => b.f.mtime - a.f.mtime || a.f.name.localeCompare(b.f.name),
+    relevance: (a, b) => b.score - a.score || a.f.path.localeCompare(b.f.path),
+  }[mode];
+  return rows.sort(cmp);
+}
+
+function childDirs(dir) {
+  const set = new Map();
+  const prefix = dir ? dir + '/' : '';
+  for (const d of state.dirs) {
+    if (dir && !d.startsWith(prefix)) continue;
+    const rest = dir ? d.slice(prefix.length) : d;
+    if (!rest) continue;
+    const head = rest.split('/')[0];
+    const full = prefix + head;
+    if (!set.has(full)) set.set(full, full);
+  }
+  return [...set.values()];
+}
+
+function renderChrome() {
+  const kinds = KINDS.map((k) => {
+    const n = k === 'all' ? state.files.length
+      : state.files.filter((f) => f.kind === k).length;
+    return `<button class="chip" data-kind="${k}" aria-pressed="${state.kind === k}">${k}<span class="n">${n}</span></button>`;
+  }).join('');
+  els.kinds.innerHTML = kinds;
+  els.kinds.querySelectorAll('[data-kind]').forEach((b) => {
+    b.onclick = () => { state.kind = b.dataset.kind; renderChrome(); render(); };
+  });
+
+  const parts = [];
+  const segs = state.dir ? state.dir.split('/') : [];
+  parts.push(`<button data-dir="">${esc(state.root)}</button>`);
+  segs.forEach((s, i) => {
+    parts.push('<span class="sep">/</span>');
+    parts.push(`<button data-dir="${esc(segs.slice(0, i + 1).join('/'))}">${esc(s)}</button>`);
+  });
+  if (state.q.trim()) parts.push('<span class="hint">searching all folders</span>');
+  els.crumb.innerHTML = parts.join('');
+  els.crumb.querySelectorAll('[data-dir]').forEach((b) => {
+    b.onclick = () => { state.dir = b.dataset.dir; state.sel = -1; renderChrome(); render(); };
+  });
+
+  // Tree: one row per folder, indented by depth, with the file count that lives
+  // at or below it. Folders are the primary navigation, so they come first.
+  const treeRows = [`<button data-dir="" aria-current="${!state.dir}"><span class="nm">all files</span><span class="n">${state.files.length}</span></button>`];
+  for (const d of state.dirs) {
+    const depth = d.split('/').length - 1;
+    treeRows.push(`<button data-dir="${esc(d)}" aria-current="${state.dir === d}" style="padding-left:${0.5 + depth * 0.7}rem" title="${esc(d)}">
+      <span class="nm">${esc(d.split('/').pop())}</span><span class="n">${state.dirCount.get(d) || 0}</span></button>`);
+  }
+  els.tree.innerHTML = '<h2>Folders</h2>' + treeRows.join('');
+  els.tree.querySelectorAll('[data-dir]').forEach((b) => {
+    b.onclick = () => { state.dir = b.dataset.dir; state.sel = -1; renderChrome(); render(); };
+  });
+}
+
+function rowHtml(row) {
+  const { f, needle } = row;
+  const kind = kindOf(f);
+  const dup = state.dupOf.has(f.path) ? `<span class="dir" title="content appears more than once">×${state.dupOf.get(f.path).length}</span>` : '';
+  return `<div class="row" role="option" data-path="${esc(f.path)}" aria-selected="false">
+    <span class="glyph g-${kind}">${GLYPH[kind] || '·'}</span>
+    <span class="nm">${marks(f.name, needle)}</span>
+    <span class="dir">${dup || esc(f.dir)}</span>
+    <span class="sz">${fmtSize(f.size)}</span>
+    <span class="dt">${fmtDate(f.mtime)}</span>
+  </div>`;
+}
+
+function dirHtml(d) {
+  const name = d.split('/').pop();
+  return `<div class="row dir" role="option" data-dir="${esc(d)}" aria-selected="false">
+    <span class="glyph g-dir">dir</span>
+    <span class="nm">${esc(name)}/</span>
+    <span class="dir"></span>
+    <span class="sz">${fmtSize(state.dirBytes.get(d) || 0)}</span>
+    <span class="dt">${state.dirCount.get(d) || 0} files</span>
+  </div>`;
+}
+
+function render() {
+  const needle = state.q.trim();
+  let rows = visible();
+  rows = sortRows(rows);
+
+  const dirs = (!needle && !state.dups) ? childDirs(state.dir) : [];
+  els.list.innerHTML = dirs.map(dirHtml).join('') + rows.map(rowHtml).join('')
+    || `<p class="empty">nothing matches <b>${esc(needle || state.kind)}</b></p>`;
+
+  state.rows = [
+    ...dirs.map((d) => ({ dir: d })),
+    ...rows.map((r) => ({ ...r, dir: null })),
+  ];
+
+  els.list.querySelectorAll('.row').forEach((el, i) => {
+    el.onclick = () => { select(i); };
+    el.ondblclick = () => { select(i); open(); };
+    if (el.dataset.dir !== undefined) {
+      el.onclick = () => { state.dir = el.dataset.dir; state.sel = -1; renderChrome(); render(); };
+    }
+  });
+
+  const shown = rows.length;
+  els.count.textContent = `${shown} of ${state.files.length}`;
+  els.stats.textContent = `${shown} shown · ${fmtSize(rows.reduce((a, r) => a + r.f.size, 0))} · index ${state.generated ? fmtDate(Date.parse(state.generated) / 1000) : '—'}`;
+  if (state.sel >= state.rows.length) state.sel = state.rows.length - 1;
+  paintSelection();
+  renderDetail();
+}
+
+function paintSelection() {
+  els.list.querySelectorAll('.row').forEach((el, i) => {
+    el.setAttribute('aria-selected', String(i === state.sel));
+    if (i === state.sel) el.scrollIntoView({ block: 'nearest' });
+  });
+}
+
+function select(i) {
+  state.sel = i;
+  paintSelection();
+  renderDetail();
+  syncHash();
+}
+
+function current() { return state.rows[state.sel] || null; }
+
+function renderDetail() {
+  const row = current();
+  if (!row) { els.detailBody.className = 'empty'; els.detailBody.textContent = 'select a file'; return; }
+  if (row.dir) {
+    els.detailBody.className = '';
+    els.detailBody.innerHTML = `<h2>Folder</h2><dl>
+      <dt>path</dt><dd class="mono">${esc(state.root)}/${esc(row.dir)}</dd>
+      <dt>files</dt><dd>${state.dirCount.get(row.dir) || 0} at or below</dd>
+      <dt>size</dt><dd>${fmtSize(state.dirBytes.get(row.dir) || 0)}</dd></dl>
+      <div class="acts"><button data-act="enter">open folder</button></div>`;
+    els.detailBody.querySelector('[data-act=enter]').onclick = () => {
+      state.dir = row.dir; state.sel = -1; renderChrome(); render();
+    };
+    return;
+  }
+  const f = row.f;
+  const dup = state.dupOf.get(f.path);
+  els.detailBody.className = '';
+  els.detailBody.innerHTML = `<h2>${esc(baseOf(f.path))}</h2><dl>
+    <dt>path</dt><dd class="mono">${esc(state.root)}/${esc(f.path)}</dd>
+    <dt>folder</dt><dd class="mono">${esc(f.dir)}</dd>
+    <dt>kind</dt><dd>${kindOf(f)} · <span class="mono">.${esc(f.ext)}</span></dd>
+    <dt>size</dt><dd>${fmtSize(f.size)}</dd>
+    <dt>modified</dt><dd>${fmtDate(f.mtime)} <span style="opacity:.7">(${relDate(f.mtime)})</span></dd>
+    ${f.sha256 ? `<dt>sha256</dt><dd class="mono" title="${esc(f.sha256)}">${esc(f.sha256.slice(0, 16))}…</dd>` : ''}
+  </dl>
+  <div class="acts">
+    <a href="${esc(f.path.split('/').map(encodeURIComponent).join('/'))}" target="_blank" rel="noopener">open</a>
+    <button data-act="copy">copy path</button>
+    <button data-act="reveal">show folder</button>
+  </div>
+  ${dup ? `<div class="dups">${dup.length} copies of this content:<ul>${dup.filter((x) => x.path !== f.path)
+    .map((x) => `<li>${esc(x.path)}</li>`).join('')}</ul></div>` : ''}`;
+
+  const copy = els.detailBody.querySelector('[data-act=copy]');
+  copy.onclick = async () => {
+    const full = state.root + '/' + f.path;
+    // The async clipboard needs a secure context and permission. Opened from
+    // disk it is present in Chrome but refused by some other browsers, so fall
+    // back to execCommand rather than leaving the button reporting failure.
+    let ok = false;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      try { await navigator.clipboard.writeText(full); ok = true; } catch (_) { ok = false; }
+    }
+    // No await happens before this when the API is missing, so the click is
+    // still user activation and execCommand is allowed to copy.
+    if (!ok) ok = legacyCopy(full);
+    copy.textContent = ok ? 'copied' : 'copy blocked';
+    setTimeout(() => (copy.textContent = 'copy path'), 1200);
+  };
+  els.detailBody.querySelector('[data-act=reveal]').onclick = () => {
+    state.dir = f.dir; state.q = ''; els.q.value = ''; state.sel = -1;
+    renderChrome(); render();
+  };
+}
+
+// execCommand('copy') is deprecated, and it is the only clipboard a file://
+// document has when the async API is missing or refused.
+function legacyCopy(text) {
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;top:-1000px;opacity:0';
+    document.body.appendChild(ta);
+    ta.select();
+    ta.setSelectionRange(0, ta.value.length);
+    const ok = document.execCommand('copy');
+    ta.remove();
+    return ok;
+  } catch (_) { return false; }
+}
+
+function open() {
+  const row = current();
+  if (!row) return;
+  if (row.dir) { state.dir = row.dir; state.sel = -1; renderChrome(); render(); return; }
+  // A new tab is the point: the browser renders the file in its own viewer and
+  // this page stays put. An anchor is used instead of window.open because
+  // window.open returns null by spec when 'noopener' is requested, and because
+  // a real click is what a popup blocker lets through.
+  const href = row.f.path.split('/').map(encodeURIComponent).join('/');
+  const a = document.createElement('a');
+  a.href = href; a.target = '_blank'; a.rel = 'noopener';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+function move(delta) {
+  if (!state.rows.length) return;
+  state.sel = Math.max(0, Math.min(state.rows.length - 1, (state.sel < 0 ? -1 : state.sel) + delta));
+  paintSelection();
+  renderDetail();
+  syncHash();
+}
+
+/* --------------------------------------------------------------- deep link --
+   A view is a URL: `#q=steuer&kind=document&dir=documents/taxes`. Bookmarks and
+   pasted links reopen the same filtered list, which is the cheapest way to make
+   the page useful to a second person or a second session. */
+let hashTimer = null;
+function syncHash() {
+  clearTimeout(hashTimer);
+  hashTimer = setTimeout(() => {
+    const p = new URLSearchParams();
+    if (state.q.trim()) p.set('q', state.q.trim());
+    if (state.kind !== 'all') p.set('kind', state.kind);
+    if (state.dir) p.set('dir', state.dir);
+    if (state.sort !== 'name' && state.sort !== 'relevance') p.set('sort', state.sort);
+    if (state.dups) p.set('dups', '1');
+    // file:// documents carry an opaque origin and Chrome refuses
+    // replaceState on them, which would silently stop a deep link tracking the
+    // view. location.replace on a same-document hash never reloads, so it keeps
+    // deep links alive without one history entry per keystroke.
+    const base = location.href.split('#')[0];
+    const next = p.toString();
+    const want = next ? base + '#' + next : base;
+    if (location.href === want) return;
+    try { history.replaceState(null, '', next ? '#' + next : base); }
+    catch (_) { try { location.replace(want); } catch (_) { /* hash is a nicety */ } }
+  }, 150);
+}
+function readHash() {
+  const p = new URLSearchParams(location.hash.replace(/^#/, ''));
+  if (p.get('q')) { state.q = p.get('q'); els.q.value = state.q; }
+  if (p.get('kind') && KINDS.includes(p.get('kind'))) state.kind = p.get('kind');
+  if (p.get('dir') && state.dirs.includes(p.get('dir'))) state.dir = p.get('dir');
+  if (['name', 'size', 'newest', 'relevance'].includes(p.get('sort'))) {
+    state.sort = p.get('sort'); els.sort.value = state.sort;
+  }
+  if (p.get('dups') === '1') { state.dups = true; els.dups.setAttribute('aria-pressed', 'true'); }
+}
+
+/* --------------------------------------------------------------- wiring ---- */
+els.q.addEventListener('input', () => {
+  state.q = els.q.value; state.sel = -1; render(); syncHash();
+});
+els.sort.addEventListener('change', () => { state.sort = els.sort.value; render(); syncHash(); });
+els.dups.addEventListener('click', () => {
+  state.dups = !state.dups;
+  els.dups.setAttribute('aria-pressed', String(state.dups));
+  state.sel = -1; render(); syncHash();
+});
+els.list.addEventListener('click', () => els.list.focus());
+
+addEventListener('keydown', (e) => {
+  const typing = /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName);
+  if (e.key === '/' && !typing) { e.preventDefault(); els.q.focus(); els.q.select(); return; }
+  if (e.key === 'Escape') {
+    if (typing) els.q.blur();
+    state.q = ''; els.q.value = ''; state.kind = 'all'; state.dups = false;
+    els.dups.setAttribute('aria-pressed', 'false');
+    state.sel = -1; renderChrome(); render(); syncHash(); return;
+  }
+  if (typing) return;
+  switch (e.key) {
+    case 'j': case 'ArrowDown': e.preventDefault(); move(1); break;
+    case 'k': case 'ArrowUp': e.preventDefault(); move(-1); break;
+    case 'Enter': e.preventDefault(); open(); break;
+    case 'Backspace': e.preventDefault(); state.dir = parentOf(state.dir); state.sel = -1;
+      renderChrome(); render(); syncHash(); break;
+    default: break;
+  }
+});
+
+/* ------------------------------------------------------------------ load --- */
+async function load() {
+  const el = document.getElementById('manifest');
+  let data = null;
+  // The template ships its own marker as the element body, so a parse failure
+  // is the normal state of an unbuilt page, not something to report.
+  if (el && el.textContent.trim()) {
+    try { data = JSON.parse(el.textContent); } catch (_) { data = null; }
+  }
+  // Served over HTTP the file beside the page wins: it is the one a re-run
+  // rewrites, and the inline copy is only there so double-clicking works.
+  if (location.protocol.startsWith('http')) {
+    try {
+      const r = await fetch('manifest.json', { cache: 'no-cache' });
+      if (r.ok) data = await r.json();
+    } catch (_) { /* offline or not generated beside the page: keep the inline copy */ }
+  }
+  return data;
+}
+
+load().then((raw) => {
+  if (!raw) {
+    els.list.innerHTML = `<p class="empty">No manifest yet.<br><br>
+      This page is meant to be opened straight off disk — no server. Build one beside
+      itself with <code>task data:index</code> from the nixconfig checkout (or
+      <code>bash /srv/data/projects/nixconfig/scripts/task/data-ops.sh index</code>),
+      which walks the pool and inlines the index into the HTML.<br><br>
+      You can also drop a <code>manifest.json</code> here:
+      <input id="mf" type="file" accept="application/json"></p>`;
+    const picker = document.getElementById('mf');
+    if (picker) picker.onchange = async () => {
+      const text = await picker.files[0].text();
+      boot(normalize(JSON.parse(text)));
+    };
+    return;
+  }
+  boot(normalize(raw));
+});
+
+function boot(m) {
+  state.files = m.files;
+  state.generated = m.generated;
+  state.root = m.root;
+  els.poolRoot.textContent = state.root;
+  document.title = `${state.root} — documents`;
+  buildIndex();
+  readHash();
+  const n = state.files.length;
+  const bytes = state.files.reduce((a, f) => a + f.size, 0);
+  els.sub.textContent = `${n.toLocaleString()} files · ${fmtSize(bytes)} · index ${state.generated ? new Date(state.generated).toISOString().slice(0, 16).replace('T', ' ') : 'unknown'}`;
+  renderChrome();
+  render();
+}
+</script>
+</body>
+</html>

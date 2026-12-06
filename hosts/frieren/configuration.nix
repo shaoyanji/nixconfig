@@ -29,7 +29,7 @@
     else
       candidates=""
       for d in "$root"/*; do
-        [ -d "$d/.git" ] && candidates="$candidates $d"
+        [ -e "$d/.git" ] && candidates="$candidates $d"
       done
     fi
     [ -n "$candidates" ] || {
@@ -37,7 +37,7 @@
       exit 0
     }
     for dir in $candidates; do
-      if [ ! -d "$dir/.git" ]; then
+      if [ ! -e "$dir/.git" ]; then
         echo "==> $dir is not a checkout; skipped"
         continue
       fi
@@ -72,6 +72,23 @@
       fi
     done
     exit $fail
+  '';
+
+  # scripts/task/data-ops.sh is baked with readFile: interpolating a flake path would close over the monolithic source object; audit is the post-sweep journal.
+  dataOps = pkgs.writeShellScript "data-ops" (builtins.readFile ../../scripts/task/data-ops.sh);
+  nasHygiene = pkgs.writeShellScript "nas-hygiene" ''
+    set -u
+    data_ops=${dataOps}
+    rc=0
+    run_step() {
+      echo "==> data-ops $*"
+      ${pkgs.bash}/bin/bash "$data_ops" "$@" || rc=1
+    }
+    run_step clean-caches --apply
+    run_step clean-downloads
+    run_step clean-metadata
+    run_step audit
+    exit $rc
   '';
 
   # Inventory opt-in, never a copied list: [[flake/policies.nix#warmed-set-is-inventory-derived]].
@@ -134,6 +151,24 @@
     timerDescription = "Nightly fast-forward of the checkouts on /Volumes/data";
     onCalendar = "*-*-* 02:45:00";
     randomizedDelaySec = "5min";
+  };
+  nasHygieneJob = systemdJobs.mkTimerJob {} {
+    description = "Weekly NAS storage hygiene sweep";
+    requires = ["srv-data.mount"];
+    after = ["srv-data.mount"];
+    path = [pkgs.bash pkgs.coreutils pkgs.findutils pkgs.git];
+    serviceConfig = {
+      Type = "oneshot";
+      User = user.name;
+      Group = "users";
+      ExecStart = "${nasHygiene}";
+      TimeoutStartSec = "2h";
+      Nice = 10;
+      IOSchedulingClass = "idle";
+    };
+    timerDescription = "Weekly NAS storage hygiene sweep (Mon 06:00)";
+    onCalendar = "Mon *-*-* 06:00:00";
+    randomizedDelaySec = "10min";
   };
 in {
   imports = [
@@ -214,6 +249,7 @@ in {
       {unit = "fleet-warm-cache.service";}
       # Nightly classification drift: a failed run degrades this sentinel, so config that would fail its own gate is reported before the 04:00 deploy.
       {unit = "fleet-classification-gate.service";}
+      {unit = "nas-hygiene.service";}
       {unit = "kg-ontology-check.service";}
       {unit = "restic-backups-frieren-local.service";}
       {unit = "restic-backups-lumi-offsite.service";}
@@ -328,6 +364,11 @@ in {
   systemd.services.checkout-ff = checkoutFfJob.service;
 
   systemd.timers.checkout-ff = checkoutFfJob.timer;
+
+  # --- NAS hygiene (Mon 06:00) --- task data:audit
+  systemd.services.nas-hygiene = nasHygieneJob.service;
+
+  systemd.timers.nas-hygiene = nasHygieneJob.timer;
 
   sops.secrets."aria2-rpc-secret" = {
     owner = "aria2";
@@ -655,6 +696,11 @@ in {
     "d /mnt/flash-cache/immich-thumbs 0777 root root -"
     "d /Volumes/data 0755 root root -"
     "d /srv/data 0755 root root -"
+    "d /srv/data/devcache 0770 ${user.name} users -"
+    "d /srv/data/devcache/go-mod 0770 ${user.name} users -"
+    "d /srv/data/devcache/cargo-registry 0770 ${user.name} users -"
+    # scripts/task/data-ops.sh separate-git object stores; history can be private.
+    "d /var/lib/git 0700 ${user.name} users -"
     "d /srv/data/media 0770 root users -"
     "d /srv/data/downloads 0775 aria2 users -"
     "d /srv/data/security 0700 ${user.name} users -"

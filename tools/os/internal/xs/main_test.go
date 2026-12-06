@@ -1,0 +1,373 @@
+package xs
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+)
+
+// fakeShim is the two-route contract: POST appends, GET returns the page the
+// test seeded. It records bodies so a queued replay can be counted exactly.
+type fakeShim struct {
+	mu      sync.Mutex
+	posts   []Turn
+	page    Page
+	status  int
+	message string
+	auth    string
+}
+
+func (f *fakeShim) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.auth = r.Header.Get("Authorization")
+	switch {
+	case r.Method == http.MethodGet && r.URL.Path == "/v1/events":
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(f.page)
+	case r.Method == http.MethodPost && r.URL.Path == "/v1/events":
+		var turn Turn
+		if err := json.NewDecoder(r.Body).Decode(&turn); err != nil {
+			w.WriteHeader(http.StatusBadRequest)
+			fmt.Fprint(w, `{"error":"bad body"}`)
+			return
+		}
+		f.posts = append(f.posts, turn)
+		if f.status != 0 && f.status != http.StatusCreated {
+			w.WriteHeader(f.status)
+			fmt.Fprintf(w, `{"error":%q}`, f.message)
+			return
+		}
+		w.WriteHeader(http.StatusCreated)
+		fmt.Fprintf(w, `{"id":"frame-%d","client_uuid":%q,"duplicate":false}`, len(f.posts), turn.ID)
+	default:
+		w.WriteHeader(http.StatusNotFound)
+	}
+}
+
+func newHarness(t *testing.T, shim *fakeShim) (*httptest.Server, func(args ...string) (int, string, string)) {
+	t.Helper()
+	server := httptest.NewServer(shim)
+	t.Cleanup(server.Close)
+	t.Setenv("XS_TURNS_URL", server.URL)
+	t.Setenv("AGENT_TURNS_TOKEN", "test-token")
+	state := t.TempDir()
+	t.Setenv("XDG_STATE_HOME", state)
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	run := func(args ...string) (int, string, string) {
+		var stdout, stderr bytes.Buffer
+		code := Run(args, &stdout, &stderr)
+		return code, stdout.String(), stderr.String()
+	}
+	return server, run
+}
+
+func TestPostBuildsAValidTurn(t *testing.T) {
+	shim := &fakeShim{}
+	_, run := newHarness(t, shim)
+
+	code, stdout, stderr := run("post",
+		"--subject", "nixconfig:xs-go-domain-1206",
+		"--action", "landed: the xs domain answers list/live/post",
+		"--outcome", "done",
+		"--rationale", "one binary replaces the inline curl+jq readers",
+		"--source", "vera-free-pi",
+		"--claims", "tools/os/internal/xs,tools/os/main.go",
+		"--files", "tools/os/internal/xs/main.go",
+		"--quiet",
+	)
+	if code != 0 {
+		t.Fatalf("post exit %d: %s", code, stderr)
+	}
+	if len(shim.posts) != 1 {
+		t.Fatalf("posted %d turns, want 1", len(shim.posts))
+	}
+	got := shim.posts[0]
+	if got.Subject != "nixconfig:xs-go-domain-1206" || got.Kind != "turn" || got.Outcome != "done" {
+		t.Fatalf("unexpected turn: %+v", got)
+	}
+	if !uuidRe.MatchString(got.ID) {
+		t.Fatalf("id is not a UUID: %q", got.ID)
+	}
+	if _, err := time.Parse(time.RFC3339, got.TS); err != nil {
+		t.Fatalf("ts is not RFC 3339: %q", got.TS)
+	}
+	if got.Source != "vera-free-pi" || len(got.Claims) != 2 || got.Rationale == nil {
+		t.Fatalf("fields lost: %+v", got)
+	}
+	if shim.auth != "Bearer test-token" {
+		t.Fatalf("auth header %q", shim.auth)
+	}
+	if strings.TrimSpace(stdout) != "" {
+		t.Fatalf("--quiet still printed %q", stdout)
+	}
+}
+
+func TestPostRefusesBlockedWithoutNote(t *testing.T) {
+	shim := &fakeShim{}
+	_, run := newHarness(t, shim)
+	code, _, stderr := run("post", "--subject", "nixconfig:x", "--action", "a", "--outcome", "blocked", "--source", "vera-free-pi")
+	if code != 2 {
+		t.Fatalf("exit %d, want 2 (%s)", code, stderr)
+	}
+	if len(shim.posts) != 0 {
+		t.Fatalf("a bad body reached the shim: %+v", shim.posts)
+	}
+}
+
+func TestPostRefusesLongAction(t *testing.T) {
+	shim := &fakeShim{}
+	_, run := newHarness(t, shim)
+	code, _, _ := run("post", "--subject", "nixconfig:x", "--action", strings.Repeat("a", 501), "--source", "vera-free-pi")
+	if code != 2 {
+		t.Fatalf("exit %d, want 2", code)
+	}
+}
+
+func TestPostRejectionIsExitFiveAndNotQueued(t *testing.T) {
+	shim := &fakeShim{status: http.StatusBadRequest, message: "outcome must be done, in_progress, blocked or failed"}
+	_, run := newHarness(t, shim)
+	code, _, stderr := run("post", "--subject", "nixconfig:x", "--action", "a", "--source", "vera-free-pi")
+	if code != 5 {
+		t.Fatalf("exit %d, want 5 (%s)", code, stderr)
+	}
+	depth, err := DefaultQueue().Depth()
+	if err != nil || depth != 0 {
+		t.Fatalf("a 400 was queued: depth %d err %v", depth, err)
+	}
+}
+
+func TestTransportFailureQueuesAndReplays(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	t.Setenv("AGENT_TURNS_TOKEN", "test-token")
+	// Port 1 on loopback is a transport failure, not an auth or schema answer.
+	t.Setenv("XS_TURNS_URL", "http://127.0.0.1:1")
+
+	var stdout, stderr bytes.Buffer
+	code := Run([]string{"post", "--subject", "nixconfig:first", "--action", "a", "--source", "vera-free-pi"}, &stdout, &stderr)
+	if code != 4 {
+		t.Fatalf("exit %d, want 4 (%s)", code, stderr.String())
+	}
+	depth, err := DefaultQueue().Depth()
+	if err != nil || depth != 1 {
+		t.Fatalf("queue depth %d err %v, want 1", depth, err)
+	}
+
+	shim := &fakeShim{}
+	server := httptest.NewServer(shim)
+	defer server.Close()
+	t.Setenv("XS_TURNS_URL", server.URL)
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Run([]string{"post", "--subject", "nixconfig:second", "--action", "b", "--source", "vera-free-pi"}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("replay post exit %d: %s", code, stderr.String())
+	}
+	if len(shim.posts) != 2 {
+		t.Fatalf("shim saw %d posts, want 2 (queued first, then new)", len(shim.posts))
+	}
+	if shim.posts[0].Subject != "nixconfig:first" || shim.posts[1].Subject != "nixconfig:second" {
+		t.Fatalf("replay order lost: %+v", shim.posts)
+	}
+	depth, _ = DefaultQueue().Depth()
+	if depth != 0 {
+		t.Fatalf("queue still holds %d", depth)
+	}
+}
+
+func TestDuplicatePostSucceeds(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		fmt.Fprint(w, `{"id":"frame-1","client_uuid":"x","duplicate":true}`)
+	}))
+	defer server.Close()
+	t.Setenv("XS_TURNS_URL", server.URL)
+	t.Setenv("AGENT_TURNS_TOKEN", "t")
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	var stdout, stderr bytes.Buffer
+	code := Run([]string{"post", "--subject", "nixconfig:x", "--action", "a", "--source", "vera-free-pi", "--id", "364e1b2a-4d8d-4a1f-9b4f-9f4eb1a4c111"}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("duplicate 200 exit %d: %s", code, stderr.String())
+	}
+	if !strings.Contains(stdout.String(), "already stored") {
+		t.Fatalf("stdout %q", stdout.String())
+	}
+}
+
+func TestListCollisionOnClaimOverlap(t *testing.T) {
+	turn := Turn{
+		ID: "364e1b2a-4d8d-4a1f-9b4f-9f4eb1a4c111", TS: time.Now().UTC().Format(time.RFC3339),
+		Source: "other-lane", Kind: "turn", Subject: "nixconfig:other-task",
+		Action: "claim: scripts", Outcome: "in_progress", Claims: []string{"scripts/task"},
+	}
+	shim := &fakeShim{page: Page{Count: 1, Scanned: 1, Events: []Turn{turn}}}
+	_, run := newHarness(t, shim)
+
+	code, _, stderr := run("list", "--repo", "nixconfig", "--claim", "scripts/task/xs-turn.jq", "--quiet")
+	if code != 1 {
+		t.Fatalf("overlap exit %d, want 1 (%s)", code, stderr)
+	}
+
+	code, _, _ = run("list", "--repo", "nixconfig", "--claim", "tools/os/internal/xs", "--quiet")
+	if code != 0 {
+		t.Fatalf("unrelated claim exit %d, want 0", code)
+	}
+
+	// `repo` alone is not a collision: it lists other people's work.
+	code, _, _ = run("list", "--repo", "nixconfig", "--quiet")
+	if code != 0 {
+		t.Fatalf("repo-only list exit %d, want 0", code)
+	}
+}
+
+func TestListSubjectCollisionClosesOnNewerDone(t *testing.T) {
+	old := Turn{
+		ID: "364e1b2a-4d8d-4a1f-9b4f-9f4eb1a4c111", TS: time.Now().Add(-2 * time.Hour).UTC().Format(time.RFC3339),
+		Source: "lane", Kind: "turn", Subject: "nixconfig:same", Action: "claim", Outcome: "in_progress",
+	}
+	done := Turn{
+		ID: "464e1b2a-4d8d-4a1f-9b4f-9f4eb1a4c112", TS: time.Now().Add(-time.Hour).UTC().Format(time.RFC3339),
+		Source: "lane", Kind: "turn", Subject: "nixconfig:same", Action: "landed", Outcome: "done",
+	}
+	shim := &fakeShim{page: Page{Count: 2, Scanned: 2, Events: []Turn{old, done}}}
+	_, run := newHarness(t, shim)
+	code, _, stderr := run("list", "--subject", "nixconfig:same", "--quiet")
+	if code != 0 {
+		t.Fatalf("a newer done did not close the claim: exit %d (%s)", code, stderr)
+	}
+}
+
+func TestLiveStaleDoesNotFail(t *testing.T) {
+	old := Turn{
+		ID: "364e1b2a-4d8d-4a1f-9b4f-9f4eb1a4c111", TS: time.Now().Add(-10 * 24 * time.Hour).UTC().Format(time.RFC3339),
+		Source: "lane", Kind: "turn", Subject: "nixconfig:old", Action: "claim", Outcome: "in_progress",
+	}
+	shim := &fakeShim{page: Page{Count: 1, Scanned: 1, Events: []Turn{old}}}
+	_, run := newHarness(t, shim)
+	code, stdout, _ := run("live", "--quiet")
+	if code != 0 {
+		t.Fatalf("stale exit %d, want 0", code)
+	}
+	if !strings.Contains(stdout, "stale 10d nixconfig:old") {
+		t.Fatalf("stdout %q", stdout)
+	}
+
+	fresh := old
+	fresh.TS = time.Now().Add(-time.Hour).UTC().Format(time.RFC3339)
+	shim2 := &fakeShim{page: Page{Count: 1, Scanned: 1, Events: []Turn{fresh}}}
+	_, run2 := newHarness(t, shim2)
+	code, _, _ = run2("live", "--quiet")
+	if code != 1 {
+		t.Fatalf("live exit %d, want 1", code)
+	}
+}
+
+func TestHealthNeedsNoToken(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/healthz" {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		fmt.Fprint(w, `{"ok":true}`)
+	}))
+	defer server.Close()
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	t.Setenv("XS_TURNS_URL", server.URL)
+	t.Setenv("AGENT_TURNS_TOKEN", "")
+	var stdout, stderr bytes.Buffer
+	if code := Run([]string{"health"}, &stdout, &stderr); code != 0 {
+		t.Fatalf("health exit %d: %s", code, stderr.String())
+	}
+	if !strings.Contains(stdout.String(), "ok") {
+		t.Fatalf("stdout %q", stdout.String())
+	}
+}
+
+func TestTokenFromFleetEnv(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	t.Setenv("AGENT_TURNS_TOKEN", "")
+	envDir := filepath.Join(home, ".config", "fleet")
+	if err := os.MkdirAll(envDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	body := "# credential plane\nAGENT_TURNS_TOKEN=from-file\nOTHER=do-not-read\n"
+	if err := os.WriteFile(filepath.Join(envDir, "env"), []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	token, err := ResolveToken()
+	if err != nil || token != "from-file" {
+		t.Fatalf("token %q err %v", token, err)
+	}
+}
+
+func TestQueueCommandReportsDepth(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	q := DefaultQueue()
+	turn := Turn{ID: "364e1b2a-4d8d-4a1f-9b4f-9f4eb1a4c111", TS: time.Now().UTC().Format(time.RFC3339), Source: "vera-free-pi", Kind: "turn", Subject: "nixconfig:q", Action: "a", Outcome: "done"}
+	if err := q.Append(turn); err != nil {
+		t.Fatal(err)
+	}
+	var stdout, stderr bytes.Buffer
+	if code := Run([]string{"queue", "--json"}, &stdout, &stderr); code != 0 {
+		t.Fatalf("queue exit %d: %s", code, stderr.String())
+	}
+	var payload struct {
+		Depth int `json:"depth"`
+	}
+	if err := json.Unmarshal(stdout.Bytes(), &payload); err != nil {
+		t.Fatalf("queue json: %v (%s)", err, stdout.String())
+	}
+	if payload.Depth != 1 {
+		t.Fatalf("depth %d, want 1", payload.Depth)
+	}
+}
+
+func TestOverlap(t *testing.T) {
+	cases := []struct {
+		a, b string
+		want bool
+	}{
+		{"scripts/task", "scripts/task/xs-turn.jq", true},
+		{"scripts/task/xs-turn.jq", "scripts/task", true},
+		{"scripts/task", "scripts/other", false},
+		{"", "tools/os", false},
+		{"tools/os", "", false},
+	}
+	for _, c := range cases {
+		if got := Overlap(c.a, c.b); got != c.want {
+			t.Errorf("Overlap(%q,%q)=%v want %v", c.a, c.b, got, c.want)
+		}
+	}
+}
+
+func TestLiveStatesNewestWinsAndSorts(t *testing.T) {
+	now := time.Now().UTC()
+	events := []Turn{
+		{Subject: "b", TS: now.Add(-2 * time.Hour).Format(time.RFC3339), Outcome: "in_progress"},
+		{Subject: "a", TS: now.Add(-3 * time.Hour).Format(time.RFC3339), Outcome: "blocked: needs a key"},
+		{Subject: "a", TS: now.Add(-time.Hour).Format(time.RFC3339), Outcome: "done"},
+		{Subject: "c", TS: now.Add(-4 * time.Hour).Format(time.RFC3339), Outcome: "done"},
+	}
+	live := LiveStates(events, 7, now)
+	if len(live) != 1 || live[0].Subject != "b" {
+		t.Fatalf("live %+v", live)
+	}
+}

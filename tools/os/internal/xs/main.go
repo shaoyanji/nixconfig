@@ -1,0 +1,627 @@
+package xs
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"regexp"
+	"strings"
+	"time"
+)
+
+const usageText = `os xs — the fleet turn log, read and written from one binary
+
+usage:
+  os xs list   [--repo R] [--subject S] [--source A] [--q WORDS]
+               [--claim AREA] [--limit N] [--stale-days D]
+               [--format toon|text|json] [--quiet]
+  os xs live   [--repo R] [--q WORDS] [--stale-days D]
+               [--format toon|text|json] [--quiet]
+  os xs show   <subject> [--limit N] [--format toon|text|json]
+  os xs post   --subject S --action A [--outcome done|in_progress|blocked: why|failed: why]
+               [--rationale TEXT] [--source AGENT] [--files A,B] [--commits A,B]
+               [--claims A,B] [--base-commit HASH] [--branch NAME] [--dry-run]
+  os xs queue  [--replay] [--json]
+  os xs health
+
+exit:
+  list  0 nothing live for what was asked · 1 a live claim on --subject or --claim
+  live  0 no live claims · 1 live claims (stale ones print but do not fail)
+  post  0 stored or replayed · 2 bad input · 3 no token · 4 transport (queued)
+        5 the shim rejected the entry, nothing stored
+  other 0 ok · 2 could not answer (no token, bad input, transport)
+
+Endpoint: XS_TURNS_URL, default ` + DefaultURL + `
+Token:    AGENT_TURNS_TOKEN, ~/.config/agent-turns/token, ~/.config/fleet/env
+`
+
+// Main is the domain entry the umbrella cli calls.
+func Main(args []string) {
+	os.Exit(Run(args, os.Stdout, os.Stderr))
+}
+
+// Run keeps the exit code testable: no os.Exit inside the command bodies.
+func Run(args []string, stdout, stderr io.Writer) int {
+	if len(args) == 0 {
+		fmt.Fprint(stderr, usageText)
+		return 2
+	}
+	switch args[0] {
+	case "list":
+		return runList(args[1:], stdout, stderr)
+	case "live":
+		return runLive(args[1:], stdout, stderr)
+	case "show":
+		return runShow(args[1:], stdout, stderr)
+	case "post":
+		return runPost(args[1:], stdout, stderr)
+	case "queue":
+		return runQueue(args[1:], stdout, stderr)
+	case "health":
+		return runHealth(args[1:], stdout, stderr)
+	case "help", "-h", "--help":
+		fmt.Fprint(stdout, usageText)
+		return 0
+	default:
+		fmt.Fprintf(stderr, "os xs: unknown verb %q\n\n", args[0])
+		fmt.Fprint(stderr, usageText)
+		return 2
+	}
+}
+
+func newClient(token string) *Client {
+	return &Client{BaseURL: ResolveURL(), Token: token}
+}
+
+func readClient(stderr io.Writer) (*Client, int) {
+	token, err := ResolveToken()
+	if err != nil {
+		fmt.Fprintf(stderr, "os xs: %v\n", err)
+		return nil, 2
+	}
+	return newClient(token), 0
+}
+
+func printPageSummary(w io.Writer, page *Page) {
+	if page == nil {
+		return
+	}
+	truncated := ""
+	if page.Truncated {
+		truncated = " (scan capped; older matches may exist)"
+	}
+	fmt.Fprintf(w, "xs: %d match(es), scanned %d%s\n", page.Count, page.Scanned, truncated)
+}
+
+func splitList(value string) []string {
+	fields := strings.FieldsFunc(value, func(r rune) bool { return r == ',' || r == '\n' })
+	out := make([]string, 0, len(fields))
+	for _, field := range fields {
+		if trimmed := strings.TrimSpace(field); trimmed != "" {
+			out = append(out, trimmed)
+		}
+	}
+	return out
+}
+
+func matchesQuery(turn Turn, words []string) bool {
+	if len(words) == 0 {
+		return true
+	}
+	haystack := strings.ToLower(strings.Join([]string{
+		turn.Subject, turn.Action, turn.Source, turn.Outcome, strings.Join(turn.Claims, " "),
+	}, " "))
+	if turn.Rationale != nil {
+		haystack += " " + strings.ToLower(*turn.Rationale)
+	}
+	for _, word := range words {
+		if !strings.Contains(haystack, strings.ToLower(word)) {
+			return false
+		}
+	}
+	return true
+}
+
+// --- list --------------------------------------------------------------------
+
+func runList(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("xs list", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	repo := fs.String("repo", "", "subject prefix before the first ':'")
+	subject := fs.String("subject", "", "exact subject")
+	source := fs.String("source", "", "agent name")
+	claim := fs.String("claim", "", "area you are about to touch (overlap verdict)")
+	q := fs.String("q", "", "every word must appear; subject hits rank first")
+	limit := fs.Int("limit", 20, "rows to display (1-200)")
+	staleDays := fs.Int("stale-days", 7, "age at which an unresolved subject is stale")
+	format := fs.String("format", FormatTOON, "toon, text or json")
+	quiet := fs.Bool("quiet", false, "no summary line on stderr")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	if !validFormat(*format) {
+		fmt.Fprintf(stderr, "os xs list: format must be toon, text or json\n")
+		return 2
+	}
+	if *limit < 1 || *limit > 200 {
+		fmt.Fprintf(stderr, "os xs list: --limit must be 1..200\n")
+		return 2
+	}
+	client, code := readClient(stderr)
+	if client == nil {
+		return code
+	}
+	ctx := context.Background()
+
+	query := Query{Repo: *repo, Subject: *subject, Source: *source, Limit: *limit}
+	page, err := client.Events(ctx, query)
+	if err != nil {
+		fmt.Fprintf(stderr, "os xs list: %v\n", err)
+		return 2
+	}
+	words := strings.Fields(*q)
+	if len(words) > 0 {
+		filtered := make([]Turn, 0, len(page.Events))
+		for _, turn := range page.Events {
+			if matchesQuery(turn, words) {
+				filtered = append(filtered, turn)
+			}
+		}
+		page.Events = filtered
+	}
+
+	if err := renderTurns(stdout, page, *format); err != nil {
+		fmt.Fprintf(stderr, "os xs list: %v\n", err)
+		return 2
+	}
+	if !*quiet && *format != FormatJSON {
+		printPageSummary(stderr, page)
+	}
+
+	// A verdict only exists when the caller named the subject or the area. With
+	// only --repo this lists other people's work and does not fail on it.
+	if *subject == "" && *claim == "" {
+		return 0
+	}
+	verdictPage := page
+	if *claim != "" && page.Count < 200 {
+		wide, err := client.Events(ctx, Query{Repo: *repo, Limit: 200})
+		if err != nil {
+			fmt.Fprintf(stderr, "os xs list: verdict read failed: %v\n", err)
+			return 2
+		}
+		verdictPage = wide
+	}
+	live := LiveStates(verdictPage.Events, *staleDays, time.Now())
+	if collision, ok := Collision(live, *subject, *claim); ok {
+		fmt.Fprintf(stderr, "xs: collision — %s is %s (%s), claimed %s\n",
+			collision.Subject, collision.Turn.Outcome, collision.Turn.Source,
+			strings.Join(collision.Turn.Claims, ", "))
+		return 1
+	}
+	return 0
+}
+
+// --- live --------------------------------------------------------------------
+
+func runLive(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("xs live", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	repo := fs.String("repo", "", "subject prefix before the first ':'")
+	q := fs.String("q", "", "every word must appear")
+	staleDays := fs.Int("stale-days", 7, "age at which an unresolved subject is stale")
+	format := fs.String("format", FormatTOON, "toon, text or json")
+	quiet := fs.Bool("quiet", false, "no summary line on stderr")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	if !validFormat(*format) {
+		fmt.Fprintf(stderr, "os xs live: format must be toon, text or json\n")
+		return 2
+	}
+	client, code := readClient(stderr)
+	if client == nil {
+		return code
+	}
+	page, err := client.Events(context.Background(), Query{Repo: *repo, Limit: 200})
+	if err != nil {
+		fmt.Fprintf(stderr, "os xs live: %v\n", err)
+		return 2
+	}
+	words := strings.Fields(*q)
+	rows := LiveStates(page.Events, *staleDays, time.Now())
+	filtered := rows[:0]
+	for _, row := range rows {
+		if matchesQuery(row.Turn, words) {
+			filtered = append(filtered, row)
+		}
+	}
+	rows = filtered
+	if err := renderLive(stdout, rows, time.Now(), *format); err != nil {
+		fmt.Fprintf(stderr, "os xs live: %v\n", err)
+		return 2
+	}
+	open := 0
+	for _, row := range rows {
+		if !row.Stale {
+			open++
+		}
+	}
+	if !*quiet && *format != FormatJSON {
+		fmt.Fprintf(stderr, "xs: %d live, %d stale\n", open, len(rows)-open)
+	}
+	if open > 0 {
+		return 1
+	}
+	return 0
+}
+
+// --- show --------------------------------------------------------------------
+
+func runShow(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("xs show", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	limit := fs.Int("limit", 200, "rows (1-200)")
+	format := fs.String("format", FormatTOON, "toon, text or json")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	subject := fs.Arg(0)
+	if subject == "" || fs.Arg(1) != "" {
+		fmt.Fprintln(stderr, "os xs show: exactly one subject is required")
+		return 2
+	}
+	if !validFormat(*format) {
+		fmt.Fprintf(stderr, "os xs show: format must be toon, text or json\n")
+		return 2
+	}
+	client, code := readClient(stderr)
+	if client == nil {
+		return code
+	}
+	page, err := client.Events(context.Background(), Query{Subject: subject, Limit: *limit})
+	if err != nil {
+		fmt.Fprintf(stderr, "os xs show: %v\n", err)
+		return 2
+	}
+	if err := renderTurns(stdout, page, *format); err != nil {
+		fmt.Fprintf(stderr, "os xs show: %v\n", err)
+		return 2
+	}
+	return 0
+}
+
+// --- post --------------------------------------------------------------------
+
+func runPost(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("xs post", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	subject := fs.String("subject", "", "required: <repo>:<task-id>")
+	action := fs.String("action", "", "required: one line, <=500 characters")
+	outcome := fs.String("outcome", "done", "done | in_progress | blocked: why | failed: why")
+	rationale := fs.String("rationale", "", "diagnosis and the exact next step, <=1000")
+	source := fs.String("source", "", "agent name (default $AGENT_SOURCE, else $USER)")
+	files := fs.String("files", "", "comma/newline separated")
+	commits := fs.String("commits", "", "comma/newline separated")
+	claims := fs.String("claims", "", "comma/newline separated areas")
+	baseCommit := fs.String("base-commit", "", "defaults to git HEAD when in a checkout")
+	branch := fs.String("branch", "", "defaults to the current git branch")
+	id := fs.String("id", "", "client UUID (default fresh; pass the old one to retry)")
+	ts := fs.String("ts", "", "RFC 3339 (default now)")
+	dryRun := fs.Bool("dry-run", false, "print the body and store nothing")
+	quiet := fs.Bool("quiet", false, "no success line")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	if fs.NArg() > 0 {
+		fmt.Fprintf(stderr, "os xs post: unexpected argument %q\n", fs.Arg(0))
+		return 2
+	}
+
+	sourceName := strings.TrimSpace(*source)
+	if sourceName == "" {
+		sourceName = strings.TrimSpace(os.Getenv("AGENT_SOURCE"))
+	}
+	if sourceName == "" {
+		sourceName = strings.TrimSpace(os.Getenv("USER"))
+		if !*quiet {
+			fmt.Fprintf(stderr, "os xs post: source defaults to %s — an agent should pass --source\n", sourceName)
+		}
+	}
+	turn := Turn{
+		ID:           *id,
+		TS:           *ts,
+		Source:       sourceName,
+		Kind:         "turn",
+		Subject:      strings.TrimSpace(*subject),
+		Action:       strings.TrimSpace(*action),
+		Outcome:      strings.TrimSpace(*outcome),
+		FilesChanged: splitList(*files),
+		Commits:      splitList(*commits),
+		Claims:       splitList(*claims),
+		BaseCommit:   optional(*baseCommit),
+		Branch:       optional(*branch),
+	}
+	if turn.Rationale = optional(*rationale); turn.Rationale == nil {
+		turn.Rationale = nil
+	}
+	if turn.ID == "" {
+		turn.ID = newUUID()
+	}
+	if turn.TS == "" {
+		turn.TS = time.Now().UTC().Format(time.RFC3339)
+	}
+	if turn.BaseCommit == nil && turn.Branch == nil {
+		turn.BaseCommit, turn.Branch = gitContext()
+	}
+	if err := validateTurn(turn); err != nil {
+		fmt.Fprintf(stderr, "os xs post: %v\n", err)
+		return 2
+	}
+
+	body, err := json.MarshalIndent(turn, "", "  ")
+	if err != nil {
+		fmt.Fprintf(stderr, "os xs post: %v\n", err)
+		return 2
+	}
+	if *dryRun {
+		fmt.Fprintln(stdout, string(body))
+		return 0
+	}
+
+	client, code := readClient(stderr)
+	if client == nil {
+		return code
+	}
+	ctx := context.Background()
+	queue := DefaultQueue()
+
+	if depth, _ := queue.Depth(); depth > 0 {
+		result, replayErr := queue.Replay(ctx, client)
+		if replayErr != nil {
+			// Order is the ledger's only guarantee: keep this body behind the
+			// queue instead of posting it out of order.
+			_ = queue.Append(turn)
+			fmt.Fprintf(stderr, "os xs post: queue replay stopped (%v); body queued, depth %d\n", replayErr, depth+1)
+			return 4
+		}
+		for _, rejected := range result.Rejected {
+			fmt.Fprintf(stderr, "os xs post: queued entry rejected, moved aside: %s %s\n", rejected.Subject, rejected.Outcome)
+		}
+		if result.Stored > 0 && !*quiet {
+			fmt.Fprintf(stderr, "os xs post: replayed %d queued turn(s)\n", result.Stored)
+		}
+	}
+
+	result, err := client.Post(ctx, turn)
+	if err != nil {
+		var api *APIError
+		if errors.As(err, &api) {
+			fmt.Fprintf(stderr, "os xs post: %v\n", err)
+			return 5
+		}
+		if AsUnreachable(err) {
+			if queueErr := queue.Append(turn); queueErr != nil {
+				fmt.Fprintf(stderr, "os xs post: %v; queueing also failed: %v\n", err, queueErr)
+				return 4
+			}
+			depth, _ := queue.Depth()
+			fmt.Fprintf(stderr, "os xs post: %v; body queued at %s (depth %d)\n", err, queue.LastPath(), depth)
+			return 4
+		}
+		fmt.Fprintf(stderr, "os xs post: %v\n", err)
+		return 2
+	}
+
+	if !*quiet {
+		state := "stored"
+		if result.Duplicate {
+			state = "already stored"
+		}
+		fmt.Fprintf(stdout, "xs post: %s %s (%s, %s)\n", state, result.ID, turn.Subject, turn.Outcome)
+	}
+	return 0
+}
+
+func optional(value string) *string {
+	trimmed := strings.TrimSpace(value)
+	if trimmed == "" {
+		return nil
+	}
+	return &trimmed
+}
+
+func newUUID() string {
+	var raw [16]byte
+	if _, err := rand.Read(raw[:]); err != nil {
+		// crypto/rand failing is not a case to paper over with a guessable id.
+		panic("crypto/rand: " + err.Error())
+	}
+	raw[6] = (raw[6] & 0x0f) | 0x40
+	raw[8] = (raw[8] & 0x3f) | 0x80
+	encoded := hex.EncodeToString(raw[:])
+	return encoded[0:8] + "-" + encoded[8:12] + "-" + encoded[12:16] + "-" + encoded[16:20] + "-" + encoded[20:32]
+}
+
+// --- queue -------------------------------------------------------------------
+
+func runQueue(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("xs queue", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	replay := fs.Bool("replay", false, "drain the queue now")
+	asJSON := fs.Bool("json", false, "print depth and oldest entry as JSON")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	queue := DefaultQueue()
+	turns, err := queue.Load()
+	if err != nil {
+		fmt.Fprintf(stderr, "os xs queue: %v\n", err)
+		return 2
+	}
+	if *replay {
+		if len(turns) == 0 {
+			if !*asJSON {
+				fmt.Fprintln(stdout, "xs queue: empty")
+			}
+			return 0
+		}
+		client, code := readClient(stderr)
+		if client == nil {
+			return code
+		}
+		result, replayErr := queue.Replay(context.Background(), client)
+		for _, rejected := range result.Rejected {
+			fmt.Fprintf(stderr, "os xs queue: rejected and moved aside: %s %s\n", rejected.Subject, rejected.Outcome)
+		}
+		if !*asJSON {
+			fmt.Fprintf(stdout, "xs queue: replayed %d, rejected %d, remaining %d\n",
+				result.Stored, len(result.Rejected), len(result.Remaining))
+		}
+		if replayErr != nil {
+			fmt.Fprintf(stderr, "os xs queue: %v\n", replayErr)
+			return 4
+		}
+		return 0
+	}
+
+	if *asJSON {
+		payload := map[string]any{"depth": len(turns), "path": queue.Path()}
+		if len(turns) > 0 {
+			payload["oldest"] = turns[0]
+		}
+		encoder := json.NewEncoder(stdout)
+		encoder.SetIndent("", "  ")
+		_ = encoder.Encode(payload)
+		return 0
+	}
+	if len(turns) == 0 {
+		fmt.Fprintln(stdout, "xs queue: empty")
+		return 0
+	}
+	fmt.Fprintf(stdout, "xs queue: %d queued at %s\n", len(turns), queue.Path())
+	oldest := turns[0]
+	fmt.Fprintf(stdout, "  oldest %s %s %s %s\n", oldest.TS, oldest.Source, oldest.Subject, oldest.Outcome)
+	if last, err := os.ReadFile(queue.LastPath()); err == nil {
+		var turn Turn
+		if json.Unmarshal(last, &turn) == nil {
+			fmt.Fprintf(stdout, "  last-body %s %s %s\n", turn.TS, turn.Subject, turn.Outcome)
+		}
+	}
+	return 0
+}
+
+// --- health ------------------------------------------------------------------
+
+func runHealth(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("xs health", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	client := newClient("")
+	if err := client.Health(context.Background()); err != nil {
+		fmt.Fprintf(stderr, "os xs health: %v\n", err)
+		return 2
+	}
+	fmt.Fprintf(stdout, "xs: ok at %s\n", client.BaseURL)
+	return 0
+}
+
+// --- schema ------------------------------------------------------------------
+
+var (
+	uuidRe    = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
+	sourceRe  = regexp.MustCompile(`^[A-Za-z0-9._-]{1,64}$`)
+	commitRe  = regexp.MustCompile(`^[0-9a-f]{7,40}$`)
+	outcomeRe = regexp.MustCompile(`^(done|in_progress|blocked|failed)(: .+)?$`)
+)
+
+// validateTurn mirrors the shim so a typo fails here, in 2, instead of costing a
+// round trip and reading like a rejected post.
+func validateTurn(turn Turn) error {
+	if !uuidRe.MatchString(turn.ID) {
+		return errors.New("id must be a UUID")
+	}
+	if _, err := time.Parse(time.RFC3339, turn.TS); err != nil {
+		return errors.New("ts must be an RFC 3339 timestamp with a timezone")
+	}
+	if turn.Kind != "turn" {
+		return errors.New("kind must be turn")
+	}
+	if !sourceRe.MatchString(turn.Source) {
+		return errors.New("source must be a short agent name (letters, digits, . _ -)")
+	}
+	if turn.Subject == "" {
+		return errors.New("--subject is required")
+	}
+	if len(turn.Subject) > 200 {
+		return errors.New("subject is longer than 200 characters")
+	}
+	if turn.Action == "" {
+		return errors.New("--action is required")
+	}
+	if len(turn.Action) > 500 {
+		return errors.New("action is longer than 500 characters")
+	}
+	if turn.Rationale != nil && len(*turn.Rationale) > 1000 {
+		return errors.New("rationale is longer than 1000 characters")
+	}
+	if !outcomeRe.MatchString(turn.Outcome) {
+		return errors.New("outcome must be done, in_progress, blocked or failed")
+	}
+	head, _, noted := strings.Cut(turn.Outcome, ":")
+	if (head == "blocked" || head == "failed") && !noted {
+		return errors.New("a blocked or failed outcome needs a one-line note after ': '")
+	}
+	for _, commit := range turn.Commits {
+		if !commitRe.MatchString(commit) {
+			return fmt.Errorf("commit %q must be 7..40 lowercase hex characters", commit)
+		}
+	}
+	for _, list := range [][]string{turn.FilesChanged, turn.Commits, turn.Claims} {
+		if len(list) > 100 {
+			return errors.New("a list has more than 100 entries")
+		}
+		for _, item := range list {
+			if len(item) > 300 {
+				return errors.New("a list entry is longer than 300 characters")
+			}
+		}
+	}
+	return nil
+}
+
+// gitContext fills base_commit and branch from the checkout the agent is in.
+// Outside a repo both stay null: a guessed hash is worse than no hash.
+func gitContext() (*string, *string) {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	base := strings.TrimSpace(output(ctx, "git", "rev-parse", "--short=12", "HEAD"))
+	branch := strings.TrimSpace(output(ctx, "git", "rev-parse", "--abbrev-ref", "HEAD"))
+	var basePtr, branchPtr *string
+	if commitRe.MatchString(base) {
+		basePtr = &base
+	}
+	if branch != "" && branch != "HEAD" {
+		branchPtr = &branch
+	}
+	return basePtr, branchPtr
+}
+
+func output(ctx context.Context, name string, args ...string) string {
+	cmd := exec.CommandContext(ctx, name, args...)
+	cmd.Stderr = io.Discard
+	raw, err := cmd.Output()
+	if err != nil {
+		return ""
+	}
+	return string(raw)
+}

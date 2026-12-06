@@ -378,6 +378,18 @@
         tasks = ["ops:sentinel:run"];
       };
     };
+    fleet-sentinel-io-sched = {
+      title = "fleet-sentinel IOSchedulingClass=idle: yield to interactive/NAS I/O, accept delayed ledger writes under saturation";
+      kind = "decision";
+      status = "PROPOSED";
+      date = "2026-12-06";
+      summary = "Setting IOSchedulingClass=idle on fleet-sentinel keeps health probes from competing with NAS/interactive I/O during frieren disk spikes (psi.io > 50). Trade-off: ledger/status writes wait when the pool is saturated. Leave modules/services/fleet-sentinel.nix untouched while the frieren deploy is open.";
+      refs = {
+        hosts = ["frieren"];
+        modules = ["modules/services/fleet-sentinel.nix"];
+        tasks = ["ops:sentinel:run"];
+      };
+    };
     d4-no-neo4j = {
       title = "D4 — no Neo4j server; the graph is a projection + Cypher export";
       kind = "decision";

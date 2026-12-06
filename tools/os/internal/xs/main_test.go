@@ -399,3 +399,24 @@ func TestClaimVerdictReadsTheWidePage(t *testing.T) {
 		t.Fatalf("wide-page claim missed: exit %d (%s)", code, stderr)
 	}
 }
+
+func TestShowAcceptsFlagsAfterTheSubject(t *testing.T) {
+	turn := Turn{
+		ID: "364e1b2a-4d8d-4a1f-9b4f-9f4eb1a4c111", TS: time.Now().UTC().Format(time.RFC3339),
+		Source: "lane", Kind: "turn", Subject: "nixconfig:show", Action: "a", Outcome: "done",
+	}
+	shim := &fakeShim{page: Page{Count: 1, Scanned: 1, Events: []Turn{turn}}}
+	_, run := newHarness(t, shim)
+	for _, args := range [][]string{
+		{"show", "nixconfig:show", "--limit", "1"},
+		{"show", "--limit", "1", "nixconfig:show"},
+	} {
+		code, stdout, stderr := run(args...)
+		if code != 0 {
+			t.Fatalf("%v exit %d (%s)", args, code, stderr)
+		}
+		if !strings.Contains(stdout, "nixconfig:show") {
+			t.Fatalf("%v stdout %q", args, stdout)
+		}
+	}
+}

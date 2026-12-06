@@ -268,6 +268,11 @@ func runLive(args []string, stdout, stderr io.Writer) int {
 // --- show --------------------------------------------------------------------
 
 func runShow(args []string, stdout, stderr io.Writer) int {
+	// `show <subject> --limit 4` is the shape people type, but flag.Parse stops
+	// at the first positional. Move the subject to the end and parse the rest.
+	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
+		args = append(append([]string{}, args[1:]...), args[0])
+	}
 	fs := flag.NewFlagSet("xs show", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	limit := fs.Int("limit", 200, "rows (1-200)")

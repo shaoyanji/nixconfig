@@ -190,6 +190,38 @@
             esac
           done < <(sctl show ${lib.escapeShellArgs systemWatched} -p Id,LoadState,ActiveState,Result --no-pager 2>/dev/null || true)
           remember_unit_state "$unit" "$load" "$active" "$result"
+
+          check_timer_elapse() {
+            local t="$1" tload="$2" tactive="$3" tnext="$4"
+            [ -n "$t" ] || return 0
+            [ "$tload" = "loaded" ] || return 0
+            case "$tactive" in
+              active|waiting)
+                case "$tnext" in
+                  ""|0|"n/a") REASONS+=("timer-dead:$t") ;;
+                esac
+                ;;
+            esac
+          }
+          tunit=""
+          tload=""
+          tactive=""
+          tnext=""
+          while IFS= read -r line; do
+            case "$line" in
+              Id=*)
+                check_timer_elapse "$tunit" "$tload" "$tactive" "$tnext"
+                tunit="''${line#Id=}"
+                tload=""
+                tactive=""
+                tnext=""
+                ;;
+              LoadState=*) tload="''${line#LoadState=}" ;;
+              ActiveState=*) tactive="''${line#ActiveState=}" ;;
+              NextElapseUSecRealtime=*) tnext="''${line#NextElapseUSecRealtime=}" ;;
+            esac
+          done < <(sctl show ${lib.escapeShellArgs (map (u: "${lib.removeSuffix ".service" u}.timer") systemWatched)} -p Id,LoadState,ActiveState,NextElapseUSecRealtime --no-pager 2>/dev/null || true)
+          check_timer_elapse "$tunit" "$tload" "$tactive" "$tnext"
         fi
       ''}
       ${lib.optionalString (userWatched != []) ''

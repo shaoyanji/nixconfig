@@ -558,6 +558,12 @@ in {
       description = "Rotate the JSONL ledger to this many lines.";
     };
 
+    ioSchedulingClass = lib.mkOption {
+      type = lib.types.enum ["realtime" "best-effort" "idle"];
+      default = "best-effort";
+      description = "IO scheduling class of the collector; idle yields the spindle to NAS load, best-effort keeps the witness timely.";
+    };
+
     generationMaxAgeHours = lib.mkOption {
       type = lib.types.float;
       default = 72.0;
@@ -905,7 +911,7 @@ in {
           "PUSH_TOKEN_FILE=${toString cfg.push.tokenFile}";
         TimeoutStartSec = 840;
         Nice = 10;
-        IOSchedulingClass = "idle";
+        IOSchedulingClass = cfg.ioSchedulingClass;
         # Read-only view of the system; the only write is its own state dir.
         ProtectSystem = "strict";
         ProtectHome = true;

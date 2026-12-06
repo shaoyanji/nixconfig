@@ -222,6 +222,7 @@ in {
       {unit = "postgresqlBackup-immich.service";}
       {unit = "immich-amazon-import.service";}
     ];
+    ioSchedulingClass = "idle";
     ingest = {
       enable = true;
       tokenFile = config.sops.secrets."agent-turns-token".path;

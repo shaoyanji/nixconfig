@@ -8661,6 +8661,35 @@
         forward.
       '';
     };
+    burgernas-seed-restoration-2026-12-06 = {
+      title = "One-shot seed timers go dead after 2026-12-07 08:00 — revert+deploy is the only restoration, and nothing watches for it";
+      kind = "open";
+      status = "OPEN";
+      priority = "P1";
+      date = "2026-12-06";
+      summary = "6491a15e moved both frieren backup timers to the one-shot 2026-12-07 08:00:00. After it elapses they never fire again: restoration is revert to *-*-* 02:30:00 plus deploy, nothing automatic. The blind spot: watchUnits reads the last journal outcome, so a green seed leaves the sentinel reading ok forever while backups never run — a silent death wearing a green verdict.";
+      links = ["burgernas-window-decision-2026-12-04"];
+      refs = {
+        hosts = ["frieren"];
+        modules = ["hosts/frieren/infra-stack.nix"];
+        tasks = ["infra:deploy:host:frieren"];
+      };
+      body = ''
+        Verified 2026-12-06 (xs frieren-seed-window-review): the one-shot
+        semantics are correct for the seed — fires once, Persistent
+        covers late activation without refire. The hazard is purely the
+        morning after. Lever: edit both timerConfig.OnCalendar back to
+        *-*-* 02:30:00 in hosts/frieren/infra-stack.nix, commit, deploy
+        with task infra:deploy:host:frieren TARGET=devji@192.168.3.25 —
+        waiting for the nightly cadence is acceptable only if the seed
+        is confirmed green first. Done when list-timers shows both units
+        with a daily next-elapse AND the sentinel job rows advance on
+        the following night. Collateral scope: restic-backups-lumi-offsite
+        moved with the burgernas timer; both need the revert. Watch for
+        it manually until then: zero snapshots aging forward past 12-08
+        means the restoration never landed.
+      '';
+    };
 
     lumi-offsite-backup-never-succeeded-2026-12-04 = {
       title = "lumi-offsite: frieren half fixed in 2fd92df7; lumi sudoers pre-verified as the next blocker";

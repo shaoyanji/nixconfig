@@ -41,9 +41,14 @@
       Type = "oneshot";
       ExecStart = "${pkgs.writeShellScript "fleet-classification-verdict" ''
         set -uo pipefail
-        if out=$(${pkgs.systemd}/bin/systemctl is-failed ${lib.concatMapStringsSep " " unitOf hosts}); then
-          echo "classification gate: at least one host failed — journalctl -u fleet-classification-check-*" >&2
-          printf '%s\n' "$out" >&2
+        failed_hosts=""
+        for h in ${lib.concatStringsSep " " hosts}; do
+          if ${pkgs.systemd}/bin/systemctl is-failed --quiet "fleet-classification-check-$h.service"; then
+            failed_hosts="$failed_hosts $h"
+          fi
+        done
+        if [ -n "$failed_hosts" ]; then
+          echo "classification gate: failed host(s):$failed_hosts — journalctl -u fleet-classification-check-<host>" >&2
           exit 1
         fi
         echo "${toString (builtins.length hosts)} active host(s): module system + assertions pass"

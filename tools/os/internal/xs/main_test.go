@@ -20,6 +20,7 @@ type fakeShim struct {
 	mu      sync.Mutex
 	posts   []Turn
 	page    Page
+	wide    *Page
 	status  int
 	message string
 	auth    string
@@ -32,6 +33,10 @@ func (f *fakeShim) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case r.Method == http.MethodGet && r.URL.Path == "/v1/events":
 		w.Header().Set("Content-Type", "application/json")
+		if f.wide != nil && r.URL.Query().Get("limit") == "200" {
+			_ = json.NewEncoder(w).Encode(f.wide)
+			return
+		}
 		_ = json.NewEncoder(w).Encode(f.page)
 	case r.Method == http.MethodPost && r.URL.Path == "/v1/events":
 		var turn Turn
@@ -369,5 +374,28 @@ func TestLiveStatesNewestWinsAndSorts(t *testing.T) {
 	live := LiveStates(events, 7, now)
 	if len(live) != 1 || live[0].Subject != "b" {
 		t.Fatalf("live %+v", live)
+	}
+}
+
+func TestClaimVerdictReadsTheWidePage(t *testing.T) {
+	// The displayed page is one row of unrelated work; the live claim is only
+	// in the 200-row verdict read. Trusting the display page would miss it.
+	display := Turn{
+		ID: "364e1b2a-4d8d-4a1f-9b4f-9f4eb1a4c111", TS: time.Now().UTC().Format(time.RFC3339),
+		Source: "lane", Kind: "turn", Subject: "nixconfig:elsewhere", Action: "a", Outcome: "done",
+	}
+	held := Turn{
+		ID: "464e1b2a-4d8d-4a1f-9b4f-9f4eb1a4c112", TS: time.Now().UTC().Format(time.RFC3339),
+		Source: "lane", Kind: "turn", Subject: "nixconfig:held", Action: "claim", Outcome: "in_progress",
+		Claims: []string{"scripts/task"},
+	}
+	shim := &fakeShim{
+		page: Page{Count: 500, Scanned: 500, Events: []Turn{display}},
+		wide: &Page{Count: 1, Scanned: 500, Events: []Turn{held}},
+	}
+	_, run := newHarness(t, shim)
+	code, _, stderr := run("list", "--repo", "nixconfig", "--claim", "scripts/task/xs-turn.jq", "--quiet")
+	if code != 1 {
+		t.Fatalf("wide-page claim missed: exit %d (%s)", code, stderr)
 	}
 }

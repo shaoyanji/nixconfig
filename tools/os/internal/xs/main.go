@@ -191,7 +191,9 @@ func runList(args []string, stdout, stderr io.Writer) int {
 		return 0
 	}
 	verdictPage := page
-	if *claim != "" && page.Count < 200 {
+	if *claim != "" {
+		// A claim is checked against the log, not against the page that was
+		// displayed: a page of 20 rows can miss a live claim further back.
 		wide, err := client.Events(ctx, Query{Repo: *repo, Limit: 200})
 		if err != nil {
 			fmt.Fprintf(stderr, "os xs list: verdict read failed: %v\n", err)
@@ -343,14 +345,12 @@ func runPost(args []string, stdout, stderr io.Writer) int {
 		Subject:      strings.TrimSpace(*subject),
 		Action:       strings.TrimSpace(*action),
 		Outcome:      strings.TrimSpace(*outcome),
+		Rationale:    optional(*rationale),
 		FilesChanged: splitList(*files),
 		Commits:      splitList(*commits),
 		Claims:       splitList(*claims),
 		BaseCommit:   optional(*baseCommit),
 		Branch:       optional(*branch),
-	}
-	if turn.Rationale = optional(*rationale); turn.Rationale == nil {
-		turn.Rationale = nil
 	}
 	if turn.ID == "" {
 		turn.ID = newUUID()

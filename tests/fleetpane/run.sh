@@ -299,8 +299,8 @@ jq -n --arg me "$me" '[
     {window:3, name:"agy", agent:"agy", absent:true,
      absent_reason:"individual quota exhausted", host:$me}
   ]},
-  {host:"delphi", session:"agents", windows:[
-    {window:1, name:"freebuff", agent:"fixture-lane", absent:false, absent_reason:"", host:"delphi"}
+  {host:"fixture-remote", session:"agents", windows:[
+    {window:1, name:"freebuff", agent:"fixture-lane", absent:false, absent_reason:"", host:"fixture-remote"}
   ]}
 ]' >"$work/roster.json"
 export FP_ROSTER="$work/roster.json"
@@ -312,7 +312,7 @@ check "a declared pane that is not open reads MISSING" \
 check "a roster-absent lane reads ABSENT with its reason" \
   '[.roster.rows[]|select(.name=="agy")|"\(.state) \(.note)"]|first' "ABSENT individual quota exhausted"
 check "a block from another host reads UNREAD" \
-  '[.roster.rows[]|select(.control=="delphi")|.state]|first' UNREAD
+  '[.roster.rows[]|select(.control=="fixture-remote")|.state]|first' UNREAD
 check "the roster joins a pane to its agent's newest turn" \
   '[.roster.rows[]|select(.agent=="fixture-lane")|.newest]|first' "14:00 blocked"
 unset FP_ROSTER

@@ -27,7 +27,7 @@ tasks:
 
       Not `nix flake check`: 23 configs, 6078 MiB, SIGKILL 137 here. Shape:
       parallel `deps`, serial host/flake legs, then `entry` — ~100 s on
-      frieren. Exit 0 = clean.
+      frieren, ~259 s on delphi. Exit 0 = clean.
     vars:
       # These checks are per-system and the flake has them for aarch64-linux too,
       # but the attribute was pinned to x86_64-linux — so on delphi (aarch64, the

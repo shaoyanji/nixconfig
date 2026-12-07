@@ -39,7 +39,7 @@ task agents:xs:post SUBJECT=nixconfig:<id> ACTION="landed: ... | gate: checks:<n
 ## Gates and pointers
 
 ```bash
-task checks:quick              # repo hygiene (~100 s, no host eval)
+task checks:quick              # repo hygiene (~100 s frieren, ~260 s delphi, no host eval)
 task checks:host HOST=<h>      # [gate] module system + assertions, one host
 task check:list KIND=host      # other gates and what they prove
 task infra:deploy:host:<host>  # gate → plan → apply → validate

@@ -175,10 +175,7 @@
     prose-change = "amended";
     bug-fix = "incident";
     host-gate = "verified";
-    # The 2026-12-06 snapshot's residual: a dispatch, a completion, a verdict,
-    # a retraction, or a malformed opening that still names one of those. The
-    # alias table is where a spelling joins the vocabulary; it is not a place
-    # to hide a new kind of work.
+    # Residual spellings: lib/agent-turns/turns.json; audit tests/intents/run.sh §6.
     direction = "drove";
     agents = "audit";
     ci = "verified";
@@ -455,9 +452,7 @@
   verbKindArtifacts = snapshotAudit.kinds;
   undeclaredVerbs = snapshotAudit.undeclared;
 
-  # The residual's ceiling, shrink only — never raised (xs-action-verb-ceiling).
-  # 2026-12-06: the refreshed window's 16 prefixes were dispatches/aliases, so
-  # the residual is empty and the ceiling shrank from 2 to 0.
+  # Residual ceiling, shrink only: xs-action-verb-ceiling; audit tests/intents/run.sh §6.
   verbCeiling = 0;
   verbCeilingBroken = (undeclaredVerbs |> builtins.length) > verbCeiling;
 

@@ -283,9 +283,7 @@
         };
       };
     };
-    # The turn log's client: read the live claims, get a collision verdict, and
-    # post one resumable turn with the offline queue. `bin/xs` is an argv[0]
-    # alias onto the umbrella, so `xs live` and `os xs live` are the same call.
+    # Turn-log client: tools/os; `bin/xs` aliases the umbrella.
     xs = {
       xs = {
         bin = "xs";

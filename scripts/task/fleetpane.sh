@@ -32,7 +32,7 @@
 #   --no-health        skip the gatus fleet-health fallback
 #   --repo PATH[,PATH] checkouts to report (default: auto-detected under $HOME)
 #   --workdir PATHS    remote checkout candidates, `:`-separated (default:
-#                      ~/nixconfig:/Volumes/data/projects/nixconfig)
+#                      resolved repo root or FLEETPANE_WORKDIR)
 #   --stale MIN        xs claim stale threshold in minutes (default 45)
 #   --quiet-min MIN    pane unchanged-minutes before STALL (default 15)
 #   --tail N           tail lines kept for modal detection (default 8)
@@ -69,7 +69,7 @@ quiet_min=15; stale_min=45; tail_n=8; to=6; tmux_socket=; quiet_s=${FLEETPANE_QU
 fmt=table; color=auto; explicit_hosts=; repos=
 # first existing candidate wins; a directory that exists without a .git is
 # reported as not-a-checkout rather than as an unanswerable distance.
-workdir=$HOME/nixconfig:/Volumes/data/projects/nixconfig
+workdir=${FLEETPANE_WORKDIR:-$(git -C "$(dirname -- "${BASH_SOURCE[0]}")" rev-parse --show-toplevel 2>/dev/null || (CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd))}
 
 die() { printf 'fleetpane: %s\n' "$*" >&2; exit 2; }
 

@@ -6971,12 +6971,12 @@
     };
 
     job-scout-todo-2026-11-25i = {
-      title = "Five 2026-11-25i rows held to 2026-12-07: two packets to send, three todos to re-read";
+      title = "Superseded: 2026-11-25i hold-date premise dead, no packets to send";
       kind = "open";
       status = "DELIVERED";
       priority = "P2";
-      date = "2026-12-04";
-      summary = "Two packets stand built under submissions/ and send on 2026-12-07 (JACOB via its application route, NT-ware via its form); IPB, MIWE and Proxmox are open todos on the same hold date, each revisiting only on the condition its row names.";
+      date = "2026-12-07";
+      summary = "Superseded on 2026-12-07: the 25i hold-date premise is dead and no packets remain to send from this note.";
       from = ["job-scout-sweep-2026-11-25i"];
       refs = {
         modules = ["scripts/task/apps-db.sh"];
@@ -6984,14 +6984,7 @@
         docs = [];
       };
       body = ''
-        Nothing from 2026-11-25i has been sent. Send day and follow-up
-        day are one date for all five rows: 2026-12-07, then 2026-12-21.
-        Complete packets, a one-page German letter and a two-page CV in
-        each ad's own order, each with a submission-sheet.md carrying
-        page counts and hashes:
-        jacob-elektronik-senior-linux-systems-engineer — send through
-        the JACOB application route; nt-ware-linux-systemadministrator —
-        send through the NT-ware form; the ad wants two …
+        Superseded 2026-12-07: the 2026-11-25i hold-date premise is dead; no packets remain to send.
       '';
     };
 

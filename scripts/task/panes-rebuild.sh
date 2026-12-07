@@ -332,6 +332,10 @@ for p in "${plan[@]}"; do
       verdict="RELEASED — session parked on a model picker, not ready to work"
       failed=$((failed + 1))
       ;;
+    MODAL)
+      verdict="MODAL — parked on an operator decision, not ready to work"
+      failed=$((failed + 1))
+      ;;
     *)
       verdict="DEAD — no agent TUI in the pane"
       failed=$((failed + 1))

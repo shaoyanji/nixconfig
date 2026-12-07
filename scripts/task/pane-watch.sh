@@ -18,9 +18,13 @@
 # Ported from the fleet's `~/.hermes/scripts/pane-watch.sh`; `tests/pane-watch`
 # is the regression fixture for the states and the ssh rule below.
 #
-# stdout: one `IDLE|BUSY|UNKNOWN|RELEASED|SKIP: <target>` line per pane.
+# stdout: one `IDLE|BUSY|MODAL|UNKNOWN|RELEASED|SKIP: <target>` line per pane.
 # RELEASED is a parked session (its model picker is where the composer was):
 # alive as a process, not driveable until a model is chosen.
+# MODAL is a pane parked on a question — a y/n prompt or devin's numbered
+# selection — and the operator owns the answer: Enter there confirms whatever
+# the caret is on, so a modal pane is reported and never typed into. The word
+# is fleetpane.sh's; this watcher joins that vocabulary rather than invent one.
 # Exit: 0 always — a state report, never a failure.
 set -uo pipefail
 
@@ -67,12 +71,19 @@ idle_re='Enter a coding task|Add to the current task|for commands|Ask Devin to b
 # the composer was: typing into it starts nothing, and reading it as IDLE is
 # what would make a steward nudge a lane that cannot take a turn.
 released_re='This session was released|Choose a model to start a new session'
+# A modal question is a parked decision, not an idle composer: devin's numbered
+# maker prompt puts `❭` on option 1 and `↑↓ select · ↵ confirm` under it, so
+# Enter confirms "Make repo public" instead of starting a turn (agents:4.1,
+# 2026-12-07 05:45: UNKNOWN + a real selection prompt). The rest is fleetpane's
+# MODAL_RE, kept in step so both read modal shapes the same way. A false positive
+# costs a missed nudge; a false IDLE confirms an irreversible choice.
+modal_re='(\(|\[)[yY]/[nN](\)|\])|\(yes/no\)|do you want to (proceed|continue|allow|overwrite|delete|run)|are you sure|press (enter|any key) to (continue|exit|confirm)|(proceed|continue|overwrite|confirm)\?[[:space:]]*$|^[[:space:]]*[❯›»]?[[:space:]]*[0-9]+[.)][[:space:]]+(yes|no)|waiting for (approval|confirmation|input)|allow .* to (access|run|write)|(approve|grant).*(permission|access)\?|permission required|trust the files in this (folder|workspace)|↑↓ select · ↵ confirm|── Private input ──|^[[:space:]]*❭[[:space:]]+[0-9]+[.)][[:space:]]'
 # agy (antigravity) runs a long tool as a background task: a timestamped task row
 # ending in `running` and `N task(s) · /tasks` in the footer sit above a free
 # composer. Static across two samples, so the two-sample rule called it IDLE and a
 # steward would have typed into a working lane (agents:5.1, 2026-12-06 05:05).
 live_task_re='● \[[0-9]{2}:[0-9]{2}:[0-9]{2}\].*running|[0-9]+ task\(s\)'
-agent_re='Add to the current task|Enter a coding task|for commands|Ask Devin|DeepSeek|❭|working\.\.\.|working\.\.|Thinking ·|Running tools ·|Typing ·|Working ·|Type to steer while it works|for shortcuts|Gemini [0-9]|This session was released|Choose a model to start a new session|[0-9]+ task\(s\)'
+agent_re='Add to the current task|Enter a coding task|for commands|Ask Devin|DeepSeek|❭|working\.\.\.|working\.\.|Thinking ·|Running tools ·|Typing ·|Working ·|Type to steer while it works|for shortcuts|Gemini [0-9]|This session was released|Choose a model to start a new session|[0-9]+ task\(s\)|↑↓ select|── Private input ──'
 
 has_busy() { grep -qiE "$busy_re" <<<"$1"; }
 
@@ -84,6 +95,9 @@ state_from_captures() {
   local out="$1" next="${2:-}" work work_next
   if grep -qiE "$released_re" <<<"$out"; then
     echo "RELEASED"
+  elif grep -qE "$modal_re" <<<"$out"; then
+    # a question is showing: the caret picks the answer, so this is dead to a nudge
+    echo "MODAL"
   elif grep -qE "$live_task_re" <<<"${next:-$out}"; then
     # a background task row says running right now — no advancing line needed
     echo "BUSY"

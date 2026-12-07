@@ -33,6 +33,7 @@ script="$repo/scripts/task/pane-watch.sh"
 
 expected="an idle composer reads IDLE
 a released session reads RELEASED, not IDLE
+a numbered selection prompt reads MODAL, not UNKNOWN
 a released session on an ssh pane reads RELEASED, not SKIP
 an advancing working timer reads BUSY
 an advancing thinking spinner reads BUSY
@@ -210,6 +211,24 @@ pane released 'agents:1.0' '  One limitation worth stating:  checks:quick  prove
  ← for history · ? for help'
 watch released
 check "a released session reads RELEASED, not IDLE" released 'RELEASED: agents:1.0'
+
+# devin parks a turn on a numbered question (agents:4.1, 2026-12-07 05:45: the
+# private-input choice for PR 38). `❭` marks the caret's option and
+# `↑↓ select · ↵ confirm` is the footer, so the composer is gone: Enter confirms
+# whatever is highlighted. UNKNOWN left the choice to a steward's diligence,
+# and a nudge's paste+Enter would have picked "Make repo public".
+scenario modal
+target modal 'agents:4.0|bash'
+pane modal 'agents:4.0' '── Private input ────────────────────────────────────────────────────────────────
+
+  ❭ 1 Make repo public
+    2 Fix GH_PAT scope
+    3 Remove private input
+      Other
+─────────────────────────────────────────────────────────────────────────────────
+↑↓ select · ↵ confirm · ? help me out · esc cancel'
+watch modal
+check "a numbered selection prompt reads MODAL, not UNKNOWN" modal 'MODAL: agents:4.0'
 
 scenario working
 target working 'agents:2.0|bash'

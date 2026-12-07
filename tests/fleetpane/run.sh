@@ -68,7 +68,7 @@ mkdir -p "$work/bin" "$work/home" "$work/cache" "$work/captures" "$work/nogit"
 export HOME="$work/home"
 export XDG_CACHE_HOME="$work/cache"
 export XDG_STATE_HOME="$work/state"
-unset AGENT_TURNS_TOKEN AGENT_TURNS_TOKEN_FILE FLEETPANE_TAILSCALE FLEETPANE_SSH
+unset AGENT_TURNS_TOKEN AGENT_TURNS_TOKEN_FILE FLEETPANE_TAILSCALE FLEETPANE_SSH TMUX TMUX_TMPDIR FLEETPANE_STATE_DIR FLEETPANE_WORKDIR FLEETPANE_QUIET_S
 
 # --- stubs --------------------------------------------------------------------
 cat >"$work/bin/tmux" <<'STUB'

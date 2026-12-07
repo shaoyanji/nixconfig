@@ -13,6 +13,7 @@ import (
 
 	"nixconfig/os/internal/image"
 	"nixconfig/os/internal/serve"
+	"nixconfig/os/internal/xs"
 )
 
 var domains = map[string]func([]string){
@@ -20,10 +21,11 @@ var domains = map[string]func([]string){
 	"image-daily":  image.Main, // argv[0] alias installed by .#cli.image.daily
 	"serve":        serve.Main,
 	"static-serve": serve.Main, // argv[0] alias installed by .#cli.serve.static-serve
+	"xs":           xs.Main,
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: os <domain> <verb> [flags]  (domains: image, serve)")
+	fmt.Fprintln(os.Stderr, "usage: os <domain> <verb> [flags]  (domains: image, serve, xs)")
 	os.Exit(2)
 }
 

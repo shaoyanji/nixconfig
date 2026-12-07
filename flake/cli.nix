@@ -283,6 +283,23 @@
         };
       };
     };
+    # Turn-log client: tools/os; `bin/xs` aliases the umbrella.
+    xs = {
+      xs = {
+        bin = "xs";
+        pkg = pkgs.buildGoModule {
+          pname = "xs";
+          version = "0.1.0";
+          src = ../tools/os;
+          vendorHash = null;
+          env.CGO_ENABLED = 0;
+          postInstall = ''
+            ln -s $out/bin/os $out/bin/xs
+          '';
+          meta.description = "agent turn log client (list/live/post/queue) on the os umbrella binary (Go stdlib, no dependencies)";
+        };
+      };
+    };
   };
 
   # One pipe, one predicate: an entry with `linux = true` survives only on

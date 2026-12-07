@@ -255,6 +255,7 @@
     "checks:tls:watchdog" = "leaf";
     "checks:toml:lint" = "leaf";
     "checks:toml:lint:test" = "leaf";
+    "checks:turns-snapshot:test" = "leaf";
     "checks:json:lint" = "leaf";
     "checks:nushell:abi" = "leaf";
     "checks:nushell:abi:test" = "leaf";

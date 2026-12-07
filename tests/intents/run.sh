@@ -281,7 +281,9 @@ printf '%s\n' \
   verify re-verified boundary-verified re-ran read-only published re-published \
   deploy check checks commit move no-op \
   gates run bounded level at probed research \
-  report diagnosis premise close-out duplicate sync ff fast-forward rebase route authorized frobnicate \
+  report diagnosis premise close-out duplicate sync ff fast-forward rebase route authorized \
+  direction agents ci reconciled measured diagnosed verdict fleetpane-roster-parity \
+  final resumed resume hardening state-only done-noop void retraction frobnicate \
   | jq -R . | jq -s . >"$tmp/aliases.json"
 alias_residual="$(nix eval --impure --json --expr "
   let
@@ -293,7 +295,9 @@ alias_i=0
 for alias in verify re-verified boundary-verified re-ran read-only published \
   re-published deploy check checks commit move no-op \
   gates run bounded level at probed research \
-  report diagnosis premise close-out duplicate sync ff fast-forward rebase route authorized; do
+  report diagnosis premise close-out duplicate sync ff fast-forward rebase route authorized \
+  direction agents ci reconciled measured diagnosed verdict fleetpane-roster-parity \
+  final resumed resume hardening state-only done-noop void retraction; do
   check "$alias_residual" "alias $alias canonicalizes" ".[$alias_i] == []" 'true'
   alias_i=$((alias_i + 1))
 done

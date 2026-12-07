@@ -16,7 +16,12 @@
 # Env
 #   OUT=      destination (default lib/agent-turns/turns.json)
 #   LIMIT=    newest frames to read, 1-200 (default 200)
-#   XS_TURNS_URL=  endpoint override
+#   XS_CLI=   turn-log command (default `os xs`; `xs` when installed)
+#   XS_TURNS_URL=  endpoint override, read by the client
+#
+# The bearer is the client's job: AGENT_TURNS_TOKEN, AGENT_TURNS_TOKEN_FILE,
+# ~/.config/agent-turns/token or ~/.config/fleet/env. This script never reads or
+# forwards a credential.
 #
 # Task: agents:turns:snapshot
 # Exit: 0 written · 1 the shim would lose a frame · 2 no token or a bad response
@@ -25,30 +30,22 @@ set -euo pipefail
 ROOT=$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
 OUT=${OUT:-$ROOT/lib/agent-turns/turns.json}
 LIMIT=${LIMIT:-200}
-URL=${XS_TURNS_URL:-https://delphi.cloudforest-kardashev.ts.net:8449}
+XS_CLI=${XS_CLI:-os xs}
 
 case $LIMIT in
 '' | *[!0-9]*) printf 'turns-snapshot: LIMIT must be a number 1-200: %s\n' "$LIMIT" >&2; exit 2 ;;
 esac
 [ "$LIMIT" -ge 1 ] && [ "$LIMIT" -le 200 ] || { printf 'turns-snapshot: LIMIT must be 1-200\n' >&2; exit 2; }
 
-. "$ROOT/scripts/task/lib/paths.sh"
-token=${AGENT_TURNS_TOKEN:-}
-if [ -z "$token" ]; then
-  token=$(secret_get '["agent-turns-token"]') || {
-    printf 'turns-snapshot: no AGENT_TURNS_TOKEN and no agent-turns-token in sops\n' >&2
-    exit 2
-  }
-fi
-[ "${#token}" -ge 32 ] || { printf 'turns-snapshot: the token is missing or too short\n' >&2; exit 2; }
-
-resp=$(curl -sS --max-time 20 -H "Authorization: Bearer $token" "$URL/v1/events?limit=$LIMIT") || {
-  printf 'turns-snapshot: no answer from %s\n' "$URL" >&2
+read -r -a xs_cli <<<"$XS_CLI"
+if ! resp=$("${xs_cli[@]}" list --limit "$LIMIT" --format json); then
+  printf 'turns-snapshot: could not read the turn log with %s\n' "$XS_CLI" >&2
   exit 2
-}
+fi
 case $resp in
 '{'*) ;;
-*) printf 'turns-snapshot: not a JSON object: %s\n' "$(printf '%s' "$resp" | head -c 120)" >&2; exit 2 ;;
+*) printf 'turns-snapshot: the client did not answer with a JSON object: %s\n' \
+     "$(printf '%s' "$resp" | head -c 120)" >&2; exit 2 ;;
 esac
 
 turns=$(printf '%s\n' "$resp" | jq -c '

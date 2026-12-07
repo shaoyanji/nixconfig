@@ -88,6 +88,7 @@ tasks:
       - task: checks:pane-redact:test
       - task: checks:pane-watch:test
       - task: checks:fleetpane:test
+      - task: checks:turns-snapshot:test
       - task: checks:immich-amazon-import:test
       - task: checks:secrets-push:test
       - task: checks:submodule-attach:test
@@ -1952,18 +1953,33 @@ tasks:
       - bash tests/pane-watch/run.sh
 
   checks:fleetpane:test:
-    desc: "Regression fixture for fleetpane (roster grouping, UNREAD/ABSENT/MISSING, the agent join, exit 3/4)"
+    desc: "Regression fixture for fleetpane (roster four words + agent join, BUSY/MODAL/STALL, not-a-checkout, refused versus unreachable, redaction)"
     summary: >
-      Pins the one screen of the fleet's agent panes: only the roster's windows
-      are printed, one block per host in roster order, and a pane elsewhere is
-      UNREAD (its witness is its own tmux server) while a local window the
-      server does not carry is MISSING, not IDLE. The join is the pane's agent,
-      never its window name — the newest entry per subject decides what is live
-      — and an agent with no claim or turn reads `-`. A report without the
-      ledger prints and exits 4; an unreadable roster exits 3. Stubbed
-      nix/tmux/curl, so no live pane or request is touched.
+      Pins both halves. Declaration: only roster windows are named; a pane
+      elsewhere is UNREAD, an unopened local window is MISSING, an absent lane
+      keeps its reason, and the join is the pane's agent. Evidence: `Working ·
+      Ns` reads BUSY, a directory without .git reads not-a-checkout, a quiet tail
+      becomes STALL only on a later run, refused and unreachable hosts are
+      distinct, and pane lines redact bearer/sk- shapes. The remote path runs
+      the real probe through stub ssh; xs uses the stubbed `os xs live
+      --with-agents` envelope. All externals are stubbed, and every declared
+      case must run.
     cmds:
       - bash tests/fleetpane/run.sh
+
+  checks:turns-snapshot:test:
+    desc: "Regression fixture for turns-snapshot (Go-client read, pin, append-only refusal, preflight exits)"
+    summary: >
+      Pins the committed view of the ledger: `os xs list --format json` is the
+      only read (the stub records the call, and no token exists in the fixture),
+      the pin is the sha256 of the sorted frame ids and `turns[].frame` keeps the
+      xs frame, an unchanged page does not rewrite the file, a committed frame
+      inside the new window that comes back missing is refused with exit 1 while
+      a frame older than the window may fall out at exit 0, and LIMIT outside
+      1-200 or a failing client exits 2 before writing. Stubbed os, temp OUT, no
+      network.
+    cmds:
+      - bash tests/turns-snapshot/run.sh
 
   checks:jev-route:test:
     desc: "Regression fixture for jev-route (hosted-TypeSafe fallback: binary path first, margin arithmetic, exit 0/2/1 contract)"

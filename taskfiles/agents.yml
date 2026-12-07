@@ -480,14 +480,14 @@ tasks:
   agents:turns:snapshot:
     desc: Refresh the committed agent-turn snapshot the flake appends as turn-* entries
     summary: >
-      scripts/task/turns-snapshot.sh — reads the newest frames from the tailnet
-      shim and writes `lib/agent-turns/turns.json` with a `pin` (sha256 of the
-      sorted frame ids, recomputed at eval by `lib/agent-turns.nix`) and the
-      `generated` time. A refresh that would drop a committed frame is refused:
-      the ledger is append-only. The file, not a fetch, is the mechanism — the
-      shim wants a bearer header and the public mount answers 404 for the JSON.
-      Since 2026-11-28 this is the only refresh path; the pin is `manual` in
-      lib/pins.toml. Vars: OUT=, LIMIT= (1-200), XS_TURNS_URL=.
+      scripts/task/turns-snapshot.sh — reads newest frames from the tailnet shim
+      and writes `lib/agent-turns/turns.json` with a sorted-frame-id sha256 `pin`
+      and `generated` time. A refresh that would drop a committed frame is refused:
+      the ledger is append-only. The file, not a fetch, is the mechanism; the shim
+      wants a bearer and the public mount answers 404. Since 2026-11-28 this is the
+      only refresh path; the pin is `manual` in lib/pins.toml. The Go client
+      (`os xs list --format json`, XS_CLI= overrides) owns the bearer. Vars: OUT=,
+      LIMIT= (1-200), XS_CLI=, XS_TURNS_URL=.
     cmds:
       - bash scripts/task/turns-snapshot.sh
 
@@ -623,33 +623,19 @@ tasks:
     cmds:
       - bash scripts/task/xs-reap.sh
 
-  agents:tmux:
-    desc: "Agent lane pane map — sessions and windows by name (scripts/task/agents-tmux.sh list)"
-    summary: >
-      Live view of the agent lanes: every tmux session and window with its
-      name, pane title, and current command. Read this instead of guessing an
-      index — the names are what `agents:tmux:show NAME=` resolves. xs stays
-      the verified record (agents:xs:list); a quiet pane proves nothing.
-    cmds:
-      - bash scripts/task/agents-tmux.sh list
-
   agents:fleetpane:
-    desc: "The fleet's agent panes on one screen — host, state, live claim and last turn (FORMAT=json|text)"
+    desc: "One read-only call: declared + observed panes, their states, live xs claims, checkout distance, host reach (scripts/task/fleetpane.sh)"
     summary: >
-      One block per fleet host from `.#inventory.panes` (the declared panes and
-      their hosts), joined to pane-watch.sh for the state of the panes on this
-      host and to the xs log for the claim each pane's AGENT holds and its
-      newest turn. A pane elsewhere is UNREAD — its witness is its own tmux
-      server — an `absent` window is ABSENT with its reason, and a local window
-      the server does not carry is MISSING, not IDLE. TOON is the output;
-      FORMAT=text is a person's; LIMIT= is the xs page. Exit 4 means the report
-      printed without claims; 3 means the roster was unreadable. Selftest:
-      checks:fleetpane:test.
-    env:
-      FORMAT: '{{.FORMAT | default "toon"}}'
-      LIMIT: '{{.LIMIT | default "200"}}'
+      The steward question in one read-only call, declaration and evidence apart.
+      Declaration: one block per fleet host from `.#inventory.panes`; a pane
+      elsewhere is UNREAD, an absent window ABSENT with its reason, a local
+      unopened window MISSING, and the join is the pane's AGENT. Evidence:
+      BUSY/MODAL/STALL panes, live xs claims, checkout distance, and host reach.
+      One bounded ssh per host in parallel. `--ledger` prints one line, `--json`
+      the model, `--local-only` skips the network. Exit 1 when something needs a
+      person, 0 otherwise, 2 when it cannot run. Selftest: checks:fleetpane:test.
     cmds:
-      - bash scripts/task/fleetpane.sh
+      - bash scripts/task/fleetpane.sh {{.CLI_ARGS}}
 
   agents:panes:rebuild:
     desc: "Rebuild the agent panes in window order from the inventory roster (plan by default, APPLY=1 rebuilds)"

@@ -33,6 +33,7 @@ script="$repo/scripts/task/pane-watch.sh"
 
 expected="an idle composer reads IDLE
 a released session reads RELEASED, not IDLE
+a freebuff free-session-ended composer reads RELEASED, not IDLE
 a numbered selection prompt reads MODAL, not UNKNOWN
 a released session on an ssh pane reads RELEASED, not SKIP
 an advancing working timer reads BUSY
@@ -211,6 +212,26 @@ pane released 'agents:1.0' '  One limitation worth stating:  checks:quick  prove
  ← for history · ? for help'
 watch released
 check "a released session reads RELEASED, not IDLE" released 'RELEASED: agents:1.0'
+
+# freebuff's other stop shape: the free allotment is spent, so the composer is
+# still drawn and still accepts text, but sending one starts a brand-new session
+# (agents:1.1, 2026-12-08 00:04). IDLE there is a nudge that silently opens a new
+# session on a metered model — the operator's choice, never a steward's.
+scenario ended
+target ended 'agents:1.1|bash'
+pane ended 'agents:1.1' '  ╭────────────────────────────────────────────────────────────────────────╮
+  │ Error                                                                  │
+  │ Your free session ended, so the agent stopped here. Send a message to  │
+  │ start a new session and continue.                                      │
+  ╰────────────────────────────────────────────────────────────────────────╯
+╭──────────────────────────────────────────────────────────────────────────────╮
+│  ▍Enter a coding task or / for commands                                      │
+╰──────────────────────────────────────────────────────────────────────────────╯
+ DeepSeek V4.1 Flash Fast • high · ~/Documents/nixconfig · /model to change ·
+ Chat: do a system sweep and read the emails...
+ ← for history · ? for help'
+watch ended
+check "a freebuff free-session-ended composer reads RELEASED, not IDLE" ended 'RELEASED: agents:1.1'
 
 # devin parks a turn on a numbered question (agents:4.1, 2026-12-07 05:45: the
 # private-input choice for PR 38). `❭` marks the caret's option and

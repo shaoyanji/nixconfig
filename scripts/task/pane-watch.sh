@@ -70,7 +70,7 @@ idle_re='Enter a coding task|Add to the current task|for commands|Ask Devin to b
 # A released session keeps its header and model footer but offers a picker where
 # the composer was: typing into it starts nothing, and reading it as IDLE is
 # what would make a steward nudge a lane that cannot take a turn.
-released_re='This session was released|Choose a model to start a new session'
+released_re='This session was released|Choose a model to start a new session|Your free session ended'
 # A modal question is a parked decision, not an idle composer: devin's numbered
 # maker prompt puts `❭` on option 1 and `↑↓ select · ↵ confirm` under it, so
 # Enter confirms "Make repo public" instead of starting a turn (agents:4.1,
@@ -83,7 +83,7 @@ modal_re='(\(|\[)[yY]/[nN](\)|\])|\(yes/no\)|do you want to (proceed|continue|al
 # composer. Static across two samples, so the two-sample rule called it IDLE and a
 # steward would have typed into a working lane (agents:5.1, 2026-12-06 05:05).
 live_task_re='● \[[0-9]{2}:[0-9]{2}:[0-9]{2}\].*running|[0-9]+ task\(s\)'
-agent_re='Add to the current task|Enter a coding task|for commands|Ask Devin|DeepSeek|❭|working\.\.\.|working\.\.|Thinking ·|Running tools ·|Typing ·|Working ·|Type to steer while it works|for shortcuts|Gemini [0-9]|This session was released|Choose a model to start a new session|[0-9]+ task\(s\)|↑↓ select|── Private input ──'
+agent_re='Add to the current task|Enter a coding task|for commands|Ask Devin|DeepSeek|❭|working\.\.\.|working\.\.|Thinking ·|Running tools ·|Typing ·|Working ·|Type to steer while it works|for shortcuts|Gemini [0-9]|This session was released|Choose a model to start a new session|Your free session ended|[0-9]+ task\(s\)|↑↓ select|── Private input ──'
 
 has_busy() { grep -qiE "$busy_re" <<<"$1"; }
 

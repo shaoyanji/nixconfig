@@ -940,7 +940,7 @@ in {
       "/srv/backup/offload"
     ];
     timerConfig = {
-      OnCalendar = "2026-12-07 08:00:00";
+      OnCalendar = "*-*-* 02:30:00";
       Persistent = true;
     };
     pruneOpts = [
@@ -1005,7 +1005,7 @@ in {
     ];
     paths = ["/run/lumi-pull"];
     timerConfig = {
-      OnCalendar = "2026-12-07 08:00:00";
+      OnCalendar = "*-*-* 02:30:00";
       Persistent = true;
     };
     pruneOpts = [

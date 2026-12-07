@@ -52,6 +52,8 @@ a roster-absent lane reads ABSENT with its reason
 a block from another host reads UNREAD
 the roster joins a pane to its agent's newest turn
 the xs block reads the Go envelope, not curl
+the xs read needs no token preflight
+a missing bearer is reported as no-token
 discovery reads the tailnet peer list without ssh"
 
 fail=0
@@ -65,8 +67,7 @@ trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/bin" "$work/home" "$work/cache" "$work/captures" "$work/nogit"
 export HOME="$work/home"
 export XDG_CACHE_HOME="$work/cache"
-export AGENT_TURNS_TOKEN="0000000000000000000000000000000000000000000000000000000000000000"
-unset FLEETPANE_TAILSCALE FLEETPANE_SSH
+unset AGENT_TURNS_TOKEN AGENT_TURNS_TOKEN_FILE FLEETPANE_TAILSCALE FLEETPANE_SSH
 
 # --- stubs --------------------------------------------------------------------
 cat >"$work/bin/tmux" <<'STUB'
@@ -109,10 +110,19 @@ cat "${FP_PEERS:?}"
 STUB
 cat >"$work/bin/os" <<'STUB'
 #!/usr/bin/env bash
-# only `os xs live --format json --with-agents` is asked for
-printf '%s\n' "$*" >>"${FP_XS_LOG:?}"
+# only `os xs live --format json --with-agents` is asked for. The log records
+# whether the script handed the client a token; the xs read must not preflight
+# one itself.
+printf 'token=%s %s\n' "${AGENT_TURNS_TOKEN:+set}" "$*" >>"${FP_XS_LOG:?}"
 case "$*" in
-  *"xs live"*) cat "${FP_XS_LIVE:?}" ;;
+  *"xs live"*)
+    case "${FP_XS_MODE:-ok}" in
+      no-token)
+        echo 'os xs: no bearer token: set AGENT_TURNS_TOKEN or write ~/.config/agent-turns/token' >&2
+        exit 2 ;;
+      fail) exit 2 ;;
+    esac
+    cat "${FP_XS_LIVE:?}" ;;
   *) exit 7 ;;
 esac
 STUB
@@ -241,6 +251,14 @@ cases=$((cases + 1)); ran+=("the xs block reads the Go envelope, not curl")
 if grep -q 'xs live --format json --with-agents --stale-min 45' "$FP_XS_LOG"; then
   ok "the xs block reads the Go envelope, not curl"
 else bad "the xs block reads the Go envelope, not curl: $(tr '\n' '|' <"$FP_XS_LOG")"; fi
+cases=$((cases + 1)); ran+=("the xs read needs no token preflight")
+if grep -q '^token= xs live' "$FP_XS_LOG"; then
+  ok "the xs read needs no token preflight"
+else bad "the xs read needs no token preflight: $(tr '\n' '|' <"$FP_XS_LOG")"; fi
+
+FP_XS_MODE=no-token run_json notoken --local-only --repo "$work/repo"
+check "a missing bearer is reported as no-token" '.xs.state' "unavailable:no-token"
+unset FP_XS_MODE
 
 # the same cache, a second run: the idle pane has not printed for real seconds
 sleep 2

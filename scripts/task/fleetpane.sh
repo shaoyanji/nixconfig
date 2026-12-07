@@ -44,6 +44,8 @@
 #   -h|--help
 #
 # Env: FLEETPANE_XS_CLI  turn-log command (default `os xs`; `xs` after install)
+# The xs bearer is the client's: AGENT_TURNS_TOKEN, AGENT_TURNS_TOKEN_FILE,
+# ~/.config/agent-turns/token or ~/.config/fleet/env. This script never reads it.
 set -uo pipefail
 
 VERSION=1.0.0
@@ -542,55 +544,47 @@ for r in "${repo_list[@]}"; do
 done
 
 # --- xs: live claims and their outcomes --------------------------------------
-# The Go client owns the read, the liveness rule and the staleness window; this
-# block only discovers the credential and turns its JSON envelope into the two
-# TSV tables the renderer and the roster join already read. FLEETPANE_XS_CLI
+# The Go client owns the credential, the read, the liveness rule and the
+# staleness window; this block only turns its JSON envelope into the two TSV
+# tables the renderer and the roster join already read. FLEETPANE_XS_CLI
 # overrides the command (the alias is `xs` when the umbrella is installed).
 XS_CLI=${FLEETPANE_XS_CLI:-os xs}
-token=${AGENT_TURNS_TOKEN:-}
-if [ -z "$token" ] && [ -r "$ROOT/scripts/task/lib/paths.sh" ]; then
-  . "$ROOT/scripts/task/lib/paths.sh"
-  if command -v sops >/dev/null 2>&1; then
-    token=$(secret_get '["agent-turns-token"]' 2>/dev/null) || token=
-  fi
-fi
-if [ -z "$token" ] && [ -r "$HOME/.config/fleet/env" ]; then
-  token=$(awk -F= '/^AGENT_TURNS_TOKEN=/{sub(/^AGENT_TURNS_TOKEN=/,"");print;exit}' "$HOME/.config/fleet/env" 2>/dev/null)
-fi
 : >"$tmpd/xs"; : >"$tmpd/agents"; xs_state=ok; xs_meta=
-if [ -z "$token" ]; then
-  xs_state=unavailable:no-token
-elif [ "${#token}" -lt 32 ]; then
-  xs_state=unavailable:token-too-short
-else
-  read -r -a xs_cli <<<"$XS_CLI"
-  # One GET: live rows and the newest turn per source come from the same page.
-  body=$(AGENT_TURNS_TOKEN="$token" "${xs_cli[@]}" live --format json --with-agents \
-           --stale-min "$stale_min" 2>/dev/null)
-  if [ -z "$body" ]; then xs_state=unavailable:no-answer
-  elif ! printf '%s' "$body" | jq -e '.live' >/dev/null 2>&1; then
-    xs_state="unavailable:$(printf '%s' "$body" | jq -r '.error // "bad-body"' 2>/dev/null | head -1)"
+read -r -a xs_cli <<<"$XS_CLI"
+xs_err=$tmpd/xs-err
+# One GET: live rows and the newest turn per source come from the same page.
+body=$("${xs_cli[@]}" live --format json --with-agents --stale-min "$stale_min" 2>"$xs_err")
+if [ -z "$body" ]; then
+  # The client's own words decide the state: a missing bearer is not the same
+  # report as an unreachable shim, and `unavailable:no-token` is the state the
+  # renderer already explains.
+  if grep -q 'no bearer token' "$xs_err" 2>/dev/null; then
+    xs_state=unavailable:no-token
   else
-    printf '%s' "$body" | jq -r --argjson now "$now" '
-      (.live // [])[]
-      | .turn as $t
-      | [ $t.ts,
-          (($now - ($t.ts | fromdateiso8601? // $now)) | tostring),
-          (($t.outcome // "?") | split(" ")[0] | sub(":$"; "")),
-          ($t.source // "-"),
-          (($t.subject // "-") | gsub("[\t\n]"; " ") | .[0:60]),
-          (($t.rationale // "") | gsub("[\t\n]"; " ") | .[0:60]),
-          (if .stale then "stale" else "live" end)
-        ] | join("\u001f")' >"$tmpd/xs" 2>/dev/null
-    xs_meta=$(printf '%s' "$body" | jq -r '"\(.count // 0) scanned / \(.scanned // 0) frames"' 2>/dev/null)
-    # the roster joins a pane to its AGENT, never its window name, so the newest
-    # turn per source is the second reading of the same envelope.
-    printf '%s' "$body" | jq -r '
-      (.agents // [])[]
-      | [ (.source // "-"), (.ts // ""),
-          ((.outcome // "?") | split(" ")[0] | sub(":$"; "")),
-          (.subject // "-") ] | join("\u001f")' >"$tmpd/agents" 2>/dev/null
+    xs_state=unavailable:no-answer
   fi
+elif ! printf '%s' "$body" | jq -e '.live' >/dev/null 2>&1; then
+  xs_state="unavailable:$(printf '%s' "$body" | jq -r '.error // "bad-body"' 2>/dev/null | head -1)"
+else
+  printf '%s' "$body" | jq -r --argjson now "$now" '
+    (.live // [])[]
+    | .turn as $t
+    | [ $t.ts,
+        (($now - ($t.ts | fromdateiso8601? // $now)) | tostring),
+        (($t.outcome // "?") | split(" ")[0] | sub(":$"; "")),
+        ($t.source // "-"),
+        (($t.subject // "-") | gsub("[\t\n]"; " ") | .[0:60]),
+        (($t.rationale // "") | gsub("[\t\n]"; " ") | .[0:60]),
+        (if .stale then "stale" else "live" end)
+      ] | join("\u001f")' >"$tmpd/xs" 2>/dev/null
+  xs_meta=$(printf '%s' "$body" | jq -r '"\(.count // 0) scanned / \(.scanned // 0) frames"' 2>/dev/null)
+  # the roster joins a pane to its AGENT, never its window name, so the newest
+  # turn per source is the second reading of the same envelope.
+  printf '%s' "$body" | jq -r '
+    (.agents // [])[]
+    | [ (.source // "-"), (.ts // ""),
+        ((.outcome // "?") | split(" ")[0] | sub(":$"; "")),
+        (.subject // "-") ] | join("\u001f")' >"$tmpd/agents" 2>/dev/null
 fi
 
 # --- fleet health fallback (no credential, one HTTP call) --------------------

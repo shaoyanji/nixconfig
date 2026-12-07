@@ -1031,9 +1031,10 @@ in {
       # compiled inventory, never a literal: the file is the fleet's one truth.
       set -o pipefail
       if ${pkgs.openssh}/bin/ssh -i /home/devji/.ssh/id_ed25519 -o BatchMode=yes -o ConnectTimeout=15 \
+          -o CertificateFile=/home/devji/.ssh/id_ed25519-cert.pub \
           -o StrictHostKeyChecking=accept-new devji@${config.fleet.inventory.hosts.lumi.network.tailscale_ip} \
           'sudo -n /usr/bin/tar -cz -C / --ignore-failed-read etc/nix etc/cloudflared etc/ssh/ssh_host_ed25519_key etc/ssh/ssh_host_ed25519_key.pub var/lib/tailscale home/devji/.zeroclaw home/devji/vaults/personal home/devji/.config home/devji/.ssh/authorized_keys' \
-        | ${pkgs.gnutar}/bin/tar -xz -C /run/lumi-pull.new; then
+        | ${pkgs.gnutar}/bin/tar --use-compress-program=${pkgs.gzip}/bin/gzip -x -C /run/lumi-pull.new; then
         rm -rf /run/lumi-pull
         mv /run/lumi-pull.new /run/lumi-pull
         echo "lumi pull staged: $(du -sh /run/lumi-pull | cut -f1)"

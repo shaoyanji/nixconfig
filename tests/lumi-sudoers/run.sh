@@ -115,5 +115,24 @@ else
   bad "spec tar grant and frieren prepare argv are the same lane token-for-token (spec [$spec_tar] vs prepare [$prep_tar])"
 fi
 
+# 12. The local extraction runs in the restic unit's sparse PATH. GNU tar -z
+#     execs `gzip` by name, so the unit must pin the decompressor instead of
+#     inheriting whatever happens to be on PATH.
+if grep -q -- '--use-compress-program=${pkgs.gzip}/bin/gzip' "$prepare"; then
+  ok "local tar extraction pins the store gzip instead of PATH"
+else
+  bad "local tar extraction pins the store gzip instead of PATH"
+fi
+
+# 13. The unit runs as root without the user's agent. Lumi authenticates the
+#     pull by fleet certificate, so the certificate must be explicit; root
+#     cannot inherit the agent-mediated cert loading that makes an interactive
+#     probe pass.
+if grep -q -- '-o CertificateFile=/home/devji/.ssh/id_ed25519-cert.pub' "$prepare"; then
+  ok "lumi ssh explicitly uses the fleet certificate as root"
+else
+  bad "lumi ssh explicitly uses the fleet certificate as root"
+fi
+
 echo "lumi-sudoers fixture: pass=$pass fail=$fail"
 [ "$fail" -eq 0 ]

@@ -175,6 +175,26 @@
     prose-change = "amended";
     bug-fix = "incident";
     host-gate = "verified";
+    # The 2026-12-06 snapshot's residual: a dispatch, a completion, a verdict,
+    # a retraction, or a malformed opening that still names one of those. The
+    # alias table is where a spelling joins the vocabulary; it is not a place
+    # to hide a new kind of work.
+    direction = "drove";
+    agents = "audit";
+    ci = "verified";
+    reconciled = "verified";
+    measured = "audit";
+    diagnosed = "incident";
+    verdict = "audit";
+    fleetpane-roster-parity = "verified";
+    final = "done";
+    resumed = "done";
+    resume = "start";
+    hardening = "start";
+    state-only = "no";
+    done-noop = "no";
+    void = "amended";
+    retraction = "amended";
   };
 
   # An ACTION opening with who, not what — capability ids + shorthands from lib/agent-turns/turns.json.
@@ -313,6 +333,30 @@
       via = "the xs runtime";
       place = ["eval" "delphi"];
     };
+    vera-free-pi = {
+      what = "the free-pi lane on vera: builds and gates the agent-orchestration tools";
+      provides = ["gate-change" "flake-change" "note-change"];
+      claims = ["tools/" "scripts/task/" "tests/" "flake/" "lib/agent-turns/" "taskfiles/"];
+      floor = "resolved";
+      via = "the free-pi pane on vera";
+      place = ["eval" "local-gate"];
+    };
+    agy-pane-3 = {
+      what = "the jev-decide pane on vera: picks the next move, drives panes, and lands its own chain/NAS tidying";
+      provides = ["drive" "chain-change" "note-change"];
+      claims = ["inventory.toml" "AGENTS.nix" "modules/" "hosts/" "docs/" "scripts/" ".local/state/"];
+      floor = "asserted";
+      via = "the agy-pane-3 orchestrator";
+      place = ["eval" "local-gate" "delphi"];
+    };
+    vera-survey = {
+      what = "the vera survey lane: reads a branch's gate evidence and reports the verdict";
+      provides = ["gate-change" "note-change"];
+      claims = ["scripts/" "tests/" "docs/"];
+      floor = "asserted";
+      via = "a one-off survey pane on vera";
+      place = ["eval" "local-gate"];
+    };
   };
   capabilityIds = builtins.attrNames capabilities;
 
@@ -412,7 +456,9 @@
   undeclaredVerbs = snapshotAudit.undeclared;
 
   # The residual's ceiling, shrink only — never raised (xs-action-verb-ceiling).
-  verbCeiling = 2;
+  # 2026-12-06: the refreshed window's 16 prefixes were dispatches/aliases, so
+  # the residual is empty and the ceiling shrank from 2 to 0.
+  verbCeiling = 0;
   verbCeilingBroken = (undeclaredVerbs |> builtins.length) > verbCeiling;
 
   # The self-check the gate asserts: every declared kind's gate resolves to a

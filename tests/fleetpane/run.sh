@@ -93,6 +93,16 @@ cat >"$work/bin/sleep" <<'STUB'
 #!/usr/bin/env bash
 exit 0
 STUB
+cat >"$work/bin/pgrep" <<'STUB'
+#!/usr/bin/env bash
+# The probe finds the pane's deepest descendant and its CPU ticks by walking the
+# process table. A fixture must not: `pgrep -P` read EVERY live process, and the
+# probe's budget is real — inside a checks:quick sweep the host carries hundreds
+# of tasks, the probe was killed at 18 s, and all three pane states read null
+# with the host row saying unreachable:timeout (2026-12-07). No children means
+# the tail text alone decides the state, which is what these cases pin.
+exit 1
+STUB
 cat >"$work/bin/sudo" <<'STUB'
 #!/usr/bin/env bash
 while [ $# -gt 0 ] && [ "${1#-}" != "$1" ]; do shift; done
@@ -163,11 +173,14 @@ Authorization: Bearer abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJ
 sk-proj-QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ
 CAP
 
+# the pids are above Linux's ceiling `pid_max` (4194304), so /proc/<pid> is
+# never a live process — a pane pid that happens to exist would let the probe
+# sample a stranger's CPU ticks.
 targets() {
-  printf 'agents:1.0\tfreebuff\t~> freebuff\tbash\t999001\t%s\t0\t1\t0\t1\n' "$now"
-  printf 'agents:2.0\tdevin\t~> devin\tbash\t999002\t%s\t0\t0\t0\t1\n' "$now"
-  printf 'agents:3.0\tshell\t~\tbash\tbash\t999003\t%s\t0\t0\t0\t1\n' "$now"
-  printf 'agents:4.0\tidle\t~> idle\tpython3\t999004\t%s\t0\t0\t0\t1\n' "$now"
+  printf 'agents:1.0\tfreebuff\t~> freebuff\tbash\t4194305\t%s\t0\t1\t0\t1\n' "$now"
+  printf 'agents:2.0\tdevin\t~> devin\tbash\t4194306\t%s\t0\t0\t0\t1\n' "$now"
+  printf 'agents:3.0\tshell\t~\tbash\tbash\t4194307\t%s\t0\t0\t0\t1\n' "$now"
+  printf 'agents:4.0\tidle\t~> idle\tpython3\t4194308\t%s\t0\t0\t0\t1\n' "$now"
 }
 now=$(date +%s)
 export FP_TARGETS; FP_TARGETS=$(targets)
@@ -235,6 +248,12 @@ check() { # label jq-expr want
 run main --local-only --repo "$work/repo" --json
 json=$out
 [ -n "$json" ] || { echo "fixture: fleetpane produced no output: $(cat "$work/err")" >&2; exit 2; }
+# A probe that was killed for time leaves no panes, which every pane case reads
+# as a null state — three misleading failures instead of the one real cause.
+if [ "$(jq -r '.panes|length' <<<"$json")" = 0 ]; then
+  echo "fixture: the local probe returned no panes: $(jq -rc '[.hosts[]|"\(.via) \(.status)"]|join(",")' <<<"$json") (stderr: $(cat "$work/err"))" >&2
+  exit 2
+fi
 check "a free-pi working timer reads BUSY" \
   '[.panes[]|select(.lane=="agents:1.0")|.state]|first' BUSY
 check "a y/N prompt reads MODAL" \

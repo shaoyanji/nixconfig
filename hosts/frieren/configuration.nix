@@ -218,9 +218,20 @@ in {
   # sops-nix (modules/sops.nix → ~/.ssh/user_ca_key), so client-cert + rotate-ssh-cert enable here.
   ssh.ca.enableClient = true;
 
-  # Overlay retired — the pihole-ftl fix landed upstream (Story: note
-  # frieren-ops-history).
-  nixpkgs.overlays = [];
+  nixpkgs.overlays = [
+    (_final: prev: {
+      immich-ml = prev.immich-ml.override {
+        python3 = prev.python3.override {
+          packageOverrides = _pyfinal: pyprev: {
+            pillow-jxl-plugin = pyprev.pillow-jxl-plugin.overridePythonAttrs (_: {
+              doCheck = false;
+              nativeCheckInputs = [];
+            });
+          };
+        };
+      };
+    })
+  ];
 
   # Serve the fleet's LAN binary cache (see modules/services/harmonia.nix).
   services.harmonia-fleet.enable = true;

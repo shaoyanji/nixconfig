@@ -43,14 +43,44 @@ iss=$(printf '%s' "$token" | cut -d. -f2 | tr '_-' '/+' |
 # One call, no cookie jar: this must not rotate `__client`. If Clerk answers with
 # a new cookie the stored one is still the one `cpg` mints from, and writing it
 # back here would race the CLI.
-resp=$(curl -sS --max-time 20 -X POST \
-  "$iss/v1/client/sessions/$sid/touch?_clerk_js_version=5.42.0" \
-  -H "Cookie: __client=$cookie" \
-  -H "Origin: ${CPG_ORIGIN:-https://app.chatplayground.ai}" \
-  -H "Content-Type: application/x-www-form-urlencoded" \
-  -d '' -w '\n%{http_code}' 2>/dev/null) || die "touch request could not be made"
+touch_session() {
+  local target_sid="$1"
+  curl -sS --max-time 20 -X POST \
+    "$iss/v1/client/sessions/$target_sid/touch?_clerk_js_version=5.42.0" \
+    -H "Cookie: __client=$cookie" \
+    -H "Origin: ${CPG_ORIGIN:-https://app.chatplayground.ai}" \
+    -H "Content-Type: application/x-www-form-urlencoded" \
+    -d '' -w '\n%{http_code}' 2>/dev/null
+}
+
+resp=$(touch_session "$sid") || die "touch request could not be made"
 http=${resp##*$'\n'}
 body=${resp%$'\n'*}
+if [ "$http" = "401" ] || [ "$http" = "404" ]; then
+  client_heal=$(curl -sS --max-time 20 "$iss/v1/client?_clerk_js_version=5.42.0" \
+    -H "Cookie: __client=$cookie" 2>/dev/null) || die "touch answered HTTP 401 and client lookup failed"
+  new_sid=$(printf '%s' "$client_heal" | jq -r '
+    [.response.sessions[]? | select(.status == "active")]
+    | sort_by(.last_active_at) | last | .id // empty' 2>/dev/null || true)
+  [ -n "$new_sid" ] || die "touch answered HTTP 401 and no active session in client — re-auth needed"
+  mint=$(curl -fsS --max-time 20 -X POST "$iss/v1/client/sessions/$new_sid/tokens" \
+    -H "Cookie: __client=$cookie" \
+    -H "Origin: ${CPG_ORIGIN:-https://web.chatplayground.ai}" 2>/dev/null) ||
+    die "touch answered HTTP 401 and mint for $new_sid failed"
+  new_jwt=$(printf '%s' "$mint" | jq -r '.jwt // empty')
+  [ -n "$new_jwt" ] || die "touch answered HTTP 401 and mint for $new_sid returned no jwt"
+  now_ms=$(($(date +%s) * 1000))
+  tmp=$(mktemp "$(dirname "$auth")/.auth.XXXXXX")
+  chmod 600 "$tmp"
+  jq --arg sid "$new_sid" --arg jwt "$new_jwt" --argjson upd "$now_ms" \
+    '.sessionId = $sid | .sessionCookie = $jwt | .token = $jwt | .updatedAt = $upd' "$auth" >"$tmp"
+  mv "$tmp" "$auth"
+  sid="$new_sid"
+  say "self-healed expired session -> $sid"
+  resp=$(touch_session "$sid") || die "touch request after self-heal could not be made"
+  http=${resp##*$'\n'}
+  body=${resp%$'\n'*}
+fi
 [ "$http" = "200" ] || die "touch answered HTTP $http — the session is no longer valid"
 
 client=$(curl -sS --max-time 20 "$iss/v1/client?_clerk_js_version=5.42.0" \

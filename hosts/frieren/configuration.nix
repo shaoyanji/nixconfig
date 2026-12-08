@@ -119,6 +119,7 @@
     description = "Build all fleet host closures to warm the harmonia LAN cache";
     after = ["network-online.target"];
     wants = ["network-online.target"];
+    path = [pkgs.openssh];
     # Never fight the 04:00 autoUpgrade — Conflicts stops this oneshot and it
     # retries next trigger (Rule: note frieren-ops-history).
     unitConfig.Conflicts = ["nixos-upgrade.service"];
@@ -793,12 +794,14 @@ in {
   # One unit per device: the /srv paths are subvolumes of sdb2, not devices (hosts/frieren/hardware-configuration.nix).
   services.btrfs.autoScrub = {
     enable = true;
-    interval = "monthly";
+    interval = "*-*-01 18:00:00";
     fileSystems = [
       "/"
       "/srv/public"
     ];
   };
+
+  systemd.timers."btrfs-scrub@".timerConfig.AccuracySec = lib.mkForce "15min";
 
   # Networking
   networking.useDHCP = lib.mkDefault true;

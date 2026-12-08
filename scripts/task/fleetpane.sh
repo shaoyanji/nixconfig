@@ -434,7 +434,7 @@ emit_pane() { # <host> <hostname> <tab-row> <tailtext>
     st=DEAD; flag='pane dead'
   elif printf '%s\n' "$text" | grep -qiE "$BUSY_RE"; then
     st=BUSY; flag='agent working'
-  elif [ "$cpu" != "-" ] && awk -v c="$cpu" 'BEGIN{exit !(c>=1.5)}'; then
+  elif [ "$changed" = "$now" ] && [ "$cpu" != "-" ] && awk -v c="$cpu" 'BEGIN{exit !(c>=1.5)}'; then
     st=BUSY
   elif [ "$quiet" -ge "$quiet_s" ]; then
     st=STALL; flag="unchanged ${quiet}s+"

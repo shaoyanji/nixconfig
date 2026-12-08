@@ -16,7 +16,7 @@ where not exists (
   select 1
   from email_triage t
   where t.message_id = e.message_id
-    and t.classifier = :classifier
+    and (t.classifier = :classifier or t.tier = 'ignore')
 )
 order by e.sent_at desc nulls last, e.id desc
 limit :lim;

@@ -932,7 +932,6 @@ def main() -> int:
             f"{api}/api/triage-pending?classifier={urllib.parse.quote(args.classifier)}&lim={args.limit}"
         )
         or []
-        if row.get("tier") != "ignore"
     ]
     # Nothing unjudged is not the same as nothing to do: the second pass runs
     # over mail the first one already filed, so it must run on an idle hour too.

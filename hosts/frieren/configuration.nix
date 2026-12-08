@@ -257,7 +257,6 @@ in {
       {unit = "restic-drill.service";}
       {unit = "postgresqlBackup-immich.service";}
     ];
-    ioSchedulingClass = "idle";
     ingest = {
       enable = true;
       tokenFile = config.sops.secrets."agent-turns-token".path;

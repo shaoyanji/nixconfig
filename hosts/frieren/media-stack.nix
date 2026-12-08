@@ -81,6 +81,15 @@ in {
   systemd.services.immich-microservices.serviceConfig.PrivateMounts = lib.mkForce false;
   systemd.services.immich-machine-learning.serviceConfig.PrivateMounts = lib.mkForce false;
 
+  systemd.services.immich-machine-learning.environment.HOME = "/var/cache/immich";
+
+  systemd.services.immich-machine-learning.serviceConfig = {
+    Nice = 10;
+    IOSchedulingClass = "best-effort";
+    IOSchedulingPriority = 6;
+    CPUQuota = "300%";
+  };
+
   # --- *arr stack ---
   services.sonarr = {
     enable = true;

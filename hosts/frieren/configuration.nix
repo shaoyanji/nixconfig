@@ -256,7 +256,6 @@ in {
       {unit = "restic-backups-frieren-burgernas.service";}
       {unit = "restic-drill.service";}
       {unit = "postgresqlBackup-immich.service";}
-      {unit = "immich-amazon-import.service";}
     ];
     ioSchedulingClass = "idle";
     ingest = {
@@ -282,7 +281,7 @@ in {
   };
 
   services."immich-amazon-import" = {
-    enable = true;
+    enable = false;
     user = user.name;
     stagingDir = "/srv/data/media/amazon-photos";
     schedule = "hourly";

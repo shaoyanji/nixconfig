@@ -38,7 +38,7 @@ providers:
       - qwen/qwen3.8-27b:free
       # - moonshotai/kimi-k3.1-pro:free
   hiapi:
-    api: https://api.hiapi.ai/v1
+    api: https://api.hiapi.sh/v1
     key_env: HIAPI_API_KEY
     api_mode: openai
     default_model: deepseek-v4.1-flash
@@ -291,7 +291,7 @@ fallback_providers:
   # is metered, so every free lane must be tried first.
   - provider: custom
     model: deepseek-v4.1-flash
-    base_url: https://api.hiapi.ai/v1
+    base_url: https://api.hiapi.sh/v1
     key_env: HIAPI_API_KEY
     # extra_headers:
     #   X-HiAPI-Promotion: deepseek-v41-flash-bf2026

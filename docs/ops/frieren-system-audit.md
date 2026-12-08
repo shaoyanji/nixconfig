@@ -199,8 +199,8 @@ gates and leaf reads.
 2. **Git Fast-Forward Divergence in Auxiliary Checkouts (`checkout-ff.service`) — OPEN (TIER 2).**
    Failed again 02:47:59 CET: `zettel-graph` (`origin/feat/write-through-the-service`) and
    `proofline-yek` (`origin/fix/yek-270-newline`) non-fast-forward; `pythonanywhere`, `stash`,
-   `the-monospace-web` dirty and left alone. Action: reconcile the two branches; commit or stash the
-   dirty trees.
+   `the-monospace-web` dirty and left alone — those three were pruned 2026-12-06, working trees
+   archived under `projects/.pruned/2026-12-06/`. Action: reconcile the two branches.
 3. **Google CalDAV OAuth — RESOLVED (ARCHIVED).** Token fine; the `vdirsyncer` `bad-setting` at boot
    2026-12-01 was a home-manager activation race, cleared by `daemon-reload`.
 4. **DNS Failover / Duplicate VIP — OPEN (TIER 2 / in-flight).** `checks:dns:failover` FAILs: VIP

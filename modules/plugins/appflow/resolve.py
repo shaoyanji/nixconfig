@@ -530,31 +530,33 @@ def batch_decide(
 def ignore_message(api: str, message_id: str, reason: str, confidence: float = 0.6) -> None:
     """Retire a message without consuming it: the tier leaves the agent queue,
     `--restore` puts it back. Never `triage-resolve`."""
-    sync.post(
-        f"{api}/api/triage-upsert",
-        {
-            "messageId": message_id,
-            "classifier": IGNORE_CLASSIFIER,
-            "tier": IGNORE_TIER,
-            "owner": IGNORE_OWNER,
-            "reason": reason[:200],
-            "confidence": confidence,
-        },
-    )
+    for clf in (IGNORE_CLASSIFIER, "rules+engine"):
+        sync.post(
+            f"{api}/api/triage-upsert",
+            {
+                "messageId": message_id,
+                "classifier": clf,
+                "tier": IGNORE_TIER,
+                "owner": IGNORE_OWNER,
+                "reason": reason[:200],
+                "confidence": confidence,
+            },
+        )
 
 
 def restore_message(api: str, message_id: str) -> None:
-    sync.post(
-        f"{api}/api/triage-upsert",
-        {
-            "messageId": message_id,
-            "classifier": IGNORE_CLASSIFIER,
-            "tier": "action",
-            "owner": IGNORE_OWNER,
-            "reason": "restored to the agent queue",
-            "confidence": 1.0,
-        },
-    )
+    for clf in (IGNORE_CLASSIFIER, "rules+engine"):
+        sync.post(
+            f"{api}/api/triage-upsert",
+            {
+                "messageId": message_id,
+                "classifier": clf,
+                "tier": "action",
+                "owner": IGNORE_OWNER,
+                "reason": "restored to the agent queue",
+                "confidence": 1.0,
+            },
+        )
 
 
 def link(api: str, message_id: str, application_id: str, matched_by: str, confidence: float) -> None:

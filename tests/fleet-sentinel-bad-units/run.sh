@@ -310,7 +310,9 @@ grep -q 'check_timer_elapse' "$mod" ||
   { echo "FAIL the collector does not check watched timers for dead elapse"; fail=1; }
 grep -q 'timer-dead:' "$mod" ||
   { echo "FAIL the collector does not emit timer-dead:<timer> reason"; fail=1; }
-[ "$fail" -eq 0 ] && echo "ok   the collector flags timers with no future elapse"
+grep -q 'tsub.*running' "$mod" ||
+  { echo "FAIL check_timer_elapse does not skip SubState=running (mid-elapse)"; fail=1; }
+[ "$fail" -eq 0 ] && echo "ok   the collector flags timers with no future elapse (skipping mid-elapse)"
 
 [ "$fail" -eq 0 ] && echo "fleet-sentinel-bad-units:test: all cases pass"
 exit "$fail"

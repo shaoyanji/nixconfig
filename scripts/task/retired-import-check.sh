@@ -34,6 +34,7 @@ holds = {
     'postgres-pgvector-audit': 'pinned false on frieren; audit moved with the service',
     'postgres-upgrade': 'both hosts reached 19 on 2026-12-03; the vchord preload fix stays for the next major — docs/ops/postgres-19-upgrade-plan.md',
     'dsh-web': 'retired to hosts/delphi/dsh-web.shadow.nix; the import stays on delphi for a revive (delphi-ops-traps)',
+    'immich-amazon-import': 'pinned false on frieren (aphotos-cookies expired HTTP 401)',
     'tls-cert-watchdog': 'pinned false on frieren',
 }
 

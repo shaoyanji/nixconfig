@@ -39,6 +39,7 @@ jobs:
         uses: cachix/install-nix-action@v30
         with:
           install_url: https://releases.nixos.org/nix/nix-2.34.3/install
+          github_access_token: ${{ secrets.GH_PAT }}
           # The tree uses `|>` (modules/global/global.nix enables pipe-operators
           # fleet-wide); a runner with only nix-command+flakes cannot PARSE it.
           # WAN substituters only; the flake's nixConfig is deliberately not
@@ -139,6 +140,7 @@ jobs:
         uses: cachix/install-nix-action@v30
         with:
           install_url: https://releases.nixos.org/nix/nix-2.34.3/install
+          github_access_token: ${{ secrets.GH_PAT }}
           # Same substituters and keys as the build jobs: WAN only, because the
           # LAN Harmonia cache is unreachable from a runner.
           extra_nix_config: |
@@ -317,6 +319,7 @@ jobs:
         uses: cachix/install-nix-action@v30
         with:
           install_url: https://releases.nixos.org/nix/nix-2.34.3/install
+          github_access_token: ${{ secrets.GH_PAT }}
           # WAN substituters only; the flake's nixConfig is deliberately not
           # accepted here. flake.nix lists the LAN Harmonia cache, which a GitHub
           # runner cannot reach — accepting it spends a connect-timeout per path on
@@ -324,6 +327,7 @@ jobs:
           # NAS consumes cachix; it is not CI's build or warm path.
           extra_nix_config: |
             experimental-features = nix-command flakes pipe-operators
+            access-tokens = github.com=${{ secrets.GH_PAT }}
             substituters = https://shaoyanji.cachix.org https://cache.nixos.org/ https://cache.numtide.com https://install.determinate.systems
             # A substituter without its key is a source build. This line was
             # absent while cache.numtide.com was listed, so every numtide path
@@ -488,6 +492,7 @@ jobs:
         uses: cachix/install-nix-action@v30
         with:
           install_url: https://releases.nixos.org/nix/nix-2.34.3/install
+          github_access_token: ${{ secrets.GH_PAT }}
           # WAN substituters only; the flake's nixConfig is deliberately not
           # accepted here. flake.nix lists the LAN Harmonia cache, which a GitHub
           # runner cannot reach — accepting it spends a connect-timeout per path on
@@ -495,6 +500,7 @@ jobs:
           # NAS consumes cachix; it is not CI's build or warm path.
           extra_nix_config: |
             experimental-features = nix-command flakes pipe-operators
+            access-tokens = github.com=${{ secrets.GH_PAT }}
             substituters = https://shaoyanji.cachix.org https://cache.nixos.org/ https://cache.numtide.com https://install.determinate.systems
             # A substituter without its key is a source build. This line was
             # absent while cache.numtide.com was listed, so every numtide path

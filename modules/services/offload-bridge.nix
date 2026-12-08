@@ -66,6 +66,8 @@
       serviceConfig = {
         Environment = "BRIDGE_CONFIG=/etc/offload-bridge/config.json";
         ExecStart = "${bridge} ingest";
+        Restart = "on-failure";
+        RestartSec = "30s";
       };
     };
   };

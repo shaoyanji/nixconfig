@@ -48,7 +48,7 @@ KNOWN_HOSTS="$(jq -er '.shelter.knownHosts' "$CONFIG")"
 # that made it. `sudo rsync` on both ends because the service trees are 0700 to
 # a service user and /srv/backup is root-owned.
 mkdir -p "$(dirname "$KNOWN_HOSTS")"
-SSH_OPTS=(-o BatchMode=yes -o ConnectTimeout=15 -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$KNOWN_HOSTS" -i "$KEY")
+SSH_OPTS=(-o BatchMode=yes -o ConnectTimeout=15 -o ConnectionAttempts=3 -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$KNOWN_HOSTS" -i "$KEY")
 RSYNC_RSH="ssh ${SSH_OPTS[*]}"
 rsync_to() { rsync -a "$@" --rsync-path="sudo rsync" -e "$RSYNC_RSH"; }
 

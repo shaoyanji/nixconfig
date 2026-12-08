@@ -92,10 +92,15 @@ def route_of(node):
     return ""
 
 def posts(name):
-    """Every post(<route>, body) in one plugin module, keyed by route."""
+    """Every post(<route>, body) in one plugin module, keyed by route.
+
+    A nested def is reached twice, once through its parent's walk and once on
+    its own, so a call site is claimed by its line: counting those twice made
+    resolve.py read as four verdicts when it posts three."""
     tree = ast.parse(open(f"{py}/{name}", encoding="utf-8").read())
     module = dicts(tree)
     found = {kind: [] for kind in ROUTES}
+    claimed = {kind: set() for kind in ROUTES}
     for fn in ast.walk(tree):
         if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
             continue
@@ -112,7 +117,9 @@ def posts(name):
                 for kind in ROUTES:
                     if r.endswith("/api/" + kind) and i + 1 < len(call.args):
                         keys = literal(call.args[i + 1], local, module)
-                        if keys:
+                        site = (call.lineno, call.col_offset)
+                        if keys and site not in claimed[kind]:
+                            claimed[kind].add(site)
                             found[kind].append((fn.name, keys))
     return found
 
@@ -179,7 +186,7 @@ check("triage.py posts 1 upsert body", len(calls["triage.py"]["application-upser
 check("sync.py posts 5 link bodies", len(calls["sync.py"]["application-link"]), 5)
 check("resolve.py posts 1 link body", len(calls["resolve.py"]["application-link"]), 1)
 check("resolve.py posts 3 triage verdicts", len(calls["resolve.py"]["triage-upsert"]), 3)
-check("sync.py posts 1 triage verdict", len(calls["sync.py"]["triage-upsert"]), 1)
+check("sync.py posts 2 triage verdicts (availability, question)", len(calls["sync.py"]["triage-upsert"]), 2)
 check("triage.py posts 1 document body", len(calls["triage.py"]["application-document-upsert"]), 1)
 check("the mail router plans 1 triage verdict", len(plans["triage-upsert"]), 1)
 

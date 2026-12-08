@@ -40,6 +40,8 @@ expected="a free-pi working timer reads BUSY
 a y/N prompt reads MODAL
 an untouched shell reads SHELL
 a quiet pane crosses to STALL on the next run
+a static pane on a busy pid reads IDLE, not BUSY
+a pane that printed on a busy pid reads BUSY
 a checkout without .git reads not-a-checkout
 a clean checkout reports 0/0 and its sha
 a blocked xs claim is attention with its source
@@ -64,6 +66,13 @@ bad() { echo "FAIL $*"; fail=1; }
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
+# a live spinner for the cpu cases: /proc/<pid>/stat ticks really advance for a
+# real process, so the cpu column is measured, not fabricated. The fixture's own
+# child is the only pid it may read — the probe's pids sit above pid_max so a
+# stranger's CPU is never sampled (2026-12-08).
+yes >/dev/null 2>&1 &
+spinner_pid=$!
+trap 'kill '"$spinner_pid"' 2>/dev/null; rm -rf "$work"' EXIT
 mkdir -p "$work/bin" "$work/home" "$work/cache" "$work/captures" "$work/nogit"
 export HOME="$work/home"
 export XDG_CACHE_HOME="$work/cache"
@@ -172,6 +181,10 @@ drained 3 of 3 queues; nothing pending
 Authorization: Bearer abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJ
 sk-proj-QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ
 CAP
+cat >"$work/captures/agents:5.0" <<'CAP'
+❭ Describe a task or paste a diff
+SWE-2.1 Medium · bypass                                    ctrl+o to expand edits
+CAP
 
 # the pids are above Linux's ceiling `pid_max` (4194304), so /proc/<pid> is
 # never a live process — a pane pid that happens to exist would let the probe
@@ -181,6 +194,8 @@ targets() {
   printf 'agents:2.0\tdevin\t~> devin\tbash\t4194306\t%s\t0\t0\t0\t1\n' "$now"
   printf 'agents:3.0\tshell\t~\tbash\tbash\t4194307\t%s\t0\t0\t0\t1\n' "$now"
   printf 'agents:4.0\tidle\t~> idle\tpython3\t4194308\t%s\t0\t0\t0\t1\n' "$now"
+  # a real spinner pid: the cpu column is measured from its advancing ticks
+  printf 'agents:5.0\tspinner\t~> spinner\tpython3\t%s\t%s\t0\t0\t0\t1\n' "$spinner_pid" "$now"
 }
 now=$(date +%s)
 export FP_TARGETS; FP_TARGETS=$(targets)
@@ -287,6 +302,18 @@ FLEETPANE_QUIET_S=1 run stall2 --local-only --repo "$work/repo" --json
 json=$out
 check "a quiet pane crosses to STALL on the next run" \
   '[.panes[]|select(.lane=="agents:4.0")|.state]|first' STALL
+
+# cpu alone must not say BUSY: three idle composers measured 1.7–3.3% at 02:16
+# (an idle TUI's render cost) and read BUSY until the cpu branch also required
+# the tail to have moved. A default-threshold run: the stall run above would
+# read the same pane STALL for its 1 s quiet boundary, not for cpu.
+run_json spinner-static --local-only --repo "$work/repo"
+check "a static pane on a busy pid reads IDLE, not BUSY" \
+  '[.panes[]|select(.lane=="agents:5.0")|.state]|first' IDLE
+printf 'applied edit 3 of 9 to modules/fleetpane-fixture.nix\n' >"$work/captures/agents:5.0"
+run_json spinner-moved --local-only --repo "$work/repo"
+check "a pane that printed on a busy pid reads BUSY" \
+  '[.panes[]|select(.lane=="agents:5.0")|.state]|first' BUSY
 
 # remote path through the stub ssh: the probe body runs, the verdict is explicit
 run_json remote --hosts okhost --workdir "$work/nogit:$work/missing" --repo "$work/repo"

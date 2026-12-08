@@ -2,6 +2,65 @@
 {
   schemaVersion = 1;
   notes = {
+    frieren-data-reclaim-decisions-2026-12-09 = {
+      title = "frieren data reclaim: three measured decisions, ordered by risk";
+      kind = "open";
+      status = "OPEN";
+      priority = "P2";
+      date = "2026-12-09";
+      summary = "Data pool measured 1.7/1.9 TiB (90-91%) during the maintenance pass. The safe order is: quarantine the legacy 29G ollama blob store, decide Immich as canonical over the 95G hash-verified Amazon Photos duplicate set, then run a reviewed hash audit over the old-PC archive's roughly 264G of logical duplicate copies. None of these was deleted by the maintenance agent.";
+      refs = {
+        hosts = ["frieren"];
+        modules = ["scripts/task/data-ops.sh" "hosts/frieren/media-stack.nix"];
+        tasks = ["data:audit"];
+        docs = ["docs/storage-taxonomy.md"];
+      };
+      body = ''
+        Measured 2026-12-08/09: /srv/data 1.7 TiB used of 1.9 TiB, 194 GiB
+        available, 90-91% full. Sandy/Archiv - Alte PCs is the largest tree
+        (~583G); amazon-photos vs immich had 39,619 filename+size matches
+        (~95G), with a 25/25 exact-hash sample; the old-PC archive had
+        41,688 duplicate filename+size groups (~264G logical extra copies),
+        with small samples mostly exact but not yet fully verified. The
+        legacy /srv/data/ollama/blobs tree is ~29G while the configured
+        OLLAMA_MODELS tree is ~742M.
+
+        Operator decisions still needed: (1) quarantine then delete the legacy
+        ollama blobs; (2) declare Immich canonical and decide whether Amazon
+        Photos is import staging or a verified cold backup before removing
+        duplicates; (3) generate a full hash report for Archiv - Alte PCs and
+        review representative restore value before dedupe; (4) choose canonical
+        media/software/model roots and retire confusing bind aliases such as
+        storage -> . from normal use. Deletion is deliberately operator-gated.
+      '';
+    };
+    nixos-upgrade-dbus-reload-race-2026-12-08 = {
+      title = "nixos-upgrade can lose the systemd bus after hours of building";
+      kind = "open";
+      status = "OPEN";
+      priority = "P2";
+      date = "2026-12-08";
+      summary = "The 2026-12-08 05:00 upgrade built successfully for ~2h, then systemd-run failed with 'Transport endpoint is not connected' at 06:57:42 before switch-to-configuration could start. The coincident dbus-broker reload suggests a long-running bus/reload/GC race, not an eval failure; the manual 4a65c2bd switch later succeeded. Needs a deliberate fix or retry design.";
+      refs = {
+        hosts = ["frieren"];
+        modules = ["hosts/frieren/configuration.nix" "modules/services/flake-gc-root.nix"];
+      };
+      body = ''
+        Evidence: journalctl -u nixos-upgrade.service on 2026-12-08 shows the
+        system derivations built by 06:54, then systemd-run returned exit 1 at
+        06:57:42 with Transport endpoint is not connected. The host's upgrade
+        is now 05:00 with the burgernas wait guard, so long remote-cache misses
+        can push activation into exactly the window where other system units
+        re-read their store files.
+
+        Candidate fixes to evaluate, in increasing complexity: retry the outer
+        systemd-run once when the transport error is transient; pin/restart the
+        exact dbus-broker closure before GC; or make autoUpgrade use the same
+        warm-cache-first deployment lane as infra:deploy:host:frieren. Do not
+        hide the failure by resetting the unit without fixing the retry/pinning
+        semantics — the sentinel is currently the only durable witness.
+      '';
+    };
     branch-audit-2026-12-01 = {
       title = "Four stale remote heads: one rebase, three abandons";
       kind = "open";
@@ -8657,10 +8716,10 @@
     burgernas-seed-restoration-2026-12-06 = {
       title = "One-shot seed timers go dead after 2026-12-07 08:00 — revert+deploy is the only restoration, and nothing watches for it";
       kind = "open";
-      status = "OPEN";
+      status = "DELIVERED";
       priority = "P1";
       date = "2026-12-06";
-      summary = "6491a15e moved both frieren backup timers to the one-shot 2026-12-07 08:00:00. After it elapses they never fire again: restoration is revert to *-*-* 02:30:00 plus deploy, nothing automatic. The blind spot: watchUnits reads the last journal outcome, so a green seed leaves the sentinel reading ok forever while backups never run — a silent death wearing a green verdict.";
+      summary = "DELIVERED 2026-12-09 at 4a65c2bd: both timers are live with NextElapseUSecRealtime 2026-12-09 02:30:00 CET on the daily *-*-* 02:30:00 schedule. The first half of the exit is verified; leave delivered until the overnight service rows and sentinel ledger advance. Original hazard: 6491a15e moved both frieren backup timers to the one-shot 2026-12-07 08:00:00, after which they would never fire again, while watchUnits could keep reading the green seed as ok.";
       links = ["burgernas-window-decision-2026-12-04"];
       refs = {
         hosts = ["frieren"];
@@ -8681,6 +8740,11 @@
         moved with the burgernas timer; both need the revert. Watch for
         it manually until then: zero snapshots aging forward past 12-08
         means the restoration never landed.
+
+        2026-12-09 validation after 4a65c2bd: systemctl list-timers shows
+        restic-backups-frieren-burgernas.timer and restic-backups-lumi-offsite.timer
+        next elapsing Wed 2026-12-09 02:30:00 CET, Persistent=yes; no failed
+        units immediately after the switch. Still open for the overnight row.
       '';
     };
 

@@ -226,9 +226,11 @@ else
         continue ;;
       # hiapi's promotion lane leads the chain, so this entry is the spend
       # decision: the wallet was topped up on 2026-11-30 and the model answered
-      # HTTP 200 with a PONG. If the promotion is later shown to bill zero, move
-      # the pair into the free-lane case above with that evidence.
-      *hiapi.ai*deepseek-v4.1-flash)
+      # HTTP 200 with a PONG. The lane's host moved api.hiapi.ai -> api.hiapi.sh
+      # in 92045950 (frieren's live config landed), so both spellings match.
+      # If the promotion is later shown to bill zero, move the pair into the
+      # free-lane case above with that evidence.
+      *hiapi.sh*deepseek-v4.1-flash | *hiapi.ai*deepseek-v4.1-flash)
         ok "fallback $fb_provider/$fb_model is the declared paid lane (hiapi promotion, top-up 2026-11-30)"
         continue ;;
       # Free-provider lanes whose keys hold no balance: completion-probed

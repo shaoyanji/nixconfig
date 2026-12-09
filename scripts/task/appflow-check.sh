@@ -57,8 +57,12 @@ esac
 # inventing a column.
 report=$(jq -r '
   def declared: ((.status // "") | test("duplicate|merged into"; "i"));
+  # `filled` on its own was too wide: "ATS form filled 2026-12-05 (…), no
+  # confirmation signal" is a form that was submitted, not a vacancy that
+  # closed, and it read seven parked prep rows as dead requisitions (2026-12-09).
+  # The token therefore needs a vacancy word in front of it.
   def dead: ((.status // "")
-    | test("closed|filled|(no longer|not) (open|available|posted|accepting|active|live)|withdrawn|cancell?ed|\\b410\\b"; "i"));
+    | test("closed|withdrawn|cancell?ed|\\b410\\b|(no longer|not) (open|available|posted|accepting|active|live)|(role|position|requisition|vacancy|posting|job)\\b[^.;:!?]{0,24}\\bfilled|filled by"; "i"));
   # Bare means the status carries no fact beyond the bucket it already sits in:
   # empty, identical to `stage`, or one of the placeholder tokens a row gets
   # before anyone has read the mail. The tracker derives stage from the status

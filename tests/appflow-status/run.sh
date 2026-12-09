@@ -42,6 +42,8 @@ EXPECTED=(
   "mail on an unclassified row fails"
   "a duplicate stub with mail passes"
   "a dead prep row still fails"
+  "an ATS form filled prep row is not a dead requisition"
+  "a position filled prep row still fails"
   "a shared active mail still fails"
   "a vacuous pipeline is refused"
   "a declared duplicate pair passes"
@@ -134,6 +136,17 @@ case_run "a duplicate stub with mail passes" 0 \
 case_run "a dead prep row still fails" 1 \
   "$(row dead-prep prep "Closed — requisition filled 2026-11-02")" \
   '[]' "dead-prep"
+
+# "filled" needed a vacancy word: an application form being filled says
+# nothing about the requisition, so the same word in both readings is asserted
+# here rather than trusted to the regex.
+case_run "an ATS form filled prep row is not a dead requisition" 0 \
+  "$(row form-filled prep "ATS form filled 2026-12-05 (ats.example.com), no confirmation signal — not counted as applied")" \
+  '[]' "none on a closed or filled requisition"
+
+case_run "a position filled prep row still fails" 1 \
+  "$(row pos-filled prep "Position filled internally 2026-12-01")" \
+  '[]' "pos-filled"
 
 case_run "a shared active mail still fails" 1 \
   "$(row linked-row applied "Applied 2026-11-22 — 1 mail linked")" \

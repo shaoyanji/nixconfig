@@ -140,7 +140,7 @@ in {
               set -euo pipefail
               export NIX_CONFIG="experimental-features = nix-command flakes pipe-operators
               stalled-download-timeout = 30"
-              meta="$(${config.nix.package}/bin/nix flake metadata --json ${cfg.flakeRef})"
+              meta="$(${config.nix.package}/bin/nix flake metadata --refresh --json ${cfg.flakeRef})"
               pinned="$(printf '%s' "$meta" | ${pkgs.jq}/bin/jq -r .url)"
               if [ -z "$pinned" ] || [ "$pinned" = "null" ]; then
                 echo "classification prewarm: ${cfg.flakeRef} did not resolve to a pinned url" >&2

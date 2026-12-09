@@ -5467,6 +5467,44 @@
       '';
     };
 
+    immich-postgres19-internal-backup-disabled-2026-12-09 = {
+      title = "Immich's built-in database backup is disabled because Immich 3.4.2 rejects PostgreSQL 19";
+      kind = "decision";
+      status = "DELIVERED";
+      priority = "P3";
+      date = "2026-12-09";
+      summary = "After frieren moved to PostgreSQL 19, Immich 3.4.2's internal 02:00 backup job failed every night with 'Unsupported PostgreSQL version: 19.0' because upstream accepts only >=14 <19. The canonical backup is postgresqlBackup-immich.service, which succeeded at 02:02 and is included in restic; the redundant in-app job was disabled in Immich's system-config JSON and immich-server restarted cleanly.";
+      links = ["frieren-postgres-19-readiness"];
+      refs = {
+        hosts = ["frieren"];
+        modules = ["hosts/frieren/media-stack.nix" "hosts/frieren/infra-stack.nix"];
+        docs = ["docs/ops/postgres-19-upgrade-plan.md"];
+      };
+      body = ''
+        Evidence 2026-12-09: immich-server logged Database Restore Failure:
+        Unsupported PostgreSQL version: 19.0 at 02:00:00. The packaged
+        DatabaseBackupService hard-codes semver >=14.0.0 <19.0.0 before it
+        even launches pg_dump, so using the PostgreSQL 19 client cannot fix
+        it. Reverting the cluster is not an option after the 17 -> 19
+        migration.
+
+        Coverage is not reduced: postgresqlBackup-immich.service is the
+        first producer in the nightly chain and wrote a fresh immich.sql.gz
+        at 02:02; restic backs that file to burgernas and the local
+        repository. The Immich-internal job was redundant while unsupported.
+
+        Applied as application runtime state, not a Nix module setting:
+        system_metadata key system-config now contains backup.database.enabled
+        = false while preserving storageTemplate.enabled = true. Setting
+        services.immich.settings non-null would make the whole Immich config
+        file-managed and disable normal admin-UI configuration, so the small
+        runtime JSON merge is the narrower repair. immich-server and
+        immich-machine-learning were active after restart. Revisit only when
+        upstream Immich certifies PostgreSQL 19; then this can be re-enabled
+        or left off deliberately in favour of the canonical producer.
+      '';
+    };
+
     delphi-ops-traps = {
       title = "Delphi's measured traps: nginx, port namespace, systemd lifecycle, ARM";
       kind = "reference";
@@ -8481,9 +8519,9 @@
     burgernas-auth-retry-prestage = {
       title = "Burgernas pre-start waits for TCP, never for auth — retry publickey before restic runs";
       kind = "open";
-      status = "OPEN";
+      status = "DELIVERED";
       priority = "P1";
-      summary = "The probe is landed and verified in production 2026-12-05: WoL, port 22 in 2s, publickey auth in 5s of a cold wake. Auth is disproven as the blocker — the night fails because the window cannot fit the initial full scan (see burgernas-window-decision-2026-12-04). What remains is the measurement only — one cold-wake night the unit exits 0.";
+      summary = "DELIVERED 2026-12-09: the cold-wake chain is green. WoL fired at 02:30, port 22 opened after 42s, publickey auth succeeded 10s later, and restic-backups-frieren-burgernas exited 0 at 02:40:05 after snapshot c35180a0. Auth is proven; the remaining risk was the seed/window, now also closed.";
       links = ["sentinel-ledger-audit-2026-12-03"];
       refs = {
         modules = ["hosts/frieren/infra-stack.nix"];
@@ -8508,6 +8546,11 @@
         Do not re-dispatch the implementation — two lanes already answered
         no-op dispatches against it. Close when the unit exits 0 on a cold
         wake; a failure line is the next note's evidence.
+
+        2026-12-09 exit measured: cold wake at 02:30, SSH port 22 after
+        42s, publickey auth 10s later, snapshot c35180a0 written at
+        02:32:58, prune finished, Result=success/ExecMainStatus=0 at
+        02:40:05 — inside the DSM 04:00 poweroff window.
       '';
     };
     frieren-vdirsyncer-unit-activation = {
@@ -8686,10 +8729,10 @@
     burgernas-window-decision-2026-12-04 = {
       title = "The 03:40 snapshot cannot beat the 04:00 poweroff - reorder producers, not the snapshot";
       kind = "open";
-      status = "OPEN";
+      status = "DELIVERED";
       priority = "P1";
       date = "2026-12-05";
-      summary = "Measured: the 20-min window (03:40 to 04:00 poweroff) holds no restic run - the only two measurements are 52min (11-26) and 1h29m incomplete (2026-12-04 full scan, 423.7GiB read). Worse, every kill means no parent snapshot, so the next run is a full scan again. The ordering fix as delivered cannot produce a green backup.";
+      summary = "DELIVERED 2026-12-09: the reordered chain completed inside the window. restic-backups-frieren-burgernas fired at 02:30, wrote snapshot c35180a0, pruned to the retention policy, and exited 0 at 02:40:05 — 80 minutes before the DSM 04:00 poweroff. The original defect was the unseeded full scan plus the old 20-minute window; both are now closed.";
       from = ["burgernas-snapshot-ordering-inversion-2026-12-03"];
       refs = {
         hosts = ["frieren"];
@@ -8718,6 +8761,12 @@
         the seed the 52min incremental fits the 87min window. Exit: a
         night the unit exits 0 inside the window, snapshots aging
         forward.
+
+        Exit measured 2026-12-09: timer fired 02:30:00, restic used the
+        seeded parent, wrote c35180a0 at 02:32:58, applied retention
+        (3 snapshots kept), and the unit went inactive successfully at
+        02:40:05. Incremental wall time was 10min05s including WoL and
+        prune, leaving 80min of headroom before poweroff.
       '';
     };
     burgernas-seed-restoration-2026-12-06 = {
@@ -8726,7 +8775,7 @@
       status = "DELIVERED";
       priority = "P1";
       date = "2026-12-06";
-      summary = "DELIVERED 2026-12-09 at 4a65c2bd: both timers are live with NextElapseUSecRealtime 2026-12-09 02:30:00 CET on the daily *-*-* 02:30:00 schedule. The first half of the exit is verified; leave delivered until the overnight service rows and sentinel ledger advance. Original hazard: 6491a15e moved both frieren backup timers to the one-shot 2026-12-07 08:00:00, after which they would never fire again, while watchUnits could keep reading the green seed as ok.";
+      summary = "DELIVERED and overnight-verified 2026-12-09: both restored daily timers fired at 02:30. lumi-offsite exited 0 at 02:33:08 with snapshot 9ab46e3f; burgernas exited 0 at 02:40:05 with snapshot c35180a0. The one-shot timer hazard is closed by both configuration and observed service rows. Original hazard: 6491a15e moved both frieren backup timers to the one-shot 2026-12-07 08:00:00, after which they would never fire again.";
       links = ["burgernas-window-decision-2026-12-04"];
       refs = {
         hosts = ["frieren"];
@@ -8752,16 +8801,21 @@
         restic-backups-frieren-burgernas.timer and restic-backups-lumi-offsite.timer
         next elapsing Wed 2026-12-09 02:30:00 CET, Persistent=yes; no failed
         units immediately after the switch. Still open for the overnight row.
+
+        Overnight row measured 2026-12-09: lumi-offsite Result=success,
+        ExecMainStatus=0 at 02:33:08; burgernas Result=success,
+        ExecMainStatus=0 at 02:40:05. Snapshots advanced to 9ab46e3f
+        (lumi) and c35180a0 (burgernas), so the restoration exit is met.
       '';
     };
 
     lumi-offsite-backup-never-succeeded-2026-12-04 = {
       title = "lumi-offsite: frieren half fixed in 2fd92df7; lumi sudoers pre-verified as the next blocker";
       kind = "open";
-      status = "OPEN";
+      status = "DELIVERED";
       priority = "P2";
       date = "2026-12-04";
-      summary = "First run 2026-12-04 02:30 failed in 97s (no tar in the unit path, hostname lumi unresolvable). Both fixed in 2fd92df7 and compile-verified. Pre-verified the next layer: the exact remote command fails on lumi with 'a password is required' - the Dec-1 sudoers fragment predates the tar pin. No offsite copy of lumi exists yet.";
+      summary = "DELIVERED 2026-12-09: the 02:30 run staged 20M from lumi, wrote restic snapshot 9ab46e3f in 7s, applied retention, and exited 0 at 02:33:08. A recurring offsite copy of lumi now exists; tar socket warnings are expected because live sockets are not backup data.";
       refs = {
         hosts = ["frieren" "lumi"];
         modules = ["hosts/frieren/infra-stack.nix"];
@@ -8780,6 +8834,11 @@
         02:45 snapshot (2s vs 42s cold, boot race gone) - keep the
         WoL first. Exit: sudoers revised on lumi, one run green,
         first snapshot written.
+
+        Exit measured 2026-12-09: ssh-tar pull completed with only
+        expected socket-ignore warnings, /run/lumi-pull staged 20M,
+        restic wrote 9ab46e3f at 02:32:57 and the unit was inactive
+        with Result=success/ExecMainStatus=0 at 02:33:08.
       '';
     };
 

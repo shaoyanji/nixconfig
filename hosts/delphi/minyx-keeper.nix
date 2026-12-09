@@ -8,7 +8,7 @@
   ...
 }: let
   minyxKeeperJob = systemdJobs.mkTimerJob {} {
-    description = "Deploy main to minyx over the LAN (delphi is its declared builder)";
+    description = "Deploy main to minyx over the LAN (delphi substitutes its CI-warmed closure)";
     wants = ["network-online.target"];
     after = ["network-online.target"];
     serviceConfig = {
@@ -32,7 +32,7 @@
         '';
       });
       # A hang is worse than a failure here: the LAN ssh has its own timeout, and
-      # this bounds the build that follows it.
+      # this bounds the cache pull that follows it.
       TimeoutStartSec = "45min";
     };
     onCalendar = "*-*-* 06:15";

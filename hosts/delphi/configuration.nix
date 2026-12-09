@@ -1531,15 +1531,29 @@ in {
   # push to a branch fleet peers ff. Staggered +30min so the two hosts never push in one window.
   # Plain `github:` — the tarball fetcher rejects submodules=1 and git fetchers need root creds the
   # box lacks (Trap: note delphi-ops-traps). A dirty checkout is invisible: 04:00 `git add -A` folds it in.
+  nix.settings.max-jobs = 0;
+
   system.autoUpgrade = {
     enable = true;
-    flake = "github:shaoyanji/nixconfig#delphi";
+    flake = "github:shaoyanji/nixconfig/deploy-delphi#delphi";
     # `--upgrade` only updates root's `nixos` channel; a no-op for a flake system (the unit already
     # warns "no channels to update") and channels are disabled fleet-wide. The github: ref is fetched fresh.
     upgrade = false;
-    dates = "04:30";
+    flags = [
+      "--option"
+      "max-jobs"
+      "0"
+    ];
+    dates = "06:30";
     allowReboot = true;
     persistent = true;
+  };
+
+  systemd.services.nixos-upgrade.serviceConfig = {
+    CPUQuota = "100%";
+    CPUWeight = 50;
+    IOWeight = 50;
+    TimeoutStartSec = "30min";
   };
 
   # profiles.hermes: CLI, ~/.hermes, sops-rendered creds and the gateway unit. secrets.yaml +

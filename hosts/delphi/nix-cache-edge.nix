@@ -44,10 +44,10 @@
     ${pkgs.coreutils}/bin/tail -c 131072 "$log" > "$log.tmp" && mv "$log.tmp" "$log"
   '';
   nixcacheSyncJob = systemdJobs.mkTimerJob {} {
-    description = "Monthly: collect the edge cache, then build and push the aarch64 delta";
+    description = "Monthly: collect the edge cache, then substitute and push the aarch64 delta";
     after = ["network-online.target"];
     wants = ["network-online.target"];
-    # A build that also uploads needs more than the default 90 s stop timeout.
+    # A cache pull that also uploads needs more than the default 90 s stop timeout.
     serviceConfig = {
       Type = "oneshot";
       WorkingDirectory = repo;
@@ -76,12 +76,12 @@ in {
   ];
 
   # The monthly handoff, and the reason it lives on delphi: this host already owns
-  # the edge (deploy, key, budget) and its own gc, and it natively builds the
-  # arch whose delta is smallest — aarch64, where the inputs the official caches
-  # were built from are local. x86_64 is deliberately NOT in this list: there is
-  # no /etc/nix/machines here, so `sync` would skip it anyway, and CI is the
-  # builder that has a runner per arch. Collect first, because a refused push is
-  # the budget gate doing its job and the collection is what makes room.
+  # the edge (deploy, key, budget) and its own gc. Compilation stays in GitHub's
+  # aarch64 CI; delphi substitutes the warmed closure and copies only the delta
+  # into the bucket. x86_64 is deliberately NOT in this list: there is no
+  # /etc/nix/machines here, so `sync` would skip it anyway. Collect first,
+  # because a refused push is the budget gate doing its job and the collection
+  # is what makes room.
   systemd.user.services.nixcache-sync = nixcacheSyncJob.service;
 
   # `monthly` is the first of the month; the random delay spreads it off the exact

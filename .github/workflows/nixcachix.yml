@@ -437,6 +437,60 @@ jobs:
         run: nix build -L .?submodules=1#hostChecks.${{ matrix.arch }}.${{ matrix.host }}
 
 
+  publish-delphi-ref:
+    needs: [plan, build-machines]
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      needs.plan.outputs.has_machines == 'true' &&
+      contains(needs.plan.outputs.affected_hosts, 'delphi')
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
+    steps:
+      - name: Advance deploy-delphi after the cache push
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [ -z "$CACHIX_AUTH_TOKEN" ]; then
+            echo "::error::CACHIX_AUTH_TOKEN is absent; deploy-delphi must not advance to an unwarmed closure"
+            exit 1
+          fi
+          auth_header="Authorization: Bearer ${GITHUB_TOKEN}"
+          api="https://api.github.com/repos/${REPO}/git/refs/heads/deploy-delphi"
+          exists=$(curl -sS -o /tmp/deploy-delphi-ref-before.json -w '%{http_code}' \
+            -H "$auth_header" \
+            -H 'Accept: application/vnd.github+json' \
+            -H 'X-GitHub-Api-Version: 2022-11-28' \
+            "$api")
+          if [ "$exists" = "404" ]; then
+            method=POST
+            url="https://api.github.com/repos/${REPO}/git/refs"
+            body=$(jq -cn --arg sha "$SHA" '{ref: "refs/heads/deploy-delphi", sha: $sha}')
+          else
+            method=PATCH
+            url="$api"
+            body=$(jq -cn --arg sha "$SHA" '{sha: $sha, force: false}')
+          fi
+          status=$(curl -sS -o /tmp/deploy-delphi-ref.json -w '%{http_code}' \
+            -X "$method" \
+            -H "$auth_header" \
+            -H 'Accept: application/vnd.github+json' \
+            -H 'X-GitHub-Api-Version: 2022-11-28' \
+            -d "$body" \
+            "$url")
+          cat /tmp/deploy-delphi-ref.json
+          case "$status" in
+            200|201) ;;
+            *) echo "::error::could not advance deploy-delphi (HTTP $status)"; exit 1 ;;
+          esac
+
+
   # Boot the host's REAL module graph before a services change can be trusted.
   # Reuses `plan`'s matrix, so only hosts the change reaches boot, and runs after
   # build-machines so their closures are already substituted. Gated on

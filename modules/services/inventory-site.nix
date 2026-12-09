@@ -39,7 +39,7 @@
     ]
     ++ lib.optionals (cfg.inventorySeedFile != null) [
       "-inventory-seed"
-      (toString cfg.inventorySeedFile)
+      (toString (pkgs.writeText "inventory-seed.toml" (builtins.readFile cfg.inventorySeedFile)))
     ];
 in {
   options.services.inventorySite = {

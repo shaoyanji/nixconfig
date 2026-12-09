@@ -112,6 +112,11 @@
     then "personas/default/SOUL.md"
     else "hermes-persona/SOUL.md";
 
+  aiSrc = builtins.path {
+    path = ./.;
+    name = "hermes-ai-src";
+  };
+
   personaFiles = {
     "config.yaml" = "hermes-persona/config.yaml";
     "USER.md" = "hermes-persona/USER.md";
@@ -242,10 +247,8 @@ in {
       REPO_DIR="$HOME/Documents/nixconfig"
       if [ ! -d "$REPO_DIR/.git" ] && [ -d "$HOME/nixconfig/.git" ]; then
         REPO_DIR="$HOME/nixconfig"
-      elif [ ! -d "$REPO_DIR/.git" ] && [ -e "${../../..}/flake.nix" ]; then
-        # No checkout here: fall back to this flake's evaluated source, never a
-        # machine-specific mount path.
-        REPO_DIR="${../../..}"
+      elif [ ! -d "$REPO_DIR/.git" ]; then
+        REPO_DIR=""
       fi
 
       # Persona source of last resort: a store copy of
@@ -254,7 +257,7 @@ in {
       # repo-symlink branch would fail silently rather than loudly. Store
       # copies cannot version-control a runtime edit, which is the right trade
       # for a host that needs the persona, not the repo.
-      PERSONA_STORE="${./hermes-persona}"
+      PERSONA_STORE="${aiSrc}/hermes-persona"
 
       for f in SOUL.md USER.md MEMORY.md config.yaml; do
         if [ -L "$HOME/$f" ]; then
@@ -264,8 +267,10 @@ in {
 
       ${lib.concatStringsSep "" (lib.mapAttrsToList (f: rel: ''
           run rm -f "$HOME/.hermes/${f}"
-          if [ -f "$REPO_DIR/modules/user/ai/${rel}" ]; then
+          if [ -n "$REPO_DIR" ] && [ -f "$REPO_DIR/modules/user/ai/${rel}" ]; then
             run ln -s "$REPO_DIR/modules/user/ai/${rel}" "$HOME/.hermes/${f}"
+          elif [ -f "${aiSrc}/${rel}" ]; then
+            run ln -s "${aiSrc}/${rel}" "$HOME/.hermes/${f}"
           elif [ -f "$PERSONA_STORE/${builtins.baseNameOf rel}" ]; then
             run ln -s "$PERSONA_STORE/${builtins.baseNameOf rel}" "$HOME/.hermes/${f}"
           fi

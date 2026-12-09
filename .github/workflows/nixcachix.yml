@@ -1,6 +1,14 @@
 name: nixcachix
 permissions:
   contents: read
+# CI evaluates with the fleet's Nix, not a pin of its own. Measured 2026-12-09 at
+# commit df481bd5: nix 2.34.3 evaluated delphi's toplevel to bk2s3l4, while 2.34.9,
+# 2.35.6, 2.36.0 and delphi's determinate 3.24.5 all agree on fizs4d — so the tree
+# was already right and the version was what warmed a closure no host asks for.
+# Keep this equal to `pkgs.nixVersions.latest` (modules/global/global.nix): the
+# property that matters is that `warm-host.sh --check` and this job agree.
+env:
+  NIX_INSTALL_URL: https://releases.nixos.org/nix/nix-2.36.0/install
 # One run per ref. Without this, a burst of pushes starts a build per commit and
 # they queue behind each other (measured 2026-10-30: eleven runs in flight), so a
 # superseded build can occupy a runner for hours before it is cancelled. A branch
@@ -38,7 +46,7 @@ jobs:
       - name: Install Nix
         uses: cachix/install-nix-action@v30
         with:
-          install_url: https://releases.nixos.org/nix/nix-2.34.3/install
+          install_url: ${{ env.NIX_INSTALL_URL }}
           github_access_token: ${{ secrets.GH_PAT }}
           # The tree uses `|>` (modules/global/global.nix enables pipe-operators
           # fleet-wide); a runner with only nix-command+flakes cannot PARSE it.
@@ -139,7 +147,7 @@ jobs:
       - name: Install Nix
         uses: cachix/install-nix-action@v30
         with:
-          install_url: https://releases.nixos.org/nix/nix-2.34.3/install
+          install_url: ${{ env.NIX_INSTALL_URL }}
           github_access_token: ${{ secrets.GH_PAT }}
           # Same substituters and keys as the build jobs: WAN only, because the
           # LAN Harmonia cache is unreachable from a runner.
@@ -328,7 +336,7 @@ jobs:
       - name: Install Nix
         uses: cachix/install-nix-action@v30
         with:
-          install_url: https://releases.nixos.org/nix/nix-2.34.3/install
+          install_url: ${{ env.NIX_INSTALL_URL }}
           github_access_token: ${{ secrets.GH_PAT }}
           # WAN substituters only; the flake's nixConfig is deliberately not
           # accepted here. flake.nix lists the LAN Harmonia cache, which a GitHub
@@ -560,7 +568,7 @@ jobs:
       - name: Install Nix
         uses: cachix/install-nix-action@v30
         with:
-          install_url: https://releases.nixos.org/nix/nix-2.34.3/install
+          install_url: ${{ env.NIX_INSTALL_URL }}
           github_access_token: ${{ secrets.GH_PAT }}
           # WAN substituters only; the flake's nixConfig is deliberately not
           # accepted here. flake.nix lists the LAN Harmonia cache, which a GitHub

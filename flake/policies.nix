@@ -452,7 +452,7 @@
   # is their order. Matching the whole command failed a correct prefix
   # (2026-11-17); matching the flag anywhere in the file passed a build that never
   # repeated the key set (the 2722-path rebuild, 2026-11-02).
-  buildAnchor = "\".#\${attr}\"";
+  buildAnchor = "#\${attr}\"";
   ciKeyProblems = text: let
     lines = text |> lib.splitString "\n";
     count = needle: lines |> lib.count (l: l |> hasInfix needle);
@@ -1287,19 +1287,19 @@
     };
 
     ci-builds-config-and-gate = {
-      rule = "CI builds each affected host's closure from the tree that host will evaluate (the bare git tree, which is the same source path as its `github:` tarball) and the module-system gate from `?submodules=1`.";
+      rule = "CI builds each affected host's closure from the tree that host will evaluate — the `github:` tarball at the pushed commit, which every caller resolves to the same source — and the module-system gate from `?submodules=1`.";
       proof = ".github/workflows/nixcachix.yml";
-      # Build from `.#`, not `.?submodules=1#`: submodule contents make a second tree, and a host's
-      # `github:` ref cannot even take the parameter ("contains unknown parameter 'submodules'").
-      # Measured 2026-11-02: frieren rebuilt 34 derivations on a commit CI had already built. The
-      # quoted attribute is what carries the tree choice; the flags in front are not part of the rule.
-      # Matching the whole command turned a `--option trusted-public-keys "$keys"` prefix into a
-      # policy violation (2026-11-17) while the build still used the bare tree.
+      # The checkout tree is NOT the host's tree under every nix: measured 2026-12-09 at df481bd5,
+      # 2.34.3 agreed with itself (bk2s3l4) while 2.34.9/2.35.6/2.36.0 and delphi's determinate
+      # 3.24.5 resolved fizs4d, so the warm served a closure no host asks for. Building the tarball
+      # ref removed the version from the comparison: at 358777b7 CI printed one drv (xxgliq47) and
+      # `warm-host.sh --check delphi` read READY. The quoted reference carries the tree choice.
       holds =
-        has ".github/workflows/nixcachix.yml" "\".#\${attr}\""
+        has ".github/workflows/nixcachix.yml" "ref=\"github:"
+        && has ".github/workflows/nixcachix.yml" "\"\${ref}#\${attr}\""
         && has ".github/workflows/nixcachix.yml" "?submodules=1#hostChecks."
         && has ".github/workflows/nixcachix.yml" "pipe-operators";
-      detail = "the workflow stopped building host closures from the host's tree (.#attr), lost the submodule hostChecks gate, or dropped pipe-operators";
+      detail = "the workflow stopped building host closures from the host's tarball ref, lost the submodule hostChecks gate, or dropped pipe-operators";
     };
 
     host-path-pinned-to-submodules = {

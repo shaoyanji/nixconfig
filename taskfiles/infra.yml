@@ -1003,16 +1003,13 @@ tasks:
     desc: Bring minyx to main — substitute the CI-warmed closure through delphi, push over the LAN, verify
     summary: >
       Runs the same script as delphi's `minyx-keeper.timer`, by hand instead of
-      waiting for 06:15. Fetches main, compares it with
-      /var/lib/minyx-keeper/deployed-rev, and does nothing when they match;
-      otherwise realises `.#minyx` substitution-only on delphi with
-      `--option max-jobs 0 --builders ""` (compile neither here nor on
-      nixbuild.net), pushes it, then requires blocky and keepalived active and
-      the zone to answer. Warm a missing closure first with
-      `task dev:ci:trigger:minyx`. Refuses where the host is not inventory's
-      declared `builder`; skips the 03:00-05:30 window. Exit 0 = current or
-      deployed, 1 = unreachable, wrong builder, or failed post-check. Vars: DRY=1,
-      TARGET=, HOST=, REPO=.
+      waiting for 06:15. Fetches main and does nothing when deployed-rev matches;
+      otherwise realises `.#minyx` substitution-only on delphi (`--option
+      max-jobs 0 --builders ""`), pushes it over the LAN, then requires blocky
+      and keepalived active and the zone to answer. Warm a missing closure first
+      with `task dev:ci:trigger:minyx`. Refuses off the inventory `builder`;
+      skips 03:00-05:30. Exit 0 = current or deployed, 1 = unreachable, wrong
+      builder, or failed post-check. Vars: DRY=1, TARGET=, HOST=, REPO=.
     cmds:
       - bash scripts/task/minyx-keeper.sh
 

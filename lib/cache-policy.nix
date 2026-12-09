@@ -118,10 +118,10 @@
     # Where this host's closure is expected to be warmed, and by whom.
     warmOn =
       if cloud
-      then "self"
+      then "cachix"
       else "harmonia";
-    # A cloud host is not a warm target for the NAS: it builds natively and pushes
-    # from its own uplink.
+    # A cloud host is not a warm target for the NAS: GitHub's runner builds it
+    # and pushes to cachix, which the cloud host can reach directly.
     warmableLocally = !cloud;
     verifyStores =
       (

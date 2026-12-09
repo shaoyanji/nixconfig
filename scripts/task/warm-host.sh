@@ -216,11 +216,23 @@ served_by_cache() {
 # posture is the envelope's `none` render (max-jobs 0 + empty machine list),
 # not an inline spelling.
 pending_list() {
-  # shellcheck disable=SC2086 # the renderer prints flags; word splitting is the point
-  nix build "$1" --dry-run --json $(bash "$REPO/scripts/task/rebuild-flags.sh" --builders none) 2>/dev/null |
-    jq -r '.[].drvPath' 2>/dev/null |
-    grep -vE -- '-nixos-system-[^/]+\.drv$' |
+  # `--json` reports only the root plan entry; the full build set is the human
+  # dry-run stderr. Parse that, or a missing dependency is reported as READY
+  # and the target compiles it during activation.
+  local dry_log
+  dry_log="$(mktemp)"
+  read -r -a dry_flags <<< "$(bash "$REPO/scripts/task/rebuild-flags.sh" --builders none)"
+  if nix build "$1" --dry-run "${dry_flags[@]}" >/dev/null 2>"$dry_log"; then
+    awk '
+      /will be built/ {f=1; next}
+      /will be (copied|fetched)|this path will be/ {f=0}
+      f && $1 ~ /^\/nix\/store\/.*\.drv$/ {print $1}
+    ' "$dry_log"
+  else
+    echo "__dry-run-failed__.drv"
+  fi | grep -vE -- '-nixos-system-[^/]+\.drv$' |
     sed 's|.*/||; s|\.drv$||' || true
+  rm -f "$dry_log"
 }
 
 is_builder=0
@@ -281,15 +293,9 @@ for h in "${hosts[@]}"; do
     else
       report "warm [$h] GAP — this host would COMPILE $n derivations:"
       printf '%s\n' "${gaps[@]:0:5}" | sed 's/^/           /' | while IFS= read -r line; do report "$line"; done
-      if [ "$warm_on" = "self" ] && [ "$h" != "$self" ]; then
-        # delphi is not behind this LAN. Counting its derivations as a gap HERE
-        # would demand the NAS build or relay an aarch64 closure for a host it
-        # cannot serve — neither is a fix, and the relay would cost 20 Mbit up.
-        # This must be checked BEFORE the "I am the builder" allowance, or
-        # frieren answering about delphi always takes that branch.
-        report "         substitutes the rest from cachix/cache.nixos.org; only fleet-specific"
-        report "         derivations are compiled here, and those are pushed from this uplink"
-        report "         strategic anchor in cachix (not routine): task dev:ci:trigger:$h"
+      if [ "$warm_on" = "cachix" ]; then
+        report "         → fix: warm it on GitHub's matching-arch runner: task infra:warm:host:$h"
+        fail=1
       elif [ "$h" = "$builder" ] || [ "$is_builder" = 1 ]; then
         report "         (allowed here: $self is the builder — the closures are supposed to be built here)"
       else

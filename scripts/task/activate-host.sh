@@ -165,9 +165,21 @@ toplevel_drv=""
 if [ -z "$serving" ]; then
   drv="$(nix eval --raw "$attr.drvPath" 2>/dev/null || true)"
   # The no-dispatch dry run is the envelope's `none` render, not an inline
-  # `--builders ""` — one spelling of the builders decision fleet-wide.
-  # shellcheck disable=SC2086 # the renderer prints flags; word splitting is the point
-  pending="$(nix build "$attr" --dry-run --json $(bash "$REPO/scripts/task/rebuild-flags.sh" --builders none) 2>/dev/null | jq -r '.[].drvPath' 2>/dev/null || true)"
+  # `--builders ""` — one spelling of the builders decision fleet-wide. `--json`
+  # reports only the root plan entry; the full build set is the human dry-run
+  # stderr, so parse that before deciding the target may realise anything.
+  dry_log="$(mktemp)"
+  read -r -a dry_flags <<< "$(bash "$REPO/scripts/task/rebuild-flags.sh" --builders none)"
+  if nix build "$attr" --dry-run "${dry_flags[@]}" >/dev/null 2>"$dry_log"; then
+    pending="$(awk '
+      /will be built/ {f=1; next}
+      /will be (copied|fetched)|this path will be/ {f=0}
+      f && $1 ~ /^\/nix\/store\/.*\.drv$/ {print $1}
+    ' "$dry_log" | sort -u)"
+  else
+    pending=""
+  fi
+  rm -f "$dry_log"
   if [ -n "$drv" ] && [ "$pending" = "$drv" ]; then
     toplevel_drv="$drv"
     echo "activate [$host] toplevel is in no store (normal); the closure substitutes, so the target builds just that tree from $drv"

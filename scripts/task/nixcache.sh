@@ -321,10 +321,9 @@ sync)
   #
   # Arch decides the builder, and the choice is about the *inputs*, not the output:
   # a natively built path is the same bytes either way (the drv content-addresses
-  # it), but on the arch that owns the official caches those inputs are already
-  # local, so the unique delta this bucket exists for is what actually gets built.
-  # That is why delphi compiles aarch64 (itself and minyx) and x86_64 goes to a
-  # configured remote builder instead of a 2-OCPU ARM box.
+  # it). Cloud hosts are substitution-only: GitHub's matching-arch runners warm
+  # cachix first, and this sync copies the delta into the edge bucket. x86_64
+  # goes to a configured remote builder instead of a 2-OCPU ARM box.
   shift
   hosts=()
   dry=0
@@ -355,7 +354,12 @@ sync)
     attr=".?submodules=1#nixosConfigurations.$host.config.system.build.toplevel"
     route=()
     where="native"
-    if [ "$arch" != "$current" ]; then
+    current_host="$(hostname)"
+    current_category="$(nix eval --raw ".#inventory.hosts.$current_host.category" 2>/dev/null || echo lan)"
+    if [ "$current_category" = "cloud" ]; then
+      route=(--option max-jobs 0 --option builders ';')
+      where="cache substitution (cloud host)"
+    elif [ "$arch" != "$current" ]; then
       # `--max-jobs 0` is "offload or fail": compiling an x86_64 closure locally is
       # the mistake, and /etc/nix/machines is where the answer lives.
       route=(--max-jobs 0)
@@ -366,10 +370,10 @@ sync)
       fi
     fi
     if [ "$dry" = 1 ]; then
-      echo "  $host ($arch): would build $where, then push its delta"
+      echo "  $host ($arch): would realise through $where, then push its delta"
       continue
     fi
-    # Deliberate build, never a check: this is the job the schedule exists for.
+    # Deliberate realisation, never a check: this is the job the schedule exists for.
     if ! out="$(nix build --no-link --print-out-paths "${route[@]}" "$attr" 2>/dev/null)"; then
       echo "  $host ($arch): BUILD FAILED"
       failed=1

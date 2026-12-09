@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Keep minyx's deployed configuration equal to main.
 #
-# delphi runs this because it is the board's declared builder (inventory
+# delphi runs this because it is the board's declared deployer (inventory
 # `builder = "delphi"`): minyx is a 1 GiB Pi 3B where a `nix-shell -p` is slower
-# than the LAN closure copy, and the fleet's x86 hosts cannot build aarch64 at
-# all. The unit lives in hosts/delphi/minyx-keeper.nix; `task infra:minyx:keep`
-# runs this same file.
+# than the LAN closure copy, and compilation belongs to the deliberate GitHub
+# CI warm path. The unit lives in hosts/delphi/minyx-keeper.nix;
+# `task infra:minyx:keep` runs this same file.
 #
 # Deliberate choices, each of which has already bitten this fleet:
 #   - ssh is LAN-only, BatchMode, short timeout. An unattended unit must fail,
@@ -14,8 +14,9 @@
 #     supply is its known weak point, and a nightly red for a switched-off board
 #     held delphi degraded for nine days (2026-10-29 to 11-08) — which is how a
 #     real failure stops being read. The gap goes to the status file instead.
-#   - `--builders ""`: a keeper must not spend nixbuild.net budget as a side
-#     effect of looking [[flake/policies.nix]].
+#   - `--option max-jobs 0` plus `--builders ""`: a keeper neither compiles on
+#     delphi nor spends nixbuild.net budget as a side effect of looking
+#     [[flake/policies.nix]].
 #   - No automatic rollback. Rollback on this board is a reflash (its runbook),
 #     so the guard is build-then-switch plus a post-check that fails loudly.
 #   - Nothing but the deployed rev is written on success, so the next run is a
@@ -85,7 +86,7 @@ if ! ssh -o BatchMode=yes -o ConnectTimeout=8 "$TARGET" true 2>/dev/null; then
 fi
 
 if [ "$DRY" = "1" ]; then
-  say "DRY=1: would build $want and push it to $TARGET"
+  say "DRY=1: would substitute $want and push it to $TARGET"
   exit 0
 fi
 
@@ -93,6 +94,7 @@ nixos-rebuild switch \
   --flake ".#${HOST}" \
   --target-host "$TARGET" \
   --use-remote-sudo \
+  --option max-jobs 0 \
   --builders "" \
   -L
 

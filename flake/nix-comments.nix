@@ -3,7 +3,7 @@
   lib,
   paths,
 }: let
-  ceiling = 5930;
+  ceiling = 5929;
   datedCeiling = 126;
 in
   (import ../lib/nix-comments.nix {inherit lib paths;})

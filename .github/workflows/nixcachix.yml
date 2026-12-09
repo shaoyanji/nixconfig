@@ -188,7 +188,11 @@ jobs:
       - name: Sync repository
         uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          # Full history: the detector diffs github.event.before, and depth 2
+          # degrades a multi-commit push to only its tip commit (measured
+          # 2026-12-09: a 5-commit push built nothing because the tip was a
+          # taskfiles-only summary trim).
+          fetch-depth: 0
           persist-credentials: false
           submodules: recursive
           token: "${{ secrets.GH_PAT }}"
@@ -206,7 +210,13 @@ jobs:
       - name: Detect affected hosts
         id: detect
         run: |
+          base="${{ github.event.before }}"
+          base_args=()
+          if [ -n "$base" ] && [ "$base" != "0000000000000000000000000000000000000000" ] && git cat-file -e "$base^{commit}" 2>/dev/null; then
+            base_args=(--base "$base")
+          fi
           python3 scripts/task/ci-affected-hosts.py --ci \
+            "${base_args[@]}" \
             --dispatch-host "${{ inputs.host }}" \
             --shared-strategy "${{ inputs.shared_strategy }}"
 

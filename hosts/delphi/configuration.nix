@@ -1527,17 +1527,14 @@ in {
     defaults.email = user.email;
   };
 
-  # Same shape as frieren's sync: shallow clone, worktree, quiet 04:00 commit, force-with-lease
-  # push to a branch fleet peers ff. Staggered +30min so the two hosts never push in one window.
-  # Plain `github:` — the tarball fetcher rejects submodules=1 and git fetchers need root creds the
-  # box lacks (Trap: note delphi-ops-traps). A dirty checkout is invisible: 04:00 `git add -A` folds it in.
+  # Same shape as frieren's sync (Trap: note delphi-ops-traps). 0 build jobs: an ARM64 cache
+  # consumer never compiles — a cache miss must error, not peg 2 OCPUs for hours.
   nix.settings.max-jobs = 0;
 
   system.autoUpgrade = {
     enable = true;
     flake = "github:shaoyanji/nixconfig/deploy-delphi#delphi";
-    # `--upgrade` only updates root's `nixos` channel; a no-op for a flake system (the unit already
-    # warns "no channels to update") and channels are disabled fleet-wide. The github: ref is fetched fresh.
+    # `--upgrade` is a channel no-op on a flake system; channels are disabled fleet-wide.
     upgrade = false;
     flags = [
       "--option"

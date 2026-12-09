@@ -246,7 +246,7 @@ pending_list() {
   local dry_log
   dry_log="$(mktemp)"
   read -r -a dry_flags <<< "$(bash "$REPO/scripts/task/rebuild-flags.sh" --builders none)"
-  if nix build "$1" --dry-run "${dry_flags[@]}" >/dev/null 2>"$dry_log"; then
+  if nix build "$1" --dry-run "${dry_flags[@]}" --option narinfo-cache-negative-ttl 0 >/dev/null 2>"$dry_log"; then
     awk '
       /will be built/ {f=1; next}
       /will be (copied|fetched)|this path will be/ {f=0}

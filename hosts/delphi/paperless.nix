@@ -4,6 +4,7 @@
 {
   self,
   pkgs,
+  cachePkgs,
   lib,
   ...
 }: let
@@ -77,6 +78,8 @@ in {
   # route nothing calls.
   services.gotenberg = {
     enable = true;
+    # flake/module-sets.nix cachePkgs pin — a branch tip ahead of hydra compiles for hours.
+    libreoffice.package = cachePkgs.libreoffice-unwrapped;
     chromium = {
       package =
         pkgs.runCommand "chromium"

@@ -43,6 +43,13 @@
         };
       };
     })
+    # hosts/delphi/paperless.nix use site — `cachePkgs` of the nixpkgs-cache input, the nvidiaPkgs shape.
+    ({pkgs, ...}: {
+      _module.args.cachePkgs = import inputs.nixpkgs-cache {
+        system = pkgs.stdenv.hostPlatform.system;
+        config.allowUnfree = true;
+      };
+    })
     {
       options.fleet.inventory = lib.mkOption {
         type = lib.types.attrs;

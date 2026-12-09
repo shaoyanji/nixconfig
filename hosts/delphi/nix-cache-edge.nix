@@ -4,6 +4,7 @@
 {
   config,
   pkgs,
+  cachePkgs,
   systemdJobs,
   ...
 }: let
@@ -69,10 +70,11 @@ in {
   # node runs the worker's tests directly (it strips types, so there is no build
   # step and no npm tree); wrangler bundles and deploys; rclone measures the R2
   # bucket against its budget.
-  environment.systemPackages = with pkgs; [
-    nodejs
-    wrangler
-    rclone
+  # flake/module-sets.nix cachePkgs pin — the branch tip's nodejs compiled 5h here.
+  environment.systemPackages = [
+    cachePkgs.nodejs
+    cachePkgs.wrangler
+    pkgs.rclone
   ];
 
   # The monthly handoff, and the reason it lives on delphi: this host already owns

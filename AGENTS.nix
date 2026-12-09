@@ -8,7 +8,7 @@
       status = "OPEN";
       priority = "P2";
       date = "2026-12-09";
-      summary = "Data pool measured 1.7/1.9 TiB (90-91%) during the maintenance pass. The safe order is: quarantine the legacy 29G ollama blob store, decide Immich as canonical over the 95G hash-verified Amazon Photos duplicate set, review the partial duplicate WebBrain model download, then run a reviewed hash audit over the old-PC archive's roughly 264G of logical duplicate copies. None of these was deleted by the maintenance agent.";
+      summary = "Data pool measured 1.7/1.9 TiB (90-91%) during the maintenance pass. The safe order is: quarantine the legacy 29G ollama blob store, decide Immich as canonical over the 95G hash-verified Amazon Photos duplicate set, review the partial duplicate WebBrain model download, then run a reviewed hash audit over the old-PC archive's roughly 264G of logical duplicate copies. None of these was deleted.";
       refs = {
         hosts = ["frieren"];
         modules = ["scripts/task/data-ops.sh" "hosts/frieren/media-stack.nix"];
@@ -8775,7 +8775,7 @@
       status = "DELIVERED";
       priority = "P1";
       date = "2026-12-06";
-      summary = "DELIVERED and overnight-verified 2026-12-09: both restored daily timers fired at 02:30. lumi-offsite exited 0 at 02:33:08 with snapshot 9ab46e3f; burgernas exited 0 at 02:40:05 with snapshot c35180a0. The one-shot timer hazard is closed by both configuration and observed service rows. Original hazard: 6491a15e moved both frieren backup timers to the one-shot 2026-12-07 08:00:00, after which they would never fire again.";
+      summary = "DELIVERED and overnight-verified 2026-12-09: both restored daily timers fired at 02:30. lumi-offsite exited 0 at 02:33:08 with snapshot 9ab46e3f; burgernas exited 0 at 02:40:05 with snapshot c35180a0. The one-shot timer hazard is closed by both configuration and observed service rows. Original hazard: 6491a15e moved both frieren backup timers to the one-shot 2026-12-07 08:00:00, after which.";
       links = ["burgernas-window-decision-2026-12-04"];
       refs = {
         hosts = ["frieren"];

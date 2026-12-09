@@ -1724,10 +1724,71 @@ async function loadAnalytics() {
         ${metricList("domains", toArray(data.domains), "domain", "letters", "no domains in this window")}
         ${metricList("tags", toArray(data.tags), "tag", "letters", "no tags in this window")}
         ${metricList("triage", toArray(data.triage), "tier", "verdicts", "no verdicts in this window")}
-      </div>`;
+      </div>
+      <div id="appflow-analytics"><p class="dim">reading the pipeline…</p></div>`;
+    loadAppflowAnalytics();
   } catch (error) {
     console.error(error);
     el.analyticsBody.innerHTML = '<p class="dim">the archive did not answer</p>';
+  }
+}
+
+function unpackReport(rows) {
+  const row = Array.isArray(rows) ? rows[0] : rows;
+  if (!row) return null;
+  const out = {};
+  for (const key of Object.keys(row)) {
+    const value = row[key];
+    out[key] = typeof value === "string" && value.startsWith("{") || typeof value === "string" && value.startsWith("[")
+      ? JSON.parse(value)
+      : value;
+  }
+  return out;
+}
+
+async function loadAppflowAnalytics() {
+  const mount = document.getElementById("appflow-analytics");
+  if (!mount) return;
+  try {
+    const rows = await getJSON(`${API}/application-analytics`);
+    const report = unpackReport(rows);
+    if (!report || !report.funnel) {
+      mount.innerHTML = "";
+      return;
+    }
+    const f = report.funnel;
+    const timing = report.timing || {};
+    const channels = toArray(report.by_channel).filter((c) => Number(c.total) >= 3);
+    const maxChan = Math.max(1, ...channels.map((c) => Number(c.total)));
+    const langs = toArray(report.by_language);
+    mount.innerHTML = `
+      <section class="analytics-section"><h3>the job search — what is going right, what is going wrong</h3>
+        <div class="analytics-total">
+          <span><b>${Number(f.total || 0)}</b> applications</span>
+          <span><b>${f.response_rate ?? 0}%</b> answered</span>
+          <span><b>${f.interview_rate ?? 0}%</b> interviews</span>
+          <span><b>${Number(f.rejected || 0)}</b> rejections</span>
+          <span><b>${Number(f.active_no_response || 0)}</b> unanswered</span>
+        </div>
+        <p class="dim">median first answer ${timing.median_days_to_response ?? "—"} days · mean ${timing.avg_days_to_response ?? "—"} · mean rejection ${timing.avg_days_to_rejection ?? "—"} days</p>
+        <h3>by channel</h3>${channels.length
+          ? channels
+              .map((c) => {
+                const width = Math.max(3, Math.round((Number(c.total) / maxChan) * 100));
+                return `<div class="analytics-row" title="${Number(c.responses)} answered · ${Number(c.interviews)} interviews · ${Number(c.rejections)} rejections"><span class="analytics-label">${esc(c.channel)}</span><span class="analytics-bar"><i style="width:${width}%"></i></span><b>${c.response_rate}%↩ ${c.interview_rate}%⌘</b></div>`;
+              })
+              .join("")
+          : '<p class="dim">no channel shape yet</p>'}
+        ${langs.length ? `<h3>by language</h3>${langs
+          .map(
+            (l) =>
+              `<div class="analytics-row"><span class="analytics-label">${esc(l.language)}</span><span class="analytics-bar"><i style="width:${Math.max(3, Number(l.total) / 2)}%"></i></span><b>${l.response_rate}%↩ ${l.interview_rate}%⌘ ${l.rejection_rate}%✗</b></div>`,
+          )
+          .join("")` : ""}
+      </section>`;
+  } catch (error) {
+    console.error(error);
+    mount.innerHTML = "";
   }
 }
 

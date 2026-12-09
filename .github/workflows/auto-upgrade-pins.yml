@@ -63,6 +63,10 @@ jobs:
         if: steps.diff.outputs.changed == 'true'
         uses: peter-evans/create-pull-request@v7
         with:
+          # GITHUB_TOKEN may not open PRs in this repo ("not permitted to create
+          # or approve pull requests", run 48421445155); the PAT the rest of CI
+          # already uses can.
+          token: ${{ secrets.GH_PAT }}
           branch: chore/auto-upgrade-pins
           commit-message: 'chore(flake): auto-upgrade flake inputs and pins'
           title: 'chore(flake): auto-upgrade flake inputs and pins'

@@ -97,8 +97,12 @@ stage='def stage:
       | gsub("(previous|prior|earlier) (stage|status|bucket)\\b[^.;:!?]{0,120}"; " ")
       | gsub("(stage|status) (came|comes|was) from\\b[^.;:!?]{0,120}"; " ")
     ) as $p
-  | if ($p | test("\\binterview|\\btrial\\b|\\bwarteliste")) then "interview"
-    elif ($s | startswith("rejected")) then "rejected"
+  # A decision prefix outranks the prose: "Rejected 2026-12-09 — the interview on
+  # 2026-12-08 did not go forward" names the stage it left, not the one it is in,
+  # and `rejected` is terminal. Reading the prose first re-bucketed such a row as
+  # an interview on 2026-12-09, silently, while the status said otherwise.
+  | if ($s | startswith("rejected")) then "rejected"
+    elif ($p | test("\\binterview|\\btrial\\b|\\bwarteliste")) then "interview"
     elif (($s | startswith("applied")) or ($s | startswith("application received"))) then "applied"
     elif (($s | startswith("lead")) or ($s | startswith("rezi"))) then "lead"
     elif ($s | startswith("scout")) then "scouted"

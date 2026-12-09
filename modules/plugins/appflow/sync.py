@@ -200,10 +200,14 @@ def stage_of(status: str) -> str:
     """The bucket `task apps:overview` prints, lowercased for a stable column."""
     text = (status or "").lower()
     prose = STAGE_HISTORY.sub(" ", STAGE_NEGATION.sub(" ", text))
-    if re.search(r"\binterview|\btrial\b|\bwarteliste", prose):
-        return "interview"
+    # A decision prefix outranks the prose: "Rejected 2026-12-09 — the interview on
+    # 2026-12-08 did not go forward" names the stage the row left, not the one it is
+    # in, and `rejected` is terminal. Reading the prose first re-bucketed such a row
+    # as an interview on 2026-12-09, silently, while its status said otherwise.
     if text.startswith("rejected"):
         return "rejected"
+    if re.search(r"\binterview|\btrial\b|\bwarteliste", prose):
+        return "interview"
     # An acknowledgement is the proof of submission, so it lands in `applied`
     # rather than falling through to "other" — every ATS states it as
     # "Application Received", never as "Applied".

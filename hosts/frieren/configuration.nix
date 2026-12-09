@@ -812,7 +812,10 @@ in {
     ];
   };
 
-  systemd.timers."btrfs-scrub@".timerConfig.AccuracySec = lib.mkForce "15min";
+  systemd.timers."btrfs-scrub@".timerConfig = {
+    AccuracySec = lib.mkForce "15min";
+    Persistent = lib.mkForce false;
+  };
 
   # Networking
   networking.useDHCP = lib.mkDefault true;

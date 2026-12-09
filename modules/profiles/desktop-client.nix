@@ -24,6 +24,13 @@
     userAllowOther = true;
   };
 
+  security.wrappers.fusermount = {
+    setuid = true;
+    owner = "root";
+    group = "root";
+    source = "${lib.getBin pkgs.fuse3}/bin/fusermount3";
+  };
+
   systemd.user.services.kbfs = {
     # `Restart=on-failure` without `RestartSec` retries at systemd's 100 ms
     # default, so a login without a network retires the unit after five fast

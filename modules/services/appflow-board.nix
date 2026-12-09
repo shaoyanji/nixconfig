@@ -16,7 +16,7 @@
   # One exact location per route, so the proxied surface is these two lists and
   # not the plugin's route table: reads plus, gated, the two writes — update
   # status/stage/next_action by id, or insert/update a full record.
-  readRoutes = ["applications" "application-pipeline" "application-get" "applications-discovered" "application-mail"];
+  readRoutes = ["applications" "application-pipeline" "application-get" "applications-discovered" "application-mail" "application-analytics"];
   writeRoutes = ["application-update" "application-upsert" "application-link" "application-unlink"];
 
   proxyTo = name: ''

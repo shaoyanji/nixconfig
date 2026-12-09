@@ -181,6 +181,25 @@ tasks:
     cmds:
       - python3 scripts/task/vera-scout.py {{.CLI_ARGS}}
 
+  vera:lumi-html:eval:
+    desc: Evaluate the lumi HTML experiment site on vera, with the secrets submodule excluded (task vera:lumi-html:eval)
+    summary: >
+      Copies the working tree to vera without `.git`, build outputs or
+      `modules/secrets`, then evaluates the site flake attribute there. The
+      remote source is a mktemp directory removed by the same invocation, so
+      vera does not become a stale source or secrets mirror.
+    cmds:
+      - bash scripts/task/vera-lumi-html.sh eval {{.CLI_ARGS}}
+
+  vera:lumi-html:build:
+    desc: Build the lumi HTML experiment site on vera, one derivation per page (task vera:lumi-html:build)
+    summary: >
+      Same source boundary as the eval lane. Vera performs the Nix evaluation
+      and page builds; lumi can then build the tiny final tree once for its
+      Home Manager activation cache instead of paying the exploratory eval cost.
+    cmds:
+      - bash scripts/task/vera-lumi-html.sh build {{.CLI_ARGS}}
+
   vera:dev:list:
     desc: The llm-agents.nix toolkit vera can run — cost, verdict, and what it is for
     cmds:

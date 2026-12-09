@@ -9,6 +9,7 @@
   config,
   lib,
   pkgs,
+  self,
   ...
 }: let
   lumiControl = pkgs.writeShellApplication {
@@ -398,41 +399,10 @@ in {
     fi
   '';
 
-  home.file."public/lumi/index.html".text = ''
-    <!doctype html>
-    <html lang="en">
-    <head>
-      <meta charset="utf-8">
-      <meta name="viewport" content="width=device-width, initial-scale=1">
-      <meta name="description" content="lumi edge node">
-      <title>lumi · edge node</title>
-      <style>
-        :root { color-scheme: dark; font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
-        body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #08111f; color: #e6edf7; }
-        main { width: min(42rem, calc(100vw - 2rem)); padding: 3rem; border: 1px solid #29415f; border-radius: 1.25rem; background: linear-gradient(145deg, #101d31, #0a1424); box-shadow: 0 1.5rem 4rem #0008; }
-        h1 { margin: 0 0 .5rem; font-size: clamp(2.5rem, 8vw, 4.5rem); letter-spacing: -.06em; }
-        p { color: #9fb2cc; line-height: 1.65; }
-        .status { display: inline-flex; gap: .5rem; align-items: center; margin: .5rem 0 1.5rem; padding: .45rem .75rem; border-radius: 999px; background: #0d2b1d; color: #7ee2a8; font-weight: 650; }
-        .status::before { content: ""; width: .55rem; height: .55rem; border-radius: 50%; background: #37d67a; box-shadow: 0 0 1rem #37d67a; }
-        nav { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1.5rem; }
-        a { color: #9ecbff; text-decoration: none; padding: .65rem .9rem; border: 1px solid #29415f; border-radius: .7rem; background: #ffffff08; }
-        a:hover { border-color: #5f85b7; background: #ffffff12; }
-      </style>
-    </head>
-    <body>
-      <main>
-        <h1>lumi</h1>
-        <div class="status">edge online</div>
-        <p>Production ingress for lightweight fleet services, served through Cloudflare Tunnel and Traefik on a small Debian VPS.</p>
-        <nav aria-label="Links">
-          <a href="https://bountystash.com/">Bountystash</a>
-          <a href="https://matt.bountystash.com/">Matt Ji</a>
-          <a href="https://github.com/shaoyanji">GitHub</a>
-        </nav>
-      </main>
-    </body>
-    </html>
-  '';
+  home.file."public/lumi" = {
+    source = self.legacyPackages.${pkgs.system}.sites.lumi-html-experiments;
+    recursive = true;
+  };
 
   xdg.configFile."traefik/traefik.yml".text = ''
     global:

@@ -81,6 +81,10 @@ in
         # one CSS file, no JavaScript.
         matt-site = mattSite;
 
+        # lumi.bountystash.com — HTML experiments in Ryoku style, one derivation
+        # per page joined only at publication so the index can grow incrementally.
+        lumi-html-experiments = import ../lib/lumi-html/site.nix {inherit pkgs lib;};
+
         # The audit as its own surface (`lib/cv-ats-site.nix`), so publishing it
         # cannot rewrite the page a cold-mail recipient opens (`lib/cv-ats-site.nix`).
         cv-ats-site = import ../lib/cv-ats-site.nix {

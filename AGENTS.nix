@@ -2,6 +2,40 @@
 {
   schemaVersion = 1;
   notes = {
+    lumi-html-experiments-pipe-template-2026-12-09 = {
+      title = "lumi HTML experiments: Ryoku pages as per-page derivations";
+      kind = "experiment";
+      status = "DELIVERED";
+      priority = "P3";
+      date = "2026-12-09";
+      summary = "lumi.bountystash.com moves from one inline string in hosts/lumi.nix to lib/lumi-html: a small HTML DSL, Ryoku components, an experiment registry, one derivation per page and a symlinkJoin publication root. Vera owns exploratory eval/build through vera:lumi-html:{eval,build}; lumi builds only the tiny final tree once for activation.";
+      refs = {
+        hosts = ["lumi"];
+        modules = ["lib/lumi-html/site.nix" "lib/lumi-html/dsl.nix" "lib/lumi-html/build.nix" "lib/lumi-html/components.nix" "lib/lumi-html/pages/landing.nix" "hosts/lumi.nix" "flake/packages.nix" "scripts/task/vera-lumi-html.sh"];
+        tasks = ["vera:lumi-html:eval" "vera:lumi-html:build" "checks:host"];
+      };
+      body = ''
+        The incrementality contract is deliberate: every page module renders
+        through writeTextDir as its own derivation, and the site root is a
+        cheap symlinkJoin over those page outputs plus assets/ryoku.css. Adding
+        an experiment changes the registry, landing page and that experiment;
+        unchanged experiment pages keep their store paths. The join also scans
+        root-relative href/src references and fails on broken targets.
+
+        Vera is the exploratory lane because lumi has max-jobs=0 and under
+        1 GiB RAM. vera-lumi-html.sh copies the working tree without .git,
+        build outputs or modules/secrets, evaluates/builds in a mktemp tree on
+        vera, and removes that tree in the same invocation. The secret
+        submodule is excluded because the static output publishes everything
+        the build can read.
+
+        Measured before publication: vera eval and build produced
+        /nix/store/c6rp9i2j0bs804q9h82jnawlqp1hx0zg-lumi-html-experiments;
+        the same final output was built once on lumi with --max-jobs 1;
+        checks:nix:format reported 371 files clean; checks:host HOST=lumi
+        passed eval plus 23 live unit files with 0 parse failures.
+      '';
+    };
     frieren-data-reclaim-decisions-2026-12-09 = {
       title = "frieren data reclaim: three measured decisions, ordered by risk";
       kind = "open";

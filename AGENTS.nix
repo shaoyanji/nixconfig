@@ -8,7 +8,7 @@
       status = "OPEN";
       priority = "P2";
       date = "2026-12-09";
-      summary = "Data pool measured 1.7/1.9 TiB (90-91%) during the maintenance pass. The safe order is: quarantine the legacy 29G ollama blob store, decide Immich as canonical over the 95G hash-verified Amazon Photos duplicate set, then run a reviewed hash audit over the old-PC archive's roughly 264G of logical duplicate copies. None of these was deleted by the maintenance agent.";
+      summary = "Data pool measured 1.7/1.9 TiB (90-91%) during the maintenance pass. The safe order is: quarantine the legacy 29G ollama blob store, decide Immich as canonical over the 95G hash-verified Amazon Photos duplicate set, review the partial duplicate WebBrain model download, then run a reviewed hash audit over the old-PC archive's roughly 264G of logical duplicate copies. None of these was deleted by the maintenance agent.";
       refs = {
         hosts = ["frieren"];
         modules = ["scripts/task/data-ops.sh" "hosts/frieren/media-stack.nix"];
@@ -31,7 +31,12 @@
         duplicates; (3) generate a full hash report for Archiv - Alte PCs and
         review representative restore value before dedupe; (4) choose canonical
         media/software/model roots and retire confusing bind aliases such as
-        storage -> . from normal use. Deletion is deliberately operator-gated.
+        storage -> . from normal use; (5) decide the incomplete duplicate
+        WebBrain-RingLoop-16B-A1.4B download: downloads holds only shard 3/5
+        (9.4G) while software/models already has the complete 13-file 31G
+        tree, and downloads-sort.service now fails hourly on that conflict.
+        The single shard has the same byte size as the canonical shard but is
+        not yet hash-verified. Deletion is deliberately operator-gated.
       '';
     };
     nixos-upgrade-dbus-reload-race-2026-12-08 = {

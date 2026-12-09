@@ -1897,6 +1897,24 @@ command = 'nu -c "agy --dangerously-skip-permissions --continue"'
 absent = false
 note = "Measured 2026-12-06 02:10 on delphi: `tmux list-windows -t =agents` lists 1-5 with window 5 `agy`, and the pane sits IDLE at its composer on Google AI Pro · Trial / Gemini 4 Hydrogen (low) after a completed turn (24.2s thought, 5 tool commands, the lumi session vacuum and the nixconfig:nas-tidy-2026-12-06 start row). `agy --version` answers 1.5.24 on PATH while the running window process is antigravity-cli 1.5.25. The 2026-12-05 17:45 measurement (no window 5, quota spent) is superseded."
 
+[[panes.windows]]
+window = 6
+name = "devin-local"
+agent = "devin"
+host = "delphi"
+command = 'nu -c "devin -c"'
+note = "Measured 2026-12-09 22:00 on delphi: `tmux list-windows -t agents` shows window 6 with pane_current_command `devin` (pid live), a second local devin lane beside window 4 — the roster stopped at 5, so pane-watch reported it from the capture alone with no declared lane behind it."
+
+[[panes.windows]]
+window = 7
+name = "nu"
+agent = "shell"
+host = "delphi"
+command = 'nu'
+absent = true
+absent_reason = "not an agent lane: a plain nu shell the operator uses for one-off commands; no model answers here, so a steward must never nudge it"
+note = "Measured 2026-12-09 22:00 on delphi: window 7 pane_current_command is `nu` with no agent process above it. Declared so the roster covers every live window and the shell reads as a deliberate absent, not an undetected drift."
+
 # ------------------------------------------------------------------------------
 # REPOSITORIES OUTSIDE THIS TREE
 # ------------------------------------------------------------------------------

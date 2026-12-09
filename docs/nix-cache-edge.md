@@ -191,7 +191,7 @@ system, builds it **where its arch belongs**, then hands the path to `push`:
 
 | Hosts | Arch | Builder | Why |
 | :--- | :--- | :--- | :--- |
-| delphi, minyx | aarch64 | **delphi, native** | delphi already owns the bucket, the key and the gc, and it is the arch the official aarch64 caches were built from — so the inputs are local and only the delta this bucket exists for is compiled |
+| delphi, minyx | aarch64 | **GitHub aarch64 runner → cachix; delphi substitutes** | delphi owns the bucket, the key and the gc, but at 2 OCPU it only copies the already-built delta into the edge cache |
 | the x86_64 hosts | x86_64 | CI runner, or a host with `/etc/nix/machines` | a 2-OCPU ARM box cannot compile that closure; `--max-jobs 0` means "offload or fail" and a box with no machines file is reported **SKIPPED**, never compiled locally |
 
 Two rules the schedule depends on:
@@ -203,8 +203,9 @@ host is the deliberate act that puts it back in scope.
 
 **The timer collects before it pushes.** A refused push is the budget gate doing its
 job, so the monthly unit runs `dev:nixcache:gc -- --delete` first and `--hosts
-delphi,minyx` second — delphi's own aarch64 half. x86_64 is CI's half: a runner per
-arch, host→runner mapped from the same inventory.
+delphi,minyx` second — the aarch64 half, substituted from cachix after GitHub's
+runner builds it. x86_64 is CI's half: a runner per arch, host→runner mapped
+from the same inventory.
 
 On delphi the schedule is a **user** unit (`hosts/delphi/nix-cache-edge.nix`),
 because the R2 keys and the signing key are decrypted with the operator's age

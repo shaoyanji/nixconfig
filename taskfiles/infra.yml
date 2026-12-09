@@ -681,7 +681,7 @@ tasks:
       - bash scripts/task/activate-host.sh {{.HOST}} {{.TARGET}}
 
   infra:warm:cache:
-    desc: Warm LAN host closures into harmonia (cloud hosts are skipped — they build and push from themselves)
+    desc: Warm LAN host closures into harmonia (cloud hosts are skipped — GitHub CI warms cachix)
     vars:
       # The set comes from inventory.toml, NOT from `status = "active"`: warming
       # costs a full closure fetch/build on the cache host and the store is
@@ -710,7 +710,7 @@ tasks:
         #   cloud host    NOT warmed here. delphi is not on this LAN, harmonia is
         #                 not its cache, and relaying its closure through the NAS
         #                 is the worst path available (20 Mbit up, 50 Mbit down).
-        #                 It builds natively and pushes from ITSELF.
+        #                 GitHub's matching-arch runner builds it and pushes cachix.
         #   strategic     a CI run is the anchor: an artifact that is expensive
         #                 enough to be worth pinning in cachix once (an aarch64
         #                 image, an RPi kernel). Not a routine step — every push
@@ -719,8 +719,8 @@ tasks:
         for h in {{.HOSTS}}; do
           case "$(yq -r ".hosts.\"$h\".category // \"lan\"" inventory.toml)" in
             cloud)
-              echo "==> $h is a cloud host: build it there and push from there (its uplink, its cache)."
-              echo "    strategic anchor in cachix: task dev:ci:trigger:$h"
+              echo "==> $h is a cloud host: no local build here; GitHub CI warms cachix."
+              echo "    deliberate warm: task infra:warm:host:$h"
               ;;
             *)
               echo "==> warming locally for the LAN cache: $h"
@@ -731,12 +731,12 @@ tasks:
         exit $fail
 
   infra:warm:host:*:
-    desc: Warm one host's closure on its own builder and verify the cache serves it (CI=1 for a strategic cachix anchor, CHECK=1 read-only)
+    desc: Warm one host's closure on its builder (GitHub CI for cloud hosts, LOCAL=1 for a deliberate local build, CHECK=1 read-only)
     summary: >
-      Default: builds on inventory builder (frieren for LAN hosts) and serves via
-      harmonia. Cloud hosts build on themselves. CI=1 dispatches GitHub runner for
-      strategic caching (aarch64 image/kernel). CHECK=1 runs read-only cache queries.
-      Exit 1 = closure not substitutable.
+      LAN hosts build on the inventory builder (frieren) and serve through
+      harmonia. Cloud hosts default to GitHub's matching-arch runner pushing
+      cachix; LOCAL=1 is the deliberate local exception. CHECK=1 runs read-only
+      cache queries. Exit 1 = closure not substitutable.
     vars:
       HOST: '{{index .MATCH 0}}'
     cmds:
@@ -744,7 +744,8 @@ tasks:
         if [ "${CHECK:-0}" = "1" ]; then
           exec bash scripts/task/warm-host.sh --check {{.HOST}}
         fi
-        if [ "${CI:-0}" = "1" ]; then
+        category="$(yq -r '.hosts."{{.HOST}}".category // "lan"' inventory.toml)"
+        if [ "${CI:-0}" = "1" ] || { [ "$category" = "cloud" ] && [ "${LOCAL:-0}" != "1" ]; }; then
           exec task dev:ci:trigger:{{.HOST}}
         fi
         exec bash scripts/task/warm-host.sh {{.HOST}}
@@ -755,9 +756,8 @@ tasks:
       The canonical answer to "clients hit uncached builds after flake updates".
       NVIDIA drivers (580/legacy etc.) are unfree and never on upstream caches,
       so each fleet bump is built ONCE for the LAN hosts and served by harmonia
-      from frieren. Cloud hosts are skipped: delphi builds its own aarch64 closure
-      and pushes to cachix from its own uplink, which is the only sane path over a
-      20 Mbit line.
+      from frieren. Cloud hosts are skipped here: GitHub's aarch64 runner builds
+      delphi's closure and pushes cachix, the only sane path over a 20 Mbit line.
     cmds:
       - task infra:warm:cache UPDATE={{.UPDATE | default "1"}}
       - task infra:apply:fleet
@@ -1000,14 +1000,16 @@ tasks:
       - ssh root@192.168.3.36 "hostname && nixos-version"
 
   infra:minyx:keep:
-    desc: Bring minyx to main — build on delphi (its declared builder), push over the LAN, verify
+    desc: Bring minyx to main — substitute the CI-warmed closure through delphi, push over the LAN, verify
     summary: >
       Runs the same script as delphi's `minyx-keeper.timer`, by hand instead of
       waiting for 06:15. Fetches main, compares it with
       /var/lib/minyx-keeper/deployed-rev, and does nothing when they match;
-      otherwise builds `.#minyx` on delphi with `--builders ""` (a keeper must not
-      spend nixbuild.net budget), pushes it, then requires blocky and keepalived
-      active and the zone to answer. Refuses where the host is not inventory's
+      otherwise realises `.#minyx` substitution-only on delphi with
+      `--option max-jobs 0 --builders ""` (compile neither here nor on
+      nixbuild.net), pushes it, then requires blocky and keepalived active and
+      the zone to answer. Warm a missing closure first with
+      `task dev:ci:trigger:minyx`. Refuses where the host is not inventory's
       declared `builder`; skips the 03:00-05:30 window. Exit 0 = current or
       deployed, 1 = unreachable, wrong builder, or failed post-check. Vars: DRY=1,
       TARGET=, HOST=, REPO=.

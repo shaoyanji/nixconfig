@@ -99,12 +99,12 @@ absent on agy's quota, and plan names whichever hole an absent row explains —
 reporting one it does not — instead of renumbering the live lanes around it. Status is one compiled answer (`absent` › `local` › `unproven` ›
 `ssh`), so no script re-derives transport from three booleans.
 
-`builder` names the one host allowed to build and deploy this one, by hostname.
-It exists because a cross-architecture member has exactly one builder in this
-fleet (minyx is aarch64 and is built on delphi; the x86 hosts cannot build it and
-the board itself is too slow): `scripts/task/minyx-keeper.sh` reads the field and
-refuses to run where it is not the declared builder, so "who deploys this" is a
-declared fact rather than a convention held in someone's head.
+`builder` names the one host allowed to realise and deploy this one, by hostname.
+It exists because a cross-architecture member has exactly one deploy lane in this
+fleet (minyx is aarch64; GitHub CI warms its closure and delphi substitutes and
+pushes it, while the board itself is too slow): `scripts/task/minyx-keeper.sh`
+reads the field and refuses to run where it is not the declared builder, so
+"who deploys this" is a declared fact rather than a convention held in someone's head.
 
 `software.traits` is the vocabulary shared modules read instead of keeping
 hostname lists [[flake/policies.nix#capabilities-are-traits-not-names]]. A module

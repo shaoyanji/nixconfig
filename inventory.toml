@@ -171,11 +171,11 @@ status_detail = "Live since 2026-10-20 as the fleet's only internet-facing host:
 kind = "nixos"
 is_nix = true
 arch = "aarch64-linux"
-role = "Cloud Bastion, Tailscale Exit Node & ARM64 Build Offloader"
+role = "Cloud Bastion, Tailscale Exit Node & ARM64 Cache Consumer"
 category = "cloud"
 desktop_environment = "headless"
 users = ["devji"]
-notes = ["Always Free tenancy in eu-frankfurt-1. The public IP is ephemeral unless reserved, so pin it before pointing DNS or ACME at it.", "Two OCPU is the whole build budget: closures are built on a builder and substituted here, never compiled here.", "No IPv6 uplink on this instance, which is why the resolver's upstreams are IPv4 DoT.", "OCI security-list ingress admits only 22/80/443 — every public surface (nginx, the ssh hop) must arrive on those ports.", "OCI A1 Ampere has no KVM — a microvm guest runs under interpreted TCG or not at all.", "No SimpleX identity lives here — alerting rides frieren's bridge.", "git reaches GitHub over HTTPS with the `gh auth git-credential` helper (token scopes include `repo`), so this host pushes to origin like any other — measured 2026-12-01, when a push from this clone landed on main. The local key (`devji@delphi`) is not registered on the GitHub account, so ssh remotes do not authenticate here; use the HTTPS remote."]
+notes = ["Always Free tenancy in eu-frankfurt-1. The public IP is ephemeral unless reserved, so pin it before pointing DNS or ACME at it.", "Two OCPU is the whole build budget: GitHub's aarch64 runners warm the closure and this host substitutes it, never compiling here.", "No IPv6 uplink on this instance, which is why the resolver's upstreams are IPv4 DoT.", "OCI security-list ingress admits only 22/80/443 — every public surface (nginx, the ssh hop) must arrive on those ports.", "OCI A1 Ampere has no KVM — a microvm guest runs under interpreted TCG or not at all.", "No SimpleX identity lives here — alerting rides frieren's bridge.", "git reaches GitHub over HTTPS with the `gh auth git-credential` helper (token scopes include `repo`), so this host pushes to origin like any other — measured 2026-12-01, when a push from this clone landed on main. The local key (`devji@delphi`) is not registered on the GitHub account, so ssh remotes do not authenticate here; use the HTTPS remote."]
 
 [hosts.delphi.hardware]
 model = "Oracle Cloud Infrastructure (OCI) VM.Standard.A1.Flex"
@@ -313,11 +313,11 @@ services = [{ name = "nginx", port = 443 }, { name = "crab-hole" }, { name = "ta
 traits = ["cloud-server", "aarch64-arm", "11gb-ram", "tailscale-exit-node", "oci-always-free", "agent-backend"]
 
 [hosts.delphi.persona]
-title = "Cloud Bastion & ARM64 Build Offloader"
-system_prompt_hint = "You are the primary cloud outpost and ARM64 offload worker. With 2 cores, 11 GB of RAM and gigabit connectivity you excel at network routing (Tailscale exit node, tailnet DNS) and 24/7 uptime monitoring; treat compilation as something to offload, not to run here."
+title = "Cloud Bastion & ARM64 Cache Consumer"
+system_prompt_hint = "You are the primary cloud outpost and ARM64 cache consumer. With 2 cores, 11 GB of RAM and gigabit connectivity you excel at network routing (Tailscale exit node, tailnet DNS) and 24/7 uptime monitoring; compilation belongs to GitHub's aarch64 runners and the caches, never here."
 compute_tier = "cloud-lite"
-allowed_tasks = ["ARM64 compilation and package builds", "Offload task delegation from low-power nodes", "Tailscale exit node and network proxying", "Remote health monitoring"]
-constraints = ["Cloud security posture; only ports 22/80/443 and WireGuard direct ports allowed through the host firewall — OCI's security list gates 80/443 separately.", "2 OCPU / 11 GiB: never start a large nix build here; build on a builder and substitute."]
+allowed_tasks = ["ARM64 closure substitution from GitHub-warmed caches", "Offload task delegation from low-power nodes", "Tailscale exit node and network proxying", "Remote health monitoring"]
+constraints = ["Cloud security posture; only ports 22/80/443 and WireGuard direct ports allowed through the host firewall — OCI's security list gates 80/443 separately.", "2 OCPU / 11 GiB: max-jobs = 0; never compile here. GitHub's aarch64 CI warms the closure before deploy-delphi advances."]
 
 # ------------------------------------------------------------------------------
 # 2. PRIMARY DESKTOP WORKSTATIONS
@@ -1204,12 +1204,12 @@ tailscale_ip = "100.126.186.109"
 [hosts.minyx]
 hostname = "minyx"
 status = "active"
-status_detail = "DNS failover member for the frieren.lan zone (blocky backend, keepalived BACKUP at priority 100). Promoted off preserved on 2026-10-27; its closure is still built on delphi, not in CI, because the sdImage/kernel are not cachix artifacts."
+status_detail = "DNS failover member for the frieren.lan zone (blocky backend, keepalived BACKUP at priority 100). Promoted off preserved on 2026-10-27; its closure is warmed by deliberate GitHub CI dispatch and deployed substitution-only by delphi."
 managed = true
 builder = "delphi"
-# Active and in the rotation, but not a CI target: its sdImage/kernel are not
-# cachix artifacts, so a runner would compile for an arch it cannot cache and
-# delphi is the declared builder anyway (scripts/task/minyx-keeper.sh).
+# Active and in the rotation, but not a routine CI target: its sdImage/kernel are
+# expensive artifacts, so warming stays a deliberate `task dev:ci:trigger:minyx`.
+# delphi is the declared deployer and never compiles the closure itself.
 ci = false
 kind = "nixos"
 arch = "aarch64-linux"
@@ -1249,7 +1249,7 @@ title = "Fleet Tunnel & Jump Box"
 system_prompt_hint = "You are a low-power ARM jump host: you hold ssh tunnels, forward ports to the tailnet and run gh codespaces. You compile nothing and hold no data of value."
 compute_tier = "strictly-constrained-1gb"
 allowed_tasks = ["SSH jump host and port forwarding", "GitHub Codespaces access", "Reaching delphi from anywhere"]
-constraints = ["aarch64 closures are built on delphi and substituted; never compile here.", "1 GiB RAM: no home-manager, no desktop environment, no Docker.", "The system disk is USB; state lives in the flake, not on the stick."]
+constraints = ["aarch64 closures are warmed in GitHub CI and substituted through delphi; never compile here.", "1 GiB RAM: no home-manager, no desktop environment, no Docker.", "The system disk is USB; state lives in the flake, not on the stick."]
 
 [hosts.kali]
 hostname = "kali"

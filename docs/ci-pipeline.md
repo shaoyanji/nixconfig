@@ -17,7 +17,7 @@ whole step — dispatch input, strategy and `GITHUB_OUTPUT` — so
 | :------------------------ | :--------------------------------------------------------------------- |
 | `arch`                    | runner OS: `x86_64-linux → ubuntu-latest`, `aarch64-linux → ubuntu-24.04-arm`, `aarch64-darwin → macos-latest` |
 | `kind`                    | flake attribute: `nixosConfigurations.*`, `darwinConfigurations.*`, `homeConfigurations.*` |
-| `ci = false`              | excluded (unfree NVIDIA on `stark`/`kellerbench`; `minyx`, whose aarch64 closure is built on delphi instead) |
+| `ci = false`              | excluded (unfree NVIDIA on `stark`/`kellerbench`; `minyx`, whose expensive aarch64 closure is warmed only by deliberate dispatch) |
 | `status = "preserved"`    | excluded (dormant hosts are not check targets)                          |
 
 Path rules:
@@ -45,6 +45,17 @@ submodule is not optional in CI):
 nix build -L .?submodules=1#<attr>                          # the closure
 nix build -L .?submodules=1#hostChecks.<arch>.<host>        # the module-system gate
 ```
+
+### delphi's deployment ref
+
+`delphi` does not follow `main` directly. When a main-branch matrix includes
+delphi, `publish-delphi-ref` waits for every `build-machines` job — including
+the cachix post-job store scan — and then fast-forwards `deploy-delphi` to that
+commit. The host's `system.autoUpgrade` follows
+`github:shaoyanji/nixconfig/deploy-delphi#delphi` with `max-jobs = 0`, so a
+commit whose closure is not already in the caches fails closed instead of
+compiling on the 2-OCPU host. A missing `CACHIX_AUTH_TOKEN` fails the publish
+job rather than advancing the ref to an unwarmed closure.
 
 ### The fleet gate, and why there are two shapes of it
 

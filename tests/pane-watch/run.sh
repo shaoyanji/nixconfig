@@ -40,6 +40,7 @@ an advancing working timer reads BUSY
 an advancing thinking spinner reads BUSY
 an advancing free-pi Working row reads BUSY
 an agy background task bar reads BUSY
+a live freebuff coarse timer reads BUSY
 a stale typing timer beside a live composer reads IDLE
 a capture with no marker reads UNKNOWN
 no window list is one UNKNOWN line at exit 0
@@ -298,7 +299,17 @@ pane agy-task 'agents:5.0.2' 'Running task checks:quick to gate docs/storage-hyg
 ────────────────────────────────────────────────────────────────────────────────
                              auto · Gemini 4 Hydrogen · low · 1 task(s) · /tasks'
 watch agy-task
-check "an agy background task bar reads BUSY" agy-task 'BUSY: agents:5.0'
+check "an agy background task bar reads BUSY
+a live freebuff coarse timer reads BUSY" agy-task 'BUSY: agents:5.0'
+
+scenario freebuff-coarse-timer
+target freebuff-coarse-timer 'agents:1.0|freebuff'
+pane freebuff-coarse-timer 'agents:1.0' 'working...  1h 3m  ■ Esc
+Add to the current task (/ for commands)'
+pane freebuff-coarse-timer 'agents:1.0.2' 'working...  1h 3m  ■ Esc
+Add to the current task (/ for commands)'
+watch freebuff-coarse-timer
+check "a live freebuff coarse timer reads BUSY" freebuff-coarse-timer 'BUSY: agents:1.0'
 
 scenario stale-typing
 target stale-typing 'agents:4.0|bash'

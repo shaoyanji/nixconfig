@@ -66,6 +66,7 @@ capture_pane() {
 }
 
 busy_re='working\.\.\.|working\.\.|■ Esc|esc twice to interrupt|running command|running \(|Thinking ·|Running tools ·|Typing ·|Working ·|Type to steer while it works|editing files|running tools'
+running_re='■ Esc|esc twice to interrupt|Type to steer while it works'
 idle_re='Enter a coding task|Add to the current task|for commands|Ask Devin to build|Ask Devin to|^> *$|^❭'
 # A released session keeps its header and model footer but offers a picker where
 # the composer was: typing into it starts nothing, and reading it as IDLE is
@@ -100,6 +101,8 @@ state_from_captures() {
     echo "MODAL"
   elif grep -qE "$live_task_re" <<<"${next:-$out}"; then
     # a background task row says running right now — no advancing line needed
+    echo "BUSY"
+  elif grep -qiE "$running_re" <<<"${next:-$out}"; then
     echo "BUSY"
   elif has_busy "$out"; then
     work=$(grep -iE "$busy_re" <<<"$out" || true)

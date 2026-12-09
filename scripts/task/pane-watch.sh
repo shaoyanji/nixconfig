@@ -102,7 +102,7 @@ state_from_captures() {
   elif grep -qE "$live_task_re" <<<"${next:-$out}"; then
     # a background task row says running right now — no advancing line needed
     echo "BUSY"
-  elif grep -qiE "$running_re" <<<"${next:-$out}"; then
+  elif grep -qiE "$running_re" <<<"$(tail -n 3 <<<"${next:-$out}")"; then
     echo "BUSY"
   elif has_busy "$out"; then
     work=$(grep -iE "$busy_re" <<<"$out" || true)

@@ -58,6 +58,7 @@ a blank wrapper pane with an ssh child uses the remote capture
 a blank ssh tunnel capture at a plain remote shell reads SKIP
 a local shell pane is UNKNOWN, not SKIP
 the persistent footer chrome is not BUSY
+a transcript quoting the running chrome is not BUSY
 a full-width composer box does not hide the working line
 the Braille header logo is not BUSY
 several panes report in window order
@@ -466,6 +467,25 @@ pane footer 'agents:1.0' '  Add to the current task
 SWE-2 High · bypass · 1 shell ↓  ctrl+o to expand edits'
 watch footer
 check "the persistent footer chrome is not BUSY" footer 'IDLE: agents:1.0'
+
+# agents:5.1, 2026-12-09: the transcript itself discussed the chrome — the running_re
+# strings sat in scrollback text while the composer below was live, and a whole-capture
+# grep read the pane BUSY for as long as the quote stayed in the window. The chrome is
+# a footer shape: only a match on a tail line is the state.
+scenario quoted-chrome
+target quoted-chrome 'agents:5.1|bash'
+pane quoted-chrome 'agents:5.1' 'the regex matches ■ Esc anywhere in the capture
+and Type to steer while it works is quoted here too
+esc twice to interrupt appears in this discussion
+more transcript output lines follow below
+further output line of the agent transcript
+another transcript line scrolling downward
+yet more transcript text here
+still more of the transcript body
+closing transcript line before the composer
+  Add to the current task'
+watch quoted-chrome
+check "a transcript quoting the running chrome is not BUSY" quoted-chrome 'IDLE: agents:5.1'
 
 # The box rows are full-width spaces: grep -v '^$' keeps them, so eleven of them
 # push the working line out of the 12-line window and a working pane read IDLE.

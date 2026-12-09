@@ -1,5 +1,9 @@
 name: Auto-Upgrade Flake & Pins
 
+# Same Nix as nixcachix.yml — one version fleet-wide, per the measurement there.
+env:
+  NIX_INSTALL_URL: https://releases.nixos.org/nix/nix-2.36.0/install
+
 on:
   schedule:
     - cron: '15 6 * * *'
@@ -24,7 +28,16 @@ jobs:
           fetch-depth: 1
 
       - name: Install Nix
-        uses: DeterminateSystems/nix-installer-action@main
+        uses: cachix/install-nix-action@v30
+        with:
+          install_url: ${{ env.NIX_INSTALL_URL }}
+          # Writes access-tokens into nix.conf: mail-atlas-tui is a PRIVATE repo,
+          # so an anonymous flake update 404s on api.github.com (measured
+          # 2026-12-09, run 48403721754). Hosts authenticate the same way through
+          # modules/sops.nix.
+          github_access_token: ${{ secrets.GH_PAT }}
+          extra_nix_config: |
+            experimental-features = nix-command flakes pipe-operators
 
       - name: Update root flake inputs and transitive pins
         run: |

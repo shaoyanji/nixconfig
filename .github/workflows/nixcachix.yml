@@ -402,11 +402,13 @@ jobs:
       # worth nothing to an evaluation of the other: at 2026-11-02 frieren rebuilt
       # 34 derivations on its 04:00 upgrade of a commit this job had already built.
       #
-      # A git tree and a tarball at the same commit resolve to ONE source path
-      # (measured: same /nix/store/…-source from a worktree and from `github:`), so
-      # `.#` here warms exactly what the host asks for. Submodule contents stay in
-      # the checkout for the steps that need them (`checks.*` read
-      # modules/secrets) — those keep `?submodules=1`.
+      # Build the github tarball of the pushed commit, not the checkout: measured
+      # 2026-12-09, the checkout eval and the tarball eval diverge in stock nix
+      # (drv-checkout != drv-tarball, printed below) while every caller-side eval
+      # converges on the tarball hash. Warming anything else pushes a closure no
+      # caller ever asks for. Submodule contents stay in the checkout for the
+      # steps that need them (`checks.*` read modules/secrets) — those keep
+      # `?submodules=1`.
       - run: |
           set -euo pipefail
           # The same key set as extra_nix_config, repeated on the command that
@@ -414,12 +416,12 @@ jobs:
           # whichever trusted-public-keys line Nix reads last is the only one it
           # keeps.
           keys="cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g= shaoyanji.cachix.org-1:3XUZGFcaq5bXFKwtCR+POG81Hh6WfTqf50Bmz4VHpj0= cache.flakehub.com-3:hJuILl5sVK4iKm86JzgdXW12Y2Hwd5G07qKtHTOcDCM= nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs= delphi.edge-1:SAQXl68hP2k5mhlWOIXCyQXFD1rVelBB22oTKQkFzwk="
-          echo "flake-source: $(nix eval --raw .#outPath 2>/dev/null || echo unknown)"
+          ref="github:${{ github.repository }}/${{ github.sha }}"
           for attr in ${{ join(matrix.attrs, ' ') }}; do
             echo "::group::nix build $attr"
-            echo "drv: $(nix eval --raw ".#${attr}.drvPath" 2>/dev/null || echo eval-failed)"
-            echo "drv-sm: $(nix eval --raw ".?submodules=1#${attr}.drvPath" 2>/dev/null || echo eval-failed)"
-            nix build -L --option trusted-public-keys "$keys" ".#${attr}"
+            echo "drv-checkout: $(nix eval --raw ".#${attr}.drvPath" 2>/dev/null || echo eval-failed)"
+            echo "drv-tarball: $(nix eval --raw "${ref}#${attr}.drvPath" 2>/dev/null || echo eval-failed)"
+            nix build -L --option trusted-public-keys "$keys" "${ref}#${attr}"
             echo "::endgroup::"
           done
 

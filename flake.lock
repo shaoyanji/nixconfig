@@ -101,7 +101,7 @@
     "dank-greeter": {
       "inputs": {
         "dank-qml-common": [
-          "dank-qml-common"
+          "greeter-qml-common"
         ],
         "dux-qt-base": "dux-qt-base",
         "nixpkgs": [
@@ -119,22 +119,6 @@
       "original": {
         "owner": "duxlabs-dev",
         "repo": "dux-greeter",
-        "type": "github"
-      }
-    },
-    "dank-qml-common": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1796760130,
-        "narHash": "sha256-qP5vxqN2hRXhBcH6ChP2rFr0OJR5tXqxa/aLnMbsITI=",
-        "owner": "duxlabs-dev",
-        "repo": "dux-qml-common",
-        "rev": "0ed185d2d8e9439a607eefcd584eebe343c2abf8",
-        "type": "github"
-      },
-      "original": {
-        "owner": "duxlabs-dev",
-        "repo": "dux-qml-common",
         "type": "github"
       }
     },
@@ -219,7 +203,7 @@
     "dms": {
       "inputs": {
         "dank-qml-common": [
-          "dank-qml-common"
+          "dms-qml-common"
         ],
         "flake-compat": [
           "flake-compat"
@@ -240,6 +224,23 @@
         "owner": "duxlabs-dev",
         "ref": "stable",
         "repo": "dux-shell",
+        "type": "github"
+      }
+    },
+    "dms-qml-common": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1794150008,
+        "narHash": "sha256-04v9TZkFikV738/IQCqDqGj+ejT8R6/uwrsatDVlHdo=",
+        "owner": "duxlabs-dev",
+        "repo": "dux-qml-common",
+        "rev": "0877466a25b8e191a865bf75d0e500de6351ae04",
+        "type": "github"
+      },
+      "original": {
+        "owner": "duxlabs-dev",
+        "repo": "dux-qml-common",
+        "rev": "0877466a25b8e191a865bf75d0e500de6351ae04",
         "type": "github"
       }
     },
@@ -396,6 +397,23 @@
       "original": {
         "type": "tarball",
         "url": "https://flakehub.com/f/cachix/git-hooks.nix/0.1.941"
+      }
+    },
+    "greeter-qml-common": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796733804,
+        "narHash": "sha256-BKs+y4ofYUb36cE8NvFZm9vkb/XqZwgeRDtxxaKSeTc=",
+        "owner": "duxlabs-dev",
+        "repo": "dux-qml-common",
+        "rev": "0d32e0db85f6b957e3d05385aefdff9c1a4f7ddb",
+        "type": "github"
+      },
+      "original": {
+        "owner": "duxlabs-dev",
+        "repo": "dux-qml-common",
+        "rev": "0d32e0db85f6b957e3d05385aefdff9c1a4f7ddb",
+        "type": "github"
       }
     },
     "home-manager": {
@@ -936,14 +954,15 @@
       "inputs": {
         "bountystash": "bountystash",
         "dank-greeter": "dank-greeter",
-        "dank-qml-common": "dank-qml-common",
         "determinate": "determinate",
         "disko": "disko",
         "dms": "dms",
+        "dms-qml-common": "dms-qml-common",
         "firefox-addons": "firefox-addons",
         "flake-compat": "flake-compat_2",
         "flake-parts": "flake-parts_2",
         "garnix-lib": "garnix-lib",
+        "greeter-qml-common": "greeter-qml-common",
         "home-manager": "home-manager",
         "iets": "iets",
         "impermanence": "impermanence",

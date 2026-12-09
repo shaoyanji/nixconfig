@@ -141,21 +141,24 @@
     # inputs.dank-greeter.nixosModules.default → programs.dms-greeter). Both keep
     # their old flake output and option names (`nixosModules.dank-material-shell`,
     # `programs.dank-material-shell`) so the consumers needed only a URL bump.
-    # one qml-common pin for dms + dank-greeter; flake/policies.nix#nix-comments-are-pointers
-    dank-qml-common = {
-      url = "github:duxlabs-dev/dux-qml-common";
+    dms-qml-common = {
+      url = "github:duxlabs-dev/dux-qml-common/0877466a25b8e191a865bf75d0e500de6351ae04";
+      flake = false;
+    };
+    greeter-qml-common = {
+      url = "github:duxlabs-dev/dux-qml-common/0d32e0db85f6b957e3d05385aefdff9c1a4f7ddb";
       flake = false;
     };
     dms = {
       url = "github:duxlabs-dev/dux-shell/stable";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.flake-compat.follows = "flake-compat";
-      inputs.dank-qml-common.follows = "dank-qml-common";
+      inputs.dank-qml-common.follows = "dms-qml-common";
     };
     dank-greeter = {
       url = "github:duxlabs-dev/dux-greeter";
       inputs.nixpkgs.follows = "nixpkgs";
-      inputs.dank-qml-common.follows = "dank-qml-common";
+      inputs.dank-qml-common.follows = "greeter-qml-common";
     };
     niri = {
       url = "github:sodiboo/niri-flake";

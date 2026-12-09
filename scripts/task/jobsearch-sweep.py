@@ -247,13 +247,28 @@ def jobsch_card(chunk: str) -> dict | None:
 def held_match(company: str, held: set[str]) -> bool:
     """True when the record already holds this employer whatever prefix the board
     glued on: the full name, the brand token alone, or any trailing run of its
-    tokens — `plusserver gmbh` inside `Porz plusserver gmbh`."""
+    tokens — `plusserver gmbh` inside `Porz plusserver gmbh`.
+
+    Sweep 2026-12-09 reported three employers the record already worked under a
+    longer or hyphenated name: `Rapid Data` beside `Rapid Data GmbH
+    Unternehmensberatung`, `EMPA` beside `Empa, Materials Science and
+    Technology`, and `HUK-COBURG Versicherungsgruppe` beside `HUK-COBURG`. A
+    leading run of the board's name is the record's employer, and a name that is
+    a whole prefix of a held one is the same employer under a longer legal name,
+    so both directions count. The four-character floor keeps a brand token from
+    swallowing a longer, genuinely different employer.
+    """
     parts = tokens_of(company)
     if not parts:
         return False
     if norm(company) in held or norm(parts[0]) in held:
         return True
-    return any(norm(" ".join(parts[index:])) in held for index in range(1, len(parts)))
+    if any(norm(" ".join(parts[index:])) in held for index in range(1, len(parts))):
+        return True
+    if any(norm(" ".join(parts[:index])) in held for index in range(1, len(parts))):
+        return True
+    head = norm(company)
+    return len(head) >= 4 and any(name.startswith(head) for name in held)
 
 
 def fetch(url: str, referer: str | None = None, timeout: int = 60) -> bytes:
@@ -379,11 +394,13 @@ BOARD_PARSERS = {
 }
 
 
-def zero_lane_boards(boards: set[str], rows: list[dict], in_lane) -> list[str]:
+def zero_lane_boards(boards: set[str], rows: list[dict], in_lane, unavailable=()) -> list[str]:
     """The requested boards that produced not one in-lane card. Age is not a
-    parse question, so the count runs before the recency filter."""
+    parse question, so the count runs before the recency filter. A board that
+    refused is already reported as unavailable and is not called drift."""
     healthy = {r["board"] for r in rows if in_lane(r)}
-    return sorted(b for b in boards if b in BOARD_PARSERS and b not in healthy)
+    refused = set(unavailable)
+    return sorted(b for b in boards if b in BOARD_PARSERS and b not in healthy and b not in refused)
 
 
 # The order the sweep reads them, so the per-board table reads the same way in
@@ -462,6 +479,23 @@ def board_count_lines(counts: dict[str, dict]) -> list[str]:
     return lines
 
 
+def wall_reason(page: str) -> str:
+    """Why this page is a refusal rather than a board, or "" when it is a board.
+
+    Stepstone answers an anonymous fetch with a 1.8 KB `Challenge Validation`
+    page instead of cards (measured 2026-12-09). Parsed as a board that page read
+    zero cards, and the alarm blamed markup drift: that sends the next reader
+    into `stepstone_company` while the truth is that no markup arrived at all.
+    """
+    if 'data-at="job-item"' in page:
+        return ""
+    if "Challenge Validation" in page or 'challenge="ey' in page:
+        return "bot wall (Challenge Validation)"
+    if len(page) < 4096:
+        return f"a {len(page)}-byte page with no job cards"
+    return ""
+
+
 def parse_boards(
     boards: set[str],
     stepstone_searches: list[tuple[str, str]],
@@ -469,9 +503,12 @@ def parse_boards(
     jobsch_depth: int = 2,
     linkedin_searches: list[tuple[str, str]] | None = None,
     linkedin_depth: int = 1,
-) -> tuple[list[dict], list[dict]]:
+) -> tuple[list[dict], list[dict], dict[str, str]]:
     rows: list[dict] = []
     unnameable: list[dict] = []
+    # A board that refused is unfetched, not empty: it is named here instead of
+    # being handed to the drift alarm, which would name the wrong cause.
+    unavailable: dict[str, str] = {}
 
     def add(board, company, title, loc, url, date):
         title, company = clean(title), fix_mojibake(clean(company))
@@ -508,7 +545,11 @@ def parse_boards(
                     entry.get("location", ""), entry.get("url", ""), entry.get("date", ""))
     if "berlinstartupjobs" in boards:
         try:
-            root = load_xml(fetch("https://berlinstartupjobs.com/feed/", referer="https://berlinstartupjobs.com/"))
+            # The engineering category, not `/feed/`: the site-wide feed carried
+            # account executives and support roles, so the lane filter emptied it
+            # and the alarm read that as a broken separator (2026-12-09).
+            root = load_xml(fetch("https://berlinstartupjobs.com/engineering/feed/",
+                                  referer="https://berlinstartupjobs.com/"))
             for item in root.find("channel").findall("item"):
                 card = bsj_card(item.findtext("title") or "")
                 if card:
@@ -634,6 +675,17 @@ def parse_boards(
                         file=sys.stderr,
                     )
                     break
+                blocked = wall_reason(page)
+                if blocked:
+                    # One wall answers every query the same way, so the pass stops
+                    # asking rather than counting twelve identical refusals.
+                    unavailable["stepstone"] = blocked
+                    print(
+                        f"jobsearch-sweep: stepstone {query}/{city} p{depth}: {blocked}"
+                        f" — a refusal, not an empty market",
+                        file=sys.stderr,
+                    )
+                    break
                 cards = page.split('data-at="job-item"')[1:]
                 if not cards:
                     break
@@ -656,7 +708,9 @@ def parse_boards(
                 if not fresh_cards:
                     break
                 time.sleep(0.8)
-    return rows, unnameable
+            if "stepstone" in unavailable:
+                break
+    return rows, unnameable, unavailable
 
 
 def gh_activity(company: str) -> dict | None:
@@ -793,6 +847,14 @@ def self_test() -> int:
     check("held: prefixed name matches by suffix", held_match("Porz plusserver gmbh", held), True)
     check("held: brand token alone matches", held_match("plusserver", held), True)
     check("held: a new employer does not", held_match("Zalando SE", held), False)
+    # 2026-12-09: three employers on the record reappeared under a longer or
+    # hyphenated name and would have been filed a second time.
+    check("held: Rapid Data is held under its legal name",
+          held_match("Rapid Data", {norm("Rapid Data GmbH Unternehmensberatung")}), True)
+    check("held: EMPA is held under the institute's full name",
+          held_match("EMPA", {norm("Empa, Materials Science and Technology")}), True)
+    check("held: HUK-COBURG Versicherungsgruppe is held as HUK-COBURG",
+          held_match("HUK-COBURG Versicherungsgruppe", {norm("HUK-COBURG")}), True)
     check("key: prefixed and clean names fold alike", norm(strip_place_prefix("Berlin Upvest GmbH")), norm("Upvest GmbH"))
     check(
         "key: the three sweep 2026-11-26c duplicates fold onto their held rows",
@@ -818,6 +880,19 @@ def self_test() -> int:
           ["stepstone"])
     check("alarm: a board with an in-lane card reads healthy",
           zero_lane_boards({"stepstone"}, [dict(board="stepstone", title="DevOps Engineer")], lane_probe),
+          [])
+    # 2026-12-09: Stepstone served a 1.8 KB Challenge Validation page, the sweep
+    # parsed zero cards, and the alarm blamed `stepstone_company`. A wall is not
+    # drift and must not send the next reader into the parser.
+    check("wall: the Challenge Validation page is a refusal, not a board",
+          wall_reason('<html><head><title>Challenge Validation</title></head></html>'),
+          "bot wall (Challenge Validation)")
+    check("wall: a page carrying job cards is a board",
+          wall_reason('<div data-at="job-item">x</div>'), "")
+    check("wall: a tiny card-free page is named by its size",
+          wall_reason("<html>nope</html>"), "a 17-byte page with no job cards")
+    check("alarm: a refused board is unavailable, not drift",
+          zero_lane_boards({"stepstone"}, [], lane_probe, {"stepstone": "bot wall (Challenge Validation)"}),
           [])
     # The per-board table is the fix for the quiet failure: one total per stage
     # let a board that parsed nothing look like a flat market, so each stage is
@@ -888,7 +963,7 @@ def main() -> int:
         for q in args.linkedin_queries.split(",")
         for l in args.linkedin_locations.split(",")
     ] if "linkedin" in boards else []
-    rows, unnameable = parse_boards(
+    rows, unnameable, unavailable = parse_boards(
         boards, pages, args.stepstone_depth, args.jobsch_depth,
         linkedin_searches, args.linkedin_depth,
     )
@@ -961,6 +1036,7 @@ def main() -> int:
         linked=sum(1 for o in ranked if o["has_link"]),
         boards=dict(Counter(r["board"] for v in candidates.values() for r in v)),
         by_board=by_board,
+        unavailable=unavailable,
         ranked=ranked[: args.limit],
         rejected=rejected[:40],
     )
@@ -976,7 +1052,9 @@ def main() -> int:
         print(text)
     print("jobsearch-sweep: per board, cards read then the pass's stages")
     print("\n".join(board_count_lines(by_board)))
-    zero = zero_lane_boards(boards, rows, in_lane)
+    for board, why in sorted(unavailable.items()):
+        print(f"jobsearch-sweep: {board} unavailable — {why}", file=sys.stderr)
+    zero = zero_lane_boards(boards, rows, in_lane, unavailable)
     for board in zero:
         print(
             f"jobsearch-sweep: ALARM — {board} parsed zero in-lane cards;"

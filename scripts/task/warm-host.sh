@@ -46,6 +46,7 @@
 #              cachix (the canonical target) first and the LAN cache second.
 #              A LAN-only answer is reported as such: it is invisible to a cloud
 #              host, so it is not the same as "warmed".
+#   WARM_LOCAL_TREE=1  check a cloud host against the local checkout, not its tarball
 #   NO_VERIFY=1  skip the post-build substitution check
 #
 # Exit codes: 0 = the caller substitutes everything (or is the builder);
@@ -139,7 +140,30 @@ report() {
 # different source hash, so the path this warms is NOT the path a switch
 # evaluates (measured 2026-10-27: 34 derivations apart, and the switch then
 # refused to substitute what the warm had served).
-attr_for() { printf '.?submodules=1#nixosConfigurations.%s.config.system.build.toplevel' "$1"; }
+attr_for() { printf '%s#nixosConfigurations.%s.config.system.build.toplevel' "${2:-.?submodules=1}" "$1"; }
+
+# The tree a CLOUD host will evaluate, which is not the local checkout. It upgrades from
+# a `github:` tarball, and a tarball cannot carry submodule contents while determinate nix
+# copies them into the local source path: measured 2026-12-09 at 7e57529c, one commit gave
+# q7r2brjg from the checkout and r0cf5v4q from the tarball, with rev, shortRev and
+# lastModified identical and only outPath different — so `--check` reported a gap no warm
+# could ever fill. WARM_LOCAL_TREE=1 keeps the old comparison.
+host_tree_ref() { # host warm_on
+  [ "${WARM_LOCAL_TREE:-0}" = "1" ] && return 0
+  [ "$2" = "cachix" ] || return 0
+  local url slug rev
+  url="$(git -C "$REPO" config --get remote.origin.url 2>/dev/null)" || return 0
+  rev="$(git -C "$REPO" rev-parse HEAD 2>/dev/null)" || return 0
+  case "$url" in
+    *github.com[:/]*)
+      slug="${url#*github.com}"
+      slug="${slug#[:/]}"
+      slug="${slug%.git}"
+      printf 'github:%s/%s' "$slug" "$rev"
+      ;;
+    *) return 0 ;;
+  esac
+}
 
 # Pin a store path as a fleet GC root. /nix/var/nix/gcroots/fleet is root-owned
 # 0755, so `nix build --out-link` there fails for the operator account: measured
@@ -241,8 +265,8 @@ is_builder=0
 fail=0
 
 for h in "${hosts[@]}"; do
-  attr="$(attr_for "$h")"
   warm_on="$(policy "$h" | jq -r '.warmOn' 2>/dev/null || echo harmonia)"
+  attr="$(attr_for "$h" "$(host_tree_ref "$h" "$warm_on")")"
   mapfile -t stores < <(stores_for "$h")
 
   # Only active hosts. A preserved/dormant/WIP host is not deployed, so there is

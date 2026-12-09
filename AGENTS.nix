@@ -35,8 +35,10 @@
         WebBrain-RingLoop-16B-A1.4B download: downloads holds only shard 3/5
         (9.4G) while software/models already has the complete 13-file 31G
         tree, and downloads-sort.service now fails hourly on that conflict.
-        The single shard has the same byte size as the canonical shard but is
-        not yet hash-verified. Deletion is deliberately operator-gated.
+        The single shard has the same byte size as the canonical shard but a
+        different SHA256 (download f104defce6e603bc, canonical 5a27e00988a6a7),
+        so it is neither a verified duplicate nor a usable complete model.
+        Deletion is deliberately operator-gated.
       '';
     };
     nixos-upgrade-dbus-reload-race-2026-12-08 = {

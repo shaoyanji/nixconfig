@@ -557,6 +557,8 @@ in {
     imports = [./desktop.nix];
   };
 
+  boot.loader.systemd-boot.configurationLimit = 20;
+
   # --- Logind: headless, so a closed lid changes nothing (sleep is off below).
   services.logind.settings.Login.HandleLidSwitch = "ignore";
 

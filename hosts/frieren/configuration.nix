@@ -363,6 +363,7 @@ in {
   # the pre fails. Restarts are hour-spaced: the window must span the night.
   systemd.services.nixos-upgrade = {
     unitConfig = {
+      X-Fleet-Role = "bounded";
       StartLimitBurst = 2;
       StartLimitIntervalSec = "8h";
     };

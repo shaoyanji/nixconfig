@@ -197,12 +197,14 @@ tasks:
     desc: Build a flake attribute on clanker and import its closure into this store
     summary: >
       `task clanker:closure -- 'homeConfigurations.lumi.activationPackage'`.
-      Clanker builds in `/data/nix-overlay` (not its small root disk), exports
-      the runtime closure, and lumi imports only missing store paths. The local
-      user must be a Nix trusted user. Input-addressed store paths do not
-      authenticate contents: clanker is a trusted producer for this lane, not a
-      verified binary cache. Browser work uses a separate overlay so web content
-      cannot write the closure-build cache through the normal browser lane.
+      Clanker builds in `/data/nix-overlay`, measures the runtime closure,
+      and lumi imports missing store paths in size-bounded chunks. Each chunk
+      is downloaded and imported before the next export, so an interrupted run
+      resumes through the next run's missing-path scan. The local user must be
+      a Nix trusted user. Input-addressed store paths do not authenticate
+      contents: clanker is a trusted producer, not a verified binary cache.
+      Browser work uses a separate overlay so web content cannot write the
+      closure-build cache.
     cmds:
       - bash scripts/task/clanker.sh closure {{.CLI_ARGS}}
 

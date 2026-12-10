@@ -144,6 +144,7 @@ tasks:
       - task: checks:appimage-menu:chain:test
       - task: checks:clanker:browser:hygiene
       - task: checks:clanker:browser:hygiene:test
+      - task: checks:clanker:closure:test
       - task: checks:repo:agents-ceiling
       - task: checks:repo:agents-ceiling:test
       - task: checks:push-guard
@@ -3352,6 +3353,18 @@ tasks:
     desc: Fixture for checks:clanker:browser:hygiene — seeds tmpfs, close-cleanup and unfetched-output regressions, exit 1 naming them
     cmds:
       - bash tests/clanker-browser-hygiene/run.sh
+
+  checks:clanker:closure:test:
+    desc: "Dynamic fixture for clanker closure chunking — size bounds, per-chunk import order, inventory validation, no monolith"
+    summary: >
+      Sources scripts/task/lib/clanker-closure.sh with fake InstaBox transport
+      and a fake nix-store import. Proves size-bounded chunks isolate an
+      oversize store path, each chunk is exported/downloaded/imported before
+      the next export begins, incomplete size inventories fail, local archives
+      are removed, and InstaBox exec's curl ceiling follows timeoutSeconds.
+      Offline, no host eval and no clanker call.
+    cmds:
+      - bash tests/clanker-closure/run.sh
 
   checks:antigravity:chain:
     desc: "[gate] user.ai owns the antigravity-cli HM leaf; fern subtracts it — the dead-import watch"

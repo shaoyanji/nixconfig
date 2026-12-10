@@ -2,6 +2,49 @@
 {
   schemaVersion = 1;
   notes = {
+    clanker-closure-chunked-resume-2026-12-10 = {
+      title = "clanker closure import: size-bounded chunks make timeouts resumable";
+      kind = "decision";
+      status = "DELIVERED";
+      priority = "P2";
+      date = "2026-12-10";
+      summary = "clanker:closure no longer exports the whole missing closure in one API exec. The remote build emits path, uncompressed-size and reference-edge inventories; lumi validates dependency-first order, packs missing paths into 256 MiB uncompressed chunks (an indivisible oversize path stands alone), then exports, downloads, imports and cleans one chunk before starting the next.";
+      refs = {
+        hosts = ["clanker" "lumi"];
+        modules = ["scripts/task/clanker.sh" "scripts/task/instabox.sh" "scripts/task/lib/clanker-closure.sh" "tests/clanker-closure/run.sh"];
+        tasks = ["clanker:closure" "checks:clanker:closure:test"];
+      };
+      body = ''
+        The timeout had two stacked causes. The closure lane used one
+        `INSTABOX_EXEC_TIMEOUT=600` export for every missing path, and the
+        InstaBox API client still abandoned that POST after its fixed 90 s curl
+        ceiling. `instabox exec` now carries `timeoutSeconds + 30` into curl;
+        clanker uses a 300 s per-chunk default. A failed chunk can lose only
+        that active chunk because earlier chunks are already imported, and the
+        next run recomputes missing paths from the local store.
+
+        `nix-store --export` serializes exactly the paths it is given rather
+        than expanding their closure, so exact chunks do not duplicate one
+        another. Since an importable stream still has to be dependency-first,
+        the remote build emits `closure.edges` and the local lane rejects
+        malformed edges, endpoints outside the closure, or any topological
+        violation before chunking.
+
+        Measured with `homeConfigurations.lumi.activationPackage` on lumi:
+        423 closure paths, 1518 reference edges, 0 topological violations,
+        3421.7 MiB uncompressed, 13 chunks. The indivisible qmd store path was
+        994.0 MiB uncompressed and therefore stood alone; its 518668220-byte
+        compressed archive exported on clanker in at most 27 s, below the
+        300 s chunk timeout. The controlled proof used
+        `CLANKER_CLOSURE_REIMPORT=1` because lumi already owned the closure:
+        duplicate imports are no-ops, but every transport/import step still
+        ran. It imported all 423 paths in 13 chunks, verified the generation
+        path, left no local or remote chunk archives, and clanker `/data`
+        finished with 5.9 GiB free. `tests/clanker-closure/run.sh` seeds a
+        chunk export failure and proves the earlier import remains while the
+        error names rerunning as the resume path.
+      '';
+    };
     lumi-html-experiments-pipe-template-2026-12-09 = {
       title = "lumi HTML experiments: Ryoku pages as per-page derivations";
       kind = "experiment";

@@ -59,16 +59,21 @@ load_key() {
 }
 
 api() {
-  local method="$1" path="$2" body="${3:-}" out code
+  local method="$1" path="$2" body="${3:-}" out code max_time
   local -a extra=()
   load_key
+  max_time="${INSTABOX_API_MAX_TIME:-90}"
+  case "$max_time" in
+    ''|*[!0-9]*) die "INSTABOX_API_MAX_TIME must be a positive integer, not: $max_time" ;;
+  esac
+  [ "$max_time" -gt 0 ] || die "INSTABOX_API_MAX_TIME must be a positive integer, not: $max_time"
   [ -z "${API_IDEMPOTENCY_KEY:-}" ] || extra=(-H "Idempotency-Key: $API_IDEMPOTENCY_KEY")
   if [ -n "$body" ]; then
-    out="$(curl -q -sS --max-time 90 -X "$method" \
+    out="$(curl -q -sS --max-time "$max_time" -X "$method" \
       "${extra[@]}" -H @<(printf 'X-API-Key: %s\n' "$KEY") -H 'Content-Type: application/json' \
       --data-binary "$body" -w '\n%{http_code}' "$API$path")" || die "network: $API$path unreachable"
   else
-    out="$(curl -q -sS --max-time 90 --retry 2 -X "$method" \
+    out="$(curl -q -sS --max-time "$max_time" --retry 2 -X "$method" \
       "${extra[@]}" -H @<(printf 'X-API-Key: %s\n' "$KEY") \
       -w '\n%{http_code}' "$API$path")" || die "network: $API$path unreachable"
   fi
@@ -575,9 +580,14 @@ case "$cmd" in
     shift || true
     [ "${1:-}" = "--" ] && shift
     [ $# -gt 0 ] || usage
-    body="$(jq -nc --arg c "$*" --arg t "${INSTABOX_EXEC_TIMEOUT:-600}" \
+    timeout_seconds="${INSTABOX_EXEC_TIMEOUT:-600}"
+    case "$timeout_seconds" in
+      ''|*[!0-9]*) die "INSTABOX_EXEC_TIMEOUT must be a positive integer, not: $timeout_seconds" ;;
+    esac
+    [ "$timeout_seconds" -gt 0 ] || die "INSTABOX_EXEC_TIMEOUT must be a positive integer, not: $timeout_seconds"
+    body="$(jq -nc --arg c "$*" --arg t "$timeout_seconds" \
       '{cmd: $c, timeoutSeconds: ($t | tonumber)}')"
-    out="$(api POST "/v1/machines/$id/exec" "$body")"
+    out="$(INSTABOX_API_MAX_TIME=$((timeout_seconds + 30)) api POST "/v1/machines/$id/exec" "$body")"
     # Empty stderr is the common case: printing it unconditionally is a blank
     # line before every answer, which reads as a broken command in a script.
     err="$(jq -r '.stderr // ""' <<<"$out")"

@@ -45,6 +45,8 @@ usage: clanker.sh <command> [args]
   run -- <cmd>           send the tree, run a command in that checkout on the box
   nix <attr> [--wait]    send the tree, `nix build .#<attr>` on the box, print the path
   closure <attr>         trusted-producer build on the box, export/import its closure
+                           knobs: CLANKER_CLOSURE_CHUNK_BYTES=268435456 CLANKER_CLOSURE_CHUNK_TIMEOUT=300
+                           proof knob: CLANKER_CLOSURE_REIMPORT=1 reimports already-present paths
   go <pkg> [--wait]      send the tree, `go build` on the box, fetch the binary
   profile [--wait]       send the tree, build and activate homeConfigurations.clanker
   devshell <path[#shell]> [cmd]  send the tree, run a command inside that devShell
@@ -80,6 +82,8 @@ api_get() {
 shq() {
   printf '%q' "$1"
 }
+
+. "$here/lib/clanker-closure.sh"
 
 valid_overlay_path() {
   case "$1" in
@@ -464,6 +468,21 @@ fi
 cat /job/build.log
 out=\$(cat /job/out.path)
 $nixstore -qR "\$out" >/job/closure.paths
+$nixstore -q --size \$(cat /job/closure.paths) >/job/closure.path-sizes
+awk 'NR == FNR { size[FNR] = \$1; next } { print size[FNR] "\t" \$1 }' \
+  /job/closure.path-sizes /job/closure.paths >/job/closure.sizes
+rm -f /job/closure.path-sizes
+: >/job/closure.edges
+while IFS= read -r closure_path; do
+  if ! $nixstore -q --references "\$closure_path" >/job/closure.refs; then
+    echo "could not query references for \$closure_path" >&2
+    exit 1
+  fi
+  while IFS= read -r closure_ref; do
+    printf '%s\t%s\n' "\$closure_ref" "\$closure_path" >>/job/closure.edges
+  done </job/closure.refs
+done </job/closure.paths
+rm -f /job/closure.refs
 printf 'paths: '; wc -l </job/closure.paths
 EOF
     api_put "$inner" "$JOBS/$id/docker-build.sh" 0700
@@ -478,37 +497,48 @@ EOF
       api_exec "mkdir -p $STATUS/$id && touch $STATUS/$id/fetch.active" >/dev/null 2>&1 || true
       mkdir -p "$SOUT/$id"
       api_get "$JOBS/$id/closure.paths" "$SOUT/$id/closure.paths"
+      api_get "$JOBS/$id/closure.sizes" "$SOUT/$id/closure.sizes"
+      api_get "$JOBS/$id/closure.edges" "$SOUT/$id/closure.edges"
       grep -Fqx "$expected_out" "$SOUT/$id/closure.paths" ||
         die "remote closure does not contain the locally evaluated output path"
+      [ "$(wc -l <"$SOUT/$id/closure.sizes")" -eq "$(wc -l <"$SOUT/$id/closure.paths")" ] ||
+        die "remote closure size inventory does not match its path inventory"
+      awk '$1 !~ /^[0-9]+$/ || $2 !~ /^\/nix\/store\/[^[:space:]]+$/ || NF != 2 { bad = 1 } END { exit bad }' \
+        "$SOUT/$id/closure.sizes" || die "remote closure size inventory is malformed"
+      closure_validate_order "$id" ||
+        die "remote closure order is not importable dependency-first order"
+      case "${CLANKER_CLOSURE_REIMPORT:-0}" in
+        0|1) ;;
+        *) die "CLANKER_CLOSURE_REIMPORT must be 0 or 1" ;;
+      esac
       : >"$SOUT/$id/missing.paths"
       while IFS= read -r store_path; do
         case "$store_path" in
           /nix/store/?*) ;;
           *) die "remote closure contains a non-store path: $store_path" ;;
         esac
-        [ -e "$store_path" ] || printf '%s\n' "$store_path" >>"$SOUT/$id/missing.paths"
+        if [ "${CLANKER_CLOSURE_REIMPORT:-0}" = 1 ] || [ ! -e "$store_path" ]; then
+          printf '%s\n' "$store_path" >>"$SOUT/$id/missing.paths"
+        fi
       done <"$SOUT/$id/closure.paths"
       missing_count="$(wc -l <"$SOUT/$id/missing.paths")"
       if [ "$missing_count" -eq 0 ]; then
         echo 'closure already present in the local store'
       else
-        api_put "$SOUT/$id/missing.paths" "$JOBS/$id/missing.paths"
-        export_inner="$(mktemp)"
-        cat >"$export_inner" <<EOF
-set -eu
-$nixstore --export \$(cat /job/missing.paths)
-EOF
-        api_put "$export_inner" "$JOBS/$id/docker-export.sh" 0700
-        rm -f "$export_inner"
-        export_cmd="bash $CONTAINER_RUNNER $(shq "$JOBS/$id") $(shq "/data/src/$id") $(shq "$DOCKER_OVERLAY") $(shq "$DOCKER_IMAGE") docker-export.sh"
-        INSTABOX_EXEC_TIMEOUT=600 api_exec "$export_cmd | gzip -1 > $JOBS/$id/closure.nar.gz" >/dev/null
-        api_get "$JOBS/$id/closure.nar.gz" "$SOUT/$id/closure.nar.gz"
-        gzip -dc "$SOUT/$id/closure.nar.gz" | nix-store --import
+        chunk_bytes="$(closure_positive_int CLANKER_CLOSURE_CHUNK_BYTES "${CLANKER_CLOSURE_CHUNK_BYTES:-268435456}")"
+        closure_write_missing_chunks "$id" "$missing_count" "$chunk_bytes"
+        chunk_count="$(cat "$SOUT/$id/export-chunk-count")"
+        case "$chunk_count" in
+          ''|*[!0-9]*|0) die "closure chunking produced an invalid count: $chunk_count" ;;
+        esac
+        closure_import_chunks "$id" "$nixstore" "$chunk_count"
         [ -e "$expected_out" ] || die "locally evaluated output path missing after import"
-        printf 'imported %s missing paths into the local store; verified %s\n' "$missing_count" "$expected_out"
+        printf 'imported %s missing paths in %s size-bounded chunks; verified %s\n' "$missing_count" "$chunk_count" "$expected_out"
         printf 'closure trust: clanker is a trusted producer; path checks do not authenticate remote contents\n' >&2
       fi
-      rm -f "$SOUT/$id/closure.nar.gz" "$SOUT/$id/closure.paths" "$SOUT/$id/missing.paths"
+      rm -f "$SOUT/$id"/closure-*.nar.gz "$SOUT/$id/closure.paths" "$SOUT/$id/closure.sizes" \
+        "$SOUT/$id/closure.edges" "$SOUT/$id/missing.paths" "$SOUT/$id"/export-chunk-*.paths \
+        "$SOUT/$id/export-chunk-count"
       api_exec "rm -f $STATUS/$id/fetch.active" >/dev/null 2>&1 || true
     fi
     exit "$rc"

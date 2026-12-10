@@ -361,14 +361,25 @@ in {
   # not hold a timer's start job against a running oneshot, so the guard waits
   # in ExecStartPre. A backup still active after an hour is a wedged night —
   # the pre fails, the upgrade is skipped, and persistent retries tomorrow.
-  systemd.services.nixos-upgrade.serviceConfig.ExecStartPre = pkgs.writeShellScript "upgrade-waits-for-backup" ''
-    for _ in $(${pkgs.coreutils}/bin/seq 1 60); do
-      ${pkgs.systemd}/bin/systemctl is-active --quiet restic-backups-frieren-burgernas.service || exit 0
-      ${pkgs.coreutils}/bin/sleep 60
-    done
-    echo "nixos-upgrade: burgernas backup still active after 60 min — skipping tonight" >&2
-    exit 1
-  '';
+  systemd.services.nixos-upgrade = {
+    unitConfig = {
+      StartLimitBurst = 2;
+      StartLimitIntervalSec = "10min";
+    };
+    serviceConfig = {
+      Type = lib.mkForce "exec";
+      Restart = "on-failure";
+      RestartSec = "30s";
+      ExecStartPre = pkgs.writeShellScript "upgrade-waits-for-backup" ''
+        for _ in $(${pkgs.coreutils}/bin/seq 1 60); do
+          ${pkgs.systemd}/bin/systemctl is-active --quiet restic-backups-frieren-burgernas.service || exit 0
+          ${pkgs.coreutils}/bin/sleep 60
+        done
+        echo "nixos-upgrade: burgernas backup still active after 60 min — skipping tonight" >&2
+        exit 1
+      '';
+    };
+  };
 
   # --- Checkout fast-forward (02:45) --- .agents/deploy/hosts/frieren.md
   systemd.services.checkout-ff = checkoutFfJob.service;

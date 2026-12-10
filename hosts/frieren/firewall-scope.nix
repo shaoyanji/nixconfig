@@ -170,10 +170,6 @@ in {
         port = 9696;
         tailnet = true;
       };
-      iventoy-http = {
-        port = 16000;
-        tailnet = true;
-      };
       tcp-26000 = {
         port = 26000;
         tailnet = true;

@@ -360,11 +360,11 @@ in {
   # whose closure moved, and restic's moves most bumps. systemd ordering does
   # not hold a timer's start job against a running oneshot, so the guard waits
   # in ExecStartPre. A backup still active after an hour is a wedged night —
-  # the pre fails, the upgrade is skipped, and persistent retries tomorrow.
+  # the pre fails. Restarts are hour-spaced: the window must span the night.
   systemd.services.nixos-upgrade = {
     unitConfig = {
       StartLimitBurst = 2;
-      StartLimitIntervalSec = "10min";
+      StartLimitIntervalSec = "8h";
     };
     serviceConfig = {
       Type = lib.mkForce "exec";

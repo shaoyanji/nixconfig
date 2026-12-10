@@ -3,10 +3,13 @@
 #
 # The fleet reads job boards and fills application forms on vera (4 vCPU,
 # 8 GiB, agent-browser 0.43.0 and firecrawl-local on loopback :3002) because
-# Chrome does not fit on lumi's 961 MiB or delphi's 2 OCPU. Vera has no
-# tailscale, so every call hops: this host -> lumi -> vera's LiveTerminal
-# certificate alias. Credentials stay on lumi: `vault` and `auth` read rbw
-# there and hand the value to vera over the encrypted hop, never argv.
+# Chrome does not fit on lumi's 961 MiB or delphi's 2 OCPU. Vera is on the
+# tailnet now (tailscaled active+enabled, 100.114.16.46 — measured 2026-12-10:
+# `ssh dev@100.114.16.46` answers vera-elven-goddess over a direct path), so
+# reachability is no longer what binds the lane to lumi. The credential plane
+# is: `vault` and `auth` read rbw there and hand the value to vera over the
+# encrypted hop, never argv, and the lt.internal target only resolves where
+# LiveTerminal's generated OpenSSH config exists.
 #
 # Subcommands:
 #   probe                 tools, versions, services and disk on vera, as TOON

@@ -1864,9 +1864,12 @@ command = 'nix shell nixpkgs#nodejs_22 -c npx -y free-pi-cli --redeem QWEN4'
 # window 0, running free-pi-cli. claude is still installed on vera and still
 # unauthenticated (the same 464-byte ~/.claude.json stub, no credentials), and
 # vera carries no tmux session 0 at all, so a rebuild that created session `0`
-# would attach an agent that cannot answer. The address and jump above are the
-# measured path: delphi's `ssh vera` ProxyCommand goes through lumi too, and the
-# declared two-hop alias still answers from there.
+# would attach an agent that cannot answer. The jump is no longer the only
+# path: tailscaled is active+enabled on vera and 100.114.16.46 answers ssh
+# directly (measured 2026-12-10 — `tailscale status` on delphi shows vera
+# active/direct), so the lumi hop now exists for the rbw credential plane,
+# not for reachability. The declared ProxyCommand through lumi still answers.
+
 note = "Measured 2026-12-05 17:45 from delphi: window 3 runs `ssh vera` (ProxyCommand through lumi's `lt ssh proxy`), vera answers hostname vera-elven-goddess as user dev, and the pane is attached to tmux `redeem:0` (bash, cwd /home/dev) running `nix shell nixpkgs#nodejs_22 -c npx -y free-pi-cli --redeem QWEN4`; the lane's checkout is /home/dev/nixconfig-26-11. Re-measured the earlier block: claude 2.1.319 is at /usr/local/bin/claude, ~/.claude.json is still the 464-byte stub, ~/.credentials.json and ~/.codex/auth.json are absent. The declared path still resolves: lumi resolves vera-elven-goddess.lt.internal and ssh to it prints vera-elven-goddess."
 
 [[panes.windows]]

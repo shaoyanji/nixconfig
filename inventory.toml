@@ -1086,11 +1086,7 @@ notes = [
   "Use vera for Python, npm, Cargo and Go sandboxes, plus compilation or tool trials that would exceed lumi's 961 MiB RAM or clanker's bounded 20 GiB storage.",
   "The root disk is only 20 GiB: clean build artifacts and run `task vera:gc` after heavy Nix work.",
   "Browser and job lane: agent-browser 0.43.0 at /usr/local/bin, firecrawl-local 0.1.1 serving the Firecrawl v2 API on loopback :3002, node/npm/pnpm, python3, cargo, single-user Nix, lt-screen and agent-desktop. No docker, no gh. `task vera:tools` prints the same probe; read it when this list and the host disagree.",
-  "Vera has no tailscale, so the lane hops through lumi: `task vera:*` and scripts/task/vera-lane.sh run from a fleet host, ssh to lumi, and reach vera's LiveTerminal alias from there.",
   "Measured 2026-12-01 as the pane roster's window 3: hostname vera-elven-goddess, kernel 7.0.0-44-generic (kvm), user dev, /home/dev/nixconfig-26-11 as a plain copy with no .git, tmux session 0 attached, freebuff running. The alias vera-elven-goddess.lt.internal resolves only where LiveTerminal's generated OpenSSH config exists.",
-  "Measured from the far side 2026-12-01: `ip -4 addr` carries only `ens7 10.130.140.214/32` (default via 169.254.0.1), `hostname -I` adds `2a01:4f9:fff1:77:0:5c:0:1`, egress reports `77.42.58.136` over IPv4 and the same 2a01 address over IPv6, sshd listens on `0.0.0.0:22` and `[::]:22`, and tailscale is not installed.",
-  "Neither egress address reaches from the pane host, so none is declared: delphi holds no global IPv6 (only fd7a:... on tailscale0) and the IPv6 target answers Network is unreachable, while `77.42.58.136:22` times out from delphi — the provider translates egress only. A `nat_ip` the roster cannot reach would compile a proven window whose ssh times out, so the window stays unproven.",
-  "Direct reachability would need one of: IPv6 transit at the pane host, an inbound IPv4 forward the inventory can declare as `nat_ip` with `nat_ssh_port`, or a tailnet join giving a provable `tailscale_ip`. Until one exists the lane is reachable only through LiveTerminal's alias on lumi, and `93.127.139.146:10033` stays unusable: it presents lumi's host keys while the filesystem behind it is vera's.",
   "Credentials never land on vera except the fleet's one MCP dump: `task vera:mcp:sync` writes ~/.config/mcp/servers.json (mode 0600) from the sops key `magicpatterns-api-key`, and no other agent host carries that server. rbw stays unlocked on lumi, `task vera:vault` reads one allowlisted field there, and `task vera:login` hands the password to agent-browser auth save over stdin.",
   "A board that walls a datacenter address (arbeitnow, Stepstone) is read through delphi's fetch-broker lane `local`, the residential render door on frieren; a Cloudflare challenge on vera's IP is the signal to switch, not to retry.",
   "Job reads are deduped into appflow: `task vera:scout` drops employers the record holds and writes the survivors through apps:scout, so packets and JDs stay under ~/.local/state/appflow and ~/.config/appflow.",
@@ -1105,7 +1101,8 @@ storage_type = "Virtual root disk"
 storage_layout = "20 GiB ext4 root"
 
 [hosts.vera.network]
-tailscale = false
+tailscale = true
+tailscale_ip = "100.114.16.46"
 ssh_alias = "vera-elven-goddess.lt.internal"
 external_id = "vps_345c472f-9072-48aa-83a8-87c681034d8d"
 

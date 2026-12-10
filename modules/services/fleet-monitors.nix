@@ -3,6 +3,7 @@
   config,
   lib,
   pkgs,
+  user,
   ...
 }: let
   cfg = config.services.fleetMonitors;
@@ -241,6 +242,9 @@ in {
       description = "Gatus to SimpleX Fleet Alert Bridge";
       after = ["network.target"];
       wantedBy = ["default.target"];
+      unitConfig = {
+        ConditionUser = user.name;
+      };
       serviceConfig = {
         ExecStart = "${alertBridge}/bin/fleet-alert-bridge --addr ${cfg.alerting.address} --port ${toString cfg.alerting.port}";
         Restart = "on-failure";

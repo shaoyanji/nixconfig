@@ -151,5 +151,6 @@ in {
       };
 
     nixpkgs.config.allowUnfree = true;
+    nixpkgs.config.allowBrokenPredicate = pkg: (pkg.pname or "") == "age-plugin-tpm";
   };
 }

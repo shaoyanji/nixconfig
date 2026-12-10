@@ -59,6 +59,7 @@ a blank ssh tunnel capture at a plain remote shell reads SKIP
 a local shell pane is UNKNOWN, not SKIP
 the persistent footer chrome is not BUSY
 a transcript quoting the running chrome is not BUSY
+a tail line quoting the running chrome is not BUSY
 a full-width composer box does not hide the working line
 the Braille header logo is not BUSY
 several panes report in window order
@@ -486,6 +487,19 @@ closing transcript line before the composer
   Add to the current task'
 watch quoted-chrome
 check "a transcript quoting the running chrome is not BUSY" quoted-chrome 'IDLE: agents:5.1'
+
+# The tail window is not enough on its own: a lane that quotes the strings in its
+# last three lines (a grep, a diff of this script) is still a discussion. Only the
+# chrome shape is the state — a timer word on the line and the marker ending it —
+# so the same tail read IDLE whether or not the quote reaches it.
+scenario quoted-chrome-tail
+target quoted-chrome-tail 'agents:5.1|bash'
+pane quoted-chrome-tail 'agents:5.1' 'earlier output from the lane
+the watcher greps for ■ Esc and for esc twice to interrupt
+and Type to steer while it works shows up in this sentence
+  Add to the current task'
+watch quoted-chrome-tail
+check "a tail line quoting the running chrome is not BUSY" quoted-chrome-tail 'IDLE: agents:5.1'
 
 # The box rows are full-width spaces: grep -v '^$' keeps them, so eleven of them
 # push the working line out of the 12-line window and a working pane read IDLE.

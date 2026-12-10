@@ -66,7 +66,12 @@ capture_pane() {
 }
 
 busy_re='working\.\.\.|working\.\.|■ Esc|esc twice to interrupt|running command|running \(|Thinking ·|Running tools ·|Typing ·|Working ·|Type to steer while it works|editing files|running tools'
-running_re='■ Esc|esc twice to interrupt|Type to steer while it works'
+# The running chrome is a rendered footer row, never a bare string: the timer
+# word and the marker sit on one line and the marker ends it. agents:5.1's own
+# transcript quotes `■ Esc` and `esc twice to interrupt` mid-sentence (a pane
+# captured a grep for them), so a substring test reads the discussion as a
+# working lane even when the quote is on a tail line (2026-12-10).
+running_re='(working\.\.\.|working\.\.|Thinking ·|Running tools ·|Typing ·|Working ·).*(■ Esc|esc twice to interrupt\))[[:space:]]*$|^[[:space:]]*Type to steer while it works[[:space:]]*$'
 idle_re='Enter a coding task|Add to the current task|for commands|Ask Devin to build|Ask Devin to|^> *$|^❭'
 # A released session keeps its header and model footer but offers a picker where
 # the composer was: typing into it starts nothing, and reading it as IDLE is

@@ -16,6 +16,7 @@
     (import ../overlays/nushell-plugins-compat.nix)
     # molly-brown is newer than nixpkgs' 2023 snapshot (upstream has no tags)
     (import ../overlays/molly-brown.nix)
+    (import ../overlays/age-plugin-tpm-unbroken.nix)
   ];
 in {
   inherit systems overlays;

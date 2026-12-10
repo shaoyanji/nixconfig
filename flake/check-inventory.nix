@@ -268,6 +268,7 @@
     "checks:appimage-menu:chain:test" = "leaf";
     "checks:clanker:browser:hygiene" = "leaf";
     "checks:clanker:browser:hygiene:test" = "leaf";
+    "checks:clanker:closure:test" = "leaf";
     "checks:niri-flake:chain" = "leaf";
     "checks:niri-flake:chain:test" = "leaf";
     "checks:antigravity:chain" = "leaf";

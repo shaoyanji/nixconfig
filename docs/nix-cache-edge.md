@@ -387,7 +387,13 @@ suspecting the Worker.
   `NIXCACHE_SIGNING_KEY` and the three `NIXCACHE_R2_*` values exist as repository
   secrets; `dev:nixcache:keygen` prints the `gh secret set` line for the key.
 - **No custom domain yet.** `workers_dev = true` in `wrangler.toml`; a `[[routes]]`
-  block with `custom_domain` replaces it when the cache has a name.
+  block with `custom_domain` replaces it when the cache has a name. That is a
+  Worker route — unaffected by the R2 API deprecation. If the BUCKET itself ever
+  goes public instead, the legacy `/custom_domains` routes die 2027-06-30
+  (Cloudflare changelog 2026-12-07): use
+  `.../r2/buckets/nix-cache/domains/custom` and send `enabled` plus `zoneId`
+  (not `zoneTag`) in the attach body. Measured 2026-12-09: zero domains
+  attached, nothing in the fleet calls either endpoint.
 - **CI does not read it yet.** The workflow pushes and still substitutes from
   cachix/nixpkgs; pointing it at the edge is a second step, after the registry has
   the entry and the probe is green from a runner.

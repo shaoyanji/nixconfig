@@ -244,7 +244,10 @@ fi
 set -- \$CACHES
 for c in "\$@"; do
   echo "== pulling closure from \$c (HTTP, parallel, resumable) =="
-  "\$NIX" copy --from "\$c" --no-check-sigs --option narinfo-cache-negative-ttl 0 --option trusted-substituters "\$c" "\$TOP" && break || echo "   \$c did not serve it; trying the next substituter"
+  "\$NIX" copy --from "\$c" --no-check-sigs --option narinfo-cache-negative-ttl 0 --option trusted-substituters "\$c" "\$TOP" && break || {
+    echo "   copy failed — retrying with --repair for corrupt-partial paths"
+    "\$NIX" copy --repair --from "\$c" --no-check-sigs --option narinfo-cache-negative-ttl 0 --option trusted-substituters "\$c" "\$TOP" && break || echo "   \$c did not serve it; trying the next substituter"
+  }
 done
 if ! "\$NIX" path-info "\$TOP" >/dev/null 2>&1; then
   # Only the toplevel can be missing here: the caller proved every other

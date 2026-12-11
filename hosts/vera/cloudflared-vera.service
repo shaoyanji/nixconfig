@@ -1,0 +1,46 @@
+# cloudflared-vera.service — vera's outbound Cloudflare Tunnel (public ingress).
+#
+# Installed by hand at /etc/systemd/system/cloudflared-vera.service. Vera is a
+# LiveTerminal Ubuntu box outside the flake (`inventory.toml [hosts.vera]`,
+# kind = "external"), so no NixOS module can carry this unit. The shape is
+# lumi's, described in the hosts/lumi.nix header comment: unit + a
+# *.service.d/hardening.conf drop-in + the token in an env file.
+#
+# The direction is outbound. cloudflared dials the Cloudflare edge and the edge
+# forwards vera.bountystash.com back down that connection, so nothing listens
+# publicly and no firewall port opens. That is what makes it the only option on
+# this host: the provider translates egress only, so `77.42.58.136:22` times out
+# and no nat_ip would compile (inventory.toml [hosts.vera.notes]).
+#
+# The token is not in this file. /etc/cloudflared/vera.env holds
+# TUNNEL_TOKEN=..., owner root:cloudflared, mode 0640, and reaches the process
+# as the environment only — never argv, never a journal line.
+# Procedure: docs/ops/vera-ingress.md
+[Unit]
+Description=Cloudflare Tunnel for vera.bountystash.com (outbound ingress)
+Documentation=https://github.com/shaoyanji/nixconfig/blob/main/docs/ops/vera-ingress.md
+After=network-online.target
+Wants=network-online.target
+# Before enrolment the token file does not exist yet. Stay cleanly inactive
+# instead of failing and backing off in the journal on a host nobody has started
+# the tunnel on.
+ConditionPathExists=/etc/cloudflared/vera.env
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=cloudflared
+Group=cloudflared
+EnvironmentFile=/etc/cloudflared/vera.env
+ExecStart=/usr/local/bin/cloudflared --no-autoupdate tunnel run
+Restart=always
+RestartSec=5
+TimeoutStopSec=30
+# The token is the credential: a core dump would carry it to disk.
+LimitCORE=0
+StateDirectory=cloudflared
+CacheDirectory=cloudflared
+WorkingDirectory=/var/lib/cloudflared
+
+[Install]
+WantedBy=multi-user.target

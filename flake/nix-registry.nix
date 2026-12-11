@@ -21,13 +21,14 @@ in {
     # `listToAttrs` keeps the last of a collision silently; the check asserts
     # this is empty instead.
     duplicates = lib.subtractLists (lib.unique names) names;
-    unknownNames = lib.unique (
-      builtins.concatMap (p: builtins.filter (n: !(builtins.hasAttr n byName)) (nameRefsOf p)) paths
-    );
-    dangling = lib.unique (
-      builtins.filter (p: !(builtins.elem p paths)) (
-        builtins.concatMap nixFilesCtl.importsOfPath paths
-      )
-    );
+    unknownNames =
+      paths
+      |> builtins.concatMap (p: nameRefsOf p |> builtins.filter (n: !(builtins.hasAttr n byName)))
+      |> lib.unique;
+    dangling =
+      paths
+      |> builtins.concatMap nixFilesCtl.importsOfPath
+      |> builtins.filter (p: !(builtins.elem p paths))
+      |> lib.unique;
   };
 }

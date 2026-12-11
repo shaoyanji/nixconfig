@@ -9,11 +9,13 @@
     if builtins.isPath p || (toString p |> lib.hasPrefix "/")
     then rel p
     else toString p;
-  fileTexts = builtins.listToAttrs (map (f: {
+  fileTexts =
+    builtins.listToAttrs
+    <| map (f: {
       name = rel f;
       value = builtins.readFile f;
     })
-    treeFiles);
+    treeFiles;
   fileLines = builtins.mapAttrs (_: text: text |> lib.splitString "\n") fileTexts;
   read = p:
     fileTexts.${
@@ -629,7 +631,7 @@
     |> lib.filterAttrs (_: t: t == "directory")
     |> builtins.attrNames;
   duplicateSkillDirs = agentSkillDirs |> builtins.filter (n: runtimeSkillDirs |> builtins.elem n);
-  allSkillDirs = lib.unique (agentSkillDirs ++ runtimeSkillDirs);
+  allSkillDirs = lib.unique <| agentSkillDirs ++ runtimeSkillDirs;
 
   # No broken .agents/skills/<name> citations outside history/notes/turns: flake/policies.nix#no-broken-skill-refs
   skillRefScanExts = [".nix" ".md" ".yml" ".yaml" ".sh" ".py" ".tsv"];

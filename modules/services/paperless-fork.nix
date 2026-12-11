@@ -433,8 +433,9 @@ in {
     };
   };
 
-  config = lib.mkIf cfg.enable (
-    lib.mkMerge [
+  config =
+    lib.mkIf cfg.enable
+    <| lib.mkMerge [
       {
         assertions = [
           {
@@ -743,6 +744,5 @@ in {
           '';
         };
       })
-    ]
-  );
+    ];
 }

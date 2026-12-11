@@ -338,13 +338,15 @@
       else builtins.head shannonRanked;
     parityOk = topLinear == null || topLinear.paretoEfficient;
 
-    canonical = builtins.toJSON (map (x: {
+    canonical =
+      builtins.toJSON
+      <| map (x: {
         inherit (x) id paretoEfficient;
         c = builtins.floor (x.shannonBits * 1000.0);
         l = builtins.floor (x.linearScore * 1000.0);
         t = builtins.floor (x.latencyMs * 1000.0);
       })
-      linearRanked);
+      linearRanked;
     benchmarkHash = builtins.hashString "sha256" "e${toString epoch}:${canonical}";
     benchmarkQuotient = epochQuotient {
       inherit epoch;

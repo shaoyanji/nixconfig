@@ -649,27 +649,31 @@ in {
     # Root, unlike the fill itself: the cache tree is `0700 nginx`, so the
     # account SteamPrefill runs as cannot size it. Same mount condition as the
     # fill — with the stick out there is nothing to measure.
-    systemd.services.steam-prefill-baseline = lib.mkIf cfg.enable (mkMeasure {
-      description = "Steam cache: size the cache before a prefill";
-      serviceConfig = {
-        ExecStart = "${recorder}/bin/steam-prefill-record baseline";
-        ReadWritePaths = [cfg.prefill.stateDir];
+    systemd.services.steam-prefill-baseline =
+      lib.mkIf cfg.enable
+      <| mkMeasure {
+        description = "Steam cache: size the cache before a prefill";
+        serviceConfig = {
+          ExecStart = "${recorder}/bin/steam-prefill-record baseline";
+          ReadWritePaths = [cfg.prefill.stateDir];
+        };
       };
-    });
 
-    systemd.services.steam-prefill-record = lib.mkIf cfg.enable (mkMeasure {
-      description = "Steam cache: record what the prefill moved";
-      # `After` only: the record must run whether the fill succeeded, failed or
-      # was skipped by its Conditions. A silent skip is a fact worth recording.
-      after = ["steam-prefill.service"];
-      serviceConfig = {
-        ExecStart = "${recorder}/bin/steam-prefill-record record";
-        ReadWritePaths = [
-          cfg.prefill.stateDir
-          (builtins.dirOf cfg.prefill.ledger)
-        ];
+    systemd.services.steam-prefill-record =
+      lib.mkIf cfg.enable
+      <| mkMeasure {
+        description = "Steam cache: record what the prefill moved";
+        # `After` only: the record must run whether the fill succeeded, failed or
+        # was skipped by its Conditions. A silent skip is a fact worth recording.
+        after = ["steam-prefill.service"];
+        serviceConfig = {
+          ExecStart = "${recorder}/bin/steam-prefill-record record";
+          ReadWritePaths = [
+            cfg.prefill.stateDir
+            (builtins.dirOf cfg.prefill.ledger)
+          ];
+        };
       };
-    });
 
     systemd.timers.steam-prefill = lib.mkIf cfg.prefill.enable {
       description = "Nightly SteamPrefill window";

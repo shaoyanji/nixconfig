@@ -7,15 +7,18 @@
 }: let
   cfg = config.services.fleetSentinel;
 
-  systemWatched = map (u: u.unit) (builtins.filter (u: u.user == null) cfg.watchUnits);
-  userWatched = builtins.filter (u: u.user != null) cfg.watchUnits;
-  watchUsers = lib.unique (map (u: u.user) userWatched);
-  watchedUnits = systemWatched ++ map (u: "user@${u.user}:${u.unit}") userWatched;
+  systemWatched = cfg.watchUnits |> builtins.filter (u: u.user == null) |> builtins.catAttrs "unit";
+  userWatched = cfg.watchUnits |> builtins.filter (u: u.user != null);
+  watchUsers = userWatched |> builtins.catAttrs "user" |> lib.unique;
+  watchedUnits = systemWatched ++ (userWatched |> map (u: "user@${u.user}:${u.unit}"));
 
   # Space-delimited for the shell loop below; empty is harmless (`case " " in`).
   IGNORE = lib.concatStringsSep " " cfg.ignoreFailedUnits;
 
-  PEER_MAX_BY_HOST = lib.concatStringsSep " " (lib.mapAttrsToList (h: m: "${h}=${toString m}") cfg.ingest.peerMaxAgeHoursByHost);
+  PEER_MAX_BY_HOST =
+    cfg.ingest.peerMaxAgeHoursByHost
+    |> lib.mapAttrsToList (h: m: "${h}=${toString m}")
+    |> lib.concatStringsSep " ";
 
   ingestPackage = pkgs.buildGoModule {
     pname = "fleet-sentinel-ingest";

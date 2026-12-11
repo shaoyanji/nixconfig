@@ -35,7 +35,7 @@ done
 # (`functionTo`), which `--json` cannot serialise — asking for the whole subtree
 # fails with a conversion error, not a missing-option error.
 cfg_json="$(
-  nix eval --json --extra-experimental-features 'nix-command flakes' \
+  nix eval --json --extra-experimental-features 'nix-command flakes pipe-operators' \
     --apply 'c: {inherit (c) enable configDir; mqtt = {inherit (c.mqtt) address port;};}' \
     ".?submodules=1#nixosConfigurations.${HOST}.config.services.ha-stack" 2>/dev/null
 )" || {

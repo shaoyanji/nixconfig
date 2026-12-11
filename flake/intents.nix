@@ -389,7 +389,7 @@
   # The equivalence class: two dispatches with the same kind over the same
   # claims are the same intent re-sent. `classOf` is the quotient — the class a
   # steward can ask "have I already sent this" about before it re-dispatches.
-  keyOf = intent: "${intent.kind}|${lib.concatStringsSep "," (builtins.sort builtins.lessThan intent.claims)}";
+  keyOf = intent: "${intent.kind}|${intent.claims |> builtins.sort builtins.lessThan |> lib.concatStringsSep ","}";
   classOf = intent: (qh.quotientHash {key = keyOf intent;}).quotient;
 
   # kind -> the command that runs it — `nix eval --json .#intents.route` is the

@@ -101,7 +101,7 @@ done
 
 # --- the declaration (authoritative: the merged option, not a grep) -----------
 cfg_json="$(
-  nix eval --json --extra-experimental-features 'nix-command flakes' \
+  nix eval --json --extra-experimental-features 'nix-command flakes pipe-operators' \
     ".?submodules=1#nixosConfigurations.${HOST}.config.profiles.dnsFailover" 2>/dev/null
 )" || {
   echo "ERROR: nix eval failed for ${HOST}.config.profiles.dnsFailover" >&2
@@ -202,14 +202,14 @@ is_loopback() {
   esac
 }
 
-inventory_json="$(nix eval --json --extra-experimental-features 'nix-command flakes' '.#inventory.hosts' 2>/dev/null || printf '{}')"
+inventory_json="$(nix eval --json --extra-experimental-features 'nix-command flakes pipe-operators' '.#inventory.hosts' 2>/dev/null || printf '{}')"
 
 if [ "$SKIP_CLIENT" = "1" ]; then
   echo "NOTE  client half skipped (SKIP_CLIENT=1)"
 else
   for client in $CLIENTS; do
     client_resolvers=()
-    if client_json="$(nix eval --json --extra-experimental-features 'nix-command flakes' \
+    if client_json="$(nix eval --json --extra-experimental-features 'nix-command flakes pipe-operators' \
         ".?submodules=1#nixosConfigurations.${client}.config.networking.nameservers" 2>/dev/null)"; then
       mapfile -t client_resolvers < <(jq -r '.[]?' <<<"$client_json")
     else

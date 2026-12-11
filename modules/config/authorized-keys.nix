@@ -2,12 +2,14 @@
 {lib, ...}: let
   # The fleet's one key list. Most keys come from the gist named in
   # authorized-keys.json; the literals below cover machines that are not in it.
-  keysSource = builtins.elemAt (builtins.fromJSON (builtins.readFile ./authorized-keys.json)) 0;
+  keysSource = ./authorized-keys.json |> builtins.readFile |> builtins.fromJSON |> builtins.head;
   fetchedKeys =
-    builtins.filter (key: key != "")
-    (lib.splitString "\n" (builtins.readFile (builtins.fetchurl {
+    builtins.fetchurl {
       inherit (keysSource) url sha256;
-    })));
+    }
+    |> builtins.readFile
+    |> lib.splitString "\n"
+    |> builtins.filter (key: key != "");
 
   sshKeys =
     fetchedKeys

@@ -144,7 +144,7 @@ in {
       stdlib = ''
         # Cap nix print-dev-env at 10s so slow/un-cached builds fall back to the existing devshell
         _nix() {
-          local cmd=("''${_nix_direnv_nix:-nix}" --no-warn-dirty --extra-experimental-features "nix-command flakes" "$@")
+          local cmd=("''${_nix_direnv_nix:-nix}" --no-warn-dirty --extra-experimental-features "nix-command flakes pipe-operators" "$@")
           if [[ "''${1:-}" == "print-dev-env" ]]; then
             if ! timeout 10s "''${cmd[@]}"; then
               echo "nix-direnv: devShell build exceeded 10s timeout (falling back to prior cached shell)" >&2

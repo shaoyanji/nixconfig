@@ -150,8 +150,12 @@ in
         lib.mapAttrs (
           host: _: let
             hostCfg = hostInventory.${host};
+            hostPkgs =
+              if hostCfg ? nixpkgs
+              then import hostCfg.nixpkgs {inherit system;}
+              else pkgs;
           in
-            pkgs.testers.runNixOSTest {
+            hostPkgs.testers.runNixOSTest {
               name = "boot-${host}";
               # The host's own specialArgs: `<host>` modules take `inputs`/`self`
               # from here, exactly as `mkNixosHost` supplies them.

@@ -474,34 +474,40 @@ in {
   };
 
   # Shell `lfcd` helpers: quit lf and stay in the last visited directory.
-  programs.bash.initExtra = lib.mkIf config.programs.bash.enable (lib.mkAfter ''
-    lfcd() {
-      local dir
-      dir="$(command lf -print-last-dir "$@")"
-      if [ -n "$dir" ] && [ -d "$dir" ] && [ "$dir" != "$PWD" ]; then
-        cd -- "$dir" || return
-      fi
-    }
-  '');
-
-  programs.zsh.initContent = lib.mkIf config.programs.zsh.enable (lib.mkAfter ''
-    lfcd() {
-      local dir
-      dir="$(command lf -print-last-dir "$@")"
-      if [ -n "$dir" ] && [ -d "$dir" ] && [ "$dir" != "$PWD" ]; then
-        cd -- "$dir" || return
-      fi
-    }
-  '');
-
-  programs.nushell.extraConfig = lib.mkIf config.programs.nushell.enable (lib.mkAfter ''
-    def --env lfcd [...args] {
-      let dir = (^lf -print-last-dir ...$args | str trim)
-      if ($dir | is-not-empty) and ($dir | path exists) and ($dir != $env.PWD) {
-        cd $dir
+  programs.bash.initExtra =
+    lib.mkIf config.programs.bash.enable
+    <| lib.mkAfter ''
+      lfcd() {
+        local dir
+        dir="$(command lf -print-last-dir "$@")"
+        if [ -n "$dir" ] && [ -d "$dir" ] && [ "$dir" != "$PWD" ]; then
+          cd -- "$dir" || return
+        fi
       }
-    }
-  '');
+    '';
+
+  programs.zsh.initContent =
+    lib.mkIf config.programs.zsh.enable
+    <| lib.mkAfter ''
+      lfcd() {
+        local dir
+        dir="$(command lf -print-last-dir "$@")"
+        if [ -n "$dir" ] && [ -d "$dir" ] && [ "$dir" != "$PWD" ]; then
+          cd -- "$dir" || return
+        fi
+      }
+    '';
+
+  programs.nushell.extraConfig =
+    lib.mkIf config.programs.nushell.enable
+    <| lib.mkAfter ''
+      def --env lfcd [...args] {
+        let dir = (^lf -print-last-dir ...$args | str trim)
+        if ($dir | is-not-empty) and ($dir | path exists) and ($dir != $env.PWD) {
+          cd $dir
+        }
+      }
+    '';
 
   home.packages = with pkgs; [
     file

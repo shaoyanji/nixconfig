@@ -34,9 +34,26 @@ if [ -x "$apps_dir/bin/appflow" ]; then
   exec nix-shell -p python3 --run "$run"
 fi
 
-if ! ssh -n -o BatchMode=yes -o ConnectTimeout=5 "$apps_host" true 2>/dev/null; then
-  echo "apps-$verb: no checkout at $apps_dir on this host, and $apps_host is not answering ssh" >&2
+# ConnectTimeout bounds the TCP connect only — the tailscale-ssh auth check
+# stalls AFTER it (measured 2026-12-11 on frieren: the probe hangs forever on a
+# connection that opened in milliseconds), so both probe and delegate run under
+# timeout(1). The LAN answer is tried first because it carries no tailscale-ssh
+# auth plane at all.
+lan_host="${APPS_LAN_HOST:-192.168.3.25}"
+probe_timeout="${APPS_PROBE_TIMEOUT:-8}"
+delegate_timeout="${APPS_DELEGATE_TIMEOUT:-900}"
+
+target=""
+for candidate in "$lan_host" "$apps_host"; do
+  if timeout "$probe_timeout" ssh -n -o BatchMode=yes -o ConnectTimeout=5 "$candidate" true 2>/dev/null; then
+    target="$candidate"
+    break
+  fi
+done
+
+if [ -z "$target" ]; then
+  echo "apps-$verb: no checkout at $apps_dir on this host, and neither $lan_host nor $apps_host answered ssh within ${probe_timeout}s" >&2
   echo "apps-$verb: the Typst checkout is mounted where /srv/data is — task apps:doctor says which transports this host has" >&2
   exit 127
 fi
-exec ssh -n -o BatchMode=yes "$apps_host" "$run"
+exec timeout "$delegate_timeout" ssh -n -o BatchMode=yes "$target" "$run"

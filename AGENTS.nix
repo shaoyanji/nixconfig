@@ -8762,10 +8762,10 @@
     burgernas-restic-ssh-auth-broken-2026-12-03 = {
       title = "restic-backups-frieren-burgernas has never exited 0 - boot race past auth into the volume-backed sftp-server";
       kind = "open";
-      status = "OPEN";
+      status = "CLOSED";
       priority = "P1";
       date = "2026-12-03";
-      summary = "No successful snapshot since 2026-10-31 03:28. The 12-03 key theory is disproven (auth succeeds once the volume mounts); the failure is a boot-ordering race past auth into the volume-backed sftp-server, plus a structural 20-minute window against measured 52-89 minute runs (burgernas-window-decision-2026-12-04). Exit: a night the unit exits 0.";
+      summary = "CLOSED 2026-12-11: exit 0 two straight nights — 12-10 Finished 02:36 (107.2 MB out), 12-11 snapshot d66814b3 saved 02:34:23, retention aging forward. The race fix held; original detail in body. Exit condition met.";
       links = ["backlog-offsite-restic"];
       refs = {
         modules = ["hosts/frieren/infra-stack.nix" "modules/profiles/burgernas-client.nix"];

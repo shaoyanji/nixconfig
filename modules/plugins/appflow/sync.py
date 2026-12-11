@@ -318,6 +318,34 @@ def upsert(api: str, records: list[dict]) -> int:
     return written
 
 
+
+def recipient_links(export_rows: list, messages: list) -> list:
+    """(message_id, application_id) pairs an exact recipient match proves.
+
+    A copy of the application's own outbound mail has the applicant as its
+    sender, so the company phrase can never fire on it: the employer exists
+    only in the recipient list (measured 2026-12-11 over the thirteen queued
+    copies, none of which named the employer in sender or subject). Exact
+    equality against the record's recruiterEmail is the evidence — stricter
+    than the phrase join above — and exactly one matching record is the
+    guard: an address two rows share proves nothing about either. No
+    employment event is required of the subject, because a copy states none.
+    """
+    by_addr = {}
+    for row in export_rows:
+        addr = (row.get("recruiterEmail") or "").strip().lower()
+        if addr:
+            by_addr.setdefault(addr, set()).add(row["id"])
+    out = []
+    for message in messages:
+        hits = set()
+        for recipient in message.get("recipients") or []:
+            hits |= by_addr.get((recipient or "").strip().lower(), set())
+        if len(hits) == 1:
+            out.append((message["messageId"], next(iter(hits))))
+    return out
+
+
 def link(api: str, limit: int, apply: bool = False) -> tuple[int, int, int, int]:
     """Attach an archived message to the application it belongs to.
 
@@ -405,7 +433,28 @@ def link(api: str, limit: int, apply: bool = False) -> tuple[int, int, int, int]
                     },
                 )
             by_message_id += 1
-    return linked, by_message_id, ambiguous, no_event
+    # The recipient join: outbound copies the phrase join cannot see. The
+    # export endpoint carries recruiterEmail; /api/applications does not.
+    export_rows = get(f"{api}/api/applications-export") or []
+    by_recipient = 0
+    recipient_skipped = 0
+    for message_id, application_id in recipient_links(export_rows, messages):
+        existing = get(f"{api}/api/message-applications?messageId={urllib.parse.quote(message_id)}") or []
+        if any(row.get("id") == application_id or row.get("applicationId") == application_id for row in existing):
+            recipient_skipped += 1
+            continue
+        if apply:
+            post(
+                f"{api}/api/application-link",
+                {
+                    "messageId": message_id,
+                    "applicationId": application_id,
+                    "matchedBy": "recipient",
+                    "confidence": 0.95,
+                },
+            )
+        by_recipient += 1
+    return linked, by_message_id, ambiguous, no_event, by_recipient, recipient_skipped
 
 
 def relink(api: str, application_id: str, apply: bool = False) -> dict:
@@ -1493,11 +1542,12 @@ def main() -> int:
         print(f"imported {upsert(api, records)} of {len(records)} records")
 
     if args.link:
-        linked, by_id, ambiguous, no_event = link(api, args.link_limit, args.apply)
+        linked, by_id, ambiguous, no_event, by_recipient, recipient_skipped = link(api, args.link_limit, args.apply)
         verb = "wrote" if args.apply else "would write"
         print(
             f"links: {verb} {linked} from one unambiguous company phrase on an employment mail, "
-            f"{by_id} from a record's own message id; skipped {ambiguous} with no unique "
+            f"{by_id} from a record's own message id and {by_recipient} from an exact recipient " \
+            f"({recipient_skipped} already carried the pair); skipped {ambiguous} with no unique "
             f"match and {no_event} that state no employment event"
             + ("" if args.apply else " (dry run: pass --apply to write)")
         )

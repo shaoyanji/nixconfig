@@ -183,7 +183,7 @@ check("sync.py posts 3 update bodies", len(calls["sync.py"]["application-update"
 check("resolve.py posts 1 update body", len(calls["resolve.py"]["application-update"]), 1)
 check("sync.py posts 2 upsert bodies", len(calls["sync.py"]["application-upsert"]), 2)
 check("triage.py posts 1 upsert body", len(calls["triage.py"]["application-upsert"]), 1)
-check("sync.py posts 5 link bodies", len(calls["sync.py"]["application-link"]), 5)
+check("sync.py posts 6 link bodies", len(calls["sync.py"]["application-link"]), 6)
 check("resolve.py posts 1 link body", len(calls["resolve.py"]["application-link"]), 1)
 check("resolve.py posts 3 triage verdicts", len(calls["resolve.py"]["triage-upsert"]), 3)
 check("sync.py posts 2 triage verdicts (availability, question)", len(calls["sync.py"]["triage-upsert"]), 2)

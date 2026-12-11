@@ -2448,6 +2448,7 @@ tasks:
       - bash tests/appflow-resolve/sync-guard.sh
       - bash tests/appflow-resolve/link-guard.sh
       - bash tests/appflow-resolve/param-guard.sh
+      - bash tests/appflow-link-recipient/run.sh
       - bash tests/appflow-stage/run.sh
       - python3 scripts/task/jobsearch-sweep.py --self-test
       - bash scripts/task/appflow-check.sh

@@ -79,7 +79,7 @@ check("an acknowledgement states a received event",
       (m.detect_event(messages[3]["subject"]) or ("",))[0], "received")
 
 # The default is a dry run: nothing is posted, and the skips are counted.
-linked, by_id, ambiguous, no_event = m.link("http://api", 100)
+linked, by_id, ambiguous, no_event, by_recipient, recipient_skipped = m.link("http://api", 100)
 check("the dry run writes no link", posted, [])
 check("the dry run counts the one unambiguous match", linked, 1)
 check("the dry run counts the record's own message id", by_id, 1)
@@ -88,7 +88,7 @@ check("the parcel notice, the alert and the receipt state no event", no_event, 3
 
 # --apply writes exactly the two the dry run counted.
 posted.clear()
-linked, by_id, ambiguous, no_event = m.link("http://api", 100, apply=True)
+linked, by_id, ambiguous, no_event, by_recipient, recipient_skipped = m.link("http://api", 100, apply=True)
 paid = {(payload["messageId"], payload["applicationId"]) for _, payload in posted}
 check("apply writes two links", len(posted), 2)
 check("the acknowledgement lands on the one Netways row",

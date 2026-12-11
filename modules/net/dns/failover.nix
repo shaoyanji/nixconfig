@@ -36,7 +36,7 @@
   # assertion below proves the subtraction actually crosses the peer.
   demoteWeight = 60;
 
-  hostServers = lib.unique (["127.0.0.1"] ++ cfg.resolvers ++ lib.optional (cfg.virtualIp != null) cfg.virtualIp ++ cfg.hostFallbackResolvers);
+  hostServers = lib.unique <| ["127.0.0.1"] ++ cfg.resolvers ++ lib.optional (cfg.virtualIp != null) cfg.virtualIp ++ cfg.hostFallbackResolvers;
 in {
   options.profiles.dnsFailover = {
     enable = lib.mkEnableOption "the role-based DNS resolver stack (HC-3)";

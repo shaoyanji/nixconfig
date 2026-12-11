@@ -4,16 +4,17 @@
   fetchesJson ? ../modules/config/fetches.json,
 }: let
   inherit (builtins) attrNames listToAttrs map readFile fromJSON;
-  entries = fromJSON (readFile fetchesJson);
+  entries = fetchesJson |> readFile |> fromJSON;
 
   metaKeys = ["key" "fetchType" "extraArgs"];
 
-  index = listToAttrs (map
-    (e: {
+  index =
+    listToAttrs
+    <| map (e: {
       name = e.key;
       value = e;
     })
-    entries);
+    entries;
 
   # Strip meta attrs so we can pass the rest to fetchurl/fetchzip directly.
   stripMeta = e:

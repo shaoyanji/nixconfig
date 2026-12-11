@@ -62,11 +62,11 @@
 
   rows =
     builtins.listToAttrs
-    (map (n: {
-        name = n;
-        value = row n;
-      })
-      declared);
+    <| map (n: {
+      name = n;
+      value = row n;
+    })
+    declared;
   proven = builtins.filter (n: rows.${n}.state == "measured") declared;
   unproven = builtins.filter (n: rows.${n}.state == "unproven") declared;
 
@@ -96,8 +96,9 @@ in
 
     # `.#liveLegCoverage.tsv`: state, host, kind, units, date — one line each for a console reader.
     tsv =
-      builtins.concatStringsSep "" (map (n: "${rows.${n}.state}\t${n}\t${rows.${n}.kind}\t${cell rows.${n}.units}\t${cell rows.${n}.date}\n")
-        declared);
+      declared
+      |> map (n: "${rows.${n}.state}\t${n}\t${rows.${n}.kind}\t${cell rows.${n}.units}\t${cell rows.${n}.date}\n")
+      |> builtins.concatStringsSep "";
 
     gate = "task checks:live-leg";
   }

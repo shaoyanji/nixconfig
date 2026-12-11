@@ -101,7 +101,7 @@ fi
 
 # --- declared surface (authoritative: the merged Nix option, not a grep) -----------------
 firewall_json="$(
-  nix eval --json --extra-experimental-features 'nix-command flakes' \
+  nix eval --json --extra-experimental-features 'nix-command flakes pipe-operators' \
     ".?submodules=1#nixosConfigurations.${HOST}.config.networking.firewall" 2>/dev/null
 )" || {
   echo "ERROR: nix eval failed for ${HOST}" >&2

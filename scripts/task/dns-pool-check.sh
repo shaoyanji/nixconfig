@@ -87,7 +87,7 @@ else
     exit 2
   }
   cfg_json="$(
-    nix eval --json --extra-experimental-features 'nix-command flakes' \
+    nix eval --json --extra-experimental-features 'nix-command flakes pipe-operators' \
       ".?submodules=1#nixosConfigurations.${HOST}.config.profiles.dnsFailover" 2>/dev/null
   )" || {
     echo "ERROR: nix eval failed for ${HOST}.config.profiles.dnsFailover" >&2

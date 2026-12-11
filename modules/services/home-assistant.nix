@@ -355,14 +355,18 @@ in {
         ];
 
         homeassistant = lib.mkIf (dev.mqttDevices != []) {
-          packages = lib.listToAttrs (map (
+          packages =
+            lib.listToAttrs
+            <| map (
               d: lib.nameValuePair d.name "!include mqtt-devices/${d.name}.yaml"
             )
-            dev.mqttDevices);
+            dev.mqttDevices;
         };
-        zha = lib.mkIf dev.zha.enable (lib.optionalAttrs (dev.zha.radioPath != null) {
-          zigpy_config.device.path = dev.zha.radioPath;
-        });
+        zha =
+          lib.mkIf dev.zha.enable
+          <| lib.optionalAttrs (dev.zha.radioPath != null) {
+            zigpy_config.device.path = dev.zha.radioPath;
+          };
       };
     };
 

@@ -34,8 +34,10 @@ let
     .${
         kind
       };
-    names = lib.sort builtins.lessThan (builtins.attrNames active);
-    checks = lib.listToAttrs (map (
+    names = active |> builtins.attrNames |> lib.sort builtins.lessThan;
+    checks =
+      lib.listToAttrs
+      <| map (
         name: let
           kind = active.${name}.kind;
         in {
@@ -47,7 +49,7 @@ let
           };
         }
       )
-      names);
+      names;
   in {
     inherit pkgs checks names;
   };

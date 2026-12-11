@@ -172,7 +172,7 @@ in {
     # Receives closures only (`nix copy`); hashing every path is a tax with no dedupe.
     auto-optimise-store = false;
     # Fleet host: deploys resolve `.#nixosConfigurations.netbook`.
-    experimental-features = ["nix-command" "flakes"];
+    experimental-features = ["nix-command" "flakes" "pipe-operators"];
     # The LAN cache is 3.4 ms away and answers 200 from here (measured), but the image shipped with
     # cache.nixos.org only — nothing already on the NAS was ever used, and every rebuild went to the WAN.
     # cache.nixos.org is added by the module (and appears twice if listed here).

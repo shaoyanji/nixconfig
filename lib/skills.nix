@@ -14,7 +14,7 @@
     else [];
   repoDirs = dirsOf repoRoot;
   runtimeDirs = dirsOf runtimeRoot;
-  dirs = lib.unique (repoDirs ++ runtimeDirs);
+  dirs = lib.unique <| repoDirs ++ runtimeDirs;
   rootFor = name:
     if builtins.elem name runtimeDirs
     then runtimeRoot

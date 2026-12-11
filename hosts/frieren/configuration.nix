@@ -92,9 +92,10 @@
   '';
 
   # Inventory opt-in, never a copied list: [[flake/policies.nix#warmed-set-is-inventory-derived]].
-  warmHosts = builtins.attrNames (
-    lib.filterAttrs (_: host: host.managed && host.kind == "nixos" && host.status == "active") self.inventory.hosts
-  );
+  warmHosts =
+    self.inventory.hosts
+    |> lib.filterAttrs (_: host: host.managed && host.kind == "nixos" && host.status == "active")
+    |> builtins.attrNames;
 
   # Warms the LAN cache (modules/services/harmonia.nix), same `github:` source as the
   # 04:00 upgrade; pins each generation under /nix/var/nix/gcroots/fleet/$h against
@@ -108,7 +109,7 @@
     do
       echo "==> warming & pinning current generation: $h"
       out_link="/nix/var/nix/gcroots/fleet/$h"
-      ${pkgs.nix}/bin/nix --extra-experimental-features "nix-command flakes" build \
+      ${pkgs.nix}/bin/nix --extra-experimental-features "nix-command flakes pipe-operators" build \
         "github:shaoyanji/nixconfig#nixosConfigurations.$h.config.system.build.toplevel" \
         --out-link "$out_link" \
         -L || fail=1

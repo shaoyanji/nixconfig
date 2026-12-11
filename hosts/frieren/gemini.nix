@@ -16,11 +16,14 @@
     inherit (config.fleet) inventory;
   };
 
-  readRepo = path: builtins.readFile (root + "/${path}");
+  readRepo = path: builtins.readFile <| root + "/${path}";
 
-  repodocs = lib.mapAttrs' (name: _: lib.nameValuePair "docs/${name}" (readRepo "docs/${name}")) (
-    lib.filterAttrs (name: type: type == "regular" && lib.hasSuffix ".md" name) (builtins.readDir (root + "/docs"))
-  );
+  repodocs =
+    root
+    + "/docs"
+    |> builtins.readDir
+    |> lib.filterAttrs (name: type: type == "regular" && lib.hasSuffix ".md" name)
+    |> lib.mapAttrs' (name: _: lib.nameValuePair "docs/${name}" <| readRepo "docs/${name}");
 
   pages =
     docs.generatedPages

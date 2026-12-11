@@ -255,9 +255,11 @@ if ! "\$NIX" path-info "\$TOP" >/dev/null 2>&1; then
   # tree and nothing else. Then the check below is the same verdict as always.
   if [ -n "\$TOP_DRV" ]; then
     echo "== building the toplevel tree from \$TOP_DRV (its inputs all substitute) =="
-    # nix-store, not `nix store`: there is no `nix store realise` subcommand, and
-    # the first version of this line printed its usage error into a `|| true`
+    # nix-store, not the new-CLI form: there is no nix store realise subcommand,
+    # and the first version of this line printed its usage error into a fallback
     # and left the deploy looking like a cache miss (measured 2026-11-18).
+    # No backticks in heredoc comments: this body is unquoted, so they would
+    # execute on the CALLER while the script is built — that was the noise.
     /run/current-system/sw/bin/nix-store --realise "\$TOP_DRV" ||
       echo "   realise of the toplevel tree FAILED — the verdict below still decides"
   fi

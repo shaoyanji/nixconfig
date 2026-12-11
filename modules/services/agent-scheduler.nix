@@ -138,6 +138,9 @@ in {
       lib.nameValuePair job.name {
         inherit (job) description;
         after = ["network.target"];
+        unitConfig = {
+          ConditionUser = user.name;
+        };
         serviceConfig =
           {
             Type = "oneshot";

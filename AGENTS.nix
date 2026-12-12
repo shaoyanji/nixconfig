@@ -85,37 +85,37 @@
       status = "OPEN";
       priority = "P2";
       date = "2026-12-09";
-      summary = "Data pool measured 1.7/1.9 TiB (90-91%) during the maintenance pass. The safe order is: quarantine the legacy 29G ollama blob store, decide Immich as canonical over the 95G hash-verified Amazon Photos duplicate set, review the partial duplicate WebBrain model download, then run a reviewed hash audit over the old-PC archive's roughly 264G of logical duplicate copies. None of these was deleted.";
+      summary = "Data pool at 90-91% during the 2026-12-09 pass. Amazon Photos is resolved: Immich is canonical, the verified mirror was released (pool to 84%) and the import now releases uploaded batches, with the node-id manifest as the re-download record. Still operator-gated: the Archiv - Alte PCs hash report and the WebBrain shard.";
       refs = {
         hosts = ["frieren"];
-        modules = ["scripts/task/data-ops.sh" "hosts/frieren/media-stack.nix"];
+        modules = ["scripts/task/data-ops.sh" "hosts/frieren/media-stack.nix" "modules/services/immich-amazon-import.nix"];
         tasks = ["data:audit"];
-        docs = ["docs/storage-taxonomy.md"];
+        docs = ["docs/storage-taxonomy.md" "docs/storage-hygiene.md"];
       };
       body = ''
-        Measured 2026-12-08/09: /srv/data 1.7 TiB used of 1.9 TiB, 194 GiB
-        available, 90-91% full. Sandy/Archiv - Alte PCs is the largest tree
-        (~583G); amazon-photos vs immich had 39,619 filename+size matches
-        (~95G), with a 25/25 exact-hash sample; the old-PC archive had
-        41,688 duplicate filename+size groups (~264G logical extra copies),
-        with small samples mostly exact but not yet fully verified. The
-        legacy /srv/data/ollama/blobs tree is ~29G while the configured
-        OLLAMA_MODELS tree is ~742M.
+        Measured 2026-12-08/09: /srv/data 1.7 TiB of 1.9 TiB (90-91%).
+        Sandy/Archiv - Alte PCs is the largest tree (~583G); amazon-photos vs
+        immich had 39,619 filename+size matches (~95G); the old-PC archive had
+        41,688 duplicate filename+size groups (~264G logical). The legacy
+        /srv/data/ollama/blobs tree was ~29G against a configured 742M.
 
-        Operator decisions still needed: (1) quarantine then delete the legacy
-        ollama blobs; (2) declare Immich canonical and decide whether Amazon
-        Photos is import staging or a verified cold backup before removing
-        duplicates; (3) generate a full hash report for Archiv - Alte PCs and
-        review representative restore value before dedupe; (4) choose canonical
-        media/software/model roots and retire confusing bind aliases such as
-        storage -> . from normal use; (5) decide the incomplete duplicate
-        WebBrain-RingLoop-16B-A1.4B download: downloads holds only shard 3/5
-        (9.4G) while software/models already has the complete 13-file 31G
-        tree, and downloads-sort.service now fails hourly on that conflict.
-        The single shard has the same byte size as the canonical shard but a
-        different SHA256 (download f104defce6e603bc, canonical 5a27e00988a6a7),
-        so it is neither a verified duplicate nor a usable complete model.
-        Deletion is deliberately operator-gated.
+        Resolved 2026-12-12: Immich is canonical and the Amazon Photos mirror
+        is gone. 52,970 of 52,976 staged files matched an Immich asset (52,856
+        on name+size, 114 by sha1); the six that did not were truncated
+        downloads, kept at /srv/amazon-photos-remainder/. The node-id manifest
+        under /var/lib/immich-amazon-import is the re-download record, and
+        immich-amazon-import now releases uploaded batches
+        (releaseUploadedBatches). Pool 90% -> 84% (301G free); data chunks are
+        still allocated at 1.65 TiB, so only a balance reclaims that. Numbers
+        and the verification method are in docs/storage-hygiene.md.
+
+        Remaining, operator-gated: a full hash report for Archiv - Alte PCs
+        before dedupe; canonical media/software/model roots and retiring the
+        storage -> . bind alias; and the WebBrain-RingLoop-16B-A1.4B shard 3/5
+        (9.4G) whose SHA256 (f104defce6e603bc) differs from the canonical
+        shard (5a27e00988a6a7), so downloads-sort.service fails hourly and the
+        shard is neither a duplicate nor usable. Nothing else is deleted
+        without that decision.
       '';
     };
     nixos-upgrade-dbus-reload-race-2026-12-08 = {

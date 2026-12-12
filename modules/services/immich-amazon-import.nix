@@ -237,6 +237,7 @@
 
     echo "immich-amazon-import: run done, $new_count new node(s), $run_bytes bytes staged this run" >&2
 
+    rc=0
     immich-go upload from-folder \
       --server ${lib.escapeShellArg cfg.immichUrl} \
       --api-key "$(cat "$api_key_file")" \
@@ -249,7 +250,19 @@
       else "false"
     } \
       --log-level WARN \
-      "$staging_dir"
+      "$staging_dir" || rc=$?
+
+    if [ "$rc" -ne 0 ]; then
+      echo "immich-amazon-import: immich-go upload exit $rc; staging kept for the next run" >&2
+      exit "$rc"
+    fi
+
+    ${lib.optionalString cfg.releaseUploadedBatches ''
+      released=$(du -sb "$staging_dir" | cut -f1)
+      find "$staging_dir" -mindepth 1 -maxdepth 1 -type d -name 'b-*' -print0 \
+        | xargs -0r rm -rf --
+      echo "immich-amazon-import: released $released staged byte(s) after a clean upload" >&2
+    ''}
   '';
 
   job = systemdJobs.mkTimerJob {Type = "oneshot";} {
@@ -386,6 +399,16 @@ in {
       type = lib.types.bool;
       default = true;
       description = "Ask Immich to pause background jobs during the upload (needs an admin API key).";
+    };
+
+    releaseUploadedBatches = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = ''
+        Delete the `b-*` batch directories after immich-go reports a clean upload.
+        The staged originals are then exactly the Immich assets, and the node-id
+        manifest in the state directory is the re-download record.
+      '';
     };
   };
 

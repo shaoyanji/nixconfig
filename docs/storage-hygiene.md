@@ -124,11 +124,19 @@ project material, `legacy-scripts-*` for superseded user scripts, and
 records keep the same date suffix. The audit reports the tree's size so growth
 is visible, but a human decides whether retirement material leaves the pool.
 
-Two live staging trees are service state even when their names look like
-content: `media/amazon-photos/` is the `aphotos` mirror that `immich-go`
-uploads into Immich, and `pics/generated/.judge/` is the hidden `image-daily`
-plate-round stage. Neither is an ingest destination, and neither is loose root
-output.
+One live staging tree is service state even when its name looks like content:
+`pics/generated/.judge/` is the hidden `image-daily` plate-round stage. It is
+neither an ingest destination nor loose root output.
+
+`media/amazon-photos/` is *not* a staging tree to keep. The `aphotos` mirror is
+released batch by batch as soon as `immich-go` reports a clean upload of it,
+because Immich is canonical and `/var/lib/immich-amazon-import/seen.txt` plus
+`manifest/<year>.ids` record every node id, so any original can be downloaded
+again with `aphotos download -- <id>`. Keeping the mirror as a stand-in for the
+photographs inside Immich cost 133 GiB of pool for no extra safety; measured
+2026-12-12, 52,970 of 52,976 staged files were byte-identical to an Immich
+asset, and the six exceptions were truncated downloads kept at
+`/srv/amazon-photos-remainder/`.
 
 ## Document browser index
 

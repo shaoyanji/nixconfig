@@ -39,7 +39,7 @@ cloudflared tunnel token vera            # prints the token once; do not paste i
 
 # 2. Create the service account, then carry the token as stdin, never as an argument
 cloudflared tunnel token vera |
-  ssh dev@vera 'sudo groupadd --system cloudflared &&
+  ssh dev@vera-elven-goddess.lt.internal 'sudo groupadd --system cloudflared &&
     sudo useradd --system --gid cloudflared --home /var/lib/cloudflared --shell /usr/sbin/nologin cloudflared &&
     sudo install -d -m 0750 -o root -g cloudflared /etc/cloudflared &&
     sudo sh -c "umask 027; { printf %s TUNNEL_TOKEN=; cat; } > /etc/cloudflared/vera.env" &&

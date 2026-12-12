@@ -19,16 +19,25 @@ The pass also prints one row per board — cards read, in-lane cards, fresh card
 inside the age window, cards a held employer already covers, postings that
 became new candidates — because a single total per stage let Stepstone's 61
 unnamed cards and berlinstartupjobs' broken separator read as flat markets.
+
+Stepstone's bot wall is JavaScript, so when it answers instead of cards the same
+URL goes to a local headless browser named by JOBSEARCH_BROWSER (a command
+prefix, default `agent-browser`; empty disables it). Without that binary the
+board is reported walled exactly as before — never read.
 """
 
 from __future__ import annotations
 
 import argparse
+import contextlib
 import html
 import json
+import os
 import re
+import shlex
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -42,6 +51,15 @@ UA = (
     "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/131 Safari/537.36"
 )
+
+# Stepstone answers an anonymous fetch with a JavaScript challenge instead of
+# cards, and only a real browser clears it (measured 2026-12-12: the same page
+# reads 25 cards in headless Chromium, while every header, referer and cookie
+# combination leaves the 1.8 KB challenge page). The value is a command prefix,
+# not a path, because the CLI arrives inside `nix shell` on the hosts that keep
+# it out of the profile; an empty value turns the fallback off.
+BROWSER_CMD = os.environ.get("JOBSEARCH_BROWSER", "agent-browser")
+BROWSER_SETTLE = 4.0
 
 LANE = re.compile(
     r"(devops|dev[ -]ops|\bsre\b|site[ -]reliab|platform[ -]?(engineer|infra|operations)"
@@ -198,6 +216,36 @@ def stepstone_company(block: str, url: str = "") -> str:
     return company_from_slug(slug.group(1)) if slug else ""
 
 
+def stepstone_card(block: str) -> dict | None:
+    """One Stepstone card: title, url, city, age and the employer.
+
+    The 2026-12 anchor carries `href` *before* `data-at`, so the older pattern
+    (`data-at` then `href`) matched nothing on a page holding 25 cards and the
+    pass read as markup drift — the same silence a wall produced, which is why
+    the fallback below needed this read to be able to tell them apart.
+    """
+    link = re.search(r'<a[^>]*data-at="job-item-title"[^>]*>(.*?)</a>', block, re.S)
+    if not link:
+        return None
+    tag = link.group(0)[: link.group(0).find(">") + 1]
+    href = re.search(r'href="([^"]+)"', tag)
+    if not href:
+        return None
+    url = html.unescape(href.group(1))
+    title = clean(link.group(1))
+    if not title or "{" in title or "box-sizing" in title:
+        return None
+    loc = re.search(r'data-at="job-item-location"[^>]*>(.*?)</', block, re.S)
+    when = re.search(r'data-at="job-item-timeago"[^>]*>(.*?)</', block, re.S)
+    return dict(
+        title=title,
+        url=url,
+        city=clean(re.sub(r"<[^>]+>", " ", loc.group(1))) if loc else "",
+        age=clean(re.sub(r"<[^>]+>", " ", when.group(1))) if when else "",
+        company=strip_place_prefix(stepstone_company(block, url)),
+    )
+
+
 def jobsch_card(chunk: str) -> dict | None:
     """One jobs.ch vacancy, read from the region its own link opens.
 
@@ -278,6 +326,60 @@ def fetch(url: str, referer: str | None = None, timeout: int = 60) -> bytes:
         headers["Accept-Language"] = "de-DE,de;q=0.9"
     req = urllib.request.Request(url, headers=headers)
     return urllib.request.urlopen(req, timeout=timeout).read()
+
+
+def browser_argv(command: str = BROWSER_CMD) -> list[str]:
+    """The argv prefix for the local headless browser, or [] when none is named."""
+    return shlex.split(command) if command and command.strip() else []
+
+
+def browser_fetch(url: str, timeout: int = 120, attempts: int = 2) -> bytes:
+    """Fetch one page through the browser, for the walls that only script clears.
+
+    Raises rather than answering empty: a caller that reported an unreadable
+    board as read would file nothing and call the market thin. Chromium's own
+    error page (ERR_HTTP2_PROTOCOL_ERROR on the first hit, measured 2026-12-12)
+    is 42 KB of markup and passed the wall test as a board with no cards, so the
+    body is inspected for it here and the request is retried once.
+    """
+    argv = browser_argv()
+    if not argv:
+        raise RuntimeError("no browser configured (set JOBSEARCH_BROWSER)")
+    # The CLI talks to a daemon that inherits the child's pipes and outlives it,
+    # so a captured stdout never reaches EOF and the call sat at the timeout
+    # (measured 2026-12-12). Exit code plus a temp file is the whole contract.
+    last = ""
+    for attempt in range(1, attempts + 1):
+        opened = subprocess.run(
+            [*argv, "--args", "--no-sandbox", "open", url],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=timeout,
+        )
+        if opened.returncode != 0:
+            last = f"browser open failed (exit {opened.returncode})"
+        else:
+            time.sleep(BROWSER_SETTLE)
+            with tempfile.NamedTemporaryFile(suffix=".html", delete=False) as handle:
+                path = handle.name
+            try:
+                with open(path, "wb") as sink:
+                    got = subprocess.run(
+                        [*argv, "get", "html", "body"],
+                        stdout=sink, stderr=subprocess.DEVNULL, timeout=timeout,
+                    )
+                with open(path, "rb") as source:
+                    body = source.read().decode("utf-8", "replace")
+            finally:
+                with contextlib.suppress(OSError):
+                    os.unlink(path)
+            if got.returncode == 0 and body.strip():
+                if "ERR_" not in body and "can’t be reached" not in body:
+                    return body.encode("utf-8")
+                last = "browser could not load the page (Chromium error page)"
+            else:
+                last = "browser returned no page body"
+        if attempt < attempts:
+            time.sleep(3)
+    raise RuntimeError(last or "browser fetch failed")
 
 
 def load_xml(raw: bytes) -> ET.Element:
@@ -657,59 +759,86 @@ def parse_boards(
                 time.sleep(0.5)
     if "stepstone" in boards:
         seen: set[str] = set()
+        # Once the browser has answered, the wall is known and the plain fetch is
+        # not asked again this pass: it would only pay the refusal every page.
+        via_browser = False
         for query, city in stepstone_searches:
             # `&page=` is the board's own paging and each page carries 26 cards,
             # so depth 1 sees a twentieth of a metro search. The city is quoted:
             # `where=Frankfurt am Main` is rejected as a control character and
             # the search was silently skipped until 2026-11-26e.
             for depth in range(1, stepstone_depth + 1):
-                try:
-                    page = fetch(
-                        f"https://www.stepstone.de/jobs/{query}"
-                        f"?radius=30&where={quote(city)}&page={depth}",
-                        referer="https://www.stepstone.de/",
-                    ).decode("utf-8", "replace")
-                except Exception as exc:
+                url = (
+                    f"https://www.stepstone.de/jobs/{query}"
+                    f"?radius=30&where={quote(city)}&page={depth}"
+                )
+                page = ""
+                if not via_browser:
+                    try:
+                        page = fetch(url, referer="https://www.stepstone.de/").decode(
+                            "utf-8", "replace"
+                        )
+                    except Exception as exc:
+                        print(
+                            f"jobsearch-sweep: stepstone {query}/{city} p{depth}: {exc}",
+                            file=sys.stderr,
+                        )
+                        break
+                blocked = wall_reason(page) if page else ""
+                if not page or blocked:
+                    # The wall is script, so the same URL goes to a real browser
+                    # instead of twelve identical refusals that the drift alarm
+                    # would later blame on the card markup.
+                    try:
+                        page = browser_fetch(url).decode("utf-8", "replace")
+                        via_browser = True
+                    except Exception as exc:
+                        unavailable["stepstone"] = (
+                            f"{blocked or 'no page'} — browser fallback failed: {exc}"
+                        )
+                        print(
+                            f"jobsearch-sweep: stepstone {query}/{city} p{depth}: "
+                            f"{blocked or 'no page'} — browser fallback failed: {exc}",
+                            file=sys.stderr,
+                        )
+                        break
+                    blocked = wall_reason(page)
+                    if blocked:
+                        unavailable["stepstone"] = blocked
+                        print(
+                            f"jobsearch-sweep: stepstone {query}/{city} p{depth}: {blocked}"
+                            f" — a refusal, not an empty market",
+                            file=sys.stderr,
+                        )
+                        break
                     print(
-                        f"jobsearch-sweep: stepstone {query}/{city} p{depth}: {exc}",
+                        f"jobsearch-sweep: stepstone {query}/{city} p{depth}: read through"
+                        f" the browser — the plain fetch is walled",
                         file=sys.stderr,
                     )
-                    break
-                blocked = wall_reason(page)
-                if blocked:
-                    # One wall answers every query the same way, so the pass stops
-                    # asking rather than counting twelve identical refusals.
-                    unavailable["stepstone"] = blocked
-                    print(
-                        f"jobsearch-sweep: stepstone {query}/{city} p{depth}: {blocked}"
-                        f" — a refusal, not an empty market",
-                        file=sys.stderr,
-                    )
-                    break
                 cards = page.split('data-at="job-item"')[1:]
                 if not cards:
                     break
                 fresh_cards = 0
                 for block in cards:
-                    block = block[:24000]
-                    link = re.search(
-                        r'data-at="job-item-title"[^>]*href="([^"]+)"[^>]*>(.*?)</a>', block, re.S
-                    )
-                    if not link or link.group(1) in seen:
+                    card = stepstone_card(block[:24000])
+                    if not card or card["url"] in seen:
                         continue
-                    seen.add(link.group(1))
+                    seen.add(card["url"])
                     fresh_cards += 1
-                    loc = re.search(r'data-at="job-item-location"[^>]*>(.*?)</', block, re.S)
-                    when = re.search(r'data-at="job-item-timeago"[^>]*>(.*?)</', block, re.S)
-                    company = strip_place_prefix(stepstone_company(block, link.group(1)))
-                    add("stepstone", company, link.group(2),
-                        clean(loc.group(1)) if loc else "", link.group(1),
-                        clean(when.group(1)) if when else "")
+                    add("stepstone", card["company"], card["title"],
+                        card["city"], card["url"], card["age"])
                 if not fresh_cards:
                     break
                 time.sleep(0.8)
             if "stepstone" in unavailable:
                 break
+        if via_browser:
+            # Same daemon, same pipe trap: the close gets an exit code, never a pipe.
+            subprocess.run(
+                [*browser_argv(), "close"],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30,
+            )
     return rows, unnameable, unavailable
 
 
@@ -925,6 +1054,35 @@ def self_test() -> int:
     check("counts: an unnamed card is called out on its board's line",
           [line for line in table if line.startswith("  stepstone")],
           ["  stepstone      2      1     1     1     0  unnamed 1"])
+    # 2026-12-12: the current card puts href before data-at, which the older
+    # pattern read as an empty page. The card parser is checked on that order.
+    live_card = (
+        '<a class="res-xaz43y" data-genesis-element="ANCHOR" '
+        'href="https://www.stepstone.de/stellenangebote--Platform-Engineer-Leipzig-caplog-x-GmbH--14833615-inline.html" '
+        'data-testid="job-item-title" data-at="job-item-title"><div><div>Platform Engineer (m/w/d)</div></div></a>'
+        '<a data-at="company-logo"><img alt="caplog-x GmbH" src="data:image/gif;base64,AA"/></a>'
+        '<span data-at="job-item-company-name"><span><div>caplog-x GmbH</div></span></span>'
+        '<span data-at="job-item-location">Leipzig</span>'
+        '<span data-at="job-item-timeago">Vor 2 Tagen</span>'
+    )
+    card = stepstone_card(live_card) or {}
+    check("stepstone: href before data-at still names the ad", card.get("title"),
+          "Platform Engineer")
+    check("stepstone: the card's own url", card.get("url"),
+          "https://www.stepstone.de/stellenangebote--Platform-Engineer-Leipzig-caplog-x-GmbH--14833615-inline.html")
+    check("stepstone: the employer beside the title", card.get("company"), "caplog-x GmbH")
+    check("stepstone: city and age ride along", (card.get("city"), card.get("age")),
+          ("Leipzig", "Vor 2 Tagen"))
+    check("stepstone: a block without a title link is not a card",
+          stepstone_card('<div><span data-at="job-item-location">Leipzig</span></div>'), None)
+    # The browser fallback: the prefix is split, not assumed to be one token,
+    # and an empty setting is a refusal to use a browser at all.
+    check("browser: a bare command is one token", browser_argv("agent-browser"), ["agent-browser"])
+    check("browser: a nix shell prefix keeps its arguments",
+          browser_argv("nix shell -c agent-browser"),
+          ["nix", "shell", "-c", "agent-browser"])
+    check("browser: an empty setting turns the fallback off", browser_argv(""), [])
+    check("browser: whitespace is not a command", browser_argv("   "), [])
     print(f"{total - failures}/{total} passed")
     return 1 if failures else 0
 

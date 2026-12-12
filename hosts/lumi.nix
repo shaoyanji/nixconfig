@@ -404,6 +404,11 @@ in {
     recursive = true;
   };
 
+  home.file."public/lumi-gemini" = {
+    source = self.legacyPackages.${pkgs.system}.sites.lumi-gemini-capsule;
+    recursive = true;
+  };
+
   xdg.configFile."traefik/traefik.yml".text = ''
     global:
       checkNewVersion: false
@@ -500,6 +505,47 @@ in {
       ExecStart = "${pkgs.darkhttpd}/bin/darkhttpd ${config.home.homeDirectory}/public/lumi --addr 127.0.0.1 --port 8081 --no-listing";
       Restart = "always";
       RestartSec = 2;
+      MemoryMax = "32M";
+      NoNewPrivileges = true;
+      PrivateTmp = true;
+    };
+    Install.WantedBy = ["default.target"];
+  };
+
+  systemd.user.services.lumi-gemini = {
+    Unit = {
+      Description = "Tailnet-only Gemini capsule for lumi.cloudforest-kardashev.ts.net";
+      StartLimitIntervalSec = 300;
+      StartLimitBurst = 5;
+    };
+    Service = {
+      ExecStart = "${pkgs.writeShellScript "lumi-gemini" ''
+        set -eu
+        ip=""
+        for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30; do
+          ip="$(${pkgs.tailscale}/bin/tailscale ip -4 2>/dev/null | head -n 1 || true)"
+          case "$ip" in
+            100.*) break ;;
+            *) ip=""; sleep 1 ;;
+          esac
+        done
+        if [ -z "$ip" ]; then
+          echo "lumi-gemini: no tailnet IPv4 address" >&2
+          exit 1
+        fi
+        host="lumi.cloudforest-kardashev.ts.net"
+        certs=${lib.escapeShellArg "${config.xdg.stateHome}/lumi-gemini/certs"}
+        mkdir -p "$certs"
+        chmod 700 "$certs"
+        exec ${pkgs.agate}/bin/agate \
+          --content ${lib.escapeShellArg "${config.home.homeDirectory}/public/lumi-gemini"} \
+          --certs "$certs" \
+          --addr "$ip:1965" \
+          --hostname "$host" \
+          --lang en
+      ''}";
+      Restart = "always";
+      RestartSec = 3;
       MemoryMax = "32M";
       NoNewPrivileges = true;
       PrivateTmp = true;

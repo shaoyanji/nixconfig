@@ -2,6 +2,7 @@ package xs
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -191,6 +192,80 @@ func TestTransportFailureQueuesAndReplays(t *testing.T) {
 	depth, _ = DefaultQueue().Depth()
 	if depth != 0 {
 		t.Fatalf("queue still holds %d", depth)
+	}
+}
+
+func TestQueueReplayAndAppendSerialize(t *testing.T) {
+	q := Queue{Dir: t.TempDir()}
+	first := Turn{
+		ID: "364e1b2a-4d8d-4a1f-9b4f-9f4eb1a4c111", TS: time.Now().UTC().Format(time.RFC3339),
+		Source: "vera-free-pi", Kind: "turn", Subject: "nixconfig:queued-first", Action: "first", Outcome: "done",
+	}
+	if err := q.Append(first); err != nil {
+		t.Fatal(err)
+	}
+
+	postStarted := make(chan struct{})
+	releasePost := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/v1/events" {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		close(postStarted)
+		<-releasePost
+		w.WriteHeader(http.StatusCreated)
+		fmt.Fprint(w, `{"id":"frame-1","client_uuid":"x","duplicate":false}`)
+	}))
+	defer server.Close()
+
+	replayDone := make(chan error, 1)
+	go func() {
+		_, err := q.Replay(context.Background(), &Client{BaseURL: server.URL, Token: "test-token"})
+		replayDone <- err
+	}()
+	select {
+	case <-postStarted:
+	case <-time.After(2 * time.Second):
+		t.Fatal("replay did not reach the shim")
+	}
+
+	second := first
+	second.ID = "464e1b2a-4d8d-4a1f-9b4f-9f4eb1a4c112"
+	second.Subject = "nixconfig:queued-second"
+	appendDone := make(chan error, 1)
+	go func() {
+		appendDone <- q.Append(second)
+	}()
+
+	appendFinishedBeforeRelease := false
+	select {
+	case err := <-appendDone:
+		if err != nil {
+			t.Fatalf("append before release failed: %v", err)
+		}
+		appendFinishedBeforeRelease = true
+	case <-time.After(100 * time.Millisecond):
+	}
+
+	close(releasePost)
+	if err := <-replayDone; err != nil {
+		t.Fatalf("replay: %v", err)
+	}
+	if !appendFinishedBeforeRelease {
+		if err := <-appendDone; err != nil {
+			t.Fatalf("append after replay: %v", err)
+		}
+	}
+	if appendFinishedBeforeRelease {
+		t.Fatal("append finished while replay was still rewriting the queue")
+	}
+	entries, err := q.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 || entries[0].Subject != "nixconfig:queued-second" {
+		t.Fatalf("the append was lost or out of order: %+v", entries)
 	}
 }
 

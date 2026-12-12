@@ -9,6 +9,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
+	"time"
 )
 
 // Queue is the durable half of the protocol: an entry that cannot reach the shim
@@ -34,6 +36,35 @@ func DefaultQueue() Queue {
 func (q Queue) Path() string         { return filepath.Join(q.Dir, "queue.jsonl") }
 func (q Queue) RejectedPath() string { return filepath.Join(q.Dir, "queue.rejected.jsonl") }
 func (q Queue) LastPath() string     { return filepath.Join(q.Dir, "last-turn.json") }
+func (q Queue) lockPath() string     { return filepath.Join(q.Dir, ".post.lock") }
+
+func (q Queue) withLock(fn func() error) error {
+	if err := os.MkdirAll(q.Dir, 0o700); err != nil {
+		return err
+	}
+	file, err := os.OpenFile(q.lockPath(), os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+
+	deadline := time.Now().Add(30 * time.Second)
+	for {
+		err = syscall.Flock(int(file.Fd()), syscall.LOCK_EX|syscall.LOCK_NB)
+		if err == nil {
+			break
+		}
+		if err != syscall.EWOULDBLOCK {
+			return fmt.Errorf("lock %s: %w", q.lockPath(), err)
+		}
+		if time.Now().After(deadline) {
+			return fmt.Errorf("another post holds %s", q.lockPath())
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	defer func() { _ = syscall.Flock(int(file.Fd()), syscall.LOCK_UN) }()
+	return fn()
+}
 
 // Depth is the number of queued entries.
 func (q Queue) Depth() (int, error) {
@@ -73,9 +104,12 @@ func (q Queue) Load() ([]Turn, error) {
 // Append stores one body and is also the last-body breadcrumb an operator reads
 // when a post fails. Mode 0600: a rationale stays private state.
 func (q Queue) Append(turn Turn) error {
-	if err := os.MkdirAll(q.Dir, 0o700); err != nil {
-		return err
-	}
+	return q.withLock(func() error {
+		return q.appendUnlocked(turn)
+	})
+}
+
+func (q Queue) appendUnlocked(turn Turn) error {
 	line, err := json.Marshal(turn)
 	if err != nil {
 		return err
@@ -118,6 +152,16 @@ type ReplayResult struct {
 // failure, leaving that entry and everything after it in place, because order is
 // the only thing that makes the ledger readable.
 func (q Queue) Replay(ctx context.Context, client *Client) (ReplayResult, error) {
+	var result ReplayResult
+	err := q.withLock(func() error {
+		var replayErr error
+		result, replayErr = q.replayUnlocked(ctx, client)
+		return replayErr
+	})
+	return result, err
+}
+
+func (q Queue) replayUnlocked(ctx context.Context, client *Client) (ReplayResult, error) {
 	var result ReplayResult
 	turns, err := q.Load()
 	if err != nil {

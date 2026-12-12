@@ -85,6 +85,7 @@ in
         # per page joined only at publication so the index can grow incrementally.
         lumi-html-experiments = import ../lib/lumi-html/site.nix {inherit pkgs lib;};
         lumi-gemini-capsule = import ../lib/lumi-html/gemini.nix {inherit pkgs lib;};
+        vera-gemini-capsule = import ../lib/vera-gemini.nix {inherit pkgs lib inventory;};
 
         # The audit as its own surface (`lib/cv-ats-site.nix`), so publishing it
         # cannot rewrite the page a cold-mail recipient opens (`lib/cv-ats-site.nix`).

@@ -1109,8 +1109,8 @@ external_id = "vps_345c472f-9072-48aa-83a8-87c681034d8d"
 [hosts.vera.software]
 module_chain = "Ubuntu 24.04 + single-user Nix (external to the flake)"
 impermanence = false
-key_services = ["OpenSSH through LiveTerminal certificate/jump configuration", "single-user Nix", "Python/npm/Cargo/Go development sandbox", "agent-browser 0.43.0 on headless Chromium (--no-sandbox; one profile per session under ~/.cache/vera-lane)", "firecrawl-local 0.1.1 serving the Firecrawl v2 API on loopback :3002 (scrape, crawl, map)", "LiveTerminal desktop: lt-screen and agent-desktop for a visible Ubuntu screen and a shared terminal", "Job-board browser lane driven from lumi, with rbw reads staying on lumi and appflow as the dedupe and write path"]
-services = [{ name = "ssh" }, { name = "nix" }, { name = "dev-sandbox" }, { name = "agent-browser" }, { name = "firecrawl-local", port = 3002 }]
+key_services = ["OpenSSH through LiveTerminal certificate/jump configuration", "single-user Nix", "Python/npm/Cargo/Go development sandbox", "agent-browser 0.43.0 on headless Chromium (--no-sandbox; one profile per session under ~/.cache/vera-lane)", "firecrawl-local 0.1.1 serving the Firecrawl v2 API on loopback :3002 (scrape, crawl, map)", "vera-gemini (agate on tailnet :1965, vera-elven-goddess.cloudforest-kardashev.ts.net, tailnet-only; installed by task vera:gemini:up)", "LiveTerminal desktop: lt-screen and agent-desktop for a visible Ubuntu screen and a shared terminal", "Job-board browser lane driven from lumi, with rbw reads staying on lumi and appflow as the dedupe and write path"]
+services = [{ name = "ssh" }, { name = "nix" }, { name = "dev-sandbox" }, { name = "agent-browser" }, { name = "firecrawl-local", port = 3002 }, { name = "vera-gemini", port = 1965 }]
 traits = ["cloud-server", "x86_64", "liveterminal", "external-nix", "single-user-nix", "development-sandbox", "offload", "browser-host", "agent-browser", "firecrawl-local", "job-lane"]
 
 [hosts.vera.persona]

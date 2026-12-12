@@ -57,6 +57,10 @@ command -v python3 >/dev/null 2>&1 || {
   exit 1
 }
 
+if [ -z "${JOBSEARCH_BROWSER+x}" ]; then
+  export JOBSEARCH_BROWSER="scripts/task/nix-tool.sh run agent-browser"
+fi
+
 # apps:scout accepts four families; the title decides which, and the fallback is
 # the lane's own name rather than a fifth value the writer would refuse.
 family_of() {

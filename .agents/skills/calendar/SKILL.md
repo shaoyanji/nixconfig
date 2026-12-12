@@ -8,7 +8,7 @@ platforms: [linux]
 metadata:
   hermes:
     tags: [calendar, khal, vdirsyncer, oauth2, libnotify, dms, calcom]
-    related_skills: [google-drive, infra]
+    related_skills: [google-drive]
 ---
 
 # calendar — Google → vdirsyncer → khal → notification
@@ -133,7 +133,7 @@ notify-send --app-name="Calendar" --urgency=normal \
   "Calendar Test" "Meeting starts at 17:30 (Simulated)"
 ```
 
-## The Cal.com booking surface (`task cal:*`)
+## The Cal.com booking surface
 
 **khal** is the calendar: what is on it, from Google through vdirsyncer. **Cal.com**
 is the booking surface in front of it — event types, free slots, and who booked

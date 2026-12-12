@@ -68,9 +68,8 @@ Verify by content, not by the checkout's self-report: the submodule `HEAD` and
 `HEAD^{tree}` must equal frieren's, `.sops.yaml` md5 must equal the root copy, and
 the mirror must match (`scripts/task/sops-drift-check.sh`, 7 files, 36 recipients).
 
-Also: **`~/Taskfile.yml` does not exist on this host**, so the tautological task
-plane described in `AGENTS.md` is not present here — `task` must be run from
-`~/nixconfig`.
+Run `task` from `~/nixconfig` for this bootstrap checkout. Home Manager's
+`~/Taskfile.yml` forwards to `~/Documents/nixconfig` once that checkout exists.
 
 ## Initial deploy (first boot from NixOS ISO)
 ```bash

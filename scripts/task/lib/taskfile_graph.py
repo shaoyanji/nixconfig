@@ -18,6 +18,7 @@ Modes
   names      one name per line, for the parity diff against go-task
   citations  backticked task citations across live docs pages that name
              nothing; exit 1 when there are any
+  note-refs  check agentsNotes.byTask from stdin alongside schema issues
 
 Exit: 0 the graph was read · 1 yq could not parse a file (or a dangling citation)
       · 2 usage.
@@ -258,7 +259,9 @@ def declared_params(task: dict) -> list[str]:
 def refs_in_line(line: str) -> list[str]:
     if line.lstrip().startswith("#"):
         return []
-    match = REF_RE.fullmatch(line)
+    # A templated host is one wildcard segment. Parsing only its static
+    # prefix would turn "task infra:deploy:host:{{.HOST}}" into an empty host.
+    match = REF_RE.fullmatch(re.sub(r"(?<=:)\{\{[^{}]+\}\}", "*", line))
     if match is None:
         return []
     name = match.group(2)
@@ -270,6 +273,7 @@ def refs_in_line(line: str) -> list[str]:
 def prose_refs(text: str | None) -> list[str]:
     if not text:
         return []
+    text = re.sub(r"(?<=:)<[\w-]+>", "*", text)
     found = PROSE_BACKTICKED_RE.findall(text) + PROSE_NAMESPACED_RE.findall(text)
     seen, out = set(), []
     for name in found:
@@ -288,7 +292,7 @@ def wild_match(pattern: str, ref: str) -> bool:
     pat, got = segments(pattern), segments(ref)
     if len(pat) != len(got):
         return False
-    return all(p == "*" or p == g for p, g in zip(pat, got))
+    return all(g and (p == "*" or p == g) for p, g in zip(pat, got))
 
 
 class Resolver:
@@ -589,6 +593,7 @@ def build() -> dict:
             for e in includes
         ],
         "count": len(parsed),
+        "resolver": resolver,
         "parsed": parsed,
         "byName": by_name,
     }
@@ -606,16 +611,16 @@ BARE_TOKEN = re.compile(r"^[a-z][a-z0-9-]+(:[a-z0-9-]+)+$")
 
 
 def _doc_pages() -> list[str]:
-    base = os.path.join(ROOT, DOCS_DIR)
-    pages = []
-    for dirpath, _dirs, files in os.walk(base):
-        for fn in sorted(files):
-            if not fn.endswith(".md"):
-                continue
-            path = os.path.join(dirpath, fn)
-            if os.path.relpath(path, ROOT).startswith(HISTORY_DIR + os.sep):
-                continue
-            pages.append(path)
+    pages = [os.path.join(ROOT, "AGENTS.md")]
+    for directory in (DOCS_DIR, ".agents", "modules/user/ai/skills"):
+        for dirpath, _dirs, files in os.walk(os.path.join(ROOT, directory)):
+            for fn in sorted(files):
+                if not fn.endswith(".md"):
+                    continue
+                path = os.path.join(dirpath, fn)
+                if os.path.relpath(path, ROOT).startswith(HISTORY_DIR + os.sep):
+                    continue
+                pages.append(path)
     return pages
 
 
@@ -627,24 +632,14 @@ def citations(graph: dict) -> list[str]:
     nobody can run is worse than no citation — it makes the door look closed — so
     the rule stays, with the graph that can answer it.
 
-    Two citation forms resolve: the prefixed `` `task <name>` `` and the bare
+    Check shell examples as well as the prefixed `` `task <name>` `` and the bare
     `` `<name>` `` when the token is task-shaped and rooted in a real namespace
     (`infra:deploy` reads as a task whether or not the writer typed the prefix).
     A wildcard shard resolves by its static prefix (`find:<word>` -> `find:*`),
     and docs/history is out of scope because superseded narrative is a record.
     """
-    names = set(graph["names"])
-    wildcards = [n for n in graph["names"] if "*" in n]
-    namespaces = {n.split(":", 1)[0] for n in names}
-
-    def resolves(name: str) -> bool:
-        if name in names:
-            return True
-        # Exact segment-wise parity with the report path's Resolver.wild_match:
-        # a wildcard covers exactly one non-empty segment in the same position —
-        # substring membership would let `find:` or a name merely containing the
-        # prefix pass for a citation nobody can run.
-        return any(wild_match(w, name) for w in wildcards)
+    resolver = graph["resolver"]
+    namespaces = {n.split(":", 1)[0] for n in resolver.names}
 
     unknown = []
     for page in _doc_pages():
@@ -653,7 +648,10 @@ def citations(graph: dict) -> list[str]:
                 text = fh.read()
         except OSError:
             continue
-        for segment in text.split("`"):
+        commands = []
+        for block in re.findall(r"^```(?:bash|sh|shell)\n(.*?)^```", text, re.M | re.S):
+            commands.extend(re.findall(r"^\s*(task [^\n]+)", block, re.M))
+        for segment in text.split("`") + commands:
             if segment.startswith("task "):
                 match = re.match(r"task\s+(\S+)", segment)
                 if not match:
@@ -668,7 +666,8 @@ def citations(graph: dict) -> list[str]:
                     continue
                 if "[" in name or "]" in name or "=" in name:
                     continue
-                if not re.match(r"^[a-z0-9][a-z0-9:_.-]*\*?$", name):
+                name = re.sub(r"(?<=:)<[\w-]+>", "*", name)
+                if not re.fullmatch(r"[a-z0-9][a-z0-9:_.-]*\*?", name):
                     continue
             elif BARE_TOKEN.match(segment.strip()):
                 name = segment.strip()
@@ -676,7 +675,7 @@ def citations(graph: dict) -> list[str]:
                     continue
             else:
                 continue
-            if not resolves(name) and name not in unknown:
+            if not resolver.resolves(name) and name not in unknown:
                 unknown.append(name)
     return unknown
 
@@ -698,7 +697,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(add_help=True)
     parser.add_argument(
         "mode",
-        choices=["report", "by-name", "names", "citations"],
+        choices=["report", "by-name", "names", "citations", "note-refs"],
         nargs="?",
         default="report",
     )
@@ -707,6 +706,21 @@ def main() -> int:
     parser.add_argument("--root", default=ROOT)
     args = parser.parse_args()
     ROOT = os.path.abspath(args.root)
+    if args.mode == "note-refs":
+        try:
+            data = json.load(sys.stdin)
+            if not isinstance(data["issues"], list) or not isinstance(data["byTask"], dict):
+                raise ValueError("expected issues list and byTask index")
+            graph = build()
+        except (OSError, KeyError, TypeError, ValueError, SystemExit) as exc:
+            die(f"could not read notes or task graph: {exc}", 2)
+        issues = data["issues"]
+        for task, ids in data["byTask"].items():
+            if task and not graph["resolver"].resolves(task):
+                issues.extend(f"{note}: refs.tasks names unknown task '{task}'" for note in ids)
+        for issue in issues:
+            print(f"BAD   agents-notes  {issue}")
+        return int(bool(issues))
     graph = build()
     if args.mode == "citations":
         unknown = citations(graph)

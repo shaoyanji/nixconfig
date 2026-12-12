@@ -128,7 +128,8 @@
         ++ [""]
       )
       |> builtins.head;
-  in {inherit fields body bodyFirst lines;};
+    fenced = (builtins.head lines |> trim) == "---" && builtins.length fm + 2 <= builtins.length lines;
+  in {inherit fields body bodyFirst lines fenced;};
 
   readSkill = name: let
     text = (rootFor name) + "/${name}/SKILL.md" |> builtins.readFile;
@@ -138,15 +139,20 @@
     version = (p.fields.version or "0.0.0") |> trim |> unquote;
     tags = (p.fields.tags or "") |> parseList;
     platforms = (p.fields.platforms or "") |> parseList;
+    related = (p.fields.related_skills or "") |> parseList;
     lineCount = p.lines |> builtins.length;
     truthLines = p.body |> lib.filter (l: (l |> trim) |> lib.hasPrefix "Truth:");
     truthRefs = truthRefsOf truthLines;
     truthBroken = truthBrokenOf truthRefs;
   in {
-    inherit name description version tags platforms lineCount;
+    inherit name description version tags related lineCount;
+    platforms =
+      if platforms == []
+      then ["linux"]
+      else platforms;
     # The parsed body lines (`p.body`), for a gate that has to read the markdown
     # itself — currently the task-mirror check. `index` does not project it.
-    inherit (p) body;
+    inherit (p) body fenced;
     declaredName = declared;
     path = relPathFor name;
     source = sourceKindFor name;
@@ -169,12 +175,15 @@
     |> builtins.listToAttrs;
 
   issueFor = s:
-    lib.optional (s.declaredName != s.name)
+    lib.optional (!s.fenced) "frontmatter: expected opening and closing --- fences"
+    ++ lib.optional (s.declaredName != s.name)
     "name: '${s.declaredName}' does not match directory '${s.name}' (agent discovery uses the directory)"
     ++ lib.optional (s.declaredName == "")
     "name: missing"
     ++ lib.optional (s.description == "")
     "description: missing"
+    ++ lib.optional (builtins.elem s.name s.related) "related_skills: cannot link to itself"
+    ++ (s.related |> lib.filter (name: !(builtins.elem name dirs)) |> map (name: "related_skills: unknown skill '${name}'"))
     ++ lib.optional ((s.description |> builtins.stringLength) > 240)
     "description: ${s.description |> builtins.stringLength |> toString} chars > 240 (it is a routing hint, not a summary)"
     ++ lib.optional ((s.description |> builtins.stringLength) < 10 && s.description != "")

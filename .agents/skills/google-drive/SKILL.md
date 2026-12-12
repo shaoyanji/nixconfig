@@ -8,7 +8,7 @@ platforms: [linux]
 metadata:
   hermes:
     tags: [rclone, google-drive, oauth, tailscale-funnel]
-    related_skills: [infra]
+    related_skills: [calendar]
 ---
 
 # google-drive

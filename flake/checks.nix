@@ -824,7 +824,14 @@ lib.genAttrs systems.work (
               ${lib.concatStringsSep "\n  " agentsNotesCtl.issues}
           ''
         else
-          pkgs.runCommand "agents-notes-schema" {} ''
+          pkgs.runCommand "agents-notes-schema" {
+            nativeBuildInputs = [pkgs.python3 pkgs.yq-go];
+            refs = builtins.toJSON {inherit (agentsNotesCtl) byTask issues;};
+            passAsFile = ["refs"];
+          } ''
+            ln -s ${../Taskfile.yml} Taskfile.yml
+            ln -s ${../taskfiles} taskfiles
+            python3 ${../scripts/task/lib/taskfile_graph.py} note-refs --root . < "$refsPath"
             echo "AGENTS.nix OK: ${toString agentsNotesCtl.counts.total} notes (${toString agentsNotesCtl.counts.open} open, ${toString agentsNotesCtl.counts.leaves} leaves)"
             touch $out
           '';

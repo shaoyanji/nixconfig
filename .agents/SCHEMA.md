@@ -55,7 +55,7 @@ TOON never becomes the record of machine state — the ledger, a flake output an
 an API body stay JSON/JSONL. It does carry what an agent consumes and emits, and
 the converter is the only thing allowed to format it: hand-written JSON, YAML or
 `[n]` counts are where tabs, quotes and row totals get mangled. That split is
-[[flake/policies.nix#agent-boundary-is-toon]] (`master-toon` skill).
+[[flake/policies.nix#agent-boundary-is-toon]].
 
 ### Rules are predicates, not prose
 
@@ -125,7 +125,7 @@ platforms: [linux]              # optional (default [linux] → warning)
 metadata:
   hermes:
     tags: [nix, eval]           # optional; drives `.#agentSkills.byTag`
-    related_skills: [task-plane]
+    related_skills: [checks]    # optional; other names in .#agentSkills.skills
 ---
 ```
 
@@ -157,7 +157,7 @@ Validate with:
 
 ```bash
 nix eval .#agentSkills.count                 # 1.2 s, no host eval
-nix build .#checks.x86_64-linux.skills-schema -L
+task ops:skills:check
 ```
 
 ## 5. Experiment lifecycle, and its lineage
@@ -214,7 +214,7 @@ Read the answer by status, not by relevance alone:
   than adding a second leaf beside it.
 
 Authoring contract, field rules, and verification live in `lib/agents-notes.nix`
-and `checks.<system>.agents-notes-schema` (`task ops:notes:near`).
+and `checks.<system>.agents-notes-schema` (`task checks:notes`).
 
 ## 6. Anti-pollution checklist (before adding a paragraph)
 
@@ -240,11 +240,11 @@ and `checks.<system>.agents-notes-schema` (`task ops:notes:near`).
 1. **Repository root** is `~/Documents/nixconfig` (on `frieren` a symlink into `/Volumes/data`):
    `readlink -f` first, since a Home Manager-owned path is a read-only store copy that reports the
    active generation.
-2. **`~/Taskfile.yml` is decrypted, not authored** (`modules/secrets/DE-Taskfile.yaml`; every
-   `infra:rebuild:*` decrypts it). Keep it a pure forwarder: a duplicate task name makes task reject the
-   file (203), a `NIX_CONFIG` line breaks every `nix` call. Declarative ownership is open work
+2. **Home Manager installs `~/Taskfile.yml`** from `modules/user/task-shim.yml` for fleet users.
+   Keep it a pure forwarder to the checkout and verify with `task checks:task-shim:test`
    (`AGENTS.nix` note `taskfile-plane-handmade`).
-3. **Guidance is materialized:** `~/.agents/` holds the skills and deploy notes; the host card is
+3. **Guidance is materialized:** `~/.agents/` holds skills, README and schema. Read deploy notes
+   in the checkout under `.agents/deploy/`. The host card is
    `.#homeAgents.<host>` (`lib/home-agents.nix`), linked to `~/AGENTS.md` by activation.
 4. **Docs are compiled:** one pure projection per artifact, nothing generated committed
    [[flake/policies.nix#generated-not-tracked]], and a rendered surface compiled from one registry rather

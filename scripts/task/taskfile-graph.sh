@@ -99,6 +99,20 @@ if [ "$cite_fixture_got" != "$cite_fixture_want" ]; then
   fixture_fail=1
 fi
 
+# Exercise note validation against the same wildcard fixture as the docs gate.
+note_status=0
+compile note-refs --root tests/taskfile-graph >"$work/notes" <<'JSON' || note_status=$?
+{"issues":[],"byTask":{"fine":["exact"],"fan:speed":["valid"],"fan:":["empty"],"ghost:nowhere":["stale"]}}
+JSON
+if [ "$note_status" != 1 ] || ! diff -u - "$work/notes" <<'EXPECTED'
+BAD   agents-notes  empty: refs.tasks names unknown task 'fan:'
+BAD   agents-notes  stale: refs.tasks names unknown task 'ghost:nowhere'
+EXPECTED
+then
+  echo "taskfile-graph: note reference fixture failed" >&2
+  fixture_fail=1
+fi
+
 # --- the oracle: go-task's own name set ---------------------------------------
 jq -r '.names[]' "$work/report.json" | sort >"$work/nix"
 drift=0

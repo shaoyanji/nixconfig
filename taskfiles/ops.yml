@@ -852,15 +852,15 @@ tasks:
   ops:notes:
     desc: List AGENTS.nix notes or find the ones near an intent (STATUS=, KIND=, CLAIM=, EVIDENCE=)
     summary: >
-      The human surface over `.?submodules=1#agentsNotes.json` (lib/agents-notes.nix). No args
-      lists every note; STATUS=, KIND=, CLAIM= and EVIDENCE= filter; FORMAT=json
+      The human surface over `.?submodules=1#agentsNotes` (lib/agents-notes.nix). No args
+      lists every note in TOON; FORMAT=text prints a table. STATUS=, KIND=, CLAIM= and EVIDENCE= filter; FORMAT=json
       emits records, FORMAT=line one `k=v` line.
       A note with refs is distilled, a leaf carries its intent in prose. Starting something
       not in the repo yet? `ops:notes:near Q=<intent>` ranks notes against it with each one's
-      lineage. Author or promote with the `agents-notes` skill: a note graduates by gaining
+      lineage. Follow .agents/SCHEMA.md: a note graduates by gaining
       `refs.modules` and its gate task, never by becoming a markdown file.
     cmds:
-      - FORMAT="{{.FORMAT | default ""}}" bash scripts/task/notes.sh list "{{.STATUS | default ""}}" "{{.KIND | default ""}}" "{{.CLAIM | default ""}}" "{{.EVIDENCE | default ""}}"
+      - FORMAT={{.FORMAT | default "toon" | shellQuote}} bash scripts/task/notes.sh list {{.STATUS | default "" | shellQuote}} {{.KIND | default "" | shellQuote}} {{.CLAIM | default "" | shellQuote}} {{.EVIDENCE | default "" | shellQuote}}
 
   ops:notes:claims:
     desc: How the notes distribute over claim kinds and their evidence tier
@@ -871,7 +871,7 @@ tasks:
       `DELIVERED` is a status, not a proof. FORMAT=json emits the same data. Costs
       jq over the cached document, so it needs no eval beyond the one it already reads.
     cmds:
-      - FORMAT="{{.FORMAT | default ""}}" bash scripts/task/notes.sh claims
+      - FORMAT={{.FORMAT | default "toon" | shellQuote}} bash scripts/task/notes.sh claims
 
   ops:notes:show:
     desc: Print one AGENTS.nix note (ID= required)
@@ -880,7 +880,7 @@ tasks:
       hosts/modules/tasks/docs it affects, related notes and the body.
       FORMAT=json emits the note object.
     cmds:
-      - FORMAT="{{.FORMAT | default ""}}" bash scripts/task/notes.sh show "{{.ID | default ""}}"
+      - FORMAT={{.FORMAT | default "toon" | shellQuote}} bash scripts/task/notes.sh show {{.ID | default "" | shellQuote}}
 
   ops:notes:host:
     desc: Print the notes that affect HOST (HOST= required)
@@ -888,7 +888,7 @@ tasks:
       Reads the compiled byHost index. An empty answer is a valid answer: no
       note claims that host. HOST is required.
     cmds:
-      - FORMAT="{{.FORMAT | default ""}}" bash scripts/task/notes.sh host "{{.HOST | default ""}}"
+      - FORMAT={{.FORMAT | default "toon" | shellQuote}} bash scripts/task/notes.sh host {{.HOST | default "" | shellQuote}}
 
   ops:notes:module:
     desc: Print the notes that reference a repository path (PATH= required)
@@ -897,7 +897,7 @@ tasks:
       the reverse of the module -> notes edge, so "why does this file look like
       this" becomes one query. An unknown path prints an empty list.
     cmds:
-      - FORMAT="{{.FORMAT | default ""}}" bash scripts/task/notes.sh module "{{.PATH | default ""}}"
+      - FORMAT={{.FORMAT | default "toon" | shellQuote}} bash scripts/task/notes.sh module {{.PATH | default "" | shellQuote}}
 
   ops:notes:task:
     desc: Print the notes that reference TASK (TASK= required)
@@ -905,7 +905,7 @@ tasks:
       TASK is a taskfile task name (e.g. ops:health). Useful before changing or
       deleting a task: the notes explain why it exists.
     cmds:
-      - FORMAT="{{.FORMAT | default ""}}" bash scripts/task/notes.sh task "{{.TASK | default ""}}"
+      - FORMAT={{.FORMAT | default "toon" | shellQuote}} bash scripts/task/notes.sh task {{.TASK | default "" | shellQuote}}
 
   ops:notes:near:
     desc: Rank the notes near an intent (Q= required) — the novel-task entry
@@ -915,13 +915,12 @@ tasks:
       id/title/summary/refs (strong) plus a body substring (weak). Every hit prints
       `match n/total` and its lineage + refs, so "has this been tried?" arrives with
       the note it came from and the task that proves it. LIMIT= defaults to 8;
-      FORMAT=json emits the ranking. ~1 s: one eval plus jq, no cache — a stale note
-      index is worse than a second. An empty answer is a real answer: nothing in the
-      design record is near this intent.
+      FORMAT=json emits the ranking. The cache key includes HEAD and the working
+      tree diff. An empty result means no note matches this intent.
     requires:
       vars: [Q]
     cmds:
-      - FORMAT="{{.FORMAT | default ""}}" bash scripts/task/notes.sh near "{{.Q}}" "{{.LIMIT | default 8}}"
+      - FORMAT={{.FORMAT | default "toon" | shellQuote}} bash scripts/task/notes.sh near {{.Q | shellQuote}} {{.LIMIT | default "8" | shellQuote}}
 
   ops:notes:lineage:
     desc: Print a note's design provenance in both directions (ID= required)
@@ -936,7 +935,7 @@ tasks:
     requires:
       vars: [ID]
     cmds:
-      - FORMAT="{{.FORMAT | default ""}}" bash scripts/task/notes.sh lineage "{{.ID}}"
+      - FORMAT={{.FORMAT | default "toon" | shellQuote}} bash scripts/task/notes.sh lineage {{.ID | shellQuote}}
 
   ops:notes:doc:
     desc: Print the notes that reference DOC (DOC= required)
@@ -948,7 +947,7 @@ tasks:
     requires:
       vars: [DOC]
     cmds:
-      - FORMAT="{{.FORMAT | default ""}}" bash scripts/task/notes.sh doc "{{.DOC}}"
+      - FORMAT={{.FORMAT | default "toon" | shellQuote}} bash scripts/task/notes.sh doc {{.DOC | shellQuote}}
 
   ops:notes:search:
     desc: Full-text search over AGENTS.nix notes (Q= required)
@@ -956,7 +955,7 @@ tasks:
       Case-insensitive substring match over id, title, summary and body. Use it
       for "why did we decide X"; use `ops:notes:host` / `:module` for structure.
     cmds:
-      - FORMAT="{{.FORMAT | default ""}}" bash scripts/task/notes.sh search "{{.Q | default ""}}"
+      - FORMAT={{.FORMAT | default "toon" | shellQuote}} bash scripts/task/notes.sh search {{.Q | default "" | shellQuote}}
 
   ops:qmd:sync:eisen:
     desc: Offload and synchronize QMD vector embeddings to Eisen via Wake-on-LAN

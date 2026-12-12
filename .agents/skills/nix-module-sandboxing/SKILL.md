@@ -1,6 +1,6 @@
 ---
 name: nix-module-sandboxing
-description: "Pick me when writing a NixOS module whose service writes to disk or shells out to a CLI under hardening: the parent-traversal, ProtectHome, ReadWritePaths and secret-owner traps that build green and fail on first start, plus the systemd-run probe that finds them without a redeploy."
+description: "Use when a hardened NixOS service writes files or runs a CLI. Check parent traversal, ProtectHome, ReadWritePaths and secret ownership with a systemd-run probe before deployment."
 version: 0.1.0
 author: Shaoyan Ji (shaoyanji)
 license: MIT
@@ -8,7 +8,7 @@ platforms: [linux]
 metadata:
   hermes:
     tags: ['nixos', 'systemd', 'sandboxing', 'permissions', 'modules']
-    related_skills: ['nixos-best-practices', 'nixos-deploy', 'prove-it-works']
+    related_skills: [checks]
 ---
 
 # Nix module sandboxing

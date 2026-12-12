@@ -8,7 +8,7 @@ platforms: [linux]
 metadata:
   hermes:
     tags: [browser, chrome, automation, agent-browser, llm-agents]
-    related_skills: ['nix-eval', 'agent-browser']
+    related_skills: []
 ---
 
 # `agent-browser` — headless browser automation for agents

@@ -18,6 +18,8 @@ beside the token, outside the closure.
 | :--- | :--- | :--- |
 | `hosts/vera/cloudflared-vera.service` | `/etc/systemd/system/cloudflared-vera.service` | the unit: user, `EnvironmentFile`, `tunnel run`, restart policy |
 | `hosts/vera/cloudflared-vera.service.d/hardening.conf` | `/etc/systemd/system/cloudflared-vera.service.d/hardening.conf` | the drop-in: empty capability set, `ProtectSystem=strict`, `AF_INET/AF_INET6/AF_UNIX` only |
+| `hosts/vera/vera-web.service` | `/etc/systemd/system/vera-web.service` | the origin: `busybox httpd` on `127.0.0.1:8080`, `User=nobody`, loopback bind only |
+| `hosts/vera/web/index.html` | `/srv/vera-web/index.html` | what the origin serves; a tunnel forwards a whole origin, not a path |
 
 Two facts about this host decide that shape, both measured on 2026-12-09. `/home/dev` is mode `0750`, so a system user cannot execute anything reached through `~/.nix-profile` — a transient unit pointed at the Nix profile binary failed `203/EXEC` under `DynamicUser=yes`. And the drop-in's full property set is compatible with the connector: run as `User=nobody` with `ProtectSystem=strict`, `ProtectHome=yes`, an empty `CapabilityBoundingSet`, `RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX` and `SystemCallFilter=@system-service`, cloudflared registered a QUIC connection to the edge (`location=dme05`, ICMP proxy disabled as expected).
 
@@ -108,7 +110,37 @@ points at the wrong port; a `530` means the DNS record is not on the tunnel.
   tunnel is opt-in per host, and `inventory.toml` records it as a `services` row
   with no port, because an outbound tunnel has none to declare.
 
-## PR 42 disposition (2026-12-12)
+## Enrolment record (2026-12-12)
+
+PR 42 merged as `bcfa934b`; the tunnel this page describes now exists, and the
+origin answers behind it. The steps below are the ones that were actually run,
+including the one this page had left as "dashboard or config".
+
+| Step | What happened |
+| :--- | :--- |
+| `cloudflared tunnel create vera` (lumi) | id `81aa641e-2c6a-4399-86a4-4b4da5f55588`, credentials at `~/.cloudflared/<id>.json`, minted from the `cfcertpem` secret |
+| `cloudflared tunnel route dns vera vera.bountystash.com` | proxied CNAME to `<id>.cfargotunnel.com`; the name did not exist before, so nothing was overwritten |
+| ingress, via `PUT /accounts/<acct>/cfd_tunnel/<id>/configurations` | `vera.bountystash.com → http://127.0.0.1:8080` plus a `http_status:404` catch-all. **A token-run tunnel is remotely managed** — a local `config.yml` would be ignored, so the rule has to live in the API. cloudflared logged `Updated to new configuration … version=0` on start |
+| token, `cloudflared tunnel token vera \| ssh …` | `/etc/cloudflared/vera.env`, `root:cloudflared`, `0640`, 194 bytes; carried as stdin on both hops, never argv |
+| origin | `/srv/vera-web/index.html` + `vera-web.service` (`busybox httpd -f -p 127.0.0.1:8080`) |
+
+Verification, all measured on vera unless stated:
+
+1. `journalctl -u cloudflared-vera` — four `Registered tunnel connection`
+   events (QUIC, `hel01` and `waw03`), precheck `Environment is healthy`.
+2. `curl -sS https://vera.bountystash.com/` from outside — `HTTP/2 200`, body
+   `<title>vera</title>`; `/nope` answers `404` from the catch-all rule.
+3. `ss -tlnp` on vera still lists only `sshd` on `:22` publicly, plus the
+   loopback origin on `127.0.0.1:8080`. `ufw` stays inactive: the tunnel is
+   outbound and opens nothing.
+
+One thing this page had wrong in prose: it offered "dashboard, or
+`cloudflared tunnel route` if the ingress is managed in the config instead".
+For a tunnel created with `cloudflared tunnel create` and run with its token,
+there is no local config — the ingress is the remote configuration, and the API
+is the reproducible way to set it.
+
+### Triage of PR 42, for the record
 
 **Verdict: land it after one mechanical resolution; do not rewrite the branch.**
 PR 42 (`vera: correct the four network notes to the measured tailnet facts`,

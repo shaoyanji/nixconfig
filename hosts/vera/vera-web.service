@@ -1,0 +1,53 @@
+# vera-web.service — the origin vera's Cloudflare tunnel forwards to.
+#
+# Installed by hand at /etc/systemd/system/vera-web.service, beside
+# cloudflared-vera.service, for the same reason: vera is outside the flake
+# (`inventory.toml [hosts.vera]`, kind = "external"), so no NixOS module carries
+# it. Procedure: docs/ops/vera-ingress.md
+#
+# busybox httpd is the whole server: Debian/Ubuntu ships busybox at
+# /usr/bin/busybox, it is world-executable, and it serves a directory of static
+# files with no configuration. That matters on this host — /home/dev is mode
+# 0750, so anything reached through ~/.nix-profile cannot be exec'd by a system
+# user (the 203/EXEC trap that shaped cloudflared-vera.service).
+#
+# The bind is loopback only. The tunnel is outbound, cloudflared dials the edge
+# and forwards back down that connection, so this port must never be reachable
+# from outside the guest — `ss -tlnp` on vera shows sshd on :22 and nothing else
+# public.
+[Unit]
+Description=Static web origin for vera.bountystash.com (loopback :8080)
+Documentation=https://github.com/shaoyanji/nixconfig/blob/main/docs/ops/vera-ingress.md
+After=network.target
+
+[Service]
+Type=simple
+User=nobody
+Group=nogroup
+ExecStart=/usr/bin/busybox httpd -f -p 127.0.0.1:8080 -h /srv/vera-web
+Restart=always
+RestartSec=3
+
+# The document root is a directory of static files; nothing here writes, binds,
+# or configures anything.
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0022
+MemoryMax=64M
+TasksMax=32
+
+[Install]
+WantedBy=multi-user.target

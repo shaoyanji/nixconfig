@@ -60,6 +60,9 @@ UA = (
 # it out of the profile; an empty value turns the fallback off.
 BROWSER_CMD = os.environ.get("JOBSEARCH_BROWSER", "agent-browser")
 BROWSER_SETTLE = 4.0
+STEPSTONE_QUERIES = "devops,platform,sre,cloud,infrastructure,kubernetes"
+STEPSTONE_CITIES = "Berlin,Muenchen,Hamburg,Koeln"
+STEPSTONE_DEPTH = 2
 
 LANE = re.compile(
     r"(devops|dev[ -]ops|\bsre\b|site[ -]reliab|platform[ -]?(engineer|infra|operations)"
@@ -601,7 +604,7 @@ def wall_reason(page: str) -> str:
 def parse_boards(
     boards: set[str],
     stepstone_searches: list[tuple[str, str]],
-    stepstone_depth: int = 1,
+    stepstone_depth: int = STEPSTONE_DEPTH,
     jobsch_depth: int = 2,
     linkedin_searches: list[tuple[str, str]] | None = None,
     linkedin_depth: int = 1,
@@ -1083,6 +1086,9 @@ def self_test() -> int:
           ["nix", "shell", "-c", "agent-browser"])
     check("browser: an empty setting turns the fallback off", browser_argv(""), [])
     check("browser: whitespace is not a command", browser_argv("   "), [])
+    check("stepstone: depth two is the default", STEPSTONE_DEPTH, 2)
+    check("stepstone: Hamburg and Koeln ride the default cities",
+          all(city in STEPSTONE_CITIES.split(",") for city in ("Hamburg", "Koeln")), True)
     print(f"{total - failures}/{total} passed")
     return 1 if failures else 0
 
@@ -1095,9 +1101,9 @@ def main() -> int:
     ap.add_argument("--max-age", type=int, default=7, help="days a posting may be old")
     ap.add_argument("--limit", type=int, default=25, help="employers to report")
     ap.add_argument("--boards", default="germantechjobs,weworkremotely,remoteok,berlinstartupjobs,stepstone,arbeitnow,jobsch")
-    ap.add_argument("--stepstone-queries", default="devops,platform,sre,cloud,infrastructure,kubernetes")
-    ap.add_argument("--stepstone-cities", default="Berlin,Muenchen,Hamburg,Koeln")
-    ap.add_argument("--stepstone-depth", type=int, default=1, help="pages per query/city (26 cards each)")
+    ap.add_argument("--stepstone-queries", default=STEPSTONE_QUERIES)
+    ap.add_argument("--stepstone-cities", default=STEPSTONE_CITIES)
+    ap.add_argument("--stepstone-depth", type=int, default=STEPSTONE_DEPTH, help="pages per query/city (26 cards each)")
     ap.add_argument("--jobsch-depth", type=int, default=2, help="pages per jobs.ch query (22 cards each)")
     ap.add_argument("--linkedin-queries", default="devops,sre,platform engineer,infrastructure engineer")
     ap.add_argument("--linkedin-locations", default="Germany,Switzerland,Austria,Netherlands")

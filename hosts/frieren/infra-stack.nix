@@ -383,18 +383,25 @@
     # --- STEP 2: System One Decision Triage (Julia-1 & Laya) ---
     echo "=== [$(date)] Step 2: Running System One Decision Triage (Julia-1) ==="
     # TOON on disk, one decode, structural count. A grep here reported 0 on any reformatting, which reads as "no TIER 1 repairs" and decides nothing.
+    # The engine prints a human banner (`=== System Health Triage using Model: ... ===`)
+    # before its JSON, so a raw pipe into `toon -e` exited 1 and left a 0-byte file
+    # every night — measured 2026-12-12, when the audit reported "0 immediate items"
+    # while the engine's own payload carried one TIER_1. Strip to the first `{`, count
+    # from the JSON itself (not the TOON round trip), and never let a parse failure
+    # look like a clean zero. Gate: task checks:audit:pipeline.
     TRIAGE_TOON="/tmp/systemone-system-triage.toon"
+    TRIAGE_JSON="/tmp/systemone-system-triage.json"
     TIER1_COUNT=0
     if command -v systemone-decision >/dev/null 2>&1; then
-      systemone-decision --model julia-1 triage-system "$SYSTEM_FILE" 2>/dev/null \
-        | ${pkgs.llm-agents.toon}/bin/toon -e > "$TRIAGE_TOON" 2>/dev/null || true
-      if [ -s "$TRIAGE_TOON" ]; then
-        TIER1_COUNT=$(${pkgs.llm-agents.toon}/bin/toon -d < "$TRIAGE_TOON" 2>/dev/null \
-          | ${pkgs.jq}/bin/jq '[.. | objects | select(.protocol? == "TIER_1_IMMEDIATE_REPAIR")] | length' 2>/dev/null || echo 0)
+      if systemone-decision --model julia-1 triage-system "$SYSTEM_FILE" 2>/dev/null \
+           | ${pkgs.gnused}/bin/sed -n '/^{/,$p' > "$TRIAGE_JSON" \
+         && ${pkgs.jq}/bin/jq -e '.items' "$TRIAGE_JSON" >/dev/null 2>&1; then
+        TIER1_COUNT=$(${pkgs.jq}/bin/jq '[.. | objects | select(.protocol? == "TIER_1_IMMEDIATE_REPAIR")] | length' "$TRIAGE_JSON")
+        ${pkgs.llm-agents.toon}/bin/toon -e < "$TRIAGE_JSON" > "$TRIAGE_TOON" 2>/dev/null || true
+        echo "System One System Triage: Evaluated scorecard with $TIER1_COUNT potential TIER 1 immediate repair item(s)."
       else
-        echo "=== [$(date)] WARN: triage produced no decodable TOON; TIER 1 count stays 0 ===" >&2
+        echo "=== [$(date)] WARN: triage produced no parseable JSON; TIER 1 count stays 0 and is NOT a clean result ===" >&2
       fi
-      echo "System One System Triage: Evaluated scorecard with $TIER1_COUNT potential TIER 1 immediate repair item(s)."
     fi
 
     # The cascade runs weekly, on FORCE_RUN, or on a recorded failure. Why:

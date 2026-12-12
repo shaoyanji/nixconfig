@@ -3860,6 +3860,19 @@ tasks:
       - echo "=========================================="
       - task envs:audit
 
+  checks:audit:pipeline:
+    desc: "[gate] SYSTEM.md audit works end-to-end: timer, outcome, runner, triage"
+    summary: >
+      Four legs that each failed independently in production: the
+      agy-nightly-system timer is active, /var/lib/agy-system/last-run is a
+      fresh non-fallback outcome, the deployed runner strips the triage
+      engine's human banner before `toon -e` (a 0-byte TOON read as "0 TIER 1
+      items" every night until 2026-12-12), and the engine's payload survives
+      the toon encode/decode round trip. Run as the primary user; it reads the
+      user timer and writes nothing.
+    cmds:
+      - bash scripts/task/system-audit-check.sh
+
   checks:audit:system:
     desc: Trigger comprehensive system health audit on SYSTEM.md on-demand (FORCE_RUN=1)
     summary: >

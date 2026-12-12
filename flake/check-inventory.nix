@@ -15,6 +15,7 @@
     "checks:apps-send:test" = "leaf";
     "checks:apps:vendors" = "leaf";
     "checks:apps:vendors:test" = "leaf";
+    "checks:audit:pipeline" = "leaf";
     "checks:audit:system" = "leaf";
     "checks:blast" = "leaf";
     "checks:boot" = "host";

@@ -106,6 +106,15 @@
   # --- frontmatter ----------------------------------------------------------
   # The schema is deliberately a *subset* of YAML: `key: value` lines between
   # the first two `---` fences, optional indentation, no nested mappings.
+  stripComment = value: let
+    wrapped = builtins.match ''("([^"\\]|\\.)*"|'([^']|'{2})*'|[[][^]]*[]])([[:space:]]+#.*)?'' value;
+  in
+    if wrapped != null
+    then builtins.head wrapped
+    else if lib.hasPrefix "#" value
+    then ""
+    else builtins.head (builtins.split "[[:space:]]+#" value);
+
   parse = text: let
     lines = text |> lib.splitString "\n";
     fm = lines |> dropN 1 |> takeUntil (l: (l |> trim) == "---");
@@ -118,7 +127,7 @@
         in
           if m == null
           then acc
-          else acc // {"${m |> builtins.head}" = builtins.elemAt m 1;}
+          else acc // {"${m |> builtins.head}" = stripComment (builtins.elemAt m 1);}
       ) {};
     body = lines |> dropN (fm |> builtins.length |> (n: n + 2));
     bodyFirst =

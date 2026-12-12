@@ -119,7 +119,7 @@ indistinguishable from an oversight.
 ```yaml
 ---
 name: matcher-of-directory      # required; must equal the directory name
-description: ≤240 chars, a routing hint: what it does + when to pick it
+description: "≤240 chars, a routing hint: what it does + when to pick it"
 version: 0.1.0                  # optional (default 0.0.0 → warning)
 platforms: [linux]              # optional (default [linux] → warning)
 metadata:

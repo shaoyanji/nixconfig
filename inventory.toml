@@ -1830,8 +1830,14 @@ traits = ["microvm", "canary", "ephemeral", "sandbox", "on-demand"]
 
 [panes]
 host = "delphi"
-session = "agents"
+session = "0"
 workdir = "~/Documents/nixconfig"
+
+# Measured 2026-12-12 16:07 UTC on delphi after the 06:33 reboot: the operator
+# rebuilt the control session as tmux's default session `0` and defined this
+# five-window arrangement in the agy lane: 1 freebuff, 2 local devin, 3 agy,
+# 4 lumi, 5 vera. Keep those lane numbers stable; do not renumber the remote
+# windows back into holes left by the pre-reboot roster.
 
 [[panes.windows]]
 window = 1
@@ -1839,19 +1845,39 @@ name = "freebuff"
 agent = "freebuff"
 host = "delphi"
 command = 'nu -c freebuff'
+note = "Measured 2026-12-12 16:07 UTC on delphi: session 0 window 1 is a live local freebuff lane, cwd ~/Documents/nixconfig."
 
 [[panes.windows]]
 window = 2
+name = "devin-local"
+agent = "devin"
+host = "delphi"
+command = 'nu -c "devin -c"'
+note = "Measured 2026-12-12 16:07 UTC on delphi: session 0 window 2 is the operator-declared local devin lane. This supersedes the pre-reboot duplicate local-devin rows at windows 4 and 6."
+
+[[panes.windows]]
+window = 3
+name = "agy"
+agent = "agy"
+host = "delphi"
+command = 'nu -c "agy --dangerously-skip-permissions --continue"'
+# The lane is present even when the model answers that its individual quota is
+# spent: that is a metered answer inside the lane, not proof the window is absent.
+absent = false
+note = "Measured 2026-12-12 16:07 UTC on delphi: session 0 window 3 is the operator-declared agy orchestration lane. At 17:04 local its capture carried an individual-quota reset message while a telescoping pane-poll timer remained live; the process was still antigravity-cli."
+
+[[panes.windows]]
+window = 4
 name = "lumi-devin"
 agent = "devin"
 host = "lumi"
 session = "lumi-agen0"
 remote_window = 0
 command = 'devin -c'
-note = "Measured 2026-12-05 17:45: delphi window 2 runs `ssh lumi` and lands on lumi-agen0:0 (devin, BUSY); the local window is named `ssh`, and the remote window index is 0."
+note = "Measured 2026-12-12 16:07 UTC on delphi: session 0 window 4 is `ssh lumi` attached to remote tmux lumi-agen0 window 0, running devin. This supersedes the pre-reboot row that put lumi-devin at window 2."
 
 [[panes.windows]]
-window = 3
+window = 5
 name = "vera-free-pi"
 agent = "free-pi"
 host = "vera"
@@ -1859,59 +1885,9 @@ session = "redeem"
 remote_window = 0
 dir = "/home/dev"
 command = 'nix shell nixpkgs#nodejs_22 -c npx -y free-pi-cli --redeem QWEN4'
-# PRESENT as of 2026-12-05 17:45, and no longer the claude lane this row named
-# from f6b4930c: the live window is `ssh vera` attached to tmux session `redeem`
-# window 0, running free-pi-cli. claude is still installed on vera and still
-# unauthenticated (the same 464-byte ~/.claude.json stub, no credentials), and
-# vera carries no tmux session 0 at all, so a rebuild that created session `0`
-# would attach an agent that cannot answer. The jump is no longer the only
-# path: tailscaled is active+enabled on vera and 100.114.16.46 answers ssh
-# directly (measured 2026-12-10 — `tailscale status` on delphi shows vera
-# active/direct), so the lumi hop now exists for the rbw credential plane,
-# not for reachability. The declared ProxyCommand through lumi still answers.
-
-note = "Measured 2026-12-05 17:45 from delphi: window 3 runs `ssh vera` (ProxyCommand through lumi's `lt ssh proxy`), vera answers hostname vera-elven-goddess as user dev, and the pane is attached to tmux `redeem:0` (bash, cwd /home/dev) running `nix shell nixpkgs#nodejs_22 -c npx -y free-pi-cli --redeem QWEN4`; the lane's checkout is /home/dev/nixconfig-26-11. Re-measured the earlier block: claude 2.1.319 is at /usr/local/bin/claude, ~/.claude.json is still the 464-byte stub, ~/.credentials.json and ~/.codex/auth.json are absent. The declared path still resolves: lumi resolves vera-elven-goddess.lt.internal and ssh to it prints vera-elven-goddess."
-
-[[panes.windows]]
-window = 4
-name = "devin"
-agent = "devin"
-host = "delphi"
-command = 'nu -c "devin -c"'
-
-[[panes.windows]]
-window = 5
-name = "agy"
-agent = "agy"
-host = "delphi"
-command = 'nu -c "agy --dangerously-skip-permissions --continue"'
-# LIVE as of 2026-12-06 02:10: window 5 is attached and agy answers — the
-# 2026-12-05 individual-quota block no longer holds, so the lane is present. Its
-# turns are metered against the Google AI Pro trial, and a refused turn is now a
-# quota answer, not a reason to publish the lane absent. The invariant is that a
-# present lane carries no absent_reason and no metering block (lib/inventory.nix
-# asserts it), so the quota history lives in this comment and in the ledger row
-# nixconfig:agy-quota-blocked-2026-12-05.
-absent = false
-note = "Measured 2026-12-06 02:10 on delphi: `tmux list-windows -t =agents` lists 1-5 with window 5 `agy`, and the pane sits IDLE at its composer on Google AI Pro · Trial / Gemini 4 Hydrogen (low) after a completed turn (24.2s thought, 5 tool commands, the lumi session vacuum and the nixconfig:nas-tidy-2026-12-06 start row). `agy --version` answers 1.5.24 on PATH while the running window process is antigravity-cli 1.5.25. The 2026-12-05 17:45 measurement (no window 5, quota spent) is superseded."
-
-[[panes.windows]]
-window = 6
-name = "devin-local"
-agent = "devin"
-host = "delphi"
-command = 'nu -c "devin -c"'
-note = "Measured 2026-12-09 22:00 on delphi: `tmux list-windows -t agents` shows window 6 with pane_current_command `devin` (pid live), a second local devin lane beside window 4 — the roster stopped at 5, so pane-watch reported it from the capture alone with no declared lane behind it."
-
-[[panes.windows]]
-window = 7
-name = "nu"
-agent = "shell"
-host = "delphi"
-command = 'nu'
-absent = true
-absent_reason = "not an agent lane: a plain nu shell the operator uses for one-off commands; no model answers here, so a steward must never nudge it"
-note = "Measured 2026-12-09 22:00 on delphi: window 7 pane_current_command is `nu` with no agent process above it. Declared so the roster covers every live window and the shell reads as a deliberate absent, not an undetected drift."
+# Vera is directly reachable over tailscale at 100.114.16.46; the old lumi hop
+# remains credential-plane history, not the transport this roster compiles.
+note = "Measured 2026-12-12 16:07 UTC on delphi: session 0 window 5 is `ssh vera` attached to remote tmux session redeem window 0, with the free-pi/dev lane visible on vera. This supersedes the pre-reboot row that put vera-free-pi at window 3."
 
 # ------------------------------------------------------------------------------
 # REPOSITORIES OUTSIDE THIS TREE

@@ -99,6 +99,11 @@
     fsType = "none";
     options = ["bind" "x-systemd.requires=srv-public.mount"];
   };
+  fileSystems."/srv/data/software/models" = {
+    device = "/srv/models";
+    fsType = "none";
+    options = ["bind" "x-systemd.requires=srv-data.mount"];
+  };
 
   nixpkgs.hostPlatform = lib.mkDefault "x86_64-linux";
   hardware.cpu.intel.updateMicrocode = lib.mkDefault config.hardware.enableRedistributableFirmware;

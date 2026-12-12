@@ -8,7 +8,7 @@ platforms: [linux]
 metadata:
   hermes:
     tags: [voice, tts, stt, parakeet, qwen3-tts]
-    related_skills: [stt, eisen-status]
+    related_skills: [stt]
 ---
 
 # voice-loop

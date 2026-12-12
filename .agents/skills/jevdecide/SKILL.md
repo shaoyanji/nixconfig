@@ -8,7 +8,7 @@ platforms: [linux, macos]
 metadata:
   hermes:
     tags: [jev, decision, routing, gating, triage, eisen]
-    related_skills: [router, task-plane]
+    related_skills: [router]
 ---
 
 # jevdecide — the decision lane

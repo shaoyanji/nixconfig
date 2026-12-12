@@ -227,7 +227,7 @@ tasks:
       # large host, not the 961 MiB machines this sweep also runs on.
       - task: checks:kernel:collision:test
       - task: checks:kernel:collision
-      - bash scripts/task/checks-compile.sh task-list inventory-schema inventory-hosts inventory-chain-features inventory-modules knobs registry-schema site-assets policies
+      - bash scripts/task/checks-compile.sh task-list inventory-schema inventory-hosts inventory-chain-features inventory-modules knobs registry-schema site-assets skills-schema policies
       # Derivation-backed, so it sits in the serial leg, not the parallel deps:
       # it builds both site outputs (store-warm after the first run) and writes
       # the /tmp out-links `matt:cv:check` reuses. Before `entry`, which owns
@@ -757,32 +757,22 @@ tasks:
       collision class the note measured. Live: `$HOME/Taskfile.yml`, when present,
       must be the declared store symlink or a byte-identical copy of the shipped
       shim (a declaration before its switch), and `task --list` in $HOME must
-      work; a copy that differs makes this task exit 1. Absent, this leg is
-      skipped (no host serves the module).
+      work. A broken link or different content fails. A missing entry skips the live leg.
     cmds:
       - bash tests/task-shim/run.sh
       - cmd: |
           plane="$HOME/Taskfile.yml"
           shim="modules/user/task-shim.yml"
-          if [ ! -e "$plane" ]; then
-            echo "ok   live plane absent (no host serves the module)"
-          elif [ -L "$plane" ] && readlink "$plane" | grep -q '^/nix/store/'; then
+          if [ ! -e "$plane" ] && [ ! -L "$plane" ]; then
+            echo "skip live plane: $plane absent on this machine"
+          elif [ -f "$plane" ] && cmp -s "$shim" "$plane"; then
             ( cd "$HOME" && task --list >/dev/null 2>&1 ) || {
-              echo "FAIL live plane: the declared shim does not list repo tasks" >&2
+              echo "FAIL live plane: the shim does not list repo tasks" >&2
               exit 1
             }
-            echo "ok   live plane is the declared shim"
-          elif cmp -s "$shim" "$plane"; then
-            # The shim's own bytes, written before a switch replaced them: a
-            # declaration landing is not a live plane yet, and unchanged bytes
-            # carry no collision. A copy that differs is drift, below.
-            ( cd "$HOME" && task --list >/dev/null 2>&1 ) || {
-              echo "FAIL live plane: the pre-activation copy does not list repo tasks" >&2
-              exit 1
-            }
-            echo "ok   live plane is a pre-activation copy of the shim (a switch makes it the link)"
+            echo "ok   live plane matches the shipped shim"
           else
-            echo "FAIL live plane: $plane is hand-made and differs from $shim" >&2
+            echo "FAIL live plane: $plane is unreadable or differs from $shim" >&2
             exit 1
           fi
         silent: true
@@ -1157,8 +1147,8 @@ tasks:
       keys, dangling `task <name>` calls, include cycles, orphan shards,
       `internal: true`, MATCH arity, desc/summary budgets, and an exit code a
       summary promises but its script never emits. The name set must equal
-      `task --list-all --json`, the fixture must fire every bucket, and every
-      citation on a live docs page must resolve.
+      `task --list-all --json`, the fixture must fire every bucket, and citations
+      in AGENTS.md, .agents/ and live docs must resolve.
 
       Exit 0 = clean, 1 = violation or drift, 2 = unreadable. ~1 s, no eval.
     cmds:
@@ -1442,10 +1432,9 @@ tasks:
       The live ~/AGENTS.md must be the store symlink the flake declares
       (`nix eval --raw .#homeAgents.<host>`), never a hand-made copy: a copy
       shadows the generated preamble + host card + persona and drifts from
-      inventory.toml with nothing reading it. Absent, the leg is skipped (no
-      host serves the module); a declaration that will not resolve fails
-      closed. tests/home-agents/run.sh proves both failing shapes — a hand-made
-      file and a stale link — without nix. ~0.4 s, no build, no network.
+      inventory.toml with nothing reading it. A missing entry skips the live leg.
+      tests/home-agents/run.sh covers direct and two-hop links, stale and
+      dangling targets and hand-made copies without Nix.
     cmds:
       - bash tests/home-agents/run.sh
       - bash scripts/task/home-agents-plane-check.sh
@@ -1750,7 +1739,7 @@ tasks:
         if [ "$total" -lt "$req" ]; then
           echo "REFUSED: ${total} MiB RAM on this host, ${req} MiB required." >&2
           echo "Measured on frieren: 339.78 s, 6078.5 MiB peak, SIGKILL 137, 62% IO-stall." >&2
-          echo "Run instead:  task checks:quick  |  task checks:host:HOST=<host>  |  task checks:hosts" >&2
+          echo "Run instead:  task checks:quick  |  task checks:host HOST=<host>  |  task checks:hosts" >&2
           exit 2
         fi
         exec nix flake check
@@ -4207,13 +4196,10 @@ tasks:
   checks:notes:
     desc: "[gate] AGENTS.nix answers to the note schema in the sweep, not only in a flake check"
     summary: >
-      scripts/task/agents-notes-check.sh evals `.#agentsNotes.issues` — the same
-      validation `checks.<system>.agents-notes-schema` throws on — and prints
-      every issue instead of the first: body over 30 lines, summary over 400
-      chars, bad kind/status/priority, a ref that does not resolve. That flake
-      check needs a build, so nothing in the sweep ran it: three violations sat
-      live while `checks:quick` was green. The caps stay in lib/agents-notes.nix;
-      this restates none of them. One eval, ~0.3 s. Exit 0 clean, 1 issues, 2
-      cannot evaluate.
+      scripts/task/agents-notes-check.sh reads the compiled issues and byTask
+      index from .#agentsNotes. Both this gate and checks.<system>.agents-notes-schema
+      use lib/agents-notes.nix for schema checks and the Taskfile graph to
+      resolve task names, aliases and wildcard instances. Exit 0 clean, 1 issues,
+      2 cannot evaluate.
     cmds:
       - bash scripts/task/agents-notes-check.sh

@@ -96,6 +96,11 @@ jobs:
       # `agents:ci:preflight` still gate it locally.
       - name: Living documents within budget
         run: nix build -L .?submodules=1#checks.x86_64-linux.docs-budget
+      - name: Validate agent skills and note references
+        run: |
+          nix build -L --no-link --builders "" \
+            '.?submodules=1#checks.x86_64-linux.skills-schema' \
+            '.?submodules=1#checks.x86_64-linux.agents-notes-schema'
       - name: Task graph gate (yq compiles it, go-task confirms the name set)
         # The plane is shell-side now (scripts/task/lib/taskfile_graph.py): yq and
         # go-task are the two tools it needs, and `nix shell` supplies both without

@@ -5,13 +5,13 @@ NAS server (Samba, NFS, Jellyfin, Paperless-ngx, Unbound DNS + Pi-hole, aria2) a
 
 ## Key differences
 - **Two boot personas**: the default generation is headless (no compositor, greeter, or DisplayLink); the niri media centre is `specialisation.desktop` (`hosts/frieren/desktop.nix`). Self-upgrade stages both, so switching persona needs no rebuild — pick it in the systemd-boot menu.
-  - A specialisation is **boot-time only**. `nixos-rebuild switch` (what the 04:00 self-upgrade does when the kernel is unchanged) activates the *headless* toplevel even while the desktop session is running, so a desktop-stack edit needs `nixos-rebuild boot` plus a reboot, then selecting the `desktop` entry.
+  - A specialisation is **boot-time only**. `nixos-rebuild switch` (what the 05:00 self-upgrade does when the kernel is unchanged) activates the *headless* toplevel even while the desktop session is running, so a desktop-stack edit needs `nixos-rebuild boot` plus a reboot, then selecting the `desktop` entry.
   - Jellyfin's QuickSync does **not** depend on the persona: VA-API (`hardware.graphics`, `intel-media-driver`, `LIBVA_DRIVER_NAME=iHD`) lives in the base `hosts/frieren/hardware.nix`, and `media-stack.nix` puts the `jellyfin` user in `video`/`render` so `/dev/dri/renderD128` is reachable without relying on a 0666 device node.
-- **Daily self-upgrade**: canonical `system.autoUpgrade` module (no hand-rolled timer/script) runs at 04:00 every morning with a persistent timer (catches up on next boot if the NAS was off). It stages `nixos-rebuild boot --flake github:shaoyanji/nixconfig#frieren` first, then:
+- **Daily self-upgrade**: canonical `system.autoUpgrade` module (no hand-rolled timer/script) runs at 05:00 every morning with a persistent timer (catches up on next boot if the NAS was off). It stages `nixos-rebuild boot --flake github:shaoyanji/nixconfig#frieren` first, then:
   - kernel/initrd/kernel-modules **changed** → reboots into the new generation (`shutdown -r +1`) — only reached when the boot command exited 0;
   - otherwise → live `nixos-rebuild switch`, no reboot.
   - The `github:` ref fetches the public repo tarball; `modules/secrets.yaml` is a tracked file in the main repo, so eval works without the private `modules/secrets` submodule.
-  - `allowReboot = true`, no `rebootWindow` — reboots are allowed any time (04:00 NAS reboot is fine). To constrain reboot time, set `system.autoUpgrade.rebootWindow`.
+  - `allowReboot = true`, no `rebootWindow` — reboots are allowed any time (05:00 NAS reboot is fine). To constrain reboot time, set `system.autoUpgrade.rebootWindow`.
   - **Don't leave uncommitted local config on frieren** — the self-upgrade pulls from GitHub and will override a dirty local checkout.
 - **SOPS**: decrypts `modules/secrets.yaml` via its `ssh_host_ed25519_key` age key (also `aria2-rpc-secret`).
 - **Samba/NFS**: exports live under `/export/*` (bind-mounted from `/srv/*`); NFS serves `192.168.3.0/24` + Tailscale / 100.* subnet `100.0.0.0/8`.
@@ -87,22 +87,21 @@ to prevent.
 
 | Time                    | Unit                                   | Source of truth                                                |
 | ----------------------- | -------------------------------------- | -------------------------------------------------------------- |
+| 02:00                   | `postgresqlBackup-immich`              | local dump before the snapshots |
+| 02:30                   | `restic-backups-frieren-burgernas`     | daily push before DSM powers off at 04:00 |
 | 02:45 (+5m jitter)      | `checkout-ff`                          | fast-forwards `/Volumes/data/projects/nixconfig` and `bountystash-console` |
-| 03:00                   | `agy-nightly-handoff` (user)           | Action-gated `~/HANDOFF.md` via Julia-1; executes cascade only on promotion candidates or on-demand (`task checks:audit:handoff`) |
-| 03:00                   | `postgresqlBackup-immich`              | local                                                          |
-| 03:28                   | `restic-backups-frieren-burgernas`     | daily SFTP push within DSM 03:25–04:00 power window            |
-| 03:30 (+10m jitter)     | `restic-backups-frieren-local`         | local                                                          |
-| Sun 01:30 (+30m jitter) | `fleet-warm-cache`                     | **`github:shaoyanji/nixconfig`** — builds 7 active host closures |
-| 04:00                   | `nixos-upgrade` (`system.autoUpgrade`) | **`github:shaoyanji/nixconfig#frieren`**                       |
+| 03:30 (+10m jitter)     | `restic-backups-frieren-local`         | local snapshot |
+| 05:00                   | `nixos-upgrade` (`system.autoUpgrade`) | `github:shaoyanji/nixconfig#frieren` waits up to an hour for the BurgerNAS backup |
 | 05:00 (Daily) / Sun     | `agy-nightly-system` (user)            | Trigger-gated `~/SYSTEM.md`: Mon-Sat quiet reflex (bypasses LLM if nominal), Sunday full scorecard, or on-demand (`task checks:audit:system`) |
+| Sun 06:00 (+15m jitter) | `fleet-warm-cache`                     | builds and pins the closures listed in `warmHosts` |
 | Sun 06:00               | `nix-optimise`                         | weekly hardlink deduplication across live store paths          |
 
 **The origin-vs-local trap (this is the one that bites):**
 `system.autoUpgrade` builds from the **pushed GitHub flake**, not
 `/Volumes/data/projects/nixconfig`. Any local `nixos-rebuild switch` from a
-dirty tree is therefore **silently reverted by the next 04:00 run** unless the
+dirty tree is therefore **silently reverted by the next 05:00 run** unless the
 change is committed **and pushed**. A local switch that produced no new
-generation usually means exactly this. Confirm what the 04:00 run used:
+generation usually means exactly this. Confirm what the 05:00 run used:
 
 ```bash
 journalctl -u nixos-upgrade -n 40 --no-pager | grep -E 'unpacking|new configuration'
@@ -140,7 +139,7 @@ arguments replaces the scan, which is how it is proven against scratch clones.
    `python3.14-torch` + `triton-llvm` + `wandb` + `google-cloud-cpp`**
    (`nix why-depends /run/current-system <torch-path>` to re-verify). Cheap
    slimming levers here are worth more than any build tuning.
-3. **Do not rebuild in the 03:00–05:30 window** on this host. Also avoid
+3. **Do not rebuild in the 02:30–05:30 window** on this host. Also avoid
    Sunday mornings while `fleet-warm-cache` is running.
 4. **Load average lies here.** It is dominated by D-state btrfs kworkers and
    `kswapd0`, not CPU. Judge pressure with `free -h` + `vmstat 1 3` (look at
@@ -281,7 +280,7 @@ calls `hermes chat -q <prompt> --oneshot -Q --run-budget N`; the top-level
 `hermes -q` form exits 2 before any model call. `-Q` keeps the banner out of the
 job log and `--run-budget` is the same ceiling Tier 2 gets from `-t 600`.
 
-The image queue asks for four daytime slots, clear of the 03:00-05:30 window.
+The image queue asks for four daytime slots, clear of the 02:30-05:30 window.
 Each takes an even share of the day's remaining allowance across the slots left,
 clamped to the 25-per-hour burst limit, so a hand-run batch lowers the later
 slots instead of being spent twice. The last slot keeps RESERVE=10 back, so an

@@ -15,7 +15,7 @@ and the declaration is enforced rather than decorative:
 - `scripts/task/minyx-keeper.sh` refuses to run where it is not the declared
   builder, so a copy of the checkout on another host cannot quietly deploy this one.
 - delphi runs it from `minyx-keeper.timer` — 06:15 daily, `Persistent = true`, after
-  frieren's 04:00 window: fetch `origin/main`, compare with
+  frieren's 05:00 upgrade: fetch `origin/main`, compare with
   `/var/lib/minyx-keeper/deployed-rev`, and do nothing when they match. A change
   builds on delphi with `--builders ""`, pushes over the LAN, then requires `blocky`
   and `keepalived` active and the zone to answer. A board that does not answer on
@@ -54,7 +54,7 @@ nixos-rebuild switch -L --builders "" --flake .#minyx \
 - **Nothing goes through frieren or harmonia.** The copy is delphi → minyx over the
   LAN route. Harmonia is an x86 store: an aarch64 closure parked there is dead
   weight that `nix store optimise` would then churn for no benefit.
-- **`infra:deploy`/`infra:apply` are still the wrong path for this host.** It is
+- **`infra:deploy:host:minyx` and `infra:apply:host:minyx` are still the wrong path for this host.** It is
   active now, so they no longer refuse — which is worse: `activate-host.sh` pulls
   from harmonia, an x86 store, and expects a builder to have put an aarch64 closure
   there. Use the push above, or `task infra:minyx:keep`.

@@ -8,7 +8,7 @@ platforms: [linux, macos]
 metadata:
   hermes:
     tags: [ai, chatplayground, images, advice, sampling, storybook, budget]
-    related_skills: [jevdecide, image-generate]
+    related_skills: [jevdecide]
 ---
 
 # cpg — one client, four lanes, two budgets
@@ -68,7 +68,7 @@ but the unit starts before network-online.target. What breaks first?"
 
 **The agent owns facts, the lane owns voice.** A path, a version, a count — the
 agent verifies it; the lane gets "write this" and the shape you will consume.
-`scripts/task/cpg-review.sh` (`task agents:review:*`) wraps the six lanes that
+`scripts/task/cpg-review.sh` (for example, `task agents:review:gate DRY=1`) wraps the six lanes that
 earn a prompt (`gate`, `plate`, `plan`, `schema`, `adversary`, `draft`); `DRY=1`
 prints the packet, refusing past 15,000 rather than truncating.
 

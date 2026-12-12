@@ -5,7 +5,7 @@
 ## Query surfaces
 
 ```bash
-task help · task find:<word>                        # task menu; owning shard
+task help                                          # menu, e.g. task find:notes
 task --list-all --json | jq -r '.tasks[].name'      # full task contract
 nix eval --json .#inventory.hosts | toon -e         # fleet facts (never eval a host for metadata)
 nix eval --json .#agentSkills | toon -e             # compiled skill index
@@ -19,7 +19,7 @@ nix build .#artifacts.docs                          # generated fleet/module/hos
 
 1. **Intent first:** `router` names the shape and ending gate; new tasks walk eval → jq → Nix lib → check → task → script → Go [[flake/policies.nix#router-labels-are-routed]].
 2. **Truth order:** compiled data (`inventory.toml`, `modules.toml`) → host/module Nix → taskfiles → docs. Epistemics (`.#epistemics.table`) outranks prose.
-3. **Never `nix flake check` on a small host** [[flake/policies.nix#flake-check-memory-gated]]: gate one host (`task checks:host HOST=<h>`) [[flake/policies.nix#no-fleet-default]] or a named set under `scripts/task/oom-guard.sh` [[flake/policies.nix#sweeps-under-watchdog]]. Do not gate before a local rebuild; a gate never runs `nix build` and passes `--builders ""`.
+3. **Never `nix flake check` on a small host** [[flake/policies.nix#flake-check-memory-gated]]: gate one host (`task checks:host HOST=<h>`) [[flake/policies.nix#no-fleet-default]] or a named set under `scripts/task/oom-guard.sh` [[flake/policies.nix#sweeps-under-watchdog]]. Do not gate before a local rebuild; the default native NixOS gate builds the assertion check locally with `--builders ""`.
 4. **Live host discipline:** one host per process, nothing top-level 02:30–05:30, no unattended ssh, run `task ops:health` before blaming config. A green socket is not a finished job (`task ops:ledger`).
 5. **Where to write:** new intent → `AGENTS.nix` note (`task ops:notes:near`), what happened → xs turn, superseded narrative → `docs/history/`, procedure → `docs/` or skill [[flake/policies.nix#root-markdown-closed]]; private packets → `~/.local/state/appflow/` [[flake/policies.nix#submissions-are-private-state]].
 6. **Agent boundary:** JSON links tools; TOON is agent-facing (`toon -e`, `task dev:toon:fix`, `checks:toon*`). Edit TOML/YAML/Nix with format-aware tools (`yq`, `alejandra`).
@@ -39,7 +39,7 @@ task agents:xs:post SUBJECT=nixconfig:<id> ACTION="landed: ... | gate: checks:<n
 ## Gates and pointers
 
 ```bash
-task checks:quick              # repo hygiene (~100 s frieren, ~260 s delphi, no host eval)
+task checks:quick              # repo hygiene (focused gates: task checks:notes, task ops:skills:check)
 task checks:host HOST=<h>      # [gate] module system + assertions, one host
 task check:list KIND=host      # other gates and what they prove
 task infra:deploy:host:<host>  # gate → plan → apply → validate
@@ -54,4 +54,4 @@ Long form: [`MANUAL.md`](MANUAL.md), [`.agents/SCHEMA.md`](.agents/SCHEMA.md), [
 
 ## Architecture
 
-`flake.nix` → `flake/outputs.nix` projects each host in `flake/host-inventory.nix` as a feature list (`fleet.hmUserFeatures` for user role). `.#modules` is keyed `profiles.base-node`; constants live in `modules/global/user.nix`; `imports` go downward only (chains → leaves). No custom `packages`, only `.#artifacts`, `.#sites`, `.#servers`, `.#cli`. New host: `hosts/<name>/`, register in `flake/host-inventory.nix` + `.sops.yaml`, verify with `task infra:plan:host:<name>`.
+`flake.nix` → `flake/outputs.nix` projects each host in `flake/host-inventory.nix` as a feature list (`fleet.hmUserFeatures` for user role). `.#modules` is keyed `profiles.base-node`; constants live in `modules/global/user.nix`; `imports` go downward only (chains → leaves). No custom `packages`, only `.#artifacts`, `.#sites`, `.#servers`, `.#cli`. New host: `hosts/<name>/`, register in `inventory.toml`, `flake/host-inventory.nix` and `.sops.yaml`, verify with `task infra:plan:host:<name>`.

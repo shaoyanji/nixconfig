@@ -18,8 +18,15 @@ host="${host%%.*}"
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
 if [ ! -e "$plane" ] && [ ! -L "$plane" ]; then
-  echo "ok   live plane absent (no host serves the module)"
+  echo "skip live plane: $plane absent on this machine"
   exit 0
+fi
+
+# Evaluating a builtins.toFile declaration can materialize a missing target.
+# Check the activated link before that evaluation can mask a broken one.
+if [ -L "$plane" ] && { [ ! -f "$plane" ] || [ ! -r "$plane" ]; }; then
+  echo "FAIL live plane: $plane link target is missing or unreadable" >&2
+  exit 1
 fi
 
 if [ -n "${DECLARED:-}" ]; then
@@ -43,7 +50,7 @@ fi
 
 target="$(readlink "$plane")"
 case "$target" in
-  /nix/store/*) ;;
+  "${NIX_STORE_DIR:-/nix/store}"/*) ;;
   *)
     echo "FAIL live plane: the symlink does not point into /nix/store ($target)" >&2
     exit 1

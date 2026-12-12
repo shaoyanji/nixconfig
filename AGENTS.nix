@@ -347,11 +347,11 @@
           "inventory.toml"
           ".sops.yaml"
         ];
-        tasks = ["checks:knobs" "check:verify" "agents:review:schema"];
+        tasks = ["checks:registry:compiled" "check:verify" "agents:review:schema"];
         docs = [".agents/skills/cpg/SKILL.md"];
       };
       body = ''
-        Swept 2026-11-11 with `task agents:review:schema`. `checks:knobs` already proves every knob path exists,
+        Swept 2026-11-11 with `task agents:review:schema`. `checks:registry:compiled` already proves every knob path exists,
         every host resolves and `metadata.total_knobs` matches; the rules it did not prove were a census, not a fix:
         one knob path outside profiles/services, three camelCase options among 14 kebab, six services naming a port
         only in prose, a root row missing for `checks:audit`, `managed` omitted on 27 hosts (defaulted false in
@@ -3940,16 +3940,16 @@
     };
 
     taskfile-plane-handmade = {
-      title = "The $HOME task plane is a hand-made shim, and it fails where it exists";
+      title = "Home Manager supplies the $HOME Taskfile forwarder";
       kind = "open";
       status = "DELIVERED";
       priority = "P2";
       date = "2026-10-22";
-      summary = "`~/Taskfile.yml` is hand-made and untracked, and `task` from $HOME fails on both hosts checked: 203 on frieren (duplicate `load-env` under a flattened include) and 100 on scratch (no file). Working forms are `task -t <repo>/Taskfile.yml` or running inside the clone.";
+      summary = "Home Manager installs an includes-only ~/Taskfile.yml for fleet users. Its flattened include exposes the repo tasks from $HOME and avoids duplicate task definitions.";
       refs = {
         hosts = ["frieren" "scratch"];
-        modules = ["Taskfile.yml"];
-        tasks = ["checks:tasks"];
+        modules = ["Taskfile.yml" "modules/user/task-shim.nix" "modules/user/task-shim.yml"];
+        tasks = ["checks:tasks" "checks:task-shim:test"];
         docs = ["AGENTS.md" "docs/task-control-plane.md"];
       };
       body = ''
@@ -6172,7 +6172,7 @@
       summary = "Pass 9: `concatLists (map f xs)` in nix-registry folds to `builtins.concatMap` (one site; the file's other leg already spelled it). The bigger finding is the audit's floor: `lib.filterMap` does not exist in nixpkgs — `map f |> filter (x != null)` IS the canonical spelling, and five candidate sites were reverted when eval proved it.";
       refs = {
         modules = ["flake/nix-registry.nix" "flake/checks.nix" "lib/nix-files.nix" "flake/policies.nix"];
-        tasks = ["checks:nix-registry" "checks:policies"];
+        tasks = ["checks:policies"];
       };
       body = ''
         What was tried and refused, recorded so the next pass does not retry:
@@ -6679,7 +6679,7 @@
       refs = {
         hosts = ["delphi"];
         modules = ["scripts/task/apps-db.sh"];
-        tasks = ["apps:add" "apps:update" "apps:dupes"];
+        tasks = ["apps:add" "apps:update" "apps:dedupe"];
         docs = [];
       };
       body = ''
@@ -6760,12 +6760,12 @@
       status = "DELIVERED";
       priority = "P3";
       date = "2026-12-04";
-      summary = "The sweep-2 block was ATS URL handling: four rows stored the arbeitnow board page as applyUrl while the join.com form sat in nextAction. All four now point at the form. himalaya, the API and apps:sent all work here; what remains is the 2026-12-07 hold, a packet build that delegates to frieren, and a pay-band decision on Livello.";
+      summary = "The sweep-2 block was ATS URL handling: four rows stored the arbeitnow board page as applyUrl while the join.com form sat in nextAction. All four now point at the form. The sweep confirmed mail and API access; what remains is the 2026-12-07 hold, a packet build that delegates to frieren, and a pay-band decision on Livello.";
       from = ["job-scout-niche-boards-2026-11-24"];
       refs = {
         hosts = ["delphi"];
         modules = ["scripts/task/apps-db.sh" "scripts/task/appflow-docs.sh"];
-        tasks = ["apps:add" "apps:sent" "apps:docs:import"];
+        tasks = ["apps:add" "apps:send" "apps:docs:import"];
         docs = [];
       };
       body = ''
@@ -6780,12 +6780,12 @@
       status = "DELIVERED";
       priority = "P3";
       date = "2026-12-04";
-      summary = "Nine employers held two live rows each; every pair is now one canonical row, with the other closed at `other` and its evidence copied into notes. Packet contradictions were fixed only where the data disagrees with itself: two `lead` rows with built packets moved to `prep`, Proxify back to `lead` on a dead URL, litef given a portal URL. `apps:dupes` exits 0.";
+      summary = "Nine employers held two live rows each; every pair is now one canonical row, with the other closed at `other` and its evidence copied into notes. Packet contradictions were fixed only where the data disagrees with itself: two `lead` rows with built packets moved to `prep`, Proxify back to `lead` on a dead URL, litef given a portal URL. The duplicate check passed.";
       from = ["job-scout-send-unblocked-2026-11-24"];
       refs = {
         hosts = ["delphi"];
         modules = ["scripts/task/apps-db.sh" "scripts/task/appflow-packet.sh"];
-        tasks = ["apps:dupes" "apps:add"];
+        tasks = ["apps:dedupe" "apps:add"];
         docs = [];
       };
       body = ''
@@ -6871,7 +6871,7 @@
       from = ["job-scout-scouted-decided-2026-11-25"];
       refs = {
         modules = ["scripts/task/apps-db.sh"];
-        tasks = ["apps:add" "apps:upsert" "apps:dupes"];
+        tasks = ["apps:add" "apps:upsert" "apps:dedupe"];
       };
       body = ''
         Sweep 2026-11-25, dated only: arbeitnow 30 pages (3,397
@@ -6880,7 +6880,7 @@
         (cutoff 2026-11-15); 63 title matches across 35 employers, 31 of
         them already holding a row and skipped. Eight landed at origin
         scout-2026-11-25b, one Airbus listing merged into its better-fit
-        sibling, and apps:dupes stayed [].
+        sibling, and the duplicate check stayed clear.
       '';
     };
     job-scout-sweep-2026-11-25d-parked = {
@@ -6896,7 +6896,7 @@
           "scripts/task/apps-scout.sh"
           "scripts/task/apps-db.sh"
         ];
-        tasks = ["apps:scout" "apps:update" "apps:dupes"];
+        tasks = ["apps:scout" "apps:update" "apps:dedupe"];
         docs = [];
       };
       body = ''
@@ -6915,7 +6915,7 @@
       from = ["job-scout-dated-sweep-2026-11-25"];
       refs = {
         modules = ["scripts/task/apps-db.sh"];
-        tasks = ["apps:scout" "apps:dupes"];
+        tasks = ["apps:scout" "apps:dedupe"];
       };
       body = ''
         Sweep 2026-11-25c, prep only, from delphi: twelve arbeitnow
@@ -7004,7 +7004,7 @@
           "scripts/task/apps-scout.sh"
           "scripts/task/apps-db.sh"
         ];
-        tasks = ["apps:scout" "apps:update" "apps:dupes"];
+        tasks = ["apps:scout" "apps:update" "apps:dedupe"];
         docs = [];
       };
       body = ''
@@ -7246,7 +7246,7 @@
       from = ["job-scout-sweep-2026-11-25j"];
       refs = {
         modules = ["scripts/task/apps-db.sh"];
-        tasks = ["apps:scout" "apps:dupes"];
+        tasks = ["apps:scout" "apps:dedupe"];
         docs = [];
       };
       body = ''

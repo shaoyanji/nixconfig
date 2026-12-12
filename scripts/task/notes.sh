@@ -3,12 +3,12 @@
 #
 # AGENTS.nix is the compiled home for the decisions, queue and design studies
 # that used to be ARCHITECTURE.md / TODO.md / HANDOFF.md / EXPERIMENTS.md. This
-# script is the human surface over `.?submodules=1#agentsNotes.json`; the machine surface is
-# `nix eval .?submodules=1#agentsNotes.index` or `nix eval --json .?submodules=1#agentsNotes.json`.
+# script is the human surface over `.?submodules=1#agentsNotes`; the machine surface is
+# `nix eval --json .?submodules=1#agentsNotes.index`.
 #
 # Usage: notes.sh list [STATUS] [KIND] [CLAIM] [EVIDENCE] | claims | show ID | near Q [LIMIT]
 #        | lineage ID | host HOST | module PATH | task TASK | doc DOC | search Q
-# Env: FORMAT=json emits records; FORMAT=line prints one k=v line, not a table.
+# Env: FORMAT=toon for agents, json for programs, line for counts, text for tables.
 #
 # `near` is the novel-task entry: it ranks notes against an intent so an agent
 # that has never seen this repo can ask "has something like this been tried?"
@@ -51,7 +51,11 @@ if [ ! -s "$notes_cache" ]; then
   mv "$tmpdata" "$notes_cache"
   find "$cache" -maxdepth 1 -name 'agents-notes-*.json' -type f -mtime +7 -delete 2>/dev/null || true
 fi
-data=$(cat "$notes_cache")
+# shellcheck source=toon-io.sh
+. scripts/task/toon-io.sh
+structured() {
+  [ "${FORMAT:-}" = json ] || [ "${FORMAT:-}" = toon ]
+}
 
 # Status order for RANKING only: live work first, a solved area last. Relevance
 # dominates, so this tie-break rarely decides anything — it exists so two equally
@@ -63,16 +67,20 @@ print_ids() {
   local list="$1"
   local n
   n="$(jq 'length' <<<"$list")"
-  if [ "$n" -eq 0 ]; then
-    echo "no matching notes"
-    return 0
-  fi
-  if [ "${FORMAT:-}" = "json" ]; then
-    jq --argjson ids "$list" '.notes | with_entries(select(.key as $k | $ids | index($k)))' <<<"$data"
+  if structured; then
+    jq --argjson ids "$list" --arg format "$FORMAT" '
+      .notes as $notes
+      | if $format == "toon" then [$ids[] as $id | $notes[$id] | {id, status, kind, claim, title}]
+        else reduce $ids[] as $id ({}; .[$id] = $notes[$id]) end
+    ' <"$notes_cache" | toon_emit
     return 0
   fi
   if [ "${FORMAT:-}" = "line" ]; then
-    printf 'mode=%s matches=%s open=%s\n' "$MODE" "$n" "$(jq --argjson ids "$list" --argjson open "$open_ids" '[.notes | to_entries[] | select(.key as $k | $ids | index($k)) | select(.value.status as $s | $open | index($s) != null)] | length' <<<"$data")"
+    printf 'mode=%s matches=%s open=%s\n' "$MODE" "$n" "$(jq --argjson ids "$list" --argjson open "$open_ids" '[.notes | to_entries[] | select(.key as $k | $ids | index($k)) | select(.value.status as $s | $open | index($s) != null)] | length' <"$notes_cache")"
+    return 0
+  fi
+  if [ "$n" -eq 0 ]; then
+    echo "no matching notes"
     return 0
   fi
   printf '%-28s %-11s %-10s %-19s %s\n' "ID" "STATUS" "KIND" "CLAIM" "TITLE"
@@ -83,7 +91,7 @@ print_ids() {
     | sort_by(.value.status, .value.id)
     | .[]
     | [.key, .value.status, .value.kind, (.value.claim // "-"), .value.title] | @tsv
-  ' <<<"$data" | while IFS=$'\t' read -r id status kind claim title; do
+  ' <"$notes_cache" | while IFS=$'\t' read -r id status kind claim title; do
     printf '%-28s %-11s %-10s %-19s %s\n' "$id" "$status" "$kind" "$claim" "$title"
   done
 }
@@ -101,7 +109,7 @@ case "$MODE" in
        | select($c == "" or .value.claim == $c)
        | select($e == "" or .value.evidence == $e)
        | .key]
-    ' <<<"$data")"
+    ' <"$notes_cache")"
     print_ids "$list"
     ;;
   show)
@@ -110,17 +118,17 @@ case "$MODE" in
       echo "usage: notes.sh show ID=<id>   (see: notes.sh list)" >&2
       exit 2
     fi
-    if ! jq -e --arg id "$id" '.notes[$id] != null' <<<"$data" >/dev/null; then
+    if ! jq -e --arg id "$id" '.notes[$id] != null' <"$notes_cache" >/dev/null; then
       echo "notes: no note '$id' (near matches:)" >&2
-      jq -r --arg id "$id" '.notes | keys[] | select(test($id; "i"))' <<<"$data" | head -8 >&2
+      jq -r --arg id "$id" 'limit(8; .notes | keys[] | select(contains($id | ascii_downcase)))' <"$notes_cache" >&2
       exit 1
     fi
-    if [ "${FORMAT:-}" = "json" ]; then
-      jq --arg id "$id" '.notes[$id]' <<<"$data"
+    if structured; then
+      jq --arg id "$id" '.notes[$id]' <"$notes_cache" | toon_emit
       exit 0
     fi
     if [ "${FORMAT:-}" = "line" ]; then
-      jq -r --arg id "$id" '.notes[$id] | "mode=show id=\($id) status=\(.status) kind=\(.kind) claim=\(.claim // "-") evidence=\(.evidence // "-")"' <<<"$data"
+      jq -r --arg id "$id" '.notes[$id] | "mode=show id=\($id) status=\(.status) kind=\(.kind) claim=\(.claim // "-") evidence=\(.evidence // "-")"' <"$notes_cache"
       exit 0
     fi
     jq -r --arg id "$id" '
@@ -147,12 +155,13 @@ case "$MODE" in
          else empty end),
         (if (.links | length) > 0 then "", "related: \(.links | join(", "))" else empty end),
         (if .body != "" then "", .body else empty end)
-    ' <<<"$data"
+    ' <"$notes_cache"
     ;;
   near)
     q="${1:-}"
     limit="${2:-8}"
     [ -n "$q" ] || { echo "usage: notes.sh near Q=<intent> [LIMIT]" >&2; exit 2; }
+    [[ "$limit" =~ ^[1-9][0-9]*$ ]] || { echo "notes: LIMIT must be a positive integer" >&2; exit 2; }
     # One scorer, one formatter. The ranking program runs once; the table is a
     # projection of its output, so `FORMAT=json` and the default cannot disagree
     # about what ranks first.
@@ -247,13 +256,13 @@ case "$MODE" in
               from: $d.lineage[$id].from,
               ancestors: $d.lineage[$id].ancestors,
               descendants: $d.lineage[$id].descendants,
-              refs: ($n.refs.tasks + $n.refs.modules) }
+              refs: ($n.refs.tasks + $n.refs.modules + $n.refs.docs + $n.refs.hosts) }
         ]
       | sort_by([-.matched, -.score, ($srank[.status] // 9)])
       | .[:$limit]
-    ' <<<"$data")"
-    if [ "${FORMAT:-}" = "json" ]; then
-      printf '%s\n' "$hits"
+    ' <"$notes_cache")"
+    if structured; then
+      toon_emit <<<"$hits"
       exit 0
     fi
     if [ "${FORMAT:-}" = "line" ]; then
@@ -285,17 +294,17 @@ case "$MODE" in
   lineage)
     id="${1:-}"
     [ -n "$id" ] || { echo "usage: notes.sh lineage ID=<note>" >&2; exit 2; }
-    if ! jq -e --arg id "$id" '.notes[$id] != null' <<<"$data" >/dev/null; then
+    if ! jq -e --arg id "$id" '.notes[$id] != null' <"$notes_cache" >/dev/null; then
       echo "notes: no note '$id' (near matches:)" >&2
-      jq -r --arg id "$id" '.notes | keys[] | select(test($id; "i"))' <<<"$data" | head -8 >&2
+      jq -r --arg id "$id" 'limit(8; .notes | keys[] | select(contains($id | ascii_downcase)))' <"$notes_cache" >&2
       exit 1
     fi
-    if [ "${FORMAT:-}" = "json" ]; then
-      jq --arg id "$id" '.lineage[$id]' <<<"$data"
+    if structured; then
+      jq --arg id "$id" '.lineage[$id]' <"$notes_cache" | toon_emit
       exit 0
     fi
     if [ "${FORMAT:-}" = "line" ]; then
-      jq -r --arg id "$id" '.lineage[$id] | "mode=lineage id=\($id) from=\(.from | length) supersedes=\(.supersedes | length) replacedBy=\(.replacedBy | length) descendants=\(.descendants | length) ancestors=\(.ancestors | length)"' <<<"$data"
+      jq -r --arg id "$id" '.lineage[$id] | "mode=lineage id=\($id) from=\(.from | length) supersedes=\(.supersedes | length) replacedBy=\(.replacedBy | length) descendants=\(.descendants | length) ancestors=\(.ancestors | length)"' <"$notes_cache"
       exit 0
     fi
     jq -r --arg id "$id" '
@@ -317,19 +326,20 @@ case "$MODE" in
         # `replaced by` line; the pair would read as two successors.
         (($l.descendants - $l.replacedBy) | if length > 0
          then "led to:      " + ([.[] | . + " (" + ($d.notes[.].status) + ")"] | join(", "))
-         else "led to:      nothing yet — a frontier note: attach a new idea with `from`" end),
+         elif ($l.descendants | length) == 0 then "led to:      nothing yet — a frontier note: attach a new idea with `from`"
+         else empty end),
         "",
         "summary: \($n.summary)"
-    ' <<<"$data"
+    ' <"$notes_cache"
     ;;
   claims)
     open="$open_ids"
-    if [ "${FORMAT:-}" = "json" ]; then
-      jq --argjson open "$open" '{total: .counts.total, open: .counts.open, byClaim: .counts.byClaim, openByClaim: ([.notes[] | select(.status as $s | $open | index($s) != null)] | group_by(.claim) | map({key: (.[0].claim // "-"), value: length}) | from_entries), status: .counts.byStatus, evidence: ([.notes[] | .evidence] | group_by(.) | map({tier: .[0], notes: length}))}' <<<"$data"
+    if structured; then
+      jq --argjson open "$open" '{total: .counts.total, open: .counts.open, byClaim: .counts.byClaim, openByClaim: ([.notes[] | select(.status as $s | $open | index($s) != null)] | group_by(.claim) | map({key: (.[0].claim // "-"), value: length}) | from_entries), status: .counts.byStatus, evidence: ([.notes[] | .evidence] | group_by(.) | map({tier: .[0], notes: length}))}' <"$notes_cache" | toon_emit
       exit 0
     fi
     if [ "${FORMAT:-}" = "line" ]; then
-      jq -r '"mode=claims notes=\(.counts.total) open=\(.counts.open) kinds=\(.counts.byClaim | length) evidence=\([.notes[] | .evidence] | group_by(.) | map("\(.[0]):\(length)") | join(","))"' <<<"$data"
+      jq -r '"mode=claims notes=\(.counts.total) open=\(.counts.open) kinds=\(.counts.byClaim | length) evidence=\([.notes[] | .evidence] | group_by(.) | map("\(.[0]):\(length)") | join(","))"' <"$notes_cache"
       exit 0
     fi
     printf '%-19s %6s %6s  %s\n' "CLAIM" "NOTES" "OPEN" "EVIDENCE"
@@ -339,30 +349,33 @@ case "$MODE" in
       | map({claim: .[0].claim, notes: length, open: ([.[] | select(.live)] | length), evidence: ([.[].evidence] | unique | join(","))})
       | sort_by(-.notes)
       | .[] | [.claim, .notes, .open, .evidence] | @tsv
-    ' <<<"$data" | while IFS=$'\t' read -r claim n o ev; do
+    ' <"$notes_cache" | while IFS=$'\t' read -r claim n o ev; do
       printf '%-19s %6s %6s  %s\n' "$claim" "$n" "$o" "$ev"
     done
-    jq -r '"", "\(.counts.total) notes (\(.counts.open) open), each classified by flake/epistemics.nix noteClaims"' <<<"$data"
+    jq -r '"", "\(.counts.total) notes (\(.counts.open) open), each classified by flake/epistemics.nix noteClaims"' <"$notes_cache"
     ;;
   host)
     host="${1:-}"
     [ -n "$host" ] || { echo "usage: notes.sh host HOST=<host>" >&2; exit 2; }
-    print_ids "$(jq -c --arg h "$host" '.byHost[$h] // []' <<<"$data")"
+    print_ids "$(jq -c --arg h "$host" '.byHost[$h] // []' <"$notes_cache")"
     ;;
   module)
     path="${1:-}"
-    [ -n "$path" ] || { echo "usage: notes.sh module PATH=<repo-relative path>" >&2; exit 2; }
-    print_ids "$(jq -c --arg p "$path" '.byModule[$p] // []' <<<"$data")"
+    if [ -z "$path" ] || [ "$path" = "$PATH" ]; then
+      echo "usage: notes.sh module PATH=<repo-relative path>" >&2
+      exit 2
+    fi
+    print_ids "$(jq -c --arg p "$path" '.byModule[$p] // []' <"$notes_cache")"
     ;;
   task)
     name="${1:-}"
     [ -n "$name" ] || { echo "usage: notes.sh task TASK=<task name>" >&2; exit 2; }
-    print_ids "$(jq -c --arg t "$name" '.byTask[$t] // []' <<<"$data")"
+    print_ids "$(jq -c --arg t "$name" '.byTask[$t] // []' <"$notes_cache")"
     ;;
   doc)
     path="${1:-}"
     [ -n "$path" ] || { echo "usage: notes.sh doc DOC=<repo-relative path>" >&2; exit 2; }
-    print_ids "$(jq -c --arg p "$path" '.byDoc[$p] // []' <<<"$data")"
+    print_ids "$(jq -c --arg p "$path" '.byDoc[$p] // []' <"$notes_cache")"
     ;;
   search)
     q="${1:-}"
@@ -372,7 +385,7 @@ case "$MODE" in
        | select((.key + " " + .value.title + " " + .value.summary + " " + .value.body)
                 | ascii_downcase | contains($q | ascii_downcase))
        | .key]
-    ' <<<"$data")"
+    ' <"$notes_cache")"
     print_ids "$list"
     ;;
   *)

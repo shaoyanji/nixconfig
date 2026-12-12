@@ -8,7 +8,7 @@ platforms: [linux]
 metadata:
   hermes:
     tags: ['atuin', 'shell-history', 'sync', 'nushell', 'bash', 'sops']
-    related_skills: ['infra', 'knowledge-base']
+    related_skills: []
 ---
 
 # atuin — finish shell-history sync on one host

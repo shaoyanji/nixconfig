@@ -29,7 +29,7 @@ Run validation and health checks for host configs and Nix code quality.
 |------|-------------|
 | `checks:quick` | Bounded repo HYGIENE: compiled inventory checks, task-graph integrity, nix lint, sops drift, modules.toml. **Evaluates no host config** — for that use `checks:host`. From a Hermes turn run it clean (`env -i HOME PATH TERM USER TMPDIR`): `~/.hermes/.env` exports the keys the nushell leg asserts absent |
 | `checks:tasks` | Task-graph gate: `taskfile_graph.py` compiles the graph with yq (duplicate keys, dangling refs, include cycles, orphan shards, `internal: true`, MATCH arity, an exit code a summary promises but its script never emits) and its name set must equal `task --list-all --json`; the fixture `tests/taskfile-graph` must violate every bucket where it says it does, and contract-page citations must resolve |
-| `checks:host:HOST=<host>` | **Per-host gate:** module system + all assertions + compiled `inventory.toml`, one host (~13 s, ~700 MiB) under the OOM watchdog |
+| `checks:host HOST=<host>` | Use after editing a host or its chain. The native NixOS check builds a small assertion artifact under the OOM watchdog (~13 s, ~700 MiB). |
 | `checks:hosts HOSTS="a b"` | A **named set**, ONE AT A TIME, fresh process + watchdog each. `HOSTS` is required — there is no default and no fleet sweep, by design |
 | `checks:host HOST=… MODE=eval` | One host, **evaluated** rather than built — arch-independent, and the way to check an aarch64 or darwin host from x86_64 |
 | `checks:flake` | Runs `nix flake check` only where the machine can hold it; **refuses below 16 GiB RAM** |
@@ -75,7 +75,7 @@ implementation and stay invocable; the verbs are the uniform entry.
 
 **Preserved hosts are a warning, not a check.** `status = "preserved"` is dormant, and
 some are known-broken (cassini's `homeDirectory` conflict predates this tree).
-`warm-host.sh --check`, `checks:build:route`, `infra:deploy` and `infra:apply` exit 0 before evaluating; revive one with `ALLOW_PRESERVED=1` only when the user names it.
+`warm-host.sh --check`, `checks:build:route`, `infra:deploy:host:<host>` and `infra:apply:host:<host>` exit 0 before evaluating; revive one with `ALLOW_PRESERVED=1` only when the user names it.
 
 **Never run `nix flake check` on a small host.** It evaluates every output in one
 process: 339.78 s / 6078.5 MiB, SIGKILL on the 11 GiB NAS. `checks:flake` refuses

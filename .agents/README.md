@@ -19,7 +19,7 @@ This directory is the agent context plane: a router, a schema, deploy/design spe
 ```bash
 nix eval .#agentSkills.count                      # skill count (repo + runtime)
 nix eval --json .#agentSkills | toon -e           # full compiled index
-nix build .#checks.x86_64-linux.skills-schema -L  # schema gate
+task ops:skills:check                            # schema and task mirror gate
 ```
 
 `lib/skills.nix` indexes and validates every `SKILL.md` across both `.agents/skills/` (repo skills) and `modules/user/ai/skills/` (runtime skills materialized by `modules/user/ai/skills/default.nix`) against [`SCHEMA.md`](SCHEMA.md).

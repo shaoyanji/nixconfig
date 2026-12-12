@@ -13,7 +13,7 @@ set -uo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/../.." || exit 2
 
-allowed=' inventory-schema inventory-hosts inventory-chain-features inventory-modules knobs registry-schema site-assets policies task-list '
+allowed=' inventory-schema inventory-hosts inventory-chain-features inventory-modules knobs registry-schema site-assets skills-schema policies task-list '
 [ "$#" -gt 0 ] || {
   echo "checks-compile: name at least one compiled check" >&2
   exit 2

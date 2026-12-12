@@ -8,7 +8,7 @@ platforms: [linux]
 metadata:
   hermes:
     tags: [STT, Speech-to-Text, Transcription, Voxtype, Voice]
-    related_skills: [voice-loop, reasonix]
+    related_skills: [voice-loop]
 ---
 
 # stt — speech to text

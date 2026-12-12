@@ -200,6 +200,26 @@ tasks:
     cmds:
       - bash scripts/task/vera-lumi-html.sh build {{.CLI_ARGS}}
 
+  vera:gemini:up:
+    desc: Build and start vera's tailnet-only port 1965 Gemini server (task vera:gemini:up)
+    summary: >
+      Copies the bare working tree without `.git` or `modules/secrets` to vera,
+      builds `sites.vera-gemini-capsule` and `agate` via single-user Nix with GC
+      roots under `~/.local/state/vera-gemini/`, and enables user unit
+      `vera-gemini.service` bound to vera's Tailscale IPv4 on port 1965.
+    cmds:
+      - bash scripts/task/vera-gemini.sh up
+
+  vera:gemini:status:
+    desc: Show vera's Gemini service state, listening :1965 socket, and capsule target
+    cmds:
+      - bash scripts/task/vera-gemini.sh status
+
+  vera:gemini:down:
+    desc: Stop and disable vera's port 1965 Gemini server
+    cmds:
+      - bash scripts/task/vera-gemini.sh down
+
   vera:dev:list:
     desc: The llm-agents.nix toolkit vera can run — cost, verdict, and what it is for
     cmds:

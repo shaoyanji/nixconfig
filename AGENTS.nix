@@ -8950,6 +8950,17 @@
       '';
     };
 
+    appflow-orphan-send-emitter-2026-12-12 = {
+      title = "em-dash orphan sends leave no emitter on any measured surface; the recursion ends at row creation, not emitter hunting";
+      kind = "open";
+      status = "OPEN";
+      priority = "P2";
+      date = "2026-12-12";
+      summary = "Measured 2026-12-12: orphans are NOT appflow-send.sh (bountystash/en-dash/company-named) but jisifu@gmail.com em-dash fixed-template mass mail, 36 since 12-08, no emitter on delphi timers, hermes cron, nixconfig or pythonanywhere; full evidence on xs nixconfig:appflow-orphan-send-1212. Recursion ends when sync upserts prep rows for exactly-one-recipient orphan copies, whoever sends them.";
+      refs = {
+        modules = ["scripts/task/appflow-sync.sh" "scripts/task/apps-db.sh"];
+      };
+    };
     docs-citation-census-2026-12-05 = {
       title = "9 doc citations ran no task while checks:tasks read one page; a whole-tree exact-parity pass closed it";
       kind = "open";

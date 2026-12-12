@@ -194,6 +194,54 @@ func TestTransportFailureQueuesAndReplays(t *testing.T) {
 	}
 }
 
+// A host with no bearer is a supported shape (vera holds no fleet secret), so a
+// post there must not evaporate: it queues, says why, and exits 3 because
+// nothing was stored. The next run that holds a token replays it in order.
+func TestNoTokenQueuesTheBodyAndKeepsExitThree(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	t.Setenv("AGENT_TURNS_TOKEN", "")
+	t.Setenv("AGENT_TURNS_TOKEN_FILE", "")
+	shim := &fakeShim{}
+	server := httptest.NewServer(shim)
+	defer server.Close()
+	t.Setenv("XS_TURNS_URL", server.URL)
+
+	var stdout, stderr bytes.Buffer
+	code := Run([]string{"post", "--subject", "nixconfig:tokenless", "--action", "queued without a bearer", "--source", "vera"}, &stdout, &stderr)
+	if code != 3 {
+		t.Fatalf("exit %d, want 3 (%s)", code, stderr.String())
+	}
+	if len(shim.posts) != 0 {
+		t.Fatalf("sent without a token: %+v", shim.posts)
+	}
+	if !strings.Contains(stderr.String(), "queued") {
+		t.Fatalf("stderr did not say the body was queued: %q", stderr.String())
+	}
+	entries, err := DefaultQueue().Load()
+	if err != nil || len(entries) != 1 {
+		t.Fatalf("queue depth %d err %v, want 1", len(entries), err)
+	}
+	if entries[0].Subject != "nixconfig:tokenless" || entries[0].Outcome != "done" {
+		t.Fatalf("queued body lost its fields: %+v", entries[0])
+	}
+
+	// A later run with a token replays it before its own body, and the ledger
+	// keeps the order the work happened in.
+	t.Setenv("AGENT_TURNS_TOKEN", "test-token")
+	stdout.Reset()
+	stderr.Reset()
+	code = Run([]string{"post", "--subject", "nixconfig:withtoken", "--action", "second", "--source", "vera"}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("replay exit %d: %s", code, stderr.String())
+	}
+	if len(shim.posts) != 2 || shim.posts[0].Subject != "nixconfig:tokenless" || shim.posts[1].Subject != "nixconfig:withtoken" {
+		t.Fatalf("replay order lost: %+v", shim.posts)
+	}
+}
+
 func TestDuplicatePostSucceeds(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)

@@ -87,10 +87,15 @@ points at the wrong port; a `530` means the DNS record is not on the tunnel.
 - **No firewall rule on vera.** The tunnel is outbound; `ufw` stays inactive and
   sshd on `:22` is the only listener `ss` shows. A unit that opens a port here is
   the failure this page exists to prevent.
-- **No `tailscale` change.** The tailnet join is undeclared on this host
-  (`inventory.toml [hosts.vera.network] tailscale = false` while `tailscale0` is
-  up) and this work does not flip it: a tailnet address would be a *different*
-  ingress, and declaring one is its own change with its own proof.
+- **The tailnet is the declared ingress; this tunnel is not.** `main` declares
+  `[hosts.vera.network] tailscale = true` and `tailscale_ip = "100.114.16.46"`,
+  and fleet reachability is proven there (`ssh dev@100.114.16.46` answers
+  `vera-elven-goddess`). A second, tailnet-only surface follows the same rule:
+  `vera-gemini` (agate) on `:1965`, installed by `task vera:gemini:up`
+  (`scripts/task/vera-gemini.sh`). The tunnel below answers **public ingress
+  only** — never fleet reachability — and its absence changes nothing about the
+  tailnet path. This page does not flip `tailscale` and does not enrol the
+  capsule; both are their own changes with their own proof.
 - **No public Funnel.** The tailnet policy does not allow `vera` in the funnel
   node list, and the fleet's doctrine is that the tailnet is the trust boundary
   (`docs/control-plane-architecture.md`).
@@ -101,3 +106,46 @@ points at the wrong port; a `530` means the DNS record is not on the tunnel.
 - **Not a fleet service.** Nothing here is warmed, deployed or asserted: the
   tunnel is opt-in per host, and `inventory.toml` records it as a `services` row
   with no port, because an outbound tunnel has none to declare.
+
+## PR 42 disposition (2026-12-12)
+
+**Verdict: land it after one mechanical resolution; do not rewrite the branch.**
+PR 42 (`vera: correct the four network notes to the measured tailnet facts`,
+head `bf41d5d9`) carries this page, the unit, the drop-in and the inventory row.
+It was opened against `a343543a` and `main` has since taken the tailnet
+correction itself plus the Gemini capsule, so GitHub reports it `DIRTY` with one
+conflicting file and nothing else.
+
+| Fact | Measured |
+| :--- | :--- |
+| Merge base → head | `a343543a` → `bf41d5d9`, 4 files, +205/−2 |
+| `main` at triage | `7a8e39ae` (18 commits past the base, incl. #44 `vera-gemini` :1965) |
+| Merge result | one conflict: `inventory.toml`, `[hosts.vera.software]` — both sides added a `services` row and rewrote `key_services` |
+| Everything else | auto-merges: `hosts/vera/**` and this page are new files on both sides of the base |
+| Files on `main` | `hosts/vera/` still absent on `main`, so the unit and drop-in are novel to this PR |
+
+The conflict is a union, not a decision: keep `main`'s `key_services` (it names
+`vera-gemini`) and `traits`, keep `main`'s `vera-gemini` row **and** this PR's
+`cloudflared` row, then append `public-ingress-tunnel` to `traits`. The two
+service rows cannot collide: `cloudflared` has no port by definition, and
+`firecrawl-local:3002` / `vera-gemini:1965` stay distinct, so the duplicate-port
+assertion in `lib/inventory.nix` still passes.
+
+Two facts the triage corrected in this page itself, both stale-premise rather
+than conflict:
+
+1. **The doc still argued the tailnet join was undeclared**
+   (`tailscale = false`). `main` declares it true with the address, so the
+   boundary paragraph above now says the opposite: the tailnet is the declared
+   ingress, this tunnel is public-only.
+2. **The declared capsule is not enrolled on the host.** `inventory.toml` on
+   `main` records `vera-gemini` `:1965` and its task exists, but on vera
+   `systemctl is-enabled vera-gemini` answers `not-found` and `ss` shows no
+   `:1965` listener. That is a declaration without an enrolment — `task
+   vera:gemini:up` is the residue, and until it runs a reader who trusts the
+   row finds nothing there.
+
+Disposition: resolve `inventory.toml` by union (recipe above), keep `bf41d5d9`'s
+four note corrections as they stand, mark ready, and let the operator merge.
+Nothing here is merged or closed by this triage, and no `nixos-rebuild` was run
+— vera is `kind = "external"`, so there is no host to switch.

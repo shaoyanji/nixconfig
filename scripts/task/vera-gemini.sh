@@ -61,10 +61,9 @@ ln -sfn "$capsule" "$HOME/public/vera-gemini"
   printf '#!/usr/bin/env bash\nset -eu\n'
   printf 'agate=%q\nstate=%q\ncontent=%q\nhost=%q\n' "$agate" "$state" "$HOME/public/vera-gemini" "$host"
   cat <<'RUN'
-ts_bin="$(command -v tailscale 2>/dev/null || echo /nix/var/nix/gcroots/tailscale-vera/bin/tailscale)"
 ip=""
 for _ in $(seq 1 30); do
-  ip="$("$ts_bin" ip -4 2>/dev/null | head -n 1 || true)"
+  ip="$(ip -4 -o addr show dev tailscale0 2>/dev/null | awk 'NR == 1 { split($4, a, "/"); print a[1] }')"
   case "$ip" in
     100.*) break ;;
     *) ip=""; sleep 1 ;;

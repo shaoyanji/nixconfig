@@ -34,8 +34,8 @@ usage:
 exit:
   list  0 nothing live for what was asked · 1 a live claim on --subject or --claim
   live  0 no live claims · 1 live claims (stale ones print but do not fail)
-  post  0 stored or replayed · 2 bad input · 3 no token · 4 transport (queued)
-        5 the shim rejected the entry, nothing stored
+  post  0 stored or replayed · 2 bad input · 3 no token (body queued)
+        4 transport (queued) · 5 the shim rejected the entry, nothing stored
   other 0 ok · 2 could not answer (no token, bad input, transport)
 
 Endpoint: XS_TURNS_URL, default ` + DefaultURL + `
@@ -422,12 +422,27 @@ func runPost(args []string, stdout, stderr io.Writer) int {
 		return 0
 	}
 
-	client, code := readClient(stderr)
-	if client == nil {
-		return code
-	}
 	ctx := context.Background()
 	queue := DefaultQueue()
+
+	client, code := readClient(stderr)
+	if client == nil {
+		// No bearer on this host. The work is still real, and a box that holds
+		// no fleet secret (vera is the designed case) is where a turn would
+		// otherwise vanish: keep the body on disk so the next post holding a
+		// token replays it, and keep the exit code truthful — nothing was
+		// stored. Order is preserved because an append never jumps the queue.
+		if queueErr := queue.Append(turn); queueErr != nil {
+			fmt.Fprintf(stderr, "os xs post: queueing also failed: %v\n", queueErr)
+			return code
+		}
+		depth, _ := queue.Depth()
+		fmt.Fprintf(stderr, "os xs post: body queued at %s (depth %d) — a run with a token replays it\n", queue.Path(), depth)
+		// 3, not readClient's 2: post's contract numbers the missing bearer
+		// separately from bad input, and a caller retries this one with a token
+		// rather than fixing its turn.
+		return 3
+	}
 
 	if depth, _ := queue.Depth(); depth > 0 {
 		result, replayErr := queue.Replay(ctx, client)

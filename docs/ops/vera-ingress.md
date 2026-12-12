@@ -37,15 +37,16 @@ cloudflared tunnel create vera
 cloudflared tunnel route dns vera vera.bountystash.com
 cloudflared tunnel token vera            # prints the token once; do not paste it into chat
 
-# 2. Carry the token as stdin, never as an argument
+# 2. Create the service account, then carry the token as stdin, never as an argument
 cloudflared tunnel token vera |
-  ssh dev@vera 'sudo install -d -m 0750 -o root -g cloudflared /etc/cloudflared &&
-    sudo sh -c "umask 027; cat > /etc/cloudflared/vera.env" &&
+  ssh dev@vera 'sudo groupadd --system cloudflared &&
+    sudo useradd --system --gid cloudflared --home /var/lib/cloudflared --shell /usr/sbin/nologin cloudflared &&
+    sudo install -d -m 0750 -o root -g cloudflared /etc/cloudflared &&
+    sudo sh -c "umask 027; { printf %s TUNNEL_TOKEN=; cat; } > /etc/cloudflared/vera.env" &&
     sudo chown root:cloudflared /etc/cloudflared/vera.env &&
     sudo chmod 0640 /etc/cloudflared/vera.env'
 
-# 3. On vera: the user, the binary, the units
-sudo useradd --system --home /var/lib/cloudflared --shell /usr/sbin/nologin cloudflared
+# 3. On vera: the binary and the units
 sudo install -m 0755 "$(command -v cloudflared)" /usr/local/bin/cloudflared
 sudo install -D -m 0644 hosts/vera/cloudflared-vera.service /etc/systemd/system/cloudflared-vera.service
 sudo install -D -m 0644 hosts/vera/cloudflared-vera.service.d/hardening.conf \

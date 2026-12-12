@@ -757,32 +757,22 @@ tasks:
       collision class the note measured. Live: `$HOME/Taskfile.yml`, when present,
       must be the declared store symlink or a byte-identical copy of the shipped
       shim (a declaration before its switch), and `task --list` in $HOME must
-      work; a copy that differs makes this task exit 1. Absent, this leg is
-      skipped (no host serves the module).
+      work. A broken link or different content fails. A missing entry skips the live leg.
     cmds:
       - bash tests/task-shim/run.sh
       - cmd: |
           plane="$HOME/Taskfile.yml"
           shim="modules/user/task-shim.yml"
-          if [ ! -e "$plane" ]; then
-            echo "ok   live plane absent (no host serves the module)"
-          elif [ -L "$plane" ] && readlink "$plane" | grep -q '^/nix/store/'; then
+          if [ ! -e "$plane" ] && [ ! -L "$plane" ]; then
+            echo "skip live plane: $plane absent on this machine"
+          elif [ -f "$plane" ] && cmp -s "$shim" "$plane"; then
             ( cd "$HOME" && task --list >/dev/null 2>&1 ) || {
-              echo "FAIL live plane: the declared shim does not list repo tasks" >&2
+              echo "FAIL live plane: the shim does not list repo tasks" >&2
               exit 1
             }
-            echo "ok   live plane is the declared shim"
-          elif cmp -s "$shim" "$plane"; then
-            # The shim's own bytes, written before a switch replaced them: a
-            # declaration landing is not a live plane yet, and unchanged bytes
-            # carry no collision. A copy that differs is drift, below.
-            ( cd "$HOME" && task --list >/dev/null 2>&1 ) || {
-              echo "FAIL live plane: the pre-activation copy does not list repo tasks" >&2
-              exit 1
-            }
-            echo "ok   live plane is a pre-activation copy of the shim (a switch makes it the link)"
+            echo "ok   live plane matches the shipped shim"
           else
-            echo "FAIL live plane: $plane is hand-made and differs from $shim" >&2
+            echo "FAIL live plane: $plane is unreadable or differs from $shim" >&2
             exit 1
           fi
         silent: true
@@ -1442,10 +1432,9 @@ tasks:
       The live ~/AGENTS.md must be the store symlink the flake declares
       (`nix eval --raw .#homeAgents.<host>`), never a hand-made copy: a copy
       shadows the generated preamble + host card + persona and drifts from
-      inventory.toml with nothing reading it. Absent, the leg is skipped (no
-      host serves the module); a declaration that will not resolve fails
-      closed. tests/home-agents/run.sh proves both failing shapes — a hand-made
-      file and a stale link — without nix. ~0.4 s, no build, no network.
+      inventory.toml with nothing reading it. A missing entry skips the live leg.
+      tests/home-agents/run.sh covers direct and two-hop links, stale and
+      dangling targets and hand-made copies without Nix.
     cmds:
       - bash tests/home-agents/run.sh
       - bash scripts/task/home-agents-plane-check.sh

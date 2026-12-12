@@ -53,6 +53,7 @@ a declared pane that is not open reads MISSING
 a roster-absent lane reads ABSENT with its reason
 a block from another host reads UNREAD
 the roster joins a pane to its agent's newest turn
+a declared observed pane is not counted undeclared
 the xs block reads the Go envelope, not curl
 the xs read needs no token preflight
 a missing bearer is reported as no-token
@@ -362,6 +363,11 @@ check "a block from another host reads UNREAD" \
   '[.roster.rows[]|select(.control=="fixture-remote")|.state]|first' UNREAD
 check "the roster joins a pane to its agent's newest turn" \
   '[.roster.rows[]|select(.agent=="fixture-lane")|.newest]|first' "14:00 blocked"
+run roster-table --local-only --repo "$work/repo"
+cases=$((cases + 1)); ran+=("a declared observed pane is not counted undeclared")
+if grep -q 'undeclared 3' <<<"$out"; then
+  ok "a declared observed pane is not counted undeclared"
+else bad "a declared observed pane is not counted undeclared: $(grep 'ROSTER\|undeclared' <<<"$out" | tr '\n' '|')"; fi
 unset FP_ROSTER
 
 # --- coverage both ways: a case that stopped running fails here ----------------

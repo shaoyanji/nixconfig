@@ -647,8 +647,8 @@ r_unread=$(awk -F'\037' '$6=="UNREAD"' "$tmpd/roster.rows" | wc -l | tr -d ' ')
 r_undeclared=0
 if [ -s "$tmpd/roster.rows" ]; then
   r_undeclared=$(awk -F'\037' '
-    NR==FNR { k[$1"|"$2"|"$3]=1; next }
-    { split($2, a, "."); if (!(($1"|"a[1]"|"a[2]) in k)) n++ }
+    NR==FNR { k[$1"|"$2":"$3]=1; next }
+    { split($2, a, "."); if (!(($1"|"a[1]) in k)) n++ }
     END { print n + 0 }' <(cut -f1,2,3 "$tmpd/roster.rows") "$tmpd/panes")
 fi
 

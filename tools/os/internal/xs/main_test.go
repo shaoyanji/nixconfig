@@ -1221,3 +1221,89 @@ func TestQueueCommandReportsRejectedDepth(t *testing.T) {
 		t.Fatalf("an empty queue with a refusal read as clean: %q", stdout.String())
 	}
 }
+
+// --- post schema edges -------------------------------------------------------
+
+// The client UUID is the shim's dedup key and the ledger compares timestamps
+// lexicographically, so the body carries one spelling of each: a lower-case UUID
+// and a UTC timestamp. A caller passing either in another form must not be able
+// to create a second row or an entry that reads hours out of order.
+func TestPostNormalizesTheIDAndTheTimestamp(t *testing.T) {
+	shim := &fakeShim{}
+	_, run := newHarness(t, shim)
+
+	code, _, stderr := run("post",
+		"--subject", "nixconfig:edges",
+		"--action", "normalize the edges",
+		"--id", "B64E1B2A-4D8D-4A1F-9B4F-9F4EB1A4C301",
+		"--ts", "2026-12-13T18:00:00+02:00",
+		"--source", "vera-free-pi")
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, stderr)
+	}
+	if len(shim.posts) != 1 {
+		t.Fatalf("shim saw %d posts", len(shim.posts))
+	}
+	got := shim.posts[0]
+	if got.ID != "b64e1b2a-4d8d-4a1f-9b4f-9f4eb1a4c301" {
+		t.Fatalf("id kept its case: %q", got.ID)
+	}
+	if got.TS != "2026-12-13T16:00:00Z" {
+		t.Fatalf("ts is not UTC: %q", got.TS)
+	}
+}
+
+// One table for the edges validateTurn exists to stop, because the failure mode
+// is a round trip and a shim rejection that reads like the endpoint's fault.
+func TestValidateRejectsTheSchemaEdges(t *testing.T) {
+	rationale := strings.Repeat("r", 1001)
+	longSubject := strings.Repeat("s", 201)
+	longAction := strings.Repeat("a", 501)
+	manyFiles := make([]string, 101)
+	for i := range manyFiles {
+		manyFiles[i] = fmt.Sprintf("file-%d", i)
+	}
+	base := Turn{
+		ID: "c64e1b2a-4d8d-4a1f-9b4f-9f4eb1a4c302", TS: "2026-12-13T16:00:00Z", Source: "vera-free-pi",
+		Kind: "turn", Subject: "nixconfig:edges", Action: "a", Outcome: "done",
+	}
+	cases := []struct {
+		name string
+		edit func(*Turn)
+		want string
+	}{
+		{"id is not a UUID", func(x *Turn) { x.ID = "not-a-uuid" }, "id must be a UUID"},
+		{"ts without a zone", func(x *Turn) { x.TS = "2026-12-13T16:00:00" }, "RFC 3339"},
+		{"kind is not turn", func(x *Turn) { x.Kind = "note" }, "kind must be turn"},
+		{"source has a space", func(x *Turn) { x.Source = "vera free-pi" }, "source must be"},
+		{"subject is empty", func(x *Turn) { x.Subject = "" }, "--subject is required"},
+		{"subject is too long", func(x *Turn) { x.Subject = longSubject }, "longer than 200"},
+		{"action is empty", func(x *Turn) { x.Action = "" }, "--action is required"},
+		{"action is too long", func(x *Turn) { x.Action = longAction }, "longer than 500"},
+		{"rationale is too long", func(x *Turn) { x.Rationale = &rationale }, "longer than 1000"},
+		{"outcome is not a verb", func(x *Turn) { x.Outcome = "finished" }, "outcome must be"},
+		{"blocked without a note", func(x *Turn) { x.Outcome = "blocked" }, "needs a one-line note"},
+		{"failed without a note", func(x *Turn) { x.Outcome = "failed" }, "needs a one-line note"},
+		{"blocked with a blank note", func(x *Turn) { x.Outcome = "blocked:   " }, "needs a one-line note"},
+		{"uppercase commit", func(x *Turn) { x.Commits = []string{"AA2D44E0"} }, "lowercase hex"},
+		{"seven is a commit, six is not", func(x *Turn) { x.Commits = []string{"aa2d44"} }, "lowercase hex"},
+		{"too many list entries", func(x *Turn) { x.FilesChanged = manyFiles }, "more than 100"},
+		{"list entry too long", func(x *Turn) { x.Claims = []string{strings.Repeat("c", 301)} }, "longer than 300"},
+	}
+	for _, tc := range cases {
+		turn := base
+		tc.edit(&turn)
+		err := validateTurn(turn)
+		if err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Fatalf("%s: err %v, want %q", tc.name, err, tc.want)
+		}
+	}
+
+	// The passing case, so the table cannot pass by rejecting everything.
+	ok := base
+	ok.Commits = []string{"aa2d44e0"}
+	ok.Outcome = "blocked: waiting on the operator"
+	if err := validateTurn(ok); err != nil {
+		t.Fatalf("a valid turn was rejected: %v", err)
+	}
+}

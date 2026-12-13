@@ -501,6 +501,19 @@ func runPost(args []string, stdout, stderr io.Writer) int {
 	if turn.TS == "" {
 		turn.TS = time.Now().UTC().Format(time.RFC3339)
 	}
+	// The id and the timestamp are normalized once, at the edge, because both have
+	// a canonical spelling every reader assumes:
+	//   * the client UUID is the shim's dedup key, so ABC… and abc… are two rows
+	//     for one entry unless one form is chosen here;
+	//   * the ledger's freshness and ordering rules compare ts lexicographically
+	//     (xs-turn-query.jq: ".ts[0:19] >= cutoff"), which is only true in UTC —
+	//     a +02:00 body reads two hours into the future, and with --stale-min 45
+	//     that is the difference between stale and live.
+	// A value that does not parse is left alone for validateTurn to reject.
+	turn.ID = strings.ToLower(turn.ID)
+	if at, err := time.Parse(time.RFC3339, turn.TS); err == nil {
+		turn.TS = at.UTC().Format(time.RFC3339)
+	}
 	if turn.BaseCommit == nil && turn.Branch == nil {
 		turn.BaseCommit, turn.Branch = gitContext()
 	}
@@ -758,9 +771,14 @@ func validateTurn(turn Turn) error {
 	if !outcomeRe.MatchString(turn.Outcome) {
 		return errors.New("outcome must be done, in_progress, blocked or failed")
 	}
-	head, _, noted := strings.Cut(turn.Outcome, ":")
-	if (head == "blocked" || head == "failed") && !noted {
-		return errors.New("a blocked or failed outcome needs a one-line note after ': '")
+	head, note, noted := strings.Cut(turn.Outcome, ":")
+	if head == "blocked" || head == "failed" {
+		// "blocked:   " satisfies the regex's `: .+`, but a note of spaces is no
+		// note: it reads as a decision the operator can act on and carries
+		// nothing to act on.
+		if !noted || strings.TrimSpace(note) == "" {
+			return errors.New("a blocked or failed outcome needs a one-line note after ': '")
+		}
 	}
 	for _, commit := range turn.Commits {
 		if !commitRe.MatchString(commit) {

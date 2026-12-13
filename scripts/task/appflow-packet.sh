@@ -270,7 +270,7 @@ in
     name = \"$name\";
   }"
 
-store_path="$(nix build --impure --no-link --print-out-paths --expr "$expr")"
+store_path="$(nix build --option max-jobs 4 --option builders "" --impure --no-link --print-out-paths --expr "$expr")"
 echo "artifact  $store_path"
 ls -1 "$store_path"
 

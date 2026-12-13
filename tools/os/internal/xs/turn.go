@@ -77,11 +77,13 @@ func (t Turn) Time() time.Time {
 }
 
 // Live is one subject's verdict: its newest turn plus whether that turn has been
-// silent long enough that the lane is presumed crashed.
+// silent long enough that the lane is presumed crashed, plus the paths it edited
+// outside its own claims.
 type Live struct {
-	Subject string `json:"subject"`
-	Turn    Turn   `json:"turn"`
-	Stale   bool   `json:"stale"`
+	Subject string   `json:"subject"`
+	Turn    Turn     `json:"turn"`
+	Stale   bool     `json:"stale"`
+	Drift   []string `json:"drift"`
 }
 
 // LiveStates returns one row per unresolved subject, newest first. Liveness is
@@ -111,7 +113,7 @@ func LiveStates(events []Turn, staleAfter time.Duration, now time.Time) []Live {
 				stale = now.Sub(at) > staleAfter
 			}
 		}
-		live = append(live, Live{Subject: event.Subject, Turn: event, Stale: stale})
+		live = append(live, Live{Subject: event.Subject, Turn: event, Stale: stale, Drift: event.Drift()})
 	}
 	return live
 }
@@ -147,6 +149,44 @@ func Overlap(a, b string) bool {
 	return a == b || strings.Contains(a, b) || strings.Contains(b, a)
 }
 
+// Area is everything a live lane can collide on: the paths it claimed plus the
+// paths it edited. scripts/task/xs-turn-query.jq defines the same union
+// (area($e) = claims + files_changed) because of the 2026-11-29 incident — a
+// lane claimed hosts/lumi and committed AGENTS.nix, and a gate that compared
+// claims alone called the second lane's CLAIM=AGENTS.nix clear, so two commits
+// landed 49 s apart and the second rebased into an add/add conflict.
+func (t Turn) Area() []string {
+	area := make([]string, 0, len(t.Claims)+len(t.FilesChanged))
+	area = append(area, t.Claims...)
+	area = append(area, t.FilesChanged...)
+	return area
+}
+
+// Drift is a claim that no longer describes the work: the edited paths that none
+// of the turn's claims covers, so the next lane's overlap test passes only by
+// luck. It mirrors drift($e) in scripts/task/xs-turn-query.jq, the model
+// checks:agents:xs-claims holds the fleet to — the same incident (a lane that
+// claimed hosts/lumi and edited AGENTS.nix) is what makes both of them exist.
+func (t Turn) Drift() []string {
+	if len(t.FilesChanged) == 0 {
+		return nil
+	}
+	var drift []string
+	for _, edited := range t.FilesChanged {
+		covered := false
+		for _, held := range t.Claims {
+			if Overlap(held, edited) {
+				covered = true
+				break
+			}
+		}
+		if !covered {
+			drift = append(drift, edited)
+		}
+	}
+	return drift
+}
+
 // Collision reports the live claim that overlaps a subject or an area, if any.
 // Stale claims are reported but do not collide: a crashed lane must not red the
 // gate forever.
@@ -159,7 +199,7 @@ func Collision(live []Live, subject, claim string) (Live, bool) {
 			return row, true
 		}
 		if claim != "" {
-			for _, held := range row.Turn.Claims {
+			for _, held := range row.Turn.Area() {
 				if Overlap(held, claim) {
 					return row, true
 				}

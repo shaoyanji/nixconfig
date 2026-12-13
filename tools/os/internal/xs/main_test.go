@@ -595,3 +595,88 @@ func TestStaleWindowPrefersMinutes(t *testing.T) {
 		t.Fatalf("days: %v", got)
 	}
 }
+
+// The incident this mirrors (2026-11-29): a lane claimed hosts/lumi and
+// committed AGENTS.nix, so CLAIM=AGENTS.nix read clear and two commits landed
+// 49 s apart. scripts/task/xs-turn-query.jq defines area() as claims plus
+// files_changed for exactly this case; the Go model must agree, or `os xs list
+// --claim` answers "clear" to the one collision that already cost a rebase.
+func TestCollisionReadsTheFilesALaneEditedNotOnlyItsClaims(t *testing.T) {
+	live := []Live{{
+		Subject: "nixconfig:lumi-lane",
+		Turn: Turn{
+			ID: "564e1b2a-4d8d-4a1f-9b4f-9f4eb1a4c113", TS: time.Now().UTC().Format(time.RFC3339),
+			Source: "other-lane", Kind: "turn", Subject: "nixconfig:lumi-lane",
+			Action: "claim: hosts/lumi", Outcome: "in_progress",
+			Claims:       []string{"hosts/lumi"},
+			FilesChanged: []string{"AGENTS.nix"},
+		},
+	}}
+	if row, hit := Collision(live, "", "AGENTS.nix"); !hit {
+		t.Fatalf("an edited file did not collide: %+v", row)
+	}
+	// The claimed path still collides, and an unrelated path still does not.
+	if _, hit := Collision(live, "", "hosts/lumi"); !hit {
+		t.Fatal("the claim itself stopped colliding")
+	}
+	if _, hit := Collision(live, "", "modules/global/user.nix"); hit {
+		t.Fatal("an unrelated path collided")
+	}
+	// A stale lane is reported, not gating.
+	stale := []Live{live[0]}
+	stale[0].Stale = true
+	if _, hit := Collision(stale, "", "AGENTS.nix"); hit {
+		t.Fatal("a stale lane gated")
+	}
+}
+
+// Drift is the other half of the 2026-11-29 incident: the edited paths no claim
+// covers. scripts/task/xs-turn-query.jq has carried drift($e) since; the Go model
+// dropped it, so `os xs live` could not show a lane working outside its claim.
+func TestDriftNamesTheEditedFilesNoClaimCovers(t *testing.T) {
+	cases := []struct {
+		name   string
+		claims []string
+		edited []string
+		want   []string
+	}{
+		{"claim covers one file, not the other", []string{"hosts/lumi"}, []string{"AGENTS.nix", "hosts/lumi/x.nix"}, []string{"AGENTS.nix"}},
+		{"no claims, so every edit drifts", nil, []string{"AGENTS.nix", "flake/checks.nix"}, []string{"AGENTS.nix", "flake/checks.nix"}},
+		{"directory claim covers its children", []string{"docs"}, []string{"docs/ops/vera-ingress.md"}, nil},
+		{"no edits, no drift", []string{"hosts/lumi"}, nil, nil},
+	}
+	for _, tc := range cases {
+		got := Turn{Claims: tc.claims, FilesChanged: tc.edited}.Drift()
+		if strings.Join(got, ",") != strings.Join(tc.want, ",") {
+			t.Fatalf("%s: drift %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}
+
+func TestLiveRowCarriesDriftInEveryFormat(t *testing.T) {
+	turn := Turn{
+		ID: "664e1b2a-4d8d-4a1f-9b4f-9f4eb1a4c114", TS: time.Now().UTC().Format(time.RFC3339),
+		Source: "other-lane", Kind: "turn", Subject: "nixconfig:lumi-lane",
+		Action: "claim: hosts/lumi", Outcome: "in_progress",
+		Claims: []string{"hosts/lumi"}, FilesChanged: []string{"AGENTS.nix"},
+	}
+	shim := &fakeShim{page: Page{Count: 1, Scanned: 1, Events: []Turn{turn}}}
+	_, run := newHarness(t, shim)
+
+	code, stdout, stderr := run("live", "--format", "json", "--quiet")
+	if code != 1 {
+		t.Fatalf("live exit %d, want 1 for a live claim (%s)", code, stderr)
+	}
+	var rows []Live
+	if err := json.Unmarshal([]byte(stdout), &rows); err != nil {
+		t.Fatalf("live json: %v", err)
+	}
+	if len(rows) != 1 || len(rows[0].Drift) != 1 || rows[0].Drift[0] != "AGENTS.nix" {
+		t.Fatalf("json row lost drift: %+v", rows)
+	}
+
+	_, stdout, _ = run("live", "--format", "text")
+	if !strings.Contains(stdout, "drift: AGENTS.nix") {
+		t.Fatalf("text row does not name the drifted path: %q", stdout)
+	}
+}

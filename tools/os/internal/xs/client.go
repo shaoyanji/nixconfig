@@ -27,10 +27,17 @@ type Client struct {
 
 // Query is the read filter. Empty fields do not narrow; Limit 0 asks the shim
 // for its default of 50.
+//
+// There is deliberately no Source here. The shim honours a source= parameter,
+// and sending it narrows the events the liveness rule reads: a lane closed by
+// another agent (xs-reap, hermes, the steward) then reads back as in_progress
+// through its owner's own filter, and the owner re-issues the order each tick.
+// scripts/task/xs-turn-list.sh records the same rule and the measurement behind
+// it (2026-12-02, four route rows for one checkout), so --source is a display
+// filter applied to the decoded turns, never a request parameter.
 type Query struct {
 	Repo    string
 	Subject string
-	Source  string
 	Limit   int
 }
 
@@ -82,9 +89,6 @@ func (c *Client) Events(ctx context.Context, q Query) (*Page, error) {
 	}
 	if q.Subject != "" {
 		values.Set("subject", q.Subject)
-	}
-	if q.Source != "" {
-		values.Set("source", q.Source)
 	}
 	if q.Limit > 0 {
 		values.Set("limit", strconv.Itoa(q.Limit))

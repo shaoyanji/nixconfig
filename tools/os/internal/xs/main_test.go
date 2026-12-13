@@ -37,11 +37,24 @@ func (f *fakeShim) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case r.Method == http.MethodGet && r.URL.Path == "/v1/events":
 		f.query = r.URL.Query()
 		w.Header().Set("Content-Type", "application/json")
+		page := f.page
 		if f.wide != nil && r.URL.Query().Get("limit") == "200" {
-			_ = json.NewEncoder(w).Encode(f.wide)
-			return
+			page = *f.wide
 		}
-		_ = json.NewEncoder(w).Encode(f.page)
+		// The real shim narrows the events on a source= parameter, which is the
+		// trap the CLI must not fall into: a close posted by another agent then
+		// never reaches the liveness rule.
+		if src := r.URL.Query().Get("source"); src != "" {
+			kept := make([]Turn, 0, len(page.Events))
+			for _, turn := range page.Events {
+				if turn.Source == src {
+					kept = append(kept, turn)
+				}
+			}
+			page.Events = kept
+			page.Count, page.Scanned = len(kept), len(kept)
+		}
+		_ = json.NewEncoder(w).Encode(page)
 	case r.Method == http.MethodPost && r.URL.Path == "/v1/events":
 		var turn Turn
 		if err := json.NewDecoder(r.Body).Decode(&turn); err != nil {
@@ -826,5 +839,91 @@ func TestShowWithNoMatchesIsNotAFailure(t *testing.T) {
 	}
 	if !strings.Contains(stdout, "no turns") {
 		t.Fatalf("empty page rendered as %q", stdout)
+	}
+}
+
+// --source is a display filter. Sent to the shim it narrows the events the
+// liveness rule reads, so a lane closed by another agent (the steward, xs-reap,
+// hermes) reads back as in_progress through its owner's own filter and the owner
+// re-issues the order. scripts/task/xs-turn-list.sh records the measurement
+// (2026-12-02: four route rows, one checkout) and this pins the Go side to it.
+func TestListSourceIsADisplayFilterNotAReadFilter(t *testing.T) {
+	owner := Turn{
+		ID: "c64e1b2a-4d8d-4a1f-9b4f-9f4eb1a4c120", TS: time.Now().Add(-time.Hour).UTC().Format(time.RFC3339),
+		Source: "tmux-pane-steward", Kind: "turn", Subject: "nixconfig:appflow-queue",
+		Action: "claim: draining the queue", Outcome: "in_progress",
+	}
+	closer := Turn{
+		ID: "d64e1b2a-4d8d-4a1f-9b4f-9f4eb1a4c121", TS: time.Now().UTC().Format(time.RFC3339),
+		Source: "devin", Kind: "turn", Subject: "nixconfig:appflow-queue",
+		Action: "done: the row was closed with evidence", Outcome: "done",
+	}
+	shim := &fakeShim{page: Page{Count: 2, Scanned: 2, Events: []Turn{closer, owner}}}
+	_, run := newHarness(t, shim)
+
+	code, stdout, stderr := run("list", "--subject", "nixconfig:appflow-queue", "--source", "tmux-pane-steward", "--format", "text", "--quiet")
+	if code != 0 {
+		t.Fatalf("a lane closed by another agent read as live: exit %d (%s)%s", code, stderr, stdout)
+	}
+	if got := shim.query.Get("source"); got != "" {
+		t.Fatalf("source was sent as a read filter: %q", got)
+	}
+	if !strings.Contains(stdout, "tmux-pane-steward") {
+		t.Fatalf("the display filter dropped the owner's own rows: %q", stdout)
+	}
+}
+
+// A display filter over a shallow read answers "no turns" for work that exists:
+// the shell model reads `scan` events and treats --limit as display only.
+func TestListQueryReadsDeeperThanTheDisplayLimit(t *testing.T) {
+	events := make([]Turn, 0, 200)
+	for i := 0; i < 200; i++ {
+		turn := Turn{
+			ID: fmt.Sprintf("e64e1b2a-4d8d-4a1f-9b4f-9f4eb1a4c%03d", i), TS: time.Now().Add(-time.Duration(i) * time.Minute).UTC().Format(time.RFC3339),
+			Source: "lane", Kind: "turn", Subject: fmt.Sprintf("nixconfig:row-%03d", i),
+			Action: "ordinary work", Outcome: "done",
+		}
+		if i == 60 {
+			turn.Action = "this one mentions the needle"
+		}
+		events = append(events, turn)
+	}
+	shim := &fakeShim{
+		page: Page{Count: 20, Scanned: 20, Events: events[:20]}, // what a limit=20 read answers
+		wide: &Page{Count: 200, Scanned: 200, Events: events},   // what a limit=200 read answers
+	}
+	_, run := newHarness(t, shim)
+
+	code, stdout, stderr := run("list", "--q", "needle", "--format", "text", "--quiet")
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, stderr)
+	}
+	if !strings.Contains(stdout, "row-060") {
+		t.Fatalf("a match 60 rows back was not read: %q", stdout)
+	}
+	if got := shim.query.Get("limit"); got != "200" {
+		t.Fatalf("the deep read asked for limit=%q, want 200", got)
+	}
+}
+
+// The deep read must not turn into a deep display: --limit still caps the page.
+func TestListDisplayLimitCapsAFilteredRead(t *testing.T) {
+	events := make([]Turn, 0, 30)
+	for i := 0; i < 30; i++ {
+		events = append(events, Turn{
+			ID: fmt.Sprintf("f64e1b2a-4d8d-4a1f-9b4f-9f4eb1a4c%03d", i), TS: time.Now().Add(-time.Duration(i) * time.Minute).UTC().Format(time.RFC3339),
+			Source: "lane", Kind: "turn", Subject: fmt.Sprintf("nixconfig:hit-%03d", i),
+			Action: "needle in every row", Outcome: "done",
+		})
+	}
+	shim := &fakeShim{
+		page: Page{Count: 30, Scanned: 30, Events: events},
+		wide: &Page{Count: 30, Scanned: 30, Events: events},
+	}
+	_, run := newHarness(t, shim)
+
+	_, stdout, _ := run("list", "--q", "needle", "--limit", "5", "--format", "text", "--quiet")
+	if got := strings.Count(stdout, "2026-"); got != 5 {
+		t.Fatalf("rendered %d rows, want 5:\n%s", got, stdout)
 	}
 }

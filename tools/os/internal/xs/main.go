@@ -135,6 +135,11 @@ func splitList(value string) []string {
 	return out
 }
 
+// scanLimit is how far a filtered read reaches: the shell model's `scan` (200),
+// which is also the shim's maximum page. A display filter over fewer events than
+// this answers "no turns" for work that exists.
+const scanLimit = 200
+
 // weightedField is one column of the `--q` haystack and what a hit in it is
 // worth, so ranking needs no second table beside the search.
 type weightedField struct {
@@ -232,13 +237,37 @@ func runList(args []string, stdout, stderr io.Writer) int {
 	}
 	ctx := context.Background()
 
-	query := Query{Repo: *repo, Subject: *subject, Source: *source, Limit: *limit}
-	page, err := client.Events(ctx, query)
+	words := strings.Fields(*q)
+	// --q and --source are display filters, so the read has to be deep enough to
+	// contain what they are looking for: the shell model reads `scan` events and
+	// treats --limit as display only. Reading `--limit` events and filtering
+	// those made an old turn unfindable — measured on the real ledger, "--q
+	// follow-up" answered 0 rows at the default 20 and 3 at 200.
+	readLimit := *limit
+	if len(words) > 0 || *source != "" {
+		readLimit = scanLimit
+	}
+	page, err := client.Events(ctx, Query{Repo: *repo, Subject: *subject, Limit: readLimit})
 	if err != nil {
 		fmt.Fprintf(stderr, "os xs list: %v\n", err)
 		return 2
 	}
-	words := strings.Fields(*q)
+	// The read, kept whole: the verdict below is a question about the log, and a
+	// display filter that hid a close from it is how a closed lane read back as
+	// live (--source on the owner's own rows). Display filters narrow what is
+	// printed, never what liveness is decided on.
+	read := page.Events
+	if *source != "" {
+		// A fresh slice, not page.Events[:0]: `read` above aliases that array and
+		// in-place compaction would rewrite the log the verdict is about.
+		kept := make([]Turn, 0, len(page.Events))
+		for _, turn := range page.Events {
+			if turn.Source == *source {
+				kept = append(kept, turn)
+			}
+		}
+		page.Events = kept
+	}
 	if len(words) > 0 {
 		type scored struct {
 			turn  Turn
@@ -263,6 +292,11 @@ func runList(args []string, stdout, stderr io.Writer) int {
 			page.Events[i] = row.turn
 		}
 	}
+	// --limit is what a reader sees, not how far the read went, so it is applied
+	// last: a display filter over a 200-event window can match more than a page.
+	if len(page.Events) > *limit {
+		page.Events = page.Events[:*limit]
+	}
 
 	if err := renderTurns(stdout, page, *format); err != nil {
 		fmt.Fprintf(stderr, "os xs list: %v\n", err)
@@ -277,18 +311,18 @@ func runList(args []string, stdout, stderr io.Writer) int {
 	if *subject == "" && *claim == "" {
 		return 0
 	}
-	verdictPage := page
+	verdictEvents := read
 	if *claim != "" {
 		// A claim is checked against the log, not against the page that was
 		// displayed: a page of 20 rows can miss a live claim further back.
-		wide, err := client.Events(ctx, Query{Repo: *repo, Limit: 200})
+		wide, err := client.Events(ctx, Query{Repo: *repo, Limit: scanLimit})
 		if err != nil {
 			fmt.Fprintf(stderr, "os xs list: verdict read failed: %v\n", err)
 			return 2
 		}
-		verdictPage = wide
+		verdictEvents = wide.Events
 	}
-	live := LiveStates(verdictPage.Events, staleWindow(*staleDays, *staleMin), time.Now())
+	live := LiveStates(verdictEvents, staleWindow(*staleDays, *staleMin), time.Now())
 	if collision, ok := Collision(live, *subject, *claim); ok {
 		fmt.Fprintf(stderr, "xs: collision — %s is %s (%s), claimed %s\n",
 			collision.Subject, collision.Turn.Outcome, collision.Turn.Source,

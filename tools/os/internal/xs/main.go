@@ -656,8 +656,17 @@ func runQueue(args []string, stdout, stderr io.Writer) int {
 		return 0
 	}
 
+	rejected, err := queue.RejectedDepth()
+	if err != nil {
+		fmt.Fprintf(stderr, "os xs queue: %v\n", err)
+		return 2
+	}
+
 	if *asJSON {
-		payload := map[string]any{"depth": len(turns), "path": queue.Path()}
+		payload := map[string]any{"depth": len(turns), "path": queue.Path(), "rejected": rejected}
+		if rejected > 0 {
+			payload["rejected_path"] = queue.RejectedPath()
+		}
 		if len(turns) > 0 {
 			payload["oldest"] = turns[0]
 		}
@@ -668,9 +677,17 @@ func runQueue(args []string, stdout, stderr io.Writer) int {
 	}
 	if len(turns) == 0 {
 		fmt.Fprintln(stdout, "xs queue: empty")
+		if rejected > 0 {
+			// Still worth saying: an empty queue with refused bodies is a hole,
+			// not a clean slate.
+			fmt.Fprintf(stdout, "  rejected %d at %s\n", rejected, queue.RejectedPath())
+		}
 		return 0
 	}
 	fmt.Fprintf(stdout, "xs queue: %d queued at %s\n", len(turns), queue.Path())
+	if rejected > 0 {
+		fmt.Fprintf(stdout, "  rejected %d at %s\n", rejected, queue.RejectedPath())
+	}
 	oldest := turns[0]
 	fmt.Fprintf(stdout, "  oldest %s %s %s %s\n", oldest.TS, oldest.Source, oldest.Subject, oldest.Outcome)
 	if last, err := os.ReadFile(queue.LastPath()); err == nil {

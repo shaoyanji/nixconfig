@@ -72,6 +72,29 @@ func (q Queue) Depth() (int, error) {
 	return len(entries), err
 }
 
+// RejectedDepth counts the entries a shim refused permanently. They are a ledger
+// hole, not noise: the body was real work the endpoint would not take, so the
+// only way it is ever noticed is if something counts it for the operator.
+func (q Queue) RejectedDepth() (int, error) {
+	file, err := os.Open(q.RejectedPath())
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return 0, nil
+		}
+		return 0, err
+	}
+	defer file.Close()
+	count := 0
+	scanner := bufio.NewScanner(file)
+	scanner.Buffer(make([]byte, 0, 64*1024), 64*1024)
+	for scanner.Scan() {
+		if strings.TrimSpace(scanner.Text()) != "" {
+			count++
+		}
+	}
+	return count, scanner.Err()
+}
+
 // Load reads the queue oldest first. A malformed line is reported as an error
 // rather than silently dropped; Queue.Replay moves it to the rejected file.
 func (q Queue) Load() ([]Turn, error) {
@@ -194,6 +217,15 @@ func (q Queue) Replay(ctx context.Context, client *Client) (ReplayResult, error)
 	// else in place: an entry another process appended while we were posting is
 	// newer than the snapshot, so it must stay behind whatever is still queued.
 	if err := q.withLock(func() error {
+		// Rejections are written before the queue drops them. A 4xx is a
+		// permanent refusal, so the body has to exist somewhere before the only
+		// other copy disappears: appending after the rewrite lost the turn
+		// outright if the process died in between.
+		if len(result.Rejected) > 0 {
+			if err := q.appendRejected(result.Rejected); err != nil {
+				return err
+			}
+		}
 		current, err := q.Load()
 		if err != nil {
 			return err
@@ -209,9 +241,6 @@ func (q Queue) Replay(ctx context.Context, client *Client) (ReplayResult, error)
 			return err
 		}
 		result.Remaining = remaining
-		if len(result.Rejected) > 0 {
-			return q.appendRejected(result.Rejected)
-		}
 		return nil
 	}); err != nil {
 		return result, err

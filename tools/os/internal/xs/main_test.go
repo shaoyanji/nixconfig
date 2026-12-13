@@ -1055,3 +1055,169 @@ func TestListDisplayLimitCapsAFilteredRead(t *testing.T) {
 		t.Fatalf("rendered %d rows, want 5:\n%s", got, stdout)
 	}
 }
+
+// --- rejected entries --------------------------------------------------------
+
+// refusedShim answers 4xx for one subject and stores everything else.
+func refusedShim(t *testing.T, refuse string) (*httptest.Server, *[]string) {
+	t.Helper()
+	var mu sync.Mutex
+	var stored []string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var turn Turn
+		_ = json.NewDecoder(r.Body).Decode(&turn)
+		if turn.Subject == refuse {
+			w.WriteHeader(http.StatusBadRequest)
+			fmt.Fprint(w, `{"error":"outcome must be done, in_progress, blocked or failed"}`)
+			return
+		}
+		mu.Lock()
+		stored = append(stored, turn.Subject)
+		mu.Unlock()
+		w.WriteHeader(http.StatusCreated)
+		fmt.Fprintf(w, `{"id":"frame-%s","client_uuid":%q,"duplicate":false}`, turn.ID, turn.ID)
+	}))
+	t.Cleanup(server.Close)
+	return server, &stored
+}
+
+func queuedTurn(id, subject string) Turn {
+	return Turn{ID: id, TS: time.Now().UTC().Format(time.RFC3339), Source: "lane",
+		Kind: "turn", Subject: subject, Action: "queued work", Outcome: "done"}
+}
+
+// A 4xx is a permanent refusal, so the body moves to queue.rejected.jsonl — once.
+// A second drain must not re-attempt it, duplicate it, or lose it.
+func TestQueueRejectedEntryIsMovedAsideExactlyOnce(t *testing.T) {
+	q := Queue{Dir: t.TempDir()}
+	bad := queuedTurn("764e1b2a-4d8d-4a1f-9b4f-9f4eb1a4c201", "nixconfig:refused")
+	good := queuedTurn("764e1b2a-4d8d-4a1f-9b4f-9f4eb1a4c202", "nixconfig:accepted")
+	for _, turn := range []Turn{bad, good} {
+		if err := q.Append(turn); err != nil {
+			t.Fatal(err)
+		}
+	}
+	server, stored := refusedShim(t, bad.Subject)
+	client := &Client{BaseURL: server.URL, Token: "t"}
+
+	result, err := q.Replay(context.Background(), client)
+	if err != nil {
+		t.Fatalf("replay: %v", err)
+	}
+	if result.Stored != 1 || len(result.Rejected) != 1 {
+		t.Fatalf("stored %d rejected %d, want 1 and 1", result.Stored, len(result.Rejected))
+	}
+	if len(*stored) != 1 || (*stored)[0] != good.Subject {
+		t.Fatalf("the accepted entry did not land alone: %v", *stored)
+	}
+	entries, _ := q.Load()
+	if len(entries) != 0 {
+		t.Fatalf("queue still holds %+v", entries)
+	}
+	rejected, err := q.RejectedDepth()
+	if err != nil || rejected != 1 {
+		t.Fatalf("rejected depth %d err %v, want 1", rejected, err)
+	}
+
+	// Draining again must not touch the refusal a second time.
+	if _, err := q.Replay(context.Background(), client); err != nil {
+		t.Fatalf("second replay: %v", err)
+	}
+	if again, _ := q.RejectedDepth(); again != 1 {
+		t.Fatalf("the refusal was duplicated: depth %d", again)
+	}
+	if len(*stored) != 1 {
+		t.Fatalf("a second drain re-posted: %v", *stored)
+	}
+}
+
+// One refused entry must not take the queue behind it down with it.
+func TestQueueRejectionKeepsTheEntriesBehindIt(t *testing.T) {
+	q := Queue{Dir: t.TempDir()}
+	bad := queuedTurn("864e1b2a-4d8d-4a1f-9b4f-9f4eb1a4c203", "nixconfig:refused")
+	next := queuedTurn("864e1b2a-4d8d-4a1f-9b4f-9f4eb1a4c204", "nixconfig:after-1")
+	last := queuedTurn("864e1b2a-4d8d-4a1f-9b4f-9f4eb1a4c205", "nixconfig:after-2")
+	for _, turn := range []Turn{bad, next, last} {
+		if err := q.Append(turn); err != nil {
+			t.Fatal(err)
+		}
+	}
+	server, stored := refusedShim(t, bad.Subject)
+	if _, err := q.Replay(context.Background(), &Client{BaseURL: server.URL, Token: "t"}); err != nil {
+		t.Fatalf("replay: %v", err)
+	}
+	if len(*stored) != 2 || (*stored)[0] != next.Subject || (*stored)[1] != last.Subject {
+		t.Fatalf("entries behind the refusal were lost or reordered: %v", *stored)
+	}
+	entries, _ := q.Load()
+	if len(entries) != 0 {
+		t.Fatalf("queue still holds %+v", entries)
+	}
+}
+
+// Durability: the refusal is written down before the queue stops mentioning it.
+// Here the rejected file cannot be written, so the entry must stay queued rather
+// than vanish from both places.
+func TestQueueKeepsTheBodyWhenTheRejectedFileCannotBeWritten(t *testing.T) {
+	q := Queue{Dir: t.TempDir()}
+	bad := queuedTurn("964e1b2a-4d8d-4a1f-9b4f-9f4eb1a4c206", "nixconfig:refused")
+	if err := q.Append(bad); err != nil {
+		t.Fatal(err)
+	}
+	// A directory where the rejected file belongs: OpenFile fails, nothing else does.
+	if err := os.MkdirAll(q.RejectedPath(), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	server, _ := refusedShim(t, bad.Subject)
+	if _, err := q.Replay(context.Background(), &Client{BaseURL: server.URL, Token: "t"}); err == nil {
+		t.Fatal("replay reported success while the refusal could not be recorded")
+	}
+	entries, err := q.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 || entries[0].ID != bad.ID {
+		t.Fatalf("the refused body was dropped instead of kept: %+v", entries)
+	}
+}
+
+// Refusals are a ledger hole, so `queue` counts them instead of leaving the file
+// to be remembered. An empty queue with refusals behind it is not a clean state.
+func TestQueueCommandReportsRejectedDepth(t *testing.T) {
+	state := t.TempDir()
+	t.Setenv("XDG_STATE_HOME", state)
+	q := DefaultQueue()
+	bad := queuedTurn("a64e1b2a-4d8d-4a1f-9b4f-9f4eb1a4c207", "nixconfig:refused")
+	if err := q.Append(bad); err != nil {
+		t.Fatal(err)
+	}
+	server, _ := refusedShim(t, bad.Subject)
+	if _, err := q.Replay(context.Background(), &Client{BaseURL: server.URL, Token: "t"}); err != nil {
+		t.Fatalf("replay: %v", err)
+	}
+
+	var stdout, stderr bytes.Buffer
+	if code := Run([]string{"queue", "--json"}, &stdout, &stderr); code != 0 {
+		t.Fatalf("queue --json exit %d: %s", code, stderr.String())
+	}
+	var payload struct {
+		Depth    int    `json:"depth"`
+		Rejected int    `json:"rejected"`
+		Path     string `json:"rejected_path"`
+	}
+	if err := json.Unmarshal(stdout.Bytes(), &payload); err != nil {
+		t.Fatalf("queue json: %v", err)
+	}
+	if payload.Depth != 0 || payload.Rejected != 1 || payload.Path != q.RejectedPath() {
+		t.Fatalf("payload %+v", payload)
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	if code := Run([]string{"queue"}, &stdout, &stderr); code != 0 {
+		t.Fatalf("queue exit %d: %s", code, stderr.String())
+	}
+	if !strings.Contains(stdout.String(), "rejected 1") {
+		t.Fatalf("an empty queue with a refusal read as clean: %q", stdout.String())
+	}
+}

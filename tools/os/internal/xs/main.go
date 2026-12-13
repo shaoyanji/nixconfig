@@ -545,9 +545,15 @@ func runPost(args []string, stdout, stderr io.Writer) int {
 		result, replayErr := queue.Replay(ctx, client)
 		if replayErr != nil {
 			// Order is the ledger's only guarantee: keep this body behind the
-			// queue instead of posting it out of order.
-			_ = queue.Append(turn)
-			fmt.Fprintf(stderr, "os xs post: queue replay stopped (%v); body queued, depth %d\n", replayErr, depth+1)
+			// queue instead of posting it out of order. An append that fails here
+			// must say so — the old code discarded the error and printed "body
+			// queued", which is how a lock timeout turned into a lost turn.
+			if queueErr := queue.Append(turn); queueErr != nil {
+				fmt.Fprintf(stderr, "os xs post: queue replay stopped (%v); keeping this body also failed: %v\n", replayErr, queueErr)
+				return 4
+			}
+			queued, _ := queue.Depth()
+			fmt.Fprintf(stderr, "os xs post: queue replay stopped (%v); body queued, depth %d\n", replayErr, queued)
 			return 4
 		}
 		for _, rejected := range result.Rejected {

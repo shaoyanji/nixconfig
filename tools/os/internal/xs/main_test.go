@@ -211,7 +211,12 @@ func TestTransportFailureQueuesAndReplays(t *testing.T) {
 	}
 }
 
-func TestQueueReplayAndAppendSerialize(t *testing.T) {
+// A drain must not hold the queue lock across the network. Holding it made a
+// writer that arrived mid-drain wait out withLock's deadline and lose the body it
+// was trying to keep — the exact situation the queue exists for. The append now
+// proceeds during the post, and the drain drops only the entries it settled (by
+// client UUID), so the appended turn survives the rewrite and stays behind it.
+func TestQueueReplayDoesNotHoldTheLockAcrossTheNetwork(t *testing.T) {
 	q := Queue{Dir: t.TempDir()}
 	first := Turn{
 		ID: "364e1b2a-4d8d-4a1f-9b4f-9f4eb1a4c111", TS: time.Now().UTC().Format(time.RFC3339),
@@ -223,6 +228,11 @@ func TestQueueReplayAndAppendSerialize(t *testing.T) {
 
 	postStarted := make(chan struct{})
 	releasePost := make(chan struct{})
+	var releaseOnce sync.Once
+	// Released on every path: a failing assertion that left the post parked would
+	// make the deferred server.Close hang for its own timeout and hide the reason.
+	release := func() { releaseOnce.Do(func() { close(releasePost) }) }
+	defer release()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost || r.URL.Path != "/v1/events" {
 			w.WriteHeader(http.StatusNotFound)
@@ -254,27 +264,20 @@ func TestQueueReplayAndAppendSerialize(t *testing.T) {
 		appendDone <- q.Append(second)
 	}()
 
-	appendFinishedBeforeRelease := false
 	select {
 	case err := <-appendDone:
 		if err != nil {
-			t.Fatalf("append before release failed: %v", err)
+			release()
+			t.Fatalf("append during the drain failed: %v", err)
 		}
-		appendFinishedBeforeRelease = true
-	case <-time.After(100 * time.Millisecond):
+	case <-time.After(2 * time.Second):
+		release()
+		t.Fatal("the append blocked while the replay was posting: the lock is held across the network")
 	}
 
-	close(releasePost)
+	release()
 	if err := <-replayDone; err != nil {
 		t.Fatalf("replay: %v", err)
-	}
-	if !appendFinishedBeforeRelease {
-		if err := <-appendDone; err != nil {
-			t.Fatalf("append after replay: %v", err)
-		}
-	}
-	if appendFinishedBeforeRelease {
-		t.Fatal("append finished while replay was still rewriting the queue")
 	}
 	entries, err := q.Load()
 	if err != nil {
@@ -282,6 +285,131 @@ func TestQueueReplayAndAppendSerialize(t *testing.T) {
 	}
 	if len(entries) != 1 || entries[0].Subject != "nixconfig:queued-second" {
 		t.Fatalf("the append was lost or out of order: %+v", entries)
+	}
+}
+
+// Two drains of the same queue are safe because the client UUID is the dedup key:
+// both may post an entry, the shim stores one, and both drop it. Nothing is
+// duplicated in the ledger and nothing is left behind.
+func TestQueueConcurrentReplaysStoreEachEntryOnce(t *testing.T) {
+	q := Queue{Dir: t.TempDir()}
+	for i := 0; i < 5; i++ {
+		turn := Turn{
+			ID: fmt.Sprintf("564e1b2a-4d8d-4a1f-9b4f-9f4eb1a4c11%d", i), TS: time.Now().UTC().Format(time.RFC3339),
+			Source: "lane", Kind: "turn", Subject: fmt.Sprintf("nixconfig:queued-%d", i), Action: "queued", Outcome: "done",
+		}
+		if err := q.Append(turn); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	var mu sync.Mutex
+	stored := map[string]int{}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var turn Turn
+		_ = json.NewDecoder(r.Body).Decode(&turn)
+		mu.Lock()
+		stored[turn.ID]++
+		mu.Unlock()
+		w.WriteHeader(http.StatusCreated)
+		fmt.Fprintf(w, `{"id":"frame-%s","client_uuid":%q,"duplicate":false}`, turn.ID, turn.ID)
+	}))
+	defer server.Close()
+
+	var wg sync.WaitGroup
+	errs := make(chan error, 4)
+	for i := 0; i < 4; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if _, err := q.Replay(context.Background(), &Client{BaseURL: server.URL, Token: "t"}); err != nil {
+				errs <- err
+			}
+		}()
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		t.Fatalf("replay: %v", err)
+	}
+	if len(stored) != 5 {
+		t.Fatalf("stored %d distinct entries, want 5: %v", len(stored), stored)
+	}
+	entries, err := q.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 0 {
+		t.Fatalf("queue still holds %d entries after four drains", len(entries))
+	}
+}
+
+// Writers and a drain running together lose nothing: every appended turn is
+// either stored or still on disk, and the queue is ordered.
+func TestQueueConcurrentWritersAndDrainLoseNothing(t *testing.T) {
+	q := Queue{Dir: t.TempDir()}
+	var mu sync.Mutex
+	stored := map[string]bool{}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var turn Turn
+		_ = json.NewDecoder(r.Body).Decode(&turn)
+		mu.Lock()
+		stored[turn.ID] = true
+		mu.Unlock()
+		w.WriteHeader(http.StatusCreated)
+		fmt.Fprintf(w, `{"id":"frame-%s","client_uuid":%q,"duplicate":false}`, turn.ID, turn.ID)
+	}))
+	defer server.Close()
+
+	done := make(chan struct{})
+	go func() {
+		for {
+			select {
+			case <-done:
+				return
+			default:
+				_, _ = q.Replay(context.Background(), &Client{BaseURL: server.URL, Token: "t"})
+			}
+		}
+	}()
+
+	const writers, each = 8, 10
+	var wg sync.WaitGroup
+	for w := 0; w < writers; w++ {
+		wg.Add(1)
+		go func(w int) {
+			defer wg.Done()
+			for i := 0; i < each; i++ {
+				turn := Turn{
+					ID: fmt.Sprintf("664e1b2a-4d8d-4a1f-9b4f-9f4eb1a4%04d", w*each+i), TS: time.Now().UTC().Format(time.RFC3339),
+					Source: "writer", Kind: "turn", Subject: fmt.Sprintf("nixconfig:w%d-%d", w, i), Action: "work", Outcome: "done",
+				}
+				if err := q.Append(turn); err != nil {
+					t.Errorf("append: %v", err)
+					return
+				}
+			}
+		}(w)
+	}
+	wg.Wait()
+	close(done)
+	time.Sleep(50 * time.Millisecond)
+
+	entries, err := q.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	mu.Lock()
+	for _, turn := range entries {
+		if stored[turn.ID] {
+			mu.Unlock()
+			t.Fatalf("%s is both stored and still queued", turn.ID)
+		}
+	}
+	total := len(stored) + len(entries)
+	mu.Unlock()
+	if total != writers*each {
+		t.Fatalf("wrote %d turns, accounted for %d (stored %d, queued %d)", writers*each, total, len(stored), len(entries))
 	}
 }
 

@@ -153,46 +153,71 @@ type ReplayResult struct {
 // the only thing that makes the ledger readable.
 func (q Queue) Replay(ctx context.Context, client *Client) (ReplayResult, error) {
 	var result ReplayResult
-	err := q.withLock(func() error {
-		var replayErr error
-		result, replayErr = q.replayUnlocked(ctx, client)
-		return replayErr
-	})
-	return result, err
-}
 
-func (q Queue) replayUnlocked(ctx context.Context, client *Client) (ReplayResult, error) {
-	var result ReplayResult
-	turns, err := q.Load()
-	if err != nil {
+	// The snapshot is the only part that needs the lock: read the queue, then
+	// release it before the network. Holding it across client.Post meant a drain
+	// of N entries against a slow endpoint held the queue for N×timeout, and a
+	// writer that arrived meanwhile gave up after withLock's deadline and lost the
+	// body it was trying to keep. Posting outside the lock is safe because the
+	// client UUID is the dedup key: two drains that post the same entry store it
+	// once (the shim answers 200 duplicate) and both drop it by id below.
+	var snapshot []Turn
+	if err := q.withLock(func() error {
+		loaded, err := q.Load()
+		snapshot = loaded
+		return err
+	}); err != nil {
 		return result, err
 	}
-	if len(turns) == 0 {
+	if len(snapshot) == 0 {
 		return result, nil
 	}
 
-	for i, turn := range turns {
+	settled := make(map[string]bool, len(snapshot))
+	var stopped error
+	for _, turn := range snapshot {
 		if _, err := client.Post(ctx, turn); err != nil {
 			if AsUnreachable(err) {
-				result.Remaining = turns[i:]
-				if rwErr := q.rewrite(result.Remaining); rwErr != nil {
-					return result, rwErr
-				}
-				return result, err
+				// Stop here so the entries after it keep their order on disk.
+				stopped = err
+				break
 			}
 			result.Rejected = append(result.Rejected, turn)
+			settled[turn.ID] = true
 			continue
 		}
 		result.Stored++
+		settled[turn.ID] = true
 	}
 
-	if err := q.rewrite(nil); err != nil {
+	// Drop exactly what this drain settled, by client UUID, and leave everything
+	// else in place: an entry another process appended while we were posting is
+	// newer than the snapshot, so it must stay behind whatever is still queued.
+	if err := q.withLock(func() error {
+		current, err := q.Load()
+		if err != nil {
+			return err
+		}
+		remaining := make([]Turn, 0, len(current))
+		for _, turn := range current {
+			if settled[turn.ID] {
+				continue
+			}
+			remaining = append(remaining, turn)
+		}
+		if err := q.rewrite(remaining); err != nil {
+			return err
+		}
+		result.Remaining = remaining
+		if len(result.Rejected) > 0 {
+			return q.appendRejected(result.Rejected)
+		}
+		return nil
+	}); err != nil {
 		return result, err
 	}
-	if len(result.Rejected) > 0 {
-		if err := q.appendRejected(result.Rejected); err != nil {
-			return result, err
-		}
+	if stopped != nil {
+		return result, stopped
 	}
 	return result, nil
 }

@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
+	"sort"
 	"strings"
 	"time"
 )
@@ -134,22 +135,69 @@ func splitList(value string) []string {
 	return out
 }
 
-func matchesQuery(turn Turn, words []string) bool {
-	if len(words) == 0 {
-		return true
-	}
-	haystack := strings.ToLower(strings.Join([]string{
-		turn.Subject, turn.Action, turn.Source, turn.Outcome, strings.Join(turn.Claims, " "),
-	}, " "))
+// weightedField is one column of the `--q` haystack and what a hit in it is
+// worth, so ranking needs no second table beside the search.
+type weightedField struct {
+	weight int
+	text   string
+}
+
+// queryFields is scripts/task/xs-turn-query.jq's `weighted` table, in the same
+// order: subject 3; action, claims and the edited files 2; outcome, rationale
+// and source 1. The file list is in the haystack for the reason it is in Area —
+// the lane that searched for AGENTS.nix after the 2026-11-29 collision had it
+// only in files_changed, and a filter that reads prose alone cannot find it.
+func queryFields(turn Turn) []weightedField {
+	rationale := ""
 	if turn.Rationale != nil {
-		haystack += " " + strings.ToLower(*turn.Rationale)
+		rationale = *turn.Rationale
 	}
+	return []weightedField{
+		{3, turn.Subject},
+		{2, turn.Action},
+		{2, strings.Join(turn.Claims, " ")},
+		{2, strings.Join(turn.FilesChanged, " ")},
+		{1, turn.Outcome},
+		{1, rationale},
+		{1, turn.Source},
+	}
+}
+
+// queryScore is the `--q` filter and its rank at once, mirroring matches() and
+// score() in the shell read model: every token must appear somewhere in the
+// turn, and a field that mentions any token adds its weight, so a subject hit
+// outranks an incidental rationale mention. Callers order by the score because
+// "-q words" answers "which turn is this", not "what happened last".
+func queryScore(turn Turn, words []string) (int, bool) {
+	fields := queryFields(turn)
+	if len(words) == 0 {
+		return 0, true
+	}
+	lowered := make([]string, len(fields))
+	haystack := make([]string, 0, len(fields))
+	for i, field := range fields {
+		lowered[i] = strings.ToLower(field.text)
+		haystack = append(haystack, lowered[i])
+	}
+	joined := strings.Join(haystack, " ")
 	for _, word := range words {
-		if !strings.Contains(haystack, strings.ToLower(word)) {
-			return false
+		if !strings.Contains(joined, strings.ToLower(word)) {
+			return 0, false
 		}
 	}
-	return true
+	score := 0
+	for i, field := range fields {
+		if lowered[i] == "" {
+			continue
+		}
+		for _, word := range words {
+			if strings.Contains(lowered[i], strings.ToLower(word)) {
+				score += field.weight
+				break
+			}
+		}
+	}
+	return score, true
 }
 
 // --- list --------------------------------------------------------------------
@@ -192,13 +240,28 @@ func runList(args []string, stdout, stderr io.Writer) int {
 	}
 	words := strings.Fields(*q)
 	if len(words) > 0 {
-		filtered := make([]Turn, 0, len(page.Events))
+		type scored struct {
+			turn  Turn
+			score int
+		}
+		kept := make([]scored, 0, len(page.Events))
 		for _, turn := range page.Events {
-			if matchesQuery(turn, words) {
-				filtered = append(filtered, turn)
+			if score, ok := queryScore(turn, words); ok {
+				kept = append(kept, scored{turn, score})
 			}
 		}
-		page.Events = filtered
+		// Same order as the model: score desc, then newest first, which is
+		// sort_by(.score, .ts) | reverse on the shell side.
+		sort.SliceStable(kept, func(i, j int) bool {
+			if kept[i].score != kept[j].score {
+				return kept[i].score > kept[j].score
+			}
+			return kept[i].turn.Time().After(kept[j].turn.Time())
+		})
+		page.Events = make([]Turn, len(kept))
+		for i, row := range kept {
+			page.Events[i] = row.turn
+		}
 	}
 
 	if err := renderTurns(stdout, page, *format); err != nil {
@@ -271,7 +334,7 @@ func runLive(args []string, stdout, stderr io.Writer) int {
 	rows := LiveStates(page.Events, staleWindow(*staleDays, *staleMin), time.Now())
 	filtered := rows[:0]
 	for _, row := range rows {
-		if matchesQuery(row.Turn, words) {
+		if _, ok := queryScore(row.Turn, words); ok {
 			filtered = append(filtered, row)
 		}
 	}

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -25,6 +26,7 @@ type fakeShim struct {
 	status  int
 	message string
 	auth    string
+	query   url.Values
 }
 
 func (f *fakeShim) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -33,6 +35,7 @@ func (f *fakeShim) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	f.auth = r.Header.Get("Authorization")
 	switch {
 	case r.Method == http.MethodGet && r.URL.Path == "/v1/events":
+		f.query = r.URL.Query()
 		w.Header().Set("Content-Type", "application/json")
 		if f.wide != nil && r.URL.Query().Get("limit") == "200" {
 			_ = json.NewEncoder(w).Encode(f.wide)
@@ -678,5 +681,150 @@ func TestLiveRowCarriesDriftInEveryFormat(t *testing.T) {
 	_, stdout, _ = run("live", "--format", "text")
 	if !strings.Contains(stdout, "drift: AGENTS.nix") {
 		t.Fatalf("text row does not name the drifted path: %q", stdout)
+	}
+}
+
+// --- --q free-text filter ----------------------------------------------------
+
+// The file list is part of the search: the lane that went looking for AGENTS.nix
+// after the 2026-11-29 collision had it in files_changed and nowhere else, so a
+// filter over prose alone answers "no turns" to the one question that matters.
+func TestListQueryTextFindsAFileTheTurnOnlyEdited(t *testing.T) {
+	turn := Turn{
+		ID: "764e1b2a-4d8d-4a1f-9b4f-9f4eb1a4c115", TS: time.Now().UTC().Format(time.RFC3339),
+		Source: "other-lane", Kind: "turn", Subject: "nixconfig:lumi-lane",
+		Action: "claim: hosts/lumi", Outcome: "in_progress",
+		Claims: []string{"hosts/lumi"}, FilesChanged: []string{"AGENTS.nix"},
+	}
+	shim := &fakeShim{page: Page{Count: 1, Scanned: 1, Events: []Turn{turn}}}
+	_, run := newHarness(t, shim)
+
+	code, stdout, stderr := run("list", "--q", "AGENTS.nix", "--format", "text", "--quiet")
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, stderr)
+	}
+	if !strings.Contains(stdout, "nixconfig:lumi-lane") {
+		t.Fatalf("the edited file did not match: %q", stdout)
+	}
+	if !shim.query.Has("limit") {
+		t.Fatalf("the q filter never reached the shim as a filtered read: %v", shim.query)
+	}
+}
+
+// Every token has to appear, and matching is case-insensitive: the flag's own
+// description says so, and a filter that quietly ORs its words hides nothing.
+func TestListQueryTextRequiresEveryWordCaseInsensitively(t *testing.T) {
+	turn := Turn{
+		ID: "864e1b2a-4d8d-4a1f-9b4f-9f4eb1a4c116", TS: time.Now().UTC().Format(time.RFC3339),
+		Source: "lane", Kind: "turn", Subject: "nixconfig:freebuff-quota",
+		Action: "quota window reset, lane resumed", Outcome: "in_progress",
+	}
+	shim := &fakeShim{page: Page{Count: 1, Scanned: 1, Events: []Turn{turn}}}
+	_, run := newHarness(t, shim)
+
+	if code, _, stderr := run("list", "--q", "FREEBUFF Quota", "--quiet"); code != 0 {
+		t.Fatalf("case-insensitive match failed: exit %d %s", code, stderr)
+	}
+	code, stdout, _ := run("list", "--q", "freebuff nosuchtoken", "--format", "text", "--quiet")
+	if code != 0 {
+		t.Fatalf("a no-match query is not an error: exit %d", code)
+	}
+	if !strings.Contains(stdout, "no turns") {
+		t.Fatalf("a partial match was rendered: %q", stdout)
+	}
+}
+
+// "--q" ranks: a subject hit outranks a rationale aside, or the answer to "which
+// turn is this" is whichever happened last.
+func TestListQueryTextRanksSubjectHitsFirst(t *testing.T) {
+	aside := "freebuff was mentioned in passing"
+	older := Turn{
+		ID: "964e1b2a-4d8d-4a1f-9b4f-9f4eb1a4c117", TS: time.Now().Add(-2 * time.Hour).UTC().Format(time.RFC3339),
+		Source: "lane-a", Kind: "turn", Subject: "nixconfig:freebuff-quota",
+		Action: "quota reset", Outcome: "in_progress",
+	}
+	newer := Turn{
+		ID: "a64e1b2a-4d8d-4a1f-9b4f-9f4eb1a4c118", TS: time.Now().Add(-time.Hour).UTC().Format(time.RFC3339),
+		Source: "lane-b", Kind: "turn", Subject: "nixconfig:something-else",
+		Action: "unrelated landing", Outcome: "in_progress", Rationale: &aside,
+	}
+	shim := &fakeShim{page: Page{Count: 2, Scanned: 2, Events: []Turn{newer, older}}}
+	_, run := newHarness(t, shim)
+
+	_, stdout, _ := run("list", "--q", "freebuff", "--format", "text", "--quiet")
+	first := strings.Index(stdout, "nixconfig:freebuff-quota")
+	second := strings.Index(stdout, "nixconfig:something-else")
+	if first < 0 || second < 0 {
+		t.Fatalf("both turns should match: %q", stdout)
+	}
+	if first > second {
+		t.Fatalf("a rationale hit outranked a subject hit: %q", stdout)
+	}
+}
+
+// --- show --------------------------------------------------------------------
+
+func TestShowAcceptsTheSubjectBeforeTheFlags(t *testing.T) {
+	turn := Turn{
+		ID: "b64e1b2a-4d8d-4a1f-9b4f-9f4eb1a4c119", TS: time.Now().UTC().Format(time.RFC3339),
+		Source: "lane", Kind: "turn", Subject: "nixconfig:same",
+		Action: "landed the thing", Outcome: "done",
+	}
+	shim := &fakeShim{page: Page{Count: 1, Scanned: 1, Events: []Turn{turn}}}
+	_, run := newHarness(t, shim)
+
+	// The shape people type: the positional comes first and flag.Parse would stop
+	// there, which is why runShow rotates it to the end.
+	code, stdout, stderr := run("show", "nixconfig:same", "--limit", "2", "--format", "text")
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, stderr)
+	}
+	if !strings.Contains(stdout, "landed the thing") {
+		t.Fatalf("show did not render the turn: %q", stdout)
+	}
+	if got := shim.query.Get("subject"); got != "nixconfig:same" {
+		t.Fatalf("subject forwarded as %q", got)
+	}
+	if got := shim.query.Get("limit"); got != "2" {
+		t.Fatalf("limit forwarded as %q, want 2", got)
+	}
+}
+
+func TestShowRequiresExactlyOneSubject(t *testing.T) {
+	shim := &fakeShim{}
+	_, run := newHarness(t, shim)
+
+	if code, _, stderr := run("show"); code != 2 {
+		t.Fatalf("no subject exit %d, want 2 (%s)", code, stderr)
+	}
+	if code, _, stderr := run("show", "a:x", "b:y"); code != 2 {
+		t.Fatalf("two subjects exit %d, want 2 (%s)", code, stderr)
+	}
+	if len(shim.query) != 0 {
+		t.Fatalf("a bad invocation still reached the shim: %v", shim.query)
+	}
+}
+
+func TestShowRejectsAnUnknownFormat(t *testing.T) {
+	shim := &fakeShim{}
+	_, run := newHarness(t, shim)
+	code, _, stderr := run("show", "nixconfig:same", "--format", "yaml")
+	if code != 2 {
+		t.Fatalf("exit %d, want 2 (%s)", code, stderr)
+	}
+}
+
+// A subject the log has never seen is an empty page, not a failure: show answers
+// 0 with "no turns" so a reader can tell "nothing happened" from "the endpoint
+// is down" (which is exit 2).
+func TestShowWithNoMatchesIsNotAFailure(t *testing.T) {
+	shim := &fakeShim{page: Page{Count: 0, Scanned: 1, Events: nil}}
+	_, run := newHarness(t, shim)
+	code, stdout, stderr := run("show", "nixconfig:never-happened", "--format", "text")
+	if code != 0 {
+		t.Fatalf("exit %d, want 0 (%s)", code, stderr)
+	}
+	if !strings.Contains(stdout, "no turns") {
+		t.Fatalf("empty page rendered as %q", stdout)
 	}
 }

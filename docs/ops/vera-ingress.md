@@ -171,12 +171,19 @@ than conflict:
    (`tailscale = false`). `main` declares it true with the address, so the
    boundary paragraph above now says the opposite: the tailnet is the declared
    ingress, this tunnel is public-only.
-2. **The declared capsule is not enrolled on the host.** `inventory.toml` on
-   `main` records `vera-gemini` `:1965` and its task exists, but on vera
-   `systemctl is-enabled vera-gemini` answers `not-found` and `ss` shows no
-   `:1965` listener. That is a declaration without an enrolment — `task
-   vera:gemini:up` is the residue, and until it runs a reader who trusts the
-   row finds nothing there.
+2. **The declared capsule is enrolled, in the *user* manager.** `inventory.toml`
+   on `main` records `vera-gemini` `:1965`, and on vera it answers. The unit is
+   `vera-gemini.service` under `systemctl --user` (fragment
+   `~/.config/systemd/user/vera-gemini.service`, linger on for `dev`), enabled
+   and active since `2026-12-12T20:21:21Z`; agate 3.3.25 binds
+   `100.114.16.46:1965` and nothing else. A gemini request for
+   `vera-elven-goddess.cloudforest-kardashev.ts.net` over that socket returns
+   `20 text/gemini;lang=en` and the capsule's index. This page's first reading
+   said "not enrolled" because it asked the *system* manager: `sudo systemctl
+   is-enabled vera-gemini` answers `not-found` for a user unit, and `ss` run
+   before the capsule came up showed no listener. Both were scope-and-time
+   errors on the same fact, not an absence of one — read a user unit with
+   `systemctl --user` before concluding a declared service is missing.
 
 Disposition: resolve `inventory.toml` by union (recipe above), keep `bf41d5d9`'s
 four note corrections as they stand, mark ready, and let the operator merge.

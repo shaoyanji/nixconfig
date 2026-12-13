@@ -40,6 +40,8 @@ an advancing working timer reads BUSY
 an advancing thinking spinner reads BUSY
 an advancing free-pi Working row reads BUSY
 an agy background task bar reads BUSY
+a devin Goal running footer reads BUSY
+a transcript quoting the goal footer stays IDLE
 a live freebuff coarse timer reads BUSY
 a stale typing timer beside a live composer reads IDLE
 a capture with no marker reads UNKNOWN
@@ -303,6 +305,43 @@ pane agy-task 'agents:5.0.2' 'Running task checks:quick to gate docs/storage-hyg
 watch agy-task
 check "an agy background task bar reads BUSY
 a live freebuff coarse timer reads BUSY" agy-task 'BUSY: agents:5.0'
+
+# devin's goal footer (agents:2.1, 2026-12-13 20:55): a composer that keeps drawing
+# `❭ continue` rows plus a `✱ Continuing goal (turn 11)` line that never moves between
+# samples made the advancing-line rule call a lane mid-application IDLE while its own
+# footer said `● Goal running`. The footer state is written only while the goal runs
+# (paused/complete/cleared/blocked/marked are the other devin states), so the marker
+# requires the footer's `· ●` pair: a transcript QUOTING it mid-sentence is not a
+# state, same rule as the running chrome above.
+scenario devin-goal
+target devin-goal 'agents:2.1|bash'
+pane devin-goal 'agents:2.1' '  ✓ timeout 90 scripts/task/nix-tool.sh run agent-browser open (+3 lines)
+
+  ● ~/Documents/nixconfig
+────────────────────────── Pull origin merge for Gemini protocol o… ─
+❭ continue
+  continue
+  continue
+
+
+────────────────────────────────────────────────────────────
+SWE-2.1 Medium · bypass · ● Goal running                                       ctrl+o to expand edits'
+watch devin-goal
+check "a devin Goal running footer reads BUSY" devin-goal 'BUSY: agents:2.1'
+
+scenario devin-goal-quote
+target devin-goal-quote 'agents:2.1|bash'
+pane devin-goal-quote 'agents:2.1' '  • Pane 2 (0:2.1, devin local): IDLE in pane-watch.sh but footer shows ● Goal running (left untouched)
+  • Pane 1 (0:1.1, freebuff local): IDLE
+
+● Ran 3 commands (+2 lines)
+
+────────────────────────────────────────────────────────────
+>
+────────────────────────────────────────────────────────────
+? for shortcuts                                             auto · Gemini 4 Hydrogen · low'
+watch devin-goal-quote
+check "a transcript quoting the goal footer stays IDLE" devin-goal-quote 'IDLE: agents:2.1'
 
 scenario freebuff-coarse-timer
 target freebuff-coarse-timer 'agents:1.0|freebuff'

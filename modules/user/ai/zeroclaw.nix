@@ -1426,10 +1426,10 @@
   # them on clanker exceeds the box's free store space.
   zeroclawRelease = pkgs.stdenvNoCC.mkDerivation rec {
     pname = "zeroclaw";
-    version = "0.9.0";
+    version = "0.9.1";
     src = pkgs.fetchurl {
       url = "https://github.com/zeroclaw-labs/zeroclaw/releases/download/v${version}/zeroclaw-x86_64-unknown-linux-musl.tar.gz";
-      hash = "sha256-i5vGc1lGFYqO/7qjwTDv2NTByYNQTPIPCLt0WvNUT9A=";
+      hash = "sha256-D+4FLnYfPDasg8OfIAOrO1xY02BZ8as8RFcFH2sXAP8=";
     };
     sourceRoot = ".";
     dontConfigure = true;

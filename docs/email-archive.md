@@ -27,7 +27,7 @@ the host's MagicDNS name, where tailscaled terminates TLS.
 ## Why these shapes
 
 **One package, pinned.** Upstream publishes a self-contained NativeAOT binary
-per arch (`npgsqlrest-linux-arm64`, v3.21.0, 37 MB) linking only libc/libm, so
+per arch (`npgsqlrest-linux-arm64`, v4.2.0, 37 MiB) linking only libc/libm, so
 the derivation is `fetchurl` + `autoPatchelfHook` — no .NET runtime, no
 container. Two packaging facts cost a debug cycle each: NativeAOT **dlopens**
 OpenSSL and GSSAPI, so they never appear as `NEEDED` and must be added with

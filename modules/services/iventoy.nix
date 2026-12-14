@@ -4,18 +4,18 @@
   lib,
   ...
 }: let
-  iventoy = pkgs.stdenv.mkDerivation {
+  iventoy = pkgs.stdenv.mkDerivation rec {
     pname = "iventoy";
-    version = "1.0.20";
+    version = "1.0.52";
 
-    # Same tarball as /Volumes/data/isos/appliances/iventoy-1.0.20-linux-free.tar.gz
-    # (hash-verified identical to the upstream release asset).
+    # The upstream updater ships iventoy.dat and the driver ISO with the
+    # executable. Refresh them together while retaining local configuration.
     src = pkgs.fetchurl {
-      url = "https://github.com/ventoy/PXE/releases/download/v1.0.20/iventoy-1.0.20-linux-free.tar.gz";
-      hash = "sha256-4p/teSGw77vOs3G3EKsg2nWOO2RWyOcTaUaQaJoc8Rk=";
+      url = "https://github.com/ventoy/PXE/releases/download/v${version}/iventoy-${version}-linux-x86_64-free.tar.gz";
+      hash = "sha256-hxwyxRx72IXNQ7c/NkmoeNFD2Tdm9efeuy8jfDYJwDs=";
     };
 
-    sourceRoot = "iventoy-1.0.20";
+    sourceRoot = "iventoy";
     dontBuild = true;
     dontConfigure = true;
     # stdenv's fixup (strip/patch-shebangs) would alter the binary and trip
@@ -61,15 +61,15 @@
     done
     install -m 0755 "$SRC/iventoy.sh" "$DST/iventoy.sh"
 
-    if [ ! -e "$DST/data/iventoy.dat" ]; then
-      mkdir -p "$DST/data"
-      cp -a "$SRC/data/." "$DST/data/"
+    if [ ! -e "$DST/data/iventoy.dat" ] || ! ${pkgs.diffutils}/bin/cmp -s "$SRC/version.txt" "$DST/version.txt"; then
+      cp -a "$SRC/data" "$SRC/driver" "$DST/"
+      install -m 0644 "$SRC/version.txt" "$DST/version.txt"
     fi
     # iventoy writes runtime state into data/ (config changes, a fallback
     # sysfs tree) and hard-requires a writable log/ dir — it exits 255
     # silently when it cannot open log/log.txt.
     chmod -R u+w "$DST/data" || true
-    mkdir -p "$DST/log"
+    mkdir -p "$DST/log/client" "$DST/repo"
     if [ ! -e "$DST/iso" ]; then
       ln -s /Volumes/data/isos "$DST/iso"
     fi

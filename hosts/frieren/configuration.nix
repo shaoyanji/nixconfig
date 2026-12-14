@@ -109,7 +109,7 @@
     do
       echo "==> warming & pinning current generation: $h"
       out_link="/nix/var/nix/gcroots/fleet/$h"
-      ${pkgs.nix}/bin/nix --extra-experimental-features "nix-command flakes pipe-operators" build \
+      ${config.nix.package}/bin/nix --extra-experimental-features "nix-command flakes pipe-operators" build \
         "github:shaoyanji/nixconfig#nixosConfigurations.$h.config.system.build.toplevel" \
         --out-link "$out_link" \
         -L || fail=1

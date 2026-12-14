@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
+	"sort"
 	"strings"
 	"time"
 )
@@ -134,22 +135,74 @@ func splitList(value string) []string {
 	return out
 }
 
-func matchesQuery(turn Turn, words []string) bool {
-	if len(words) == 0 {
-		return true
-	}
-	haystack := strings.ToLower(strings.Join([]string{
-		turn.Subject, turn.Action, turn.Source, turn.Outcome, strings.Join(turn.Claims, " "),
-	}, " "))
+// scanLimit is how far a filtered read reaches: the shell model's `scan` (200),
+// which is also the shim's maximum page. A display filter over fewer events than
+// this answers "no turns" for work that exists.
+const scanLimit = 200
+
+// weightedField is one column of the `--q` haystack and what a hit in it is
+// worth, so ranking needs no second table beside the search.
+type weightedField struct {
+	weight int
+	text   string
+}
+
+// queryFields is scripts/task/xs-turn-query.jq's `weighted` table, in the same
+// order: subject 3; action, claims and the edited files 2; outcome, rationale
+// and source 1. The file list is in the haystack for the reason it is in Area —
+// the lane that searched for AGENTS.nix after the 2026-11-29 collision had it
+// only in files_changed, and a filter that reads prose alone cannot find it.
+func queryFields(turn Turn) []weightedField {
+	rationale := ""
 	if turn.Rationale != nil {
-		haystack += " " + strings.ToLower(*turn.Rationale)
+		rationale = *turn.Rationale
 	}
+	return []weightedField{
+		{3, turn.Subject},
+		{2, turn.Action},
+		{2, strings.Join(turn.Claims, " ")},
+		{2, strings.Join(turn.FilesChanged, " ")},
+		{1, turn.Outcome},
+		{1, rationale},
+		{1, turn.Source},
+	}
+}
+
+// queryScore is the `--q` filter and its rank at once, mirroring matches() and
+// score() in the shell read model: every token must appear somewhere in the
+// turn, and a field that mentions any token adds its weight, so a subject hit
+// outranks an incidental rationale mention. Callers order by the score because
+// "-q words" answers "which turn is this", not "what happened last".
+func queryScore(turn Turn, words []string) (int, bool) {
+	fields := queryFields(turn)
+	if len(words) == 0 {
+		return 0, true
+	}
+	lowered := make([]string, len(fields))
+	haystack := make([]string, 0, len(fields))
+	for i, field := range fields {
+		lowered[i] = strings.ToLower(field.text)
+		haystack = append(haystack, lowered[i])
+	}
+	joined := strings.Join(haystack, " ")
 	for _, word := range words {
-		if !strings.Contains(haystack, strings.ToLower(word)) {
-			return false
+		if !strings.Contains(joined, strings.ToLower(word)) {
+			return 0, false
 		}
 	}
-	return true
+	score := 0
+	for i, field := range fields {
+		if lowered[i] == "" {
+			continue
+		}
+		for _, word := range words {
+			if strings.Contains(lowered[i], strings.ToLower(word)) {
+				score += field.weight
+				break
+			}
+		}
+	}
+	return score, true
 }
 
 // --- list --------------------------------------------------------------------
@@ -184,21 +237,65 @@ func runList(args []string, stdout, stderr io.Writer) int {
 	}
 	ctx := context.Background()
 
-	query := Query{Repo: *repo, Subject: *subject, Source: *source, Limit: *limit}
-	page, err := client.Events(ctx, query)
+	words := strings.Fields(*q)
+	// --q and --source are display filters, so the read has to be deep enough to
+	// contain what they are looking for: the shell model reads `scan` events and
+	// treats --limit as display only. Reading `--limit` events and filtering
+	// those made an old turn unfindable — measured on the real ledger, "--q
+	// follow-up" answered 0 rows at the default 20 and 3 at 200.
+	readLimit := *limit
+	if len(words) > 0 || *source != "" {
+		readLimit = scanLimit
+	}
+	page, err := client.Events(ctx, Query{Repo: *repo, Subject: *subject, Limit: readLimit})
 	if err != nil {
 		fmt.Fprintf(stderr, "os xs list: %v\n", err)
 		return 2
 	}
-	words := strings.Fields(*q)
-	if len(words) > 0 {
-		filtered := make([]Turn, 0, len(page.Events))
+	// The read, kept whole: the verdict below is a question about the log, and a
+	// display filter that hid a close from it is how a closed lane read back as
+	// live (--source on the owner's own rows). Display filters narrow what is
+	// printed, never what liveness is decided on.
+	read := page.Events
+	if *source != "" {
+		// A fresh slice, not page.Events[:0]: `read` above aliases that array and
+		// in-place compaction would rewrite the log the verdict is about.
+		kept := make([]Turn, 0, len(page.Events))
 		for _, turn := range page.Events {
-			if matchesQuery(turn, words) {
-				filtered = append(filtered, turn)
+			if turn.Source == *source {
+				kept = append(kept, turn)
 			}
 		}
-		page.Events = filtered
+		page.Events = kept
+	}
+	if len(words) > 0 {
+		type scored struct {
+			turn  Turn
+			score int
+		}
+		kept := make([]scored, 0, len(page.Events))
+		for _, turn := range page.Events {
+			if score, ok := queryScore(turn, words); ok {
+				kept = append(kept, scored{turn, score})
+			}
+		}
+		// Same order as the model: score desc, then newest first, which is
+		// sort_by(.score, .ts) | reverse on the shell side.
+		sort.SliceStable(kept, func(i, j int) bool {
+			if kept[i].score != kept[j].score {
+				return kept[i].score > kept[j].score
+			}
+			return kept[i].turn.Time().After(kept[j].turn.Time())
+		})
+		page.Events = make([]Turn, len(kept))
+		for i, row := range kept {
+			page.Events[i] = row.turn
+		}
+	}
+	// --limit is what a reader sees, not how far the read went, so it is applied
+	// last: a display filter over a 200-event window can match more than a page.
+	if len(page.Events) > *limit {
+		page.Events = page.Events[:*limit]
 	}
 
 	if err := renderTurns(stdout, page, *format); err != nil {
@@ -214,18 +311,18 @@ func runList(args []string, stdout, stderr io.Writer) int {
 	if *subject == "" && *claim == "" {
 		return 0
 	}
-	verdictPage := page
+	verdictEvents := read
 	if *claim != "" {
 		// A claim is checked against the log, not against the page that was
 		// displayed: a page of 20 rows can miss a live claim further back.
-		wide, err := client.Events(ctx, Query{Repo: *repo, Limit: 200})
+		wide, err := client.Events(ctx, Query{Repo: *repo, Limit: scanLimit})
 		if err != nil {
 			fmt.Fprintf(stderr, "os xs list: verdict read failed: %v\n", err)
 			return 2
 		}
-		verdictPage = wide
+		verdictEvents = wide.Events
 	}
-	live := LiveStates(verdictPage.Events, staleWindow(*staleDays, *staleMin), time.Now())
+	live := LiveStates(verdictEvents, staleWindow(*staleDays, *staleMin), time.Now())
 	if collision, ok := Collision(live, *subject, *claim); ok {
 		fmt.Fprintf(stderr, "xs: collision — %s is %s (%s), claimed %s\n",
 			collision.Subject, collision.Turn.Outcome, collision.Turn.Source,
@@ -271,7 +368,7 @@ func runLive(args []string, stdout, stderr io.Writer) int {
 	rows := LiveStates(page.Events, staleWindow(*staleDays, *staleMin), time.Now())
 	filtered := rows[:0]
 	for _, row := range rows {
-		if matchesQuery(row.Turn, words) {
+		if _, ok := queryScore(row.Turn, words); ok {
 			filtered = append(filtered, row)
 		}
 	}
@@ -404,6 +501,19 @@ func runPost(args []string, stdout, stderr io.Writer) int {
 	if turn.TS == "" {
 		turn.TS = time.Now().UTC().Format(time.RFC3339)
 	}
+	// The id and the timestamp are normalized once, at the edge, because both have
+	// a canonical spelling every reader assumes:
+	//   * the client UUID is the shim's dedup key, so ABC… and abc… are two rows
+	//     for one entry unless one form is chosen here;
+	//   * the ledger's freshness and ordering rules compare ts lexicographically
+	//     (xs-turn-query.jq: ".ts[0:19] >= cutoff"), which is only true in UTC —
+	//     a +02:00 body reads two hours into the future, and with --stale-min 45
+	//     that is the difference between stale and live.
+	// A value that does not parse is left alone for validateTurn to reject.
+	turn.ID = strings.ToLower(turn.ID)
+	if at, err := time.Parse(time.RFC3339, turn.TS); err == nil {
+		turn.TS = at.UTC().Format(time.RFC3339)
+	}
 	if turn.BaseCommit == nil && turn.Branch == nil {
 		turn.BaseCommit, turn.Branch = gitContext()
 	}
@@ -448,9 +558,15 @@ func runPost(args []string, stdout, stderr io.Writer) int {
 		result, replayErr := queue.Replay(ctx, client)
 		if replayErr != nil {
 			// Order is the ledger's only guarantee: keep this body behind the
-			// queue instead of posting it out of order.
-			_ = queue.Append(turn)
-			fmt.Fprintf(stderr, "os xs post: queue replay stopped (%v); body queued, depth %d\n", replayErr, depth+1)
+			// queue instead of posting it out of order. An append that fails here
+			// must say so — the old code discarded the error and printed "body
+			// queued", which is how a lock timeout turned into a lost turn.
+			if queueErr := queue.Append(turn); queueErr != nil {
+				fmt.Fprintf(stderr, "os xs post: queue replay stopped (%v); keeping this body also failed: %v\n", replayErr, queueErr)
+				return 4
+			}
+			queued, _ := queue.Depth()
+			fmt.Fprintf(stderr, "os xs post: queue replay stopped (%v); body queued, depth %d\n", replayErr, queued)
 			return 4
 		}
 		for _, rejected := range result.Rejected {
@@ -553,8 +669,17 @@ func runQueue(args []string, stdout, stderr io.Writer) int {
 		return 0
 	}
 
+	rejected, err := queue.RejectedDepth()
+	if err != nil {
+		fmt.Fprintf(stderr, "os xs queue: %v\n", err)
+		return 2
+	}
+
 	if *asJSON {
-		payload := map[string]any{"depth": len(turns), "path": queue.Path()}
+		payload := map[string]any{"depth": len(turns), "path": queue.Path(), "rejected": rejected}
+		if rejected > 0 {
+			payload["rejected_path"] = queue.RejectedPath()
+		}
 		if len(turns) > 0 {
 			payload["oldest"] = turns[0]
 		}
@@ -565,9 +690,17 @@ func runQueue(args []string, stdout, stderr io.Writer) int {
 	}
 	if len(turns) == 0 {
 		fmt.Fprintln(stdout, "xs queue: empty")
+		if rejected > 0 {
+			// Still worth saying: an empty queue with refused bodies is a hole,
+			// not a clean slate.
+			fmt.Fprintf(stdout, "  rejected %d at %s\n", rejected, queue.RejectedPath())
+		}
 		return 0
 	}
 	fmt.Fprintf(stdout, "xs queue: %d queued at %s\n", len(turns), queue.Path())
+	if rejected > 0 {
+		fmt.Fprintf(stdout, "  rejected %d at %s\n", rejected, queue.RejectedPath())
+	}
 	oldest := turns[0]
 	fmt.Fprintf(stdout, "  oldest %s %s %s %s\n", oldest.TS, oldest.Source, oldest.Subject, oldest.Outcome)
 	if last, err := os.ReadFile(queue.LastPath()); err == nil {
@@ -638,9 +771,14 @@ func validateTurn(turn Turn) error {
 	if !outcomeRe.MatchString(turn.Outcome) {
 		return errors.New("outcome must be done, in_progress, blocked or failed")
 	}
-	head, _, noted := strings.Cut(turn.Outcome, ":")
-	if (head == "blocked" || head == "failed") && !noted {
-		return errors.New("a blocked or failed outcome needs a one-line note after ': '")
+	head, note, noted := strings.Cut(turn.Outcome, ":")
+	if head == "blocked" || head == "failed" {
+		// "blocked:   " satisfies the regex's `: .+`, but a note of spaces is no
+		// note: it reads as a decision the operator can act on and carries
+		// nothing to act on.
+		if !noted || strings.TrimSpace(note) == "" {
+			return errors.New("a blocked or failed outcome needs a one-line note after ': '")
+		}
 	}
 	for _, commit := range turn.Commits {
 		if !commitRe.MatchString(commit) {

@@ -77,11 +77,17 @@ func renderLive(w io.Writer, rows []Live, now time.Time, format string) error {
 		}
 		if format == FormatText {
 			fmt.Fprintf(w, "%s  %s  %s  %s  %s  (%s)\n", state, age, row.Subject, row.Turn.Outcome, row.Turn.Source, strings.Join(row.Turn.Claims, ", "))
+			if len(row.Drift) > 0 {
+				fmt.Fprintf(w, "  drift: %s edited outside its claim\n", strings.Join(row.Drift, ", "))
+			}
 			fmt.Fprintf(w, "  %s\n", row.Turn.Action)
 		} else {
 			fmt.Fprintf(w, "%s %s %s %s %s", state, age, row.Subject, row.Turn.Outcome, row.Turn.Source)
 			if len(row.Turn.Claims) > 0 {
 				fmt.Fprintf(w, " claims=%s", strings.Join(row.Turn.Claims, ","))
+			}
+			if len(row.Drift) > 0 {
+				fmt.Fprintf(w, " drift=%s", strings.Join(row.Drift, ","))
 			}
 			fmt.Fprintln(w)
 			fmt.Fprintf(w, "  %s\n", row.Turn.Action)

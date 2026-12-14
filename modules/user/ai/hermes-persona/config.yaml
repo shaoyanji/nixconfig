@@ -380,7 +380,7 @@ telemetry:
     enabled: false
     send: false
     offer_version: 2
-_config_version: 52
+_config_version: 58
 # The gateway's own unit is off-limits to agent turns. A Telegram turn that ran
 # `systemctl --user restart hermes-gateway` took the daemon down mid-answer
 # (2026-11-22 18:54), and every stop then races the shutdown watchdog. Fleet
@@ -405,3 +405,5 @@ command_allowlist:
   - upload a secret or credential file via curl/wget (possible exfiltration)
 memory:
   write_approval: true
+voice:
+  voice_chat_mode: chained

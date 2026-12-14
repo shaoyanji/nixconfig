@@ -36,6 +36,7 @@ a released session reads RELEASED, not IDLE
 a freebuff free-session-ended composer reads RELEASED, not IDLE
 a numbered selection prompt reads MODAL, not UNKNOWN
 a released session on an ssh pane reads RELEASED, not SKIP
+a freepi onboarding prompt reads MODAL, not SKIP
 an advancing working timer reads BUSY
 an advancing thinking spinner reads BUSY
 an advancing free-pi Working row reads BUSY
@@ -399,6 +400,33 @@ pane ssh-released 'agents:3.0' '│ This session was released. Choose a model to
  ← for history · ? for help'
 watch ssh-released
 check "a released session on an ssh pane reads RELEASED, not SKIP" ssh-released 'RELEASED: agents:3.0'
+
+# free-pi v0.6.35 draws its product header instead of the old `free-pi - dev`
+# footer, and its first-run drive prompt is a parked yes/no. The capture is kept
+# long on purpose: capture_pane trims to the last 12 non-empty lines, so the
+# header is gone by the time the ssh gate runs and only the footer lane
+# (`🔥 Particle-1 · free`) plus the `↑↓ navigate enter select` modal footer are
+# left to prove this is an agent TUI and not a raw remote shell.
+scenario freepi-modal
+target freepi-modal 'agents:5.1|ssh'
+pane freepi-modal 'agents:5.1' ' ›π Freepi v0.6.35 · 🔥 Particle-1 · Free Unlimited: limited time
+What'"'"'s new in Freepi 0.6.35:
+  • Freepi now asks before a message spends credits you bought or were given.
+  • After a model switch, Freepi tells you when the first message sends the whole conversation again.
+  • The "Payment received" line shows the right number of credits after a purchase.
+That code has expired or has been fully claimed.
+──────────────────────────────────────────────────────────
+ New: a private cloud drive for your agent
+ Your agent gets an encrypted cloud drive to keep its work: 5 GB, free. Files are encrypted on this computer and private to you. No one at Freepi can open them. Ask your
+ agent any time to get a file back.
+ Set it up now? You can also type /drive later, or let your agent set it up when it needs it (it will ask you first).
+ → Yes
+   No
+ ↑↓ navigate  enter select  escape/ctrl+c cancel
+──────────────────────────────────────────────────────────
+🔥 Particle-1 · free  ~   4,000 + 3,000 credits'
+watch freepi-modal
+check "a freepi onboarding prompt reads MODAL, not SKIP" freepi-modal 'MODAL: agents:5.1'
 
 scenario ssh-busy
 target ssh-busy 'agents:3.0|ssh'

@@ -92,13 +92,13 @@ released_re='This session was released|Choose a model to start a new session|You
 # 2026-12-07 05:45: UNKNOWN + a real selection prompt). The rest is fleetpane's
 # MODAL_RE, kept in step so both read modal shapes the same way. A false positive
 # costs a missed nudge; a false IDLE confirms an irreversible choice.
-modal_re='(\(|\[)[yY]/[nN](\)|\])|\(yes/no\)|do you want to (proceed|continue|allow|overwrite|delete|run)|are you sure|press (enter|any key) to (continue|exit|confirm)|(proceed|continue|overwrite|confirm)\?[[:space:]]*$|^[[:space:]]*[❯›»]?[[:space:]]*[0-9]+[.)][[:space:]]+(yes|no)|waiting for (approval|confirmation|input)|allow .* to (access|run|write)|(approve|grant).*(permission|access)\?|permission required|trust the files in this (folder|workspace)|↑↓ select · ↵ confirm|── Private input ──|^[[:space:]]*❭[[:space:]]+[0-9]+[.)][[:space:]]'
+modal_re='(\(|\[)[yY]/[nN](\)|\])|\(yes/no\)|do you want to (proceed|continue|allow|overwrite|delete|run)|are you sure|press (enter|any key) to (continue|exit|confirm)|(proceed|continue|overwrite|confirm)\?[[:space:]]*$|^[[:space:]]*[❯›»]?[[:space:]]*[0-9]+[.)][[:space:]]+(yes|no)|waiting for (approval|confirmation|input)|allow .* to (access|run|write)|(approve|grant).*(permission|access)\?|permission required|trust the files in this (folder|workspace)|↑↓ select · ↵ confirm|↑↓ navigate[[:space:]]+enter select|── Private input ──|^[[:space:]]*❭[[:space:]]+[0-9]+[.)][[:space:]]'
 # agy (antigravity) runs a long tool as a background task: a timestamped task row
 # ending in `running` and `N task(s) · /tasks` in the footer sit above a free
 # composer. Static across two samples, so the two-sample rule called it IDLE and a
 # steward would have typed into a working lane (agents:5.1, 2026-12-06 05:05).
 live_task_re='● \[[0-9]{2}:[0-9]{2}:[0-9]{2}\].*running|[0-9]+ task\(s\)'
-agent_re='Add to the current task|Enter a coding task|for commands|Ask Devin|DeepSeek|❭|working\.\.\.|working\.\.|Thinking ·|Running tools ·|Typing ·|Working ·|Type to steer while it works|for shortcuts|Gemini [0-9]|This session was released|Choose a model to start a new session|Your free session ended|[0-9]+ task\(s\)|↑↓ select|── Private input ──|Goal running'
+agent_re='Add to the current task|Enter a coding task|for commands|Ask Devin|DeepSeek|❭|working\.\.\.|working\.\.|Thinking ·|Running tools ·|Typing ·|Working ·|Type to steer while it works|for shortcuts|Gemini [0-9]|This session was released|Choose a model to start a new session|Your free session ended|[0-9]+ task\(s\)|↑↓ select|── Private input ──|Goal running|Freepi v[0-9]|Particle-1'
 
 has_busy() { grep -qiE "$busy_re" <<<"$1"; }
 
@@ -370,9 +370,14 @@ while IFS='|' read -r p cmd pid; do
     continue
   fi
   # ssh pane: drive only when the capture shows an agent TUI. A raw remote shell
-  # has none of these markers and is never typed into.
+  # has none of these markers and is never typed into. free-pi's markers sit in
+  # its footer (`🔥 Particle-1 · free … credits`) and header (`›π Freepi v…`):
+  # v0.6.35 dropped the old `free-pi - dev` footer text, and capture_pane keeps
+  # only the last 12 non-empty lines, so the footer lane is what a modal screen
+  # still shows (measured 2026-12-14 17:50 on delphi, 0:5.1, free-pi attached
+  # and parked on its drive prompt, read SKIP before these markers existed).
   if [ "$is_ssh" = 1 ]; then
-    if ! grep -qiE "Add to the current task|Enter a coding task|for commands|Ask Devin|DeepSeek|❭|$released_re" <<<"$out"; then
+    if ! grep -qiE "Add to the current task|Enter a coding task|for commands|Ask Devin|DeepSeek|❭|Freepi v[0-9]|Particle-1|$released_re" <<<"$out"; then
       echo "SKIP: $p (remote shell, not driven)"
       continue
     fi

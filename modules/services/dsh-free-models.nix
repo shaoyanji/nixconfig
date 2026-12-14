@@ -66,8 +66,8 @@ in {
       default = pkgs.fetchFromGitHub {
         owner = "Ebony-Vinyl";
         repo = "dsh-our-free-model";
-        rev = "8f3182b78938344436cc50c34dbfe947136cce9f";
-        hash = "sha256-C3rqzTElBSSSg9jqY5T3SU4AtyvrLukpLEHBSSM0nRA=";
+        rev = "v3.1.0";
+        hash = "sha256-0MUhi/D66gm8cqepOceMLnz/G7CHDOzOc3euipF6UaU=";
       };
       description = ''
         The our-free-model plugin source. `dsh plugin add` links it into the

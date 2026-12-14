@@ -1,11 +1,11 @@
 final: _prev: {
   simplex-chat = final.stdenv.mkDerivation rec {
     pname = "simplex-chat";
-    version = "7.0.3";
+    version = "7.1.7";
 
     src = final.fetchurl {
       url = "https://github.com/simplex-chat/simplex-chat/releases/download/v${version}/simplex-chat-ubuntu-22_04-x86_64";
-      hash = "sha256-WvsdJe/lzPVkoasSS8f0EKenMXHJdKTYt/TY8uPWLnc=";
+      hash = "sha256-VwSi3a6yQxxVTFMwH41sdA37gzKobuxLWeDUf5ef1ko=";
     };
 
     dontUnpack = true;

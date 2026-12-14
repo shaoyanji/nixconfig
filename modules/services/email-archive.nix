@@ -29,11 +29,11 @@
   # only libc/libm, so autoPatchelfHook is the whole packaging story.
   npgsqlrest = pkgs.stdenv.mkDerivation rec {
     pname = "npgsqlrest";
-    version = "3.21.0";
+    version = "4.2.0";
 
     src = pkgs.fetchurl {
       url = "https://github.com/NpgsqlRest/NpgsqlRest/releases/download/v${version}/npgsqlrest-linux-arm64";
-      hash = "sha256-KoClZh7kJ8Px/oPNAhGD9ps8nfNEGyC/5BPRgTNQ+uE=";
+      hash = "sha256-Lr3ZAxTYTm07Si/YMqKunZ3C2GKeWWHE3BoZC6PCs9g=";
     };
 
     # NativeAOT links libc/libm statically and dlopens TLS and GSSAPI at run

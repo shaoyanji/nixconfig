@@ -111,12 +111,12 @@
     # Tools this flake builds rather than borrows: the families where `pkg` is a
     # local derivation instead of a nixpkgs attribute.
     ai = {
-      gemini-api.pkg = pkgs.stdenvNoCC.mkDerivation {
+      gemini-api.pkg = pkgs.stdenvNoCC.mkDerivation rec {
         pname = "gemini-api";
-        version = "0.5.0";
+        version = "0.7.0";
         src = pkgs.fetchurl {
-          url = "https://github.com/google-gemini/gemini-api-cli/releases/download/v0.5.0/gemini-api_Linux_x86_64.tar.gz";
-          hash = "sha256-/OIp3Uguwcr/Fc0Ueik1E/+1pSOQOU5SE2+FtKSXx0I=";
+          url = "https://github.com/google-gemini/gemini-api-cli/releases/download/v${version}/gemini-api_Linux_x86_64.tar.gz";
+          hash = "sha256-+jKNLgEY9xzw28A7BJV3otfUftSY+snS8UYOvzHgyr0=";
         };
         dontUnpack = true;
         installPhase = ''

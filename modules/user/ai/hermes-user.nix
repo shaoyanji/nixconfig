@@ -405,7 +405,7 @@ in {
       unlimitedStart = false;
       Unit.Description = "SimpleX Chat WebSocket Daemon";
       Service = {
-        ExecStart = "${pkgs.simplex-chat}/bin/simplex-chat -p ${toString config.programs.hermes-user.simplex.port}";
+        ExecStart = "${pkgs.simplex-chat}/bin/simplex-chat --yes-migrate -p ${toString config.programs.hermes-user.simplex.port}";
         WorkingDirectory = "${config.home.homeDirectory}";
         RestartSec = 5;
       };

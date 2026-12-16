@@ -1530,13 +1530,13 @@
     };
 
     flake-drift-census-2026-12-05 = {
-      title = "Transitive census at 50a0c28b: seven drifted, ranked — the bump is deferred on the direnv cache";
+      title = "Transitive census at b8fadb3b: 32 current, 17 drifted, 0 parent-pinned, 2 held; SIGTTIN blocker gone (fea83937)";
       kind = "open";
       status = "OPEN";
       priority = "P2";
       date = "2026-12-05";
       links = ["nixpkgs-pins-are-holds-2026-12-05" "transitive-flake-drift" "direnv-flake-config-sigttin-2026-12-03"];
-      summary = "checks:flake:transitive at 50a0c28b: 33 current, 7 drifted, 2 parent-pinned, 2 held. The lock bump is deliberately deferred: a flake.lock move invalidates every pane's nix-direnv cache and the accept-flake-config prompt stops backgrounded panes on SIGTTIN — the cost is a fleet-wide pane stall, so the bump waits for an operator window.";
+      summary = "checks:flake:transitive at b8fadb3b: 32 current, 17 drifted, 0 parent-pinned, 2 held. The direnv accept-flake-config SIGTTIN blocker is gone (fea83937); the transitive bump still waits for an operator window.";
       refs = {
         tasks = ["checks:flake:transitive" "dev:flake:update-transitive"];
       };

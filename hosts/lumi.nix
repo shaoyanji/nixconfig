@@ -824,7 +824,7 @@ in {
       ExecStart = "${lumiControl}/bin/lumi-control hm-gc";
       WorkingDirectory = config.home.homeDirectory;
       TimeoutStartSec = "30min";
-      MemoryMax = "1G";
+      MemoryMax = "256M";
       CPUQuota = "50%";
       Nice = 19;
       IOSchedulingClass = "idle";
@@ -856,7 +856,7 @@ in {
       ExecStart = "${lumiControl}/bin/lumi-control debian-update";
       WorkingDirectory = config.home.homeDirectory;
       TimeoutStartSec = "45min";
-      MemoryMax = "1G";
+      MemoryMax = "256M";
       CPUQuota = "50%";
       PrivateTmp = true;
       Environment = maintenanceLaneEnvironment;

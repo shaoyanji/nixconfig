@@ -1541,26 +1541,15 @@
         tasks = ["checks:flake:transitive" "dev:flake:update-transitive"];
       };
       body = ''
-        Drifted, ranked by blast radius:
-        1. nixpkgs-unstable 478c831 -> 0239e85 — root input, fleetwide; the
-           normal batch lane's business, not a transitive sweep target.
-        2. llm-agents/nixpkgs 478c831 -> 0239e85 — same upstream revisions,
-           rides the same wave; blast is llm-agents consumers.
-        3. niri/niri-unstable feb3e43 -> cdd93aa — desktop chain
-           (demo, eisen, guckloch, schneeeule).
-        4. zen-browser 1499709 -> 7d5b10c — desktop browser lane.
-        5. iets/crane 95e62de -> 5b11710 — narrowest, iets builds only.
-        6/7. determinate nixpkgs-23-11 a62e6ed and nixpkgs-regression 215d4d0
-           (both -> b34a6ed) — drift but UNMOVABLE: parent-pinned, they move
-           only when the determinate root input updates.
+        Census at b8fadb3b (`checks:flake:transitive`): 32 current, 17 drifted,
+        0 parent-pinned, 2 held (`nixpkgs-netbook`, `nixpkgs-nvidia`).
         Holds, with their named exits (not drift): nixpkgs-netbook — upstream
         removed the scripted initrd, exit is systemd-initrd proven booting on
         netbook; nixpkgs-nvidia — kernel+driver bump as one pair, exit is
         verified on one nvidia host in its own commit.
-        Decision: defer dev:flake:update-transitive until an operator window —
-        the bump invalidates the panes' direnv cache (SIGTTIN stall class) and
-        no lane here is urgent enough to pay a fleet-wide stall. xwayland-
-        satellite-unstable reads OK post-merge: the sweep PR#35 is visible.
+        Decision: the direnv `accept-flake-config` SIGTTIN blocker is gone
+        (fea83937); `dev:flake:update-transitive` still waits for an operator
+        window to batch the 17 drifted inputs cleanly.
       '';
     };
 

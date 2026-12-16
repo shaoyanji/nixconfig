@@ -56,8 +56,7 @@
         continue
       fi
       if ! $git -C "$dir" rev-parse --verify --quiet "refs/remotes/origin/$branch" >/dev/null; then
-        echo "==> $dir: no origin/$branch; the remote is missing" >&2
-        fail=1
+        echo "warning: $dir: no origin/$branch; left alone until a branch is checked out"
         continue
       fi
       if ! $git -C "$dir" merge --ff-only --quiet "origin/$branch" >/dev/null 2>&1; then

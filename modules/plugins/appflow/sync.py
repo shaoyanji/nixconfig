@@ -922,6 +922,59 @@ def sync(api: str, apply: bool, limit: int, ledger_path: str, only: str = "") ->
         # That is the hub hydrating the tracker — a record with provenance, so the
         # interface shows the application instead of an empty queue.
         if not applications:
+            recips = body.get("recipients") or item.get("recipients") or []
+            if isinstance(recips, str):
+                recips = [r.strip() for r in recips.split(",") if r.strip()]
+            recips = [r.strip().lower() for r in recips if isinstance(r, str) and r.strip()]
+            if len(recips) == 1 and (body.get("direction") == "outbound" or item.get("direction") == "outbound"):
+                recruiter_email = recips[0]
+                if apply:
+                    slug = re.sub(r"[^a-z0-9]+", "-", normalize(recruiter_email)).strip("-")[:48] or "unknown"
+                    app_id = f"discovered-{slug}"
+                    post(
+                        f"{api}/api/application-upsert",
+                        {
+                            "id": app_id,
+                            "company": recruiter_email,
+                            "role": "undiscovered",
+                            "category": "other",
+                            "language": "en",
+                            "stage": "prep",
+                            "recruiterEmail": recruiter_email,
+                            "status": f"Outbound copy ({(item.get('sentAt') or '')[:10]})",
+                            "nextAction": "confirm role and application",
+                            "messageId": message_id,
+                            "createdAt": item.get("sentAt"),
+                            "updatedAt": item.get("sentAt"),
+                            "origin": "discovered",
+                        },
+                    )
+                    post(
+                        f"{api}/api/application-link",
+                        {
+                            "messageId": message_id,
+                            "applicationId": app_id,
+                            "matchedBy": "recruiter_email",
+                            "confidence": 0.8,
+                        },
+                    )
+                    applications = [{"id": app_id, "stage": "prep", "company": recruiter_email}]
+                discovered += 1
+                ledger.write(
+                    json.dumps(
+                        {
+                            "action": "discovered-prep" if apply else "would-discover-prep",
+                            "message_id": message_id,
+                            "recruiter_email": recruiter_email,
+                            "application": applications[0]["id"] if apply else None,
+                            "subject": subject,
+                        }
+                    )
+                    + "\n"
+                )
+                if apply:
+                    post(f"{api}/api/triage-resolve", {"messageId": message_id})
+                continue
             employer = extract_employer(subject)
             if employer:
                 stated = get(

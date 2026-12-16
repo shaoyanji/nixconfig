@@ -220,10 +220,10 @@ gates and leaf reads.
 12. **Gatus Delphi Fleet Sentinel Degraded — OPEN (TIER 2).** `delphi sentinel` False at 05:08 with
     delphi reasons `queue-person:44`, `queue-action:46` (two queue items, not a failed unit). Fix the
     two queue rows on delphi.
-13. **Fleet Docs Site Dangling Symlink → `fleet.frieren.lan` 404 — OPEN (TIER 2 / post-freeze).**
-    Still 404 at 05:08. Root cause: `/var/lib/fleet-docs-site/current` points at a **GC'd** store output;
-    repointing alone is insufficient — the store output must be realized and pinned. Regenerate the
-    docs site, keep it from GC, repoint `current`, route the rebuild to a worker pane, re-verify 200.
+13. **Fleet Docs Site Dangling Symlink → `fleet.frieren.lan` 404 — RESOLVED (2026-12-16).**
+    Rebuilt `.#sites.fleet-docs-site` on `frieren` (`/nix/store/0bv394ing1kw5qb897387v259k8s6ydk-fleet-docs-site`),
+    published `/var/lib/fleet-docs-site/current` via `task dev:site:deploy` (pinned in gcroots), and
+    verified `https://docs.frieren.lan/` returns HTTP `200`.
 15. **FIREWALL-ONLY Port 8471 (tinyproxy egress lane) — OPEN (TIER 2).** `8471` still FIREWALL-ONLY
     beside `5226`; `tinyproxy` on `100.97.61.65`, in-progress refusing-egress lane. Document or narrow
     once it lands.

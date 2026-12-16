@@ -404,9 +404,6 @@
             'BEGIN { if (mtime > 0) printf "%.1f", (now - mtime) / 3600; else print "0.0" }')"
           PEERS_JSON="$(printf '%s' "$PEERS_JSON" | jq -c --arg k "$peer" --arg s "$peer_state" \
             --argjson a "$PEER_AGE_H" '. + {($k): {state: $s, age_h: $a}}')"
-          if [ "$peer_state" != "ok" ]; then
-            REASONS+=("peer-degraded:$peer:$peer_state")
-          fi
           PEER_MAX="${toString cfg.ingest.peerMaxAgeHours}"
           PEER_MAX_BY_HOST="${PEER_MAX_BY_HOST}"
           PEER_PAD=" $PEER_MAX_BY_HOST "
@@ -415,6 +412,8 @@
           esac
           if awk -v age="$PEER_AGE_H" -v max="$PEER_MAX" 'BEGIN { exit !(age > max) }'; then
             REASONS+=("peer-stale:$peer:''${PEER_AGE_H}h")
+          elif [ "$peer_state" != "ok" ]; then
+            REASONS+=("peer-degraded:$peer:$peer_state")
           fi
         done
       ''}

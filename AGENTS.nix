@@ -8961,6 +8961,17 @@
         modules = ["scripts/task/appflow-sync.sh" "scripts/task/apps-db.sh"];
       };
     };
+    lumi-vault-vector-index-2026-12-13 = {
+      title = "lumi-memory-sync hits MemoryMax=256M with 0 vectors embedded: accept BM25-only vs raise MemoryMax";
+      kind = "open";
+      status = "OPEN";
+      priority = "P2";
+      date = "2026-12-13";
+      summary = "Measured 2026-12-13 19:42 (xs nixconfig:lumi-vault-research-1213): vector retrieval exceeds lumi's MemoryMax=256M with 0 vectors embedded. Decide whether to accept BM25-only search on lumi or raise lumi-memory-sync MemoryMax.";
+      refs = {
+        hosts = ["lumi"];
+      };
+    };
     docs-citation-census-2026-12-05 = {
       title = "9 doc citations ran no task while checks:tasks read one page; a whole-tree exact-parity pass closed it";
       kind = "open";

@@ -220,6 +220,8 @@ gates and leaf reads.
 16. **Frieren Sentinel — SELF-PEER HALF RESOLVED, PEER-DEGRADED GATED IN `709f15f5`.** The self-peer guard
     is deployed (gen 321) and `peer-degraded:frieren` is gone from `ops:health`; `709f15f5` gates
     `peer-degraded` on `cfg.ingest.peerMaxAgeHours` (awaiting the `05:00` `autoUpgrade` activation).
+    It clears `peer-degraded:stark:degraded` while leaving `peer-degraded:delphi:degraded` and
+    `peer-stale:diogenes`.
 17. **chatplayground Session Cookie — OPEN (TIER 2 / re-opened 2026-12-16).** `chatplayground-refresh`
     401s hourly again since 2026-12-15 (latest `14:00:31`); requires operator re-auth, no unit edit.
 

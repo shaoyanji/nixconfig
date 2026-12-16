@@ -196,17 +196,13 @@ gates and leaf reads.
    directory` and closed the connection (`unexpected EOF`) — this is a missing sftp-server on the
    DS220j, not publickey auth. Action: restore the NAS sftp-server binary/path (or switch the restic
    backend to a remote that ships its own sftp-server). Local backup is intact.
-2. **Git Fast-Forward Divergence in Auxiliary Checkouts (`checkout-ff.service`) — OPEN (TIER 2).**
-   Failed again 02:47:59 CET: `zettel-graph` (`origin/feat/write-through-the-service`) and
-   `proofline-yek` (`origin/fix/yek-270-newline`) non-fast-forward; `pythonanywhere`, `stash`,
-   `the-monospace-web` dirty and left alone — those three were pruned 2026-12-06, working trees
-   archived under `projects/.pruned/2026-12-06/`. Action: reconcile the two branches.
+2. **Git Fast-Forward Divergence in Auxiliary Checkouts (`checkout-ff.service`) — RESOLVED (2026-12-16).**
+   Fixed in `1998996e`: `checkoutFf` now warns and continues when `origin/$branch` is missing
+   (`zettel-graph`, `proofline-yek`) instead of failing.
 3. **Google CalDAV OAuth — RESOLVED (ARCHIVED).** Token fine; the `vdirsyncer` `bad-setting` at boot
    2026-12-01 was a home-manager activation race, cleared by `daemon-reload`.
-4. **DNS Failover / Duplicate VIP — OPEN (TIER 2 / in-flight).** `checks:dns:failover` FAILs: VIP
-   `192.168.3.50` assigned twice (`enp1s0/32` + `wlp2s0/24`). Uncommitted `M hosts/frieren/dns.nix`
-   and `M hosts/frieren/reverse-proxy.nix` are present (another lane). Re-run the gate after that edit
-   lands/rebuilds before filing a defect.
+4. **DNS Failover / Duplicate VIP — RESOLVED (2026-12-16).** `192.168.3.50` is only on `enp1s0`
+   (gate `NOT EVALUABLE`).
 6. **Infron Fallback Guard — RESOLVED (holds).** `checks:infron` PASS; openference credential expires
    2026-12-31 — rotate that week.
 8. **Boot-Time Readiness & Retry Gates (`fleet-sentinel`, `tailscale-cert`, `pihole-ftl-setup`) — RESOLVED

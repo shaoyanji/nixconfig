@@ -2983,12 +2983,12 @@
       '';
     };
     lumi-no-backup-open-2026-12-02 = {
-      title = "lumi backup pull lane landed; drill and sudoers-apply remain";
-      kind = "open";
-      status = "OPEN";
+      title = "lumi backup pull lane and weekly drill delivered";
+      kind = "decision";
+      status = "DELIVERED";
       priority = "P2";
       date = "2026-12-02";
-      summary = "frieren's restic-backups-lumi-offsite pulls lumi's small valuable set over tailscale ssh at 02:30 daily into encrypted off-VM restic on BurgerNAS, sentinel-watched; the drill half landed 2026-12-03 in cb9f588b (weekly restic-drill-lumi Sun 03:50, zero-snapshots green until the pin lands). Operator preflight left: sudoers-apply on lumi, key check.";
+      summary = "Delivered: frieren restic-backups-lumi-offsite pulls lumi at 02:30 daily into BurgerNAS, restic-drill-lumi (cb9f588b) exits 0, and lumi sudoers spec match is verified.";
       refs = {
         hosts = ["lumi" "frieren"];
         modules = ["hosts/lumi.nix" "hosts/frieren/infra-stack.nix"];

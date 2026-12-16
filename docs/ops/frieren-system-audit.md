@@ -163,30 +163,30 @@ gates and leaf reads.
    `8e8922e9` (qmd sync note/script) — the 3 commits ahead of the deployed `35eddb43`; none deployed yet.
 4. **Infron fallback guard (`416d1808`)** remains in force: `checks:infron` clean.
 
-## Scorecard
+## Scorecard (2026-12-16)
 
 | Subsystem | Status | Detail |
 | :--- | :--- | :--- |
-| **NixOS generation** | `OK` | gen 321 active, nixpkgs `113c616`, kernel 6.12.119, booted 2026-12-01 04:31; deployed `35eddb43` is 3 commits behind HEAD (level with origin) |
+| **NixOS generation** | `OK` | gen 321 active, nixpkgs `113c616`, kernel 6.12.119; `709f15f5` queued for `05:00` `autoUpgrade` |
 | **frieren personas** | `OK` | headless boot default (`greetd` inactive); `specialisation.desktop` staged/selectable |
 | **Jellyfin / QuickSync** | `OK` | active, `LIBVA_DRIVER_NAME=iHD`, Gatus True |
 | **NFS server** | `OK` | nfs-server/mountd/idmapd active, 2049/20048/32765/32766 listening |
 | **Samba** | `OK` | `samba-smbd` / `samba-nmbd` active |
-| **Web / reverse proxy** | `WARN` | nginx 200 on `/`, `:6801`, `:26000`; `/canary/` 404 (expected); **`fleet.frieren.lan` 404 (#13)** |
-| **DNS (Pi-hole + Unbound)** | `WARN` | 53 + 5335 resolve, resolver-health PASS; **failover FAILs on duplicate VIP 192.168.3.50 (enp1s0+ wlp2s0) — likely the in-flight `dns.nix` edit (#4)** |
-| **Gatus monitors** | `WARN` | all frieren endpoints True except **`frieren sentinel`** (stale 04:50 degraded snapshot) and **`delphi sentinel`** (queue-person/action, #12) |
+| **Web / reverse proxy** | `OK` | nginx 200 on `/`, `:6801`, `:26000`; `docs.frieren.lan` 200 (#13 RESOLVED) |
+| **DNS (Pi-hole + Unbound)** | `OK` | 53 + 5335 resolve, resolver-health PASS; `192.168.3.50` only on `enp1s0` (#4 RESOLVED) |
+| **Gatus monitors** | `WARN` | `delphi sentinel` queue items ignored (#12 RESOLVED); `frieren sentinel` awaiting `709f15f5` activation (#16) |
 | **Media stack** | `OK` | docker, postgresql, kiwix-serve, atuin, aria2 active |
-| **Failed units** | `WARN` | 2 system (downloads-sort, fleet-sentinel), 0 user; pihole & tailscale-cert & vdirsyncer were boot races and self-cleared |
+| **Failed units** | `OK` | `downloads-sort` clean (#11 RESOLVED), `checkout-ff` fixed (`1998996e`, #2 RESOLVED), boot races landed (`87ba54fe` + `6321c8a0`, #8 RESOLVED) |
 | **Root filesystem** | `OK` | sdb3 174 G/924 G (19%), 748 G avail, 0 Btrfs errors |
 | **NAS pool** | `OK` | sda2 1.4 T/1.9 T (73%), 516 G free, 0 Btrfs errors |
 | **Memory / swap** | `OK` | 4.6 GiB/11 GiB used, 6.8 GiB available; zram 2.5 MiB used, disk swap 0 |
 | **Thermals** | `OK` | 51.5/49/52 °C |
 | **Closure budget** | `OK` | 21.6 GiB vs 21.8 GiB (212.1 MiB under) |
-| **Backups** | `WARN` | restic-local clean 03:40 CET; restic-burgernas NAS-side `sftp-server` missing 02:46 CET (#1) |
+| **Backups** | `OK` | restic-local clean; restic-burgernas exit 0 two straight nights (#1 RESOLVED) |
 | **Hermes / SimpleX gateways** | `OK` | hermes-gateway active, telegram + simplex connected; smp-server 5223, simplex-chat active |
-| **chatplayground session** | `OK` | no `chatplayground-refresh` failure this window (user failed 0); cookie healthy |
-| **Exposure / firewall** | `OK` | STRICT=0 clean; FIREWALL-ONLY 5226, 8471 (#15); ACCEPTED 111,10809,20048,32765,32766; SERVED-SERVE 8451 |
-| **Flake formatting / gates** | `WARN` | sops:drift/prose/infron PASS; **nix:comments FAIL 6043>6038**; full host eval deferred |
+| **chatplayground session** | `WARN` | `chatplayground-refresh` 401s hourly since 2026-12-15; operator re-auth needed (#17) |
+| **Exposure / firewall** | `OK` | STRICT=0 clean; `100.97.61.65:8471` forward proxy documented & verified (#15 RESOLVED) |
+| **Flake formatting / gates** | `OK` | `checks:prose`, `checks:notes`, `checks:host HOST=frieren` PASS |
 | **Task plane** | `OK` | `~/Taskfile.yml` forwards cleanly to `nixconfig` |
 
 ## Open items

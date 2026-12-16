@@ -217,9 +217,9 @@ gates and leaf reads.
     Rebuilt `.#sites.fleet-docs-site` on `frieren` (`/nix/store/0bv394ing1kw5qb897387v259k8s6ydk-fleet-docs-site`),
     published `/var/lib/fleet-docs-site/current` via `task dev:site:deploy` (pinned in gcroots), and
     verified `https://docs.frieren.lan/` returns HTTP `200`.
-15. **FIREWALL-ONLY Port 8471 (tinyproxy egress lane) — OPEN (TIER 2).** `8471` still FIREWALL-ONLY
-    beside `5226`; `tinyproxy` on `100.97.61.65`, in-progress refusing-egress lane. Document or narrow
-    once it lands.
+15. **FIREWALL-ONLY Port 8471 (tinyproxy egress lane) — RESOLVED (2026-12-16).** `tinyproxy` on
+    `100.97.61.65:8471` (`Allow 100.64.0.0/10`, `ConnectPort 443`) is the tailnet forward proxy for
+    refusing-egress hosts; verified `CONNECT` to `example.com:443` returns `HTTP/1.1 200`.
 16. **Frieren Sentinel — SELF-PEER HALF RESOLVED, GATUS FALSE ON PEER CASCADE.** The self-peer guard is
     deployed (gen 321) and `peer-degraded:frieren` is gone from `ops:health`; the stale-snapshot cause
     is measured gone. Gatus `frieren sentinel` is red only on peer cascade. No code left to deploy.

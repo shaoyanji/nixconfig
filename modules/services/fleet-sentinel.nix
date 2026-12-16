@@ -412,7 +412,7 @@
           esac
           if awk -v age="$PEER_AGE_H" -v max="$PEER_MAX" 'BEGIN { exit !(age > max) }'; then
             REASONS+=("peer-stale:$peer:''${PEER_AGE_H}h")
-          elif [ "$peer_state" != "ok" ]; then
+          elif [ "$peer_state" != "ok" ] && awk -v age="$PEER_AGE_H" -v max="${toString cfg.ingest.peerMaxAgeHours}" 'BEGIN { exit !(age <= max) }'; then
             REASONS+=("peer-degraded:$peer:$peer_state")
           fi
         done

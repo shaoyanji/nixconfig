@@ -91,11 +91,11 @@ upstream_head() {
     url="https://api.github.com/repos/${owner}/${repo}/commits"
     [ -n "$ref" ] && url="${url}/${ref}"
     # -L: several inputs live at transferred/renamed repo names
-    curl -sL "${CURL_AUTH[@]}" "$url" | jq -r 'if type == "array" then .[0].sha else .sha end' 2>/dev/null
+    curl -sL "${CURL_AUTH[@]}" "$url" | jq -r '(if type == "array" then .[0].sha else .sha end) // empty' 2>/dev/null
     ;;
   gitlab)
     url="https://gitlab.com/api/v4/projects/${owner}%2F${repo}/repository/commits/${ref:-HEAD}"
-    curl -sL "$url" | jq -r '.id' 2>/dev/null
+    curl -sL "$url" | jq -r '.id // empty' 2>/dev/null
     ;;
   esac
 }
@@ -127,7 +127,7 @@ for node in "${queue[@]}"; do
   [ "$repo" = "-" ] && repo=""
   [ "$ref" = "-" ] && ref=""
   upstream="$(upstream_head "$type" "$owner" "$repo" "$ref")"
-  if [ -z "$upstream" ]; then
+  if [ -z "$upstream" ] || [ "$upstream" = "null" ]; then
     echo "FAIL  ${path} (${owner}/${repo}@${ref:-default}): upstream lookup failed"
     failed+=("$path")
   elif [ "$rev" = "$upstream" ]; then

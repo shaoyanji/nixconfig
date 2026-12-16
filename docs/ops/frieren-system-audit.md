@@ -217,9 +217,9 @@ gates and leaf reads.
 11. **Downloads Taxonomy (`downloads-sort.service`) — OPEN (TIER 2 / Content).** Failed 05:01:58:
     `CONFLICT tokenizer.json` (`software/tokenizer.json` differs; needs `--replace` or a rule). Resolve
     the pending staging file, then re-run.
-12. **Gatus Delphi Fleet Sentinel Degraded — OPEN (TIER 2).** `delphi sentinel` False at 05:08 with
-    delphi reasons `queue-person:44`, `queue-action:46` (two queue items, not a failed unit). Fix the
-    two queue rows on delphi.
+12. **Gatus Delphi Fleet Sentinel Degraded — RESOLVED (2026-12-16).** Ignored both open queue items
+    (`3b1adf251daf458ba79ae0733295277a@consistec.de`, `2f23d255-16ed-c42d-e486-dd54a4e04529@gmail.com`)
+    via `task apps:queue:resolve -- --ignore`.
 13. **Fleet Docs Site Dangling Symlink → `fleet.frieren.lan` 404 — RESOLVED (2026-12-16).**
     Rebuilt `.#sites.fleet-docs-site` on `frieren` (`/nix/store/0bv394ing1kw5qb897387v259k8s6ydk-fleet-docs-site`),
     published `/var/lib/fleet-docs-site/current` via `task dev:site:deploy` (pinned in gcroots), and

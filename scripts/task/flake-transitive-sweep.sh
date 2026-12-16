@@ -85,17 +85,25 @@ done
 # ── Filter to github/gitlab pinned nodes and compare with upstream ──
 upstream_head() {
   local type="$1" owner="$2" repo="$3" ref="$4"
-  local url
+  local url sha
   case "$type" in
   github)
     url="https://api.github.com/repos/${owner}/${repo}/commits"
     [ -n "$ref" ] && url="${url}/${ref}"
     # -L: several inputs live at transferred/renamed repo names
-    curl -sL "${CURL_AUTH[@]}" "$url" | jq -r '(if type == "array" then .[0].sha else .sha end) // empty' 2>/dev/null
+    sha="$(curl -sL "${CURL_AUTH[@]}" "$url" | jq -r '(if type == "array" then .[0].sha else .sha end) // empty' 2>/dev/null || true)"
+    if [ -z "$sha" ]; then
+      sha="$(git ls-remote "https://github.com/${owner}/${repo}.git" "${ref:-HEAD}" 2>/dev/null | awk '{print $1; exit}' || true)"
+    fi
+    printf '%s\n' "$sha"
     ;;
   gitlab)
     url="https://gitlab.com/api/v4/projects/${owner}%2F${repo}/repository/commits/${ref:-HEAD}"
-    curl -sL "$url" | jq -r '.id // empty' 2>/dev/null
+    sha="$(curl -sL "$url" | jq -r '.id // empty' 2>/dev/null || true)"
+    if [ -z "$sha" ]; then
+      sha="$(git ls-remote "https://gitlab.com/${owner}/${repo}.git" "${ref:-HEAD}" 2>/dev/null | awk '{print $1; exit}' || true)"
+    fi
+    printf '%s\n' "$sha"
     ;;
   esac
 }

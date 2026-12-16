@@ -3092,13 +3092,13 @@
     };
 
     lumi-operator-checklist-2026-12-05 = {
-      title = "Lumi operator drill: the commands only an operator can run";
-      kind = "open";
-      status = "OPEN";
+      title = "Lumi operator drill: all three interactive steps delivered";
+      kind = "decision";
+      status = "DELIVERED";
       priority = "P1";
       date = "2026-12-05";
       links = ["lumi-hermes-key-rotation-2026-12-04" "lumi-no-backup-open-2026-12-02"];
-      summary = "Every lumi-side verification is green; what remains is a small set of deliberately interactive operator acts. This is the checklist, in order, with the verification each step carries.";
+      summary = "Delivered: all three checklist items (lumi sudoers-apply + backup-probe, burgernas:backup:seed, delphi deploy) are measured done.";
       refs = {
         modules = ["scripts/task/lumi-control.sh"];
         tasks = ["checks:lumi-sudoers"];

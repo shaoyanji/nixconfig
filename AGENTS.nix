@@ -1532,7 +1532,7 @@
     flake-drift-census-2026-12-05 = {
       title = "Transitive census at b8fadb3b: 32 current, 17 drifted, 0 parent-pinned, 2 held; SIGTTIN blocker gone (fea83937)";
       kind = "open";
-      status = "OPEN";
+      status = "SUPERSEDED";
       priority = "P2";
       date = "2026-12-05";
       links = ["nixpkgs-pins-are-holds-2026-12-05" "transitive-flake-drift" "direnv-flake-config-sigttin-2026-12-03"];
@@ -1551,6 +1551,19 @@
         (fea83937); `dev:flake:update-transitive` still waits for an operator
         window to batch the 17 drifted inputs cleanly.
       '';
+    };
+
+    flake-drift-census-2026-12-16 = {
+      title = "Transitive census at a12c7c73: 28 current, 21 drifted, 0 parent-pinned, 2 held";
+      kind = "open";
+      status = "OPEN";
+      priority = "P2";
+      date = "2026-12-16";
+      supersedes = ["flake-drift-census-2026-12-05"];
+      summary = "checks:flake:transitive at a12c7c73: 28 current, 21 drifted, 0 parent-pinned, 2 held (nixpkgs-netbook, nixpkgs-nvidia). dev:flake:update-transitive waits for an operator window.";
+      refs = {
+        tasks = ["checks:flake:transitive" "dev:flake:update-transitive"];
+      };
     };
 
     nixpkgs-pins-are-holds-2026-12-05 = {

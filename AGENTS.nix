@@ -120,11 +120,11 @@
     };
     nixos-upgrade-dbus-reload-race-2026-12-08 = {
       title = "nixos-upgrade can lose the systemd bus after hours of building";
-      kind = "open";
-      status = "OPEN";
+      kind = "decision";
+      status = "DELIVERED";
       priority = "P2";
       date = "2026-12-08";
-      summary = "The 2026-12-08 05:00 upgrade built successfully for ~2h, then systemd-run failed with 'Transport endpoint is not connected' at 06:57:42 before switch-to-configuration could start. The coincident dbus-broker reload suggests a long-running bus/reload/GC race, not an eval failure; the manual 4a65c2bd switch later succeeded. Needs a deliberate fix or retry design.";
+      summary = "Delivered in 5f227438 + 68493ba9: systemd.services.nixos-upgrade retries once on transient failure (Restart=on-failure, RestartSec=30s, StartLimitBurst=2, StartLimitIntervalSec=8h), covering the 2026-12-08 dbus-reload Transport endpoint race.";
       refs = {
         hosts = ["frieren"];
         modules = ["hosts/frieren/configuration.nix" "modules/services/flake-gc-root.nix"];

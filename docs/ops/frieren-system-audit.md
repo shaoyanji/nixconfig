@@ -191,11 +191,8 @@ gates and leaf reads.
 
 ## Open items
 
-1. **BurgerNAS Backup SFTP — OPEN (TIER 2 / NAS-side).** Cause refined 2026-12-01 02:46:45 CET: WoL
-   worked, then the NAS-side sftp wrapper answered `sh: /usr/local/bin/sftp-server: No such file or
-   directory` and closed the connection (`unexpected EOF`) — this is a missing sftp-server on the
-   DS220j, not publickey auth. Action: restore the NAS sftp-server binary/path (or switch the restic
-   backend to a remote that ships its own sftp-server). Local backup is intact.
+1. **BurgerNAS Backup SFTP — RESOLVED (2026-12-16).** `frieren` BurgerNAS restic exited `0` two
+   straight nights; pre-start logs `sftp-server present after 60s`.
 2. **Git Fast-Forward Divergence in Auxiliary Checkouts (`checkout-ff.service`) — RESOLVED (2026-12-16).**
    Fixed in `1998996e`: `checkoutFf` now warns and continues when `origin/$branch` is missing
    (`zettel-graph`, `proofline-yek`) instead of failing.

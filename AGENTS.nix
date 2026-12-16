@@ -8962,14 +8962,15 @@
       };
     };
     lumi-vault-vector-index-2026-12-13 = {
-      title = "lumi-memory-sync hits MemoryMax=256M with 0 vectors embedded: accept BM25-only vs raise MemoryMax";
-      kind = "open";
-      status = "OPEN";
+      title = "lumi-memory-sync hits MemoryMax=256M with 0 vectors embedded: raise MemoryMax to 1G";
+      kind = "decision";
+      status = "DELIVERED";
       priority = "P2";
       date = "2026-12-13";
-      summary = "Measured 2026-12-13 19:42 (xs nixconfig:lumi-vault-research-1213): vector retrieval exceeds lumi's MemoryMax=256M with 0 vectors embedded. Decide whether to accept BM25-only search on lumi or raise lumi-memory-sync MemoryMax.";
+      summary = "Decided to raise lumi-memory-sync MemoryMax from 256M to 1G in hosts/lumi.nix:680 so vector embedding completes without hitting the cgroup memory limit.";
       refs = {
         hosts = ["lumi"];
+        modules = ["hosts/lumi.nix"];
       };
     };
     docs-citation-census-2026-12-05 = {

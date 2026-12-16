@@ -228,8 +228,8 @@ gates and leaf reads.
     (gen 321) and `peer-degraded:frieren` is gone from `ops:health`. Gatus `frieren sentinel` is still
     False only because `www/status.json` is the stale 04:50 degraded snapshot; the next clean
     `fleet-sentinel` run (after #8) clears it. No code left to deploy.
-17. **chatplayground Session Cookie — RESOLVED (ARCHIVED).** No `chatplayground-refresh` failure in this
-    window; user failed list empty. Re-open only if the hourly timer 401s again.
+17. **chatplayground Session Cookie — OPEN (TIER 2 / re-opened 2026-12-16).** `chatplayground-refresh`
+    401s hourly again since 2026-12-15 (latest `14:00:31`); requires operator re-auth, no unit edit.
 
 ## History
 

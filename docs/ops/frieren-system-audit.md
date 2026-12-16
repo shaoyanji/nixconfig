@@ -212,9 +212,8 @@ gates and leaf reads.
 8. **Boot-Time Readiness & Retry Gates (`fleet-sentinel`, `tailscale-cert`, `pihole-ftl-setup`) — RESOLVED
    (2026-12-16).** Landed in `87ba54fe` + `6321c8a0` (`fleet-sentinel` timeout/readiness,
    `tailscale-cert` `tailscale status` retry guard, and `pihole-ftl-setup` socket readiness).
-11. **Downloads Taxonomy (`downloads-sort.service`) — OPEN (TIER 2 / Content).** Failed 05:01:58:
-    `CONFLICT tokenizer.json` (`software/tokenizer.json` differs; needs `--replace` or a rule). Resolve
-    the pending staging file, then re-run.
+11. **Downloads Taxonomy (`downloads-sort.service`) — RESOLVED (2026-12-16).** Fixed in `c0592987`;
+    three clean hourly runs at `10:03`, `11:01`, and `12:00` CET with `0` pending.
 12. **Gatus Delphi Fleet Sentinel Degraded — RESOLVED (2026-12-16).** Ignored both open queue items
     (`3b1adf251daf458ba79ae0733295277a@consistec.de`, `2f23d255-16ed-c42d-e486-dd54a4e04529@gmail.com`)
     via `task apps:queue:resolve -- --ignore`.

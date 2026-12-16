@@ -217,9 +217,9 @@ gates and leaf reads.
 15. **FIREWALL-ONLY Port 8471 (tinyproxy egress lane) — RESOLVED (2026-12-16).** `tinyproxy` on
     `100.97.61.65:8471` (`Allow 100.64.0.0/10`, `ConnectPort 443`) is the tailnet forward proxy for
     refusing-egress hosts; verified `CONNECT` to `example.com:443` returns `HTTP/1.1 200`.
-16. **Frieren Sentinel — SELF-PEER HALF RESOLVED, GATUS FALSE ON PEER CASCADE.** The self-peer guard is
-    deployed (gen 321) and `peer-degraded:frieren` is gone from `ops:health`; the stale-snapshot cause
-    is measured gone. Gatus `frieren sentinel` is red only on peer cascade. No code left to deploy.
+16. **Frieren Sentinel — SELF-PEER HALF RESOLVED, PEER-DEGRADED GATED IN `709f15f5`.** The self-peer guard
+    is deployed (gen 321) and `peer-degraded:frieren` is gone from `ops:health`; `709f15f5` gates
+    `peer-degraded` on `cfg.ingest.peerMaxAgeHours` (awaiting the `05:00` `autoUpgrade` activation).
 17. **chatplayground Session Cookie — OPEN (TIER 2 / re-opened 2026-12-16).** `chatplayground-refresh`
     401s hourly again since 2026-12-15 (latest `14:00:31`); requires operator re-auth, no unit edit.
 

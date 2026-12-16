@@ -41,6 +41,8 @@ an advancing working timer reads BUSY
 an advancing thinking spinner reads BUSY
 an advancing free-pi Working row reads BUSY
 an agy background task bar reads BUSY
+an agy running footer reads BUSY
+an idle agy footer without the cancel hint reads IDLE
 a devin Goal running footer reads BUSY
 a transcript quoting the goal footer stays IDLE
 a live freebuff coarse timer reads BUSY
@@ -306,6 +308,43 @@ pane agy-task 'agents:5.0.2' 'Running task checks:quick to gate docs/storage-hyg
 watch agy-task
 check "an agy background task bar reads BUSY
 a live freebuff coarse timer reads BUSY" agy-task 'BUSY: agents:5.0'
+
+# agy's other running shape: a footer `esc to cancel` beside the model line over
+# an ordinary `>` composer, with no timer and no task bar. Static across two
+# samples, so busy_re's advancing-line path ends UNKNOWN and idle_re's `^>` read
+# it IDLE while the pane was running greps and a gate (agents:3.1, 2026-12-16
+# 03:25 on delphi, the appflow prep-row turn) — a steward's nudge went into a
+# lane already mid-turn. The idle footer carries the model line alone.
+scenario agy-running
+target agy-running 'agents:3.0|agy'
+pane agy-running 'agents:3.0' '● Ran (task checks:appflow) failed (ctrl+o to expand)
+
+  Located link() and sync() in modules/plugins/appflow/sync.py; waiting for task checks:appflow baseline to finish.
+
+○ Thought for 3.6s (Fallback logic for empty applications scans message text for phrases)
+● Explored 1 file (sync.py)
+⣟  Initial check of application synchronization logic reveals a gap when applications are empty, missing phrase matches entirely
+└ Tip: Use /feedback to share your experience with the team.
+────────────────────────────────────────────────────────────────────────────────
+>
+
+────────────────────────────────────────────────────────────────────────────────
+esc to cancel                                                              auto · Gemini 4 Hydrogen · low'
+watch agy-running
+check "an agy running footer reads BUSY" agy-running 'BUSY: agents:3.0'
+
+scenario agy-idle
+target agy-idle 'agents:3.0|agy'
+pane agy-idle 'agents:3.0' '  • Gate: task checks:host HOST=frieren passed (2350 assertions, rc=0).
+  • Ledger: posted done to xs on nixconfig:nixos-upgrade-dbus-reload-1216.
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+────────────────────────────────────────────────────────────────────────────────
+                                                                           auto · Gemini 4 Hydrogen · low'
+watch agy-idle
+check "an idle agy footer without the cancel hint reads IDLE" agy-idle 'IDLE: agents:3.0'
 
 # devin's goal footer (agents:2.1, 2026-12-13 20:55): a composer that keeps drawing
 # `❭ continue` rows plus a `✱ Continuing goal (turn 11)` line that never moves between

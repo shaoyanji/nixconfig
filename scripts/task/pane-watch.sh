@@ -71,7 +71,17 @@ busy_re='working\.\.\.|working\.\.|■ Esc|esc twice to interrupt|running comman
 # transcript quotes `■ Esc` and `esc twice to interrupt` mid-sentence (a pane
 # captured a grep for them), so a substring test reads the discussion as a
 # working lane even when the quote is on a tail line (2026-12-10).
-running_re='(working\.\.\.|working\.\.|Thinking ·|Running tools ·|Typing ·|Working ·).*(■ Esc|esc twice to interrupt\))[[:space:]]*$|^[[:space:]]*Type to steer while it works[[:space:]]*$|·[[:space:]]●[[:space:]]Goal running'
+running_re='(working\.\.\.|working\.\.|Thinking ·|Running tools ·|Typing ·|Working ·).*(■ Esc|esc twice to interrupt\))[[:space:]]*$|^[[:space:]]*Type to steer while it works[[:space:]]*$|·[[:space:]]●[[:space:]]Goal running|^[[:space:]]*esc to cancel([[:space:]]|$)'
+# agy writes its running chrome as a footer `esc to cancel` beside the model
+# line (`esc to cancel   auto · Gemini 4 Hydrogen · low`) over an ordinary `>`
+# composer, with no timer: the marker is static across samples, so the busy_re
+# advancing-line path ends UNKNOWN and idle_re's `^>` otherwise calls it IDLE
+# (agents:3.1, 2026-12-16 03:25 on delphi: pane-watch printed IDLE while the
+# pane was running greps and `task checks:appflow` under a `⣟ …` status line,
+# and a steward's nudge went into a lane already mid-turn). It is a running
+# footer, so it belongs in running_re where `tail -n 3` already bounds it; an
+# idle agy footer carries the model line alone. The numbered modal footer says
+# `esc cancel` with no `to`, so the two shapes do not collide.
 # devin's goal footer is a live state, not chrome: `SWE-2.1 Medium · bypass · ● Goal
 # running` sits on the footer row (the right-hand `ctrl+o to expand edits` hint follows
 # it, so the phrase is not at line end) while the composer keeps drawing `❭ continue`

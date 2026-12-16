@@ -209,11 +209,9 @@ gates and leaf reads.
    lands/rebuilds before filing a defect.
 6. **Infron Fallback Guard — RESOLVED (holds).** `checks:infron` PASS; openference credential expires
    2026-12-31 — rotate that week.
-8. **Boot-Time Readiness & Retry Gates (`fleet-sentinel`, `tailscale-cert`, `pihole-ftl-setup`) — OPEN
-   (TIER 2).** `fleet-sentinel` re-failed 05:06:45 (74–120 s timeout, intermittent); raise
-   `TimeoutStartSec` to 180–240 s. `tailscale-cert-frieren` needs a `tailscale status` retry before
-   `tailscale cert` (04:31:57 `no netmap available`). `pihole-ftl-setup` self-recovered but should gate
-   its FTL API calls behind socket readiness.
+8. **Boot-Time Readiness & Retry Gates (`fleet-sentinel`, `tailscale-cert`, `pihole-ftl-setup`) — RESOLVED
+   (2026-12-16).** Landed in `87ba54fe` + `6321c8a0` (`fleet-sentinel` timeout/readiness,
+   `tailscale-cert` `tailscale status` retry guard, and `pihole-ftl-setup` socket readiness).
 11. **Downloads Taxonomy (`downloads-sort.service`) — OPEN (TIER 2 / Content).** Failed 05:01:58:
     `CONFLICT tokenizer.json` (`software/tokenizer.json` differs; needs `--replace` or a rule). Resolve
     the pending staging file, then re-run.

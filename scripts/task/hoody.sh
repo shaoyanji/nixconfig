@@ -16,6 +16,7 @@
 #   * the computer is rebuilt   -> its id changes; update HOODY_COMPUTER and the
 #     inventory entry together
 set -euo pipefail
+source "$(dirname -- "${BASH_SOURCE[0]}")/lib/paths.sh"
 
 REPO="${NIXCONFIG_REPO:-$HOME/Documents/nixconfig}"
 HOLDER="${HOODY_HOLDER:-delphi}"
@@ -62,7 +63,7 @@ on_computer() {
 computer_json() {
   local script
   script=$(cat <<EOF
-T=\$(cd $REPO && sops -d --extract '["ai-services-shared-env"]' modules/secrets/secrets.yaml | sed -n 's/^HOODY_TOKEN=//p')
+T=\$(cd $REPO && . scripts/task/lib/paths.sh && sops -d --extract '["ai-services-shared-env"]' "\$SECRETS_FILE" | sed -n 's/^HOODY_TOKEN=//p')
 [ -n "\$T" ] || { echo "hoody: HOODY_TOKEN did not decrypt" >&2; exit 1; }
 curl -fsS --max-time 25 -H "Authorization: Bearer \$T" "$API/computers/$COMPUTER"
 EOF
@@ -99,7 +100,7 @@ print("comment    %s" % (d.get("comment") or "-"))
     on_computer "$*"
     ;;
   sops-token)
-    on_holder "cd $REPO && sops -d --extract '[\"ai-services-shared-env\"]' modules/secrets/secrets.yaml | grep -c '^HOODY_TOKEN='"
+    on_holder "cd $REPO && . scripts/task/lib/paths.sh && sops -d --extract '[\"ai-services-shared-env\"]' \"\$SECRETS_FILE\" | grep -c '^HOODY_TOKEN='"
     ;;
   ""|-h|--help|help)
     usage

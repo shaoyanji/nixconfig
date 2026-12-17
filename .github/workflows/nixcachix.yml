@@ -37,6 +37,10 @@ on:
         description: "Boot this host on purpose (needs the same host= above); empty keeps the canary tied to modules/services diffs"
         required: false
         default: ""
+      drv_diagnostics:
+        description: "Compare checkout and exact-ref derivation paths before each build"
+        type: boolean
+        default: false
 
 jobs:
   hygiene:
@@ -57,7 +61,7 @@ jobs:
           # NAS consumes cachix; it is not CI's build or warm path.
           extra_nix_config: |
             experimental-features = nix-command flakes pipe-operators
-            substituters = https://shaoyanji.cachix.org https://cache.nixos.org/ https://cache.numtide.com https://install.determinate.systems
+            substituters = https://shaoyanji.cachix.org https://nix-cache-edge.jisifu.workers.dev https://cache.nixos.org/ https://cache.numtide.com https://install.determinate.systems
             # A substituter without its key is a source build. This line was
             # absent while cache.numtide.com was listed, so every numtide path
             # was fetched, rejected as unsigned, and rebuilt: glibc, gcc, boost
@@ -158,7 +162,7 @@ jobs:
           # LAN Harmonia cache is unreachable from a runner.
           extra_nix_config: |
             experimental-features = nix-command flakes pipe-operators
-            substituters = https://shaoyanji.cachix.org https://cache.nixos.org/ https://cache.numtide.com https://install.determinate.systems
+            substituters = https://shaoyanji.cachix.org https://nix-cache-edge.jisifu.workers.dev https://cache.nixos.org/ https://cache.numtide.com https://install.determinate.systems
             trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g= shaoyanji.cachix.org-1:3XUZGFcaq5bXFKwtCR+POG81Hh6WfTqf50Bmz4VHpj0= cache.flakehub.com-3:hJuILl5sVK4iKm86JzgdXW12Y2Hwd5G07qKtHTOcDCM= nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs= delphi.edge-1:SAQXl68hP2k5mhlWOIXCyQXFD1rVelBB22oTKQkFzwk=
             max-jobs = 2
             connect-timeout = 5
@@ -351,7 +355,7 @@ jobs:
           extra_nix_config: |
             experimental-features = nix-command flakes pipe-operators
             access-tokens = github.com=${{ secrets.GH_PAT }}
-            substituters = https://shaoyanji.cachix.org https://cache.nixos.org/ https://cache.numtide.com https://install.determinate.systems
+            substituters = https://shaoyanji.cachix.org https://nix-cache-edge.jisifu.workers.dev https://cache.nixos.org/ https://cache.numtide.com https://install.determinate.systems
             # A substituter without its key is a source build. This line was
             # absent while cache.numtide.com was listed, so every numtide path
             # was fetched, rejected as unsigned, and rebuilt: glibc, gcc, boost
@@ -417,12 +421,14 @@ jobs:
       #
       # Build the github tarball of the pushed commit, not the checkout: measured
       # 2026-12-09, the checkout eval and the tarball eval diverge in stock nix
-      # (drv-checkout != drv-tarball, printed below) while every caller-side eval
+      # (drv-checkout != drv-tarball) while every caller-side eval
       # converges on the tarball hash. Warming anything else pushes a closure no
       # caller ever asks for. Submodule contents stay in the checkout for the
       # steps that need them (`checks.*` read modules/secrets) — those keep
       # `?submodules=1`.
-      - run: |
+      - env:
+          DRV_DIAGNOSTICS: ${{ inputs.drv_diagnostics }}
+        run: |
           set -euo pipefail
           # The same key set as extra_nix_config, repeated on the command that
           # matters: cachix/cachix-action@v14 writes nix.conf after this file, and
@@ -432,8 +438,10 @@ jobs:
           ref="github:${{ github.repository }}/${{ github.sha }}"
           for attr in ${{ join(matrix.attrs, ' ') }}; do
             echo "::group::nix build $attr"
-            echo "drv-checkout: $(nix eval --raw ".#${attr}.drvPath" 2>/dev/null || echo eval-failed)"
-            echo "drv-tarball: $(nix eval --raw "${ref}#${attr}.drvPath" 2>/dev/null || echo eval-failed)"
+            if [[ "$DRV_DIAGNOSTICS" == true ]]; then
+              echo "drv-checkout: $(nix eval --raw ".#${attr}.drvPath" 2>/dev/null || echo eval-failed)"
+              echo "drv-tarball: $(nix eval --raw "${ref}#${attr}.drvPath" 2>/dev/null || echo eval-failed)"
+            fi
             nix build -L --option trusted-public-keys "$keys" "${ref}#${attr}"
             echo "::endgroup::"
           done
@@ -583,7 +591,7 @@ jobs:
           extra_nix_config: |
             experimental-features = nix-command flakes pipe-operators
             access-tokens = github.com=${{ secrets.GH_PAT }}
-            substituters = https://shaoyanji.cachix.org https://cache.nixos.org/ https://cache.numtide.com https://install.determinate.systems
+            substituters = https://shaoyanji.cachix.org https://nix-cache-edge.jisifu.workers.dev https://cache.nixos.org/ https://cache.numtide.com https://install.determinate.systems
             # A substituter without its key is a source build. This line was
             # absent while cache.numtide.com was listed, so every numtide path
             # was fetched, rejected as unsigned, and rebuilt: glibc, gcc, boost

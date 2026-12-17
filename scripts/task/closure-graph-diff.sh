@@ -2,7 +2,7 @@
 # ==============================================================================
 # CLOSURE GRAPH DIFF — Nix-native vs store-DB shell baseline
 # ==============================================================================
-# Verification harness for milestone 4 of `docs/control-plane-vision.md`.
+# Verification harness for milestone 6 of `docs/history/control-plane-vision.md`.
 # Produces the same five views from both implementations and diffs them:
 #
 #   scripts/task/closure-analysis.sh   store DB (`nix path-info --recursive`)

@@ -4,6 +4,7 @@ Superseded narrative, kept for provenance. **Nothing here is current truth.**
 
 | File | What it was | Replaced by |
 | :--- | :--- | :--- |
+| [`control-plane-vision.md`](./control-plane-vision.md) | Nix-native docs, closure analysis, MicroVMs, and dashboard proposal | [Fleet vision memo](../vision.md) |
 | `audit-2026-10.md` | The monolithic audit (April–October 2026): AI-module teardown, lint convergence, service extraction, per-host eval history | `AUDIT.md` (current state + ledger) |
 | `audit-2026-11.md` | Ledger entries rolled out of `AUDIT.md`'s 150-line budget (2026-11-01 onward), verbatim | `AUDIT.md` for anything current; the git log for the rest |
 | `todo-2026-10.md` | The long TODO/HANDOFF hybrid: HC-1…HC-8 delivery notes, fleet optimizations, follow-up queues | `TODO.md` + `HANDOFF.md` (bounded queues), `ARCHITECTURE.md` (proposals) |

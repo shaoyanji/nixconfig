@@ -38,13 +38,17 @@ builds the named hosts even if their inventory entry excludes them.
 
 ## What it builds
 
-Each affected host gets two builds, both with `?submodules=1` (the `modules/secrets`
-submodule is not optional in CI):
+Each affected host gets a closure build and a module-system gate. CI warms the
+exact pushed GitHub ref so hosts request the same store paths; the gate uses
+the checkout with submodules because it reads `modules/secrets`:
 
 ```bash
-nix build -L .?submodules=1#<attr>                          # the closure
+nix build -L "github:<owner>/<repo>/<sha>#<attr>"           # the closure
 nix build -L .?submodules=1#hostChecks.<arch>.<host>        # the module-system gate
 ```
+
+Manual dispatch with `drv_diagnostics` compares checkout and exact-ref
+derivation paths. Normal builds skip those extra evaluations.
 
 ### delphi's deployment ref
 

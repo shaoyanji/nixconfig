@@ -1,8 +1,18 @@
 # Control plane — vision (Nix as generator)
 
-Status: vision, not a committed design. The buildable version is
-[`control-plane-architecture.md`](./control-plane-architecture.md). This page
-records why the end state has this shape and which parts are still open ground.
+Status: superseded by the [fleet vision memo](../vision.md). This is the
+original proposal; see the [current architecture](../control-plane-architecture.md)
+for what runs today.
+
+| Original milestone | Status at archival |
+| :--- | :--- |
+| 1. Nix-native static site | Implemented: `lib/docs.nix` and `lib/aki-site.nix`. |
+| 2. Aki closure explorer | Partial: graph navigation and closure budgets, not a store-path tree. |
+| 3. MicroVM sandbox | Implemented as the frieren canary, not a production service fleet. |
+| 4. Locked external manifest | Not started: navigation is compiled from this repository. |
+| 5. Evaluation budget | Partial: host feature lists, narrow gates and Determinate are in use; a comparable lazy-tree benchmark is still missing. |
+| 6. Native closure graph | Implemented as a parity-tested local tool; remote inspection still uses the store DB. |
+| 7. Dynamic dashboard | Partial: Go task runner in use; no Datastar dashboard, closure integration or task allowlist. |
 
 ## 1. Thesis
 

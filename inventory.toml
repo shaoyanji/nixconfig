@@ -16,9 +16,9 @@ title = "Fleet Device & Host Inventory"
 description = "Canonical hardware, operational status, network, and agent persona registry for all fleet devices."
 version = "1.1.0"
 canonical_repo = "https://github.com/shaoyanji/nixconfig"
-total_devices = 41
+total_devices = 42
 active_nix_devices = 15
-active_external_devices = 8
+active_external_devices = 9
 wip_devices = 0
 preserved_devices = 18
 

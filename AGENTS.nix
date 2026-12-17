@@ -85,7 +85,7 @@
       status = "OPEN";
       priority = "P2";
       date = "2026-12-09";
-      summary = "Data pool at 90-91% during the 2026-12-09 pass. Amazon Photos is resolved: Immich is canonical, the verified mirror was released (pool to 84%) and the import now releases uploaded batches, with the node-id manifest as the re-download record. Still operator-gated: the Archiv - Alte PCs hash report and the WebBrain shard.";
+      summary = "2026-12-17 /srv/data: 1.38TiB allocated, 1.24TiB used, 585G free (no balance run). Amazon Photos resolved (Immich canonical, verified mirror released). Still operator-gated: Archiv - Alte PCs hash report and WebBrain shard.";
       refs = {
         hosts = ["frieren"];
         modules = ["scripts/task/data-ops.sh" "hosts/frieren/media-stack.nix" "modules/services/immich-amazon-import.nix"];

@@ -4493,13 +4493,13 @@
     };
 
     open-manual-steam-fill = {
-      title = "The prefill window is preemptible by the 04:00 upgrade, and a long fill is never measured";
+      title = "The prefill window is preemptible by the 04:00 upgrade (stop-record closed in d5ff6b25 + 2fed83b7)";
       kind = "open";
       status = "OPEN";
       date = "2026-10-28";
       priority = "P3";
       links = ["exp-127"];
-      summary = "Audited 2026-12-05: the 02:00 fill gets its 6h only on nights the 04:00 `nixos-upgrade` does not reboot — on 12-04 it rebooted at 04:14 and SIGTERMed the run after 2h13m, taking the record unit with it. The `stale-baseline` guard dropped every run longer than an hour; it is derived from `prefill.maxRuntime` since 2026-12-05, so a filled window is measured.";
+      summary = "The 'No record' clause is closed by d5ff6b25 + 2fed83b7 (ExecStopPost + run_id dedupe). Still OPEN for the upgrade-window point: the 02:00 fill gets its 6h only on nights the 04:00 nixos-upgrade does not reboot.";
       refs = {
         hosts = ["frieren"];
         modules = ["modules/services/steam-cache.nix"];

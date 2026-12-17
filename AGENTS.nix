@@ -4528,7 +4528,7 @@
         window against the same WAN, preemptible and unmeasured.
 
         **Exit.** Delete the timer (`prefill.enable = false`), or move the window clear of the
-        04:00 upgrade, let the record unit measure the whole run (bound from `maxRuntime`, not
+        05:00 upgrade, let the record unit measure the whole run (bound from `maxRuntime`, not
         3600 s), and record why the unattended window still earns the line. Not both owners.
       '';
     };

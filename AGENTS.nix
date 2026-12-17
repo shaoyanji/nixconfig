@@ -6326,11 +6326,11 @@
     };
     apps-lane-has-no-send-task = {
       title = "The application lane can draft but cannot send, so escalate rather than sweep";
-      kind = "open";
-      status = "BLOCKED";
+      kind = "decision";
+      status = "DELIVERED";
       priority = "P2";
       date = "2026-11-24";
-      summary = "Decided 2026-11-24: escalate. Flink and Pentland Firth packets carry CV plus letter, and Pentland has an addressed draft to jobs@pentlandfirth.com in Drafts. Nothing can leave: the task plane has no send verb, and Flink's posting is a LinkedIn form with no published mailbox.";
+      summary = "Delivered in ff65040a (checks:apps-send:test): agents:apps:send now provides the send verb on the task plane, resolving the 2026-11-24 no-send-verb blocker.";
       links = ["job-scout-next-sweep-freebuff"];
       refs = {
         modules = [
@@ -6342,6 +6342,8 @@
         docs = ["docs/email-archive.md"];
       };
       body = ''
+        Resolved in `ff65040a` (`checks:apps-send:test`): `agents:apps:send` now
+        provides the send verb on the task plane.
         The 02:54 sweep's four leads reduced to two applicable ones. Flink
         (Platform Eng, Berlin, 14/32 highlights) and Pentland Firth (Sr Cloud
         Platform, Munich, 9/32) both have packet CVs and tailored letters;

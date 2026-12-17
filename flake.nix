@@ -138,7 +138,7 @@
     # their old flake output and option names (`nixosModules.dank-material-shell`,
     # `programs.dank-material-shell`) so the consumers needed only a URL bump.
     dms-qml-common = {
-      url = "github:duxlabs-dev/dux-qml-common/0877466a25b8e191a865bf75d0e500de6351ae04";
+      url = "github:duxlabs-dev/dux-qml-common/cddb8adeba11c4a37baba41ac57869d9c04ac1b5";
       flake = false;
     };
     greeter-qml-common = {

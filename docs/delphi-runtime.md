@@ -251,6 +251,14 @@ serving generation predates the header).
 A port is the mount, not a path: `tailscale serve` proxies a whole origin, so a
 new service takes the next free number rather than a location under an existing one.
 
+The Hermes gateway API is at `https://delphi.cloudforest-kardashev.ts.net:8472/v1`.
+Serve proxies the loopback listener at `127.0.0.1:8642`; there is no Funnel or
+public nginx route. On first start, the gateway creates a private
+`~/.local/state/hermes-api/api.env` for its user (under `$XDG_STATE_HOME` if set).
+Use its `API_SERVER_KEY` as the Bearer credential in your client. To verify the
+route after activation, check that `/health` returns 200, and that `/v1/models`
+returns 401 without the key and 200 with it.
+
 **Stirling is a JVM.** After a switch `stirling-pdf.service` reports `active`
 while `tailscale serve` still answers **502** for about a minute (measured
 2026-10-21, first 200 at ~60 s): read the log for `Stirling-PDF Started.`, do not

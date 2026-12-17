@@ -1419,7 +1419,7 @@
       status = "OPEN";
       priority = "P3";
       date = "2026-12-04";
-      summary = "closure-budget adoption measured zero of nine, twice (2026-12-04, 12-05): aristotle 23d, diogenes 16d, minyx 36d, netbook 8d, poseidon 40d, scratch 38d offline, fern 6h; port 22 dead over tailnet and LAN. guckloch and kellerbench have no address. Tailnet alias is reauth-walled, LAN ssh works. No bytes invented.";
+      summary = "closure-budget adoption measured zero of nine, twice (2026-12-04, 12-05): aristotle 23d, diogenes 16d, minyx 36d, netbook 8d, poseidon 40d, scratch 38d offline; guckloch and kellerbench have no address. fern baselined 2026-12-17 (8,984,608,544 B over LAN 192.168.3.23). No bytes invented.";
       links = ["closure-budget-coverage"];
       refs = {
         modules = ["closure-budgets.toml"];

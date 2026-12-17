@@ -63,6 +63,10 @@ measured_on = "2026-12-02"
 bytes = 23143196592
 measured_on = "2026-11-27"
 
+[hosts.fern.baseline]
+bytes = 8984608544
+measured_on = "2026-12-17"
+
 [hosts.stark.baseline]
 bytes = 16104253352
 measured_on = "2026-12-03"

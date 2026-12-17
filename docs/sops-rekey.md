@@ -156,33 +156,22 @@ If an operator edited `modules/secrets.yaml` directly, adopt the mirror into the
 
 ## SSH CA
 
-Servers trust one CA public key (`modules/ssh-ca.nix`); `ssh.ca.enable = true` is
-inherited from `modules/profiles/base-node.nix`. Only Frieren and Delphi
-install `~/.ssh/user_ca_key` and can use `rotate-ssh-cert` to sign 90-day
-certificates. For a new client, copy its `id_ed25519.pub` to a signer, run
-`rotate-ssh-cert /path/to/id_ed25519.pub`, and return only
-`id_ed25519-cert.pub`. The certificate is for principal `devji`.
-The client private key stays on the client.
+Servers inherit public CA trust from `modules/profiles/base-node.nix`.
+Only Frieren and Delphi install `~/.ssh/user_ca_key`. On a signer, run
+`rotate-ssh-cert /path/to/id_ed25519.pub` and return `id_ed25519-cert.pub`
+(principal `devji`, valid 90 days). Never copy the client's private key.
 [[flake/policies.nix#ssh-ca-declarative]]
 
-**Migration:** on a signer with its SOPS identity available, run
-`sops updatekeys modules/ssh-ca-key.yaml` from the repo root and commit the
-ciphertext. This limits the recipients of the new file, but does not revoke
-access to old Git revisions or copies of the CA private key. Rotate the SSH
-CA keypair and replace its public trust anchor fleet-wide if old access must
-be revoked.
+Run `sops updatekeys modules/ssh-ca-key.yaml` on an authorized signer from
+the checkout with the intended `.sops.yaml`. A matching recipient list does
+not prove envelope compatibility; verify decryption on Frieren without
+printing the key. Revoking old copies requires rotating the SSH CA keypair.
 
-Exactly one key list survives, because a CA does not help the first login:
-`modules/config/authorized-keys.nix`, rendered into every flake-managed host as
-`config.ssh.authorizedKeys.keys`. A host pasting its own `ssh-ed25519` literal is
-regrowing the thing the CA replaced:
+Bootstrap keys live only in `modules/config/authorized-keys.nix`.
 [[flake/policies.nix#ca-only-user-access]]
 
-Home Manager's fleet SSH aliases accept an unknown host key on first use but
-still reject a changed key. The user CA authenticates the client, not the
-server. Tailnet port 22 on Frieren is handled by Tailscale SSH, so its
-Tailnet policy can still require browser approval regardless of OpenSSH keys
-or certificates.
+Fleet SSH aliases accept unknown host keys, not changed ones. Frieren's
+Tailscale SSH can still require browser approval independently of OpenSSH.
 
 **Bootstrap is outside the model.** The first connection to bare metal is a USB
 ISO or a temporary password; only then can the host key be enrolled as a
@@ -254,10 +243,9 @@ ssh <host> 'chmod 400 ~/.config/sops/age/tpm-identity.txt'
 ssh <host> 'age-plugin-tpm -y ~/.config/sops/age/tpm-identity.txt'   # → recipient
 ```
 
-The default recipient type is **p256tag** (`age1tag1…`), what this fleet uses;
-`--tpm-recipient` produces the older `age1tpm1…` form. Use the default, and
-register the recipient as `&tpm<host>` (existing: `&tpmfrieren`, `&tpmfern`,
-`&tpmscratch`, `&tpmposeidon`, `&tpmnetbook`).
+Register the default recipient (`age1tag1…`) as `&tpm<host>`. Age 1.4 emits
+`p256tagv2` envelopes for it; older age emits `p256tag` for the same recipient.
+The fleet's TPM plugin must read both.
 
 ```bash
 # 3. Register + rekey exactly as below (anchor, key_groups, submodule copy,

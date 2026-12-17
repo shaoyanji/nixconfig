@@ -5,11 +5,19 @@
   self,
   config,
   lib,
+  options,
   pkgs,
   user,
   ...
 }: let
   cfg = config.profiles.dwlDesktop;
+  homeManagerOption =
+    if options ? home-manager.users
+    then "home-manager"
+    else null;
+  cursorPackage = pkgs.bibata-cursors;
+  cursorTheme = "Bibata-Modern-Ice";
+  cursorSize = toString cfg.cursorSize;
   fleetMenu = import self.modules."scripts.fleet-menu" {inherit pkgs;};
   appimageMenu = import self.modules."scripts.appimage-menu" {inherit pkgs;};
   bountystashWallpaper = import self.modules."scripts.bountystash-wallpaper" {inherit pkgs;};
@@ -137,6 +145,12 @@
           substituteInPlace dwl.c --replace-fail \
             'libinput_device_config_scroll_set_natural_scroll_enabled(device, natural_scrolling);' \
             'libinput_device_config_scroll_set_natural_scroll_enabled(device, natural_scroll_for_device(device));'
+        ''
+        + lib.optionalString (cfg.cursorSize != null) ''
+          substituteInPlace dwl.c --replace-fail \
+            'wlr_xcursor_manager_create(NULL, 24)' \
+            'wlr_xcursor_manager_create(getenv("XCURSOR_THEME"), ${cursorSize})' \
+            --replace-fail 'setenv("XCURSOR_SIZE", "24", 1)' 'setenv("XCURSOR_SIZE", "${cursorSize}", 1)'
         '';
     });
 
@@ -175,6 +189,12 @@
     export XDG_SESSION_TYPE=wayland
     export XDG_SESSION_DESKTOP=dwl
     export XDG_CURRENT_DESKTOP=dwl
+    ${lib.optionalString (cfg.cursorSize != null) ''
+      export XCURSOR_THEME=${cursorTheme}
+      export XCURSOR_SIZE=${cursorSize}
+      export XCURSOR_PATH="${cursorPackage}/share/icons''${XCURSOR_PATH:+:$XCURSOR_PATH}"
+      systemctl --user import-environment XCURSOR_THEME XCURSOR_SIZE XCURSOR_PATH
+    ''}
     ${renderDrmDeviceLine}
 
     (
@@ -247,6 +267,12 @@ in {
       '';
     };
 
+    cursorSize = lib.mkOption {
+      type = lib.types.nullOr lib.types.ints.positive;
+      default = null;
+      description = "Set the Bibata cursor size in logical pixels, or leave the session defaults unchanged.";
+    };
+
     renderDrmDevice = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
       default = null;
@@ -299,6 +325,19 @@ in {
       enable = true;
       package = dwl;
       extraSessionCommands = sessionCommands;
+    };
+
+    programs.dconf.enable = lib.mkIf (homeManagerOption != null && cfg.cursorSize != null) true;
+
+    ${homeManagerOption}.users.${cfg.user} = lib.mkIf (cfg.cursorSize != null) {
+      gtk.enable = lib.mkDefault true;
+      home.pointerCursor = {
+        package = cursorPackage;
+        name = cursorTheme;
+        size = cfg.cursorSize;
+        gtk.enable = true;
+        x11.enable = true;
+      };
     };
 
     environment.systemPackages =

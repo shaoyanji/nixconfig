@@ -1564,7 +1564,7 @@
       priority = "P2";
       date = "2026-12-16";
       supersedes = ["flake-drift-census-2026-12-05"];
-      summary = "checks:flake:transitive at b5ea8989: 27 current, 22 drifted, 0 parent-pinned, 2 held (nixpkgs-netbook, nixpkgs-nvidia), 0 lookup-failed; transport-defect resolved in b88b0bc1 + 5d713fcb. dev:flake:update-transitive waits for an operator window.";
+      summary = "checks:flake:transitive at b5ea8989: 27 current, 22 drifted, 0 parent-pinned, 2 held (nixpkgs-netbook, nixpkgs-nvidia), 0 lookup-failed; transport-defect resolved in b88b0bc1 + 5d713fcb. dev:flake:update-transitive is not blocked: the SIGTTIN accept-flake-config cost was retired on 12-03, so it waits on a window that can carry 22 pins and one host gate per chain.";
       refs = {
         tasks = ["checks:flake:transitive" "dev:flake:update-transitive"];
       };

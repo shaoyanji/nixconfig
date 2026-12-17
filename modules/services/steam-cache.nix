@@ -128,21 +128,28 @@
 
       if [ "$phase" = baseline ]; then
         mkdir -p "$(dirname "$baseline")"
+        run_id="$(cat /proc/sys/kernel/random/uuid)"
         jq -n \
           --arg ts "$(now)" \
+          --arg run_id "$run_id" \
           --argjson used "$(used_bytes "$cache")" \
           --argjson wan "$(wan_bytes)" \
-          '{ts: $ts, tier_used_bytes: $used, wan_bytes: $wan}' > "$baseline"
+          '{ts: $ts, run_id: $run_id, tier_used_bytes: $used, wan_bytes: $wan}' > "$baseline"
         exit 0
       fi
 
       recorded=true
       reason=""
+      b_run_id=""
       before=null
       before_wan=null
       age=null
       if [ -r "$baseline" ]; then
         b_ts="$(jq -r '.ts // empty' "$baseline" 2>/dev/null || true)"
+        b_run_id="$(jq -r '.run_id // empty' "$baseline" 2>/dev/null || true)"
+        if [ -n "$b_run_id" ] && [ -r "$ledger" ] && grep -Fq "\"run_id\":\"$b_run_id\"" "$ledger"; then
+          exit 0
+        fi
         before="$(jq -c '.tier_used_bytes // null' "$baseline" 2>/dev/null || printf 'null')"
         before_wan="$(jq -c '.wan_bytes // null' "$baseline" 2>/dev/null || printf 'null')"
         if [ -n "$b_ts" ] && b_epoch="$(date -d "$b_ts" +%s 2>/dev/null)"; then
@@ -174,6 +181,7 @@
       mkdir -p "$(dirname "$ledger")"
       jq -cn \
         --arg ts "$(now)" \
+        --arg run_id "$b_run_id" \
         --arg host "$host" \
         --arg result "''${result:-unknown}" \
         --arg status "$status" \

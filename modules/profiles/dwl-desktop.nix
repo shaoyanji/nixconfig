@@ -327,6 +327,8 @@ in {
       extraSessionCommands = sessionCommands;
     };
 
+    programs.dconf.enable = lib.mkIf (homeManagerOption != null && cfg.cursorSize != null) true;
+
     ${homeManagerOption}.users.${cfg.user} = lib.mkIf (cfg.cursorSize != null) {
       gtk.enable = lib.mkDefault true;
       home.pointerCursor = {

@@ -1554,13 +1554,13 @@
     };
 
     flake-drift-census-2026-12-16 = {
-      title = "Transitive census at 5d713fcb: 29 current, 20 drifted, 0 lookup-failed, 2 held";
+      title = "Transitive census at 02d91ca1: 26 current, 16 drifted, 7 parent-pinned, 2 held, 0 lookup-failed";
       kind = "open";
       status = "OPEN";
       priority = "P2";
       date = "2026-12-16";
       supersedes = ["flake-drift-census-2026-12-05"];
-      summary = "checks:flake:transitive at 5d713fcb: 29 current, 20 drifted, 0 lookup-failed, 2 held (nixpkgs-netbook, nixpkgs-nvidia); transport-defect resolved in b88b0bc1 + 5d713fcb (git ls-remote fallback). dev:flake:update-transitive waits for an operator window.";
+      summary = "checks:flake:transitive at 02d91ca1: 26 current, 16 drifted, 7 parent-pinned, 2 held (nixpkgs-netbook, nixpkgs-nvidia), 0 lookup-failed; transport-defect resolved in b88b0bc1 + 5d713fcb. dev:flake:update-transitive waits for an operator window.";
       refs = {
         tasks = ["checks:flake:transitive" "dev:flake:update-transitive"];
       };

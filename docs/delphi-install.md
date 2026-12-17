@@ -38,7 +38,7 @@ a failed activation aborts the install. Two paths exist:
   conversion.
 
 Add to `.sops.yaml`: `- &delphi age1…` under `keys:` **and** `- *delphi` in
-`creation_rules[0].age`. Then `sops updatekeys` every file (the `infra:sops:update-keys`
+the general modules creation rule's age recipients. Then `sops updatekeys` every file (the `infra:sops:update-keys`
 task also commits and pushes the private secrets repo — do that deliberately, or run
 `sops updatekeys` by hand and commit yourself).
 

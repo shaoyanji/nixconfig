@@ -21,7 +21,7 @@ that is currently a recipient.
 | File | Decryptors | Holds |
 | :--- | :--- | :--- |
 | `modules/secrets.yaml` | every host (host SSH key ⇒ age) | app secrets, `hashedPassword`, API keys, TOTP (`cloak`) |
-| `modules/ssh-ca-key.yaml` | the full fleet (all recipients in `.sops.yaml`) | the SSH User CA private key |
+| `modules/ssh-ca-key.yaml` | Frieren (TPM user identity), Delphi | the SSH User CA private key |
 
 The real files live in the **`modules/secrets/` git submodule** (private
 `shaoyanji/secrets`); `modules/secrets.yaml` is the tracked mirror the flake
@@ -157,17 +157,31 @@ If an operator edited `modules/secrets.yaml` directly, adopt the mirror into the
 ## SSH CA
 
 Servers trust one CA public key (`modules/ssh-ca.nix`); `ssh.ca.enable = true` is
-inherited from `modules/profiles/base-node.nix`. Workstations sign 1-week user
-certs with `rotate-ssh-cert`, reading the CA key from sops-nix at
-`~/.ssh/user_ca_key`. After the CA is in place there is no `authorized_keys`
-management at all — and no other path should grow one:
+inherited from `modules/profiles/base-node.nix`. Only Frieren and Delphi
+install `~/.ssh/user_ca_key` and can use `rotate-ssh-cert` to sign 90-day
+certificates. For a new client, take its `id_ed25519.pub` to a signer, issue a
+certificate for principal `devji`, and return only `id_ed25519-cert.pub`.
+The client private key stays on the client.
 [[flake/policies.nix#ssh-ca-declarative]]
+
+**Migration:** on a signer with its SOPS identity available, run
+`sops updatekeys modules/ssh-ca-key.yaml` from the repo root and commit the
+ciphertext. This limits the recipients of the new file, but does not revoke
+access to old Git revisions or copies of the CA private key. Rotate the SSH
+CA keypair and replace its public trust anchor fleet-wide if old access must
+be revoked.
 
 Exactly one key list survives, because a CA does not help the first login:
 `modules/config/authorized-keys.nix`, rendered into every flake-managed host as
 `config.ssh.authorizedKeys.keys`. A host pasting its own `ssh-ed25519` literal is
 regrowing the thing the CA replaced:
 [[flake/policies.nix#ca-only-user-access]]
+
+Home Manager's fleet SSH aliases accept an unknown host key on first use but
+still reject a changed key. The user CA authenticates the client, not the
+server. Tailnet port 22 on Frieren is handled by Tailscale SSH, so its
+Tailnet policy can still require browser approval regardless of OpenSSH keys
+or certificates.
 
 **Bootstrap is outside the model.** The first connection to bare metal is a USB
 ISO or a temporary password; only then can the host key be enrolled as a
@@ -287,7 +301,7 @@ ssh <host> 'cat ~/.ssh/id_ed25519.pub' \
   | nix run nixpkgs#ssh-to-age                       # → &<host>
 
 # 2. Register it: the anchor under `keys:` AND `- *<anchor>` in
-#    creation_rules[0].key_groups[0].age   (YAML edit, not sed)
+#    the general modules creation rule's key_groups[0].age (not the SSH CA rule)
 
 # 3. Sync the copy the submodule reads — `modules/secrets/.sops.yaml` is a
 #    SEPARATE file, and a stale copy silently re-wraps to the OLD set.

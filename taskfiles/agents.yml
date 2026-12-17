@@ -195,14 +195,10 @@ tasks:
     desc: SSH Certificate Authority management
     cmds:
       - |
-        choice=$(printf '%s\n' "status" "rotate-cert" "add-workstation" exit | gum choose --header "SSH CA operations")
+        choice=$(printf '%s\n' "status" "rotate-cert" exit | gum choose --header "SSH CA operations")
         case "$choice" in
           status) task infra:ssh:status ;;
           "rotate-cert") task infra:ssh:rotate-cert ;;
-          "add-workstation")
-            age_key=$(gum input --placeholder "Enter recipient age key (age1...)")
-            [ -n "$age_key" ] && task infra:ssh:add-workstation AGE="$age_key"
-            ;;
           exit) exit 0 ;;
         esac
 

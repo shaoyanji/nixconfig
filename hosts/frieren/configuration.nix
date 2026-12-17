@@ -217,6 +217,7 @@ in {
   # Signs SSH user certs like the workstations (aristotle, poseidon): the CA key already ships via
   # sops-nix (modules/sops.nix → ~/.ssh/user_ca_key), so client-cert + rotate-ssh-cert enable here.
   ssh.ca.enableClient = true;
+  ssh.ca.enableSigner = true;
 
   nixpkgs.overlays = [
     (_final: prev: {

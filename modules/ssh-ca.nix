@@ -1,4 +1,4 @@
-# `ssh.ca`: the fleet's SSH CA — host certificates, user-cert signing and the trust anchor.
+# `ssh.ca`: the fleet's SSH user CA, signing and public trust.
 {
   config,
   lib,
@@ -68,6 +68,8 @@ in {
 
     enableClient = mkEnableOption "SSH client certificate config — use cert automatically";
 
+    enableSigner = mkEnableOption "SSH user certificate signing on a CA host";
+
     revokedKeysFile = mkOption {
       type = types.nullOr types.path;
       default = null;
@@ -87,6 +89,15 @@ in {
       programs.ssh.extraConfig = ''
         CertificateFile ~/.ssh/id_ed25519-cert.pub
       '';
+    })
+
+    (mkIf cfg.enableSigner {
+      assertions = [
+        {
+          assertion = builtins.elem config.networking.hostName ["frieren" "delphi"];
+          message = "Only frieren and delphi may sign fleet SSH user certificates.";
+        }
+      ];
 
       environment.systemPackages = with pkgs; [
         renewSshCert
@@ -99,9 +110,9 @@ in {
       # Unattended renewal (weekly, catches up after downtime via
       # Persistent). Linger must be on for the timer to fire without a
       # login session — devji is lingered on frieren.
-      systemd.user.services.renew-ssh-cert = renewSshCertJob.service;
+      systemd.user.services.renew-ssh-cert = mkIf cfg.enableClient renewSshCertJob.service;
 
-      systemd.user.timers.renew-ssh-cert = renewSshCertJob.timer;
+      systemd.user.timers.renew-ssh-cert = mkIf cfg.enableClient renewSshCertJob.timer;
     })
   ];
 }

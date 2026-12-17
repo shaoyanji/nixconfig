@@ -250,6 +250,31 @@ case "$detect_step_run" in
   ;;
 esac
 
+build_step=$(yq -o=json '.' "$wf" | jq -r '
+  .jobs["build-machines"].steps[] | select(.env.DRV_DIAGNOSTICS == "${{ inputs.drv_diagnostics }}") | .run
+  | gsub("\\$\\{\\{ github.repository \\}\\}"; "owner/repo")
+  | gsub("\\$\\{\\{ github.sha \\}\\}"; "revision")
+  | sub("\\$\\{\\{ join\\(matrix.attrs, [^)]*\\) \\}\\}"; "test-closure")
+')
+check "derivation diagnostics default to false" "false" \
+  "$(yq -r '.on.workflow_dispatch.inputs.drv_diagnostics.default' "$wf")"
+
+nix() {
+  printf '%s %s\n' "$1" "${!#}" >>"$CI_NIX_TRACE"
+}
+export -f nix
+for diagnostics in "" false true; do
+  : >"$tmp/nix-trace"
+  if ! DRV_DIAGNOSTICS="$diagnostics" CI_NIX_TRACE="$tmp/nix-trace" bash -c "$build_step" >/dev/null; then
+    report "build step failed with diagnostics=${diagnostics:-unset}" "$build_step"
+  fi
+  expected="build github:owner/repo/revision#test-closure"
+  if [[ "$diagnostics" == true ]]; then
+    expected=$'eval .#test-closure.drvPath\neval github:owner/repo/revision#test-closure.drvPath\n'"$expected"
+  fi
+  check "build calls with diagnostics=${diagnostics:-unset}" "$expected" "$(cat "$tmp/nix-trace")"
+done
+
 if [ "$fail" -eq 0 ]; then
   printf 'ci-affected:test: all cases pass\n'
 else

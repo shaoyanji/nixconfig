@@ -18,21 +18,23 @@ A second, prompt-less reader existed as a public mount at
   `services.agentTurns.additionalTokens` with the shim's group and mode `0440`:
   both ends read that file, because the shim loads every token at start and dies
   without it (measured 2026-11-06: `start-limit-hit`, exit 1, no log line).
-- **Push, not poll.** The page is static and carries no turn markup; every turn
-  arrives as an SSE patch (`mode inner` on connect, `mode prepend` after, `mode
-  remove` for the placeholder). The wire is plain text and `web/app.js` is its
-  whole reader — forty lines, no library, so the writer in `main.go` and the
-  reader cannot drift behind a release note.
+- **Push to the browser.** The Go service polls the shim, then sends plain-text
+  SSE patches to the static page: `inner` for available history on connect,
+  `prepend` for new turns, and `remove` for the empty-log placeholder.
+  [`web/app.js`](../modules/services/turns-dashboard/web/app.js) uses the browser's
+  `EventSource` and also handles finding, navigation, toasts and prompt submission
+  without a framework.
 - **Why not Datastar.** It was the first client here and it never applied a
   frame: the pinned v1 beta speaks a binary SSE format, so hand-written text
   patches are delivered and discarded (measured 2026-11-07 in the browser: the
   page opened the stream and a raw `EventSource` in the same page received the
   frame, while the log stayed on its placeholder).
-- **The site revalidates.** `Cache-Control: no-cache` on every static file: a
-  page left open for hours would otherwise keep an old `app.js` across a deploy.
+- **The site revalidates.** `Cache-Control: no-cache` on static files means the
+  browser checks for a new `app.js` on the next page load after a deploy.
 - **One prompt per row.** Each panel posts `{row, prompt}` to `/api/prompt`,
   which runs `hermes -z` as the login user with the turn's own context prepended
-  to the instruction. The answer is pushed into that row; nothing reloads. The
+  to the instruction. The POST acknowledges dispatch; the answer arrives on
+  the live stream and replaces that row's answer area. The
   prompt and its outcome are appended to
   `/var/lib/turns-dashboard/prompts.jsonl`, and `GET /api/prompts` is the
   machine surface for the same record.
@@ -49,9 +51,8 @@ A second, prompt-less reader existed as a public mount at
   whole card is not a finder (it matched 40/40), and the count reads
   `matched/total`. `esc` clears, `enter` jumps to the first match.
 - `?` opens the key list (and a `?` button in the header does the same); while it
-  is open, movement keys are inert and `esc` closes it. The list is generated from
-  no data — it is nine rows of static markup, so a new binding is a second edit in
-  the same commit.
+  is open, movement keys are inert and `esc` closes it. The list is static markup
+  in `web/index.html`. Use `Ctrl`+`Enter` or `⌘`+`Enter` to submit a prompt.
 - The finder lives in the URL: `?q=umami` is the same filtered view, applied when
   the history frame arrives, so a reload or a pasted link lands on it. It is
   `history.replaceState`, not `pushState` — typing must not fill the back button —
@@ -61,6 +62,8 @@ A second, prompt-less reader existed as a public mount at
 - A turn that arrives while you are further down is announced as a toast (source,
   subject, first line); clicking it travels to that card. The scroll position is
   carried across the insert, so a new turn never yanks the page under you.
+- The header's graph link shows a snapshot of the same log from `api/turns.json`,
+  with time across, one lane per agent, and links for shared subjects or claims.
 
 ## Operating it
 
@@ -85,7 +88,7 @@ sudo wrapper.
 
 ## The public mount: off
 
-`https://delphi.bountystash.com/turns/` no longer answers. It was the
+`https://delphi.bountystash.com/turns/` is disabled in the current configuration. It was the
 exploration-phase demo — nginx proxied a second reader
 (`services.turnsDashboard.publicPort`, loopback) that ran `-read-only` and had no
 Hermes, so its rows carried no prompt form and `POST /api/prompt` answered 403.

@@ -6,7 +6,7 @@
 [![pages](https://github.com/shaoyanji/nixconfig/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/shaoyanji/nixconfig/actions/workflows/pages.yml)
 [![MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**A personal knowledge civilization, compiled.** One flake describes 38 machines
+**A personal knowledge civilization, compiled.** One flake describes the fleet
 — a NAS, a netbook, a phone, an Oracle free-tier outpost — and every fact about
 them lives as data a machine can answer, because an operator's memory is the
 least reliable database in the fleet.
@@ -23,11 +23,11 @@ surfaces first; a model is invoked only for the residue no deterministic plane
 can answer.
 
 ```nix
-inventory.toml ──► .#inventory.hosts      # hardware, network, status — 38 hosts
-AGENTS.nix     ──► .#agentsNotes          # 185 decisions/proposals as data
-.agents/skills ──► .#agentSkills          # 63 procedures, one line each
-docs + modules ──► .#knowledgeGraph       # ~2,000 nodes: what touches what
-flake/policies ──► 123 checks             # gates that prove, not prose that asserts
+inventory.toml ──► inventory.hosts        # hardware, network, status
+AGENTS.nix     ──► agentsNotes            # decisions and proposals as data
+.agents/skills ──► agentSkills            # procedures, one line each
+docs + modules ──► knowledgeGraph         # what touches what
+flake/policies ──► checks                # executable policy gates
 ```
 
 ## Start here
@@ -41,7 +41,7 @@ flake/policies ──► 123 checks             # gates that prove, not prose th
 | [`inventory.toml`](inventory.toml) | The single source the whole fleet projects from |
 
 Live render: **[shaoyanji.github.io/nixconfig](https://shaoyanji.github.io/nixconfig)** —
-the compiled documentation site, rebuilt on every push.
+the compiled documentation site, rebuilt on pushes to `main`.
 
 Case studies: [`docs/case-studies.md`](docs/case-studies.md) — three incidents the
 architecture caught, told at commit resolution.
@@ -56,11 +56,11 @@ architecture caught, told at commit resolution.
 
 ## Quick start
 
-1. **Prerequisites**: NixOS/Darwin system with flakes enabled
-2. **Clone repo**: `git clone <repo-url> && cd nixconfig`
-3. **List tasks**: `task --list-all`, or browse them interactively with `task menu`
-4. **Build a host**: `task infra:plan:host:frieren`
-5. **Deploy**: `task infra:deploy:host:frieren` (plan + apply + validate)
+1. **Prerequisites**: NixOS or macOS with Nix (flakes and pipe operators enabled), [Task](https://taskfile.dev/installation/), and access to the private `modules/secrets` Git submodule.
+2. **Clone repo**: `git clone --recurse-submodules https://github.com/shaoyanji/nixconfig.git && cd nixconfig`. In an existing checkout, run `git submodule update --init --recursive`.
+3. **List tasks**: `task --list-all`, or browse them interactively with `task menu` if Gum is installed.
+4. **Build without activating**: `task infra:plan:host:frieren`.
+5. **Deploy from cache** (fleet operators only): make the closure available in the LAN cache first (for example, `task infra:warm:host:frieren` on its builder). Then `task infra:deploy:host:frieren` checks cache availability, activates the already-built closure, and checks the target's systemd state. It does not run the plan or build the closure.
 
 ## Module chains
 
@@ -70,7 +70,7 @@ The chains themselves (`globalModulesNixos`, `globalModulesImpermanence`,
 [`flake/module-sets.nix`](flake/module-sets.nix) and tabulated — with the hosts
 that use each — in `docs/generated/fleet-module-chains.md` (`task docs:build`). That
 table is canonical, so it is not duplicated here; which host runs which chain is
-`nix eval --json .#inventory.hosts` (`software.module_chain`), not a list in a
+`nix eval --json '.?submodules=1#inventory.hosts'` (`software.module_chain`), not a list in a
 second place.
 
 **A module is imported by name, not by path.** `flake/nix-registry.nix` exposes
@@ -83,7 +83,7 @@ constant). `checks.<system>.nix-registry` fails on a duplicate name or on a name
 that resolves to no file, and `task ops:kg:module PATH=<file>` answers who
 imports it.
 
-`base-node.nix` (profile) provides the common NixOS baseline: kernel packages, SSH, keyd, networkmanager, console, sops, user `devji`, common dev packages, and boot loader defaults (systemd-boot + EFI). Container and desktop hosts import it via `globalModulesContainers` or `desktop-client.nix`.
+`base-node.nix` (profile) provides the common NixOS baseline: kernel packages, SSH, keyd, NetworkManager, console, SOPS settings, user `devji`, common dev packages, and boot loader defaults (systemd-boot + EFI). Hosts import the profile directly or through `desktop-client.nix`; the `containers` and `nixos` features supply SOPS support.
 `base-node.nix` also imports `modules/profiles/firewall-baseline.nix`, which enables the firewall and only opens TCP/22 by default. Hosts should add service/interface-specific allowances explicitly.
 
 ## Host lifecycle
@@ -102,31 +102,25 @@ hosts/<name>/
 ├── <module>.nix         # Optional: host-local service modules
 ```
 
-Start with a basic `configuration.nix` that imports the right module chain from `flake/module-sets.nix` and sets `networking.hostName`.
+Start with a basic `configuration.nix` for host-specific settings. For a headless host like the example below, import `self.modules."profiles.base-node"` there and select the feature list in the flake entry.
 
 #### 2. Register in the flake
 
-Add an entry to `flake/host-inventory.nix`:
+Add the host to `inventory.toml`, including its `kind` and `arch`. Then add its feature list and local imports to `flake/host-inventory.nix`; the flake reads the kind and architecture from the inventory:
 
 ```nix
 <name> = {
-  kind = "nixos";                    # nixos | darwin | home
-  system = "x86_64-linux";           # aarch64-linux, aarch64-darwin, etc.
-  specialArgs = {inherit inputs self;};
-  modules = globalModulesContainers ++ [../hosts/<name>/configuration.nix];
+  features = ["base" "containers"];
+  modules = [../hosts/<name>/configuration.nix];
 };
 ```
 
-Pick the right module chain; membership is `inventory.toml`, not this list:
-- `globalModulesNixos` — desktop: Dux shell (DMS) with greetd/niri
-- `globalModulesImpermanence` — desktop + impermanence + disko
-- `globalModulesContainers` — headless server (no desktop) — most common for servers
-- `globalModulesMacos` — nix-darwin on macOS
-- `globalModulesHome` — standalone home-manager only
-- `globalModulesDemo` — the demo VM, no sops
+Use the [module chains](#module-chains) table to choose the feature list. The
+`globalModules*` names label the documented chains; the host entry names the
+features themselves.
 
-A module outside the chain is named in the same entry, not pathed:
-`modules = globalModulesContainers ++ [ moduleFiles."profiles.nvidia" ../hosts/<name>/configuration.nix ];`.
+A module from the registry can be added to the same entry:
+`modules = [moduleFiles."profiles.nvidia" ../hosts/<name>/configuration.nix];`.
 
 #### 3. Add SOPS key
 
@@ -188,7 +182,7 @@ This flake already has `nixos-hardware` as an input (`github:NixOS/nixos-hardwar
 **How to use**: Add the module to your host's `modules` list in `flake/host-inventory.nix`:
 
 ```nix
-modules = globalModulesContainers ++ [
+modules = [
   inputs.nixos-hardware.nixosModules.common-cpu-intel-kaby-lake
   ../hosts/<name>/configuration.nix
 ];
@@ -201,9 +195,10 @@ The profile's settings will merge with your local config — you only need to ad
 #### 5. Build and validate
 
 ```bash
-nix eval .#nixosConfigurations.<name>.config.networking.hostName  # → "<name>"
-task infra:plan:host:<name>                                        # Dry-run build
-task infra:apply:host:<name>                                       # First deploy (may take a while)
+nix eval '.?submodules=1#nixosConfigurations.<name>.config.networking.hostName'
+task infra:plan:host:<name>   # Build the closure without activating it
+task infra:warm:host:<name>   # Make it available from the deployment cache
+task infra:apply:host:<name>  # Activate the cached closure
 ```
 
 #### 6. Post-deploy validation
@@ -304,19 +299,18 @@ rm -rf hosts/<old-name>
 | `.agents/deploy/hosts/<old-name>.md` | Delete — deploy notes for a host that no longer exists |
 | `.agents/skills/*/SKILL.md` | Remove any `<old-name>` from task tables (smoke checks, deploy aliases, etc.) |
 | `docs/*fleet-pattern.md` (or similar) | Remove from Current Hosts lists and validation examples |
-| `inventory.toml` | Update device status or mark preserved in inventory source of truth |
 | `inventory.toml` | Host entry: remove it, or set `status = "preserved"` / `ci = false` (CI eligibility dies with the entry) |
 | `AGENTS.md` | Update CI pipeline section, module chain tables if stale |
 | `HANDOFF.md` (if it exists for this migration) | Mark migration complete, update module paths |
-| `README.md` | Update Quick Start examples, hosts table, and NAS client references |
+| `README.md` | Update any examples or NAS client references that name the old host |
 | `.sops.yaml` | Remove old host's age key entry (not strictly necessary — extra keys don't break anything — but keeps the file clean) |
 
 #### 8. Validate
 
 ```bash
-nix eval .#nixosConfigurations.<new-name>.config.networking.hostName  # → "<new-name>"
+nix eval '.?submodules=1#nixosConfigurations.<new-name>.config.networking.hostName'
 # Also verify the old host name no longer exists in nixosConfigurations:
-nix eval '.#nixosConfigurations' --apply 'x: builtins.attrNames x' | grep <old-name>
+nix eval '.?submodules=1#nixosConfigurations' --apply 'x: builtins.attrNames x' | grep '<old-name>'
 # should return nothing if decommissioned
 ```
 
@@ -327,14 +321,14 @@ nix eval '.#nixosConfigurations' --apply 'x: builtins.attrNames x' | grep <old-n
 #### Commissioning
 
 - [ ] Create `hosts/<name>/configuration.nix` (and `hardware-configuration.nix`)
-- [ ] Register in `flake/host-inventory.nix` with correct module chain
+- [ ] Register in `inventory.toml` and add the feature list and host modules to `flake/host-inventory.nix`
 - [ ] Add age key to `.sops.yaml` and rekey secrets
 - [ ] SSH in, run `ip link show` to discover NIC name
 - [ ] Add NIC-aware firewall rules and service interface bindings
 - [ ] Add hardware-specific config: GPU drivers, power management, kernel params
 - [ ] Check nixos-hardware for pre-built profiles (CPU, GPU, laptop series)
 - [ ] `nix eval` → host name resolves
-- [ ] First deploy via `task infra:apply:host:<name>`
+- [ ] Warm the closure and activate it via `task infra:apply:host:<name>`
 - [ ] Validate: SSH, governor, services
 - [ ] Set `ci = true` in `inventory.toml`; confirm with `task dev:ci:plan`
 
@@ -342,7 +336,7 @@ nix eval '.#nixosConfigurations' --apply 'x: builtins.attrNames x' | grep <old-n
 
 - [ ] Audit: `task lifecycle:decommission:audit:<old-name>`
 - [ ] Drop the `inventory.toml` entry (CI eligibility dies with it)
-- [ ] Remove deploy doc: `task lifecycle:decommission:clean:<old-name>` (CI + deploy doc)
+- [ ] Remove deploy doc: `task lifecycle:decommission:clean:<old-name>`
 - [ ] Migrate borrowed modules to new owner, update import paths
 - [ ] Fix hardware-specific traps in copied modules (NIC names, GPU, etc.)
 - [ ] Remove old host entry from `flake/host-inventory.nix`
@@ -355,10 +349,10 @@ nix eval '.#nixosConfigurations' --apply 'x: builtins.attrNames x' | grep <old-n
 ### Disko install from a NixOS minimal ISO
 
 ```bash
-# Boot the NixOS minimal ISO, fetch your flake, and partition:
-sudo nix run github:nix-community/disko -- --mode disko --flake /path/to/flake#hostname
+# Boot the NixOS minimal ISO, clone the repo with submodules, then partition:
+sudo nix run github:nix-community/disko -- --mode disko --flake 'git+file:///path/to/nixconfig?submodules=1#hostname'
 # Then install:
-sudo nixos-install --flake /path/to/flake#hostname
+sudo nixos-install --flake 'git+file:///path/to/nixconfig?submodules=1#hostname'
 # Reboot into the freshly partitioned system.
 ```
 
@@ -366,15 +360,15 @@ Disko handles partitioning, formatting, and mounting — no manual `fdisk`/`mkfs
 
 ## Supported hosts
 
-The fleet roster — 31 devices across NixOS, nix-darwin, standalone Home Manager,
+The fleet roster — 41 registered hosts across NixOS, nix-darwin, standalone Home Manager,
 external non-Nix nodes, preserved and WIP machines — is defined once in
 [`inventory.toml`](inventory.toml), the machine-readable source of truth, and
-rendered for humans by `nix build .#artifacts.docs` (pointer: [`docs/fleet-inventory.md`](docs/fleet-inventory.md))
-(built by `lib/docs.nix`; `task docs:build` renders it and nothing is committed,
-so there is no drift check to run). Neither copy is hand-maintained, so the
-roster is deliberately not duplicated here.
+rendered by `lib/docs.nix`. Run `task docs:build` to print the store path
+(see [`docs/fleet-inventory.md`](docs/fleet-inventory.md)).
 
-`deckstation` is a pure Steam install — no desktop environment, just greetd + tuigreet dropping into gamescope-session (Steam Big Picture). Uses `globalModulesContainers` so no dms/niri leaks in. Runs Sunshine GameStream/Moonlight host so any LAN client (phone, laptop, TV box) can launch the big screen remotely. Closure is minimalistic: ROCm/OpenCL compute packages are dropped from the AMD profile since Steam + gamescope only need Mesa + amdgpu.
+`deckstation` is preserved, not actively deployed. Its configuration uses the
+`containers` feature and sets up a Steam kiosk with greetd, tuigreet, gamescope
+and Sunshine.
 
 Per-host quirks and exceptions: `.agents/deploy/hosts/*.md`
 
@@ -459,36 +453,30 @@ task dev:cloak:edit          # opens the full SOPS file, navigate to the `cloak`
 
 **Importing from Bitwarden:**
 
-Export from Bitwarden (Settings → Export → Unencrypted JSON `.json`), then:
+Export from Bitwarden (Settings → Export → Unencrypted JSON `.json`).
+Review the changes with `--diff`, then apply them to the encrypted SOPS file:
 
 ```bash
-task dev:cloak:sync-bw -- ./bitwarden_export.json
-```
-
-This prints the TOML to pipe into `sops modules/secrets.yaml --extract '["cloak"]'`. The `scripts/bw-to-cloak.sh` converter is also usable standalone:
-
-```bash
-./scripts/bw-to-cloak.sh bitwarden_export.json > ~/.cloak/accounts
+./scripts/bw-to-cloak.sh ./bitwarden_export.json --diff
+./scripts/bw-to-cloak.sh ./bitwarden_export.json --apply
 ```
 
 `totp-cli` was replaced by `cloak` — it covers the same use case with simpler TOML storage.
 
-### Removing authorized-keys legacy
-
-Once all hosts have been rebuilt with `ssh.ca.enable = true`, the `authorized-keys.nix` / `authorized-keys.json` gist fetch in `base-node.nix` is dead weight — it falls back silently and can be removed at your leisure.
+## Other configuration notes
 
 - The NAS client recovery profile now lives in `modules/profiles/nas-client.nix`, which automounts `/Volumes/data` from the NAS host (`frieren`, previously `thinsandy`) for non-NAS hosts so the compatibility path stays available without relying on `hosts/common/localmounts.nix`.
-- The agent-era tooling (nullclaw, zeroclaw, hermes, xs, pancakes-harness, qwen-code and their modules/scripts/docs) was removed in 2026-09; the git history retains it if anything is ever needed again.
+- Agent tooling is present in the current tree: Hermes and ZeroClaw are configured in Nix, and the xs ledger is exposed through `task agents:xs:*`. See [`AGENTS.md`](AGENTS.md) for the current entry points.
 - The experimental devcontainer configuration was reverted; there is no current repo-provided devcontainer image, so use the Taskfiles, flake outputs, and hosted workflows directly.
 
 ## Documentation
 
 ### Quick reference
 - `AGENTS.md` - Agent routing helpers and task namespace summary
-- `inventory.toml` - Canonical 31-device fleet inventory source of truth
+- `inventory.toml` - Canonical fleet inventory
 - `docs/fleet-inventory.md`, `docs/modules-registry.md` - pointer pages; the generated
-  catalog + knob registry are `nix build .#artifacts.docs` (a store path, never committed)
-- `lib/aki-site.nix` - the rendered site (`nix build .#sites.fleet-docs-site`; `task docs:site`)
+  catalog + knob registry are built with `nix build --no-link --print-out-paths '.?submodules=1#artifacts.docs'` (a store path, never committed)
+- `lib/aki-site.nix` - the rendered site (`nix build '.?submodules=1#sites.fleet-docs-site'`; `task docs:site`)
 - `docs/task-control-plane.md` - Task namespace policy and workflow examples
 - `docs/frieren-access.md` - frieren service-access runbook (LAN/tailnet matrix, DNS, direct ports)
 - `taskfiles/README.md` - Taskfile ownership map and shard reference

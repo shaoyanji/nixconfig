@@ -424,6 +424,7 @@ in {
   # token conflict (Rule: note frieren-ops-history).
   profiles.hermes = {
     enable = true;
+    gateway.servePort = 8472;
     telegramSecret = "hermes";
   };
 

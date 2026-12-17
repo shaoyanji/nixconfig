@@ -82,6 +82,14 @@ as its resolver and get FTL filtering.
 
 ## Client quick reference
 
+The Hermes gateway API is tailnet-only at
+`https://frieren.cloudforest-kardashev.ts.net:8472/v1`. Serve forwards to
+`127.0.0.1:8642`, not the ChatPlayground provider on port 8799. Use Frieren's
+own Bearer key from `~/.local/state/hermes-api/api.env` (under `$XDG_STATE_HOME`
+if set); the key is generated on Frieren and is separate from Delphi's. After
+activation, check `/health` for 200 and `/v1/models` for 401 without the key
+and 200 with it.
+
 ```bash
 # One-off on a tailnet client without persistent config:
 sudo tailscale set --accept-routes=true

@@ -3,10 +3,23 @@
   self,
   config,
   lib,
+  pkgs,
   user,
   ...
 }: let
   cfg = config.profiles.hermes;
+  apiEnabled = cfg.gateway.servePort != null;
+  apiPort = 8642;
+  seedApiKey = pkgs.writeShellScript "seed-hermes-api-key" ''
+    set -eu
+    file="$STATE_DIRECTORY/api.env"
+    if [ ! -s "$file" ]; then
+      umask 077
+      key="$(${pkgs.openssl}/bin/openssl rand -hex 32)"
+      printf 'API_SERVER_KEY=%s\n' "$key" > "$file.tmp"
+      ${pkgs.coreutils}/bin/mv -f "$file.tmp" "$file"
+    fi
+  '';
 in {
   options.profiles.hermes = {
     enable = lib.mkEnableOption "Hermes agent environment and isolated secrets";
@@ -47,6 +60,11 @@ in {
         default = true;
         description = "Enable the background messaging gateway daemon (Telegram/Discord/SimpleX).";
       };
+      servePort = lib.mkOption {
+        type = lib.types.nullOr lib.types.port;
+        default = null;
+        description = "Tailnet HTTPS port for the authenticated gateway API, or null to leave it disabled.";
+      };
     };
 
     simplex = {
@@ -64,6 +82,19 @@ in {
   };
 
   config = lib.mkIf cfg.enable {
+    assertions = lib.optional apiEnabled {
+      assertion = config.home-manager.users.${user.name}.programs.hermes-user.gateway.enable && config.services.servicePortal.enable;
+      message = "profiles.hermes.gateway.servePort requires the Hermes gateway and service portal.";
+    };
+
+    services.servicePortal.mounts.hermes-api = lib.mkIf apiEnabled {
+      port = cfg.gateway.servePort;
+      upstream = "http://127.0.0.1:${toString apiPort}";
+      title = "Hermes gateway API";
+      hideCard = true;
+    };
+    users.users.${user.name}.linger = lib.mkIf apiEnabled true;
+
     # 1. Base shared AI services environment and optional host Telegram secret
     sops.secrets = lib.mkMerge [
       {
@@ -101,6 +132,16 @@ in {
     ];
 
     home-manager.users.${user.name} = {
+      systemd.user.services.hermes-gateway.Service = lib.mkIf apiEnabled {
+        StateDirectory = "hermes-api";
+        StateDirectoryMode = "0700";
+        ExecStartPre = [seedApiKey.outPath];
+        EnvironmentFile = lib.mkAfter ["-%S/hermes-api/api.env"];
+        Environment = [
+          "API_SERVER_HOST=127.0.0.1"
+          "API_SERVER_PORT=${toString apiPort}"
+        ];
+      };
       programs.hermes-user = {
         enable = lib.mkDefault true;
         gateway.enable = lib.mkDefault cfg.gateway.enable;

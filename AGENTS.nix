@@ -4493,13 +4493,13 @@
     };
 
     open-manual-steam-fill = {
-      title = "The prefill window is preemptible by the 04:00 upgrade (stop-record closed in d5ff6b25 + 2fed83b7)";
+      title = "The prefill window is preemptible by the 05:00 upgrade (stop-record closed in d5ff6b25 + 2fed83b7)";
       kind = "open";
       status = "OPEN";
       date = "2026-10-28";
       priority = "P3";
       links = ["exp-127"];
-      summary = "The 'No record' clause is closed by d5ff6b25 + 2fed83b7 (ExecStopPost + run_id dedupe). Still OPEN for the upgrade-window point: the 02:00 fill gets its 6h only on nights the 04:00 nixos-upgrade does not reboot.";
+      summary = "The 'No record' clause is closed by d5ff6b25 + 2fed83b7 (ExecStopPost + run_id dedupe). Still OPEN for the upgrade-window point: the 02:00 fill gets 3h before frieren's 05:00 nixos-upgrade (configuration.nix:353, 9b4f2e77) can reboot.";
       refs = {
         hosts = ["frieren"];
         modules = ["modules/services/steam-cache.nix"];

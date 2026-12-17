@@ -1083,19 +1083,9 @@ tasks:
       - ssh {{.HOST}} "nixos-rebuild list-generations"
 
   infra:ssh:rotate-cert:
-    desc: Sign the current user's SSH certificate on frieren or delphi
+    desc: Sign an SSH user certificate on frieren or delphi (optional public key after --)
     cmds:
-      - |
-        if [ ! -f "$HOME/.ssh/user_ca_key" ]; then
-          echo "Sign on frieren or delphi, with the CA secret installed by sops-nix."
-          exit 1
-        fi
-        ssh-keygen -s "$HOME/.ssh/user_ca_key" \
-          -I "$(whoami)@$(hostname)-$(date +%Y%m%d)" \
-          -n "devji" \
-          -V "+90d" \
-          "$HOME/.ssh/id_ed25519.pub"
-        echo "Certificate signed: $HOME/.ssh/id_ed25519-cert.pub (valid 90 days)"
+      - rotate-ssh-cert {{.CLI_ARGS}}
 
   infra:ssh:status:
     desc: Show certificate validity and CA key presence

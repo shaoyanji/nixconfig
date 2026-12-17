@@ -49,5 +49,41 @@ else
   echo "FAIL HEAD: gate refused the live tree"; fail=1
 fi
 
+(
+  set -e
+  export HOME="$tmp/signer"
+  mkdir -p "$HOME/.ssh" "$tmp/renew-ssh-cert/bin"
+  cd "$tmp"
+  export SSH_CA_MODULE="$repo/modules/ssh-ca.nix"
+  export SSH_CA_TEST_SSH="$(command -v ssh-keygen)"
+  export SSH_CA_TEST_CAT="$(command -v cat)"
+  nix eval --impure --json --expr '
+    let
+      module = import (builtins.getEnv "SSH_CA_MODULE") {
+        config.ssh.ca = { enable = true; enableClient = false; enableSigner = true; };
+        lib = { mkMerge = x: x; mkIf = _: x: x; };
+        pkgs = {
+          writeShellScriptBin = name: text: { inherit name text; outPath = "./" + name; };
+          openssh = builtins.dirOf (builtins.dirOf (builtins.getEnv "SSH_CA_TEST_SSH"));
+          coreutils = builtins.dirOf (builtins.dirOf (builtins.getEnv "SSH_CA_TEST_CAT"));
+        };
+        user.name = "devji";
+        systemdJobs = {};
+      };
+    in map (p: p.text) (builtins.elemAt module.config 2).environment.systemPackages
+  ' > scripts.json
+  jq -r '.[0]' scripts.json > renew-ssh-cert/bin/renew-ssh-cert
+  jq -r '.[1]' scripts.json > rotate-ssh-cert
+  sed -i '1i#!/usr/bin/env bash' renew-ssh-cert/bin/renew-ssh-cert
+  chmod +x renew-ssh-cert/bin/renew-ssh-cert
+  ssh-keygen -q -t ed25519 -N "" -f "$HOME/.ssh/user_ca_key"
+  ssh-keygen -q -t ed25519 -N "" -f "client key"
+  bash rotate-ssh-cert "client key.pub"
+  ssh-keygen -L -f "client key-cert.pub" | grep -q '^[[:space:]]*devji$'
+  ssh-keygen -q -t ed25519 -N "" -f "$HOME/.ssh/id_ed25519"
+  bash rotate-ssh-cert
+  ssh-keygen -L -f "$HOME/.ssh/id_ed25519-cert.pub" | grep -q '^[[:space:]]*devji$'
+) && echo "ok   signer handles an explicit client key and local renewal" || fail=1
+
 [ $fail -eq 0 ] && echo "nix-shell:test: all cases pass"
 exit $fail

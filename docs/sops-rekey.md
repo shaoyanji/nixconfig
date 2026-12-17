@@ -159,8 +159,9 @@ If an operator edited `modules/secrets.yaml` directly, adopt the mirror into the
 Servers trust one CA public key (`modules/ssh-ca.nix`); `ssh.ca.enable = true` is
 inherited from `modules/profiles/base-node.nix`. Only Frieren and Delphi
 install `~/.ssh/user_ca_key` and can use `rotate-ssh-cert` to sign 90-day
-certificates. For a new client, take its `id_ed25519.pub` to a signer, issue a
-certificate for principal `devji`, and return only `id_ed25519-cert.pub`.
+certificates. For a new client, copy its `id_ed25519.pub` to a signer, run
+`rotate-ssh-cert /path/to/id_ed25519.pub`, and return only
+`id_ed25519-cert.pub`. The certificate is for principal `devji`.
 The client private key stays on the client.
 [[flake/policies.nix#ssh-ca-declarative]]
 

@@ -19,15 +19,19 @@ with lib; let
   renewSshCert = pkgs.writeShellScriptBin "renew-ssh-cert" ''
     set -euo pipefail
     CA_KEY="$HOME/.ssh/user_ca_key"
-    USER_KEY="$HOME/.ssh/id_ed25519"
+    if (( $# > 1 )); then
+      echo "Usage: rotate-ssh-cert [client-public-key.pub]" >&2
+      exit 2
+    fi
+    public_key="''${1:-$HOME/.ssh/id_ed25519.pub}"
 
     if [ ! -f "$CA_KEY" ]; then
       echo "ERROR: CA private key not found at $CA_KEY." >&2
       echo "Run 'sops decrypt' or rebuild with sops-nix first." >&2
       exit 1
     fi
-    if [ ! -f "$USER_KEY.pub" ]; then
-      echo "ERROR: User public key not found at $USER_KEY.pub" >&2
+    if [ ! -f "$public_key" ]; then
+      echo "ERROR: User public key not found at $public_key" >&2
       exit 1
     fi
 
@@ -36,10 +40,11 @@ with lib; let
       -I "${user.name}@$(${pkgs.coreutils}/bin/cat /etc/hostname 2>/dev/null || echo ''${HOSTNAME:-frieren})-$(date +%Y%m%d)"
       -n "${user.name}"
       -V "+90d"
-      "$USER_KEY.pub"
+      --
+      "$public_key"
     )
     ${pkgs.openssh}/bin/ssh-keygen "''${args[@]}"
-    echo "Certificate renewed: $USER_KEY-cert.pub (valid 90 days)"
+    echo "Certificate signed: ''${public_key%.pub}-cert.pub (valid 90 days)"
   '';
   renewSshCertJob = systemdJobs.mkTimerJob {} {
     description = "Renew the ${user.name} SSH user certificate (90-day validity)";
@@ -103,7 +108,7 @@ in {
         renewSshCert
         (writeShellScriptBin "rotate-ssh-cert" ''
           # Manual alias for renew-ssh-cert (kept for muscle memory).
-          exec renew-ssh-cert
+          exec ${renewSshCert}/bin/renew-ssh-cert "$@"
         '')
       ];
 

@@ -83,7 +83,7 @@
   # `docs/steam-cache.md` ("Every run records its own numbers").
   recorder = pkgs.writeShellApplication {
     name = "steam-prefill-record";
-    runtimeInputs = with pkgs; [coreutils jq systemd];
+    runtimeInputs = with pkgs; [coreutils gnugrep jq systemd];
     text = ''
       set -uo pipefail
 

@@ -134,10 +134,10 @@ wipe for no reason. Rapid SSH probes from one source trip the installer's
   no free-tier opt-out — use a relay on 587 if hermes ever sends mail), and the
   **ephemeral public IP changes on stop/start** unless reserved, so pin it before
   pointing DNS or ACME at it.
-- **Tailscale login** starts in `NeedsLogin`:
+- **Tailscale enrollment** starts in `NeedsLogin`. Follow the
+  [Tailnet runbook](./tailnet.md); this host's first-login flags are:
   `sudo tailscale up --accept-dns=false --accept-routes=true --advertise-exit-node --advertise-routes=10.99.0.53/32`,
-  then approve the exit node and the route in the console. Both switches (nameservers,
-  route approval) are `docs/dns-failover.md`'s tailnet layer.
+  then verify the exit node and resolver route are approved.
 
 ## Phase 4d — the 10.99.0.53 failover pair
 
@@ -151,10 +151,9 @@ sudo tailscale debug prefs | jq .AdvertiseRoutes          # what was offered
 sudo tailscale status --json | jq .Self.PrimaryRoutes     # what is in force
 ```
 
-`AdvertiseRoutes` is the offer and `PrimaryRoutes` the truth; `extraSetFlags` applies at
-boot only, so a switch does not re-run `tailscaled-set.service`. Approval, the
-`autoApprovers` rule, the re-offer trap and the nameserver list are in
-`docs/dns-failover.md`.
+`extraSetFlags` applies at boot only, so a switch does not re-run
+`tailscaled-set.service`. See [DNS failover](./dns-failover.md#the-tailnet-layer-approval-dns-and-the-two-switches-that-are-not-one)
+for the pair's nameserver settings and route recovery.
 
 
 ## Phase 4c — HTTPS (done 2026-10-20)

@@ -277,28 +277,12 @@ while the pair serves nothing.
 | **Route approval** | `enabledRoutes` on the device | whether packets to `10.99.0.53` are delivered at all | **approved on both** (via `autoApprovers`) |
 | **Nameservers** | tailnet DNS settings | whether tailnet clients *ask* the pair | global `[10.99.0.53, 100.97.61.65]`, split `frieren.lan`, Override on |
 
-`tailscale set --advertise-routes` records an **offer**. Tailscale serves an
-offered subnet route only after approval (admin console, API, or an
-`autoApprovers` rule), and `tailscale status` on the router shows the offer either
-way — which is exactly how a "failover pair" sat configured-but-inert.
+### Recover a pending resolver route
 
-### Approving is a policy rule now, not a click
-
-The live policy carries `autoApprovers.routes` for both fleet prefixes, so a device
-an admin authenticated may advertise them and be approved on the spot, re-keying
-included. `modules/config/tailnet-policy.hujson` mirrors it, and two gates keep the
-mirror honest:
-
-```bash
-task ops:tailnet:policy           # [gate] semantic diff (comments/order ignored), exit 1 on drift
-task ops:tailnet:policy:apply     # [destructive] POST the file; needs write scope
-```
-
-**The trap: `autoApprovers` fires when a route is advertised, not when the rule
-lands.** A prefix that was already pending stays pending forever, so both routes
-still read unapproved *after* the rule existed. Re-offering fixes it, and only the
-`/32` has to move — on delphi (no LAN route of its own) the offer is parked on
-`10.99.0.54/32`, which nothing binds:
+See the [Tailnet runbook](./tailnet.md#review-and-verify-policy) for the
+approval rules and how to check policy. If this pair's `/32` is still pending
+after a policy change, re-offer just that prefix. On delphi (no LAN route of
+its own), temporarily advertise the unused `10.99.0.54/32`:
 
 ```bash
 # frieren: withdraw just the /32, then re-add it
@@ -309,10 +293,8 @@ sudo tailscale set --advertise-routes=10.99.0.54/32
 sudo tailscale set --advertise-routes=10.99.0.53/32
 ```
 
-`task ops:tailnet:routes` is the gate (OFFERED/APPROVED/UNAPPROVED, non-zero on
-drift). `ops:tailnet:approve` and `ops:tailnet:policy:apply` need a write token and
-the fleet's OAuth client is `all:read`, so those are console steps; a route the
-policy covers needs no click at all.
+Verify that `task ops:tailnet:routes` shows the resolver prefix approved on both
+devices before changing nameservers.
 
 ### Point clients at it (the second switch)
 

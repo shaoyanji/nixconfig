@@ -313,7 +313,7 @@ snapshot attached to the specific handoff that needs it.
 
 ### Nix-native counterpart (`lib/closure-graph.nix`)
 
-Milestone 4 of [`control-plane-vision.md`](./control-plane-vision.md): the same
+Milestone 6 of the [original vision](./history/control-plane-vision.md): the same
 five views, computed by Nix traversing its own store graph
 (`pkgs.closureInfo` → `exportReferencesGraph`) instead of a shell loop over
 `nix path-info`. Compared with the store-DB tool it is **cached** (the answer is

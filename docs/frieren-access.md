@@ -26,10 +26,10 @@ vhosts), `hosts/frieren/dns.nix` (FTL DNS + tailscale), `hosts/frieren/configura
 | Tailnet device without accept-routes | MagicDNS only | Direct tailnet addresses: `http://100.97.61.65:<port>` (nginx vhosts key on `Host`, so use the port, not a hostname) |
 | Off-LAN, non-tailnet | — | **No access.** Temporary door: `sudo tailscale funnel <port>` on frieren, revoked with `sudo tailscale funnel off` |
 
-Client-side, `--accept-routes=true` is set via `tailscale.extraSetFlags` on all
-desktop-client hosts and eisen (works on already-authenticated nodes; `extraUpFlags`
-only apply with `authKeyFile`, which no host uses). Tailscaled skips installing the
-route on hosts that are physically on the LAN — their native path wins.
+Client-side, `--accept-routes=true` is set via `tailscale.extraSetFlags` on
+desktop-client hosts and eisen. Hosts physically on the LAN use their native
+route. For device enrollment, expiry, SSH prompts or route approval, use the
+[Tailnet runbook](./tailnet.md).
 
 ## Service matrix
 
@@ -103,10 +103,8 @@ sudo tailscale funnel off
 - **`*.frieren.lan` records live in FTL** (`misc.dnsmasq_lines` in `dns.nix`) —
   they only answer for clients whose resolver path goes through frieren. A client
   using the router's DNS on a remote network gets NXDOMAIN; use the tailnet IP.
-- **No global nameserver is set in the Tailscale admin console yet** — adding
-  `100.97.61.65` there (plus `--accept-dns=true`, already declared via
-  `extraSetFlags`) would give every tailnet client FTL filtering and `*.frieren.lan`
-  resolution automatically.
+- For tailnet nameservers, split DNS and clients that opt out with
+  `--accept-dns=false`, see [DNS failover](./dns-failover.md).
 - **Nothing here is internet-exposed.** If that ever changes, put an auth layer
   (Tailscale Funnel + identities, or Cloudflare Tunnel + Access) in front — do not
   port-forward.

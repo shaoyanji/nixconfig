@@ -413,7 +413,7 @@
           "flake/check-inventory.nix"
         ];
         tasks = ["checks:drv-equality" "checks:host" "checks:skills:mirror" "check:leaf" "check:list" "check:verify"];
-        docs = ["docs/task-control-plane.md" "docs/control-plane-vision.md" "docs/nix-patterns.md" "AGENTS.md"];
+        docs = ["docs/task-control-plane.md" "docs/history/control-plane-vision.md" "docs/nix-patterns.md" "AGENTS.md"];
       };
       body = ''
         Claim: a gate's cost is its chain, not the host file — evaluate the same
@@ -425,7 +425,7 @@
         refactor instrument (`checks:drv-equality`). 2. a host as a feature list
         (`mkHost` + `chainFeatures`); 30 configurations unchanged. 3. cut the
         chain — the role was never the cost: `systemd-policy` alone +356 MiB,
-        every feature now at 897 MiB (docs/control-plane-vision.md). 4. three
+        every feature now at 897 MiB (docs/history/control-plane-vision.md). 4. three
         verbs over one table — `check:leaf|host|cache`, `check:list`,
         `check:verify`; the 94 named tasks stay the implementation, a deleted
         name moves its command into a TOML string. 5. task plane — the PARSER
@@ -7953,7 +7953,7 @@
       refs = {
         modules = ["modules/systemd-policy.nix" "scripts/task/chain-profile.sh" "scripts/task/unit-gate.sh" "flake/host-check.nix"];
         tasks = ["checks:units" "checks:host"];
-        docs = ["docs/control-plane-vision.md" "docs/nix-patterns.md"];
+        docs = ["docs/history/control-plane-vision.md" "docs/nix-patterns.md"];
       };
       body = ''
         Asked whether systemd-policy's assertion should leave host eval. The
@@ -7972,7 +7972,7 @@
       refs = {
         modules = ["modules/systemd-policy.nix" "scripts/task/chain-profile.sh" "scripts/task/unit-gate.sh" "flake/host-check.nix"];
         tasks = ["checks:units" "checks:host" "checks:quick"];
-        docs = ["docs/control-plane-vision.md" "docs/nix-patterns.md"];
+        docs = ["docs/history/control-plane-vision.md" "docs/nix-patterns.md"];
       };
       body = ''
         Verdict: keep the gate in host eval; the force is the enforcement.

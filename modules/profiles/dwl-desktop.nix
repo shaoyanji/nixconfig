@@ -5,11 +5,16 @@
   self,
   config,
   lib,
+  options,
   pkgs,
   user,
   ...
 }: let
   cfg = config.profiles.dwlDesktop;
+  homeManagerOption =
+    if options ? home-manager.users
+    then "home-manager"
+    else null;
   cursorPackage = pkgs.bibata-cursors;
   cursorTheme = "Bibata-Modern-Ice";
   cursorSize = toString cfg.cursorSize;
@@ -322,7 +327,7 @@ in {
       extraSessionCommands = sessionCommands;
     };
 
-    home-manager.users.${cfg.user} = lib.mkIf (cfg.cursorSize != null) {
+    ${homeManagerOption}.users.${cfg.user} = lib.mkIf (cfg.cursorSize != null) {
       gtk.enable = lib.mkDefault true;
       home.pointerCursor = {
         package = cursorPackage;

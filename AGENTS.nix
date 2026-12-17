@@ -1419,14 +1419,18 @@
       status = "OPEN";
       priority = "P3";
       date = "2026-12-04";
-      summary = "closure-budget adoption measured zero of nine, twice (2026-12-04, 12-05): aristotle 23d, diogenes 16d, minyx 36d, netbook 8d, poseidon 40d, scratch 38d offline; guckloch and kellerbench have no address. fern baselined 2026-12-17 (8,984,608,544 B over LAN 192.168.3.23). No bytes invented.";
+      summary = "2026-12-17 probe: aristotle, diogenes, minyx, poseidon, scratch UNREACHABLE; guckloch has no address. fern baselined in a5ca99c5 (8,984,608,544 B over LAN 192.168.3.23).";
       links = ["closure-budget-coverage"];
       refs = {
         modules = ["closure-budgets.toml"];
         tasks = ["dev:closure:budget:adopt" "dev:closure:budget:adopt:hosts"];
       };
       body = ''
-        `tailscale status` on delphi, 2026-12-04 ~20:30 UTC: aristotle,
+        2026-12-17 probe: `fern` baselined in `a5ca99c5` (8,984,608,544 B over LAN
+        `192.168.3.23`); `aristotle`, `diogenes`, `minyx`, `poseidon`, `scratch`
+        UNREACHABLE over tailscale and LAN (`ConnectTimeout=4`); `guckloch` has no
+        address.
+        Prior `tailscale status` on delphi, 2026-12-04 ~20:30 UTC: aristotle,
         diogenes, minyx, netbook, poseidon, scratch offline 8-40 days;
         fern relay-live yet port 22 timed out twice (20 s).
         guckloch and kellerbench have no tailnet node, no ssh config

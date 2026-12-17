@@ -504,7 +504,7 @@ in {
         # the gateway never depends on the ~/.hermes/.env bridge symlink
         # being present at start time. "-" tolerates a missing file.
         EnvironmentFile =
-          lib.mkIf (config.programs.hermes-user.envFile != null)
+          lib.optional (config.programs.hermes-user.envFile != null)
           "-${config.programs.hermes-user.envFile}";
         Environment =
           [

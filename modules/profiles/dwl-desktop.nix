@@ -369,14 +369,17 @@ in {
       default-timeout=0
     '';
 
-    # dwl, foot and wmenu name this font; none of them ship it.
     fonts = {
       packages = with pkgs; [
         nerd-fonts.jetbrains-mono
         noto-fonts-cjk-sans
         noto-fonts-color-emoji
+        noto-fonts # U+1D400–U+1D7FF: the 𝗯𝗼𝗹𝗱/𝘀𝗮𝗻𝘀 letterforms pasted from posts; no CJK family covers them
       ];
-      fontconfig.defaultFonts.monospace = ["JetBrainsMono Nerd Font Mono" "JetBrainsMono NFM"];
+      fontconfig.defaultFonts = {
+        monospace = ["JetBrainsMono Nerd Font Mono" "JetBrainsMono NFM" "Noto Sans Math"];
+        sansSerif = ["Noto Sans" "Noto Sans Math"];
+      };
     };
 
     programs.foot = {

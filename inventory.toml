@@ -1962,3 +1962,32 @@ notes = [
   "No workflows at all: the 'CI' is the Taskfile running on a workstation, which is why a generated README can go stale silently.",
   "Last push 2026-06-04.",
 ]
+
+# A Hoody computer is account-owned and reached by URL, not by LAN or tailnet, so
+# it is `external` like vera — but persistent, which vera is not.
+[hosts.hoody]
+hostname = "default"
+status = "active"
+status_detail = "Hoody free-plan cloud computer (3 GiB RAM, 20 GiB disk, Debian 13), account-owned and always on: the fleet's persistent dev anchor for small services, scratch work and an outbound-tunnelled website. Created 2026-12-17; a computer accepts exactly one SSH key, and until 2027-01-01 that key belongs to the operator's hosted Hermes twin, so fleet SSH is scheduled rather than live."
+kind = "external"
+arch = "x86_64-linux"
+role = "Hoody Cloud Computer & Dev Anchor"
+category = "cloud"
+desktop_environment = "headless"
+users = ["root"]
+notes = [
+  "Control plane is the Hoody HTTP API at https://api.hoody.com with the sops key HOODY_TOKEN from the ai-services-shared-env blob. Computer id 68370c76e84588bc1dffac8c, server wolf-condor-9f2-fr, subserver free-wolf-condor-9f2-fr-028, image debian/13, running.",
+  "A computer accepts exactly ONE ssh_public_key, so the fleet needs a holder host rather than a key per device: delphi is the bastion and `task hoody:ssh` runs the connection there, the same shape `task vera:ssh` uses to run `lt` on lumi. ProxyJump and -W cannot substitute — the final handshake would still be signed by the caller's own key, which the proxy rejects.",
+  "SSH lands as root over the reverse proxy at the computer's ssh_hostname, port 22, key-only; password authentication is refused and non-root work goes through `sudo -u`.",
+  "The key swap is scheduled, never assumed: cron job df546d86da30 fires 2027-01-01 09:00 Europe/Berlin, records the then-current key as its revert value, PATCHes ssh_public_key to devji@delphi, proves a key-only login and restores the old key if that login fails.",
+  "Free plan is 3 GiB RAM and 20 GiB disk: a dev anchor and a small build target, not a place for a full nix eval or a browser fleet. vera keeps the browser lane, clanker the heavy builds.",
+  "Public ingress follows the vera shape when it is wanted: an outbound cloudflared tunnel dialled from the computer and terminated at the edge for hoody.bountystash.com, so nothing listens publicly and no firewall port opens. CLOUDFLARE_API_TOKEN already sits in the shared sops blob.",
+]
+
+[hosts.hoody.hardware]
+model = "Hoody free-plan computer"
+cpu = "Shared free-plan vCPU"
+gpu = "None"
+ram = "3 GiB"
+storage_type = "Virtual root disk"
+storage_layout = "20 GiB root"

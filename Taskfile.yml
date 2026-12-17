@@ -120,6 +120,10 @@ includes:
         taskfile: taskfiles/gravatar.yml
         dir: .
         flatten: true
+    hoody:
+        taskfile: taskfiles/hoody.yml
+        dir: .
+        flatten: true
     images:
         taskfile: taskfiles/images.yml
         dir: .

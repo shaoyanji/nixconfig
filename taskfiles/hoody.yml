@@ -1,0 +1,39 @@
+version: "3"
+
+# The Hoody cloud computer: account-owned, always on, reached by URL rather than
+# LAN or tailnet. It takes exactly ONE ssh_public_key, so delphi holds it and
+# every other host relays through delphi — scripts/task/hoody.sh owns that hop.
+# docs: inventory.toml [hosts.hoody]
+
+tasks:
+  hoody:status:
+    desc: Computer record from the Hoody API — state, image, disk, SSH key fingerprint
+    summary: >
+      Reads https://api.hoody.com/api/v1/computers/<id> with the sops key
+      HOODY_TOKEN (ai-services-shared-env) through HOODY_HOLDER (default delphi).
+      No SSH needed, so this answers even while the registered key belongs to
+      another machine.
+    cmds:
+      - bash scripts/task/hoody.sh status
+
+  hoody:key:
+    desc: Fingerprint of the SSH key the Hoody proxy will accept
+    cmds:
+      - bash scripts/task/hoody.sh key
+
+  hoody:ssh:
+    desc: Shell on the Hoody computer, or one command with `task hoody:ssh -- '<cmd>'`
+    summary: >
+      Works from any fleet host. The connection is made on HOODY_HOLDER (default
+      delphi) because a computer holds one key and the proxy authenticates the
+      client against it; proxy-jumping would still sign with the caller's key and
+      be refused. Until cron df546d86da30 fires on 2027-01-01 the registered key
+      is the operator's hosted-Hermes key, so this answers "permission denied
+      (publickey)" by design, not by fault.
+    cmds:
+      - bash scripts/task/hoody.sh ssh {{.CLI_ARGS}}
+
+  hoody:sops-token:
+    desc: Prove HOODY_TOKEN decrypts on the holder (prints a count, never the value)
+    cmds:
+      - bash scripts/task/hoody.sh sops-token

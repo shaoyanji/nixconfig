@@ -252,7 +252,8 @@ A port is the mount, not a path: `tailscale serve` proxies a whole origin, so a
 new service takes the next free number rather than a location under an existing one.
 
 Open the [Hermes dashboard](https://delphi.cloudforest-kardashev.ts.net:8473/)
-from the tailnet. Serve forwards to `127.0.0.1:9119`. Sign in as `devji` with
+from the tailnet. Serve forwards to `127.0.0.1:9119`, where the
+`hermes-dashboard.service` user unit runs `hermes dashboard`. Sign in as `devji` with
 Delphi's generated password in `~/.local/state/hermes-dashboard/dashboard.env`
 (under `$XDG_STATE_HOME` if set).
 

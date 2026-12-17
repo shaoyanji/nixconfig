@@ -82,6 +82,11 @@ as its resolver and get FTL filtering.
 
 ## Client quick reference
 
+Open the [Hermes dashboard](https://frieren.cloudforest-kardashev.ts.net:8473/)
+from the tailnet. Serve forwards to `127.0.0.1:9119`. Sign in as `devji` with
+Frieren's generated password in `~/.local/state/hermes-dashboard/dashboard.env`
+(under `$XDG_STATE_HOME` if set).
+
 The Hermes gateway API is tailnet-only at
 `https://frieren.cloudforest-kardashev.ts.net:8472/v1`. Serve forwards to
 `127.0.0.1:8642`, not the ChatPlayground provider on port 8799. Use Frieren's

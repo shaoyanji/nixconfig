@@ -10,6 +10,19 @@
   cfg = config.profiles.hermes;
   apiEnabled = cfg.gateway.servePort != null;
   apiPort = 8642;
+  dashboardEnabled = cfg.dashboard.servePort != null;
+  dashboardPort = 9119;
+  tailnetHost = config.services.servicePortal.tailnetHost;
+  seedDashboardPassword = pkgs.writeShellScript "seed-hermes-dashboard-password" ''
+    set -eu
+    file="$STATE_DIRECTORY/dashboard.env"
+    if [ ! -s "$file" ]; then
+      umask 077
+      password="$(${pkgs.openssl}/bin/openssl rand -hex 32)"
+      printf 'HERMES_DASHBOARD_BASIC_AUTH_PASSWORD=%s\n' "$password" > "$file.tmp"
+      ${pkgs.coreutils}/bin/mv -f "$file.tmp" "$file"
+    fi
+  '';
   seedApiKey = pkgs.writeShellScript "seed-hermes-api-key" ''
     set -eu
     file="$STATE_DIRECTORY/api.env"
@@ -67,6 +80,12 @@ in {
       };
     };
 
+    dashboard.servePort = lib.mkOption {
+      type = lib.types.nullOr lib.types.port;
+      default = null;
+      description = "Tailnet HTTPS port for the Hermes web dashboard, or null to leave it disabled.";
+    };
+
     simplex = {
       daemon = lib.mkOption {
         type = lib.types.bool;
@@ -82,10 +101,15 @@ in {
   };
 
   config = lib.mkIf cfg.enable {
-    assertions = lib.optional apiEnabled {
-      assertion = config.home-manager.users.${user.name}.programs.hermes-user.gateway.enable && config.services.servicePortal.enable;
-      message = "profiles.hermes.gateway.servePort requires the Hermes gateway and service portal.";
-    };
+    assertions =
+      lib.optional apiEnabled {
+        assertion = config.home-manager.users.${user.name}.programs.hermes-user.gateway.enable && config.services.servicePortal.enable;
+        message = "profiles.hermes.gateway.servePort requires the Hermes gateway and service portal.";
+      }
+      ++ lib.optional dashboardEnabled {
+        assertion = config.services.servicePortal.enable && tailnetHost != null;
+        message = "profiles.hermes.dashboard.servePort requires the service portal with a tailnet hostname.";
+      };
 
     services.servicePortal.mounts.hermes-api = lib.mkIf apiEnabled {
       port = cfg.gateway.servePort;
@@ -93,7 +117,13 @@ in {
       title = "Hermes gateway API";
       hideCard = true;
     };
-    users.users.${user.name}.linger = lib.mkIf apiEnabled true;
+    services.servicePortal.mounts.hermes-dashboard = lib.mkIf dashboardEnabled {
+      port = cfg.dashboard.servePort;
+      upstream = "http://127.0.0.1:${toString dashboardPort}";
+      title = "Hermes dashboard";
+      hideCard = true;
+    };
+    users.users.${user.name}.linger = lib.mkIf (apiEnabled || dashboardEnabled) true;
 
     # 1. Base shared AI services environment and optional host Telegram secret
     sops.secrets = lib.mkMerge [
@@ -141,6 +171,24 @@ in {
           "API_SERVER_HOST=127.0.0.1"
           "API_SERVER_PORT=${toString apiPort}"
         ];
+      };
+      systemd.user.services.hermes-dashboard = lib.mkIf dashboardEnabled {
+        Unit.Description = "Hermes web dashboard";
+        Install.WantedBy = ["default.target"];
+        Service = {
+          ExecStart = "${pkgs.llm-agents.hermes-agent}/bin/hermes dashboard --host 127.0.0.1 --port ${toString dashboardPort} --no-open --skip-build";
+          Restart = "on-failure";
+          RestartSec = 5;
+          StateDirectory = "hermes-dashboard";
+          StateDirectoryMode = "0700";
+          ExecStartPre = [seedDashboardPassword.outPath];
+          EnvironmentFile = ["-%S/hermes-dashboard/dashboard.env"];
+          Environment = [
+            "HERMES_HOME=${user.home}/.hermes"
+            "HERMES_DASHBOARD_PUBLIC_URL=https://${toString tailnetHost}:${toString cfg.dashboard.servePort}"
+            "HERMES_DASHBOARD_BASIC_AUTH_USERNAME=${user.name}"
+          ];
+        };
       };
       programs.hermes-user = {
         enable = lib.mkDefault true;

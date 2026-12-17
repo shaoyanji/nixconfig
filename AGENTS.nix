@@ -1414,7 +1414,7 @@
       '';
     };
     closure-budget-tail-blocked-2026-12-04 = {
-      title = "The nine unbaselined nixos hosts stay unreachable — probed 2026-12-04 and 2026-12-05, retry when the tailnet returns them";
+      title = "The eight remaining unbaselined nixos hosts stay unreachable — probed 2026-12-17, retry when the tailnet returns them";
       kind = "open";
       status = "OPEN";
       priority = "P3";

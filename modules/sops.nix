@@ -111,7 +111,7 @@ in {
         mode = "0600";
       };
       "gemini/api/key" = {};
-      "ssh_user_ca_private_key" = {
+      "ssh_user_ca_private_key" = lib.mkIf (osConfig.ssh.ca.enableSigner or false) {
         sopsFile = ./ssh-ca-key.yaml;
         path = "${config.home.homeDirectory}/.ssh/user_ca_key";
         mode = "0600";

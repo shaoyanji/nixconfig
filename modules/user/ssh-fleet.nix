@@ -31,6 +31,7 @@
       value = {
         HostName = h.network.tailscale_ip;
         User = userConstants.name;
+        StrictHostKeyChecking = "accept-new";
       };
     })
     tailnetHosts;

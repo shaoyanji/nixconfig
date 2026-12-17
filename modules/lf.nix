@@ -2,7 +2,6 @@
 # navigation, rich previews (kitty icat + bat + eza + archives + pdf), and lfcd.
 {
   config,
-  inputs,
   lib,
   pkgs,
   ...
@@ -116,7 +115,7 @@
       gc              ~/.config
       gr / gR         ~/repos / Git repo root
       gn              ~/repos/nixconfig
-      gm              Open Mail Atlas TUI (信海圖)
+      gm              Open Mail Atlas TUI (if installed)
       gt              /tmp
   '';
 
@@ -139,12 +138,6 @@
     then "open"
     else "${pkgs.xdg-utils}/bin/xdg-open";
 in {
-  imports = [
-    inputs.mail-atlas-tui.homeManagerModules.default
-  ];
-
-  programs.mail-atlas-tui.enable = true;
-
   # pkgs.fetchurl, not builtins.fetchurl: the builtin fetches during EVAL, so
   # every host whose store lacks this path needs GitHub to evaluate its config,
   # and the result cannot be substituted. A fixed-output derivation moves the
@@ -158,6 +151,15 @@ in {
     enable = true;
 
     commands = {
+      mail-atlas = ''
+        ${"$"}{{
+          if command -v mail-atlas-tui >/dev/null 2>&1; then
+            exec mail-atlas-tui
+          fi
+          echo "Mail Atlas TUI is optional; see docs/mail-atlas.md."
+          read -r _
+        }}
+      '';
       open = ''
         &{{
           case "$(${pkgs.file}/bin/file --mime-type -Lb "$f")" in
@@ -443,6 +445,7 @@ in {
       gr = "cd ~/repos";
       gR = "git-root";
       gn = "cd ~/repos/nixconfig";
+      gm = "mail-atlas";
       gt = "cd /tmp";
     };
 

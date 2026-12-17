@@ -37,7 +37,25 @@ else
   echo "FAIL seeded tree: rc=$rc — expected a drift refusal"; echo "$out" | tail -6; fail=1
 fi
 
-# 2. The current tree passes.
+# 2. The CA file accepts only the two signer recipients.
+(
+  set -e
+  cd "$tmp/wt"
+  git restore -- modules/secrets.yaml
+  ca_recipients=$(yq -o=json -I=0 'explode(.) | .creation_rules[0].key_groups[0].age' .sops.yaml)
+  [ "$(jq length <<<"$ca_recipients")" -eq 2 ]
+  RECIPIENTS="$ca_recipients" yq -i '
+    .sops.age |= map(select(.recipient as $recipient | env(RECIPIENTS) | any_c(. == $recipient)))
+  ' modules/ssh-ca-key.yaml
+  bash scripts/task/sops-drift-check.sh --repo-only
+  yq -i '.sops.age += [{"recipient": "fixture-workstation"}]' modules/ssh-ca-key.yaml
+  if out=$(bash scripts/task/sops-drift-check.sh --repo-only 2>&1); then
+    exit 1
+  fi
+  grep -q '^FAIL modules/ssh-ca-key.yaml' <<<"$out"
+) && echo "ok   CA rule accepts signer recipients and refuses an extra workstation" || fail=1
+
+# 3. The current tree passes.
 if bash "$repo/scripts/task/sops-drift-check.sh" --repo-only >/dev/null 2>&1; then
   echo "ok   HEAD passes"
 else

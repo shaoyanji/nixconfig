@@ -52,6 +52,11 @@ keys:
   - &lumi age12hnepwxvawgnq347euz8kmn7xgfs08w3yajuvfujvmxye6hcxepsld3zan
 
 creation_rules:
+  - path_regex: ^modules/ssh-ca-key\.yaml$
+    key_groups:
+      - age:
+          - *tpmfrieren
+          - *delphi
   - path_regex: modules/.*\.(yaml|json|env|ini)$
     key_groups:
       - age:

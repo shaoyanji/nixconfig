@@ -1251,7 +1251,7 @@
     };
 
     ssh-ca-declarative = {
-      rule = "User access is CA-signed certificates: one CA key, `rotate-ssh-cert` for 1-week certs, no `authorized_keys` management.";
+      rule = "One user CA: Frieren and Delphi sign 90-day certificates with `rotate-ssh-cert`; other hosts receive only the public trust anchor.";
       proof = "modules/ssh-ca.nix, modules/profiles/base-node.nix";
       holds =
         has "modules/ssh-ca.nix" "rotate-ssh-cert"

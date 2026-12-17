@@ -21,7 +21,7 @@ that is currently a recipient.
 | File | Decryptors | Holds |
 | :--- | :--- | :--- |
 | `modules/secrets.yaml` | every host (host SSH key ⇒ age) | app secrets, `hashedPassword`, API keys, TOTP (`cloak`) |
-| `modules/ssh-ca-key.yaml` | the full fleet (all recipients in `.sops.yaml`) | the SSH User CA private key |
+| `modules/ssh-ca-key.yaml` | Frieren (TPM user identity), Delphi | the SSH User CA private key |
 
 The real files live in the **`modules/secrets/` git submodule** (private
 `shaoyanji/secrets`); `modules/secrets.yaml` is the tracked mirror the flake
@@ -156,18 +156,22 @@ If an operator edited `modules/secrets.yaml` directly, adopt the mirror into the
 
 ## SSH CA
 
-Servers trust one CA public key (`modules/ssh-ca.nix`); `ssh.ca.enable = true` is
-inherited from `modules/profiles/base-node.nix`. Workstations sign 1-week user
-certs with `rotate-ssh-cert`, reading the CA key from sops-nix at
-`~/.ssh/user_ca_key`. After the CA is in place there is no `authorized_keys`
-management at all — and no other path should grow one:
+Servers inherit public CA trust from `modules/profiles/base-node.nix`.
+Only Frieren and Delphi install `~/.ssh/user_ca_key`. On a signer, run
+`rotate-ssh-cert /path/to/id_ed25519.pub` and return `id_ed25519-cert.pub`
+(principal `devji`, valid 90 days). Never copy the client's private key.
 [[flake/policies.nix#ssh-ca-declarative]]
 
-Exactly one key list survives, because a CA does not help the first login:
-`modules/config/authorized-keys.nix`, rendered into every flake-managed host as
-`config.ssh.authorizedKeys.keys`. A host pasting its own `ssh-ed25519` literal is
-regrowing the thing the CA replaced:
+Run `sops updatekeys modules/ssh-ca-key.yaml` on an authorized signer from
+the checkout with the intended `.sops.yaml`. A matching recipient list does
+not prove envelope compatibility; verify decryption on Frieren without
+printing the key. Revoking old copies requires rotating the SSH CA keypair.
+
+Bootstrap keys live only in `modules/config/authorized-keys.nix`.
 [[flake/policies.nix#ca-only-user-access]]
+
+Fleet SSH aliases accept unknown host keys, not changed ones. Frieren's
+Tailscale SSH can still require browser approval independently of OpenSSH.
 
 **Bootstrap is outside the model.** The first connection to bare metal is a USB
 ISO or a temporary password; only then can the host key be enrolled as a
@@ -239,10 +243,9 @@ ssh <host> 'chmod 400 ~/.config/sops/age/tpm-identity.txt'
 ssh <host> 'age-plugin-tpm -y ~/.config/sops/age/tpm-identity.txt'   # → recipient
 ```
 
-The default recipient type is **p256tag** (`age1tag1…`), what this fleet uses;
-`--tpm-recipient` produces the older `age1tpm1…` form. Use the default, and
-register the recipient as `&tpm<host>` (existing: `&tpmfrieren`, `&tpmfern`,
-`&tpmscratch`, `&tpmposeidon`, `&tpmnetbook`).
+Register the default recipient (`age1tag1…`) as `&tpm<host>`. Age 1.4 emits
+`p256tagv2` envelopes for it; older age emits `p256tag` for the same recipient.
+The fleet's TPM plugin must read both.
 
 ```bash
 # 3. Register + rekey exactly as below (anchor, key_groups, submodule copy,
@@ -287,7 +290,7 @@ ssh <host> 'cat ~/.ssh/id_ed25519.pub' \
   | nix run nixpkgs#ssh-to-age                       # → &<host>
 
 # 2. Register it: the anchor under `keys:` AND `- *<anchor>` in
-#    creation_rules[0].key_groups[0].age   (YAML edit, not sed)
+#    the general modules creation rule's key_groups[0].age (not the SSH CA rule)
 
 # 3. Sync the copy the submodule reads — `modules/secrets/.sops.yaml` is a
 #    SEPARATE file, and a stale copy silently re-wraps to the OLD set.

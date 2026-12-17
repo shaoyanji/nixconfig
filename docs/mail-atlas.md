@@ -20,6 +20,18 @@ grant, and `/api` is not reachable from anywhere except this vhost. Publishing i
 one `services.servicePortal.mounts.mail-atlas` entry, so the tailnet port, the
 served upstream and the portal card are the same declaration.
 
+## Optional terminal client
+
+On a workstation with GitHub SSH access to the client repository, install it in
+your user profile:
+
+```sh
+nix profile add 'git+ssh://git@github.com/shaoyanji/mail-atlas-tui.git?ref=main&rev=1a86d1c0b1b3fa09e35544e08023069a347f9d68'
+```
+
+Run `mail-atlas-tui` or press `gm` in `lf`. Host and Home Manager builds do not
+fetch the client. The web reader above still works without it.
+
 ## The schema
 
 Four tables, all owned by the archive role and applied by `email-archive-db-init`

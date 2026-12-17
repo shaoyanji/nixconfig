@@ -422,6 +422,8 @@ in {
     allowedUDPPorts = [41641]; # Tailscale direct WireGuard port
   };
 
+  ssh.ca.enableSigner = true;
+
   # --- Tailscale mesh: exit node + shared DNS service address ---
   services.tailscale = {
     enable = true;

@@ -1558,16 +1558,26 @@
     };
 
     flake-drift-census-2026-12-16 = {
-      title = "Transitive census at b5ea8989: 27 current, 22 drifted, 0 parent-pinned, 2 held, 0 lookup-failed";
+      title = "Transitive census at 52528cd3: 26 current, 17 drifted, 5 parent-pinned, 2 held, 0 lookup-failed";
       kind = "open";
       status = "OPEN";
       priority = "P2";
       date = "2026-12-16";
       supersedes = ["flake-drift-census-2026-12-05"];
-      summary = "checks:flake:transitive at b5ea8989: 27 current, 22 drifted, 0 parent-pinned, 2 held (nixpkgs-netbook, nixpkgs-nvidia), 0 lookup-failed; transport-defect resolved in b88b0bc1 + 5d713fcb. dev:flake:update-transitive is not blocked: the SIGTTIN accept-flake-config cost was retired on 12-03, so it waits on a window that can carry 22 pins and one host gate per chain.";
+      summary = "checks:flake:transitive at 52528cd3: 26 current, 17 drifted, 5 parent-pinned, 2 held (nixpkgs-netbook, nixpkgs-nvidia), 0 lookup-failed. No pin moved; dev:flake:update-transitive is not blocked (SIGTTIN cost retired 12-03) and waits on a window that can carry 17 pins and one host gate per chain.";
       refs = {
         tasks = ["checks:flake:transitive" "dev:flake:update-transitive"];
       };
+      body = ''
+        Census at 52528cd3 (`checks:flake:transitive`, 61 lock nodes after
+        cf37fd07 dropped mail-atlas-tui): 26 current, 17 drifted,
+        5 parent-pinned, 2 held, 0 lookup-failed. Transport defect resolved in
+        b88b0bc1 + 5d713fcb. Parent-pinned: dms-qml-common, greeter-qml-common,
+        nixpkgs-cache, determinate/nix/nixpkgs-23-11,
+        determinate/nix/nixpkgs-regression.
+        Holds keep their named exits in nixpkgs-pins-are-holds-2026-12-05;
+        no pin moved.
+      '';
     };
 
     nixpkgs-pins-are-holds-2026-12-05 = {

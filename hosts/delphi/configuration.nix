@@ -25,17 +25,6 @@
 
   tailnetHost = "${hostMeta.network.tailscale_hostname}.${hostMeta.network.tailnet_domain}";
   tailnetIp = hostMeta.network.tailscale_ip;
-  hermesApiPort = 8642;
-  seedHermesApiKey = pkgs.writeShellScript "seed-hermes-api-key" ''
-    set -eu
-    file="$STATE_DIRECTORY/api.env"
-    if [ ! -s "$file" ]; then
-      umask 077
-      key="$(${pkgs.openssl}/bin/openssl rand -hex 32)"
-      printf 'API_SERVER_KEY=%s\n' "$key" > "$file.tmp"
-      mv -f "$file.tmp" "$file"
-    fi
-  '';
 
   # Both landing pages from ONE compiled site: lib/delphi-site.nix.
   delphiSite = import ../../lib/delphi-site.nix {
@@ -1305,12 +1294,6 @@ in {
     };
     mounts =
       {
-        hermes-api = {
-          port = 8472;
-          upstream = "http://127.0.0.1:${toString hermesApiPort}";
-          title = "Hermes gateway API";
-          hideCard = true;
-        };
         # dsh card retired with the harness — hosts/delphi/dsh-web.shadow.nix (note delphi-ops-traps).
         systemone = {
           port = 8444;
@@ -1578,6 +1561,8 @@ in {
   profiles.hermes = {
     enable = true;
     gateway.enable = true;
+    gateway.servePort = 8472;
+    dashboard.servePort = 8473;
     telegramSecret = "delphi-telegram";
     simplex.daemon = false;
   };
@@ -1593,16 +1578,6 @@ in {
     # same day. `nix eval --json .#daemons.daemons` prints the numbers.
     programs.hermes-user = {
       persona = true;
-    };
-    systemd.user.services.hermes-gateway.Service = {
-      StateDirectory = "hermes-api";
-      StateDirectoryMode = "0700";
-      ExecStartPre = [seedHermesApiKey.outPath];
-      EnvironmentFile = lib.mkAfter ["-%S/hermes-api/api.env"];
-      Environment = [
-        "API_SERVER_HOST=127.0.0.1"
-        "API_SERVER_PORT=${toString hermesApiPort}"
-      ];
     };
     # Plain-English triage over the himalaya account, plus a nightly sweep of bulk mail. Dry run unless --apply; no delete tool exists. docs/mail-agent.md
     programs.mailAgent = {

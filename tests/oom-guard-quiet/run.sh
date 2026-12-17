@@ -124,11 +124,20 @@ check "transient graze: it did not trip the held rule" "$(count 'held for a full
 
 RUN_INTERVAL=2
 press 10 10
-(sleep 1.2 && press 10 65) &
-bg=$!
-run 0 sleep 8
-wait "$bg" 2>/dev/null || true
-bg=""
+: >"$tmp/out"
+PRESSURE_DIR="$tmp/proc" QUIET_HEADROOM=20 QUIET_INTERVAL=1 QUIET_WAIT=0 \
+  bash "$guard" --timeout 30 --interval "$RUN_INTERVAL" --label quiet-test -- sleep 60 >"$tmp/out" 2>&1 &
+gp=$!
+sleep 0.2
+press 10 65
+deadline=$((SECONDS + 20))
+while ! grep -q "held for a full sample" "$tmp/out" 2>/dev/null; do
+  [ "$SECONDS" -lt "$deadline" ] || { echo "FAIL: guard did not emit 'held for a full sample' within 20s" >&2; kill "$gp" 2>/dev/null || true; exit 1; }
+  sleep 0.1
+done
+RUN_RC=0
+wait "$gp" || RUN_RC=$?
+RUN_OUT="$(cat "$tmp/out")"
 check "sustained graze: it still kills (rc=$RUN_RC)" "$RUN_RC" "2"
 check "sustained graze: it held for a full sample" "$(count 'held for a full sample')" "1"
 RUN_INTERVAL=1

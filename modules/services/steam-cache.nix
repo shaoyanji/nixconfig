@@ -632,6 +632,7 @@ in {
         # answering must not turn a prefill into a plain internet download.
         ExecCondition = "${pkgs.curl}/bin/curl -fsS -m 5 http://127.0.0.1:${toString cfg.port}/__health";
         ExecStart = "${pkgs.steam-lancache-prefill}/bin/SteamPrefill prefill --no-ansi --os ${lib.concatStringsSep " " cfg.prefill.oses}";
+        ExecStopPost = "-+${recorder}/bin/steam-prefill-record record";
         # A oneshot's default start timeout is 90 s, which would kill every run
         # mid-download, and `RuntimeMaxSec` is ignored for oneshot (measured:
         # "RuntimeMaxSec= has no effect in combination with Type=oneshot"), so

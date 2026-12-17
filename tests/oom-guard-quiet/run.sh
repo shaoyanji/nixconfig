@@ -125,18 +125,40 @@ check "transient graze: it did not trip the held rule" "$(count 'held for a full
 RUN_INTERVAL=2
 press 10 10
 : >"$tmp/out"
-PRESSURE_DIR="$tmp/proc" QUIET_HEADROOM=20 QUIET_INTERVAL=1 QUIET_WAIT=0 \
-  bash "$guard" --timeout 30 --interval "$RUN_INTERVAL" --label quiet-test -- sleep 60 >"$tmp/out" 2>&1 &
+( PRESSURE_DIR="$tmp/proc" QUIET_HEADROOM=20 QUIET_INTERVAL=1 QUIET_WAIT=5 \
+  bash "$guard" --timeout 90 --interval "$RUN_INTERVAL" --label quiet-test -- bash -c "touch $tmp/started; sleep 60" >"$tmp/out" 2>&1; echo $? >"$tmp/grc" ) &
 gp=$!
-sleep 0.2
+# Ordering, not timing: pressure raised on a fixed offset races the guard's own
+# startup under parallel load — the baseline is sampled once at startup, and a
+# guard that reaches it after the raise reads the high pressure INTO its
+# baseline, lifting the limit out of reach (rc=0, no verdict, the 2026-12-17
+# parallel-gate failure). Neither the quiet-window line nor the process table is
+# a tight enough barrier: the baseline capture trails the line by several
+# command substitutions, and the guard's own argv carries whatever marker the
+# command does. The command touching its sentinel file is the exact barrier —
+# it runs only after the baseline is locked in — so the raise waits on the file.
+while [ ! -e "$tmp/started" ]; do
+  [ ! -s "$tmp/grc" ] || break
+  sleep 0.1
+done
 press 10 65
-deadline=$((SECONDS + 20))
-while ! grep -q "held for a full sample" "$tmp/out" 2>/dev/null; do
-  [ "$SECONDS" -lt "$deadline" ] || { echo "FAIL: guard did not emit 'held for a full sample' within 20s" >&2; kill "$gp" 2>/dev/null || true; exit 1; }
+# Wait on the guard itself, not on the marker under a fixed deadline: the 20 s
+# poll flaked under parallel load (3 s of guard waiting cost 11.6 s of wall
+# here), and the verdict is the process exit, so the rc file is what the
+# deadline watches. The same inflation eats the guard's own sampling budget —
+# the verdict needs two samples a full interval apart, and at the observed
+# inflation --timeout 30 expired before the second sample (rc=124, no marker),
+# so the guard gets --timeout 90 and the wait is generous over that. In the
+# common case the kill lands in seconds; the timeouts only bound the
+# pathological run.
+deadline=$((SECONDS + 120))
+while [ ! -s "$tmp/grc" ]; do
+  [ "$SECONDS" -lt "$deadline" ] || { echo "FAIL: guard did not exit within 120s" >&2; kill "$gp" 2>/dev/null || true; exit 1; }
   sleep 0.1
 done
 RUN_RC=0
-wait "$gp" || RUN_RC=$?
+wait "$gp" 2>/dev/null || true
+RUN_RC=$(cat "$tmp/grc")
 RUN_OUT="$(cat "$tmp/out")"
 check "sustained graze: it still kills (rc=$RUN_RC)" "$RUN_RC" "2"
 check "sustained graze: it held for a full sample" "$(count 'held for a full sample')" "1"

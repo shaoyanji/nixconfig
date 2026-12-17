@@ -63,7 +63,7 @@ on_computer() {
 computer_json() {
   local script
   script=$(cat <<EOF
-T=\$(cd $REPO && . scripts/task/lib/paths.sh && sops -d --extract '["ai-services-shared-env"]' "\$SECRETS_FILE" | sed -n 's/^HOODY_TOKEN=//p')
+T=\$(cd $REPO && . scripts/task/lib/paths.sh && sops -d --extract '["ai-services-shared-env"]' "\$(secret_file)" | sed -n 's/^HOODY_TOKEN=//p')
 [ -n "\$T" ] || { echo "hoody: HOODY_TOKEN did not decrypt" >&2; exit 1; }
 curl -fsS --max-time 25 -H "Authorization: Bearer \$T" "$API/computers/$COMPUTER"
 EOF
@@ -100,7 +100,7 @@ print("comment    %s" % (d.get("comment") or "-"))
     on_computer "$*"
     ;;
   sops-token)
-    on_holder "cd $REPO && . scripts/task/lib/paths.sh && sops -d --extract '[\"ai-services-shared-env\"]' \"\$SECRETS_FILE\" | grep -c '^HOODY_TOKEN='"
+    on_holder "cd $REPO && . scripts/task/lib/paths.sh && sops -d --extract '[\"ai-services-shared-env\"]' \"\$(secret_file)\" | grep -c '^HOODY_TOKEN='"
     ;;
   ""|-h|--help|help)
     usage

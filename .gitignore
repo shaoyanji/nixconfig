@@ -39,3 +39,8 @@ session-*.md
 # build artifact, never source.
 .clanker-out/
 submissions
+
+# The hermes gateway locks its config beside the file it writes; that file must
+# never again resolve into this tree (modules/user/ai/hermes-user.nix seeds a
+# copy instead of symlinking), so a lock here is residue, never content.
+modules/user/ai/hermes-persona/config.yaml.lock

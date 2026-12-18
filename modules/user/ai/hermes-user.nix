@@ -9,12 +9,8 @@
   # ~/AGENTS.md itself: modules/user/ai/home-agents.nix — mirrored into ~/.hermes/ for the gateway daemon.
   ...
 }: let
-  # The session keepalive's first step. Minting a token does not count as
-  # activity, so a session with no real request ages out on the provider's
-  # schedule while every mint succeeds — measured 2026-11-14: seven idle days,
-  # `status: expired`, every `cpg` call 401, and nothing failed until an image
-  # round needed one. This call is the activity, and it fails loudly before the
-  # deadline instead of after it.
+  # The keepalive's first step: minting is not activity, so an idle session ages
+  # out while every mint succeeds (2026-11-14); this call is, and fails loudly first.
   cpgSessionTouch = pkgs.writeShellApplication {
     name = "cpg-session-touch";
     runtimeInputs = with pkgs; [
@@ -251,12 +247,9 @@ in {
         REPO_DIR=""
       fi
 
-      # Persona source of last resort: a store copy of
-      # modules/user/ai/hermes-persona. A host with no nixconfig checkout
-      # (delphi is a cloud VM) would otherwise seed NOTHING here, and the
-      # repo-symlink branch would fail silently rather than loudly. Store
-      # copies cannot version-control a runtime edit, which is the right trade
-      # for a host that needs the persona, not the repo.
+      # Persona source of last resort: a store copy of modules/user/ai/hermes-persona,
+      # so a host with no checkout (delphi is a cloud VM) still seeds instead of
+      # failing silently.
       PERSONA_STORE="${aiSrc}/hermes-persona"
 
       for f in SOUL.md USER.md MEMORY.md config.yaml; do
@@ -266,13 +259,31 @@ in {
       done
 
       ${lib.concatStringsSep "" (lib.mapAttrsToList (f: rel: ''
-          run rm -f "$HOME/.hermes/${f}"
-          if [ -n "$REPO_DIR" ] && [ -f "$REPO_DIR/modules/user/ai/${rel}" ]; then
-            run ln -s "$REPO_DIR/modules/user/ai/${rel}" "$HOME/.hermes/${f}"
-          elif [ -f "${aiSrc}/${rel}" ]; then
-            run ln -s "${aiSrc}/${rel}" "$HOME/.hermes/${f}"
-          elif [ -f "$PERSONA_STORE/${builtins.baseNameOf rel}" ]; then
-            run ln -s "$PERSONA_STORE/${builtins.baseNameOf rel}" "$HOME/.hermes/${f}"
+          if [ "${f}" = "config.yaml" ]; then
+            # Seeded, not symlinked: the gateway rewrites config at runtime, and the
+            # symlink put those writes in a tracked file. Tracked = default
+            # for fresh seeds and the legacy symlink; an existing regular file is left alone.
+            if [ -L "$HOME/.hermes/${f}" ] || [ ! -e "$HOME/.hermes/${f}" ]; then
+              run rm -f "$HOME/.hermes/${f}"
+              if [ -n "$REPO_DIR" ] && [ -f "$REPO_DIR/modules/user/ai/${rel}" ]; then
+                run cp "$REPO_DIR/modules/user/ai/${rel}" "$HOME/.hermes/${f}"
+              elif [ -f "${aiSrc}/${rel}" ]; then
+                run cp "${aiSrc}/${rel}" "$HOME/.hermes/${f}"
+              elif [ -f "$PERSONA_STORE/${builtins.baseNameOf rel}" ]; then
+                run cp "$PERSONA_STORE/${builtins.baseNameOf rel}" "$HOME/.hermes/${f}"
+              fi
+              # Store copies are read-only; the gateway rewrites this file.
+              run chmod 0600 "$HOME/.hermes/${f}" 2>/dev/null || true
+            fi
+          else
+            run rm -f "$HOME/.hermes/${f}"
+            if [ -n "$REPO_DIR" ] && [ -f "$REPO_DIR/modules/user/ai/${rel}" ]; then
+              run ln -s "$REPO_DIR/modules/user/ai/${rel}" "$HOME/.hermes/${f}"
+            elif [ -f "${aiSrc}/${rel}" ]; then
+              run ln -s "${aiSrc}/${rel}" "$HOME/.hermes/${f}"
+            elif [ -f "$PERSONA_STORE/${builtins.baseNameOf rel}" ]; then
+              run ln -s "$PERSONA_STORE/${builtins.baseNameOf rel}" "$HOME/.hermes/${f}"
+            fi
           fi
         '')
         personaFiles)}

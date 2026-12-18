@@ -208,10 +208,6 @@ fallback_providers:
     base_url: https://api.openference.com/v1
     key_env: OPENFERENCE_API_KEY
   - provider: custom
-    model: lebrel/deepseek-v4.1-flash-uncensored
-    base_url: https://attested.lebrel.ai/v1
-    key_env: LEBREL_API_KEY
-  - provider: custom
     model: gpt-6-luna
     base_url: https://api.experientiallabs.ai/v1
     key_env: EXPLABS_API_KEY
@@ -221,6 +217,8 @@ fallback_providers:
     key_env: TOKENROUTER_API_KEY
   - provider: nvidia
     model: nvidia/nemotron-3.5-super-vl-120b-a12b
+  - provider: openrouter
+    model: baidu/ernie-5.5-flash-preview:free
   # aihubmix sits above the crowllm lanes (2026-11-30): the free tier is 100
   # requests/day, 10/minute — small, so it is the fallback for when the
   # deepseek free endpoints fail, never a lead. Probed live that day:
@@ -229,8 +227,6 @@ fallback_providers:
   # native lane: hermes v0.23.0 carries no aihubmix provider string. The key
   # is already in the shared sops blob as AIHUBMIX_API_KEY, so no secret was
   # added for this lane.
-  - provider: openrouter
-    model: baidu/ernie-5.5-flash-preview:free
   - provider: custom
     model: xiaomi-mimo-v2.6-pro-free
     base_url: https://aihubmix.com/v1
@@ -247,15 +243,15 @@ fallback_providers:
     model: deepseek-v4.1-flash-1017
     base_url: https://cheapllm.shop/v1
     key_env: CHEAPLLM_API_KEY
+  - provider: custom
+    model: nemotron-3-ultra-550b-a55b-uncensored:free
+    base_url: https://crowllm.com/v1
+    key_env: CROWLLM_API_KEY
   # cheapllm sits just above the crowllm lanes (2026-12-01): a PONG completion
   # answered HTTP 200 in 1.1 s on deepseek-v4.1-flash-1017, the same model id
   # the other deepseek lanes serve, so it earns a slot ahead of the smaller
   # crowllm models. The key lives in ai-services-shared-env, mirrored into
   # modules/secrets.yaml so the drift gate stays green.
-  - provider: custom
-    model: nemotron-3-ultra-550b-a55b-uncensored:free
-    base_url: https://crowllm.com/v1
-    key_env: CROWLLM_API_KEY
   - provider: custom
     model: crow-roleplay:free
     base_url: https://crowllm.com/v1

@@ -1558,13 +1558,13 @@
     };
 
     flake-drift-census-2026-12-16 = {
-      title = "Transitive census at 52528cd3: 26 current, 17 drifted, 5 parent-pinned, 2 held, 0 lookup-failed";
+      title = "Transitive census at cab86ae4 (2026-12-18): 33 current, 11 drifted, 5 parent-pinned, 2 held, 0 lookup-failed";
       kind = "open";
       status = "OPEN";
       priority = "P2";
       date = "2026-12-16";
       supersedes = ["flake-drift-census-2026-12-05"];
-      summary = "checks:flake:transitive at 52528cd3: 26 current, 17 drifted, 5 parent-pinned, 2 held (nixpkgs-netbook, nixpkgs-nvidia), 0 lookup-failed. No pin moved; dev:flake:update-transitive is not blocked (SIGTTIN cost retired 12-03) and waits on a window that can carry 17 pins and one host gate per chain.";
+      summary = "checks:flake:transitive at cab86ae4 (2026-12-18): 33 current, 11 drifted, 5 parent-pinned, 2 held (nixpkgs-netbook, nixpkgs-nvidia), 0 lookup-failed (62-1 lock nodes scanned). No pin moved; dev:flake:update-transitive is not blocked (SIGTTIN cost retired 12-03) and waits on a window that can carry 11 pins and one host gate per chain.";
       refs = {
         tasks = ["checks:flake:transitive" "dev:flake:update-transitive"];
       };

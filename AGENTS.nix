@@ -6352,11 +6352,9 @@
         re-tailoring them is not a move.
 
         Why not (b): both packets are complete and their letters name their
-        gaps, so more tailoring is polish, not progress. Why not (a): a re-sweep
-        adds leads that reach the same wall — the missing piece is a send step,
-        not supply. The block is structural: the task plane has no sending task,
-        only `agents:apps:draft`/`drafts` and mail triage verbs, and the draft
-        path prints `to (no recipient)` when given no address. Flink publishes
+        gaps, so more tailoring is polish, not progress. Resolution: `agents:apps:send`
+        (`ff65040a`, `checks:apps-send:test`) added the send verb on the task plane
+        alongside `agents:apps:draft`/`drafts` and mail triage verbs. Flink publishes
         no address (`jobs.goflink.com` is a dead short-link domain, `flink.com`
         challenge-blocks), so only its form can carry an application.
 

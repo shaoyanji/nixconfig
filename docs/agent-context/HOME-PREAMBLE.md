@@ -14,4 +14,7 @@
 
 - **One `nixos-rebuild` at a time.** No unattended ssh (Tailscale browser checks hang). 02:30–05:30 on `frieren` is reserved for backups/upgrades.
 - **Secrets:** `task infra:sops:get:*`; never print values. Run `task ops:health` before blaming config.
-- **Turns & memory (`.#memoryLayers`):** log before/after shared work via `task agents:xs:list` / `task agents:xs:post`. Never write `~/.hermes/handoff*.md` or `~/.agents/handoffs/*` — durable state is xs turns + `AGENTS.nix`.
+## Memory
+
+- **One lane: xs turns.** Read `task agents:xs:list LIVE=1` first; log before and after shared work with `task agents:xs:post`. The turn's `rationale` carries continuation, and the newest turn per subject decides what is live.
+- **No other lane.** `AGENTS.nix` notes hold design intent, not event memory. Notes, kg, qmd, vault, deep consult, `ai-memory` and persona files are read-only lookups (`.#memoryLayers`). Never write `~/.hermes/handoff*.md` or `~/.agents/handoffs/*`.

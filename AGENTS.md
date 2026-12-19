@@ -21,12 +21,12 @@ nix build .#artifacts.docs                          # generated fleet/module/hos
 2. **Truth order:** compiled data (`inventory.toml`, `modules.toml`) → host/module Nix → taskfiles → docs. Epistemics (`.#epistemics.table`) outranks prose.
 3. **Never `nix flake check` on a small host** [[flake/policies.nix#flake-check-memory-gated]]: gate one host (`task checks:host HOST=<h>`) [[flake/policies.nix#no-fleet-default]] or a named set under `scripts/task/oom-guard.sh` [[flake/policies.nix#sweeps-under-watchdog]]. Do not gate before a local rebuild; the default native NixOS gate builds the assertion check locally with `--builders ""`.
 4. **Live host discipline:** one host per process, nothing top-level 02:30–05:30, no unattended ssh, run `task ops:health` before blaming config. A green socket is not a finished job (`task ops:ledger`).
-5. **Where to write:** new intent → `AGENTS.nix` note (`task ops:notes:near`), what happened → xs turn, superseded narrative → `docs/history/`, procedure → `docs/` or skill [[flake/policies.nix#root-markdown-closed]]; private packets → `~/.local/state/appflow/` [[flake/policies.nix#submissions-are-private-state]].
+5. **Where to write:** xs turns are the single memory bus (what happened, open work, claims). New intent → `AGENTS.nix` note (`task ops:notes:near`), superseded narrative → `docs/history/`, procedure → `docs/` or skill [[flake/policies.nix#root-markdown-closed]]; private packets → `~/.local/state/appflow/` [[flake/policies.nix#submissions-are-private-state]].
 6. **Agent boundary:** JSON links tools; TOON is agent-facing (`toon -e`, `task dev:toon:fix`, `checks:toon*`). Edit TOML/YAML/Nix with format-aware tools (`yq`, `alejandra`).
 
-## Agent turns (xs)
+## Memory bus: xs turns
 
-Log before and after shared work (`https://delphi.cloudforest-kardashev.ts.net:8449`; offline queues to `~/.local/state/agent-turns/queue.jsonl`; schema: [`docs/agent-turns.md`](docs/agent-turns.md)):
+xs turns are the only memory lane. Every agent reads and writes it. Other stores (notes, kg, qmd, vault, deep consult, `ai-memory`, persona files) are read-only lookups, not lanes. Log before and after shared work (`https://delphi.cloudforest-kardashev.ts.net:8449`; offline queues to `~/.local/state/agent-turns/queue.jsonl`; schema: [`docs/agent-turns.md`](docs/agent-turns.md)):
 
 ```bash
 task agents:xs:list SUBJECT=nixconfig:<id> CLAIM="path/to/dir"

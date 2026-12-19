@@ -19,6 +19,7 @@
 # cannot see, so `served` in the JSON is true only when the public manifest
 # carries the row.
 set -euo pipefail
+: "${PROMPT:?PROMPT is required}"
 
 repo=${REPO:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}
 # shellcheck source=image-daily-lib.sh
@@ -29,7 +30,6 @@ PAGES=${PAGES:-1}
 
 say() { printf '%s\n' "$*" >&2; }
 
-: "${PROMPT:?PROMPT is required}"
 # A detached ship runs the whole pipeline in the unit — gen, row, deploy and
 # the served check — because a gen-only detach would still leave the manifest
 # step to whoever reads the log. ship-detach in tools/os owns the systemd-run.

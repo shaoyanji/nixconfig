@@ -77,6 +77,17 @@ SHARED_NIX_PATTERNS = [
     r"^hosts/common/",
 ]
 
+# Markdown compiled straight into host closures (lib/home-agents.nix reads
+# hermes-persona/AGENTS.md and HOME-PREAMBLE.md; hermes-user.nix packages
+# hermes-persona/, personas/, and skills/). Checked before NON_BUILD_PATTERNS
+# so a persona edit advances deploy-delphi instead of reading as docs.
+PACKAGED_MD_PATTERNS = [
+    r"^modules/user/ai/hermes-persona/.*\.md$",
+    r"^modules/user/ai/personas/.*\.md$",
+    r"^modules/user/ai/skills/.*\.md$",
+    r"^docs/agent-context/HOME-PREAMBLE\.md$",
+]
+
 
 def get_flake_attr(kind, name):
     if kind == "nixos":
@@ -277,12 +288,17 @@ def analyze_changed_files(files, active_hosts, all_nix_hosts, ci_excluded, share
     host_regex = re.compile(r"^hosts/(?:([^/]+)/|([^/]+)\.nix$)")
     non_build_regexes = [re.compile(p) for p in NON_BUILD_PATTERNS]
     shared_regexes = [re.compile(p) for p in SHARED_NIX_PATTERNS]
+    packaged_md_regexes = [re.compile(p) for p in PACKAGED_MD_PATTERNS]
 
     affected_hosts = set()
     skipped_policy = set()
     has_shared_changes = False
 
     for f in files:
+        if any(r.search(f) for r in packaged_md_regexes):
+            has_shared_changes = True
+            continue
+
         if any(r.search(f) for r in non_build_regexes):
             continue
 

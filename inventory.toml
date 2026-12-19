@@ -1834,13 +1834,13 @@ traits = ["microvm", "canary", "ephemeral", "sandbox", "on-demand"]
 
 [panes]
 host = "delphi"
-session = "0"
+session = "agents"
 workdir = "~/Documents/nixconfig"
 
-# Measured 2026-12-12 16:07 UTC on delphi after the 06:33 reboot: the operator
-# rebuilt the control session as tmux's default session `0` and defined this
-# five-window arrangement in the agy lane: 1 freebuff, 2 local devin, 3 agy,
-# 4 lumi, 5 vera. Keep those lane numbers stable; do not renumber the remote
+# Measured 2026-12-19 on delphi: the live control session is `agents`
+# (created Fri Dec 18 22:54:25 2026) with the five-window arrangement
+# established 2026-12-12: 1 freebuff, 2 devin-local, 3 agy, 4 lumi-devin,
+# 5 vera-free-pi. Keep those lane numbers stable; do not renumber the remote
 # windows back into holes left by the pre-reboot roster.
 
 [[panes.windows]]
@@ -1849,7 +1849,7 @@ name = "freebuff"
 agent = "freebuff"
 host = "delphi"
 command = 'nu -c freebuff'
-note = "Measured 2026-12-12 16:07 UTC on delphi: session 0 window 1 is a live local freebuff lane, cwd ~/Documents/nixconfig."
+note = "Measured 2026-12-19 on delphi: session agents window 1 is the live local freebuff lane, cwd ~/Documents/nixconfig (originally measured 2026-12-12)."
 
 [[panes.windows]]
 window = 2
@@ -1857,7 +1857,7 @@ name = "devin-local"
 agent = "devin"
 host = "delphi"
 command = 'nu -c "devin -c"'
-note = "Measured 2026-12-12 16:07 UTC on delphi: session 0 window 2 is the operator-declared local devin lane. This supersedes the pre-reboot duplicate local-devin rows at windows 4 and 6."
+note = "Measured 2026-12-19 on delphi: session agents window 2 is the operator-declared local devin lane (originally measured 2026-12-12; supersedes pre-reboot duplicate local-devin rows at windows 4 and 6)."
 
 [[panes.windows]]
 window = 3
@@ -1868,7 +1868,7 @@ command = 'nu -c "agy --dangerously-skip-permissions --continue"'
 # The lane is present even when the model answers that its individual quota is
 # spent: that is a metered answer inside the lane, not proof the window is absent.
 absent = false
-note = "Measured 2026-12-12 16:07 UTC on delphi: session 0 window 3 is the operator-declared agy orchestration lane. At 17:04 local its capture carried an individual-quota reset message while a telescoping pane-poll timer remained live; the process was still antigravity-cli."
+note = "Measured 2026-12-19 on delphi: session agents window 3 is the operator-declared agy orchestration lane (originally measured 2026-12-12)."
 
 [[panes.windows]]
 window = 4
@@ -1878,7 +1878,7 @@ host = "lumi"
 session = "lumi-agen0"
 remote_window = 0
 command = 'devin -c'
-note = "Measured 2026-12-12 16:07 UTC on delphi: session 0 window 4 is `ssh lumi` attached to remote tmux lumi-agen0 window 0, running devin. This supersedes the pre-reboot row that put lumi-devin at window 2."
+note = "Measured 2026-12-19 on delphi: session agents window 4 is `ssh lumi` attached to remote tmux lumi-agen0 window 0, running devin (originally measured 2026-12-12; supersedes pre-reboot row at window 2)."
 
 [[panes.windows]]
 window = 5
@@ -1891,7 +1891,7 @@ dir = "/home/dev"
 command = 'nix shell nixpkgs#nodejs_22 -c npx -y free-pi-cli --redeem QWEN4'
 # Vera is directly reachable over tailscale at 100.114.16.46; the old lumi hop
 # remains credential-plane history, not the transport this roster compiles.
-note = "Measured 2026-12-12 16:07 UTC on delphi: session 0 window 5 is `ssh vera` attached to remote tmux session redeem window 0, with the free-pi/dev lane visible on vera. This supersedes the pre-reboot row that put vera-free-pi at window 3."
+note = "Measured 2026-12-19 on delphi: session agents window 5 is `ssh vera` attached to remote tmux session redeem window 0, with the free-pi/dev lane visible on vera (originally measured 2026-12-12; supersedes pre-reboot row at window 3)."
 
 # ------------------------------------------------------------------------------
 # REPOSITORIES OUTSIDE THIS TREE

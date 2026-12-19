@@ -50,14 +50,26 @@ fi
 while IFS=$'\t' read -r rel url _bytes; do
   [ -n "$rel" ] || continue
   case $rel in
-    badge/*) want="assets/fleet/$(basename "${rel%.*}")" ;;
-    *) want="assets/${rel%.*}" ;;
+    badge/*) want="assets/fleet/$(basename "${rel%.*}")"; alt="" ;;
+    *) want="assets/${rel%.*}"; alt="${rel%.*}" ;;
   esac
   case $url in
     *chatplayground* | */api/files/*)
       echo "images-check: $rel carries a session-gated URL, not the bank: $url" >&2
       rc=1 ;;
     https://res.cloudinary.com/*/image/upload/*"$want".*) ;;
+    https://res.cloudinary.com/*/image/upload/*)
+      # 219 halibel-bleach rows (2026-12-15..17) were uploaded to Cloudinary
+      # without the assets/ prefix and serve 200 at <rel>; accept only the
+      # exact public id after /image/upload/(v<digits>/)? so a wrong plate
+      # or arbitrary path still fails.
+      if [ -n "$alt" ] && [[ "$url" =~ ^https://res\.cloudinary\.com/[^/]+/image/upload/(v[0-9]+/)?([^?]+)$ ]] \
+        && [ "${BASH_REMATCH[2]%.*}" = "$alt" ]; then
+        :
+      else
+        echo "images-check: $rel url does not name $want: $url" >&2
+        rc=1
+      fi ;;
     *)
       echo "images-check: $rel url does not name $want: $url" >&2
       rc=1 ;;

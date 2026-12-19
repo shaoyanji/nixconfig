@@ -64,5 +64,31 @@ else
   echo "FAIL missing-row root: rc=$rc"; echo "$out" | tail -3; fail=1
 fi
 
+# 4. A prefix-less Cloudinary wall URL for its own exact public id passes.
+mkroot "$tmp/noassets" $'wall/2026-12-15/h.png\thttps://res.cloudinary.com/fleet/image/upload/v1797367607/wall/2026-12-15/h.png\t10'
+if IMAGES_ROOT="$tmp/noassets" bash "$gate" >/dev/null 2>&1; then
+  echo "ok   prefix-less exact Cloudinary wall URL passes"
+else
+  echo "FAIL prefix-less wall URL refused"; fail=1
+fi
+
+# 5. A Cloudinary URL naming a different plate must fail, named.
+mkroot "$tmp/wrong" $'wall/2026-12-15/h.png\thttps://res.cloudinary.com/fleet/image/upload/v1797367607/wall/2026-12-15/other.png\t10'
+out=$(IMAGES_ROOT="$tmp/wrong" bash "$gate" 2>&1); rc=$?
+if [ $rc -eq 1 ] && grep -q 'does not name' <<<"$out" ; then
+  echo "ok   wrong-plate Cloudinary URL refused, row named"
+else
+  echo "FAIL wrong-plate URL root: rc=$rc"; echo "$out" | tail -3; fail=1
+fi
+
+# 6. A badge row without assets/fleet/ must still fail.
+mkroot "$tmp/badge" $'badge/b.png\thttps://res.cloudinary.com/fleet/image/upload/v1/badge/b.png\t10'
+out=$(IMAGES_ROOT="$tmp/badge" bash "$gate" 2>&1); rc=$?
+if [ $rc -eq 1 ] && grep -q 'does not name' <<<"$out" ; then
+  echo "ok   prefix-less badge URL refused, row named"
+else
+  echo "FAIL prefix-less badge URL root: rc=$rc"; echo "$out" | tail -3; fail=1
+fi
+
 [ $fail -eq 0 ] && echo "images-check:test: all cases pass"
 exit $fail

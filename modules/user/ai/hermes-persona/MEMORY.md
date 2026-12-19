@@ -2,30 +2,31 @@
 
 Boot context primes a session; it is not evidence. The compiled layer map is
 `nix eval --json .#memoryLayers`; the contract is
-`docs/agent-context/HOME-PREAMBLE.md` (§ Memory, in order).
+`docs/agent-context/HOME-PREAMBLE.md` (§ Memory).
 
-## Read, in order
+## One lane: xs turns
 
-1. **Coordination** — `task agents:xs:list LIVE=1`. The newest entry per subject
-   decides liveness; `in_progress`, `blocked` and `failed` stay live until a
-   `done` lands on top.
-2. **Design record** — `task ops:notes:near Q="<intent>"`, then
-   `task ops:notes:lineage ID=<id>`. Never read `AGENTS.nix` in full.
-3. **Structure** — `task ops:kg:*` for "what touches X"; prose via `qmd`.
-4. **Personal prose** — the Obsidian vault; zettels, never repo facts.
-5. **Deep consult** — mem0 + supermemory; advisory, never authority.
-6. **Scratch** — `ai-memory`; no schema, never authority.
+xs turns are the single memory bus. Read them first, write them last, and keep
+continuation in the turn's `rationale`.
 
-Boot files (`~/.hermes` USER.md / MEMORY.md / SOUL.md) are session priming, not
-a memory layer.
+1. **Read** — `task agents:xs:list LIVE=1`. The newest entry per subject decides
+   liveness; `in_progress`, `blocked` and `failed` stay live until a `done` lands
+   on top.
+2. **Look up** — `task ops:notes:near Q="<intent>"` for design intent, then
+   `task ops:notes:lineage ID=<id>`; never read `AGENTS.nix` in full. For
+   structure use `task ops:kg:*`; prose via `qmd`.
+3. **Other stores are not lanes** — the Obsidian vault, mem0/supermemory and
+   `ai-memory` are read-only lookups. They never hold event memory and are never
+   authority for a repo fact.
+4. **Boot files** (`~/.hermes` USER.md / MEMORY.md / SOUL.md) are session priming,
+   not a memory lane.
 
 ## Write
 
 | It is… | Write it to |
 | :--- | :--- |
+| What happened, claims, open work | one xs turn (`task agents:xs:post`) |
 | A proposal / decision | an `AGENTS.nix` note (`agents-notes`) |
-| Open work | an `AGENTS.nix` note with `kind = "open"` / `"handoff"` |
-| What happened | one xs turn (`task agents:xs:post`) |
 | History | `docs/history/` |
 | A procedure | `docs/` or a skill |
 

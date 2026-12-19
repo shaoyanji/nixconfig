@@ -9,7 +9,15 @@ unless a task says so.
 
 Code: `modules/services/agent-turns.nix`, `modules/services/agent-turns/shim/` (Go).
 Exposure: `hosts/delphi/configuration.nix` (`services.servicePortal.mounts`).
-Protocol: `AGENTS.md` § "Agent turns (xs)", `docs/agent-context/HOME-PREAMBLE.md`.
+Protocol: `AGENTS.md` § "Memory bus: xs turns", `docs/agent-context/HOME-PREAMBLE.md`.
+
+## One memory bus
+
+xs turns are the single memory lane for every agent. Read the live queue before
+work and post a turn after it; the `rationale` carries continuation. The other
+stores in `.#memoryLayers` (notes, kg, qmd, vault, deep consult, `ai-memory`,
+persona files) are read-only lookups: they hold design intent, structure or
+personal prose, never event memory. Do not add a second memory lane.
 
 ## Shape
 

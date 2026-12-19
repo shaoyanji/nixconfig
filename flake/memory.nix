@@ -1,60 +1,60 @@
-# The fleet memory/recall map as compiled data — one row per layer. The host
-# preamble restates the search order in prose; this is the machine-readable
-# table the prose points at. `nix eval --json .#memoryLayers.layers | toon -e`.
+# The fleet memory map: one memory lane (`xs` turns) plus read-only lookups.
+# The host preamble restates the rule in prose; this is the compiled table.
+# `nix eval --json .#memoryLayers.layers | toon -e`.
 {lib}: let
   layers = [
     {
       id = "xs";
-      role = "coordination";
-      store = "delphi postgres :8449 (append-only turns)";
-      authority = "live coordination claims — who is doing what, right now";
-      access = "task agents:xs:list";
+      role = "memory-bus";
+      store = "delphi xs store (append-only turns)";
+      authority = "the single memory lane — what happened, claims, open work";
+      access = "task agents:xs:list / task agents:xs:post";
     }
     {
       id = "notes";
-      role = "design-record";
+      role = "lookup-design-record";
       store = "AGENTS.nix";
-      authority = "repo decisions, proposals, open work — schema-gated, kg nodes";
+      authority = "design intent — repo decisions, proposals; never event memory";
       access = "task ops:notes";
     }
     {
       id = "kg";
-      role = "structure";
+      role = "lookup-structure";
       store = ".#knowledgeGraph";
       authority = "what touches what — structural facts only";
       access = "task ops:kg";
     }
     {
       id = "qmd";
-      role = "recall";
+      role = "lookup-recall";
       store = "qmd index over docs + code";
       authority = "search hits — cites, never truth itself";
       access = "qmd";
     }
     {
       id = "vault";
-      role = "personal-prose";
+      role = "lookup-personal-prose";
       store = "/Volumes/data/Obsidian-Git-Sync";
       authority = "personal zettels — never repo facts";
       access = "Obsidian-Git-Sync";
     }
     {
       id = "deep";
-      role = "deep-consult";
+      role = "lookup-deep-consult";
       store = "mem0 + supermemory REST, keys in hermes.env";
       authority = "advisory recall — Jev-selected, never authority";
       access = "hermes.env";
     }
     {
       id = "ai-memory";
-      role = "scratch";
+      role = "lookup-scratch";
       store = "wiki + SQLite, :49374 (no unit — cold start)";
       authority = "none — never authority for a repo fact";
       access = "pkgs.llm-agents.ai-memory";
     }
     {
       id = "persona";
-      role = "boot-context";
+      role = "lookup-boot-context";
       store = "modules/user/ai/hermes-persona/ -> ~/.hermes";
       authority = "session boot context — priming, not facts";
       access = "~/.hermes";
@@ -63,10 +63,12 @@
 
   ids = map (l: l.id) layers;
 
-  # Eval-time self-consistency: unique ids, and every row carries all fields.
+  # Self-consistency: unique ids, exactly one memory bus, all fields present.
   complete = l: (l ? id) && (l ? role) && (l ? store) && (l ? authority) && (l ? access);
+  buses = builtins.filter (l: l.role == "memory-bus") layers;
 in
-  assert ids == lib.unique ids; {
+  assert ids == lib.unique ids;
+  assert builtins.length buses == 1; {
     inherit layers ids;
     complete = lib.all complete layers;
   }

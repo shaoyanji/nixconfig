@@ -5,6 +5,15 @@ pages, and a tailnet-only Go service runs live tasks. The [fleet vision memo](./
 sets the next priorities; the [original proposal](./history/control-plane-vision.md)
 records the design history.
 
+## Host roles
+
+- **delphi** — central data hub and tailnet engine. It runs the shared stores
+  and services and coordinates clanker, vera, lumi and hood-twin with calendars,
+  Todoist, and the websites and blogs (Mataroa, shayna, is0-adev, the
+  `jisifu.envs.net` sites).
+- **frieren** — local NAS backbone and image store.
+- Other hosts stay clients of the delphi hub.
+
 ## Static fleet docs
 
 | Source | Output |

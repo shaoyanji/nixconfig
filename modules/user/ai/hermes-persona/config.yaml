@@ -240,6 +240,14 @@ fallback_providers:
     base_url: https://llm.onerouter.pro/v1
     key_env: INFRON_API_KEY
   - provider: custom
+    model: z-ai/glm-5.3-flash-abliterated:free
+    base_url: https://llm.onerouter.pro/v1
+    key_env: INFRON_API_KEY
+  - provider: custom
+    model: deepseek/deepseek-v4.1-flash-1017:free
+    base_url: https://llm.onerouter.pro/v1
+    key_env: INFRON_API_KEY
+  - provider: custom
     model: deepseek-v4.1-flash-1017
     base_url: https://cheapllm.shop/v1
     key_env: CHEAPLLM_API_KEY

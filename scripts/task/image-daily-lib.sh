@@ -11,7 +11,15 @@ set -euo pipefail
 # 2026-11-15..17: four slots, twenty passes, every one dead in four seconds.
 repo=${REPO:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}
 export REPO="$repo"
+
+# Briefs live in a GitHub gist, not in the checkout. `BRIEFS_URL` names the raw
+# gist URL; `BRIEFS` names the local file (downloaded cache or a checked-out
+# copy). If `BRIEFS_URL` is set and `BRIEFS` is not, briefs are fetched once per
+# run into the image root cache. Nix pins the gist content by sha256 via
+# `builtins.fetchurl` with `sha256` on the raw gist URL.
+BRIEFS_URL=${BRIEFS_URL:-}
 BRIEFS=${BRIEFS:-$repo/lib/image-daily/briefs.json}
+
 # The pool's media tree is root:root 0770 (/Volumes/data/media), so a generated
 # asset cannot live there without sudo. pics/generated is the writable, devji-owned
 # neighbour. A Linux host has no /Volumes at all, and the shard still has to run
@@ -31,17 +39,31 @@ die() {
   exit 1
 }
 
-# stderr, not stdout: `attempt` is read as `file=$(attempt …)`, so a log line on
+say() { echo "image-daily: $*" >&2; }
+
+# Stderr, not stdout: `attempt` is read as `file=$(attempt …)`, so a log line on
 # stdout becomes part of the path. Measured 2026-11-10: a 429 retry inside a
 # capture recorded "image-daily: wall-char-stark: rate limited, waiting 120s\n/path"
 # as the plate, and the next publish tried to copy that string.
 
-say() { echo "image-daily: $*" >&2; }
+fetch_briefs() {
+  # Download briefs from BRIEFS_URL into a per-run cache file. The cache lives
+  # under IMAGES_ROOT so a store-baked script can still write there (it is the
+  # writable data tree, not the checkout).
+  local cache="$IMAGES_ROOT/.briefs-cache/briefs.json"
+  mkdir -p "$(dirname "$cache")"
+  if ! curl -fsS --max-time 30 -o "$cache" "$BRIEFS_URL" 2>/dev/null; then
+    die "could not fetch briefs from $BRIEFS_URL — set BRIEFS to a local copy or check the URL"
+  fi
+  BRIEFS="$cache"
+  export BRIEFS
+}
 
 # Refuse a root that cannot be one. The alternative is what happened: nothing to
 # read, a four-second exit 1, and a green timer that looks like a spent allowance.
+[ -n "$BRIEFS_URL" ] && fetch_briefs
 [ -f "$BRIEFS" ] ||
-  die "no briefs at $BRIEFS — this script resolved its root to '$repo'; set REPO to the checkout root"
+  die "no briefs at $BRIEFS — this script resolved its root to '$repo'; set REPO to the checkout root or BRIEFS_URL to a gist raw URL"
 
 need() {
   local c

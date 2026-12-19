@@ -488,14 +488,18 @@
       # store-baked script.
       export NIXCONFIG_ROOT=${user.home}/Documents/nixconfig
       export STORYBOOK_DIR=${user.home}/Documents/storybook/lantern
+      # Briefs live in a GitHub gist, not in the checkout. The script fetches this
+      # raw URL once per run into IMAGES_ROOT/.briefs-cache/briefs.json and exports
+      # BRIEFS, which the Go CLI reads.
+      export BRIEFS_URL=https://gist.githubusercontent.com/shaoyanji/c4032e8b758af7a10d5e9f343a2e163c/raw/7986a7542e9ba39131ccd608952afd56d5307406/briefs.json
       export SLOT=${slot}
       export RESERVE=${toString reserve}
       # A slot spends the queue first, then the standing roster with what the
       # cap has left, and publishes once: one manifest rewrite, and paths the
       # manifest already serves are not uploaded twice (note image-daily-queue).
       # The whole source root, not the one file: the script resolves its own
-      # `../..` for the briefs and roster, and a lone store-baked script
-      # resolves to `/`.
+      # `../..` for the roster, and a lone store-baked script resolves to `/`
+      # (briefs come from BRIEFS_URL above).
       daily=${../../.}/scripts/task/image-daily.sh
       ledger=$IMAGES_ROOT/ledger.jsonl
       rc=0

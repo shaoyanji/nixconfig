@@ -4348,36 +4348,9 @@
       };
       summary = "Answered 2026-12-05: the import-cut instrument works and paperless alone owns 1,961 drvs — 10.2% of delphi's graph, not a rounding error. Eval cost does not partition: 19.8 s baseline vs 21.4 s with the feature cut, so a per-feature eval gate is dead, but structural fanout per feature is real and large.";
       body = ''
-        **Question.** Split a host closure into an invariant core and per-feature deltas?
-        The numeration system is a red herring: a cryptographic hash avalanches
-        regardless, so the split has to be structural (which key is hashed) and the
-        invariant half must be a *content* address.
-
-        **The fanout measurement, 2026-12-05 (xs exp-129-fanout-devin).** Cut one
-        feature's import line out of hosts/delphi/configuration.nix in a scratch
-        copy — nothing else, because both registries guard on option presence, so
-        the removal evals clean with zero sibling edits. Baseline: 19.8 s eval,
-        19,148 drvs. paperless cut: 21.4 s, 17,187 drvs. Two readings:
-        - structural: -1,961 drvs = 10.2% of the toplevel graph from ONE 108-line
-          feature (the OCR/document cone) — the exit question is answered, and at
-          least one feature owns far more than a rounding error.
-        - eval-cost: invariant within noise (the +1.6 s is cold cache on the
-          scratch path) — instantiation does not partition per feature, so the
-          ~30 s-per-feature verdict stands and a per-feature eval gate is dead.
-        Probe mechanics for a repeat: a plain directory copy rejects
-        `?submodules=1` (path: URLs have no such parameter); the scratch needs
-        git init plus one commit to resolve as a git flake.
-
-        **Prior measurements, kept.** Toplevel cost 2026-11-19: 19,034 drvs,
-        28-29 s and 3.0 GiB peak. Removal is not a list operation — feature files
-        are `imports` inside configuration.nix, and `disabledModules` is a no-op
-        even with the exact key from the module graph (`extendModules` returns a
-        byte-identical drv) — the import rewrite is the only probe shape.
-        Removability was paid for in the registries: a row exists only while the
-        option does (`lib.optionalAttrs (lib.hasAttr …`). Early cutoff, measured:
-        two derivations, identical output, different env — distinct drv hashes
-        (54j0…, 85i2…), one output (wsapf…); the dependent resolves to the same
-        output (kzp6…) and is not rebuilt.
+        Moved to `docs/history/notes-exp-129-fanout.md` (2026-12-18): the import-cut
+        fanout probe (-1,961 drvs from paperless, 10.2% of delphi) and the early-cutoff
+        measurements.
       '';
     };
 
@@ -5287,7 +5260,6 @@
         modules = [
           "scripts/task/image-daily.sh"
           "tools/os/internal/image/cloudinary.go"
-          "lib/image-daily/briefs.json"
           "lib/image-daily/site/index.html"
           "hosts/frieren/infra-stack.nix"
         ];
@@ -5316,12 +5288,12 @@
       summary = "Every wall brief names its subject and its scene. The family's shared `4k, realistic, neumorphism` tail was retired the same day: it named no subject and named a UI surface language, and the plates came back as emblems. A requested wallpaper is a new brief in the bank, never a prompt written at the call site.";
       refs = {
         hosts = ["frieren"];
-        modules = ["lib/image-daily/briefs.json" "scripts/task/image-daily.sh"];
+        modules = ["scripts/task/image-daily.sh" "hosts/frieren/infra-stack.nix"];
         tasks = ["images:plan" "images:publish"];
       };
       body = ''
         **What happened.** Asked for three Frieren-character wallpapers, this agent
-        wrote its own long neumorphism brief without opening `briefs.json`, whose
+        wrote its own long neumorphism brief without opening the brief bank, whose
         six wall briefs all use the family line. Three images spent: one plate
         reached disk off-family and was deleted, two never rendered — an AI tell:
         a confident invented style where a stored one was one `jq` away.
@@ -5332,14 +5304,48 @@
         asks for an illustrated scene, every brief names a scene and carries
         `expect`, and `rev: 2` stops emblem plates counting as fresh.
 
-        **The rule.** A requested wallpaper is added to `briefs.json` as a brief with a
+        **The rule.** A requested wallpaper is added to the brief bank as a brief with a
         named subject, a scene and its own `every`, so the queue owns it afterwards and
         the judge can hold the plate against it. `cpg image` by hand is for a one-off
         that is not a wallpaper and will not join the bank.
 
-        **Exit.** `jq -r '.briefs[] | select(.lane == "wall") | .prompt'`
-        `lib/image-daily/briefs.json` prints one scene per wall brief and no shared style
-        tail; the note gates and `checks:prose` stay green.
+        **Exit.** `jq -r '.briefs[] | select(.lane == "wall") | .prompt'` on the
+        brief bank prints one scene per wall brief and no shared style tail; the
+        note gates and `checks:prose` stay green. The bank now lives in a GitHub
+        gist, not the checkout (see note image-daily-briefs-gist).
+      '';
+    };
+    image-daily-briefs-gist = {
+      title = "The image-daily brief bank lives in a GitHub gist, fetched via BRIEFS_URL";
+      kind = "reference";
+      status = "DELIVERED";
+      date = "2026-12-18";
+      summary = "`lib/image-daily/briefs.json` left the checkout for a public gist: image-daily-lib.sh fetches `BRIEFS_URL` into `IMAGES_ROOT/.briefs-cache/briefs.json` and exports `BRIEFS`, the frieren slot wrapper sets the URL, and the Go CLI reads `BRIEFS` through briefsPath().";
+      refs = {
+        hosts = ["frieren"];
+        modules = [
+          "scripts/task/image-daily-lib.sh"
+          "scripts/task/image-daily.sh"
+          "hosts/frieren/infra-stack.nix"
+          "tools/os/internal/image/ledger.go"
+          "tools/os/internal/image/main.go"
+        ];
+        tasks = ["images:plan" "images:run" "images:publish"];
+        docs = ["taskfiles/images.yml"];
+      };
+      body = ''
+        Briefs moved out of the repo so prompt edits no longer need a commit:
+        https://gist.github.com/shaoyanji/c4032e8b758af7a10d5e9f343a2e163c
+
+        **Wiring.** `BRIEFS_URL` names the raw gist URL; `BRIEFS` names the local
+        file and overrides the URL (`BRIEFS` set means no fetch). `image-daily-lib.sh`
+        downloads `BRIEFS_URL` once per run to `$IMAGES_ROOT/.briefs-cache/briefs.json`
+        and exports `BRIEFS`; the Go CLI reads it through `briefsPath()`. The
+        `image-dailySlot` wrapper in `hosts/frieren/infra-stack.nix` exports the URL
+        next to `IMAGES_ROOT` and `NIXCONFIG_ROOT`.
+
+        **Exit.** `task images:plan` with `BRIEFS_URL` set fetches the gist and prints
+        the due lanes; `BRIEFS=<local copy>` works offline.
       '';
     };
     wall-plate-rounds = {
@@ -7758,13 +7764,12 @@
       status = "CLOSED";
       priority = "P3";
       date = "2026-11-26";
-      summary = "wallpapers/nixconfig-dark.png, lib/image-daily/briefs.json, and lib/image-daily/rotation.json landed on origin/main (b5920ed6), and task images:publish + task checks:images completed cleanly (784 assets on Cloudinary and 07b3aa80.bountystash-assets.pages.dev).";
+      summary = "wallpapers/nixconfig-dark.png, the image-daily brief bank (later moved to a gist, note image-daily-briefs-gist), and lib/image-daily/rotation.json landed on origin/main (b5920ed6), and task images:publish + task checks:images completed cleanly (784 assets on Cloudinary and 07b3aa80.bountystash-assets.pages.dev).";
       from = ["image-daily-queue"];
       refs = {
         hosts = ["frieren"];
         modules = [
           "lib/image-daily/rotation.json"
-          "lib/image-daily/briefs.json"
           "wallpapers/nixconfig-dark.png"
           "scripts/task/images-publish.sh"
         ];

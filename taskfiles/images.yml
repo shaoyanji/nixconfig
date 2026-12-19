@@ -17,7 +17,7 @@ tasks:
   images:plan:
     desc: What the image queue would spend today, lane by lane, and the leftover
     summary: >
-      Reads the brief bank (`lib/image-daily/briefs.json`), the ledger at
+      Reads the brief bank (gist `BRIEFS_URL`, fetched to `{{.IMAGES_ROOT}}/.briefs-cache/briefs.json`), the ledger at
       `{{.IMAGES_ROOT}}/ledger.jsonl` and `cpg usage`, and prints what is due.
       Spends nothing, needs no agent, and answers the one question a person asks
       before trusting a nightly job: is it going to do anything tonight.

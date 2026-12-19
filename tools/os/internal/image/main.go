@@ -315,7 +315,7 @@ func manifestJSON(root, repo string) []byte {
 		}{f[0], f[1], b})
 	}
 
-	meta := platesDescription(root+"/ledger.jsonl", repo+"/lib/image-daily/briefs.json",
+	meta := platesDescription(root+"/ledger.jsonl", briefsPath(repo),
 		repo+"/lib/image-daily/plates.txt")
 
 	shapes := map[string]string{}

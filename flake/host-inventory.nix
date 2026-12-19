@@ -127,7 +127,10 @@ in
       # sandbox` ssh alias and a `/var/lib/microvms/sandbox` state dir on the NAS that
       # nothing started. The bridge and NAT the canary needs come from
       # modules/profiles/microvm-host.nix, which infra-stack.nix imports directly.
-      features = ["base" "nixos" "dms"];
+      # hosts/frieren/configuration.nix — headless: dms + desktop specialisation off
+      features = ["base" "nixos"]; # flake/host-inventory.nix
+      # hosts/frieren/desktop.nix — restore desktop HM suites with the specialisation
+      hmFeatures = hmDesktopBase ++ ["dev" "ai"]; # flake/host-inventory.nix
       modules = [../hosts/frieren/configuration.nix];
     };
 

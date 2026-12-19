@@ -486,9 +486,8 @@ in {
     port = 5223;
   };
 
-  # Exactly ONE RPC on :6800 — the unauthenticated fallback must not shadow
-  # the secret-protected daemon (Rule: note frieren-ops-history).
-  home-manager.users.devji.programs.aria2-user-fallback.enable = false;
+  # home-manager.users.devji.programs.aria2-user-fallback (modules/aria2.nix; browser HM feature off)
+  # home-manager.users.devji.programs.aria2-user-fallback.enable = false;  # hosts/frieren/configuration.nix
 
   # Resurrected OpenClaw persona — provenance: note frieren-ops-history.
   home-manager.users.devji.programs.hermes-user = {
@@ -562,15 +561,12 @@ in {
   # --- Thermal management (controls fan curve on Intel) ---
   services.thermald.enable = true;
 
-  programs.dms-greeter.enable = false;
+  # programs.dms-greeter (dms host feature off; flake/host-inventory.nix)
+  # programs.dms-greeter.enable = false;  # hosts/frieren/configuration.nix
+  fleet.dankShell.enable = false; # hosts/frieren/configuration.nix
 
-  # --- Boot persona: headless server by default, desktop on demand ---
-  # This file is the boot default: no compositor, no greeter, no DisplayLink, no
-  # X. specialisation.desktop (desktop.nix) adds the niri media-centre stack
-  # back as a separate systemd-boot entry; nothing has to be rebuilt to pick it.
-  specialisation.desktop.configuration = {
-    imports = [./desktop.nix];
-  };
+  # specialisation.desktop (hosts/frieren/desktop.nix; restore with dms in flake/host-inventory.nix)
+  # specialisation.desktop.configuration = { imports = [./desktop.nix]; };  # hosts/frieren/desktop.nix
 
   boot.loader.systemd-boot.configurationLimit = 20;
 

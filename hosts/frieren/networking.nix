@@ -61,20 +61,14 @@
 in {
   # --- Networking tools ---
   environment.systemPackages = with pkgs; [
-    docker
+    # docker — hosts/frieren/networking.nix (disabled; re-enable with the block below)
+    # docker  # hosts/frieren/networking.nix
     ethtool
     networkd-dispatcher
   ];
 
-  # --- Docker ---
-  virtualisation.docker = {
-    enable = true;
-    storageDriver = "btrfs";
-    rootless = {
-      enable = true;
-      setSocketVariable = true;
-    };
-  };
+  # virtualisation.docker = { enable = true; storageDriver = "btrfs";  # hosts/frieren/networking.nix
+  #   rootless = { enable = true; setSocketVariable = true; }; };  # hosts/frieren/networking.nix
 
   # --- Static LAN profiles, owned by Nix ---
   networking.networkmanager.ensureProfiles = {

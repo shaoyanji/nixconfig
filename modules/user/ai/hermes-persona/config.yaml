@@ -59,11 +59,12 @@ providers:
 # a device-code OAuth token in hermes' auth store (`hermes auth list` shows
 # nous / device_code / oauth) and `hermes portal info` reports logged in. No
 # `providers.nous` block is needed for an OAuth route — `model.provider: nous`
-# is enough, and `stepfun/step-3.7-flash:free` answers at cost 0 through
-# inference-api.nousresearch.com (verified 2026-11-28: one-shot returns PONG).
+# is enough, and `upstage/solar-mini-4-5:free` is the only cost-0 model in the
+# portal's /v1/models catalogue (probed 2026-12-19) through
+# inference-api.nousresearch.com.
 model:
   provider: nous
-  default: stepfun/step-3.7-flash:free
+  default: upstage/solar-mini-4-5:free
 agent:
   max_turns: 150
   reasoning_effort: medium
@@ -199,6 +200,12 @@ fallback_providers:
   # PONG completion (HTTP 200, finish_reason=stop) on 2026-12-01; the
   # wallet-billed `deepseek/deepseek-v4.1-flash` is the sibling id to fall back
   # to if the `-free` suffix also runs dry.
+  # First fallback lane (2026-12-19): DeepSeek V4.1 Flash 1214 through the same
+  # Nous Portal OAuth route as the main model (`provider: nous` resolves the
+  # hermes auth-store token). The solar free model is the only zero-cost portal
+  # model; this lane is the paid sibling that answers when the free one fails.
+  - provider: nous
+    model: deepseek/deepseek-v4.1-flash-1214
   - provider: custom
     model: deepseek/deepseek-v4.1-flash-1214-free
     base_url: https://api.orcarouter.ai/v1
@@ -260,8 +267,6 @@ fallback_providers:
     model: laguna-xs-2.1-uncensored:free
     base_url: https://crowllm.com/v1
     key_env: CROWLLM_API_KEY
-  - provider: nous
-    model: deepseek/deepseek-v4.1-flash
   - provider: custom
     model: qwen/qwen4-35b-a3b-uncensored:free
     base_url: https://llm.onerouter.pro/v1

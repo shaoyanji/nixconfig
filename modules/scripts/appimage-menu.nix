@@ -49,7 +49,13 @@ pkgs.writeShellApplication {
     fi
 
     prompt="appimage: "
-    choice="$(printf '%s\n' "''${names[@]}" | "$picker" -i -p "$prompt")"
+    menu_flags=(-i -p "$prompt")
+    case "$picker" in
+      *wmenu)
+        menu_flags+=(-N 2b2f27 -n d7dacd -M 3b4437 -m d7dacd -S b8c975 -s 2b2f27)
+        ;;
+    esac
+    choice="$(printf '%s\n' "''${names[@]}" | "$picker" "''${menu_flags[@]}")"
 
     [ -n "''${choice:-}" ] || exit 0
 

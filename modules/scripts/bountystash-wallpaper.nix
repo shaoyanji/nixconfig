@@ -18,7 +18,7 @@ pkgs.writeShellApplication {
     manifest="$cache_dir/manifest.json"
     img="$cache_dir/current.jpg"
     state="$cache_dir/index"
-    fallback_color="''${BOUNTYSTASH_FALLBACK_COLOR:-#1e1e2e}"
+    fallback_color="''${BOUNTYSTASH_FALLBACK_COLOR:-#2b2f27}"
     mode="''${1:-daily}"
 
     mkdir -p "$cache_dir"

@@ -106,7 +106,9 @@ main() {
   local -a flags=()
   case "$DMENU" in
     *wmenu)
-      flags=(-i -f "$MENU_FONT" -N 1e1e2e -n cdd6f4 -M 313244 -m cdd6f4 -S cba6f7 -s 11111b)
+      # Frieren palette (modules/profiles/dwl-desktop.nix): bg 2b2f27, surface
+      # 3b4437, text d7dacd, accent b8c975.
+      flags=(-i -f "$MENU_FONT" -N 2b2f27 -n d7dacd -M 3b4437 -m d7dacd -S b8c975 -s 2b2f27)
       ;;
   esac
 

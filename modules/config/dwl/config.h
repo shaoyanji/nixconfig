@@ -3,16 +3,18 @@
                         ((hex >> 8) & 0xFF) / 255.0f, \
                         (hex & 0xFF) / 255.0f }
 
-/* Appearance - Catppuccin Mocha */
+/* Appearance - Frieren palette (muted greens/earth tones, from frieren-wallpaper-34):
+ *   bg 2b2f27 · surface 3b4437 · muted 565f51 · text d7dacd
+ *   accent b8c975 · soft 9ea694 · rust a86a5e */
 static const int sloppyfocus               = 1;
 static const int bypass_surface_visibility = 0;
 static const unsigned int borderpx         = 2;
 static const unsigned int snap             = 32;
-static const float rootcolor[]             = COLOR(0x1e1e2eff);
-static const float bordercolor[]           = COLOR(0x313244ff);
-static const float focuscolor[]            = COLOR(0xcba6f7ff);
-static const float urgentcolor[]           = COLOR(0xf38ba8ff);
-static const float fullscreen_bg[]         = {0.1f, 0.1f, 0.15f, 1.0f};
+static const float rootcolor[]             = COLOR(0x2b2f27ff);
+static const float bordercolor[]           = COLOR(0x3b4437ff);
+static const float focuscolor[]            = COLOR(0xb8c975ff);
+static const float urgentcolor[]           = COLOR(0xa86a5eff);
+static const float fullscreen_bg[]         = {0.17f, 0.18f, 0.15f, 1.0f};
 
 /* Tagging */
 #define TAGCOUNT (9)

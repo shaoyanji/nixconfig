@@ -21,6 +21,10 @@
   # profile (modules/profiles/dwl-desktop.nix); this host only chooses which of
   # them it wants.
   profiles.dwlDesktop.enable = true;
+  profiles.dwlDesktop.wallpaper = "${pkgs.fetchurl {
+    url = "https://res.cloudinary.com/de1eajx01/image/upload/v1797630796/assets/wall/2026-12-18/frieren-wallpaper-34.png";
+    sha256 = "1sy8c0slrhp9g1711qs53hrxp2sf7fym3mkifxs579mazw5d3dhy";
+  }}";
   fleet.dankShell.enable = false;
 
   # Replaces the fleet userland default; see [[flake/policies.nix#desktop-fork-not-disable]].

@@ -13,12 +13,10 @@
   # stays `prohibit-password`, so this grants keys only. One literal, used twice.
   deployKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHnNR7isgO8VDY76XzwyH3mOg1/DQo8dZgqQOfziw0DQ devji@nixos";
   # The wallpaper: a hash-pinned store path, so the background is there before the NAS mounts and
-  # survives a reorganised ~/Pictures. A newer plate is a one-line URL + hash change; the bank's
-  # manifest is published/urls.tsv. A scene rather than a portrait: `swaybg -m fill` crops to
-  # 1024x600, and a cropped face on a panel this small reads as a mistake.
-  fjordWallpaper = pkgs.fetchurl {
-    url = "https://res.cloudinary.com/de1eajx01/image/upload/assets/wall/2026-11-10/fjord.png";
-    sha256 = "1ypnr30mgx6fbs6xwy7hxifzw1x05sfiwxpf0zl6adqqfswq2qgv";
+  # survives a reorganised ~/Pictures. Frieren palette (muted greens/earth tones).
+  frierenWallpaper = pkgs.fetchurl {
+    url = "https://res.cloudinary.com/de1eajx01/image/upload/v1797630796/assets/wall/2026-12-18/frieren-wallpaper-34.png";
+    sha256 = "1sy8c0slrhp9g1711qs53hrxp2sf7fym3mkifxs579mazw5d3dhy";
   };
 
   # The characters the broken ribbon connector lost, rented from the bottom row (the one run no
@@ -245,7 +243,7 @@ in {
     # A 1024x600 panel: the profile's default 11 is two rows of text short.
     font = "JetBrainsMono NFM:size=9";
     # The store copy of `fjordWallpaper` above, with no dependency on $HOME or the NAS being mounted.
-    wallpaper = "${fjordWallpaper}";
+    wallpaper = "${frierenWallpaper}";
     # Their keyboard's ribbon connector is broken, so this is the workaround layer for the dead
     # keys, spliced into the fleet keymap ahead of it (first match wins). The file explains itself;
     # `extraKeybinds` in the profile owns the mechanism.

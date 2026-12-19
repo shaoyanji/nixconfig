@@ -60,7 +60,11 @@
   profiles.dwlDesktop = {
     enable = true;
     cursorSize = 48;
-    wallpaperSource = "bountystash";
+    wallpaper = "${pkgs.fetchurl {
+      url = "https://res.cloudinary.com/de1eajx01/image/upload/v1797630796/assets/wall/2026-12-18/frieren-wallpaper-34.png";
+      sha256 = "1sy8c0slrhp9g1711qs53hrxp2sf7fym3mkifxs579mazw5d3dhy";
+    }}";
+    wallpaperSource = "static";
     renderDrmDevice = "/dev/dri/by-path/pci-0000:04:00.0-render";
     clamshellInternalOutput = "eDP-1";
     clamshellExternalOutput = "DVI-I-1";
@@ -102,6 +106,10 @@
     # and Wi-Fi takes it back on unplug.
     usbEthernetRouteMetric = 100;
   };
+
+  # Keep NM up across switches: HM activation touches /Volumes/data, which needs the network.
+  systemd.services.NetworkManager.restartIfChanged = false;
+  systemd.services.wpa_supplicant.restartIfChanged = false;
 
   # Two interfaces on 192.168.3.0/24 (see above): without this each NIC answers
   # ARP for the other's address, and the flux tears down live SSH sessions.

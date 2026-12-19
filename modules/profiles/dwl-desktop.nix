@@ -18,6 +18,33 @@
   cursorPackage = pkgs.bibata-cursors;
   cursorTheme = "Bibata-Modern-Ice";
   cursorSize = toString cfg.cursorSize;
+  frieren = {
+    bg = "2b2f27";
+    surface = "3b4437";
+    muted = "565f51";
+    text = "d7dacd";
+    soft = "9ea694";
+    accent = "b8c975";
+    accentDeep = "8f9c72";
+    rust = "a86a5e";
+    brightRust = "c98b7c";
+    brightAccent = "d0dc98";
+    brightSoft = "a8b88a";
+    blue = "7f97a3";
+    brightBlue = "9db4c0";
+    mauve = "9d879b";
+    brightMauve = "b8a3b6";
+    teal = "7fa39a";
+    brightTeal = "9dc0b7";
+    white = "f0f2e6";
+  };
+  waylockThemed = pkgs.writeShellScriptBin "waylock" ''
+    exec ${pkgs.waylock}/bin/waylock \
+      -init-color 0x${frieren.bg} \
+      -input-color 0x${frieren.soft} \
+      -fail-color 0x${frieren.rust} \
+      "$@"
+  '';
   fleetMenu = import self.modules."scripts.fleet-menu" {inherit pkgs;};
   appimageMenu = import self.modules."scripts.appimage-menu" {inherit pkgs;};
   bountystashWallpaper = import self.modules."scripts.bountystash-wallpaper" {inherit pkgs;};
@@ -205,7 +232,7 @@
           # The socket FILE outlives the compositor, so the file is only a hint and
           # swayidle — started first, as a client this session needs anyway — is the
           # proof: the set below waits for it to stay up. `.agents/deploy/hosts/netbook.md`
-          swayidle -w timeout 600 waylock before-sleep waylock &
+          swayidle -w timeout 600 ${waylockThemed}/bin/waylock before-sleep ${waylockThemed}/bin/waylock &
           idle=$!
           sleep 0.3
           kill -0 "$idle" 2>/dev/null || continue
@@ -234,9 +261,9 @@ in {
 
     wallpaper = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
-      default = "#1e1e2e";
+      default = "#${frieren.bg}";
       description = ''
-        Catppuccin Mocha base as a colour (swaybg -c), an absolute path for an
+        Frieren base colour as a colour (swaybg -c), an absolute path for an
         image (swaybg -m fill -i), or null for none.
       '';
     };
@@ -357,7 +384,7 @@ in {
         pkgs.playerctl
         pkgs.slurp
         pkgs.swayidle
-        pkgs.waylock
+        waylockThemed
         # wl-copy is what the screenshot chords pipe grim into; wtype is what a
         # host's dead-key layer types a character with.
         pkgs.wl-clipboard
@@ -375,12 +402,12 @@ in {
       summary-font=JetBrainsMono Nerd Font:size=11
       body-font=JetBrainsMono Nerd Font:size=11
 
-      background=1e1e2ef2
-      title-color=cdd6f4ff
-      summary-color=cdd6f4ff
-      body-color=cdd6f4ff
+      background=${frieren.bg}f2
+      title-color=${frieren.text}ff
+      summary-color=${frieren.text}ff
+      body-color=${frieren.text}ff
 
-      border-color=89b4faff
+      border-color=${frieren.soft}ff
       border-size=2
       border-radius=10
 
@@ -398,13 +425,13 @@ in {
       default-timeout=5
 
       [low]
-      border-color=89b4faff
+      border-color=${frieren.surface}ff
 
       [normal]
-      border-color=89b4faff
+      border-color=${frieren.soft}ff
 
       [critical]
-      border-color=f38ba8ff
+      border-color=${frieren.rust}ff
       default-timeout=0
     '';
 
@@ -423,7 +450,6 @@ in {
 
     programs.foot = {
       enable = true;
-      theme = "catppuccin-mocha";
       settings = {
         main = {
           inherit (cfg) font;
@@ -434,7 +460,30 @@ in {
           style = "beam";
           blink = "yes";
         };
-        colors-dark.alpha = "0.95";
+        colors-dark = {
+          foreground = frieren.text;
+          background = frieren.bg;
+          regular0 = frieren.bg;
+          regular1 = frieren.rust;
+          regular2 = frieren.accentDeep;
+          regular3 = frieren.accent;
+          regular4 = frieren.blue;
+          regular5 = frieren.mauve;
+          regular6 = frieren.teal;
+          regular7 = frieren.text;
+          bright0 = frieren.muted;
+          bright1 = frieren.brightRust;
+          bright2 = frieren.brightSoft;
+          bright3 = frieren.brightAccent;
+          bright4 = frieren.brightBlue;
+          bright5 = frieren.brightMauve;
+          bright6 = frieren.brightTeal;
+          bright7 = frieren.white;
+          "selection-foreground" = frieren.bg;
+          "selection-background" = frieren.accent;
+          cursor = "${frieren.bg} ${frieren.accent}";
+          alpha = "0.95";
+        };
       };
     };
 

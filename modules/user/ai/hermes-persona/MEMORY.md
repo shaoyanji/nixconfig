@@ -54,6 +54,13 @@ Exit `0` selected, `2` needs_review, `1` error. Read `margin`, not only
 send. On error use the rule table and write `jev_called: false`; never invent a
 probability or a flag. `jev-decide --help` is the contract for the invocation.
 
+## Completion gate (hard rules)
+
+- **No brief without a REQUIREMENTS LOCK** (`count`, `naming`, `style`, `subject`, `publish`). Gate it first: `bash scripts/task/brief-lock-check.sh --preflight <brief> ...` must exit 0. It also fails on overlapping numeric ranges between briefs — assign one disjoint range per pane.
+- **No shell typed into panes.** Briefs go to freebuff panes only, via the brief file. Know the shell: `nu` panes (check `panez state --json` or the `pane_current_command` field of `tmux list-panes -a`) reject bash syntax.
+- **Never "done" without the gate.** `bash scripts/task/verify-done.sh <brief> <dir>` must exit 0 (count match, manifest rows, HTTP 200, advisories confirmed visually — `CONFIRM_ADVISORIES=yes` only after looking). Count ≠ requirement = NOT done: report "N of M" and the blocker.
+- **Check style on image 1** before the batch runs; **check `cpg usage --json` and the hourly limit** before a batch; use a rate-limit wait for other work; restart expired pane sessions at once.
+
 ## Pane control
 
 `task agents:tmux` is the name map; `task agents:tmux:show NAME=<lane>` tails a

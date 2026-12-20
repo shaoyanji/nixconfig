@@ -852,8 +852,8 @@ tasks:
   ops:notes:
     desc: List agent notes from the xs memory bus or find the ones near an intent (STATUS=, KIND=, CLAIM=, EVIDENCE=)
     summary: >
-      The human surface over the xs topic `agent.notes` (read through the
-      agent-turns shim; notes-doc.jq shapes it like `.#agentsNotes`). No args
+      The human surface over xs topic `agent.notes` (shim first, else the
+      committed snapshot; notes-doc.jq shapes it like `.#agentsNotes`). No args
       lists every note in TOON; FORMAT=text prints a table. STATUS=, KIND=,
       CLAIM= and EVIDENCE= filter; FORMAT=json emits records, FORMAT=line one
       `k=v` line. A note with refs is distilled, a leaf carries its intent in
@@ -878,9 +878,9 @@ tasks:
     desc: Print one agent note from xs (ID= required)
     summary: >
       ID is required (see `task ops:notes`). Reads the newest version from
-      `agent.notes` through the shim and prints the status, summary, the
-      hosts/modules/tasks/docs it affects, related notes and the body.
-      FORMAT=json emits the note object.
+      `agent.notes` through the shim or the committed snapshot and prints the
+      status, summary, the hosts/modules/tasks/docs it affects, related notes
+      and the body. FORMAT=json emits the note object.
     cmds:
       - FORMAT={{.FORMAT | default "toon" | shellQuote}} bash scripts/task/notes.sh show {{.ID | default "" | shellQuote}}
 
@@ -1002,8 +1002,9 @@ tasks:
       snapshot Nix reads (`lib/agent-notes/notes.json`): the newest version of
       each note plus the pin (sha256 of the sorted frame ids), verified at eval
       by `lib/agents-notes.nix`. Refuses a read that loses a note id that was in
-      the old snapshot (the log is append-only). OUT= retargets the file,
-      XS_TURNS_URL= and AGENT_TURNS_TOKEN= override the endpoint and bearer.
+      the old snapshot (the log is append-only). Runs from a tailnet host that
+      can reach the delphi shim. OUT= retargets the file, XS_TURNS_URL= and
+      AGENT_TURNS_TOKEN= override the endpoint and bearer.
       Exit 0 = written or unchanged, 1 = a note came back missing, 2 = no token
       or a bad response.
     cmds:

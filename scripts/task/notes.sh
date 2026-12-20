@@ -1,15 +1,19 @@
 #!/usr/bin/env bash
 # notes.sh — query the agent notes on the xs memory bus (topic agent.notes).
 #
-# AGENTS.nix is the compiled home for the decisions, queue and design studies
-# that used to be ARCHITECTURE.md / TODO.md / HANDOFF.md / EXPERIMENTS.md. Notes
-# land on xs through the agent-turns shim (`ops:notes:add`); this script reads
-# them back through `GET /v1/notes` and shapes them with notes-doc.jq. The
-# compiled `.#agentsNotes` surface still exists for docs and checks.
+# The note corpus lives on xs topic agent.notes; AGENTS.nix is only the
+# ontology. Notes land on xs through the agent-turns shim (`ops:notes:add`);
+# this script reads them through `GET /v1/notes` and shapes them with
+# notes-doc.jq. The shim runs on delphi only, so a read that cannot reach it
+# falls back to the committed snapshot `lib/agent-notes/notes.json` (the same
+# document Nix reads), with a notice on stderr. The compiled `.#agentsNotes`
+# surface still exists for docs and checks.
 #
 # Usage: notes.sh list [STATUS] [KIND] [CLAIM] [EVIDENCE] | claims | show ID | near Q [LIMIT]
 #        | lineage ID | host HOST | module PATH | task TASK | doc DOC | search Q
 # Env: FORMAT=toon for agents, json for programs, line for counts, text for tables.
+#      XS_NOTES_SOURCE=auto|shim|snapshot (default auto: shim, else snapshot)
+#      XS_NOTES_SNAPSHOT=<path> (default lib/agent-notes/notes.json)
 #
 # `near` is the novel-task entry: it ranks notes against an intent so an agent
 # that has never seen this repo can ask "has something like this been tried?"
@@ -29,38 +33,73 @@ shift 2>/dev/null || true
 # to give, so every mode below reads unchanged fields.
 . scripts/task/lib/paths.sh
 URL=${XS_TURNS_URL:-https://delphi.cloudforest-kardashev.ts.net:8449}
+SOURCE_MODE=${XS_NOTES_SOURCE:-auto}
+SNAPSHOT=${XS_NOTES_SNAPSHOT:-$REPO/lib/agent-notes/notes.json}
+case $SOURCE_MODE in
+auto | shim | snapshot) ;;
+*) echo 'notes: XS_NOTES_SOURCE must be auto, shim or snapshot' >&2; exit 2 ;;
+esac
 err="$(mktemp)"
 resp="$(mktemp)"
 notes_cache="$(mktemp)"
 trap 'rm -f "$err" "$resp" "$notes_cache"' EXIT
 
-token=${AGENT_TURNS_TOKEN:-}
-if [ -z "$token" ]; then
-  command -v sops >/dev/null || { echo 'notes: no AGENT_TURNS_TOKEN and sops is not on PATH' >&2; exit 2; }
-  token=$(secret_get '["agent-turns-token"]') ||
-    { echo 'notes: could not read agent-turns-token from sops' >&2; exit 2; }
-fi
-[ "${#token}" -ge 32 ] || { echo 'notes: the agent-turns token is missing or too short' >&2; exit 2; }
+read_snapshot() { # $1 = why the shim was not used
+  [ -f "$SNAPSHOT" ] || { echo "notes: no snapshot at $SNAPSHOT" >&2; return 1; }
+  if ! jq -e '.notes | type == "array"' "$SNAPSHOT" >/dev/null 2>&1; then
+    echo "notes: snapshot $SNAPSHOT has no notes array" >&2
+    return 1
+  fi
+  local pin calc generated
+  pin=$(jq -r '.pin // ""' "$SNAPSHOT")
+  calc=$(jq -r '.notes[].frame // ""' "$SNAPSHOT" | LC_ALL=C sort | sha256sum | cut -d' ' -f1)
+  if [ -n "$pin" ] && [ "$pin" != "$calc" ]; then
+    echo "notes: snapshot pin mismatch in $SNAPSHOT — refresh with task ops:notes:snapshot" >&2
+    return 1
+  fi
+  generated=$(jq -r '.generated // "unknown"' "$SNAPSHOT")
+  jq -c '{events: .notes}' "$SNAPSHOT" >"$resp"
+  if ! jq -f scripts/task/notes-doc.jq "$resp" >"$notes_cache" 2>"$err"; then
+    cat "$err" >&2
+    echo 'notes: could not shape the snapshot; is notes-doc.jq intact?' >&2
+    return 1
+  fi
+  echo "notes: shim not used ($1) — reading committed snapshot ${SNAPSHOT#"$REPO"/} (generated $generated)" >&2
+  return 0
+}
 
-resolve_args=()
-[ -z "${XS_TURNS_RESOLVE:-}" ] || resolve_args=(--resolve "$XS_TURNS_RESOLVE")
-if ! curl -sS --max-time 15 "${resolve_args[@]}" -H "Authorization: Bearer $token" \
-  "$URL/v1/notes" -o "$resp"; then
-  echo "notes: no answer from $URL — check the MagicDNS name and that the shim is up" >&2
-  exit 2
+used_shim=0
+shim_reason=""
+if [ "$SOURCE_MODE" != snapshot ]; then
+  token=${AGENT_TURNS_TOKEN:-}
+  if [ "${#token}" -lt 32 ] && command -v sops >/dev/null 2>&1; then
+    token=$(secret_get '["agent-turns-token"]' 2>/dev/null || true)
+  fi
+  if [ "${#token}" -lt 32 ]; then
+    shim_reason='no agent-turns token'
+  else
+    resolve_args=()
+    [ -z "${XS_TURNS_RESOLVE:-}" ] || resolve_args=(--resolve "$XS_TURNS_RESOLVE")
+    if ! curl -sS --max-time 15 "${resolve_args[@]}" -H "Authorization: Bearer $token" \
+      "$URL/v1/notes" -o "$resp"; then
+      shim_reason="no answer from $URL"
+    elif ! jq -e '.events | type == "array"' "$resp" >/dev/null 2>&1; then
+      shim_reason="endpoint did not return a notes array ($(jq -r '.error // "bad response"' "$resp" 2>/dev/null || head -c 120 "$resp"))"
+    elif ! jq -f scripts/task/notes-doc.jq "$resp" >"$notes_cache" 2>"$err"; then
+      cat "$err" >&2
+      echo 'notes: could not shape the response; is notes-doc.jq intact?' >&2
+      exit 2
+    else
+      used_shim=1
+    fi
+  fi
 fi
-case $(head -c 1 "$resp") in
-'{') ;;
-*) echo "notes: the endpoint did not return a JSON object: $(head -c 120 "$resp")" >&2; exit 2 ;;
-esac
-if ! jq -e '.events | type == "array"' "$resp" >/dev/null 2>&1; then
-  echo "notes: the endpoint refused the read: $(jq -r '.error // "no events array"' "$resp" 2>/dev/null || head -c 120 "$resp")" >&2
-  exit 2
-fi
-if ! jq -f scripts/task/notes-doc.jq "$resp" >"$notes_cache" 2>"$err"; then
-  cat "$err" >&2
-  echo 'notes: could not shape the response; is notes-doc.jq intact?' >&2
-  exit 2
+if [ "$used_shim" != 1 ]; then
+  if [ "$SOURCE_MODE" = shim ]; then
+    echo "notes: shim read failed: $shim_reason" >&2
+    exit 2
+  fi
+  read_snapshot "${shim_reason:-XS_NOTES_SOURCE=snapshot}" || exit 2
 fi
 # shellcheck source=toon-io.sh
 . scripts/task/toon-io.sh

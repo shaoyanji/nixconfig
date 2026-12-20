@@ -87,6 +87,7 @@ printf 'modules/services/foo.nix\n' >"$tmp/shared.txt"
 printf 'modules/user/ai/hermes-persona/AGENTS.md\n' >"$tmp/persona.txt"
 printf 'docs/agent-context/HOME-PREAMBLE.md\n' >"$tmp/preamble.txt"
 printf 'docs/x.md\ntaskfiles/ci.yml\n' >"$tmp/docs.txt"
+printf 'lib/agent-notes/notes.json\n' >"$tmp/notes.txt"
 printf 'hosts/lumi/home.nix\n' >"$tmp/home.txt"
 printf 'hosts/mtfuji/configuration.nix\n' >"$tmp/preserved.txt"
 printf 'hosts/cassini/configuration.nix\n' >"$tmp/darwin.txt"
@@ -214,6 +215,9 @@ check "strategy all is every CI-eligible active host" "cassini clanker delphi fr
 docs_out=$(detect --files-from "$tmp/docs.txt" --format json)
 check "documentation alone builds nothing" "false" "$(jq -r '.has_machines' <<<"$docs_out")"
 check "documentation alone names no host" "" "$(names <<<"$docs_out")"
+notes_out=$(detect --files-from "$tmp/notes.txt" --format json)
+check "the note snapshot alone builds nothing" "false" "$(jq -r '.has_machines' <<<"$notes_out")"
+check "the note snapshot alone names no host" "" "$(names <<<"$notes_out")"
 persona_out=$(detect --files-from "$tmp/persona.txt" --format json)
 check "persona markdown triggers a shared build" "true" "$(jq -r '.has_machines' <<<"$persona_out")"
 check "persona markdown reaches delphi" "delphi" \

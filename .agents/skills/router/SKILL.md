@@ -8,7 +8,7 @@ platforms: [linux, darwin]
 metadata:
   hermes:
     tags: ['router', 'mode', 'playbook', 'jev', 'triage', 'discipline']
-    related_skills: ['jevdecide', 'checks']
+    related_skills: ['jevdecide', 'checks', 'xs-turns']
 ---
 
 # router: choose the playbook before the first edit
@@ -35,7 +35,7 @@ confirmation, and a decision still belongs to a check.
 | a path under `flake/` | `flake-change` |
 | a task name, or a path under `taskfiles/` | `task-change` |
 | a `SKILL.md`, `docs/`, or a comment | `prose-change` |
-| an `AGENTS.nix` id, or `ops:notes:*` | `note-change` |
+| an `ops:notes:*` note id, or the memory bus (`xs-turns`) | `note-change` |
 | a question — what, which, why, has this been tried | `research` |
 | a failing gate, a traceback, a symptom with no cause | `bug-fix` |
 | a live host's behaviour right now | `incident` |

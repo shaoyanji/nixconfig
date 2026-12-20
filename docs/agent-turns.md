@@ -111,8 +111,9 @@ Notes share the append contract on topic `agent.notes`: a frame carries `note`
 `from` and `supersedes`; `id` stays the client UUID, so one frame is one version
 and a replay stores nothing twice. `GET /v1/notes` folds the log to the newest
 version of each note. `scripts/task/notes-doc.jq` shapes that set like `.#agentsNotes`, so `ops:notes:*`
-reads the same fields; `ops:notes:add` writes one. Nix reads the committed snapshot
-`lib/agent-notes/notes.json` (`ops:notes:snapshot`); `validateNote` is the schema.
+reads the same fields; `ops:notes:add` writes one. When the delphi-only shim is
+unreachable, `ops:notes` falls back to `lib/agent-notes/notes.json` (`ops:notes:snapshot`),
+the same committed snapshot Nix reads; `validateNote` is the schema.
 
 A person without a shell reads the same log over Gemini:
 `gemini://delphi.cloudforest-kardashev.ts.net:1966/turns/` — newest turns, a

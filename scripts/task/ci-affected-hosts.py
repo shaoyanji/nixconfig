@@ -55,6 +55,9 @@ RUNNER_MAP = {
 NON_BUILD_PATTERNS = [
     r"^\.agents/",
     r"^docs/",
+    # The note snapshot is data Nix reads for docs and checks, not a host input;
+    # a note refresh must not warm host closures on every CI run.
+    r"^lib/agent-notes/",
     r"^taskfiles/",
     r"^scripts/",
     r"^\.github/",

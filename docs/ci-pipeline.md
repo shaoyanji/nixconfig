@@ -97,8 +97,9 @@ One `hygiene` job (the `sops-drift` and `docs-budget` jobs folded together
 2026-11-24 — one checkout and one Nix install instead of two) runs on every
 push: `scripts/task/sops-drift-check.sh --repo-only` with `continue-on-error`,
 so recipient drift is reported without failing a build, then the cheap
-gates — `checks.x86_64-linux.docs-budget`, the task graph,
-nix-comments, module edges and `checks.policies` (`prose-tells` failed CI
+gates — `checks.x86_64-linux.docs-budget`, skills and notes schema
+(`checks:notes` runs offline against the committed snapshot; the shim is
+delphi-only), the task graph, nix-comments, module edges and `checks.policies` (`prose-tells` failed CI
 and was dropped 2026-11-24; `checks:prose` still gates it locally).
 
 The docs-budget step builds

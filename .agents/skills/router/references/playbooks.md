@@ -12,7 +12,7 @@ Two playbooks in one turn: name the order before the first edit.
 | `gate-change` | a check, lint or assertion | `task check:list KIND=host` | the gate failing on the real mistake, then `task check:verify` | a gate that builds, hangs, or skips itself silently |
 | `task-change` | a taskfile, or a script under `scripts/task/` | `task find:<word>` | `task checks:tasks`, `task check:verify` | a new task for a fact the compiler already answers |
 | `prose-change` | docs, a `SKILL.md`, or a Nix comment | `nix eval --json .#proseBudget \| toon -e` | `task checks:prose`, `task ops:docs:budget`, `task checks:nix:comments` | a new root markdown file |
-| `note-change` | an `AGENTS.nix` note | `task ops:notes:near Q="<intent>"` | every ref resolving, `task checks:kg` | prose where a gate belongs |
+| `note-change` | a note on the xs `agent.notes` bus, or the `AGENTS.nix` ontology | `task ops:notes:near Q="<intent>"` | every ref resolving, `task checks:notes`, `task ops:notes:snapshot` after write | prose where a gate belongs |
 | `bug-fix` | a symptom whose cause is unknown | `task agents:xs:list Q="<symptom>"`, `task ops:notes:near` | the command that reproduced the symptom | widening the suite first, silencing the error |
 | `perf` | faster, smaller, cheaper | `task find:closure`, `ops:kg:speed` | two numbers from one instrument | a claim without a measurement |
 | `incident` | a live host misbehaving now | `task ops:health`, `task ops:ledger` | the unit's state plus the next ledger row | ssh unattended, rebuilding to see |

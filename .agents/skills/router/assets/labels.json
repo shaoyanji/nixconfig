@@ -5,7 +5,7 @@
   "gate-change": "adding or changing a check, lint or assertion, where the new gate must fail on a real past mistake before it may pass",
   "task-change": "adding or changing a task, its summary, or its place in a taskfile shard",
   "prose-change": "editing documentation, a skill page or a code comment, where the prose budget and the comment census apply",
-  "note-change": "writing or promoting an AGENTS.nix note: a decision, an experiment, an open todo or a handoff",
+  "note-change": "writing or promoting an xs agent.notes note: a decision, an experiment, an open todo or a handoff",
   "bug-fix": "a symptom whose cause is unknown, where the space must be bisected and one proven fix applied",
   "perf": "a request to make something faster or smaller, where a measurement has to come before the claim",
   "incident": "a live host misbehaving now, where health, unit state and the sentinel ledger are read before any config edit",

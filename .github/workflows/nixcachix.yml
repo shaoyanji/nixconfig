@@ -105,6 +105,11 @@ jobs:
           nix build -L --no-link --builders "" \
             '.?submodules=1#checks.x86_64-linux.skills-schema' \
             '.?submodules=1#checks.x86_64-linux.agents-notes-schema'
+      - name: Notes ontology matches the shim and task refs resolve (offline)
+        # The notes snapshot is committed; no delphi shim or token is needed.
+        # This runs the same checks:notes gate a host runs, including the
+        # AGENTS.nix ontology vs validate.go drift check.
+        run: nix shell nixpkgs#yq-go nixpkgs#go-task -c bash scripts/task/agents-notes-check.sh
       - name: Task graph gate (yq compiles it, go-task confirms the name set)
         # The plane is shell-side now (scripts/task/lib/taskfile_graph.py): yq and
         # go-task are the two tools it needs, and `nix shell` supplies both without

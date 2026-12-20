@@ -1,6 +1,5 @@
-# The fleet memory map as compiled data: one memory lane (`xs` turns), plus the
-# read-only stores agents may look up. The host preamble restates the rule in
-# prose; this is the machine-readable table the prose points at.
+# The fleet memory map: one memory lane (`xs` turns) plus read-only lookups.
+# The host preamble restates the rule in prose; this is the compiled table.
 # `nix eval --json .#memoryLayers.layers | toon -e`.
 {lib}: let
   layers = [
@@ -64,8 +63,7 @@
 
   ids = map (l: l.id) layers;
 
-  # Eval-time self-consistency: unique ids, exactly one memory bus, and every
-  # row carries all fields.
+  # Self-consistency: unique ids, exactly one memory bus, all fields present.
   complete = l: (l ? id) && (l ? role) && (l ? store) && (l ? authority) && (l ? access);
   buses = builtins.filter (l: l.role == "memory-bus") layers;
 in

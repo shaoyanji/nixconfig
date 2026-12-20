@@ -224,8 +224,11 @@ fallback_providers:
     key_env: TOKENROUTER_API_KEY
   - provider: openrouter
     model: ~z-ai/glm-latest:free
-  - provider: nvidia
-    model: nvidia/nemotron-3.5-super-vl-120b-a12b
+  - provider: openrouter
+    model: meta/muse-ember-1.1:free
+    # model: prime-intellect/intellect-4:free
+    # model: nvidia/nemotron-3.5-super-vl:free
+
   # aihubmix sits above the crowllm lanes (2026-11-30): the free tier is 100
   # requests/day, 10/minute — small, so it is the fallback for when the
   # deepseek free endpoints fail, never a lead. Probed live that day:
@@ -235,7 +238,8 @@ fallback_providers:
   # is already in the shared sops blob as AIHUBMIX_API_KEY, so no secret was
   # added for this lane.
   - provider: custom
-    model: xiaomi-mimo-v2.6-pro-free
+    model: coding-glm-5.4-free
+    # model: xiaomi-mimo-v2.6-pro-free
     base_url: https://aihubmix.com/v1
     key_env: AIHUBMIX_API_KEY
   - provider: custom
@@ -250,6 +254,8 @@ fallback_providers:
     model: deepseek-v4.1-flash-1017
     base_url: https://cheapllm.shop/v1
     key_env: CHEAPLLM_API_KEY
+  - provider: nvidia
+    model: nvidia/nemotron-3.5-super-vl-120b-a12b
   - provider: custom
     model: nemotron-3-ultra-550b-a55b-uncensored:free
     base_url: https://crowllm.com/v1
@@ -330,10 +336,10 @@ auxiliary:
 # Titles and summaries use their own model lane, pinned to hydrogen so aux
 # work never burns the `:free` ids on the main chat route.
 title_generation:
-  model: gemini-4-hydrogen-high
+  model: gemini-helium-low
 
 summary:
-  model: gemini-4-hydrogen-high
+  model: gemini-helium-xhigh
 skills:
   trusted_project_dirs:
     - /Volumes/data/projects/nixconfig

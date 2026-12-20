@@ -1571,7 +1571,14 @@ in {
   # stays off here: hermes is the exception, not a reason to install Chromium/qmd/agent-browser.
   # The gateway units follow `enable` (set by profiles.hermes); the persona is this host's declaration.
   home-manager.users.${user.name} = {lib, ...}: {
-    imports = [self.modules."services.mail-agent"];
+    imports = [
+      self.modules."services.mail-agent"
+      self.modules."user.selector-daemon"
+    ];
+    # Selector stage 1 daemon clears Kelly in flake/daemons.nix (model artifact present
+    # at ~/.cache/nixconfig/selector/selector-nb.json); globalModulesContainers leaves
+    # the `ai` HM feature off, so import the unit explicitly here (P4).
+    programs.selectorDaemon.enable = true;
     # `programs.edgeCaller` is NOT enabled here, and the reason is arithmetic, not taste: flake/daemons.nix
     # scores it ev = -1.1 s (p=0.5, save=-1.0, cost=1.2), and [[flake/policies.nix#daemon-clears-kelly]]
     # refuses a resident helper whose best case is a loss. Activated here 2026-11-02, switched off the

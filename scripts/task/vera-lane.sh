@@ -267,7 +267,7 @@ REMOTE
           printf 'vera-lane: magicpatterns-api-key is empty\n' >&2
           exit 5
         }
-        cv=$(secret_get '[\"LOOPCV\"][\"API\"][\"KEY\"]' "$(apikeys_file)") || {
+        cv=$(secret_get '["LOOPCV"]["API"]["KEY"]' "$(apikeys_file)") || {
           printf 'vera-lane: the apikeys plane has no readable LOOPCV.API.KEY\n' >&2
           exit 5
         }

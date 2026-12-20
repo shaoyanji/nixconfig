@@ -161,29 +161,34 @@ done
 # let it realise it there. Proven, not assumed — a dry run with builders off must
 # leave exactly one pending derivation and it must be this toplevel's, so nothing
 # but the generated script tree can be built on the target.
+#
+# Computed even when a cache claims to serve $top: `serving` is a narinfo probe,
+# and a narinfo is not a delivery — the copy can still fail on a signature the
+# target's nix rejects, a pruned nar, or a locally corrupt path the single-cache
+# copy cannot repair (measured 2026-12-20 on delphi: cachix served the toplevel
+# narinfo, the copy still never delivered it, and with TOP_DRV empty the remote
+# fallback had nothing to realise). The dry run is the cheap proof either way.
 toplevel_drv=""
-if [ -z "$serving" ]; then
-  drv="$(nix eval --raw "$attr.drvPath" 2>/dev/null || true)"
-  # The no-dispatch dry run is the envelope's `none` render, not an inline
-  # `--builders ""` — one spelling of the builders decision fleet-wide. `--json`
-  # reports only the root plan entry; the full build set is the human dry-run
-  # stderr, so parse that before deciding the target may realise anything.
-  dry_log="$(mktemp)"
-  read -r -a dry_flags <<< "$(bash "$REPO/scripts/task/rebuild-flags.sh" --builders none)"
-  if nix build "$attr" --dry-run "${dry_flags[@]}" >/dev/null 2>"$dry_log"; then
-    pending="$(awk '
-      /will be built/ {f=1; next}
-      /will be (copied|fetched)|this path will be/ {f=0}
-      f && $1 ~ /^\/nix\/store\/.*\.drv$/ {print $1}
-    ' "$dry_log" | sort -u)"
-  else
-    pending=""
-  fi
-  rm -f "$dry_log"
-  if [ -n "$drv" ] && [ "$pending" = "$drv" ]; then
-    toplevel_drv="$drv"
-    echo "activate [$host] toplevel is in no store (normal); the closure substitutes, so the target builds just that tree from $drv"
-  fi
+drv="$(nix eval --raw "$attr.drvPath" 2>/dev/null || true)"
+# The no-dispatch dry run is the envelope's `none` render, not an inline
+# `--builders ""` — one spelling of the builders decision fleet-wide. `--json`
+# reports only the root plan entry; the full build set is the human dry-run
+# stderr, so parse that before deciding the target may realise anything.
+dry_log="$(mktemp)"
+read -r -a dry_flags <<< "$(bash "$REPO/scripts/task/rebuild-flags.sh" --builders none)"
+if nix build "$attr" --dry-run "${dry_flags[@]}" >/dev/null 2>"$dry_log"; then
+  pending="$(awk '
+    /will be built/ {f=1; next}
+    /will be (copied|fetched)|this path will be/ {f=0}
+    f && $1 ~ /^\/nix\/store\/.*\.drv$/ {print $1}
+  ' "$dry_log" | sort -u)"
+else
+  pending=""
+fi
+rm -f "$dry_log"
+if [ -n "$drv" ] && [ "$pending" = "$drv" ]; then
+  toplevel_drv="$drv"
+  echo "activate [$host] carrying the toplevel derivation as the realise fallback"
 fi
 
 if [ -z "$serving" ] && [ -z "$toplevel_drv" ]; then

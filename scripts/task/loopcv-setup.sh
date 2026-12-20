@@ -12,6 +12,8 @@
 # re-encrypts anything it does not need to.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
+# Resolve the secrets plane through the one sanctioned helper (never spell a path).
+source scripts/task/lib/paths.sh
 
 MODE=${1:-verify}
 HOST=${2:-}
@@ -23,10 +25,11 @@ step(){ printf '\n== %s ==\n' "$1"; }
 
 # Build a loopcv-only MCP dump (url + bearer) from the local sops key. Never prints it.
 build_dump() {
-  local key
-  key=$(sops -d modules/secrets/apikeys.yaml 2>/dev/null | yq -r '.LOOPCV.API.KEY')
-  [ -n "${key:-}" ] && [ "$key" != "null" ] || { echo "loopcv-setup: no LOOPCV.API.KEY in apikeys.yaml" >&2; return 1; }
-  jq -cn --arg k "Bearer $key" '{mcpServers:{loopcv:{type:"http",url:"https://api.loopcv.com/mcp",headers:{Authorization:$k}}}}'
+  local apikeys key
+  apikeys=$(apikeys_file) || { echo "loopcv-setup: apikeys plane unresolved" >&2; return 1; }
+  key=$(secret_get '["LOOPCV"]["API"]["KEY"]' "$apikeys") || { echo "loopcv-setup: cannot decrypt apikeys plane" >&2; return 1; }
+  [ -n "${key:-}" ] && [ "$key" != "null" ] || { echo "loopcv-setup: no LOOPCV.API.KEY in apikeys" >&2; return 1; }
+  jq -cn --arg k "Bearer $key" '{mcpServers:{loopcv:{type:"http",url:"https://api.loopcv.com/mcp",headers:{Authorization:***'
 }
 
 # Run a local script-file on HOST with extra argv: plain ssh first, then tailscale ssh.
@@ -94,7 +97,13 @@ case "$MODE" in
     step "sops drift gate"
     if bash scripts/task/sops-drift-check.sh --all >/tmp/d.out 2>&1; then ok "drift clean (all files, mirror==submodule)"; else no "drift detected"; tail -5 /tmp/d.out; fi
     step "key present (non-leaking)"
-    if sops -d modules/secrets/apikeys.yaml 2>/dev/null | yq -e '.LOOPCV.API.KEY' >/dev/null 2>&1; then ok "LOOPCV.API.KEY set"; else no "LOOPCV.API.KEY missing"; fi
+    _ak=$(apikeys_file) || { _ak=""; no "apikeys plane unresolved"; }
+    if [ -n "${_ak:-}" ]; then
+      _k=$(secret_get '["LOOPCV"]["API"]["KEY"]' "$_ak" 2>/dev/null || true)
+      if [ -n "${_k:-}" ] && [ "$_k" != "null" ]; then ok "LOOPCV.API.KEY set"; else no "LOOPCV.API.KEY missing"; fi
+    else
+      no "LOOPCV.API.KEY missing"
+    fi
     local_smoke
     ;;
   deploy)

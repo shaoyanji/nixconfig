@@ -6,12 +6,15 @@
 # Reads LOOPCV.API.KEY from sops apikeys. Never prints the key.
 set -euo pipefail
 cd ~/Documents/nixconfig
+# Resolve the secrets plane through the one sanctioned helper (never spell a path).
+source scripts/task/lib/paths.sh
 
 method=${1:-tools/list}
 if [ $# -ge 2 ]; then params=$2; else params='{}'; fi
 
-key=$(sops --decrypt modules/secrets/apikeys.yaml 2>/dev/null | yq -r '.LOOPCV.API.KEY')
-[ -n "$key" ] || { echo "mcp-loopcv: no LOOPCV.API.KEY" >&2; exit 1; }
+apikeys=$(apikeys_file) || { echo "mcp-loopcv: apikeys plane unresolved" >&2; exit 1; }
+key=$(secret_get '["LOOPCV"]["API"]["KEY"]' "$apikeys") || { echo "mcp-loopcv: cannot decrypt apikeys plane" >&2; exit 1; }
+[ -n "$key" ] && [ "$key" != "null" ] || { echo "mcp-loopcv: no LOOPCV.API.KEY" >&2; exit 1; }
 
 URL=https://api.loopcv.com/mcp
 CT="Content-Type: application/json"

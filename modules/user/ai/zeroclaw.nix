@@ -1422,34 +1422,9 @@
     resolve = "delphi.cloudforest-kardashev.ts.net:8449:100.123.145.53"
     resolve = "delphi.cloudforest-kardashev.ts.net:8454:100.123.145.53"
   '';
-  # The upstream release binary carries the external tool adapters. Building
-  # them on clanker exceeds the box's free store space.
-  zeroclawRelease = pkgs.stdenvNoCC.mkDerivation rec {
-    pname = "zeroclaw";
-    version = "0.9.1";
-    src = pkgs.fetchurl {
-      url = "https://github.com/zeroclaw-labs/zeroclaw/releases/download/v${version}/zeroclaw-x86_64-unknown-linux-musl.tar.gz";
-      hash = "sha256-D+4FLnYfPDasg8OfIAOrO1xY02BZ8as8RFcFH2sXAP8=";
-    };
-    sourceRoot = ".";
-    dontConfigure = true;
-    dontBuild = true;
-    installPhase = ''
-      runHook preInstall
-      install -Dm755 zeroclaw $out/bin/zeroclaw
-      runHook postInstall
-    '';
-    meta = {
-      description = "ZeroClaw standard distribution binary with external tools";
-      homepage = "https://github.com/zeroclaw-labs/zeroclaw";
-      license = with pkgs.lib.licenses; [
-        mit
-        asl20
-      ];
-      mainProgram = "zeroclaw";
-      platforms = ["x86_64-linux"];
-    };
-  };
+  # ZeroClaw comes from the pinned llm-agents.nix package (pkgs.llm-agents
+  # overlay), not a local fetchurl or nixpkgs.
+  zeroclawRelease = pkgs.llm-agents.zeroclaw;
 
   # Provider aliases are compiled directly from ./hermes-persona/config.yaml
   # (excluding Nous OAuth) in `hermesCompiled` above, keeping `native_tools = true`

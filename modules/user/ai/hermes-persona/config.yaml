@@ -238,8 +238,8 @@ fallback_providers:
   # is already in the shared sops blob as AIHUBMIX_API_KEY, so no secret was
   # added for this lane.
   - provider: custom
-    model: coding-glm-5.4-free
-    # model: xiaomi-mimo-v2.6-pro-free
+    model: xiaomi-mimo-v2.6-pro-free
+    # model: coding-glm-5.4-free
     base_url: https://aihubmix.com/v1
     key_env: AIHUBMIX_API_KEY
   - provider: custom

@@ -54,9 +54,16 @@ name, never the zone, which is the edit that broke matchmaking.
 Frieren has run `content` since 2026-11-09 — one value on one host. Measured
 2026-12-05: the four names answer `192.168.3.25` from the fleet resolver, and
 `cm-01-fra1` is `NXDOMAIN` there and at `1.1.1.1` alike, so the matchmaking name
-can no longer be re-tested. What is still unproven is steering itself: no client
-download has been observed arriving through these names. The front's
-`X-Steam-Cache` header on a client fetch is the proof, and none is recorded yet.
+can no longer be re-tested. Steering itself is proven since 2026-11-10: the
+front's access log (`/var/log/nginx/access.log*` on frieren) records client
+depot fetches arriving through the steered names — 126,533 requests from four
+client addresses between 2026-11-10 17:20 and 2026-12-20 20:06 (+0100):
+`192.168.3.91` (eisen, 15,967), `192.168.3.40` and `192.168.3.56` (unnamed LAN
+hosts, 37,610 and 11,602), and `100.114.55.122` (stark over tailnet, 61,354).
+The access line does not carry `$upstream_cache_status`, so per-request
+HIT/MISS is not in the log — every fetch does traverse the caching backend,
+and a MISS still fills the cache. A definitive per-fetch HIT proof remains the
+`X-Steam-Cache` header seen by the client.
 
 The prefill does not depend on steering either way: the fill pins the name
 inside its own mount namespace.

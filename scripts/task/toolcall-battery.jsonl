@@ -9,3 +9,9 @@
 {"prompt": "how do I deploy eisen", "expect": "none", "pareto": "reason", "args": {}}
 {"prompt": "why is the sky blue", "expect": "none", "pareto": "reason", "args": {}}
 {"prompt": "write me a poem about the ocean", "expect": "none", "pareto": "reason", "args": {}}
+{"prompt": "read the note memory-architecture", "expect": "ops:notes:show", "pareto": "needle3", "args": {"ID": "memory-architecture"}}
+{"prompt": "read the note turns-fusion-plane", "expect": "ops:notes:show", "pareto": "needle3", "args": {"ID": "turns-fusion-plane"}}
+{"prompt": "what is the blast radius of host:eisen", "expect": "ops:kg:blast", "pareto": "needle3", "args": {"TARGET": "host:eisen"}}
+{"prompt": "what is the closure size of eisen", "expect": "dev:closure:size", "pareto": "needle3", "args": {"HOST": "eisen"}}
+{"prompt": "how big is the closure of fern", "expect": "dev:closure:size", "pareto": "needle3", "args": {"HOST": "fern"}}
+{"prompt": "show the recent sentinel ledger", "expect": "ops:ledger", "pareto": "needle3", "args": {"N": "50"}}

@@ -93,6 +93,84 @@ in
     xdg.configFile."kando/menu.json".source =
       config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/Documents/nixconfig/modules/config/kando/menus.json";
 
+    xdg.configFile."DankMaterialShell/plugins/Sentinel/plugin.json".text = ''
+      {
+        "id": "sentinel",
+        "name": "Fleet Sentinel",
+        "description": "Fleet sentinel state from the loopback status.json",
+        "version": "1.0.0",
+        "author": "Shaoyan Ji",
+        "type": "widget",
+        "capabilities": ["status"],
+        "component": "./Sentinel.qml",
+        "icon": "shield",
+        "requires_dms": ">=0.1.0"
+      }
+    '';
+    xdg.configFile."DankMaterialShell/plugins/Sentinel/Sentinel.qml".text = ''
+      import QtQuick
+      import Quickshell
+      import qs.Common
+      import qs.Widgets
+      import qs.Modules.Plugins
+
+      PluginComponent {
+        id: root
+        property var popoutService: null
+        property bool degraded: false
+        property int failures: 0
+        property int threshold: 3
+        property color tone: root.degraded ? Theme.error : Theme.primary
+
+        Timer {
+          interval: 30000
+          running: true
+          repeat: true
+          triggeredOnStart: true
+          onTriggered: root.poll()
+        }
+
+        function poll() {
+          var req = new XMLHttpRequest();
+          req.open("GET", "http://127.0.0.1/sentinel/status.json", true);
+          req.onreadystatechange = function() {
+            if (req.readyState !== XMLHttpRequest.DONE) return;
+            var next = root.degraded;
+            if (req.status === 200) {
+              root.failures = 0;
+              try { next = JSON.parse(req.responseText).state === "degraded"; }
+              catch (e) { next = true; }
+            } else {
+              root.failures += 1;
+              if (root.failures >= root.threshold) next = true;
+            }
+            if (next !== root.degraded) {
+              root.degraded = next;
+              Quickshell.execDetached(["notify-send",
+                next ? "Fleet sentinel degraded" : "Fleet sentinel recovered",
+                next ? "Sentinel reports degraded" : "Sentinel reports ok"]);
+            }
+          };
+          req.send();
+        }
+
+        horizontalBarPill: Component {
+          Row {
+            spacing: Theme.spacingXS
+            DankIcon {
+              name: "shield"
+              color: root.tone
+              anchors.verticalCenter: parent.verticalCenter
+            }
+            StyledText {
+              text: root.degraded ? "degraded" : "ok"
+              color: root.tone
+            }
+          }
+        }
+      }
+    '';
+
     home.sessionVariables = {
       QT_STYLE_OVERRIDE = "kvantum";
       TERMINAL = "kitty";

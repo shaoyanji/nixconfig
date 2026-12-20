@@ -41,7 +41,7 @@ ALLOW="${ALLOW:-}"
 # commit that frees the bytes, nothing raises it. History is the record, so
 # --history skips AGENTS.nix and leaves the legacy binaries to MAX: only what
 # lands is bounded.
-AGENTS_CEILING="${AGENTS_CEILING:-8192}"
+AGENTS_CEILING="${AGENTS_CEILING:-1688}"
 self="scripts/task/repo-blobs.sh"
 
 mode=""

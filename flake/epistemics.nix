@@ -373,6 +373,22 @@
     reference = "definition";
   };
 
+  storeRoutes = {
+    "software-behaviour" = "frieren postgres projection (note+turn repo-path join) plus repo-docs and skills";
+    "config-syntax" = "repo-docs and skills, checked against the compiled module surface";
+    definition = "xs agent.notes reference notes (snapshot lib/agent-notes/notes.json)";
+    "historical-fact" = "delphi email-archive plus xs agent.turns for who did what and when";
+    "current-release" = "upstream-repo (GitHub API at the pinned rev)";
+    "personal-method" = "vault-claims (~/vaults/personal) via vault inbox and zettel-graph";
+    decision = "xs agent.notes (snapshot lib/agent-notes/notes.json): why and exit";
+    "project-fact" = "xs agent.turns for live state; xs agent.notes for intent; postgres joins both";
+    procedure = "xs agent.notes handoff notes plus docs/ and skills";
+    "fleet-fact" = "compiled fleet surfaces (.#inventory, .#knowledgeGraph)";
+    "fleet-state" = "frieren postgres projection (turn/note) and task ops:health";
+    "model-label" = "jev-decide (TypeSafe Jev) with probability and margin";
+    "upstream-declaration" = "upstream-repo (GitHub API at the pinned rev)";
+  };
+
   # --- measured settling rates ----------------------------------------------
   # Only where somebody ran the measurement: ev = tokens saved minus tokens spent
   # on a miss. A negative ev is a source that looks authoritative and is not worth it.
@@ -494,6 +510,7 @@
       if first == null
       then "nothing declared can settle this: ask a person, or measure it"
       else first.how;
+    store = storeRoutes.${kind};
     # Where the answer goes once it is known — the step that makes the next
     # lookup an offline one.
     inherit (kinds.${kind}) persist;
@@ -707,7 +724,7 @@
   ];
 in {
   inherit sources kinds judge table review samples sourceIds kindIds spend;
-  inherit evidence evidenceIds noteClaims carries canCarry floorAxes;
+  inherit evidence evidenceIds noteClaims storeRoutes carries canCarry floorAxes;
   inherit standingPrior snrFor routeBandwidth shannonHartley routeSpeedRank heartbeatFor heartbeatTable;
   inherit overrides;
   # The precedence as a function: returns the ids still in force, overturned ones filtered out.

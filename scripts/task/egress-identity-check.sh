@@ -31,21 +31,28 @@
 # Exit 0 = clean, 1 = an address is recorded, 2 = cannot evaluate.
 set -uo pipefail
 
-path="${1:-AGENTS.nix}"
+path="${1:-lib/agent-notes/notes.json}"
 [ -f "$path" ] || {
   echo "egress-identity: no such file: $path" >&2
   exit 2
 }
 
-block="$(awk '
-  /^[[:space:]]+egress-architecture = \{/ {
-    on = 1
-    match($0, /^[[:space:]]+/)
-    indent = substr($0, 1, RLENGTH)
-  }
-  on { print }
-  on && $0 == indent "};" { exit }
-' "$path")"
+# The live note is a JSON snapshot entry; the .nix fixtures stay readable for
+# the regression cases. `jq -e` tells the two apart, so a fixture that starts
+# with `{` is still scanned as Nix.
+if jq -e '.notes | type == "array"' "$path" >/dev/null 2>&1; then
+  block="$(jq -r '.notes[] | select(.note == "egress-architecture") | .body // empty' "$path")"
+else
+  block="$(awk '
+    /^[[:space:]]+egress-architecture = \{/ {
+      on = 1
+      match($0, /^[[:space:]]+/)
+      indent = substr($0, 1, RLENGTH)
+    }
+    on { print }
+    on && $0 == indent "};" { exit }
+  ' "$path")"
+fi
 [ -n "$block" ] || {
   echo "egress-identity: no egress-architecture note in $path" >&2
   exit 2

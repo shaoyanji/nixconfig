@@ -28,9 +28,9 @@
       claims = ["fleet-fact"];
     };
     note = {
-      what = "a decision, proposal, experiment, open item, handoff or reference in AGENTS.nix";
-      identity = "the attrset key under notes, which the id grammar already constrains";
-      member = "AGENTS.nix through lib/agents-notes.nix";
+      what = "a decision, proposal, experiment, open item, handoff or reference on the xs topic agent.notes";
+      identity = "the stable note id (the `note` field), which the id grammar constrains";
+      member = "xs topic agent.notes through lib/agents-notes.nix and lib/agent-notes/notes.json";
       fields = ["label" "path" "kind" "status" "claim"];
       claims = epistemics.noteClaims |> builtins.attrValues |> lib.unique;
     };

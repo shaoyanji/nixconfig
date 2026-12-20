@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# notes.sh — query the AGENTS.nix note projection (lib/agents-notes.nix).
+# notes.sh — query the agent notes on the xs memory bus (topic agent.notes).
 #
 # AGENTS.nix is the compiled home for the decisions, queue and design studies
-# that used to be ARCHITECTURE.md / TODO.md / HANDOFF.md / EXPERIMENTS.md. This
-# script is the human surface over `.?submodules=1#agentsNotes`; the machine surface is
-# `nix eval --json .?submodules=1#agentsNotes.index`.
+# that used to be ARCHITECTURE.md / TODO.md / HANDOFF.md / EXPERIMENTS.md. Notes
+# land on xs through the agent-turns shim (`ops:notes:add`); this script reads
+# them back through `GET /v1/notes` and shapes them with notes-doc.jq. The
+# compiled `.#agentsNotes` surface still exists for docs and checks.
 #
 # Usage: notes.sh list [STATUS] [KIND] [CLAIM] [EVIDENCE] | claims | show ID | near Q [LIMIT]
 #        | lineage ID | host HOST | module PATH | task TASK | doc DOC | search Q
@@ -23,33 +24,43 @@ cd "$REPO"
 MODE="${1:-list}"
 shift 2>/dev/null || true
 
+# The notes live on xs (topic agent.notes). The shim folds every version to the
+# newest and notes-doc.jq builds the same document shape the compiled eval used
+# to give, so every mode below reads unchanged fields.
+. scripts/task/lib/paths.sh
+URL=${XS_TURNS_URL:-https://delphi.cloudforest-kardashev.ts.net:8449}
 err="$(mktemp)"
-trap 'rm -f "$err"' EXIT
+resp="$(mktemp)"
+notes_cache="$(mktemp)"
+trap 'rm -f "$err" "$resp" "$notes_cache"' EXIT
 
-# Through the eval cache: this is the first thing a novel task reads (`near`,
-# `:host`, `:module`), the document is 1 MB, and a full evaluation was 231 ms on
-# delphi where a warm traced read is 17 ms. The value is identical —
-# `checks:kg:iets` includes this attribute.
-# shellcheck source=lib/iets.sh
-. scripts/task/lib/iets.sh
-cache="${XDG_CACHE_HOME:-$HOME/.cache}/nixconfig"
-rev="$(git rev-parse --short HEAD 2>/dev/null || echo untracked)"
-digest="clean"
-if ! git diff HEAD --quiet -- . 2>/dev/null; then
-  digest="$(git diff HEAD -- . 2>/dev/null | sha1sum | cut -c1-12)"
+token=${AGENT_TURNS_TOKEN:-}
+if [ -z "$token" ]; then
+  command -v sops >/dev/null || { echo 'notes: no AGENT_TURNS_TOKEN and sops is not on PATH' >&2; exit 2; }
+  token=$(secret_get '["agent-turns-token"]') ||
+    { echo 'notes: could not read agent-turns-token from sops' >&2; exit 2; }
 fi
-notes_cache="$cache/agents-notes-$rev-$digest.json"
-if [ ! -s "$notes_cache" ]; then
-  mkdir -p "$cache"
-  tmpdata=$(mktemp "$cache/agents-notes.XXXXXX")
-  if ! iets_eval_json .?submodules=1#agentsNotes >"$tmpdata" 2>"$err"; then
-    rm -f "$tmpdata"
-    cat "$err" >&2
-    echo "notes: could not evaluate .?submodules=1#agentsNotes" >&2
-    exit 1
-  fi
-  mv "$tmpdata" "$notes_cache"
-  find "$cache" -maxdepth 1 -name 'agents-notes-*.json' -type f -mtime +7 -delete 2>/dev/null || true
+[ "${#token}" -ge 32 ] || { echo 'notes: the agent-turns token is missing or too short' >&2; exit 2; }
+
+resolve_args=()
+[ -z "${XS_TURNS_RESOLVE:-}" ] || resolve_args=(--resolve "$XS_TURNS_RESOLVE")
+if ! curl -sS --max-time 15 "${resolve_args[@]}" -H "Authorization: Bearer $token" \
+  "$URL/v1/notes" -o "$resp"; then
+  echo "notes: no answer from $URL — check the MagicDNS name and that the shim is up" >&2
+  exit 2
+fi
+case $(head -c 1 "$resp") in
+'{') ;;
+*) echo "notes: the endpoint did not return a JSON object: $(head -c 120 "$resp")" >&2; exit 2 ;;
+esac
+if ! jq -e '.events | type == "array"' "$resp" >/dev/null 2>&1; then
+  echo "notes: the endpoint refused the read: $(jq -r '.error // "no events array"' "$resp" 2>/dev/null || head -c 120 "$resp")" >&2
+  exit 2
+fi
+if ! jq -f scripts/task/notes-doc.jq "$resp" >"$notes_cache" 2>"$err"; then
+  cat "$err" >&2
+  echo 'notes: could not shape the response; is notes-doc.jq intact?' >&2
+  exit 2
 fi
 # shellcheck source=toon-io.sh
 . scripts/task/toon-io.sh

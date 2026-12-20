@@ -815,12 +815,12 @@ lib.genAttrs systems.work (
             touch $out
           '';
 
-      # --- AGENTS.nix notes are traceable or verbose, never terse leaves -----
+      # --- notes are traceable or verbose, never terse leaves ----------------
       agents-notes-schema =
         if !agentsNotesCtl.ok
         then
           builtins.throw ''
-            AGENTS.nix violates the note schema (lib/agents-notes.nix):
+            the note snapshot violates the note ontology (AGENTS.nix, lib/agents-notes.nix):
               ${lib.concatStringsSep "\n  " agentsNotesCtl.issues}
           ''
         else
@@ -832,7 +832,7 @@ lib.genAttrs systems.work (
             ln -s ${../Taskfile.yml} Taskfile.yml
             ln -s ${../taskfiles} taskfiles
             python3 ${../scripts/task/lib/taskfile_graph.py} note-refs --root . < "$refsPath"
-            echo "AGENTS.nix OK: ${toString agentsNotesCtl.counts.total} notes (${toString agentsNotesCtl.counts.open} open, ${toString agentsNotesCtl.counts.leaves} leaves)"
+            echo "notes OK: ${toString agentsNotesCtl.counts.total} notes (${toString agentsNotesCtl.counts.open} open, ${toString agentsNotesCtl.counts.leaves} leaves)"
             touch $out
           '';
 

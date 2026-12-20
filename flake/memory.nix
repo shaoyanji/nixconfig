@@ -14,9 +14,9 @@
     {
       id = "notes";
       role = "lookup-design-record";
-      store = "AGENTS.nix";
+      store = "xs topic agent.notes (snapshot lib/agent-notes/notes.json)";
       authority = "design intent — repo decisions, proposals; never event memory";
-      access = "task ops:notes";
+      access = "task ops:notes / task ops:notes:add";
     }
     {
       id = "kg";

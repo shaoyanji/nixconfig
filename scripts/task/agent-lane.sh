@@ -33,7 +33,7 @@ labels() {
   cat <<'EOF'
 {
   "kg-structure": "what touches what: which docs, skills, hosts or modules relate to a named entity; graph traversal questions",
-  "notes-design": "decisions, proposals, open work, experiments and lineage — why something is the way it is; the AGENTS.nix record",
+  "notes-design": "decisions, proposals, open work, experiments and lineage — why something is the way it is; the xs agent.notes record",
   "qmd-prose": "a concept, runbook or explanation somewhere in docs, skills or other markdown; semantic search over prose",
   "eval-compiled": "a fact with a compiler: inventory, modules, knobs, skill index, epistemics, prose budget — nix eval answers it",
   "ledger-episodic": "what happened or is happening: fleet events, health, sentinel ledger, journald, the xs turn log",

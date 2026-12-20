@@ -35,14 +35,13 @@ cd "$(git rev-parse --show-toplevel)"
 
 MAX="${MAX:-524288}"
 ALLOW="${ALLOW:-}"
-# AGENTS.nix is the one text file that grows by design, and it reached MAX: at
-# 531 KiB in HEAD the 512 KiB gate refused every note, and the per-path ALLOW
-# then admitted the blob permanently. So it answers to its own ceiling, held
-# below MAX and shrink-only: a trim lowers this number in the commit that frees
-# the bytes, nothing raises it. History is the record, not drift, so --history
-# skips AGENTS.nix entirely and leaves the legacy binaries to MAX: only what
+# AGENTS.nix was the one text file that grew by design; the notes moved to xs
+# and the snapshot (`lib/agent-notes/notes.json`) now carries them under MAX.
+# AGENTS.nix keeps its own shrink-only ceiling: a trim lowers this number in the
+# commit that frees the bytes, nothing raises it. History is the record, so
+# --history skips AGENTS.nix and leaves the legacy binaries to MAX: only what
 # lands is bounded.
-AGENTS_CEILING="${AGENTS_CEILING:-511506}"
+AGENTS_CEILING="${AGENTS_CEILING:-8192}"
 self="scripts/task/repo-blobs.sh"
 
 mode=""

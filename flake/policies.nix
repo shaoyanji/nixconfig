@@ -865,7 +865,7 @@
     };
 
     root-markdown-closed = {
-      rule = "No new root-level markdown: a document lives in docs/, in a skill, or as a note in AGENTS.nix.";
+      rule = "No new root-level markdown: a document lives in docs/, in a skill, or as a note on the notes bus (task ops:notes:add).";
       proof = "root *.md listing";
       holds = strayRootMd == [];
       detail = "stray root markdown: ${strayRootMd |> lib.concatStringsSep ", "}";
@@ -919,7 +919,7 @@
     };
 
     no-host-handoff-md = {
-      rule = "No `HANDOFF.md`, `TODO.md`, or `EXPERIMENTS.md` under `hosts/`: per-host deploy notes live in `.agents/deploy/hosts/<h>.md`, decisions in `AGENTS.nix`, and handoffs in xs turns.";
+      rule = "No `HANDOFF.md`, `TODO.md`, or `EXPERIMENTS.md` under `hosts/`: per-host deploy notes live in `.agents/deploy/hosts/<h>.md`, decisions on the notes bus (task ops:notes:add), and handoffs in xs turns.";
       proof = "hosts/** contains no HANDOFF.md, TODO.md, or EXPERIMENTS.md";
       holds = hostHandoffMd == [];
       detail = "disallowed host markdown: ${hostHandoffMd |> lib.concatStringsSep ", "}";

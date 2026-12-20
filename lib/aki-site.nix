@@ -608,14 +608,14 @@
         <p style="margin: 0.75rem 0; color: var(--text-muted);">
           ${toString (builtins.length noteIndex)} notes compiled by
           <code>lib/knowledge-graph.nix</code> from living documents and
-          <code>.agents/skills/*/SKILL.md</code>, plus the narrative notes in
-          <code>AGENTS.nix</code> (decisions, queue, design studies). Each opens
+          <code>.agents/skills/*/SKILL.md</code>, plus the narrative notes on the
+          xs notes bus (<code>agent.notes</code>: decisions, queue, design studies). Each opens
           as a static slice that contains the note's own text — the site renders
           it at build time, so there is no repository link to rot and no second
           copy to drift.
         </p>
         <p style="margin-bottom: 0.75rem;">
-          <button class="tab-btn" url="data/agents-notes.json">Agent notes (AGENTS.nix)</button>
+          <button class="tab-btn" url="data/agents-notes.json">Agent notes (xs agent.notes)</button>
         </p>
 
         <div class="card-grid">
@@ -654,7 +654,7 @@
     };
   };
 
-  # AGENTS.nix notes index + one static slice per note. These are not graph
+  # xs agent.notes index + one static slice per note. These are not graph
   # nodes: the note is the unit, so the page lists it directly and the slice
   # carries its own rendered text (filled by injectNotes at build time).
   agentsNotesJson = builtins.toJSON {
@@ -662,7 +662,7 @@
     "#sidebar-pane" = {innerHTML = sidebarButtons;};
     "#detail-pane" = {
       innerHTML = ''
-        <h2>Agent notes — <code>AGENTS.nix</code></h2>
+        <h2>Agent notes — xs <code>agent.notes</code></h2>
         <p style="margin: 0.75rem 0; color: var(--text-muted);">
           ${toString agentsNotes.counts.total} notes
           (${toString agentsNotes.counts.open} open, ${toString agentsNotes.counts.leaves} leaves)
@@ -884,10 +884,10 @@
     ty = builtins.head sep;
   in "data/kg/${ty}-${nodeSlug id}.json";
 
-  # AGENTS.nix notes are a separate projection from the graph (they have no
+  # xs agent.notes are a separate projection from the graph (they have no
   # repository file to index): decisions, queue items and design studies,
-  # compiled and validated by lib/agents-notes.nix. They use the same
-  # build-time markdown renderer and the same static-slice navigation as a doc.
+  # compiled from the committed snapshot by lib/agents-notes.nix. Same
+  # build-time markdown renderer and static-slice navigation as a doc.
   agentsNotes = import ./agents-notes.nix {inherit lib;};
 
   # Doc and skill nodes carry their own text into their slice: read from the
@@ -930,7 +930,7 @@
     (lib.filter (n: n ? path) noteNodes)
     ++ lib.mapAttrsToList (id: _: {
       slice = "data/agents-notes/${id}.json";
-      path = "AGENTS.nix#${id}";
+      path = "xs:agent.notes#${id}";
       text = agentsNotes.sitePages.${id};
     })
     agentsNotes.notes;

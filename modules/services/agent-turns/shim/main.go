@@ -6,9 +6,12 @@
 //
 //	POST /v1/events   append one agent turn       -> 201 {"id": <frame id>}
 //	GET  /v1/events   query recent turns          -> 200 {"count": n, "events": [...]}
+//	POST /v1/notes    append one agent note       -> 201 {"id": <frame id>}
+//	GET  /v1/notes    latest version of each note -> 200 {"count": n, "events": [...]}
 //	GET  /healthz     liveness, no auth           -> 200 {"ok": true}
 //
-// Everything else is 404 (unknown path) or 405 (update/delete). The store is
+// Turns live on the topic `agent.turns`, notes on `agent.notes`. Everything
+// else is 404 (unknown path) or 405 (update/delete). The store is
 // reached over its Unix socket only; this process never speaks TCP to xs.
 //
 // One token per holder, never one shared token: a revoked agent must not take the
@@ -29,13 +32,23 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"sort"
 	"strconv"
 	"strings"
 	"syscall"
 	"time"
 )
 
-const topic = "agent.turns"
+const (
+	turnTopic = "agent.turns"
+	noteTopic = "agent.notes"
+
+	// A note corpus is a whole graph, not one page: `ops:notes:near` scores every
+	// note, so the unfiltered note read returns the whole folded set (unlike turns,
+	// whose unfiltered read is one page).
+	noteDefaultLimit = 500
+	noteMaxLimit     = 1000
+)
 
 type shim struct {
 	store  *xsStore
@@ -152,6 +165,8 @@ func (s *shim) routes() http.Handler {
 	})
 	mux.HandleFunc("GET /v1/events", s.getEvents)
 	mux.HandleFunc("POST /v1/events", s.postEvent)
+	mux.HandleFunc("GET /v1/notes", s.getNotes)
+	mux.HandleFunc("POST /v1/notes", s.postNote)
 	// Registered for every other method and every path: xs has DELETE, so the
 	// refusal has to be the shim's, not the store's.
 	mux.HandleFunc("PUT /", s.readonly)
@@ -223,7 +238,7 @@ func (s *shim) getEvents(w http.ResponseWriter, r *http.Request) {
 	if filtered {
 		scan = maxScan
 	}
-	frames, err := s.store.last(topic, scan)
+	frames, err := s.store.last(turnTopic, scan)
 	if err != nil {
 		writeJSON(w, http.StatusBadGateway, map[string]any{"error": "store unavailable: " + err.Error()}, nil)
 		return
@@ -269,7 +284,108 @@ func (s *shim) getEvents(w http.ResponseWriter, r *http.Request) {
 	}, nil)
 }
 
+// getNotes folds the note log: the store keeps every version as a frame, and a
+// reader of the corpus wants the newest version of each note. Frames are read
+// oldest first (one scan of up to maxScan), so the fold keeps the newest and
+// orders the result by the newest frame of each note, newest first.
+func (s *shim) getNotes(w http.ResponseWriter, r *http.Request) {
+	if _, err := s.authenticate(r); err != nil {
+		writeJSON(w, http.StatusUnauthorized, map[string]any{"error": err.Error()}, nil)
+		return
+	}
+
+	query := r.URL.Query()
+	limit := noteDefaultLimit
+	if raw := query.Get("limit"); raw != "" {
+		n, err := strconv.Atoi(strings.TrimSpace(raw))
+		if err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]any{"error": "limit must be an integer"}, nil)
+			return
+		}
+		limit = n
+	}
+	if limit < 1 {
+		limit = 1
+	}
+	if limit > noteMaxLimit {
+		limit = noteMaxLimit
+	}
+	wantNote := query.Get("note")
+	wantKind := query.Get("kind")
+	wantStatus := query.Get("status")
+
+	frames, err := s.store.last(noteTopic, maxScan)
+	if err != nil {
+		writeJSON(w, http.StatusBadGateway, map[string]any{"error": "store unavailable: " + err.Error()}, nil)
+		return
+	}
+
+	latest := map[string]map[string]any{}
+	newest := map[string]int{}
+	for i, f := range frames {
+		if f.Hash == nil {
+			continue
+		}
+		entry, err := s.store.content(*f.Hash)
+		if err != nil || entry == nil {
+			continue
+		}
+		if _, hasNote := entry["note"]; !hasNote {
+			// A note frame without its id is not a note; skip rather than fold it
+			// under an empty key.
+			continue
+		}
+		noteID := text(entry["note"])
+		entry["_frame"] = f.ID
+		latest[noteID] = entry
+		newest[noteID] = i
+	}
+
+	ids := make([]string, 0, len(latest))
+	for noteID := range latest {
+		ids = append(ids, noteID)
+	}
+	sort.Slice(ids, func(a, b int) bool { return newest[ids[a]] > newest[ids[b]] })
+
+	events := make([]map[string]any, 0, len(ids))
+	for _, noteID := range ids {
+		entry := latest[noteID]
+		if wantNote != "" && noteID != wantNote {
+			continue
+		}
+		if wantKind != "" && text(entry["kind"]) != wantKind {
+			continue
+		}
+		if wantStatus != "" && text(entry["status"]) != wantStatus {
+			continue
+		}
+		events = append(events, entry)
+	}
+	matches := len(events)
+	if len(events) > limit {
+		events = events[:limit]
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"count":     matches,
+		"scanned":   len(frames),
+		"truncated": len(frames) >= maxScan,
+		"events":    events,
+	}, nil)
+}
+
 func (s *shim) postEvent(w http.ResponseWriter, r *http.Request) {
+	s.postEntry(w, r, turnTopic, validate)
+}
+
+func (s *shim) postNote(w http.ResponseWriter, r *http.Request) {
+	s.postEntry(w, r, noteTopic, validateNote)
+}
+
+// postEntry is the one append path: authenticate, parse, run the kind's schema,
+// dedup by client UUID, and append to that kind's topic. Only the validator and
+// the topic differ between a turn and a note.
+func (s *shim) postEntry(w http.ResponseWriter, r *http.Request, topic string, check func(map[string]any) error) {
 	tokenName, err := s.authenticate(r)
 	if err != nil {
 		writeJSON(w, http.StatusUnauthorized, map[string]any{"error": err.Error()}, nil)
@@ -286,7 +402,7 @@ func (s *shim) postEvent(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()}, nil)
 		return
 	}
-	if err := validate(entry); err != nil {
+	if err := check(entry); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()}, nil)
 		return
 	}
@@ -334,7 +450,7 @@ func (s *shim) postEvent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	log.Printf("append token=%s source=%s client=%s", tokenName, entry["source"], clientUUID)
+	log.Printf("append topic=%s token=%s source=%s client=%s", topic, tokenName, entry["source"], clientUUID)
 	writeJSON(w, http.StatusCreated, map[string]any{
 		"id": frameID, "client_uuid": clientUUID, "duplicate": false,
 	}, nil)

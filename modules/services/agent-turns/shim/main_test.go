@@ -22,8 +22,9 @@ import (
 )
 
 type fakeFrame struct {
-	id   string
-	hash string
+	id    string
+	hash  string
+	topic string
 }
 
 // fakeXS is the slice of xs this shim uses: append, last, cas. It answers in the
@@ -54,20 +55,28 @@ func (f *fakeXS) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case r.Method == "POST" && strings.HasPrefix(r.URL.Path, "/append/"):
 		body, _ := io.ReadAll(r.Body)
+		name := strings.TrimPrefix(r.URL.Path, "/append/")
 		hash := fmt.Sprintf("hash%03d", len(f.frames)+1)
-		f.frames = append(f.frames, fakeFrame{id: fmt.Sprintf("frame%03d", len(f.frames)+1), hash: hash})
+		f.frames = append(f.frames, fakeFrame{id: fmt.Sprintf("frame%03d", len(f.frames)+1), hash: hash, topic: name})
 		f.bodies[hash] = body
 		w.WriteHeader(http.StatusOK)
 		fmt.Fprintf(w, `{"id":%q}`, f.frames[len(f.frames)-1].id)
 	case r.Method == "GET" && strings.HasPrefix(r.URL.Path, "/last/"):
+		name := strings.TrimPrefix(r.URL.Path, "/last/")
 		limit := 50
 		fmt.Sscanf(r.URL.Query().Get("last"), "%d", &limit)
-		start := len(f.frames) - limit
+		matching := make([]fakeFrame, 0, len(f.frames))
+		for _, frame := range f.frames {
+			if frame.topic == name {
+				matching = append(matching, frame)
+			}
+		}
+		start := len(matching) - limit
 		if start < 0 {
 			start = 0
 		}
 		var b strings.Builder
-		for _, frame := range f.frames[start:] {
+		for _, frame := range matching[start:] {
 			fmt.Fprintf(&b, `{"id":%q,"hash":%q}`+"\n", frame.id, frame.hash)
 		}
 		w.Write([]byte(b.String()))
@@ -90,10 +99,14 @@ func (f *fakeXS) seed(t *testing.T, entry map[string]any) {
 	if err != nil {
 		t.Fatalf("canonical: %v", err)
 	}
+	topic := turnTopic
+	if entry["kind"] == "note" || entry["note"] != nil {
+		topic = noteTopic
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	hash := fmt.Sprintf("hash%03d", len(f.frames)+1)
-	f.frames = append(f.frames, fakeFrame{id: fmt.Sprintf("frame%03d", len(f.frames)+1), hash: hash})
+	f.frames = append(f.frames, fakeFrame{id: fmt.Sprintf("frame%03d", len(f.frames)+1), hash: hash, topic: topic})
 	f.bodies[hash] = body
 }
 
@@ -191,6 +204,12 @@ func TestAuthIsRequiredAndRefused(t *testing.T) {
 		if recorder := h.do(t, "POST", "/v1/events", validTurn(uuid(1)), token); recorder.Code != http.StatusUnauthorized {
 			t.Fatalf("%s: POST status %d, want 401", name, recorder.Code)
 		}
+		if recorder := h.do(t, "GET", "/v1/notes", nil, token); recorder.Code != http.StatusUnauthorized {
+			t.Fatalf("%s: notes GET status %d, want 401", name, recorder.Code)
+		}
+		if recorder := h.do(t, "POST", "/v1/notes", validNote(uuid(2)), token); recorder.Code != http.StatusUnauthorized {
+			t.Fatalf("%s: notes POST status %d, want 401", name, recorder.Code)
+		}
 	}
 }
 
@@ -246,6 +265,180 @@ func TestMinimalBody(t *testing.T) {
 	recorder := h.do(t, "POST", "/v1/events", entry, testToken)
 	if recorder.Code != http.StatusCreated {
 		t.Fatalf("status %d body %s, want 201", recorder.Code, recorder.Body.String())
+	}
+}
+
+func validNote(id string) map[string]any {
+	return map[string]any{
+		"id":       id,
+		"ts":       "2026-12-20T10:00:00Z",
+		"source":   "buffY",
+		"kind":     "decision",
+		"note":     "note-shape",
+		"title":    "A note has a stable id and one frame per version",
+		"status":   "PROPOSED",
+		"priority": "P2",
+		"date":     "2026-12-20",
+		"summary":  "The shim validates the note shape and appends each version to agent.notes.",
+		"body":     "line one\nline two\nline three\nline four\nline five\nline six",
+		"refs": map[string]any{
+			"hosts":   []string{"delphi"},
+			"modules": []string{"modules/services/agent-turns/shim/main.go"},
+			"tasks":   []string{"ops:notes:add"},
+			"docs":    []string{"docs/agent-turns.md"},
+		},
+		"links":      []string{"other-note"},
+		"from":       []string{"parent-note"},
+		"supersedes": []string{},
+	}
+}
+
+// TestNoteAppendReplaysAndStaysOnItsTopic: a note is appended to agent.notes,
+// never to agent.turns, and the same client UUID replays instead of appending.
+func TestNoteAppendReplaysAndStaysOnItsTopic(t *testing.T) {
+	h := newHarness(t)
+	entry := validNote(uuid(21))
+	recorder := h.do(t, "POST", "/v1/notes", entry, testToken)
+	if recorder.Code != http.StatusCreated {
+		t.Fatalf("status %d body %s, want 201", recorder.Code, recorder.Body.String())
+	}
+	if len(h.store.frames) != 1 || h.store.frames[0].topic != noteTopic {
+		t.Fatalf("frames %+v, want one on %s", h.store.frames, noteTopic)
+	}
+
+	recorder = h.do(t, "POST", "/v1/notes", entry, testToken)
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("replay status %d, want 200", recorder.Code)
+	}
+	if payload := decode(t, recorder); payload["duplicate"] != true || payload["id"] != "frame001" {
+		t.Fatalf("replay body %v, want duplicate true and frame001", payload)
+	}
+	if len(h.store.frames) != 1 {
+		t.Fatalf("store has %d frames, want 1 after a replay", len(h.store.frames))
+	}
+
+	if events := decode(t, h.do(t, "GET", "/v1/events", nil, testToken)); events["count"] != float64(0) {
+		t.Fatalf("turn read count %v, want 0: a note must not appear in the turn log", events["count"])
+	}
+	if notes := decode(t, h.do(t, "GET", "/v1/notes", nil, testToken)); notes["count"] != float64(1) {
+		t.Fatalf("note read count %v, want 1", notes["count"])
+	}
+}
+
+func TestNoteValidationRefusals(t *testing.T) {
+	cases := []struct {
+		name   string
+		mutate func(map[string]any)
+		want   string
+	}{
+		{"unknown field", func(e map[string]any) { e["extra"] = "x" }, "unknown field(s): extra"},
+		{"missing field", func(e map[string]any) { delete(e, "title") }, "missing field(s): title"},
+		{"bad id", func(e map[string]any) { e["id"] = "not-a-uuid" }, "id must be a client-generated UUID"},
+		{"bad ts", func(e map[string]any) { e["ts"] = "2026-12-20 10:00" }, "ts must be an RFC 3339"},
+		{"bad source", func(e map[string]any) { e["source"] = "bad source!" }, "source must be a short agent name"},
+		{"bad kind", func(e map[string]any) { e["kind"] = "turn" }, "kind must be one of"},
+		{"bad note id", func(e map[string]any) { e["note"] = "Bad_ID" }, "note must match"},
+		{"bad status", func(e map[string]any) { e["status"] = "DONE" }, "status must be one of"},
+		{"empty title", func(e map[string]any) { e["title"] = "  " }, "title must not be empty"},
+		{"title too long", func(e map[string]any) { e["title"] = strings.Repeat("a", 301) }, "title is longer than 300"},
+		{"summary too long", func(e map[string]any) { e["summary"] = strings.Repeat("a", 401) }, "summary is longer than 400"},
+		{"bad priority", func(e map[string]any) { e["priority"] = "P9" }, "priority must be P0-P6 or null"},
+		{"bad date", func(e map[string]any) { e["date"] = "20-12-2026" }, "date must be YYYY-MM-DD or null"},
+		{"priority null is allowed", func(e map[string]any) { e["priority"] = nil }, ""},
+		{"date null is allowed", func(e map[string]any) { e["date"] = nil }, ""},
+		{"refs not an object", func(e map[string]any) { e["refs"] = []string{"delphi"} }, "refs must be an object"},
+		{"refs unknown key", func(e map[string]any) { e["refs"] = map[string]any{"owners": []string{"x"}} }, "refs has unknown key"},
+		{"refs wrong type", func(e map[string]any) { e["refs"] = map[string]any{"hosts": "delphi"} }, "refs.hosts must be a list of strings"},
+		{"from bad id", func(e map[string]any) { e["from"] = []string{"Not Valid"} }, "from entries must match"},
+		{"links wrong type", func(e map[string]any) { e["links"] = "other" }, "links must be a list of note ids"},
+		{"key material in refs", func(e map[string]any) {
+			e["refs"] = map[string]any{"hosts": []string{"ghp_" + strings.Repeat("A", 24)}}
+		}, "contains key material"},
+		// Real notes talk about secrets (sops, api_key); the word heuristic is turns-only.
+		{"credential word is allowed", func(e map[string]any) { e["body"] = "the secret lives in sops; the api_key field is empty" }, ""},
+	}
+	for i, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newHarness(t)
+			entry := validNote(uuid(i + 200))
+			tc.mutate(entry)
+			recorder := h.do(t, "POST", "/v1/notes", entry, testToken)
+			payload := decode(t, recorder)
+			if tc.want == "" {
+				if recorder.Code != http.StatusCreated {
+					t.Fatalf("status %d body %v, want 201", recorder.Code, payload)
+				}
+				return
+			}
+			if recorder.Code != http.StatusBadRequest {
+				t.Fatalf("status %d body %v, want 400", recorder.Code, payload)
+			}
+			if got, _ := payload["error"].(string); !strings.Contains(got, tc.want) {
+				t.Fatalf("error %q, want it to contain %q", got, tc.want)
+			}
+		})
+	}
+}
+
+// TestNotesFoldNewestAndFilter: the corpus read returns one event per note, the
+// newest version of each, newest-updated first, and its filters apply to the
+// newest version only.
+func TestNotesFoldNewestAndFilter(t *testing.T) {
+	h := newHarness(t)
+	seedNote := func(id, note, title, status, kind string) map[string]any {
+		entry := validNote(id)
+		entry["note"] = note
+		entry["title"] = title
+		entry["status"] = status
+		entry["kind"] = kind
+		return entry
+	}
+	h.store.seed(t, seedNote(uuid(301), "same", "First version", "PROPOSED", "decision"))
+	h.store.seed(t, seedNote(uuid(302), "same", "Second version", "ACCEPTED", "decision"))
+	h.store.seed(t, seedNote(uuid(303), "other", "Another note", "OPEN", "open"))
+
+	payload := decode(t, h.do(t, "GET", "/v1/notes", nil, testToken))
+	if payload["count"] != float64(2) {
+		t.Fatalf("count %v, want 2 (two notes from three frames)", payload["count"])
+	}
+	events := payload["events"].([]any)
+	if len(events) != 2 {
+		t.Fatalf("%d events, want 2", len(events))
+	}
+	first := events[0].(map[string]any)
+	if first["note"] != "other" || first["_frame"] != "frame003" {
+		t.Fatalf("first event %v, want the newest-updated note (other, frame003)", first)
+	}
+	second := events[1].(map[string]any)
+	if second["title"] != "Second version" || second["_frame"] != "frame002" {
+		t.Fatalf("second event %v, want the newest version of 'same' (frame002)", second)
+	}
+
+	byNote := decode(t, h.do(t, "GET", "/v1/notes?note=same", nil, testToken))
+	if byNote["count"] != float64(1) {
+		t.Fatalf("note filter count %v, want 1", byNote["count"])
+	}
+	if got := byNote["events"].([]any)[0].(map[string]any)["title"]; got != "Second version" {
+		t.Fatalf("note filter returned %v, want the newest version", got)
+	}
+
+	// A filter applies to the folded (newest) version: the older PROPOSED version
+	// of 'same' must not match a PROPOSED query.
+	byStatus := decode(t, h.do(t, "GET", "/v1/notes?status=PROPOSED", nil, testToken))
+	if byStatus["count"] != float64(0) {
+		t.Fatalf("status filter count %v, want 0", byStatus["count"])
+	}
+	byKind := decode(t, h.do(t, "GET", "/v1/notes?kind=open", nil, testToken))
+	if byKind["count"] != float64(1) {
+		t.Fatalf("kind filter count %v, want 1", byKind["count"])
+	}
+
+	limited := decode(t, h.do(t, "GET", "/v1/notes?limit=1", nil, testToken))
+	if limited["count"] != float64(2) || len(limited["events"].([]any)) != 1 {
+		t.Fatalf("limit=1 count %v len %d, want 2 and 1", limited["count"], len(limited["events"].([]any)))
+	}
+	if recorder := h.do(t, "GET", "/v1/notes?limit=abc", nil, testToken); recorder.Code != http.StatusBadRequest {
+		t.Fatalf("limit=abc status %d, want 400", recorder.Code)
 	}
 }
 

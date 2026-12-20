@@ -87,6 +87,8 @@ sops -d modules/secrets.yaml | yq -r '.["agent-turns-token-netbook"]' |
 | :--- | :--- |
 | `POST /v1/events` | `201` + `{"id": <frame id>}`; `200` + stored id when that client UUID already exists |
 | `GET /v1/events?repo=&subject=&source=&limit=` | `200` + `{"count","scanned","truncated","events"}`, newest first, `limit` 1–200 (default 50) |
+| `POST /v1/notes` | `201` + `{"id": <frame id>}` on topic `agent.notes`; same client-UUID replay rule |
+| `GET /v1/notes?note=&kind=&status=&limit=` | `200`, newest version of each note, newest-updated first, `limit` 1–1000 (default 500) |
 | `GET /healthz` | `200` + `{"ok":true}`, no auth |
 | anything else with `PUT`/`PATCH`/`DELETE` | `405` + `Allow: GET, POST` |
 
@@ -103,6 +105,14 @@ claim about the last fifty entries. `count` is every match, `scanned` the frames
 read, and `truncated: true` says the scan hit its cap and older matches may exist.
 Until 2026-11-03 the filter ran over the page instead, and `?subject=…` answered
 `count: 0` for a subject that was in the store — measured against a 113-turn log.
+
+Notes share the append contract on topic `agent.notes`: a frame carries `note`
+(the stable id), `kind`, `title`, `status`, `summary`, `body`, `refs`, `links`,
+`from` and `supersedes`; `id` stays the client UUID, so one frame is one version
+and a replay stores nothing twice. `GET /v1/notes` folds the log to the newest
+version of each note. `scripts/task/notes-doc.jq` shapes that set like `.#agentsNotes`, so `ops:notes:*`
+reads the same fields; `ops:notes:add` writes one. Nix reads the committed snapshot
+`lib/agent-notes/notes.json` (`ops:notes:snapshot`); `validateNote` is the schema.
 
 A person without a shell reads the same log over Gemini:
 `gemini://delphi.cloudforest-kardashev.ts.net:1966/turns/` — newest turns, a
@@ -127,37 +137,30 @@ in `modules/services/turns-dashboard/main.go`.
 
 ## The tree reads the log as a snapshot, not a fetch
 
-Nix cannot read this endpoint, and the two reasons are worth stating because the
-obvious fix (a pinned URL, `nurl`-style) does not work. `builtins.fetchurl` sends
-no headers, so the bearer token cannot be presented; and a build sandbox has no
-network, so an eval-time fetch is unavailable exactly where a build needs it. The
-public mount is read-only and answers `404` for `/api/turns.json`.
+Nix cannot read this endpoint: `builtins.fetchurl` sends no headers (so no
+bearer), and a build sandbox has no network. The public mount is read-only and
+answers `404` for `/api/turns.json`.
 
 What works is a file with a pin: `task agents:turns:snapshot` writes
-`lib/agent-turns/turns.json` from the newest frames, and `pin` is the sha256 of
-the sorted frame ids, which `lib/agent-turns.nix` recomputes at eval. A hand edit
-of an id fails `nix eval .#agentsNotes.agentTurns.pin.ok` instead of quietly
-changing the graph; a refresh that would drop a frame the committed file already holds is
-refused, since the ledger only grows. `lib/agent-turns.nix` then appends the
-frames to the note index with `//` as `turn-<id8>` entries whose `kind` is
-`turn` — visible as turns, never mistakable for an authored note, and outside the
-note schema that validates what a person wrote.
+`lib/agent-turns/turns.json`, and `pin` is the sha256 of its sorted frame ids,
+recomputed at eval — a hand edit fails `nix eval .#agentsNotes.agentTurns.pin.ok`,
+and a refresh that would drop a committed frame is refused (the ledger only
+grows). `lib/agent-turns.nix` appends the frames to the note index as
+`turn-<id8>` entries whose `kind` is `turn`, outside the note schema.
 
-`checks:intents` reads this file as its witness, so the refresh is also what
-makes its source-coverage claim true: a lane that posts after `generated` is
-invisible to the gate and green by absence (AGENTS.nix
-`intents-witness-is-a-frozen-snapshot`). `generated` is the only age signal, and
-no gate reads it — refresh before trusting the coverage, not after a red.
+`checks:intents` reads this file as its witness: a lane that posts after
+`generated` is invisible to the gate and green by absence (AGENTS.nix
+`intents-witness-is-a-frozen-snapshot`). `generated` is the only age signal and
+no gate reads it; refresh before trusting the coverage.
 
 The postgres projection is `task agents:turns:fuse`: `insert … on conflict do
-nothing` for `turn`, `turn_claim` and `turn_file`, and `note` when `NOTES=` names
-a saved `.#agentsNotes.index`. Re-running is a no-op, which is what makes the copy
-safe to schedule.
+nothing` for `turn`, `turn_claim`, `turn_file`, and `note` when `NOTES=` names
+a saved `.#agentsNotes.index`. Re-running is a no-op.
 
-The read side (`agents:xs:list`) adds the one rule the shim cannot know: an
+The read side (`agents:xs:list`) adds the rule the shim cannot know: an
 `in_progress` whose newest entry is older than `STALE_DAYS` (7) is **stale** —
-printed, and not a failed check, because an agent that died mid-turn must not red
-the gate forever.
+printed, not a failed check: an agent that died mid-turn must not red the gate
+forever.
 
 ## Query: `Q=` is the grep, TOON is the shape
 
@@ -297,22 +300,15 @@ in nginx points at it. From the open internet the port is closed.
 ## Posting through a resolver that cannot see the tailnet
 
 Measured on lumi 2026-11-29: `/etc/resolv.conf` is `8.8.8.8` and tailscaled runs
-with `--accept-dns` off, so no `.ts.net` name resolves system-wide and every
-turn posted from that host queued forever — the offline fallback, meant for a
-dead endpoint, had become the only path on a live one. The system-level fix is
-not obviously safe: `tailscale set --accept-dns=true` rewrites `resolv.conf` to
-the tailnet resolvers, and a host whose only DNS then depends on frieren being
-up has traded a coordination failure for an availability one.
-
-The poster's answer is narrower (`b522fd7b`): a curl exit 6 makes
-`xs-turn-post.sh` resolve the endpoint host through `100.100.100.100` — the
-tailscale client answers MagicDNS there regardless of `resolv.conf` — and retry
-once, pinned with `--resolve` so TLS still verifies the hostname. An explicit
-`XS_TURNS_RESOLVE="host:port:ip"` override wins over the fallback; a missing
-`nslookup` or an empty answer degrades to the original queue path. The read
-side (`xs-turn-list.sh`, `xs-notify.sh`) does not have the fallback, so a
-filtered read on such a host still needs the override — the write path was the
-one that corrupts the ledger when it silently never lands.
+`--accept-dns` off, so no `.ts.net` name resolves and every turn posted from
+that host queued forever. `tailscale set --accept-dns=true` rewrites
+`resolv.conf` and couples every lookup to frieren being up, so the poster's fix
+is narrower (`b522fd7b`): a curl exit 6 makes `xs-turn-post.sh` resolve the
+endpoint host through `100.100.100.100` (MagicDNS answers there regardless of
+`resolv.conf`) and retry once with `--resolve`, so TLS still verifies the
+hostname. `XS_TURNS_RESOLVE="host:port:ip"` overrides; a missing `nslookup` or
+an empty answer degrades to the queue path. The read side (`xs-turn-list.sh`,
+`xs-notify.sh`, `notes.sh`) has no fallback, so it needs the override there.
 
 ## Export, restore, rollback
 
@@ -380,19 +376,14 @@ checkout fast-forwards to `origin/main` clean, and the five bounded gates
 `checks:policies`) pass at every HEAD they were run against — the 14:01 sweep at
 `ae05835a` is the record (`fleet-ff-ae05835a-gates-green-2026-11-29` in
 `AGENTS.nix`). A gate-verification lane that closes green with no diff is
-therefore a correct closure, not missing work: the lane exists to catch the
-failure, and the steady state is its absence.
+therefore a correct closure: the lane exists to catch the failure, and the
+steady state is its absence. Two consequences:
 
-Two consequences for whoever reads the ledger next:
-
-- A `done` turn naming commit + gate at a green HEAD is complete evidence.
-  Re-running the same gates an hour later with no intervening push is churn,
-  not rigor — the regeneration of these lanes is steward noise unless a commit
-  landed in between.
-- The nix-comment census exactly at its ceiling (6039/6039 at the time of
-  writing) is the shrink-only ratchet's designed end state, not pressure: act
-  only when a count is strictly above its ceiling, and never raise the ceiling
-  (`census-ratchet-steady-state` in `AGENTS.nix`).
+- A `done` turn naming commit + gate at a green HEAD is complete evidence;
+  re-running the same gates an hour later with no intervening push is churn.
+- The nix-comment census at its ceiling is the shrink-only ratchet's designed
+  end state, not pressure: act only when the count is strictly above it, and
+  never raise the ceiling (`census-ratchet-steady-state` in `AGENTS.nix`).
 
 ## Open decisions
 

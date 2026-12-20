@@ -850,15 +850,16 @@ tasks:
             "nix eval --json .#agentSkills.count"
 
   ops:notes:
-    desc: List AGENTS.nix notes or find the ones near an intent (STATUS=, KIND=, CLAIM=, EVIDENCE=)
+    desc: List agent notes from the xs memory bus or find the ones near an intent (STATUS=, KIND=, CLAIM=, EVIDENCE=)
     summary: >
-      The human surface over `.?submodules=1#agentsNotes` (lib/agents-notes.nix). No args
-      lists every note in TOON; FORMAT=text prints a table. STATUS=, KIND=, CLAIM= and EVIDENCE= filter; FORMAT=json
-      emits records, FORMAT=line one `k=v` line.
-      A note with refs is distilled, a leaf carries its intent in prose. Starting something
-      not in the repo yet? `ops:notes:near Q=<intent>` ranks notes against it with each one's
-      lineage. Follow .agents/SCHEMA.md: a note graduates by gaining
-      `refs.modules` and its gate task, never by becoming a markdown file.
+      The human surface over the xs topic `agent.notes` (read through the
+      agent-turns shim; notes-doc.jq shapes it like `.#agentsNotes`). No args
+      lists every note in TOON; FORMAT=text prints a table. STATUS=, KIND=,
+      CLAIM= and EVIDENCE= filter; FORMAT=json emits records, FORMAT=line one
+      `k=v` line. A note with refs is distilled, a leaf carries its intent in
+      prose. Starting something new? `ops:notes:near Q=<intent>` ranks notes
+      against it with lineage. Follow .agents/SCHEMA.md: a note graduates by
+      gaining `refs.modules` and its gate task, never a markdown file.
     cmds:
       - FORMAT={{.FORMAT | default "toon" | shellQuote}} bash scripts/task/notes.sh list {{.STATUS | default "" | shellQuote}} {{.KIND | default "" | shellQuote}} {{.CLAIM | default "" | shellQuote}} {{.EVIDENCE | default "" | shellQuote}}
 
@@ -874,9 +875,10 @@ tasks:
       - FORMAT={{.FORMAT | default "toon" | shellQuote}} bash scripts/task/notes.sh claims
 
   ops:notes:show:
-    desc: Print one AGENTS.nix note (ID= required)
+    desc: Print one agent note from xs (ID= required)
     summary: >
-      ID is required (see `task ops:notes`). Prints the status, summary, the
+      ID is required (see `task ops:notes`). Reads the newest version from
+      `agent.notes` through the shim and prints the status, summary, the
       hosts/modules/tasks/docs it affects, related notes and the body.
       FORMAT=json emits the note object.
     cmds:
@@ -914,9 +916,9 @@ tasks:
       keyword: tokenised, stopwords dropped, each note scored on
       id/title/summary/refs (strong) plus a body substring (weak). Every hit prints
       `match n/total` and its lineage + refs, so "has this been tried?" arrives with
-      the note it came from and the task that proves it. LIMIT= defaults to 8;
-      FORMAT=json emits the ranking. The cache key includes HEAD and the working
-      tree diff. An empty result means no note matches this intent.
+      the note it came from and the task that proves it. Reads every note from the
+      xs topic `agent.notes` via the shim. LIMIT= defaults to 8; FORMAT=json emits
+      the ranking. An empty result means no note matches this intent.
     requires:
       vars: [Q]
     cmds:
@@ -950,12 +952,62 @@ tasks:
       - FORMAT={{.FORMAT | default "toon" | shellQuote}} bash scripts/task/notes.sh doc {{.DOC | shellQuote}}
 
   ops:notes:search:
-    desc: Full-text search over AGENTS.nix notes (Q= required)
+    desc: Full-text search over agent notes (Q= required)
     summary: >
       Case-insensitive substring match over id, title, summary and body. Use it
       for "why did we decide X"; use `ops:notes:host` / `:module` for structure.
     cmds:
       - FORMAT={{.FORMAT | default "toon" | shellQuote}} bash scripts/task/notes.sh search {{.Q | default "" | shellQuote}}
+
+  ops:notes:add:
+    desc: "Post one agent note to the xs memory bus (KIND, NOTE, TITLE, SUMMARY - no JSON)"
+    summary: >
+      Renders scripts/task/xs-note.jq and posts it to `/v1/notes` (topic
+      `agent.notes`) via the shim, filling id, ts, source. Needs NOTE=<note id>,
+      KIND=decision|proposal|open|experiment|handoff|reference, TITLE and
+      SUMMARY; optional BODY, STATUS (PROPOSED), PRIORITY (P0-P6), DATE
+      (YYYY-MM-DD), HOSTS/MODULES/TASKS/DOCS/LINKS/FROM/SUPERSEDES
+      (comma-separated), ID (retry), TS, SOURCE. One frame per version; read
+      `ops:notes:show` for the newest. An unreachable endpoint queues it; the
+      next post replays it. Exit 2 = bad input, 3 = no token, 4 = transport
+      (now queued), 5 = rejected.
+    requires:
+      vars: [KIND, NOTE, TITLE, SUMMARY]
+    env:
+      KIND: "{{.KIND}}"
+      NOTE: "{{.NOTE}}"
+      TITLE: "{{.TITLE}}"
+      SUMMARY: "{{.SUMMARY}}"
+      BODY: "{{.BODY | default \"\"}}"
+      STATUS: "{{.STATUS | default \"PROPOSED\"}}"
+      PRIORITY: "{{.PRIORITY | default \"\"}}"
+      DATE: "{{.DATE | default \"\"}}"
+      SOURCE: "{{.SOURCE | default \"\"}}"
+      HOSTS: "{{.HOSTS | default \"\"}}"
+      MODULES: "{{.MODULES | default \"\"}}"
+      TASKS: "{{.TASKS | default \"\"}}"
+      DOCS: "{{.DOCS | default \"\"}}"
+      LINKS: "{{.LINKS | default \"\"}}"
+      FROM: "{{.FROM | default \"\"}}"
+      SUPERSEDES: "{{.SUPERSEDES | default \"\"}}"
+      ID: "{{.ID | default \"\"}}"
+      TS: "{{.TS | default \"\"}}"
+    cmds:
+      - bash scripts/task/notes-add.sh
+
+  ops:notes:snapshot:
+    desc: "Refresh lib/agent-notes/notes.json from the xs agent.notes topic"
+    summary: >
+      Reads `GET /v1/notes` from the agent-turns shim and writes the committed
+      snapshot Nix reads (`lib/agent-notes/notes.json`): the newest version of
+      each note plus the pin (sha256 of the sorted frame ids), verified at eval
+      by `lib/agents-notes.nix`. Refuses a read that loses a note id that was in
+      the old snapshot (the log is append-only). OUT= retargets the file,
+      XS_TURNS_URL= and AGENT_TURNS_TOKEN= override the endpoint and bearer.
+      Exit 0 = written or unchanged, 1 = a note came back missing, 2 = no token
+      or a bad response.
+    cmds:
+      - bash scripts/task/notes-snapshot.sh
 
   ops:qmd:sync:eisen:
     desc: Offload and synchronize QMD vector embeddings to Eisen via Wake-on-LAN

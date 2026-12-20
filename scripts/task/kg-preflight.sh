@@ -73,9 +73,9 @@ anchor_for() {
       printf 'doc:%s' "$f"
       ;;
     # The retired root narratives are one-line stubs and not graph nodes; the
-    # content lives in AGENTS.nix, which is a separate projection (`ops:notes`).
+    # content lives on the notes bus, a separate projection (`ops:notes`).
     ARCHITECTURE.md | TODO.md | HANDOFF.md | EXPERIMENTS.md) printf 'NOTES-WIDE' ;;
-    AGENTS.nix | lib/agents-notes.nix) printf 'NOTES-WIDE' ;;
+    AGENTS.nix | lib/agents-notes.nix | lib/agent-notes/*) printf 'NOTES-WIDE' ;;
     inventory.toml | lib/knowledge-graph.nix) printf 'GRAPH-WIDE' ;;
   esac
 }
@@ -108,7 +108,7 @@ for f in "${files[@]}"; do
     continue
   fi
   if [ "$anchor" = "NOTES-WIDE" ]; then
-    printf '  %-46s notes-wide — %s feeds the AGENTS.nix projection; query `task ops:notes`\n' "$f" "$f"
+    printf '  %-46s notes-wide — %s feeds the notes projection; query `task ops:notes`\n' "$f" "$f"
     continue
   fi
   if [ -z "$anchor" ] || ! node_exists "$anchor"; then

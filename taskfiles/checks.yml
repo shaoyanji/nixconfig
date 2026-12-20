@@ -623,7 +623,7 @@ tasks:
   checks:egress:identity:
     desc: "[gate] an egress identity is recorded as an AS, never as an address"
     summary: >
-      Reads the `egress-architecture` note and refuses any public IPv4 in it.
+      Reads the `egress-architecture` note snapshot and refuses any public IPv4 in it.
       The address is a lease: `local` moved 79.215.107.59 -> 93.217.87.153
       between two readings without the lane changing, so a record that pins an
       address silently misinforms whoever trusts it next. Loopback, RFC1918 and
@@ -637,8 +637,8 @@ tasks:
     desc: "Regression fixture for checks:egress:identity (the note's past text)"
     summary: >
       Four cases: the note as it stood at 4e699181 must exit 1 naming
-      79.215.107.59, the corrected AS-only note must exit 0, the live AGENTS.nix
-      must exit 0, and a file without the note must exit 2.
+      79.215.107.59, the corrected AS-only note must exit 0, the live note
+      snapshot must exit 0, and a file without the note must exit 2.
     cmds:
       - bash tests/egress-identity/run.sh
 
@@ -4194,12 +4194,13 @@ tasks:
       - bash tests/docs-egress/run.sh
 
   checks:notes:
-    desc: "[gate] AGENTS.nix answers to the note schema in the sweep, not only in a flake check"
+    desc: "[gate] Note snapshot answers to the AGENTS.nix ontology and the Go shim schema"
     summary: >
-      scripts/task/agents-notes-check.sh reads the compiled issues and byTask
-      index from .#agentsNotes. Both this gate and checks.<system>.agents-notes-schema
-      use lib/agents-notes.nix for schema checks and the Taskfile graph to
-      resolve task names, aliases and wildcard instances. Exit 0 clean, 1 issues,
-      2 cannot evaluate.
+      scripts/task/agents-notes-check.sh reads the compiled issues, byTask index
+      and ontology from .#agentsNotes. Both this gate and
+      checks.<system>.agents-notes-schema use lib/agents-notes.nix for schema,
+      Taskfile graph for task refs, and this gate also compares the ontology
+      constants with shim/validate.go so runtime and record cannot drift.
+      Exit 0 clean, 1 issues, 2 cannot evaluate.
     cmds:
       - bash scripts/task/agents-notes-check.sh

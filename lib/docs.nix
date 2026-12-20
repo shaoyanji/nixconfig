@@ -4,7 +4,7 @@
   inventory,
   # Parsed modules.toml. Pass it from the flake so the file is read once.
   modules ? builtins.fromTOML (builtins.readFile ../modules.toml),
-  # AGENTS.nix -> rendered note pages (lib/agents-notes.nix). Passed in so this
+  # note snapshot -> rendered note pages (lib/agents-notes.nix). Passed in so this
   # module stays a pure renderer of compiled data.
   notes ? {},
   # flake/module-sets.nix. The chain table beside it in AGENTS.md was a second

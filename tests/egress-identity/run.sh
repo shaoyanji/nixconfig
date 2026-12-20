@@ -46,12 +46,12 @@ else
   fail=1
 fi
 
-out="$(bash "$gate" "$repo/AGENTS.nix" 2>&1)"
+out="$(bash "$gate" "$repo/lib/agent-notes/notes.json" 2>&1)"
 rc=$?
 if [ "$rc" -eq 0 ]; then
-  echo "ok   live AGENTS.nix accepted, exit 0"
+  echo "ok   live note snapshot accepted, exit 0"
 else
-  echo "FAIL live AGENTS.nix: rc=$rc — expected exit 0"
+  echo "FAIL live note snapshot: rc=$rc — expected exit 0"
   printf '%s\n' "$out" | tail -6
   fail=1
 fi

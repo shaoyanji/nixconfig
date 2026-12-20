@@ -13,7 +13,7 @@ Machine-enforced where possible:
 | Every tracked `.toml` parses | `task checks:toml:lint` |
 | Generated docs are never committed | `.gitignore` + review — `.#artifacts.docs` is a store path (`docs/history/pipeline-audit-2026-10.md`) |
 | Task graph (duplicate keys, dangling refs, include cycles, name parity) | `task checks:tasks` |
-| AGENTS.nix notes: status vocabulary, resolvable refs, leaf intent | `lib/agents-notes.nix` → `checks.<system>.agents-notes-schema` |
+| Note ontology + snapshot: kinds, statuses, limits, lineage, resolvable refs | `AGENTS.nix` + `lib/agents-notes.nix` → `checks.<system>.agents-notes-schema` |
 | Everything else here | review; `task ops:docs:budget` prints the counts |
 
 ---
@@ -26,7 +26,7 @@ Machine-enforced where possible:
 | Optional profiles / services / knobs | `modules.toml` | `.#artifacts.docs` → `modules-registry.md` |
 | What is executable | `taskfiles/*.yml` | `AGENTS.md`, skills |
 | What a host runs | `hosts/<host>/*.nix` | `MANUAL.md` (service map) |
-| Why a design exists, and what is still open | `AGENTS.nix` notes (`task ops:notes`) | `.#agentsNotes`, `.#artifacts.docs` |
+| Why a design exists, and what is still open | xs topic `agent.notes` (`task ops:notes`) | `.#agentsNotes`, `.#artifacts.docs` |
 | What happened | the agent turn log (xs) — `task agents:xs:list Q="…"` reads it, `agents:xs:post` writes it | commit messages |
 | How to operate | `MANUAL.md`, `.agents/deploy/` | skills |
 | How an agent should route | `AGENTS.md`, `.agents/README.md` | skills |
@@ -79,7 +79,7 @@ a skill instead of the manual.
 | Class | Files | Budget | Contains |
 | :--- | :--- | ---: | :--- |
 | **Manual** | `AGENTS.md`, `MANUAL.md` | 80 / 200 lines | routing, invariants, operator procedure |
-| **Notes** | `AGENTS.nix` | data file | decisions, proposals, open work, design studies: status + refs + a distilled body (≤30 lines), or a leaf with verbose intent |
+| **Notes** | xs topic `agent.notes` (snapshot `lib/agent-notes/notes.json`) | append-only frames | decisions, proposals, open work, design studies: status + refs + a distilled body (≤30 lines), or a leaf with verbose intent |
 | **Stubs** | `ARCHITECTURE.md`, `TODO.md`, `HANDOFF.md`, `EXPERIMENTS.md` | 10 lines | a pointer to `AGENTS.nix`; content creeping back fails `docs-budget`; none under `hosts/` [[flake/policies.nix#no-host-handoff-md]] |
 | **Runbook** | `.agents/deploy/**`, `docs/*.md` | 400 lines | repeatable procedure; unique basenames [[flake/policies.nix#no-duplicate-doc-names]] |
 | **Skill** | `.agents/skills/*/SKILL.md` | 400 lines | routing + procedure; references ≤100 lines [[flake/policies.nix#skill-references-bounded]], no runtime duplicates [[flake/policies.nix#no-duplicate-skills]] |
@@ -163,7 +163,7 @@ task ops:skills:check
 ## 5. Experiment lifecycle, and its lineage
 
 ```
-idea → AGENTS.nix note (kind = experiment, status = PROPOSED; leaf → verbose intent)
+idea → xs note, `task ops:notes:add` (kind = experiment, status = PROPOSED; leaf → verbose intent)
      → kind = proposal + priority (status ACCEPTED)
      → module + host wiring + check (status IN FLIGHT → DELIVERED, refs.modules)
      → the note stays as the design record; the landing is one xs turn
@@ -213,8 +213,10 @@ Read the answer by status, not by relevance alone:
 - `PROPOSED` **leaf** — an idea that owes a commit; promote or reject it rather
   than adding a second leaf beside it.
 
-Authoring contract, field rules, and verification live in `lib/agents-notes.nix`
-and `checks.<system>.agents-notes-schema` (`task checks:notes`).
+Authoring contract, field rules, and verification live in `AGENTS.nix` (the
+ontology), `lib/agents-notes.nix` and `checks.<system>.agents-notes-schema`
+(`task checks:notes`). Write a note with `task ops:notes:add`; `task
+ops:notes:snapshot` refreshes the committed snapshot Nix reads.
 
 ## 6. Anti-pollution checklist (before adding a paragraph)
 
@@ -223,7 +225,7 @@ and `checks.<system>.agents-notes-schema` (`task checks:notes`).
 - Is this history? Then it is a turn: `task agents:xs:post` records it and the full
   text stays in the commit that wrote it. `docs/history/` is for superseded
   narrative, not for the record of what landed.
-- Is this a proposal or open work? An `AGENTS.nix` note with an exit criterion
+- Is this a proposal or open work? A note on the notes bus (`task ops:notes:add`) with an exit criterion
   and refs to the nodes it affects (or a verbose leaf if none exist yet).
 - Does it grow out of something that already exists? Add `from`. An idea with no
   ancestry is indistinguishable from one nobody checked, and gets re-litigated.
@@ -242,7 +244,7 @@ and `checks.<system>.agents-notes-schema` (`task checks:notes`).
    active generation.
 2. **Home Manager installs `~/Taskfile.yml`** from `modules/user/task-shim.yml` for fleet users.
    Keep it a pure forwarder to the checkout and verify with `task checks:task-shim:test`
-   (`AGENTS.nix` note `taskfile-plane-handmade`).
+   (note `taskfile-plane-handmade`).
 3. **Guidance is materialized:** `~/.agents/` holds skills, README and schema. Read deploy notes
    in the checkout under `.agents/deploy/`. The host card is
    `.#homeAgents.<host>` (`lib/home-agents.nix`), linked to `~/AGENTS.md` by activation.

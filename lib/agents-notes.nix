@@ -1,33 +1,32 @@
-# lib/agents-notes.nix — compile AGENTS.nix into a validated note index.
+# lib/agents-notes.nix — compile the xs note snapshot (AGENTS.nix is the ontology).
 {
   lib,
   inventory ? null,
-  notes ? import ../AGENTS.nix,
+  ontology ? import ../AGENTS.nix,
+  snapshot ? ./agent-notes/notes.json,
   claimOf ? (import ../flake/epistemics.nix {inherit lib;}).noteClaims,
   turns ? {},
 }: let
   root = ../.;
-  raw = notes.notes or {};
+  doc = snapshot |> builtins.readFile |> builtins.fromJSON;
+  noteOnto = ontology.note;
+  raw = lib.listToAttrs (map (n: {
+    name = n.note;
+    value = n;
+  }) (doc.notes or []));
 
-  kinds = ["decision" "proposal" "open" "experiment" "handoff" "reference"];
+  kinds = noteOnto.kinds;
   forNames = f: names: lib.genAttrs names f;
-  statuses = [
-    "PROPOSED"
-    "ACCEPTED"
-    "IN FLIGHT"
-    "DELIVERED"
-    "CLOSED"
-    "SUPERSEDED"
-    "REJECTED"
-    "BLOCKED"
-    "OPEN"
-  ];
-  priorities = ["P0" "P1" "P2" "P3" "P4" "P5" "P6"];
-  openStatuses = ["PROPOSED" "ACCEPTED" "IN FLIGHT" "BLOCKED" "OPEN"];
+  statuses = noteOnto.statuses;
+  priorities = noteOnto.priorities;
+  openStatuses = noteOnto.openStatuses;
+  summaryLimit = noteOnto.summaryLimit;
+  traceableLines = noteOnto.bodyLines.traceable;
+  leafLines = noteOnto.bodyLines.leaf;
 
   rel = p: root + "/${p}";
   exists = p: p |> rel |> builtins.pathExists;
-  idOk = id: builtins.match "[a-z0-9][a-z0-9-]*" id != null;
+  idOk = id: builtins.match noteOnto.id id != null;
 
   refsOf = n: let
     r = n.refs or {};
@@ -89,8 +88,8 @@
     ++ lib.optional (summaryOf n == "") "${id}: missing summary"
     ++ lib.optional (claimOf != {} && claimKindOf n == null)
     "${id}: kind '${n.kind or ""}' has no claim kind in flake/epistemics.nix noteClaims"
-    ++ lib.optional (builtins.stringLength (summaryOf n) > 400)
-    "${id}: summary is longer than 400 chars (move detail to body)"
+    ++ lib.optional (builtins.stringLength (summaryOf n) > summaryLimit)
+    "${id}: summary is longer than ${toString summaryLimit} chars (move detail to body)"
     ++ (n |> unknownHosts |> map (h: "${id}: refs.hosts names unknown host '${h}'"))
     ++ (n |> modulesOf |> missing |> map (p: "${id}: refs.modules path does not exist: ${p}"))
     ++ (n |> docsOf |> missing |> map (p: "${id}: refs.docs path does not exist: ${p}"))
@@ -128,11 +127,11 @@
     ++ (
       if hasRefs n
       then
-        lib.optional (bodyLines n > 30)
-        "${id}: body is ${toString (bodyLines n)} lines; a traceable note is distilled (<=30) — link the code and summarise, or keep it as a leaf"
+        lib.optional (bodyLines n > traceableLines)
+        "${id}: body is ${toString (bodyLines n)} lines; a traceable note is distilled (<=${toString traceableLines}) — link the code and summarise, or keep it as a leaf"
       else
-        lib.optional (bodyLines n < 6)
-        "${id}: leaf note (no refs) needs a verbose body (>=6 lines) explaining the intent"
+        lib.optional (bodyLines n < leafLines)
+        "${id}: leaf note (no refs) needs a verbose body (>=${toString leafLines} lines) explaining the intent"
     );
 
   # Transitive ancestry, seeded with the DIRECT parents so a cycle is observable
@@ -208,7 +207,37 @@
         ) "${id}: SUPERSEDED but no note supersedes it — add `supersedes = [\"${id}\"]` to the replacement so the record is not a dead end"
     );
 
-  issues = (noteIds |> lib.concatMap (id: issuesFor id raw.${id})) ++ graphIssues;
+  snapshotFrames = (doc.notes or []) |> map (n: n.frame or "");
+  pinExpected =
+    ((snapshotFrames |> lib.sort (a: b: a < b)) |> lib.concatStringsSep "\n")
+    + "\n"
+    |> builtins.hashString "sha256";
+  pinRecorded = doc.pin or "";
+  snapshotIssues =
+    lib.optional (pinRecorded == "" || pinRecorded != pinExpected)
+    "lib/agent-notes/notes.json pin is ${
+      if pinRecorded == ""
+      then "missing"
+      else pinRecorded
+    } but the note frames hash to ${pinExpected} — refresh with task ops:notes:snapshot"
+    ++ lib.optional (
+      (doc.count or null) != null && doc.count != (doc.notes or [] |> builtins.length)
+    ) "lib/agent-notes/notes.json count does not match its notes array — refresh with task ops:notes:snapshot";
+  ontologyIssues =
+    lib.optional (noteOnto.claim != claimOf)
+    "AGENTS.nix note.claim differs from flake/epistemics.nix noteClaims — update the ontology or the claim table so they agree";
+
+  issues = snapshotIssues ++ ontologyIssues ++ (noteIds |> lib.concatMap (id: issuesFor id raw.${id})) ++ graphIssues;
+
+  snapshotInfo = {
+    generated = doc.generated or null;
+    count = builtins.length (doc.notes or []);
+    pin = {
+      recorded = pinRecorded;
+      expected = pinExpected;
+      ok = pinRecorded != "" && pinRecorded == pinExpected;
+    };
+  };
 
   byStatus = status: entryList |> builtins.filter (e: e.status == status);
   byKind = kind: entryList |> builtins.filter (e: e.kind == kind);
@@ -323,9 +352,10 @@
 
   indexPage = base:
     "# Agent notes\n\n"
-    + "> **Generated — do not edit.** `AGENTS.nix` is the source; `lib/agents-notes.nix`\n"
-    + "> compiles it (`nix build .#artifacts.docs`). Query it with `task ops:notes` or\n"
-    + "> `nix eval .#agentsNotes.index`.\n\n"
+    + "> **Generated — do not edit.** Notes live on the xs topic `agent.notes`;\n"
+    + "> `lib/agent-notes/notes.json` is the committed snapshot (`task ops:notes:snapshot`) and\n"
+    + "> `lib/agents-notes.nix` compiles it (`nix build .#artifacts.docs`). Query with\n"
+    + "> `task ops:notes` or `nix eval .#agentsNotes.index`.\n\n"
     + "${toString counts.total} notes (${toString counts.open} open, ${toString counts.leaves} leaves) — "
     + "each note links the hosts, modules, tasks and documents it affects; a note\n"
     + "with no such link is a leaf and carries the original intent in prose.\n\n"
@@ -368,6 +398,8 @@
   api = {
     schemaVersion = 2;
     inherit counts issues;
+    snapshot = snapshotInfo;
+    ontology = ontology;
     ok = issues == [];
     index = entries |> lib.mapAttrs (_: e: removeAttrs e ["body"]);
     notes = entries;
@@ -396,7 +428,7 @@
   };
 in {
   inherit api;
-  inherit (api) schemaVersion counts issues ok index notes byHost byModule byTask byDoc byStatus claims lineage origins frontier open;
+  inherit (api) schemaVersion counts issues ok snapshot ontology index notes byHost byModule byTask byDoc byStatus claims lineage origins frontier open;
   inherit pages sitePages claimStats claimRows lineageRows;
   # `api` is the typed document; `artifacts.agents-notes` serializes it.
 }

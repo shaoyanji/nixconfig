@@ -29,13 +29,43 @@ var fields = map[string]bool{
 
 var required = []string{"id", "ts", "source", "kind", "subject", "action", "outcome"}
 
+// A note is the durable half of the memory bus: one archive frame per version,
+// folded by `note` on read. `id` stays the client UUID that dedups the append;
+// `note` is the stable note id the corpus (and `AGENTS.nix`) already uses.
+var noteFields = map[string]bool{
+	"id": true, "ts": true, "source": true, "kind": true, "note": true,
+	"title": true, "status": true, "priority": true, "date": true,
+	"summary": true, "body": true, "refs": true, "links": true, "from": true,
+	"supersedes": true,
+}
+
+var noteRequired = []string{"id", "ts", "source", "kind", "note", "title", "status", "summary", "body"}
+
+var noteKinds = map[string]bool{
+	"decision": true, "proposal": true, "open": true, "experiment": true,
+	"handoff": true, "reference": true,
+}
+
+var noteStatuses = map[string]bool{
+	"PROPOSED": true, "ACCEPTED": true, "IN FLIGHT": true, "DELIVERED": true,
+	"CLOSED": true, "SUPERSEDED": true, "REJECTED": true, "BLOCKED": true,
+	"OPEN": true,
+}
+
+var noteRefKeys = map[string]bool{"hosts": true, "modules": true, "tasks": true, "docs": true}
+
+var maxNoteText = map[string]int{"note": 100, "title": 300, "summary": 400}
+
 var (
-	uuidRe    = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
-	tsRe      = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$`)
-	sourceRe  = regexp.MustCompile(`^[A-Za-z0-9._-]{1,64}$`)
-	commitRe  = regexp.MustCompile(`^[0-9a-f]{7,40}$`)
-	branchRe  = regexp.MustCompile(`^[A-Za-z0-9._/-]{1,200}$`)
-	outcomeRe = regexp.MustCompile(`^(done|in_progress|blocked|failed)(: .+)?$`)
+	uuidRe     = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
+	tsRe       = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$`)
+	sourceRe   = regexp.MustCompile(`^[A-Za-z0-9._-]{1,64}$`)
+	commitRe   = regexp.MustCompile(`^[0-9a-f]{7,40}$`)
+	branchRe   = regexp.MustCompile(`^[A-Za-z0-9._/-]{1,200}$`)
+	outcomeRe  = regexp.MustCompile(`^(done|in_progress|blocked|failed)(: .+)?$`)
+	noteIDRe   = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
+	priorityRe = regexp.MustCompile(`^P[0-6]$`)
+	dateRe     = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
 )
 
 // Key material is refused in every field, including paths and hashes.
@@ -247,6 +277,161 @@ func validate(entry map[string]any) error {
 		for _, item := range items {
 			if sensitiveWord.MatchString(item) {
 				return reject("field 'claims' reads like it contains a credential; refusal")
+			}
+		}
+	}
+	return nil
+}
+
+// deepText flattens a field for the key-material scan: a note carries nested
+// refs, and a key hidden in a list is still a key.
+func deepText(v any) string {
+	switch t := v.(type) {
+	case map[string]any:
+		parts := make([]string, 0, len(t))
+		for _, item := range t {
+			parts = append(parts, deepText(item))
+		}
+		return strings.Join(parts, " ")
+	case []any:
+		parts := make([]string, 0, len(t))
+		for _, item := range t {
+			parts = append(parts, deepText(item))
+		}
+		return strings.Join(parts, " ")
+	default:
+		return text(v)
+	}
+}
+
+// validateNote is the note schema: shape and enums only. The corpus rules
+// (references exist, lineage is closed, supersede is two-sided) stay in
+// lib/agents-notes.nix and its check, because only the repo can answer them.
+//
+// A real note legitimately says "secret" or "api_key" (docs/sops-rekey.md is a
+// note ref), so the credential-word heuristic is turns-only. Key material is
+// still refused in every field.
+func validateNote(entry map[string]any) error {
+	var unknown []string
+	for key := range entry {
+		if !noteFields[key] {
+			unknown = append(unknown, key)
+		}
+	}
+	if len(unknown) > 0 {
+		sort.Strings(unknown)
+		return reject("unknown field(s): %s", strings.Join(unknown, ", "))
+	}
+	var missing []string
+	for _, key := range noteRequired {
+		if _, ok := entry[key]; !ok {
+			missing = append(missing, key)
+		}
+	}
+	if len(missing) > 0 {
+		sort.Strings(missing)
+		return reject("missing field(s): %s", strings.Join(missing, ", "))
+	}
+
+	if !uuidRe.MatchString(text(entry["id"])) {
+		return reject("id must be a client-generated UUID")
+	}
+	ts := text(entry["ts"])
+	if !tsRe.MatchString(ts) {
+		return reject("ts must be an RFC 3339 timestamp with a timezone")
+	}
+	if _, err := time.Parse(time.RFC3339, ts); err != nil {
+		return reject("ts is not a valid timestamp")
+	}
+	if !sourceRe.MatchString(text(entry["source"])) {
+		return reject("source must be a short agent name")
+	}
+	if noteKind := text(entry["kind"]); !noteKinds[noteKind] {
+		return reject("kind must be one of decision, proposal, open, experiment, handoff, reference")
+	}
+	if !noteIDRe.MatchString(text(entry["note"])) {
+		return reject("note must match [a-z0-9][a-z0-9-]*")
+	}
+	if !noteStatuses[text(entry["status"])] {
+		return reject("status must be one of PROPOSED, ACCEPTED, IN FLIGHT, DELIVERED, CLOSED, SUPERSEDED, REJECTED, BLOCKED, OPEN")
+	}
+
+	for _, key := range []string{"note", "title", "summary"} {
+		s, ok := asString(entry[key])
+		if !ok {
+			return reject("%s must be a string", key)
+		}
+		if strings.TrimSpace(s) == "" {
+			return reject("%s must not be empty", key)
+		}
+		if len([]rune(s)) > maxNoteText[key] {
+			return reject("%s is longer than %d characters", key, maxNoteText[key])
+		}
+	}
+	if _, ok := asString(entry["body"]); !ok {
+		return reject("body must be a string")
+	}
+
+	if v, present := entry["priority"]; present && v != nil {
+		s, ok := asString(v)
+		if !ok || !priorityRe.MatchString(s) {
+			return reject("priority must be P0-P6 or null")
+		}
+	}
+	if v, present := entry["date"]; present && v != nil {
+		s, ok := asString(v)
+		if !ok || !dateRe.MatchString(s) {
+			return reject("date must be YYYY-MM-DD or null")
+		}
+	}
+
+	if v, present := entry["refs"]; present && v != nil {
+		refs, ok := v.(map[string]any)
+		if !ok {
+			return reject("refs must be an object with hosts, modules, tasks and docs")
+		}
+		for key, raw := range refs {
+			if !noteRefKeys[key] {
+				return reject("refs has unknown key '%s'", key)
+			}
+			items, ok := listOfStrings(raw)
+			if !ok {
+				return reject("refs.%s must be a list of strings", key)
+			}
+			if len(items) > 100 {
+				return reject("refs.%s has more than 100 entries", key)
+			}
+			for _, item := range items {
+				if strings.TrimSpace(item) == "" || len(item) > 300 {
+					return reject("refs.%s has an empty or over-long entry", key)
+				}
+			}
+		}
+	}
+
+	for _, key := range []string{"links", "from", "supersedes"} {
+		v, present := entry[key]
+		if !present || v == nil {
+			continue
+		}
+		items, ok := listOfStrings(v)
+		if !ok {
+			return reject("%s must be a list of note ids", key)
+		}
+		if len(items) > 100 {
+			return reject("%s has more than 100 entries", key)
+		}
+		for _, item := range items {
+			if !noteIDRe.MatchString(item) || len(item) > maxNoteText["note"] {
+				return reject("%s entries must match [a-z0-9][a-z0-9-]*", key)
+			}
+		}
+	}
+
+	for _, pattern := range keyMaterial {
+		for key, value := range entry {
+			if pattern.MatchString(deepText(value)) {
+				return reject("field '%s' contains key material; refusal", key)
 			}
 		}
 	}

@@ -73,9 +73,9 @@
   # Skills are compiled the same way the inventory is: parsed once, validated
   # once, consumed by checks/tasks/bundles. No host config is evaluated.
   skillsCtl = import ../lib/skills.nix {inherit lib;};
-  # AGENTS.nix -> validated note index + rendered pages (lib/agents-notes.nix).
-  # One source for the decisions, queue and design studies that used to be four
-  # root markdown files; consumed by checks, docs and the query task.
+  # AGENTS.nix ontology + lib/agent-notes/notes.json snapshot -> validated note
+  # index + rendered pages (lib/agents-notes.nix). Note instances live on xs
+  # topic agent.notes; the snapshot (task ops:notes:snapshot) is what Nix reads.
   agentsNotesCtl = import ../lib/agents-notes.nix {
     inherit lib inventory;
     claimOf = epistemicsCtl.noteClaims;
@@ -466,7 +466,7 @@ in {
   # eval). The document itself is typed data (`api`); JSON is made at the edge
   # by `.#artifacts.agents-notes`, not carried here as a string.
   agentsNotes = {
-    inherit (agentsNotesCtl) api schemaVersion counts issues ok index notes byHost byModule byTask byDoc byStatus lineage origins frontier open;
+    inherit (agentsNotesCtl) api schemaVersion counts issues ok snapshot ontology index notes byHost byModule byTask byDoc byStatus lineage origins frontier open;
     agentTurns = turnsCtl.api;
     bagua = baguaCtl.toAgentsNotes;
   };

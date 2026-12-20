@@ -246,7 +246,7 @@
       volatility = "stable";
       evidenceFloor = "asserted";
       what = "what this fleet chose to do";
-      persist = "an AGENTS.nix note (kind=decision) plus the doc the decision governs";
+      persist = "a note on the xs notes bus (kind=decision) plus the doc the decision governs";
     };
     "project-fact" = {
       volatility = "stable";
@@ -270,7 +270,7 @@
       volatility = "moving";
       evidenceFloor = "resolved";
       what = "the live state of a host, job or service — true now, stale within the hour";
-      persist = "nothing durable — the ledger is the record; only a recurring failure earns an AGENTS.nix note";
+      persist = "nothing durable — the ledger is the record; only a recurring failure earns a note on the xs notes bus";
     };
     "model-label" = {
       volatility = "moving";
@@ -282,7 +282,7 @@
       volatility = "moving";
       evidenceFloor = "resolved";
       what = "what a third-party project declares or omits — a substituter, a default, a pin — and what our host therefore inherits by using it. An ABSENCE is the claim that needs the most care: one file answering 'no' is not evidence, because the declaration is usually in a module the flake does not mention";
-      persist = "an AGENTS.nix note only when it changes what this fleet does; cite the rev, because the project's own file is the record and it moves";
+      persist = "a note on the xs notes bus only when it changes what this fleet does; cite the rev, because the project's own file is the record and it moves";
     };
   };
   kindIds = ["software-behaviour" "config-syntax" "definition" "historical-fact" "current-release" "personal-method" "decision" "project-fact" "procedure" "fleet-fact" "fleet-state" "upstream-declaration" "model-label"];

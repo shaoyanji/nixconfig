@@ -1877,7 +1877,7 @@ agent = "devin"
 host = "lumi"
 session = "lumi-agen0"
 remote_window = 0
-command = 'devin -c'
+command = '~/.local/bin/devin -c'
 note = "Measured 2026-12-19 on delphi: session agents window 4 is `ssh lumi` attached to remote tmux lumi-agen0 window 0, running devin (originally measured 2026-12-12; supersedes pre-reboot row at window 2)."
 
 [[panes.windows]]

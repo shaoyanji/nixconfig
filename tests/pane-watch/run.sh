@@ -35,6 +35,7 @@ expected="an idle composer reads IDLE
 a released session reads RELEASED, not IDLE
 a freebuff free-session-ended composer reads RELEASED, not IDLE
 a numbered selection prompt reads MODAL, not UNKNOWN
+a two-part question modal reads MODAL, not UNKNOWN
 a released session on an ssh pane reads RELEASED, not SKIP
 a freepi onboarding prompt reads MODAL, not SKIP
 an advancing working timer reads BUSY
@@ -258,6 +259,35 @@ pane modal 'agents:4.0' '── Private input ───────────�
 ↑↓ select · ↵ confirm · ? help me out · esc cancel'
 watch modal
 check "a numbered selection prompt reads MODAL, not UNKNOWN" modal 'MODAL: agents:4.0'
+
+# A freebuff/devin ask_user parks on a two-part question with a Submit button.
+# The header and first question sit above the 12-line capture trim, so this
+# fixture proves the footer marker (`↑↓ navigate • Enter select`), not a header
+# match (2026-12-20 0:1.1: pane-watch read UNKNOWN on a live parked modal and
+# a nudge's Enter would have confirmed the caret).
+scenario ask-modal
+target ask-modal 'agents:1.1|bash'
+pane ask-modal 'agents:1.1' '  I can'"'"'t find the proposal list you mean in the repo or the ledger.
+  I need one clarification before I start:
+  • Thinking
+╭────────────────────────────────────────────────────────────────────────────────── Some questions for you ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│  1. What should the "AGENTS.nix migration" do? The note corpus is already on xs (commit 0c8c6a9c) and AGENTS.nix is now 101 lines of ontology only.
+│    ○ Finish and thin AGENTS.nix now
+│    ○ Move ontology out, then delete/shrink AGENTS.nix
+│    ○ Convert AGENTS.nix to another format
+│    ○ Custom
+│
+│▶ 2. Which proposed projects should I do?
+│  ↳ (click to answer)
+│
+│╭──────────╮
+││  Submit  │    ↑↓ navigate • Enter select
+│╰──────────╯
+╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ DeepSeek V4.1 Flash Fast • Balanced · ~/Documents/nixconfig · /model to change · Chat: ZeroClaw Package Source Verification
+ ← for history · ? for help'
+watch ask-modal
+check "a two-part question modal reads MODAL, not UNKNOWN" ask-modal 'MODAL: agents:1.1'
 
 scenario working
 target working 'agents:2.0|bash'

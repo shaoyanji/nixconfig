@@ -84,8 +84,11 @@ cmd_run() {
 
   # The wall lane's keeps are wallpaper candidates too, so the approval a roster
   # round does runs here as well; APPROVE=0 leaves the rotation to a person.
+  # approve is its own command file since the dispatcher split, so call the
+  # dispatcher — a bare cmd_approve is undefined in this shell and the call
+  # always failed (measured 2026-12-19..21: "approve failed" in every slot log).
   if [ "${APPROVE:-1}" = "1" ] && [ "${DRY:-0}" != "1" ]; then
-    cmd_approve || say "approve failed; the kept plates are on disk and `images:approve` retries it"
+    bash "$here/image-daily.sh" approve || say "approve failed; the kept plates are on disk and images:approve retries it"
   fi
 
   # A dry run has spent nothing, so it must not claim the day: the marker is what

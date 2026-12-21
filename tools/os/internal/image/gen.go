@@ -255,6 +255,37 @@ func attempt(root, id, lane, size, name, prompt, day string, n, rev int) (string
 			waited += wait
 			continue
 		}
+		// A 5xx from the image endpoint is an upstream fault, not a defect in
+		// the prompt — the same class as the burst window, and the one that
+		// emptied 2026-12-20 (14 failed, 1 keep: the queue's only retry was
+		// the next slot, six hours later, and all four slots hit it). Retry
+		// it in place on the same ladder instead of recording the row failed.
+		if strings.Contains(out, "status 500") || strings.Contains(out, "status 502") ||
+			strings.Contains(out, "status 503") || strings.Contains(out, "status 504") ||
+			strings.Contains(out, "error code: 502") {
+			tries++
+			if tries > triesMax || waited >= maxWait {
+				record(root, day, lane, id, file, "failed",
+					fmt.Sprintf("upstream 5xx after %ds (%d attempt(s))", waited, tries),
+					prompt, n, rev)
+				say("%s: upstream 5xx after %ds — the round stops here", id, waited)
+				return "", 2
+			}
+			wait := base << (tries - 1)
+			if wait > ceiling {
+				wait = ceiling
+			}
+			if waited+wait > maxWait {
+				wait = maxWait - waited
+			}
+			if wait <= 0 {
+				wait = 1
+			}
+			say("%s: upstream 5xx, waiting %ds", id, wait)
+			time.Sleep(time.Duration(wait) * time.Second)
+			waited += wait
+			continue
+		}
 		// A size the resolved model refuses is not a defect in the row: retry
 		// once at a size both models take, the crop downstream is local.
 		if strings.Contains(out, "VALIDATION_FAILED") && strings.Contains(out, "size") && size != "1024x1024" {

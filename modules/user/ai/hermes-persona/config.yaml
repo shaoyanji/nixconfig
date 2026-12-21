@@ -302,7 +302,7 @@ fallback_providers:
   # chain, for when every free/metered lane above is exhausted. Key lives in
   # ai-services-shared-env (mirrored into modules/secrets.yaml for the drift gate).
   - provider: custom
-    model: empeRo/Muse-Glimmer-1.5-30B
+    model: empero/Muse-Glimmer-1.5-30B
     base_url: https://api.empero.org/v1
     key_env: EMPERO_API_KEY
 tts:

@@ -537,10 +537,6 @@ tasks:
     cmds:
       - bash scripts/task/modules-menu.sh
 
-  dev:modules:validate:
-    desc: Validate modules.toml syntax and file paths
-    cmds:
-      - bash scripts/task/modules-menu.sh validate
 
   dev:closure:
     desc: Closure subsystem breakdown (HOST=name|local, TARGET=store path; store-DB only)
@@ -587,15 +583,6 @@ tasks:
       - mkdir -p docs/closures
       - bash scripts/task/closure-analysis.sh {{if .HOST}}--host {{.HOST}}{{end}} toml > {{.OUT | default "docs/closures/local.toml"}}
 
-  dev:closure:budget:
-    desc: Compare a host's closure against its dynamic budget (HOST=name|local, ALL=1, TARGET=store path)
-    summary: >
-      budget = baseline_bytes × (1 + headroom_pct/100), or an absolute `bytes`
-      pin. The baseline is measured, not typed: adopt it with
-      `task dev:closure:budget:adopt HOST=<h>`. HEADROOM_PCT=<n> overrides the
-      file's headroom for one run (e.g. HEADROOM_PCT=0 to see the raw baseline).
-    cmds:
-      - bash scripts/task/closure-analysis.sh {{if .HOST}}--host {{.HOST}}{{end}} {{if eq (.ALL | default "0") "1"}}--all{{end}} budget {{if .TARGET}}{{.TARGET}}{{end}}
 
   dev:closure:budget:adopt:
     desc: Adopt a host's measured deployed closure as its baseline (dynamic budget ratchet)
@@ -840,15 +827,6 @@ tasks:
           fi
         done
 
-  dev:fmt:
-    desc: Format all Nix files in-place with alejandra (alias of checks:nix:fix)
-    summary: >
-      Delegates to scripts/task/nix-fmt.sh --fix --all, the single implementation
-      also behind checks:nix:fix and checks:nix:watch. alejandra is the repo's
-      canonical formatter; do NOT switch this to nixpkgs-fmt, which would rewrite
-      ~170 of the 187 tracked .nix files.
-    cmds:
-      - bash scripts/task/nix-fmt.sh --fix --all
 
   dev:pr:list:
     desc: List open pull requests

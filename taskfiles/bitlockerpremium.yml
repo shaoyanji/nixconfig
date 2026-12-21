@@ -152,6 +152,8 @@ tasks:
         esac
 
   bitlockerpremium:wishlist:
+    aliases:
+      - moto:wishlist
     desc: Open Charmbracelet Wishlist SSH directory (tailnet hosts)
     cmds:
       - nix-shell -p wishlist --run wishlist

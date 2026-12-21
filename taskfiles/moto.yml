@@ -130,7 +130,3 @@ tasks:
             ;;
         esac
 
-  moto:wishlist:
-    desc: Open Charmbracelet Wishlist SSH directory
-    cmds:
-      - nix-shell -p wishlist --run wishlist

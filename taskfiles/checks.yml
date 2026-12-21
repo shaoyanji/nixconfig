@@ -1745,6 +1745,8 @@ tasks:
         exec nix flake check
 
   checks:modules:validate:
+    aliases:
+      - dev:modules:validate
     desc: "[smoke] modules.toml syntax and knob paths, without a flake eval"
     summary: >
       The host-agnostic smoke check: parses modules.toml and confirms every knob
@@ -2674,6 +2676,8 @@ tasks:
       - HOST={{.HOST | default "frieren"}} bash scripts/task/ha-mqtt-check.sh
 
   checks:closure:budget:
+    aliases:
+      - dev:closure:budget
     desc: Fail when a host's closure exceeds its dynamic budget (HC-4)
     summary: >
       Compares each host's closure size against closure-budgets.toml: budget =
@@ -3056,6 +3060,8 @@ tasks:
       - bash tests/nix-shell/run.sh
 
   checks:nix:fix:
+    aliases:
+      - dev:fmt
     desc: Auto-fix the Nix hard gates (deadnix + alejandra) on all Nix files
     summary: >
       Delegates to scripts/task/nix-fmt.sh, the single implementation shared with

@@ -1477,3 +1477,34 @@ tasks:
         [ -n "{{.PROMPT_FILE}}" ] && args+=(--prompt-file "{{.PROMPT_FILE}}")
         [ "{{.DRY}}" = "1" ] && args+=(--dry-run)
         MODEL="{{.MODEL}}" FALLBACK="{{.FALLBACK}}" bash scripts/task/cpg-review.sh "${args[@]}"
+
+  agents:loopcv:verify:
+    desc: "Idempotently prove the LoopCV MCP channel: drift gate, key present (non-leaking), live tools/list + create->results on this host"
+    summary: >
+      One command, safe to re-run, never prints the key, re-encrypts nothing it
+      does not need to. Runs scripts/task/loopcv-setup.sh verify: sops drift
+      gate (all files, mirror==submodule), asserts LOOPCV.API.KEY is set in the
+      apikeys plane (submodule, NOT the main mirror), then a live tools/list and
+      a real create_job_search -> get_job_results cycle. Exit 0 = the channel
+      works here; any drift/missing-key/tool-call failure exits 1 with the
+      failing step named. This replaces the old manual, brittle setup dance.
+    cmds:
+      - bash scripts/task/loopcv-setup.sh verify
+
+  agents:loopcv:deploy:
+    desc: "Deploy a loopcv MCP dump to HOST over ssh and smoke-test tools/list + create->results there"
+    summary: >
+      Builds a loopcv-only MCP dump (url + bearer from the local sops key — the
+      key never crosses in plaintext, it goes into the 0600 dump), installs it
+      as ~/.config/mcp/servers.json on HOST along with mcp-call.sh, then runs a
+      real tools/list and create->results on HOST. Usage: task agents:loopcv:deploy
+      HOST=<host>. Use to bring a host up to the LoopCV channel and prove it in
+      one step (e.g. hoody-twin over tailscale ssh). NOTE: this puts the LoopCV
+      bearer on HOST, which the old 'one dump on vera only' design did not have —
+      intentional when you want the search run on that host.
+    vars:
+      HOST: '{{.HOST}}'
+    requires:
+      vars: [HOST]
+    cmds:
+      - bash scripts/task/loopcv-setup.sh deploy "{{.HOST}}"

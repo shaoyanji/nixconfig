@@ -1701,15 +1701,53 @@ function metricList(title, rows, labelKey, countKey, emptyText) {
   }</section>`;
 }
 
+function asObject(value) {
+  if (!value) return {};
+  if (typeof value === "string") {
+    try {
+      return JSON.parse(value);
+    } catch (error) {
+      return {};
+    }
+  }
+  return value;
+}
+
+function rankedRows(rows, labelKey, countKey, valueText) {
+  const items = (Array.isArray(rows) ? rows : []).slice(0, 8);
+  const max = Math.max(1, ...items.map((row) => Number(row[countKey] || 0)));
+  return items
+    .map((row) => {
+      const count = Number(row[countKey] || 0);
+      const width = Math.max(3, Math.round((count / max) * 100));
+      const value = valueText ? valueText(row) : count;
+      return `<div class="analytics-row"><span class="analytics-label">${esc(row[labelKey] ?? "unknown")}</span><span class="analytics-bar"><i style="width:${width}%"></i></span><b>${value}</b></div>`;
+    })
+    .join("");
+}
+
 async function loadAnalytics() {
   el.analyticsBody.innerHTML = '<p class="dim">listening…</p>';
   try {
     const rows = await getJSON(`${API}/atlas-analytics?days=90&lim=12`);
     const data = Array.isArray(rows) ? rows[0] : rows;
-    const totals = typeof data.totals === "string" ? JSON.parse(data.totals) : data.totals || {};
+    const totals = asObject(data.totals);
     const timeline = toArray(data.timeline);
     const recent = timeline.slice(-14);
     const maxDay = Math.max(1, ...recent.map((row) => Number(row.letters || 0)));
+    const triageSummary = asObject(data.triageSummary);
+    const handling = asObject(data.handling);
+    const actionKinds = toArray(data.actionKinds);
+    const dealSummary = asObject(data.dealSummary);
+    const dealTags = toArray(data.dealTags);
+    const dealDomains = toArray(data.dealDomains);
+    const careerSummary = asObject(data.careerSummary);
+    const careerTags = toArray(data.careerTags);
+    const careerAnswered = asObject(data.careerAnswered);
+    const coverage = asObject(data.coverage);
+    const taggedShare = Number(coverage.letters || 0) > 0
+      ? Math.round((Number(coverage.tagged || 0) / Number(coverage.letters || 0)) * 100)
+      : 0;
     el.analyticsBody.innerHTML = `
       <div class="analytics-total">
         <span><b>${Number(totals.letters || 0)}</b> letters</span>
@@ -1725,6 +1763,53 @@ async function loadAnalytics() {
         ${metricList("tags", toArray(data.tags), "tag", "letters", "no tags in this window")}
         ${metricList("triage", toArray(data.triage), "tier", "verdicts", "no verdicts in this window")}
       </div>
+      <section class="analytics-section"><h3>triage & handling</h3>
+        <div class="analytics-total">
+          <span><b>${Number(triageSummary.open || 0)}</b> open verdicts</span>
+          <span><b>${Number(triageSummary.resolved || 0)}</b> resolved</span>
+          <span><b>${triageSummary.medianResolveH ?? 0}h</b> median resolve</span>
+          <span><b>${triageSummary.oldestOpenH ?? 0}h</b> oldest open</span>
+        </div>
+        <div class="analytics-total">
+          <span><b>${Number(handling.requested || 0)}</b> requests</span>
+          <span><b>${Number(handling.done || 0)}</b> done</span>
+          <span><b>${Number(handling.dismissed || 0)}</b> dismissed</span>
+          <span><b>${Number(handling.pending || 0)}</b> pending</span>
+          <span><b>${handling.medianCloseMin ?? 0}m</b> median close</span>
+        </div>
+        ${actionKinds.length
+          ? rankedRows(actionKinds, "kind", "requested", (row) => `${Number(row.done || 0)}✓ ${Number(row.dismissed || 0)}✗ ${Number(row.pending || 0)}…`)
+          : '<p class="dim">no actions in this window</p>'}
+      </section>
+      <div class="analytics-grid">
+        <section class="analytics-section"><h3>deals — orders, invoices & marketplaces</h3>
+          <div class="analytics-total">
+            <span><b>${Number(dealSummary.letters || 0)}</b> letters</span>
+            <span><b>${Number(dealSummary.facets || 0)}</b> facets</span>
+          </div>
+          ${dealTags.length ? rankedRows(dealTags, "tag", "letters") : '<p class="dim">no deal mail in this window</p>'}
+          ${dealDomains.length ? rankedRows(dealDomains, "domain", "letters") : ''}
+        </section>
+        <section class="analytics-section"><h3>job offers — applications, interviews & recruiters</h3>
+          <div class="analytics-total">
+            <span><b>${Number(careerSummary.applications || 0)}</b> applications</span>
+            <span><b>${Number(careerSummary.applicationThreads || 0)}</b> threads</span>
+            <span><b>${Number(careerSummary.interviews || 0)}</b> interviews</span>
+            <span><b>${Number(careerSummary.recruiters || 0)}</b> recruiters</span>
+            <span><b>${Number(careerAnswered.interviewAfterApplication || 0)}</b> threads reached interview</span>
+          </div>
+          ${careerTags.length ? rankedRows(careerTags, "tag", "letters", (row) => `${Number(row.letters || 0)} · ${Number(row.threads || 0)} threads`) : '<p class="dim">no career mail in this window</p>'}
+        </section>
+      </div>
+      <section class="analytics-section"><h3>search readiness</h3>
+        <div class="analytics-total">
+          <span><b>${taggedShare}%</b> tagged</span>
+          <span><b>${Number(coverage.tagged || 0)}</b> tagged letters</span>
+          <span><b>${Number(coverage.untagged || 0)}</b> untagged</span>
+          <span><b>${Number(coverage.categories || 0)}/10</b> categories covered</span>
+          <span><b>${coverage.lastTaggedAt ? esc(String(coverage.lastTaggedAt).slice(0, 16)) : "—"}</b> last tagger run</span>
+        </div>
+      </section>
       <div id="appflow-analytics"><p class="dim">reading the pipeline…</p></div>`;
     loadAppflowAnalytics();
   } catch (error) {
@@ -1784,7 +1869,7 @@ async function loadAppflowAnalytics() {
             (l) =>
               `<div class="analytics-row"><span class="analytics-label">${esc(l.language)}</span><span class="analytics-bar"><i style="width:${Math.max(3, Number(l.total) / 2)}%"></i></span><b>${l.response_rate}%↩ ${l.interview_rate}%⌘ ${l.rejection_rate}%✗</b></div>`,
           )
-          .join("")` : ""}
+          .join("")}` : ""}
       </section>`;
   } catch (error) {
     console.error(error);

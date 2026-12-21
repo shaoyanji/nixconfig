@@ -267,12 +267,25 @@ REMOTE
           printf 'vera-lane: magicpatterns-api-key is empty\n' >&2
           exit 5
         }
-        dump=$(jq -cn --arg auth "Bearer $key" '{
+        cv=$(secret_get '["LOOPCV"]["API"]["KEY"]' "$(apikeys_file)") || {
+          printf 'vera-lane: the apikeys plane has no readable LOOPCV.API.KEY\n' >&2
+          exit 5
+        }
+        [ -n "$cv" ] || {
+          printf 'vera-lane: LOOPCV.API.KEY is empty\n' >&2
+          exit 5
+        }
+        dump=$(jq -cn --arg auth "Bearer $key" --arg cv "Bearer $cv" '{
           mcpServers: {
             "magic-patterns": {
               type: "http",
               url: "https://mcp.magicpatterns.com/mcp",
               headers: {Authorization: $auth, "x-mp-agent-name": "vera"}
+            },
+            "loopcv": {
+              type: "http",
+              url: "https://api.loopcv.com/mcp",
+              headers: {Authorization: $cv}
             }
           }
         }')
@@ -293,7 +306,9 @@ REMOTE
           cat <<'REMOTE'
 MCP_DUMP
 jq -e '(.mcpServers["magic-patterns"].url // "") == "https://mcp.magicpatterns.com/mcp"
-       and ((.mcpServers["magic-patterns"].headers.Authorization // "") | startswith("Bearer mp_"))' "$tmp" >/dev/null || {
+       and ((.mcpServers["magic-patterns"].headers.Authorization // "") | startswith("Bearer mp_"))
+       and ((.mcpServers["loopcv"].url // "") == "https://api.loopcv.com/mcp")
+       and ((.mcpServers["loopcv"].headers.Authorization // "") | startswith("Bearer lpcv_"))' "$tmp" >/dev/null || {
   rm -f "$tmp"
   printf 'vera-lane: mcp sync wrote a dump that failed its own shape check\n' >&2
   exit 1

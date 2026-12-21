@@ -82,6 +82,7 @@ running API is right.
 | `/api/atlas-tags` | GET | `q`, `lim` | fuzzy tag completion for the chip row |
 | `/api/atlas-message` | GET | `id` | one message in full, with its tags and the decisions already taken |
 | `/api/atlas-stats` | GET | — | letters / tags / tagged / associations / newest |
+| `/api/atlas-analytics` | GET | `days`, `lim` | the archive as aggregates: domains, tags, triage, daily timeline, plus handling, deals, career and search-readiness blocks |
 | `/api/atlas-facets` | GET | — | the working set as counts: boxes, categories, open verdicts, queue depth and its age |
 | `/api/atlas-act` | POST | `messageId`, `kind`, `instruction` | record a decision; also closes the open verdicts for that message |
 | `/api/atlas-actions` | GET | `status`, `lim` | the queue a drainer executes, oldest first |
@@ -148,6 +149,24 @@ would never notice: the archive keeps mail on purpose.
 The tabs above the list are that filter (`inbox` / `queued` / `handled` / `all`),
 the header counts are the working set and what is in flight, and `more letters`
 continues the same query with `off` — forty-eight is a page, not the whole inbox.
+
+## Analytics
+
+The `數 analytics` button opens a window over `/api/atlas-analytics?days=90&lim=12`.
+It starts with the shape of the archive (totals, domains, tags, triage tiers, a
+daily timeline) and then adds questions a mail client does not answer:
+
+| Block | What it says |
+| :--- | :--- |
+| `triageSummary` | open and resolved verdicts, median hours to resolve, age of the oldest open verdict |
+| `handling`, `actionKinds` | decisions requested / done / dismissed / pending, median close minutes, per kind |
+| `dealSummary`, `dealTags`, `dealDomains` | the deal surface: orders, invoices, receipts, billing, marketplaces, shipping, by tag and sender domain |
+| `careerSummary`, `careerTags`, `careerAnswered` | the job-offer surface: applications, threads, interviews, recruiters, and threads that reached interview after an application |
+| `coverage` | search readiness: tagged share, untagged count, categories covered, last tagger run |
+
+The window is measured from now; `days=0` is the whole archive. Every count is
+distinct messages except where a field says threads. The job pipeline from the
+application tracker still renders below these blocks from `/api/application-analytics`.
 
 ## The queue is executed
 

@@ -151,7 +151,7 @@
           {"name": "days", "in": "query", "required": true, "schema": {"type": "integer"}, "description": "Window in days measured from now; `0` is the whole archive."},
           {"name": "lim", "in": "query", "required": true, "schema": {"type": "integer"}, "description": "Cap on each ranked breakdown."}
         ],
-        "description": "One row: `totals`, plus `domains`, `tags`, `triage` and a `timeline` of at most 180 daily buckets.",
+        "description": "One row: `totals`, `domains`, `tags`, `triage`, `timeline` (at most 180 daily buckets), `triageSummary` (open/resolved verdicts and waiting hours), `handling` and `actionKinds` (what the person asked for, done/dismissed/pending, median close minutes), `dealSummary`, `dealTags`, `dealDomains`, `careerSummary`, `careerTags`, `careerAnswered` and `coverage` (tagged share, category count and last tagger run for search readiness).",
         "operationId": "analytics",
         "responses": {
           "200": {"description": "One row", "content": {"application/json": {"schema": {"type": "array", "maxItems": 1, "items": {"$ref": "#/components/schemas/Analytics"}}}}}
@@ -526,7 +526,17 @@
           "domains": {"type": "array", "items": {"type": "object", "properties": {"domain": {"type": "string"}, "letters": {"type": "integer"}, "attachments": {"type": "integer"}}}},
           "tags": {"type": "array", "items": {"type": "object", "properties": {"tag": {"type": "string"}, "letters": {"type": "integer"}}}},
           "triage": {"type": "array", "items": {"type": "object", "properties": {"tier": {"type": "string"}, "owner": {"type": "string"}, "verdicts": {"type": "integer"}, "open": {"type": "integer"}}}},
-          "timeline": {"type": "array", "maxItems": 180, "items": {"type": "object", "properties": {"day": {"type": "string", "format": "date"}, "letters": {"type": "integer"}, "attachments": {"type": "integer"}}}}
+          "timeline": {"type": "array", "maxItems": 180, "items": {"type": "object", "properties": {"day": {"type": "string", "format": "date"}, "letters": {"type": "integer"}, "attachments": {"type": "integer"}}}},
+          "triageSummary": {"type": "object", "properties": {"verdicts": {"type": "integer"}, "open": {"type": "integer"}, "resolved": {"type": "integer"}, "medianResolveH": {"type": "number"}, "oldestOpenH": {"type": "number"}}},
+          "handling": {"type": "object", "properties": {"requested": {"type": "integer"}, "pending": {"type": "integer"}, "done": {"type": "integer"}, "dismissed": {"type": "integer"}, "medianCloseMin": {"type": "number"}}},
+          "actionKinds": {"type": "array", "items": {"type": "object", "properties": {"kind": {"type": "string"}, "requested": {"type": "integer"}, "pending": {"type": "integer"}, "done": {"type": "integer"}, "dismissed": {"type": "integer"}}}},
+          "dealSummary": {"type": "object", "properties": {"letters": {"type": "integer"}, "facets": {"type": "integer"}}},
+          "dealTags": {"type": "array", "items": {"type": "object", "properties": {"tag": {"type": "string"}, "letters": {"type": "integer"}}}},
+          "dealDomains": {"type": "array", "items": {"type": "object", "properties": {"domain": {"type": "string"}, "letters": {"type": "integer"}}}},
+          "careerSummary": {"type": "object", "properties": {"applications": {"type": "integer"}, "applicationThreads": {"type": "integer"}, "interviews": {"type": "integer"}, "interviewThreads": {"type": "integer"}, "recruiters": {"type": "integer"}}},
+          "careerTags": {"type": "array", "items": {"type": "object", "properties": {"tag": {"type": "string"}, "letters": {"type": "integer"}, "threads": {"type": "integer"}}}},
+          "careerAnswered": {"type": "object", "properties": {"interviewAfterApplication": {"type": "integer"}}},
+          "coverage": {"type": "object", "properties": {"letters": {"type": "integer"}, "tagged": {"type": "integer"}, "untagged": {"type": "integer"}, "categories": {"type": "integer"}, "lastTaggedAt": {"type": "string", "format": "date-time"}}}
         }
       },
       "SenderRow": {

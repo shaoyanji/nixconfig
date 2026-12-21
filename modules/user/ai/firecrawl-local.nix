@@ -11,31 +11,10 @@
 }: let
   cfg = config.programs.firecrawl-local;
 
-  # The crate publishes no prebuilt. `buildRustPackage` makes the rebuild own
-  # the binary and unit instead of a hand-placed ~/.local/bin copy.
-  firecrawlLocal = pkgs.rustPlatform.buildRustPackage {
-    pname = "firecrawl-local";
-    version = "0.1.0";
-    src = pkgs.fetchCrate {
-      pname = "firecrawl-local";
-      version = "0.1.0";
-      hash = "sha256-ADHX1kPD5LQVQblu2+zgfM9VSunI3HslcwX7TQ1P3+I=";
-    };
-    cargoHash = "sha256-3ui7xplUVGDDNz4ZY2ZRPLJq1O2cwZrY9olco/qX5jI=";
-    # cargo-setup-hook pins AWS_LC_SYS_USE_SYSTEM=1; vendored aws-lc-sys 0.47
-    # therefore expects a pkg-config'd aws-lc, same as nixpkgs' own override.
-    nativeBuildInputs = [pkgs.pkg-config];
-    # cargo test builds a reqwest client, which the sandbox refuses.
-    doCheck = false;
-    buildInputs = [
-      pkgs.aws-lc
-      pkgs.zstd
-    ];
-    meta = {
-      description = "Loopback Firecrawl API for local agent web extraction";
-      mainProgram = "firecrawl-local";
-    };
-  };
+  # Pinned from llm-agents.nix (cache.numtide.com served), not a local
+  # buildRustPackage. withChromium = false keeps the Chromium closure out of
+  # small hosts; firecrawlChrome below resolves it on demand instead.
+  firecrawlLocal = pkgs.llm-agents.firecrawl-local.override {withChromium = false;};
 
   # Resolve a chromium closure without baking a second browser into small-host
   # generations. agent-browser's pinned chromium wins when present; otherwise

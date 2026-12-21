@@ -314,6 +314,19 @@ tasks:
     cmds:
       - bash scripts/task/qmd-docs-index.sh ensure vault
 
+  dev:vault:inbox:
+    desc: Append a curated entry to today's per-host vault inbox file (TEXT= required)
+    summary: >
+      Writes one inbox file per host per day under `<vault>/inbox/<host>/<date>.md`
+      (vault defaults to ~/vaults/personal, VAULT_DIR= overrides) with source, host,
+      date, status and tags frontmatter. The file is created once and only appended
+      after that, so a curated entry is never overwritten. A missing or unwritable
+      vault (NFS down, dangling link) exits 2 before anything is written.
+    requires:
+      vars: [TEXT]
+    cmds:
+      - bash scripts/task/vault-inbox.sh "{{.TEXT}}"
+
   dev:qmd:docs:refresh:
     desc: (Re)index this repo's markdown docs into the local qmd collection
     cmds:
@@ -536,6 +549,8 @@ tasks:
 
   dev:closure:size:
     desc: Total closure size for a host or store path (HOST=name|local)
+    requires:
+      vars: [HOST]
     cmds:
       - bash scripts/task/closure-analysis.sh {{if .HOST}}--host {{.HOST}}{{end}} size {{if .TARGET}}{{.TARGET}}{{end}}
 

@@ -58,7 +58,7 @@ REPO="$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)"
 . "$REPO/scripts/task/lib/kg-graph.sh"
 # The declared call surface: prefixes over the task graph. This is the one place a
 # new family of callable tasks is added, and the graph decides which ones exist.
-SURFACE="${TOOLCALL_SURFACE:-^(ops:kg:[a-z]+|ops:ask|checks:host|infra:plan:host:[a-z]+)$}"
+SURFACE="${TOOLCALL_SURFACE:-^(ops:kg:[a-z]+|ops:notes:show|ops:ledger|dev:closure:size|ops:ask|checks:host|infra:plan:host:[a-z]+)$}"
 
 ACT="${TOOLCALL_ACT:-0.85}"
 CONFIRM="${TOOLCALL_CONFIRM:-0.55}"
@@ -554,8 +554,9 @@ CMD="$(cmdline)"
 # Class first, confidence second: read-only tools prefetch whatever the score
 # says; everything else keeps the act gate.
 READ_ONLY_RE="${TOOLCALL_READ_ONLY:-^(ops:kg:|ops:ask$)}"
+READ_EXTRA_RE="${TOOLCALL_READ_ONLY_EXTRA:-^(ops:notes:show$|dev:closure:size$|ops:ledger$)}"
 IS_READ=0
-if [[ "$TASK" =~ $READ_ONLY_RE ]]; then IS_READ=1; fi
+if [[ "$TASK" =~ $READ_ONLY_RE ]] || [[ "$TASK" =~ $READ_EXTRA_RE ]]; then IS_READ=1; fi
 
 router_available() {
   jq -e --arg t "ops:ask" 'map(select(.task == $t)) | length == 1' <<<"$TOOLS" >/dev/null

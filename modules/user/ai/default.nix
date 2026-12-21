@@ -41,6 +41,44 @@
     pkgs.llm-agents.agent-browser # headless Chrome automation CLI (bundles Chromium ~700MB)
   ];
 
+  piModels = pkgs.writeText "pi-models.json" (builtins.toJSON {
+    providers.eisen = {
+      baseUrl = "http://eisen.lan/v1";
+      api = "openai-completions";
+      apiKey = "local";
+      models = [{id = "qwen3.6-35b-a3b";} {id = "qwen";}];
+    };
+  });
+  piEisen = pkgs.writeShellScriptBin "pi-eisen" ''
+    set -eu
+    base="''${PI_EISEN_BASE:-http://eisen.lan/v1}"
+    probe() { ${pkgs.curl}/bin/curl -fsS --max-time 1 -o /dev/null "$base/models" 2>/dev/null; }
+    if ! probe; then
+      if [ -n "''${PI_EISEN_NO_WAKE:-}" ]; then
+        echo "pi-eisen: eisen is not answering and PI_EISEN_NO_WAKE is set" >&2
+        exit 1
+      fi
+      task -s infra:wol:eisen >&2 || { echo "pi-eisen: could not wake eisen" >&2; exit 1; }
+      i=0
+      until probe; do
+        i=$((i + 1))
+        if [ "$i" -ge 60 ]; then
+          echo "pi-eisen: eisen did not answer after 120s (Steam guard or cold boot)" >&2
+          exit 1
+        fi
+        sleep 2
+      done
+    fi
+    ${pkgs.curl}/bin/curl -fsS --max-time 300 -H 'Content-Type: application/json' \
+      -d "{\"model\":\"''${PI_EISEN_MODEL:-qwen3.6-35b-a3b}\",\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}],\"max_tokens\":1}" \
+      "$base/chat/completions" >/dev/null 2>&1 || true
+    export PI_CODING_AGENT_DIR="''${PI_CODING_AGENT_DIR:-$HOME/.config/pi-eisen}"
+    if command -v pi >/dev/null 2>&1; then
+      exec pi "$@"
+    fi
+    exec nix run github:earendil-works/pi/v1.3.0 -- "$@"
+  '';
+
   # Leaf-name → module set. Deleted leaves never return as unimported files:
   # modules-dead owns dsh-launcher/reasonix, checks:zed-mcp:chain zed-mcp.
   aiFeatures = {
@@ -92,11 +130,14 @@ in {
 
     # AI agent CLIs from llm-agents.nix (overlay wired in module-sets:
     # pkgs.llm-agents.<name>; numtide cache via flake nixConfig).
+    xdg.configFile."pi-eisen/models.json".source = piModels;
+
     home.packages = with pkgs;
     # Base light tools (installed for both "light" and "full" tiers)
       [
         geminicommit
         tgpt
+        piEisen
       ]
       # Heavy agent suite — ONLY installed when tier == "full"
       # Keeps ~2+ GB and bundled Chromium off light mobile clients like aristotle

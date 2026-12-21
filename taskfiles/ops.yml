@@ -91,6 +91,8 @@ tasks:
       Each line is one schema-1 observation: ts, state, reasons, jobs,
       generation_age_h, disk_pct, psi. Use jq filters for transitions, e.g.
       `task ops:ledger | jq -r 'select(.state=="degraded") | .ts + " " + (.reasons|join(","))'`.
+    requires:
+      vars: [N]
     cmds:
       - |
         tail -n {{.N | default 50}} /var/lib/fleet-sentinel/ledger.jsonl \
@@ -108,6 +110,19 @@ tasks:
         tail -n {{.N | default 200}} /var/lib/fleet-sentinel/ledger.jsonl \
           | jq -s . \
           | toon -e --stats
+
+  ops:net:seams:
+    desc: Measure N parallel stream speeds against a URL and judge the gigabit seam
+    summary: >
+      scripts/task/net-seams.sh fetches a byte range over N parallel curl streams
+      (default 8, 8 MiB each) and prints JSON with per-stream and total MB/s. With
+      HOME_BASELINE_MBPS set (the measured home ceiling in MB/s), a source within
+      1.5x of the baseline is `not-a-seam` (stays direct), above it is `seam`.
+      Read-only fetch, no build, no writes; URL is required.
+    requires:
+      vars: [URL]
+    cmds:
+      - bash scripts/task/net-seams.sh "{{.URL}}" "{{.N | default 8}}"
 
   ops:claim:check:
     desc: Whether a claim is worth reading for, per source (KIND=; TEXT=, BUDGET=, EVIDENCE=)
@@ -367,6 +382,8 @@ tasks:
       graphs. ~120 ms end to end through `task`, most of it task's own startup.
       This is the one traversal the forward patterns do not answer: a reverse
       closure, not a scan (scripts/task/lib/kg-closure.jq, one definition).
+    requires:
+      vars: [TARGET]
     cmds:
       - 'bash scripts/task/kg-query.sh blast "{{.ID | default .TARGET}}"'
 
@@ -881,6 +898,8 @@ tasks:
       `agent.notes` through the shim or the committed snapshot and prints the
       status, summary, the hosts/modules/tasks/docs it affects, related notes
       and the body. FORMAT=json emits the note object.
+    requires:
+      vars: [ID]
     cmds:
       - FORMAT={{.FORMAT | default "toon" | shellQuote}} bash scripts/task/notes.sh show {{.ID | default "" | shellQuote}}
 

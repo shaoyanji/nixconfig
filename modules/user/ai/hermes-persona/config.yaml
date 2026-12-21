@@ -298,6 +298,13 @@ fallback_providers:
   # is metered, so every free lane must be tried first.
     # extra_headers:
     #   X-HiAPI-Promotion: deepseek-v41-flash-bf2026
+  # empero (added 2026-12-21): OpenAI-compatible fallback at the end of the
+  # chain, for when every free/metered lane above is exhausted. Key lives in
+  # ai-services-shared-env (mirrored into modules/secrets.yaml for the drift gate).
+  - provider: custom
+    model: empeRo/Muse-Glimmer-1.5-30B
+    base_url: https://api.empero.org/v1
+    key_env: EMPERO_API_KEY
 tts:
   primary: speechify
   speechify:

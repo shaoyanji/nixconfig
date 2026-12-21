@@ -50,7 +50,7 @@ esac
 
 turns=$(printf '%s\n' "$resp" | jq -c '
   [.events[] | {id, ts, source, subject, action, outcome,
-                claims: (.claims // []), files: (.files_changed // []),
+                claims: (.claims // []), files_changed: (.files_changed // []),
                 base_commit, branch, frame: ._frame}]') || {
   printf 'turns-snapshot: could not normalise the response\n' >&2
   exit 2

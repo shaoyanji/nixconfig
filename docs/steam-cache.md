@@ -62,8 +62,20 @@ client addresses between 2026-11-10 17:20 and 2026-12-20 20:06 (+0100):
 hosts, 37,610 and 11,602), and `100.114.55.122` (stark over tailnet, 61,354).
 The access line does not carry `$upstream_cache_status`, so per-request
 HIT/MISS is not in the log — every fetch does traverse the caching backend,
-and a MISS still fills the cache. A definitive per-fetch HIT proof remains the
-`X-Steam-Cache` header seen by the client.
+and a MISS still fills the cache. The HIT proof came from the cache tree
+instead (measured 2026-12-21): a cached object is filed at
+`md5("$host$request_uri")` under `<last hex>/<preceding two hex>/<hash>` in
+`cacheDir`, and its mtime is the write time — a MISS rewrites it at request
+time, a HIT leaves it alone. Replaying 400 logged client depot requests
+against the tree found three served-from-cache fetches, all stark
+(`100.114.55.122`, Dota 2 depot 570, 2026-12-13 ~00:30 +0100): the
+`edgenext.cdn.steampipe.steamcontent.com` entries for chunks `f347fb36…` and
+`9655e10f…` and the `alibaba.cdn.steampipe.steamcontent.com` entry for
+`77302188…` were written at 18:20–18:21 the previous evening — ~6 h before
+the requests, well inside `proxy_cache_valid 200 1d`. Forty-six other
+requests were MISSES that created their own entries at request time; the
+remaining 351 had no surviving file (the cache sits at its 100 GB cap, so
+LRU eviction accounts for them).
 
 The prefill does not depend on steering either way: the fill pins the name
 inside its own mount namespace.

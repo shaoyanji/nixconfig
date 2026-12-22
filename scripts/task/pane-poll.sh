@@ -13,7 +13,7 @@ die() { printf 'pane-poll: %s\n' "$*" >&2; exit 2; }
 ROOT=$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "$ROOT"
 
-out=$(task agents:xs:list LIVE=1 FORMAT=json 2>/dev/null) && rc=0 || rc=$?
+out=$(REPO="${REPO:-}" task agents:xs:list LIVE=1 FORMAT=json 2>/dev/null) && rc=0 || rc=$?
 # A live collision makes the task exit 1 while still printing a valid frame —
 # dying on that exit is what killed the poll exactly when it mattered.
 if ! jq -e '.live' <<<"$out" >/dev/null 2>&1; then

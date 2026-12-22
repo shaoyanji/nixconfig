@@ -70,7 +70,7 @@ port = 8451
 note = "The whole Taskfile as a page: fuzzy-find a recipe, run it, stream the output; also at /task-weather on the tailnet vhost"
 
 [hosts.frieren.software]
-module_chain = "globalModulesNixos"
+module_chain = "globalModulesNixos - dms"
 impermanence = false
 key_services = ["Harmonia (LAN binary cache on :5000)", "Shelter host for delphi's offloaded services: docs/vault/anki vhosts and /srv/backup/offload (paperless + vaultwarden moved to delphi 2026-11-02)", "Hermes Agent & Gateway (user systemd service)", "Home Assistant (:8123); Mosquitto module off since 2026-11-09 (zero clients in 7 days)", "Kiwix Serve (declarative ZIMs :8088 -> wiki.frieren.lan)", "Immich Photo Server & ML backend", "Jellyfin Media Server (:8096)", "Plex Media Server", "Aria2 RPC daemon (:6801 + AriaNg web)", "Paste (pb server at paste.frieren.lan)", "iVentoy PXE server", "Samba & NFS export (/srv/data)", "Residential local fetch lane proxy (tinyproxy on tailnet :8471, includes loopback firecrawl render door access)"]
 services = [{ name = "harmonia", port = 5000 }, { name = "home-assistant", port = 8123 }, { name = "kiwix", port = 8088 }, { name = "aria2", port = 6801 }, { name = "jellyfin", port = 8096 }, { name = "immich" }, { name = "plex" }, { name = "hermes" }, { name = "paste" }, { name = "iventoy" }, { name = "samba-nfs" }, { name = "fetch-local-proxy", port = 8471 }]
@@ -1849,7 +1849,7 @@ name = "freebuff"
 agent = "freebuff"
 host = "delphi"
 command = 'nu -c freebuff'
-note = "Measured 2026-12-19 on delphi: session agents window 1 is the live local freebuff lane, cwd ~/Documents/nixconfig (originally measured 2026-12-12)."
+note = "Measured 2026-12-19 on delphi: session agents window 1 is the live local freebuff lane, cwd ~/Documents/nixconfig (originally measured 2026-12-12). Spent 2026-12-20T23:45Z (freebuff session over; holding queued messages)."
 
 [[panes.windows]]
 window = 2

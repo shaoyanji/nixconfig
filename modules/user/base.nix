@@ -145,5 +145,13 @@ in {
   xdg.configFile = {
     "elvish/rc.elv".source =
       (import self.nixFiles.lib."fetches-extra.nix" {inherit pkgs;}).fetch "elvish-rc";
+    # rbw vault client config — docs/rbw-agent-secrets.md
+    "rbw/config.json".text = builtins.toJSON {
+      email = "jisifu@gmail.com";
+      base_url = "https://vault.frieren.lan";
+      lock_timeout = 3600;
+      sync_interval = 3600;
+      pinentry = "pinentry";
+    };
   };
 }

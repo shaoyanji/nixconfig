@@ -742,3 +742,27 @@ tasks:
         [ "{{.XS}}" = "1" ] && set -- "$@" --xs
         [ "{{.GH}}" = "1" ] && set -- "$@" --gh
         exec bash scripts/task/jobsearch-pipeline.sh "$@"
+
+  # M6: consolidated jobby CLI entry points under the existing apps: surface.
+  apps:jobby:radar:
+    desc: Read-only himalaya envelope radar via jobby.nu (LIMIT, MAILBOX, ONLY_JOBS=1)
+    cmds:
+      - |
+        args=""
+        [ -n "{{.LIMIT}}" ] && args="$args --limit {{.LIMIT}}"
+        [ -n "{{.MAILBOX}}" ] && args="$args --mailbox {{.MAILBOX}}"
+        [ "{{.ONLY_JOBS}}" = "1" ] && args="$args --only-jobs"
+        exec nu -c "use modules/config/nu/jobby.nu *; jobby radar$args"
+
+  apps:jobby:tick:
+    desc: Idempotent jobby tick check via resumectl tick (DRY_RUN=1)
+    cmds:
+      - |
+        set -- tick
+        [ "{{.DRY_RUN}}" = "1" ] && set -- "$@" --dry-run
+        exec resumectl "$@" {{.CLI_ARGS}}
+
+  apps:jobby:tui:
+    desc: Interactive jobby TUI menu via resumectl tui
+    cmds:
+      - exec resumectl tui {{.CLI_ARGS}}

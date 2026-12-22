@@ -172,6 +172,10 @@ includes:
         taskfile: taskfiles/pythonanywhere.yml
         dir: .
         flatten: true
+    resume-mcp:
+        taskfile: taskfiles/resume-mcp.yml
+        dir: .
+        flatten: true
     serv00:
         taskfile: taskfiles/serv00.yml
         dir: .

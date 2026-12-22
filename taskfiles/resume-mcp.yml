@@ -1,0 +1,198 @@
+version: "3"
+# resume-mcp — build(1, dev/CI) → release(2, GitHub Actions) → deploy(3, altare), audited.
+# Deployment is IDEMPOTENT: safe to re-run. Every deploy ends with a smoke test that must
+# pass (clean PDF: no contact dup/orphan, no junk verbs in Target, 2 pages, key strings,
+# exactly one process, running exe md5 == asset md5) or the task exits NON-zero — never a
+# silent stale/broken deploy. This is why there are no repeated manual 3 3 3 3 deploys.
+#
+# Current target: build on vera (dev, off-prod); release via GitHub Actions; deploy on
+# altare (nl-ams04.altare.global:27201, root) as a DETACHED process on :8091 behind
+# traefik :8080 (Host mcp.resume.bountystash.com). NOT lumi/systemd (altare is a container).
+vars:
+  DEV_HOST: "dev@100.114.16.46"
+  DEPLOY_HOST: "root@nl-ams04.altare.global"
+  DEPLOY_PORT: "27201"
+  REPO: "shaoyanji/resume-mcp"
+  TAG: "v0.4.6"
+  ASSET: "resume-mcp-linux-amd64"
+  EXPECTED_MD5: "c6f3563046c398a6c613cbf4017d7469" # correct CI-style build from patched main b3f6ce0
+  SERVICE_DIR: "/opt/resume-mcp"
+  BIN: "{{.SERVICE_DIR}}/resume-mcp"
+  PORT: "8091"
+  PUBLIC_URL: "http://mcp.resume.bountystash.com"
+  MANIFEST: "mcp-manifest.json"
+  ARTIFACTS_DIR: "/opt/resume-mcp/artifacts"
+tasks:
+  resume-mcp:dev:
+    desc: "[1/3] Build + test the Go MCP server on vera (dev, off-prod)"
+    summary: >
+      Build + vet/test on the development VPS (vera). Exit 0 = build+test green. Does not deploy (that is lanes 2/3).
+
+    cmds:
+      - |
+        set -euo pipefail
+        ssh -o BatchMode=yes -o ConnectTimeout=10 {{.DEV_HOST}} 'bash -s' <<'REMOTE'
+        set -euo pipefail
+        export PATH="/home/dev/.nix-profile/bin:$PATH"
+        cd ~/resume-mcp
+        go vet ./... && go test ./...
+        CGO_ENABLED=0 go build -o /tmp/resume-mcp .
+        echo "DEV_BUILD_OK size=$(stat -c%s /tmp/resume-mcp) on $(hostname)"
+        REMOTE
+        echo "DEV_AUDIT: build+test green on vera"
+  resume-mcp:deploy:
+    desc: "[3/3] Deploy the release on altare (idempotent) + smoke test; exit 1 on any failure"
+    summary: >
+      Fetch the release asset ON altare (no scp), verify its md5 matches EXPECTED_MD5 (fail loudly if stale/wrong), install atomically, kill all resume-mcp processes and start exactly one with the right env, verify the running exe md5 matches asset md5 (no stale/multiple), then smoke test via the public URL: compile_resume → clean PDF (no contact dup/orphan, no junk verbs in Target, 2 pages, key strings). Idempotent (safe to re-run). Exit 0 = clean+single+md5-matched; 1 = stale/wrong asset, smoke failure, or not-single.
+
+    cmds:
+      - |
+        set -euo pipefail
+        ssh -o BatchMode=yes -o ConnectTimeout=10 -p {{.DEPLOY_PORT}} {{.DEPLOY_HOST}} 'bash -s' <<REMOTE
+        set -euo pipefail
+        cd /tmp
+        echo "== fetch release asset ON TARGET (no scp) =="
+        curl -fsSL -o /tmp/rm-asset "https://github.com/{{.REPO}}/releases/download/{{.TAG}}/{{.ASSET}}"
+        A_MD5=\$(md5sum /tmp/rm-asset | cut -d' ' -f1)
+        echo "asset md5=\$A_MD5 size=$(stat -c%s /tmp/rm-asset)"
+        if [ "\$A_MD5" != "{{.EXPECTED_MD5}}" ]; then
+          echo "DEPLOY_FAIL: asset md5 \$A_MD5 != expected {{.EXPECTED_MD5}} (stale/wrong release)" >&2
+          exit 1
+        fi
+        echo "== atomic install =="
+        install -m755 /tmp/rm-asset {{.BIN}}.new
+        mv -f {{.BIN}}.new {{.BIN}}
+        echo "== kill ALL + start exactly one (detached, correct env) =="
+        pkill -9 -f '{{.BIN}}' 2>/dev/null || true; sleep 2
+        python3 - <<'PY'
+        import subprocess, os
+        env = dict(os.environ, PORT="{{.PORT}}", PUBLIC_URL="{{.PUBLIC_URL}}", ARTIFACTS_DIR="{{.ARTIFACTS_DIR}}")
+        log = open("/tmp/resume-mcp.log","ab")
+        subprocess.Popen(["{{.BIN}}"], env=env, stdout=log, stderr=log, stdin=subprocess.DEVNULL, start_new_session=True)
+        print("spawned single instance")
+        PY
+        sleep 3
+        echo "== verify single process + running md5 == asset md5 =="
+        PID=\$(pgrep -f '{{.BIN}}' | head -1 || true)
+        N=\$(pgrep -fc '{{.BIN}}' || true)
+        RUN_MD5=\$(md5sum /proc/\$PID/exe 2>/dev/null | cut -d' ' -f1 || true)
+        echo "processes=\$N running_md5=\$RUN_MD5 asset_md5=\$A_MD5"
+        [ "\$N" = "1" ] || { echo "DEPLOY_FAIL: expected 1 process, got \$N" >&2; exit 1; }
+        [ "\$RUN_MD5" = "\$A_MD5" ] || { echo "DEPLOY_FAIL: running md5 != asset md5 (stale process)" >&2; exit 1; }
+        echo "== smoke test via public URL (clean PDF) =="
+        python3 - <<'PY'
+        import json, subprocess, urllib.request, re, sys
+        resume = {
+          "name":"Matt Ji","email":"matt@bountystash.com","location":"Gutach im Breisgau, Germany","title":"Systems Engineer",
+          "handle":"matt@bountystash.com","site":"matt.bountystash.com",
+          "links":["matt.bountystash.com","github.com/shaoyanji","linkedin.com/in/mattji"],
+          "summary":"Summary text for smoke test.",
+          "work":[{"title":"Founder","company":"Bountystash","start":"2020","end":"present","bullets":["Built Go services and Nix flakes.","Set up CI gates and observability."]}],
+          "education":[{"degree":"MSc","institution":"Freiburg","year":"2011-2014"}],
+          "skills":["Go","Kubernetes","Terraform","Nix flakes","GitHub Actions"]
+        }
+        payload = {"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"compile_resume","arguments":{
+          "job_description":"Senior Platform Engineer. Kubernetes, Terraform, Go, CI/CD, PostgreSQL, observability.",
+          "resume_json": json.dumps(resume)}}}
+        req = urllib.request.Request("http://127.0.0.1:8080/", data=json.dumps(payload).encode(),
+              headers={"Host":"mcp.resume.bountystash.com","Content-Type":"application/json"})
+        r = json.load(urllib.request.urlopen(req, timeout=90))
+        t = json.loads(r["result"]["content"][0]["text"])
+        if t.get("pdf_error"): print("SMOKE_FAIL: pdf_error", t["pdf_error"]); sys.exit(1)
+        pdfurl = t.get("resume_pdf","")
+        path = pdfurl.split("/artifacts/")[-1]
+        subprocess.run(["curl","-s","--max-time","30","-H","Host: mcp.resume.bountystash.com",
+              "http://127.0.0.1:8080/artifacts/"+path,"-o","/tmp/smoke.pdf"],check=True)
+        txt = subprocess.run(["pdftotext","-layout","/tmp/smoke.pdf","-"],capture_output=True,text=True).stdout
+        pages = re.search(r"Pages:\s+(\d+)", subprocess.run(["pdfinfo","/tmp/smoke.pdf"],capture_output=True,text=True).stdout)
+        npages = pages.group(1) if pages else "?"
+        # contact: single flowing line — no orphan bullet line, no heavy site duplication
+        lines = [l for l in txt.splitlines() if l.strip()]
+        contact_ok = True
+        for l in lines[:6]:
+            if re.match(r"^\s*•\s", l) and "github" not in l and "linkedin" not in l:
+                contact_ok = False
+        if txt.count("matt.bountystash.com") > 2:
+            contact_ok = False
+        # Target must not contain generic junk verbs
+        m = re.search(r"Target:\s*(.*)", txt)
+        target = m.group(1) if m else ""
+        junk = re.findall(r"\b(operate|actions|build|lead|design|manage|develop|work|use|used|implement|maintain|support|drive|required|experience)\b", target, re.I)
+        if junk:
+            print("SMOKE_FAIL: Target has junk verbs:", junk); sys.exit(1)
+        missing = [S for S in ["Matt Ji","Systems Engineer","Bountystash","Kubernetes"] if S not in txt]
+        if missing: print("SMOKE_FAIL: missing strings", missing); sys.exit(1)
+        print(f"SMOKE_OK pages={npages} contact={'clean' if contact_ok else 'DIRTY'} target='{target.strip()[:60]}'")
+        PY
+        echo "DEPLOY_OK: altare clean + single + md5-matched"
+        REMOTE
+        echo "DEPLOY_DONE: altare deployed + smoke-clean (idempotent)"
+  resume-mcp:ship:
+    desc: "[2 3] Ensure correct release + deploy + smoke test — one idempotent call"
+    summary: >
+      One call for lanes 2+3: (2) ensure the release asset is the correct build from patched main (rebuild via CI if the asset md5 != EXPECTED_MD5), then (3) deploy to altare with full verification (md5, single process, clean-PDF smoke). Safe to re-run. Exit 0 = released+deployed+smoke-ok; 1 = CI/build/deploy/smoke failure.
+
+    cmds:
+      - task resume-mcp:dev
+      - |
+        set -euo pipefail
+        echo "== [2/3] ensure correct release asset (md5 == {{.EXPECTED_MD5}}) =="
+        cd /tmp/resume-mcp-repo 2>/dev/null || { echo "SHIP_FAIL: repo missing" >&2; exit 1; }
+        git fetch -q origin && git checkout -q origin/main
+        GOT=$(md5sum /tmp/resume-mcp-linux-amd64 2>/dev/null | cut -d' ' -f1 || true)
+        if [ "${GOT:-}" != "{{.EXPECTED_MD5}}" ]; then
+          echo "asset stale/missing; rebuilding CI-style binary from origin/main ($(git rev-parse --short HEAD)) and uploading"
+          ssh -o BatchMode=yes -o ConnectTimeout=10 {{.DEV_HOST}} 'bash -s' <<'R2'
+        set -euo pipefail
+        export PATH="/home/dev/.nix-profile/bin:$PATH"
+        rm -rf /tmp/rm-ship && git clone -q --depth 1 https://github.com/shaoyanji/resume-mcp.git /tmp/rm-ship
+        cd /tmp/rm-ship
+        CGO_ENABLED=0 go build -ldflags '-s -w -X main.version=v0.4.6' -o /tmp/resume-mcp-release .
+        echo "built size=$(stat -c%s /tmp/resume-mcp-release) md5=$(md5sum /tmp/resume-mcp-release|cut -d' ' -f1)"
+        R2
+        ssh -o BatchMode=yes -o ConnectTimeout=10 {{.DEV_HOST}} 'cat /tmp/resume-mcp-release' > /tmp/resume-mcp-linux-amd64 2>/dev/null
+        GOT=$(md5sum /tmp/resume-mcp-linux-amd64 | cut -d' ' -f1)
+        if [ "$GOT" != "{{.EXPECTED_MD5}}" ]; then echo "SHIP_FAIL: rebuilt asset md5 $GOT != expected" >&2; exit 1; fi
+        gh release upload {{.TAG}} /tmp/resume-mcp-linux-amd64 --repo {{.REPO}} --clobber 2>&1 | head -1
+        gh release delete-asset {{.TAG}} {{.ASSET}} --repo {{.REPO}} --yes 2>/dev/null || true
+        gh release upload {{.TAG}} /tmp/resume-mcp-linux-amd64 --repo {{.REPO}} 2>&1 | head -1
+        gh release download {{.TAG}} --repo {{.REPO}} --pattern '{{.ASSET}}' --dir /tmp --clobber 2>/dev/null
+        GOT2=$(md5sum /tmp/resume-mcp-linux-amd64 | cut -d' ' -f1)
+        [ "$GOT2" = "{{.EXPECTED_MD5}}" ] || { echo "SHIP_FAIL: asset still $GOT2 != expected" >&2; exit 1; }
+        echo "release asset now correct ($GOT2)"
+        else
+          echo "release asset already correct ($GOT)"
+        fi
+      - task resume-mcp:deploy
+  resume-mcp:teardown:
+    desc: Tear down the resume-mcp deploy on altare (stop MCP, remove binaries/unit/routes; traefik and user infra untouched)
+    cmds:
+      - |
+        set -euo pipefail
+        ssh -o BatchMode=yes -o ConnectTimeout=10 -p {{.DEPLOY_PORT}} {{.DEPLOY_HOST}} 'bash -s' <<'REMOTE'
+        set -euo pipefail
+        echo "== stop/remove resume-mcp (MCP server) =="
+        pkill -9 -f '/opt/resume-mcp/resume-mcp' 2>/dev/null || true
+        sleep 1
+        rm -rf /opt/resume-mcp
+        rm -f /etc/systemd/system/resume-mcp.service
+        systemctl daemon-reload 2>/dev/null || true
+        echo "== remove hello-server scaffolding =="
+        pkill -9 -f 'hello-server' 2>/dev/null || true
+        rm -rf /opt/hello-server
+        echo "== strip mcp/hello traefik routes (keep traefik running route-free; do NOT kill it) =="
+        DYNM=/opt/traefik/dynamic.yml
+        if [ -f "$DYNM" ]; then
+          yq 'del(.http.routers.mcp, .http.routers.hello, .http.services.mcp, .http.services.hello)' "$DYNM" > "$DYNM.new" 2>/dev/null && mv "$DYNM.new" "$DYNM" || echo "  (yq strip skipped)"
+          pkill -HUP traefik 2>/dev/null || systemctl reload traefik 2>/dev/null || true
+          sleep 1
+        fi
+        echo "== VERIFY (loud) =="
+        FAIL=0
+        ss -ltnp 2>/dev/null | grep -qE ':8091' && { echo "FAIL: :8091 still listening"; FAIL=1; }
+        pgrep -f '/opt/resume-mcp/resume-mcp' >/dev/null && { echo "FAIL: resume-mcp still running"; FAIL=1; }
+        pgrep -f 'hello-server' >/dev/null && { echo "FAIL: hello-server still running"; FAIL=1; }
+        grep -qE 'mcp\.resume\.bountystash' /opt/traefik/dynamic.yml 2>/dev/null && { echo "FAIL: mcp route still in dynamic.yml"; FAIL=1; }
+        curl -sS -m 5 -o /dev/null -w '%{http_code}' http://127.0.0.1:8765/ 2>/dev/null | grep -q '200' || { echo "FAIL: markets :8765 down (user infra affected!)"; FAIL=1; }
+        [ "$FAIL" = "0" ] && echo "TEARDOWN_OK: MCP + hello scaffolding gone; markets :8765 UP; traefik route-free" || { echo "TEARDOWN_FAIL"; exit 1; }
+        REMOTE

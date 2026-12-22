@@ -739,3 +739,59 @@ export def "jobby resume" []: nothing -> nothing {
     _jobby_open_pdf "Ji_Matt_CV.pdf"
   }
 }
+
+# ============================================================================
+# M3: READ-ONLY ENVELOPE RADAR (himalaya envelope list; never sends)
+# ============================================================================
+
+const JOBBY_RADAR_PATTERN = '(?i)(application|bewerb|job|jobs|hiring|recruiter|recruit|interview|vorstellungsgespr|offer|angebot|candidate|kandidat|loopcv|djinni|studysmarter|linkedin|indeed|stepstone|xing|lever|greenhouse|ashby|workday|bamboohr|smartrecruiters|personio)'
+
+export def "jobby radar" [
+  --limit(-n): int = 25
+  --mailbox(-m): string = ""
+  --only-jobs
+]: nothing -> table {
+  if (which himalaya | is-empty) {
+    error make { msg: "himalaya not found in PATH" }
+  }
+  let raw = if ($mailbox | is-not-empty) {
+    ^himalaya envelope list -m $mailbox -s $limit
+  } else {
+    ^himalaya envelope list -s $limit
+  }
+  let rows = (
+    $raw
+    | lines
+    | where {|l| ($l | str starts-with "│") and ($l | str contains "┆") and not ($l | str contains "ID     ┆") }
+    | each {|l|
+      let cols = (
+        $l
+        | str trim -c '│'
+        | split row '┆'
+        | each {|c| $c | str trim }
+      )
+      if ($cols | length) < 6 {
+        null
+      } else {
+        let subject = ($cols | get 2)
+        let sender = ($cols | get 3)
+        let is_job = (($subject =~ $JOBBY_RADAR_PATTERN) or ($sender =~ $JOBBY_RADAR_PATTERN))
+        {
+          id: ($cols | get 0)
+          flags: ($cols | get 1)
+          subject: $subject
+          from: $sender
+          date: ($cols | get 4)
+          size: ($cols | get 5)
+          is_job: $is_job
+        }
+      }
+    }
+    | compact
+  )
+  if $only_jobs {
+    $rows | where is_job == true
+  } else {
+    $rows
+  }
+}

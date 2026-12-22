@@ -165,7 +165,7 @@ tasks:
         fi
       - task resume-mcp:deploy
   resume-mcp:teardown:
-    desc: Tear down the resume-mcp deploy on altare (stop MCP, remove binaries/unit/routes; traefik and user infra untouched)
+    desc: Tear down resume-mcp on altare (stop MCP, remove binaries/unit/routes; traefik and user infra untouched)
     cmds:
       - |
         set -euo pipefail
@@ -181,9 +181,10 @@ tasks:
         pkill -9 -f 'hello-server' 2>/dev/null || true
         rm -rf /opt/hello-server
         echo "== strip mcp/hello traefik routes (keep traefik running route-free; do NOT kill it) =="
+        command -v yq >/dev/null 2>&1 || { curl -fsSL https://github.com/mikefarah/yq/releases/latest/download/yq_linux_amd64 -o /usr/local/bin/yq && chmod +x /usr/local/bin/yq && echo "  yq installed (tool)"; }
         DYNM=/opt/traefik/dynamic.yml
         if [ -f "$DYNM" ]; then
-          yq 'del(.http.routers.mcp, .http.routers.hello, .http.services.mcp, .http.services.hello)' "$DYNM" > "$DYNM.new" 2>/dev/null && mv "$DYNM.new" "$DYNM" || echo "  (yq strip skipped)"
+          yq 'del(.http.routers.mcp, .http.routers.hello, .http.services.mcp, .http.services.hello)' "$DYNM" > "$DYNM.new" && mv "$DYNM.new" "$DYNM" && echo "  routes stripped"
           pkill -HUP traefik 2>/dev/null || systemctl reload traefik 2>/dev/null || true
           sleep 1
         fi
@@ -192,7 +193,7 @@ tasks:
         ss -ltnp 2>/dev/null | grep -qE ':8091' && { echo "FAIL: :8091 still listening"; FAIL=1; }
         pgrep -f '/opt/resume-mcp/resume-mcp' >/dev/null && { echo "FAIL: resume-mcp still running"; FAIL=1; }
         pgrep -f 'hello-server' >/dev/null && { echo "FAIL: hello-server still running"; FAIL=1; }
-        grep -qE 'mcp\.resume\.bountystash' /opt/traefik/dynamic.yml 2>/dev/null && { echo "FAIL: mcp route still in dynamic.yml"; FAIL=1; }
+        grep -qE 'mcp\.resume\.bountystash|HostRegexp' /opt/traefik/dynamic.yml 2>/dev/null && { echo "FAIL: mcp/hello route still in dynamic.yml"; FAIL=1; }
         curl -sS -m 5 -o /dev/null -w '%{http_code}' http://127.0.0.1:8765/ 2>/dev/null | grep -q '200' || { echo "FAIL: markets :8765 down (user infra affected!)"; FAIL=1; }
-        [ "$FAIL" = "0" ] && echo "TEARDOWN_OK: MCP + hello scaffolding gone; markets :8765 UP; traefik route-free" || { echo "TEARDOWN_FAIL"; exit 1; }
+        [ "$FAIL" = "0" ] && echo "TEARDOWN_OK: MCP + hello scaffolding gone; routes stripped; markets :8765 UP; traefik route-free" || { echo "TEARDOWN_FAIL"; exit 1; }
         REMOTE

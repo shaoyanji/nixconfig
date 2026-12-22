@@ -7,7 +7,7 @@ version: "3"
 #
 # Current target: build on vera (dev, off-prod); release via GitHub Actions; deploy on
 # altare (nl-ams04.altare.global:27201, root) as a DETACHED process on :8091 behind
-# traefik :8080 (Host mcp.resume.bountystash.com). NOT lumi/systemd (altare is a container).
+# traefik :8080 (Host mcp-resume.bountystash.com). NOT lumi/systemd (altare is a container).
 vars:
   DEV_HOST: "dev@100.114.16.46"
   DEPLOY_HOST: "root@nl-ams04.altare.global"
@@ -19,7 +19,7 @@ vars:
   SERVICE_DIR: "/opt/resume-mcp"
   BIN: "{{.SERVICE_DIR}}/resume-mcp"
   PORT: "8091"
-  PUBLIC_URL: "http://mcp.resume.bountystash.com"
+  PUBLIC_URL: "https://mcp-resume.bountystash.com"
   MANIFEST: "mcp-manifest.json"
   ARTIFACTS_DIR: "/opt/resume-mcp/artifacts"
 tasks:
@@ -95,13 +95,13 @@ tasks:
           "job_description":"Senior Platform Engineer. Kubernetes, Terraform, Go, CI/CD, PostgreSQL, observability.",
           "resume_json": json.dumps(resume)}}}
         req = urllib.request.Request("http://127.0.0.1:8080/", data=json.dumps(payload).encode(),
-              headers={"Host":"mcp.resume.bountystash.com","Content-Type":"application/json"})
+              headers={"Host":"mcp-resume.bountystash.com","Content-Type":"application/json"})
         r = json.load(urllib.request.urlopen(req, timeout=90))
         t = json.loads(r["result"]["content"][0]["text"])
         if t.get("pdf_error"): print("SMOKE_FAIL: pdf_error", t["pdf_error"]); sys.exit(1)
         pdfurl = t.get("resume_pdf","")
         path = pdfurl.split("/artifacts/")[-1]
-        subprocess.run(["curl","-s","--max-time","30","-H","Host: mcp.resume.bountystash.com",
+        subprocess.run(["curl","-s","--max-time","30","-H","Host: mcp-resume.bountystash.com",
               "http://127.0.0.1:8080/artifacts/"+path,"-o","/tmp/smoke.pdf"],check=True)
         txt = subprocess.run(["pdftotext","-layout","/tmp/smoke.pdf","-"],capture_output=True,text=True).stdout
         pages = re.search(r"Pages:\s+(\d+)", subprocess.run(["pdfinfo","/tmp/smoke.pdf"],capture_output=True,text=True).stdout)

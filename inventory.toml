@@ -1849,7 +1849,7 @@ name = "freebuff"
 agent = "freebuff"
 host = "delphi"
 command = 'nu -c freebuff'
-note = "Measured 2026-12-19 on delphi: session agents window 1 is the live local freebuff lane, cwd ~/Documents/nixconfig (originally measured 2026-12-12). Spent 2026-12-20T23:45Z (freebuff session over; holding queued messages)."
+note = "Measured 2026-12-19 on delphi: session agents window 1 is the live local freebuff lane, cwd ~/Documents/nixconfig (originally measured 2026-12-12). Spent 2026-12-20T23:45Z (freebuff session over; holding queued messages). Unverified 2026-12-21T22:11Z freebuff process seen alongside stray old 0:1.1 process."
 
 [[panes.windows]]
 window = 2

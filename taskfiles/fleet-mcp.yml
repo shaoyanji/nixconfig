@@ -1,0 +1,145 @@
+version: "3"
+# fleet-mcp — the nixconfig fleet MCP server, hosted on delphi.
+#
+#   source  github.com/shaoyanji/fleet-mcp — CI release on tag v* (arm64 asset)
+#   host    delphi (aarch64) — user systemd unit fleet-mcp.service, 127.0.0.1:8108
+#   edges   tailnet: tailscale serve --https=8470 → 127.0.0.1:8108 (no token)
+#           public:  fleet.bountystash.com Cloudflare Tunnel → 127.0.0.1:8108 (token)
+#   token   sops apikeys FLEET.MCP.TOKEN → ~/.config/fleet-mcp/env on delphi (never argv)
+#
+# Deploy is idempotent: fetch the release asset, md5-gate it, install, write the
+# user unit + env (token from sops over ssh stdin), restart, then smoke-test BOTH
+# edges — the public URL must refuse an unauthenticated call and answer with the
+# token, the tailnet URL must answer without one.
+
+vars:
+  HOST: "devji@delphi"
+  REPO: "shaoyanji/fleet-mcp"
+  TAG: "v0.1.0"
+  ASSET: "fleet-mcp-linux-arm64"
+  EXPECTED_MD5: "025b28efd00b4a77be2b87e76d48877b"
+  PUBLIC_URL: "https://fleet.bountystash.com"
+  TAILNET_URL: "https://delphi.cloudforest-kardashev.ts.net:8470"
+  BIN: "/home/devji/fleet-mcp/bin/fleet-mcp"
+  PORT: "8108"
+
+tasks:
+  fleet-mcp:deploy:
+    desc: "Deploy fleet-mcp on delphi (user systemd) + smoke both edges (token + tailnet)"
+    summary: >
+      Idempotent: fetch the arm64 release asset on delphi, verify md5 == EXPECTED_MD5,
+      install to ~/fleet-mcp/bin, write ~/.config/fleet-mcp/env from the sops key
+      FLEET.MCP.TOKEN (over ssh stdin, mode 600), write the user unit (PORT 8108,
+      NIXCONFIG_DIR, PUBLIC_URL, TAILNET_URL), restart, verify the running exe md5,
+      then smoke: public GET without token is 401 / with token 200, tools/list has
+      both compile set, tailnet URL answers without a token.
+    cmds:
+      - |
+        set -euo pipefail
+        ssh -o BatchMode=yes -o ConnectTimeout=10 {{.HOST}} 'bash -s' <<'REMOTE'
+        set -euo pipefail
+        echo "== fetch release asset on delphi =="
+        curl -fsSL -o /tmp/fleet-asset "https://github.com/{{.REPO}}/releases/download/{{.TAG}}/{{.ASSET}}"
+        A=$(md5sum /tmp/fleet-asset | cut -d' ' -f1)
+        [ "$A" = "{{.EXPECTED_MD5}}" ] || { echo "DEPLOY_FAIL: asset md5 $A != {{.EXPECTED_MD5}}" >&2; exit 1; }
+        install -d /home/devji/fleet-mcp/bin
+        install -m755 /tmp/fleet-asset {{.BIN}}
+        mkdir -p /home/devji/.config/fleet-mcp
+        cat > /home/devji/.config/systemd/user/fleet-mcp.service <<'UNIT'
+        [Unit]
+        Description=fleet-mcp — nixconfig fleet MCP server (127.0.0.1:8108)
+
+        [Service]
+        EnvironmentFile=%h/.config/fleet-mcp/env
+        Environment=PORT=8108
+        Environment=NIXCONFIG_DIR=/home/devji/Documents/nixconfig
+        Environment=PUBLIC_URL=https://fleet.bountystash.com
+        Environment=TAILNET_URL=https://delphi.cloudforest-kardashev.ts.net:8470
+        Environment=PATH=/etc/profiles/per-user/devji/bin:/run/current-system/sw/bin:/run/wrappers/bin:/usr/local/bin:/usr/bin:/bin
+        ExecStart=/home/devji/fleet-mcp/bin/fleet-mcp
+        Restart=on-failure
+        RestartSec=2
+
+        [Install]
+        WantedBy=default.target
+        UNIT
+        REMOTE
+      - |
+        set -euo pipefail
+        TOKEN="$(sops -d --extract '["FLEET","MCP","TOKEN"]' {{.SECRETS}}/{{.ENC_ENVS}})"
+        [ -n "$TOKEN" ] || { echo "DEPLOY_FAIL: FLEET.MCP.TOKEN missing in apikeys" >&2; exit 1; }
+        printf 'FLEET_MCP_TOKEN=%s\n' "$TOKEN" | ssh -o BatchMode=yes {{.HOST}} 'umask 077; cat > /home/devji/.config/fleet-mcp/env && chmod 600 /home/devji/.config/fleet-mcp/env'
+        ssh -o BatchMode=yes {{.HOST}} 'bash -s' <<'REMOTE'
+        set -euo pipefail
+        systemctl --user daemon-reload
+        systemctl --user enable fleet-mcp.service
+        systemctl --user restart fleet-mcp.service
+        sleep 2
+        P=$(pidof fleet-mcp || true)
+        [ -n "$P" ] || { echo "DEPLOY_FAIL: fleet-mcp not running" >&2; exit 1; }
+        RUN=$(md5sum /proc/$P/exe | cut -d' ' -f1)
+        [ "$RUN" = "{{.EXPECTED_MD5}}" ] || { echo "DEPLOY_FAIL: running md5 $RUN != {{.EXPECTED_MD5}}" >&2; exit 1; }
+        echo "delphi ok: fleet-mcp pid=$P md5=$RUN"
+        REMOTE
+      - |
+        set -euo pipefail
+        echo "== smoke test {{.PUBLIC_URL}} (token) and {{.TAILNET_URL}} (tailnet) =="
+        TOKEN="$(sops -d --extract '["FLEET","MCP","TOKEN"]' {{.SECRETS}}/{{.ENC_ENVS}})"
+        FLEET_TOKEN="$TOKEN" python3 - <<'PY'
+        import json, os, sys, urllib.error, urllib.request
+        TOKEN = os.environ["FLEET_TOKEN"]
+        PUBLIC = "{{.PUBLIC_URL}}/"
+        TAILNET = "{{.TAILNET_URL}}/"
+
+        def req(url, headers=None, data=None):
+            h = {"User-Agent": "fleet-mcp-smoke/1"}
+            h.update(headers or {})
+            r = urllib.request.Request(url, data=data, headers=h, method="POST" if data else "GET")
+            try:
+                with urllib.request.urlopen(r, timeout=60) as resp:
+                    return resp.status, resp.read()
+            except urllib.error.HTTPError as e:
+                return e.code, e.read()
+
+        code, _ = req(PUBLIC)
+        if code != 401:
+            print("SMOKE_FAIL: public GET without token:", code); sys.exit(1)
+        code, body = req(PUBLIC, {"Authorization": "Bearer " + TOKEN})
+        if code != 200:
+            print("SMOKE_FAIL: public GET with token:", code, body[:200]); sys.exit(1)
+        info = json.loads(body)
+        if info.get("auth", {}).get("allowed_via") != "token":
+            print("SMOKE_FAIL: public auth not token:", info.get("auth")); sys.exit(1)
+        code, body = req(TAILNET)
+        if code != 200 or json.loads(body).get("auth", {}).get("allowed_via") != "tailnet":
+            print("SMOKE_FAIL: tailnet URL:", code, body[:200]); sys.exit(1)
+        hdr = {"Authorization": "Bearer " + TOKEN, "Content-Type": "application/json"}
+        code, body = req(PUBLIC, hdr, json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}).encode())
+        names = [t["name"] for t in json.loads(body)["result"]["tools"]]
+        for want in ("fleet_hosts", "fleet_host", "tailnet_status", "tailnet_ping", "nixconfig_status", "nixconfig_sync", "secrets_list", "secrets_insert"):
+            if want not in names:
+                print("SMOKE_FAIL: tools/list missing", want, names); sys.exit(1)
+        code, body = req(PUBLIC, hdr, json.dumps({"jsonrpc": "2.0", "id": 2, "method": "tools/call",
+            "params": {"name": "nixconfig_status", "arguments": {}}}).encode())
+        repo = json.loads(json.loads(body)["result"]["content"][0]["text"])["repo"]
+        if not repo.get("head"):
+            print("SMOKE_FAIL: nixconfig_status:", repo); sys.exit(1)
+        code, body = req(TAILNET, {"Content-Type": "application/json"}, json.dumps({"jsonrpc": "2.0", "id": 3, "method": "tools/call",
+            "params": {"name": "tailnet_status", "arguments": {}}}).encode())
+        ts = json.loads(json.loads(body)["result"]["content"][0]["text"])
+        if not ts.get("peer_count"):
+            print("SMOKE_FAIL: tailnet_status:", ts); sys.exit(1)
+        print("SMOKE_OK: public 401 wo/ token, token auth ok, tailnet url ok, tools", len(names),
+              "| nixconfig HEAD", (repo.get("head") or "")[:12], "| tailnet peers", ts.get("peer_count"), "online", ts.get("online"))
+        PY
+        echo "DEPLOY_DONE: delphi fleet-mcp deployed + both edges smoke OK"
+  fleet-mcp:status:
+    desc: "Show fleet-mcp on delphi and probe both edges"
+    cmds:
+      - |
+        ssh -o BatchMode=yes -o ConnectTimeout=10 {{.HOST}} 'systemctl --user is-active fleet-mcp; systemctl --user show fleet-mcp -p ExecStart --value; systemctl --user status fleet-mcp --no-pager -n 3 | tail -5'
+      - |
+        set -euo pipefail
+        TOKEN="$(sops -d --extract '["FLEET","MCP","TOKEN"]' {{.SECRETS}}/{{.ENC_ENVS}})"
+        echo "--- public info (token):"; curl -sS -m 20 -H "Authorization: Bearer $TOKEN" {{.PUBLIC_URL}}/ | head -c 600; echo
+        echo "--- tailnet info (no token):"; curl -sS -m 20 {{.TAILNET_URL}}/ | head -c 400; echo

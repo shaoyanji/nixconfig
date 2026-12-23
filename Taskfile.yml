@@ -112,6 +112,10 @@ includes:
     taskfile: taskfiles/envs.yml
     dir: .
     flatten: true
+  fleet-mcp:
+    taskfile: taskfiles/fleet-mcp.yml
+    dir: .
+    flatten: true
   freeapi:
     taskfile: taskfiles/freeapi.yml
     dir: .

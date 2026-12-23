@@ -99,7 +99,7 @@
 // decorated section word is the one an ATS cannot classify.
 #set heading(numbering: none)
 #show heading: it => block(breakable: false, sticky: true, width: 100%)[
-  #v(if compact { 1.5pt } else { 6pt })
+  #v(if compact { 1.5pt } else { 4pt })
   #text(size: if compact { 8.8pt } else { 10.5pt }, weight: "bold", fill: headingInk)[#it.body]
   #v(0.5pt)
   #line(length: 100%, stroke: 0.4pt + hairline)
@@ -159,7 +159,7 @@
     #v(0.5pt)
     #text(size: if compact { 7.9pt } else { 9pt })[#body]
   ]
-  #v(if compact { 0pt } else { 3pt })
+  #v(if compact { 0pt } else { 2pt })
 ]
 
 // experience ---------------------------------------------------------------
@@ -168,7 +168,12 @@
   #entry(w.title, w.role, w.period, w.at("description", default: ""), three-col: compact, inline: inlineDates)
   #if w.at("highlights", default: ()).len() > 0 {
     block(inset: (left: 8pt, top: 0pt, bottom: 0pt))[
-      #set list(marker: [-], indent: 0.9em, body-indent: 0.9em, spacing: if compact { 0.2em } else { 0.15em })
+      // Item spacing is at least the wrapped-line leading (0.30em both): at
+      // 0.15em spacing against 0.5em leading the wrapped lines were further
+      // apart than separate bullets — the gaps sat in the wrong places and a
+      // wrapped bullet read as a new item.
+      #set list(marker: [-], indent: 0.9em, body-indent: 0.9em, spacing: if compact { 0.25em } else { 0.30em })
+      #set par(leading: 0.30em)
       #for h in w.highlights {
         list.item[#text(size: if compact { 7.7pt } else { 8.8pt })[#h]]
       }

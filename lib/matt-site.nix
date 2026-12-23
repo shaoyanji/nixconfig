@@ -537,7 +537,7 @@
         if lang == "de"
         then "de_DE"
         else "en_US";
-      inherit (p) handle;
+      handle = stripScheme p.url;
       inherit (p) status;
       location = builtins.head (lib.splitString " · " (p.location or ""));
       inherit (p) name;

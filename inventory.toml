@@ -2013,7 +2013,8 @@ notes = [
   "Real allocation from cgroup v2: memory.max=4294967296 (4 GiB), cpu.max=125000 100000 (1.25 CPUs), pids.max=4096. Disk is a 15 GB quota; the overlay df shows the host's 3.5 TB — ignore it on the box.",
   "Tools present: python3 + curl only (apt available). No nix, docker, podman, or node on the container. Egress IPv4: 23.109.214.189.",
   "Existing worker: /root/work/ runs a Yahoo quote2 CSV fetcher (stocks-fetch-csv.py) writing data/quotes-YYYY-MM-DD.csv, data/prices-YYYY-MM-DD.csv and ticker.json; Nasdaq Akamai-blocked, Stooq PoW, Yahoo 429s after a few rapid calls (paces ~6s, hourly quotes). Full 527 universe not viable at Yahoo rate limits (needs a paid key or a relay). Cron: hourly quote, 03:00 health, 03:15 logrotate; full fetch disabled.",
-  "SSH: root key-based on port 27201 (this box's ed25519 is authorized). Not on the tailnet; public egress only.",
+  "SSH: root key-based on port 27201 (this box's ed25519 is authorized).",
+  "Tailscale (2026-12-23): joined as nl-ams04 -> 100.64.255.73 (tag:experimental) in userspace-networking mode (proot: no /dev/net/tun; kernel uid is 1000 while getuid() is faked to 0, so stock v1.106.6 local API is read-only). Binaries built from v1.106.6 with one line changed in ipn/ipnauth (uid 1000 is admin) -> /opt/tailscale; daemon started by /root/tailscale-start.sh (cron @reboot) on /var/run/tailscale/tailscaled.sock, state /var/lib/tailscale/tailscaled.state. tailscale ssh enabled; `tailscale ssh root@nl-ams04` works (ACL shaoyanji@github -> tag:Experimental).",
   "Altare Markets dashboard/API (projects/altare-markets in this repo) serves on :8765 reading /root/work/stocks/data. Ephemeral: if the container is recreated, re-run projects/altare-markets/deploy.sh.",
 ]
 [hosts.nl-ams04.hardware]
@@ -2026,7 +2027,10 @@ storage_layout = "overlay (host df misleading; 15 GB quota)"
 [hosts.nl-ams04.network]
 domain = "nl-ams04.altare.global"
 ssh_alias = "nl-ams04"
-tailscale = false
+tailscale = true
+tailscale_hostname = "nl-ams04"
+tailnet_domain = "cloudforest-kardashev.ts.net"
+tailscale_ip = "100.64.255.73"
 [hosts.nl-ams04.software]
 module_chain = "Debian 13 container (proot/altare-sshd; non-Nix, not flake-managed)"
 impermanence = false

@@ -13,9 +13,9 @@ version: "3"
 vars:
   HOST: "devji@100.110.93.14"
   REPO: "shaoyanji/resume-mcp"
-  TAG: "v0.6.6"
+  TAG: "v0.7.0"
   ASSET: "resume-mcp-linux-amd64"
-  EXPECTED_MD5: "e9408dc1c69487cf6162612ce2e31845"
+  EXPECTED_MD5: "b340c608f47bd4a996d4940e1ac8c839"
   PUBLIC_URL: "https://mcp-resume.bountystash.com"
   BIN: "/home/devji/resume-mcp/bin/resume-mcp"
   PORT: "8091"
@@ -83,19 +83,16 @@ tasks:
         names = [t.get("name") for t in tools.get("result", {}).get("tools", [])]
         if "compile_resume" not in names:
             print("SMOKE_FAIL: tools/list:", names); sys.exit(1)
-        resume = {
-          "name": "Matt Ji", "email": "matt@bountystash.com", "location": "Gutach im Breisgau, Germany", "title": "Systems Engineer",
-          "handle": "matt@bountystash.com", "site": "matt.bountystash.com",
-          "links": ["matt.bountystash.com", "github.com/shaoyanji", "linkedin.com/in/mattji"],
-          "summary": "Summary text for smoke test.",
-          "work": [{"title": "Founder", "company": "Bountystash", "start": "2020", "end": "present", "bullets": ["Built Go services and Nix flakes.", "Set up CI gates and observability."]}],
-          "education": [{"degree": "MSc", "institution": "Freiburg", "year": "2011-2014"}],
-          "skills": ["Go", "Kubernetes", "Terraform", "Nix flakes", "GitHub Actions"],
-        }
         call = {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "compile_resume", "arguments": {
-            "job_description": "Senior Platform Engineer. Kubernetes, Terraform, Go, CI/CD, PostgreSQL, observability.",
-            "resume_json": json.dumps(resume)}}}
+            "github_handle": "shaoyanji",
+            "job_description": "Senior Platform Engineer. Kubernetes, Terraform, Go, CI/CD, PostgreSQL, observability."}}}
         t = json.loads(rpc(call)["result"]["content"][0]["text"])
+        if t.get("error"):
+            print("SMOKE_FAIL: error", t.get("error"), t.get("gist_lookup_stage")); sys.exit(1)
+        if t.get("source_type") != "gist" or not t.get("source_gist_id") or not t.get("source_sha256"):
+            print("SMOKE_FAIL: no gist provenance", t.get("source_type"), t.get("source_gist_id")); sys.exit(1)
+        if t.get("used_default_resume"):
+            print("SMOKE_FAIL: used_default_resume is true"); sys.exit(1)
         if t.get("pdf_error"):
             print("SMOKE_FAIL: pdf_error", t["pdf_error"]); sys.exit(1)
         link = t.get("resume_pdf") or ""
@@ -105,7 +102,7 @@ tasks:
         t2 = json.loads(rpc(call)["result"]["content"][0]["text"])
         if (t2.get("resume_pdf") or "") != link:
             print("SMOKE_FAIL: repeat call returned a different link (no hash dedupe)"); sys.exit(1)
-        print("SMOKE_OK:", link, "->", len(body), "bytes; repeat link identical")
+        print("SMOKE_OK:", link, "->", len(body), "bytes; gist", t.get("source_gist_id"), "sha", (t.get("source_sha256") or "")[:12], "; repeat link identical")
         PY
         echo "DEPLOY_DONE: lumi resume-mcp deployed + public smoke OK"
   resume-mcp:status:

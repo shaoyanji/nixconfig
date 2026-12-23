@@ -85,11 +85,11 @@
     },
     "crane": {
       "locked": {
-        "lastModified": 1797383977,
-        "narHash": "sha256-u1XjFo2JhkMnUTMTEdR1GiI5LOnFJf24fobt1D9U9OQ=",
+        "lastModified": 1797626930,
+        "narHash": "sha256-nyuiKlVSUR0uSPxoChkjRiOyr9zib9OAqIDFeCLYntU=",
         "owner": "ipetkov",
         "repo": "crane",
-        "rev": "d998cece3aa3e1b6bbb405f361af53b7e3682406",
+        "rev": "d34be037e76a38deabf3b0e5605781e667f806f0",
         "type": "github"
       },
       "original": {
@@ -488,11 +488,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798065210,
-        "narHash": "sha256-RtLVPT2xkhA7/8Osz2SCyuK4yCc/DyKyE4al7M0S7YE=",
+        "lastModified": 1798065763,
+        "narHash": "sha256-YNp19nYYbH9I+uNQUqLJvmdFiwEiVm0NWLC/Ar4QepM=",
         "owner": "numtide",
         "repo": "iets",
-        "rev": "d7538741be644453fb15dd5c29e814bf4583cce7",
+        "rev": "9872dd57fa7db3e1a355680992c261abf3e260d4",
         "type": "github"
       },
       "original": {

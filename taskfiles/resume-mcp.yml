@@ -13,9 +13,9 @@ version: "3"
 vars:
   HOST: "devji@100.110.93.14"
   REPO: "shaoyanji/resume-mcp"
-  TAG: "v0.8.1"
+  TAG: "v0.9.0"
   ASSET: "resume-mcp-linux-amd64"
-  EXPECTED_MD5: "ffe9bcb34dcf7a1e3a3791c0ebc64caf"
+  EXPECTED_MD5: "fc377a5611c798ff5ac7357f71917ff9"
   PUBLIC_URL: "https://mcp-resume.bountystash.com"
   BIN: "/home/devji/resume-mcp/bin/resume-mcp"
   PORT: "8091"
@@ -115,6 +115,13 @@ tasks:
             print("SMOKE_FAIL: de not a PDF:", (td.get("resume_pdf") or "")[:90]); sys.exit(1)
         print("SMOKE_OK:", link, "->", len(body), "bytes; gist", t.get("source_gist_id"), "sha", (t.get("source_sha256") or "")[:12], "; repeat link identical")
         print("SMOKE_OK de:", td.get("resume_pdf"), "->", len(body_de), "bytes; gist", td.get("source_gist_id"), "sha", (td.get("source_sha256") or "")[:12])
+        call_sc = {"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {"name": "score_resume", "arguments": {
+            "github_handle": "shaoyanji",
+            "job_description": "Senior Platform Engineer. Kubernetes, Terraform, Go, CI/CD, PostgreSQL, observability."}}}
+        sc = json.loads(rpc(call_sc)["result"]["content"][0]["text"])
+        if sc.get("status") != "ok" or not (0 < (sc.get("score") or 0) <= 100) or len(sc.get("categories") or []) != 4:
+            print("SMOKE_FAIL: score_resume", sc.get("status"), sc.get("score"), sc.get("error")); sys.exit(1)
+        print("SMOKE_OK score:", sc.get("score"), sc.get("band"), "missing", sc.get("missing_keywords"))
         PY
         echo "DEPLOY_DONE: lumi resume-mcp deployed + public smoke OK"
   resume-mcp:status:

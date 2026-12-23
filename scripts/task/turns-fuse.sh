@@ -42,9 +42,14 @@ NOTE_SQL='def sql: if . == null or . == "" then "\u0027\u0027"
        else "\u0027" + (tostring | gsub("\u0027"; "\u0027\u0027")) + "\u0027" end;
   def sqlarr: if . == null or length == 0 then "\u0027{}\u0027::text[]"
        else "array[" + (map(sql) | join(", ")) + "]" end;
+  # A note without a date must insert SQL NULL, not an empty string: `date`
+  # is typed date, and '' is not a valid date literal (psql aborts the load).
+  def sqldate: if . == null or . == "" then "NULL"
+       else "\u0027" + (tostring | gsub("\u0027"; "\u0027\u0027")) + "\u0027" end;
   to_entries[]
   | "insert into note (id, kind, status, claim, title, date, modules) values (\(.key | sql), "
-    + ([.value.kind, .value.status, .value.claim, .value.title, .value.date] | map(sql) | join(", "))
+    + ([.value.kind, .value.status, .value.claim, .value.title] | map(sql) | join(", "))
+    + ", " + (.value.date | sqldate)
     + ", " + (.value.refs.modules | sqlarr)
     + ") on conflict (id) do update set modules = excluded.modules;"'
 

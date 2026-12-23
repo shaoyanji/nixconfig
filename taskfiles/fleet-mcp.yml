@@ -15,9 +15,9 @@ version: "3"
 vars:
   HOST: "devji@delphi"
   REPO: "shaoyanji/fleet-mcp"
-  TAG: "v0.1.0"
+  TAG: "v0.1.1"
   ASSET: "fleet-mcp-linux-arm64"
-  EXPECTED_MD5: "025b28efd00b4a77be2b87e76d48877b"
+  EXPECTED_MD5: "444c93ab27c96c10b5235ae6f2807626"
   PUBLIC_URL: "https://fleet.bountystash.com"
   TAILNET_URL: "https://delphi.cloudforest-kardashev.ts.net:8470"
   BIN: "/home/devji/fleet-mcp/bin/fleet-mcp"
@@ -66,7 +66,7 @@ tasks:
         REMOTE
       - |
         set -euo pipefail
-        TOKEN="$(sops -d --extract '["FLEET","MCP","TOKEN"]' {{.SECRETS}}/{{.ENC_ENVS}})"
+        TOKEN="$(sops -d --extract '["FLEET"]["MCP"]["TOKEN"]' {{.SECRETS}}/{{.ENC_ENVS}})"
         [ -n "$TOKEN" ] || { echo "DEPLOY_FAIL: FLEET.MCP.TOKEN missing in apikeys" >&2; exit 1; }
         printf 'FLEET_MCP_TOKEN=%s\n' "$TOKEN" | ssh -o BatchMode=yes {{.HOST}} 'umask 077; cat > /home/devji/.config/fleet-mcp/env && chmod 600 /home/devji/.config/fleet-mcp/env'
         ssh -o BatchMode=yes {{.HOST}} 'bash -s' <<'REMOTE'
@@ -84,7 +84,7 @@ tasks:
       - |
         set -euo pipefail
         echo "== smoke test {{.PUBLIC_URL}} (token) and {{.TAILNET_URL}} (tailnet) =="
-        TOKEN="$(sops -d --extract '["FLEET","MCP","TOKEN"]' {{.SECRETS}}/{{.ENC_ENVS}})"
+        TOKEN="$(sops -d --extract '["FLEET"]["MCP"]["TOKEN"]' {{.SECRETS}}/{{.ENC_ENVS}})"
         FLEET_TOKEN="$TOKEN" python3 - <<'PY'
         import json, os, sys, urllib.error, urllib.request
         TOKEN = os.environ["FLEET_TOKEN"]
@@ -140,6 +140,6 @@ tasks:
         ssh -o BatchMode=yes -o ConnectTimeout=10 {{.HOST}} 'systemctl --user is-active fleet-mcp; systemctl --user show fleet-mcp -p ExecStart --value; systemctl --user status fleet-mcp --no-pager -n 3 | tail -5'
       - |
         set -euo pipefail
-        TOKEN="$(sops -d --extract '["FLEET","MCP","TOKEN"]' {{.SECRETS}}/{{.ENC_ENVS}})"
+        TOKEN="$(sops -d --extract '["FLEET"]["MCP"]["TOKEN"]' {{.SECRETS}}/{{.ENC_ENVS}})"
         echo "--- public info (token):"; curl -sS -m 20 -H "Authorization: Bearer $TOKEN" {{.PUBLIC_URL}}/ | head -c 600; echo
         echo "--- tailnet info (no token):"; curl -sS -m 20 {{.TAILNET_URL}}/ | head -c 400; echo

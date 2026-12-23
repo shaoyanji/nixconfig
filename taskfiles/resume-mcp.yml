@@ -13,9 +13,9 @@ version: "3"
 vars:
   HOST: "devji@100.110.93.14"
   REPO: "shaoyanji/resume-mcp"
-  TAG: "v0.7.0"
+  TAG: "v0.8.0"
   ASSET: "resume-mcp-linux-amd64"
-  EXPECTED_MD5: "b340c608f47bd4a996d4940e1ac8c839"
+  EXPECTED_MD5: "acc92714e2776898796a22b597099db4"
   PUBLIC_URL: "https://mcp-resume.bountystash.com"
   BIN: "/home/devji/resume-mcp/bin/resume-mcp"
   PORT: "8091"
@@ -102,7 +102,19 @@ tasks:
         t2 = json.loads(rpc(call)["result"]["content"][0]["text"])
         if (t2.get("resume_pdf") or "") != link:
             print("SMOKE_FAIL: repeat call returned a different link (no hash dedupe)"); sys.exit(1)
+        call_de = {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "compile_resume", "arguments": {
+            "github_handle": "shaoyanji", "language": "de",
+            "job_description": "Senior Platform Engineer. Kubernetes, Terraform, Go, CI/CD, PostgreSQL, observability."}}}
+        td = json.loads(rpc(call_de)["result"]["content"][0]["text"])
+        if td.get("error") or td.get("pdf_error"):
+            print("SMOKE_FAIL: de error", td.get("error"), td.get("gist_lookup_stage"), td.get("pdf_error")); sys.exit(1)
+        if td.get("source_gist_id") == t.get("source_gist_id") or "Berufserfahrung" not in (td.get("resume") or ""):
+            print("SMOKE_FAIL: de did not read lebenslauf.json:", td.get("source_gist_id")); sys.exit(1)
+        body_de = urllib.request.urlopen(urllib.request.Request(td.get("resume_pdf") or "", headers={"User-Agent": "resume-mcp-smoke"}), timeout=60).read()
+        if not body_de.startswith(b"%PDF-"):
+            print("SMOKE_FAIL: de not a PDF:", (td.get("resume_pdf") or "")[:90]); sys.exit(1)
         print("SMOKE_OK:", link, "->", len(body), "bytes; gist", t.get("source_gist_id"), "sha", (t.get("source_sha256") or "")[:12], "; repeat link identical")
+        print("SMOKE_OK de:", td.get("resume_pdf"), "->", len(body_de), "bytes; gist", td.get("source_gist_id"), "sha", (td.get("source_sha256") or "")[:12])
         PY
         echo "DEPLOY_DONE: lumi resume-mcp deployed + public smoke OK"
   resume-mcp:status:

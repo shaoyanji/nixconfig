@@ -116,6 +116,13 @@ tasks:
       - |
         curl -sS -m 15 -X POST -H 'Content-Type: application/json' \
           -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}' {{.PUBLIC_URL}}/
+  resume-mcp:manifest:
+    desc: "Show the manifest hub (mcp.bountystash.com) — every hosted MCP server"
+    cmds:
+      - |
+        set -euo pipefail
+        curl -sS -m 15 https://mcp.bountystash.com/ | tee /tmp/mcp-manifest.json
+        python3 -c "import json,sys; m=json.load(open('/tmp/mcp-manifest.json')); assert any(s.get('url')=='{{.PUBLIC_URL}}/' for s in m['servers']), 'hub missing {{.PUBLIC_URL}}'; print('MANIFEST_OK:', len(m['servers']), 'server(s)')"
   resume-mcp:teardown:
     desc: "Stop and remove resume-mcp on lumi (user unit + binary); DNS/tunnel untouched"
     cmds:

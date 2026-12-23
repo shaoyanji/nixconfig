@@ -1984,6 +1984,9 @@ notes = [
   "Public ingress follows the vera shape when it is wanted: an outbound cloudflared tunnel dialled from the computer and terminated at the edge for hoody.bountystash.com, so nothing listens publicly and no firewall port opens. CLOUDFLARE_API_TOKEN already sits in the shared sops blob.",
 ]
 
+[hosts.hoody.network]
+tailscale = false
+
 [hosts.hoody.hardware]
 model = "Hoody free-plan computer"
 cpu = "Shared free-plan vCPU"

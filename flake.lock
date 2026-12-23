@@ -85,11 +85,11 @@
     },
     "crane": {
       "locked": {
-        "lastModified": 1797626930,
-        "narHash": "sha256-nyuiKlVSUR0uSPxoChkjRiOyr9zib9OAqIDFeCLYntU=",
+        "lastModified": 1797383977,
+        "narHash": "sha256-u1XjFo2JhkMnUTMTEdR1GiI5LOnFJf24fobt1D9U9OQ=",
         "owner": "ipetkov",
         "repo": "crane",
-        "rev": "d34be037e76a38deabf3b0e5605781e667f806f0",
+        "rev": "d998cece3aa3e1b6bbb405f361af53b7e3682406",
         "type": "github"
       },
       "original": {
@@ -109,11 +109,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798041989,
-        "narHash": "sha256-kk1+Rbz7TK1w8wfAdDzzC1iyVY+9emqQOet3J0kGXM0=",
+        "lastModified": 1798062934,
+        "narHash": "sha256-SdEEt5vmCFSC3/tVidBa4gWdW4it0/zOEVcg4J9Es8U=",
         "owner": "duxlabs-dev",
         "repo": "dux-greeter",
-        "rev": "5f1b60329143c52cacf3d4796d1f2f92501c55f8",
+        "rev": "ce1cd4a3574a953670a843cc2be93e3466b01700",
         "type": "github"
       },
       "original": {
@@ -488,11 +488,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798059375,
-        "narHash": "sha256-DvaNP5A46QC3nEO1YmI+4UgptxsbKo/9vh9PB2QAnFE=",
+        "lastModified": 1798065210,
+        "narHash": "sha256-RtLVPT2xkhA7/8Osz2SCyuK4yCc/DyKyE4al7M0S7YE=",
         "owner": "numtide",
         "repo": "iets",
-        "rev": "8266f40869ad7b851f8eae0d50fb1149189e5f64",
+        "rev": "d7538741be644453fb15dd5c29e814bf4583cce7",
         "type": "github"
       },
       "original": {

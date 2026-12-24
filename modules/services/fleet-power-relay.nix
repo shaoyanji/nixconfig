@@ -8,22 +8,23 @@
 
   inv = config.fleet.inventory.hosts;
 
-  table = lib.filterAttrs (_: h: h.network.mac != "" && h.status != "preserved" && h.kind == "nixos") inv;
+  table = lib.filterAttrs (_: h: h.status == "active" && h.network.mac != "" && h.network.lan_ip != "" && h.network.power_policy != "deny") inv;
 
-  entries = lib.concatStringsSep "\n" (lib.mapAttrsToList (name: h: ''
-    ${lib.escapeShellArg name}: {"mac": "${h.network.mac}", "ip": "${h.network.lan_ip}", "policy": "${h.network.power_policy}"},'')
-  table);
+  entries = lib.concatStringsSep "\n" (lib.mapAttrsToList (name: h: "    " + ''${lib.escapeShellArg name}: {"mac": "${h.network.mac}", "ip": "${h.network.lan_ip}", "policy": "${h.network.power_policy}"},'') table);
 
   helper =
     pkgs.writers.writePython3Bin "fleet-power-helper" {
       flakeIgnore = ["E501" "E302" "E305" "E203" "W503"];
     } ''
       import json
+      import os
+      import re
+      import shlex
       import socket
       import subprocess
       import sys
 
-        HOSTS = {
+      HOSTS = {
       ${entries}
       }
 
@@ -35,8 +36,18 @@
       def fail(msg):
           emit({"ok": False, "error": msg}, 2)
 
-      cmd = sys.argv[1] if len(sys.argv) > 1 else ""
-      host = sys.argv[2] if len(sys.argv) > 2 else ""
+      if len(sys.argv) > 1:
+          argv = sys.argv[1:]
+      else:
+          try:
+              argv = shlex.split(os.environ.get("SSH_ORIGINAL_COMMAND", ""))
+          except ValueError:
+              fail("invalid SSH_ORIGINAL_COMMAND")
+      if len(argv) != 2:
+          fail("usage: fleet-power-helper wake|probe|guards|shutdown <host>")
+      cmd, host = argv
+      if not re.match(r"^[a-z0-9-]+$", cmd) or not re.match(r"^[a-z0-9-]+$", host):
+          fail("invalid command or host (allowed: ^[a-z0-9-]+$)")
       if cmd not in ("wake", "probe", "guards", "shutdown"):
           fail("usage: fleet-power-helper wake|probe|guards|shutdown <host>")
       if host not in HOSTS:
@@ -46,7 +57,7 @@
           fail("%s: inventory power_policy is deny" % host)
 
       def ssh(ip, remote):
-            argv = [
+          argv = [
               "ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=6",
               "-o", "StrictHostKeyChecking=accept-new", "devji@" + ip, remote,
           ]

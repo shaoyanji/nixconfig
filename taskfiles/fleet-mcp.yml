@@ -15,9 +15,9 @@ version: "3"
 vars:
   FLEET_HOST: "devji@delphi"
   REPO: "shaoyanji/fleet-mcp"
-  TAG: "v0.4.0"
+  TAG: "v0.5.0"
   ASSET: "fleet-mcp-linux-arm64"
-  EXPECTED_MD5: "49fcb3600a89fdb5e037bcf4ae0b8934"
+  EXPECTED_MD5: "c1542fae16ea0f71aa90840ac4dfdcaa"
   PUBLIC_URL: "https://fleet.bountystash.com"
   TAILNET_URL: "https://delphi.cloudforest-kardashev.ts.net:8470"
   BIN: "/home/devji/fleet-mcp/bin/fleet-mcp"
@@ -74,6 +74,14 @@ tasks:
         Environment=FLEET_POWER_RELAY_KEY=/home/devji/.config/fleet-mcp/power_key
         Environment=FLEET_POWER_RELAY_KNOWN_HOSTS=/home/devji/.config/fleet-mcp/power_known_hosts
         Environment=FLEET_POWER_AUDIT_LOG=/home/devji/.local/state/fleet-mcp/power-audit.jsonl
+        # v0.5.0: Agent Fleet Director plane. TMUX_TMPDIR lets the user unit see
+        # delphi's live tmux server; every mutating director tool defaults to
+        # dry_run=true and only executes when FLEET_AGENT_CONTROL_ENABLED=true.
+        Environment=TMUX_TMPDIR=/run/user/1000
+        Environment=FLEET_TURNS_DASHBOARD_URL=http://127.0.0.1:8099
+        Environment=FLEET_AGENT_CONTROL_ENABLED=true
+        Environment=FLEET_AGENT_AUDIT_LOG=/home/devji/.local/state/fleet-mcp/agent-audit.jsonl
+        Environment=PANE_BACKOFF_STATE=/home/devji/.local/state/agent-panes/backoff.json
         ExecStart=/home/devji/fleet-mcp/bin/fleet-mcp
         Restart=on-failure
         RestartSec=2
@@ -190,8 +198,8 @@ tasks:
                 print("SMOKE_FAIL: dry_run", name, str(d)[:200]); sys.exit(1)
         # v0.4.0: observability, introspection, gates and the two power controls
         # (dry_run only — the smoke never wakes or powers off anything).
-        if len(names) != 56:
-            print("SMOKE_FAIL: tools/list =", len(names), "want 56"); sys.exit(1)
+        if len(names) != 63:
+            print("SMOKE_FAIL: tools/list =", len(names), "want 63"); sys.exit(1)
         st = call("fleet_sentinel")
         if not st.get("hosts"):
             print("SMOKE_FAIL: fleet_sentinel", str(st)[:200]); sys.exit(1)
@@ -227,6 +235,48 @@ tasks:
         sf = call("fleet_shutdown", {"host": "frieren"})
         if sf.get("would_refuse") is not True:
             print("SMOKE_FAIL: fleet_shutdown frieren must refuse", str(sf)[:200]); sys.exit(1)
+        # v0.5.0: Agent Fleet Director plane — every mutating call stays dry_run=true
+        fp = call("fleet_panes", {"local_only": True, "tail_lines": 4})
+        if fp.get("read_only") is not True or not (fp.get("roster") or {}).get("rows"):
+            print("SMOKE_FAIL: fleet_panes", str(fp)[:240]); sys.exit(1)
+        pt = call("fleet_pane_tail", {"pane": "freebuff", "lines": 5})
+        if "text" not in pt or not pt.get("target"):
+            print("SMOKE_FAIL: fleet_pane_tail", str(pt)[:240]); sys.exit(1)
+        tq = call("agent_turns_queue", {"check_claims": ["scripts/task"], "limit": 5})
+        if "live" not in tq or "verdict" not in tq:
+            print("SMOKE_FAIL: agent_turns_queue", str(tq)[:240]); sys.exit(1)
+        tr = call("agent_turns_reap", {"dry_run": True})
+        if tr.get("dry_run") is not True or "candidates" not in tr:
+            print("SMOKE_FAIL: agent_turns_reap", str(tr)[:240]); sys.exit(1)
+        tn = call("agent_turns_note_post", {"note": "smoke-v050-note", "kind": "reference", "title": "Smoke note", "status": "OPEN", "summary": "dry run only", "source": "fleet-mcp-smoke", "dry_run": True})
+        if tn.get("dry_run") is not True:
+            print("SMOKE_FAIL: agent_turns_note_post", str(tn)[:240]); sys.exit(1)
+        da = call("fleet_agent_dispatch", {"pane": "freebuff", "subject": "nixconfig:smoke-dispatch", "action": "dry-run smoke", "claims": ["docs/"], "dry_run": True})
+        if da.get("dry_run") is not True or "guards" not in da:
+            print("SMOKE_FAIL: fleet_agent_dispatch", str(da)[:240]); sys.exit(1)
+        hp = call("agent_hermes", {"action": "list_prompts", "limit": 2})
+        if hp.get("ok") is not True or "prompts" not in hp:
+            print("SMOKE_FAIL: agent_hermes list_prompts", str(hp)[:240]); sys.exit(1)
+        hi = call("agent_hermes", {"action": "issues"})
+        if hi.get("ok") is not True:
+            print("SMOKE_FAIL: agent_hermes issues", str(hi)[:240]); sys.exit(1)
+        hd = call("agent_hermes", {"action": "prompt", "row": "r1", "prompt": "smoke", "dry_run": True})
+        if hd.get("dry_run") is not True:
+            print("SMOKE_FAIL: agent_hermes prompt dry_run", str(hd)[:240]); sys.exit(1)
+        # negative tests: invalid pane, injection, forbidden gate, bad row
+        for badname, badargs in (("fleet_pane_tail", {"pane": "no-such-pane"}),
+                                 ("fleet_agent_dispatch", {"pane": "no-such-pane", "subject": "nixconfig:x", "action": "x", "claims": ["docs/"], "force": True, "dry_run": False}),
+                                 ("fleet_agent_dispatch", {"pane": "freebuff", "subject": "nixconfig:x", "action": "bad\nline", "claims": ["docs/"]}),
+                                 ("agent_hermes", {"action": "prompt", "row": "bad row!", "prompt": "x"}),
+                                 ("nixconfig_check", {"target": "flake"})):
+            code, body = req(PUBLIC, hdr, json.dumps({"jsonrpc": "2.0", "id": 31, "method": "tools/call",
+                "params": {"name": badname, "arguments": badargs}}).encode())
+            if not json.loads(body)["result"].get("isError"):
+                print("SMOKE_FAIL: negative", badname, badargs); sys.exit(1)
+        print("SMOKE_V050: panes", len((fp.get("roster") or {}).get("rows") or []),
+              "| tail", pt.get("target"), "| queue live", len(tq.get("live") or []),
+              "| reap dry candidates", tr.get("count"), "| dispatch would_refuse", da.get("would_refuse"),
+              "guards", da.get("guards"), "| hermes prompts", hp.get("count"), "issues", hi.get("count"))
         print("SMOKE_V040: sentinel degraded", st.get("degraded"), "| services", sv.get("count"),
               "| tasks", tk.get("count"), "| flake held", fl.get("count"),
               "| kg nodes", (kg.get("stats") or [{}])[0].get("nodes"), "| gate sops:drift", ck.get("passed"),

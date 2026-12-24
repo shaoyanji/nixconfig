@@ -48,7 +48,17 @@ For `audience = tailnet` the tailnet vhost gets the proxy location with the gate
 
 delphi runs Stirling natively (`services.stirling-pdf`, portal mount 8445), and `microvmGuest.stirling` is `null` because the A1 host has no KVM. The row therefore sets `enable = microvmGuest.stirling != null`. Today it is disabled and the vhosts are byte-identical to before. When the flag flips, the row compiles the locations that two hand-written bindings used to produce.
 
-One change appears at that point. The old code built `"/microvm/stirling//"` from a path with a trailing slash. The row stores the path without one, so the location and the upstream become `/microvm/stirling/`. Check that Stirling's base path agrees before enabling.
+Location keys change at that point, and the gate and proxy lines stay identical. The old bindings started from a path with a trailing slash:
+
+| | main | row |
+| :--- | :--- | :--- |
+| prefix location | `/microvm/stirling//` | `/microvm/stirling/` |
+| exact location | `= /microvm/stirling/` | `= /microvm/stirling` |
+| exact answer | `301 /microvm/stirling//` | `301 /microvm/stirling/` |
+| upstream | `http://<guest>:<port>/microvm/stirling//` | `http://<guest>:<port>/microvm/stirling/` |
+| public 302 target | `http://<tailnet>/microvm/stirling//` | `http://<tailnet>/microvm/stirling/` |
+
+With nginx's default `merge_slashes on`, the main version sends `/microvm/stirling/` to its own exact match, which 301s to a URI nginx normalizes back to the same location. Nothing reaches the prefix. The row removes that loop. Check that Stirling's base path is `/microvm/stirling/` before enabling.
 
 ## Not in v1
 

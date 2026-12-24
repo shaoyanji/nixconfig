@@ -202,6 +202,14 @@
   # prefixes it may touch (its blast radius), and the evidence floor its closed
   # turns must carry — `name` is the xs `source`, the identity, not a label.
   capabilities = {
+    fleet-director = {
+      what = "the fleet-mcp director plane on delphi: dispatches lanes, nudges panes, reaps stale turns";
+      provides = ["drive"];
+      claims = [];
+      floor = "asserted";
+      via = "fleet-mcp director tools on delphi";
+      place = ["eval" "delphi"];
+    };
     tmux-pane-steward = {
       what = "the hermes steward: routes dispatches to panes, keeps them busy";
       provides = ["drive"];

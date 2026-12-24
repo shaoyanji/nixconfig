@@ -323,7 +323,10 @@ in {
   # Five reads plus the two write routes over the archive's tables; consumer of the appflow-single-writer cutover.
   services.appflowBoard.enable = true;
 
-  services.fleetMcp.enable = true;
+  services.fleetMcp = {
+    enable = true;
+    powerEnabled = true;
+  };
 
   # The searchable posting index beside it: boards and provider-backed search in, one deduplicated
   # SQLite/FTS5 database out. Loopback only; the portal mount below is the exposure and the write-origin check.

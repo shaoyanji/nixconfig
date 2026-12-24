@@ -14,6 +14,7 @@
 in {
   options.services.fleetMcp = {
     enable = lib.mkEnableOption "fleet-mcp (the nixconfig fleet MCP server) as a user systemd unit";
+    powerEnabled = lib.mkEnableOption "real power execution (fleet_wake / fleet_shutdown) through the frieren relay";
   };
 
   config = lib.mkIf cfg.enable {
@@ -64,7 +65,7 @@ in {
           "FLEET_SENTINEL_URL=https://100.97.61.65/sentinel/status.json"
           "FLEET_SENTINEL_LOCAL_URL=http://127.0.0.1/sentinel/status.json"
           "FLEET_GATUS_URL=http://127.0.0.1:8181"
-          "FLEET_POWER_ENABLED=false"
+          "FLEET_POWER_ENABLED=${lib.boolToString cfg.powerEnabled}"
           "FLEET_POWER_RELAY=devji@100.97.61.65"
           "FLEET_POWER_RELAY_KEY=${home}/.config/fleet-mcp/power_key"
           "FLEET_POWER_RELAY_KNOWN_HOSTS=${home}/.config/fleet-mcp/power_known_hosts"

@@ -3,8 +3,9 @@ version: "3"
 #
 #   source  github.com/shaoyanji/fleet-mcp — flake input `fleet-mcp` (packages.<system>.fleet-mcp)
 #   host    delphi (aarch64) — NixOS systemd.user.services.fleet-mcp, 127.0.0.1:8108
-#   env     sops secrets FLEET/MCP/TOKEN, agent-turns-token, appflow-board-bearer
-#           rendered to /run/secrets/rendered/fleet-mcp.env (never argv, never the store)
+#   env     sops secrets fleet-mcp-token (modules/secrets.yaml), agent-turns-token,
+#           appflow-board-bearer rendered to /run/secrets/rendered/fleet-mcp.env
+#           (never argv, never the store)
 #   edges   tailnet: tailscale serve --https=8470 → 127.0.0.1:8108 (no token)
 #           public:  fleet.bountystash.com Cloudflare Tunnel → 127.0.0.1:8108 (token)
 #
@@ -41,8 +42,9 @@ tasks:
       - |
         set -euo pipefail
         # The relay key: generated once on delphi, 0600, never leaves the host. Its
-        # public half must equal services.fleetPowerRelay.authorizedKey in
-        # modules/services/fleet-power-relay.nix — a fresh key here would not be
+        # public half must equal ssh.authorizedKeys.fleetPowerRelay in
+        # modules/config/authorized-keys.nix (consumed by
+        # services.fleetPowerRelay.authorizedKey) — a fresh key here would not be
         # authorised, so print it loudly rather than pretend.
         ssh -o BatchMode=yes {{.FLEET_HOST}} 'K=/home/devji/.config/fleet-mcp/power_key; if [ ! -f "$K" ]; then ssh-keygen -q -t ed25519 -f "$K" -N "" -C fleet-mcp-power-relay@delphi; echo "RELAY_KEY_GENERATED (add to modules/services/fleet-power-relay.nix authorizedKey):"; cat "$K.pub"; fi; chmod 600 "$K"'
         ssh -o BatchMode=yes {{.FLEET_HOST}} 'bash -s' <<'REMOTE'
@@ -140,8 +142,8 @@ tasks:
                 print("SMOKE_FAIL: dry_run", name, str(d)[:200]); sys.exit(1)
         # v0.4.0: observability, introspection, gates and the two power controls
         # (dry_run only — the smoke never wakes or powers off anything).
-        if len(names) != 63:
-            print("SMOKE_FAIL: tools/list =", len(names), "want 63"); sys.exit(1)
+        if len(names) != 64:
+            print("SMOKE_FAIL: tools/list =", len(names), "want 64"); sys.exit(1)
         st = call("fleet_sentinel")
         if not st.get("hosts"):
             print("SMOKE_FAIL: fleet_sentinel", str(st)[:200]); sys.exit(1)
@@ -193,6 +195,9 @@ tasks:
         tn = call("agent_turns_note_post", {"note": "smoke-v050-note", "kind": "reference", "title": "Smoke note", "status": "OPEN", "summary": "dry run only", "source": "fleet-mcp-smoke", "dry_run": True})
         if tn.get("dry_run") is not True:
             print("SMOKE_FAIL: agent_turns_note_post", str(tn)[:240]); sys.exit(1)
+        tr0 = call("fleet_tree", {"limit": 3})
+        if tr0.get("ok") is not True or tr0.get("read_only") is not True:
+            print("SMOKE_FAIL: fleet_tree", str(tr0)[:240]); sys.exit(1)
         da = call("fleet_agent_dispatch", {"pane": "freebuff", "subject": "nixconfig:smoke-dispatch", "action": "dry-run smoke", "claims": ["docs/"], "dry_run": True})
         if da.get("dry_run") is not True or "guards" not in da:
             print("SMOKE_FAIL: fleet_agent_dispatch", str(da)[:240]); sys.exit(1)

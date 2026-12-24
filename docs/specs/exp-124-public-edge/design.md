@@ -25,7 +25,7 @@ The edge host sets `tailnetHost` and `gate` once. `gate` is the host's existing 
 | :--- | :--- |
 | `modules/services/fleet-exposure.nix` | options, assertions, `fleet.edge.compiled` |
 | `hosts/delphi/configuration.nix` | imports the module, declares rows, merges `compiled.locations.*` into the two vhosts |
-| `taskfiles/edge.yml` | `edge:verify` (task 6) |
+| `taskfiles/edge.yml` | the planned edge verify task (task 6), not yet in the task graph |
 
 `fleet.edge.compiled` is read-only. It holds `locations.tailnet`, `locations.public`, `cards`, `docsRows`, `verify`.
 
@@ -65,6 +65,6 @@ With nginx's default `merge_slashes on`, the main version sends `/microvm/stirli
 - Compiling `transport = ssh`: socket unit, `Match User`, principals file. The repo has no `systemd-socket-proxyd` for the deck's 2222 listener to lift from (only `modules/services/qwen-tts.nix` uses that program), so that unit is new work, not a move.
 - The deck row.
 - Feeding `compiled.cards` to the service portal and `compiled.docsRows` to the docs generator.
-- `edge:verify` and the gatus check.
+- The edge verify task and the gatus check.
 - Enforcing statement 11 in code. Both frieren and delphi use `192.168.83.0/24` on `brlan`, so an address prefix cannot tell the two apart. The host that imports the module is the only guard today.
 - `cert-only` for http.

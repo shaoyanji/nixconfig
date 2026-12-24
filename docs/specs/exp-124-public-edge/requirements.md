@@ -33,16 +33,18 @@ Status: proposed, P1. Source: xs note `exp-124`. Edge host: delphi.
 11. v1 shall admit only a guest that is routable from the edge host. A guest on frieren's `brlan` is not, and crossing to it belongs to EXP-118.
 12. Two enabled rows shall not share a path, and a row shall not evaluate without a `guest` while enabled.
 
-## Proof: `edge:verify`
+## Proof: the edge verify task
 
-13. `task edge:verify` shall read the compiled registry and probe every enabled row from the public IP and from the tailnet.
-14. `edge:verify` shall send the spoofed-Host request of statement 9 for every `tailnet` row.
-15. With a row's guest stopped, `edge:verify` shall report that row red and gatus shall show it red within one scrape interval.
-16. `edge:verify` shall exit 0 only when every probe matches the row's `expect`. A row with no probe shall fail the run.
+Edge verify is a planned task. It is not in the task graph yet, so this page names it in plain words.
+
+13. Edge verify shall read the compiled registry and probe every enabled row from the public IP and from the tailnet.
+14. Edge verify shall send the spoofed-Host request of statement 9 for every `tailnet` row.
+15. With a row's guest stopped, edge verify shall report that row red and gatus shall show it red within one scrape interval.
+16. Edge verify shall exit 0 only when every probe matches the row's `expect`. A row with no probe shall fail the run.
 17. An exposure with no probe shall not be accepted as an exposure.
 
 ## Exit
 
 18. stirling and the deck are rows.
 19. A third tenant costs one row and one import.
-20. `task checks:host HOST=delphi`, `task checks:tasks` and `task edge:verify` exit 0.
+20. `task checks:host HOST=delphi` and `task checks:tasks` exit 0, and the edge verify task exits 0.

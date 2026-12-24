@@ -12,13 +12,13 @@ Each task names the command that proves it. Commands marked (nix host) cannot ru
    Verify: `nix build .#artifacts.docs`, then the row appears in the output; `task checks:host HOST=delphi`.
 5. **Compile `transport = ssh`.** Socket unit, `Match` block and principals file from the row. Remove the assertion for `ssh`.
    Verify: (nix host) `task checks:host HOST=delphi`; `systemctl --diff` between generations lists only the deck's units.
-6. **`task edge:verify`.** New `taskfiles/edge.yml`. Read `compiled.verify` through `nix eval --json`, probe each row from the public IP and from a tailnet client, send the spoofed Host.
-   Verify: `task checks:tasks` passes; `task edge:verify` exits 0 on the live edge and exits non-zero with a row's guest stopped.
+6. **Edge verify task.** New `taskfiles/edge.yml`; until it lands, pages name it in plain words. Read `compiled.verify` through `nix eval --json`, probe each row from the public IP and from a tailnet client, send the spoofed Host.
+   Verify: `task checks:tasks` passes; edge verify exits 0 on the live edge and exits non-zero with a row's guest stopped.
 7. **Gatus check per row.** Emit one gatus endpoint per row from the registry.
-   Verify: stop the guest, the row turns red within one scrape interval; `edge:verify` reports the same row.
+   Verify: stop the guest, the row turns red within one scrape interval; edge verify reports the same row.
 8. **Deck as a row.** Move the `slides` account, `Match`, principals file and the socket unit into one `transport = ssh` row.
-   Verify: (nix host) `task checks:host HOST=delphi`; `edge:verify` green; `ssh slides@<public name>` still reaches the deck.
+   Verify: (nix host) `task checks:host HOST=delphi`; edge verify green; `ssh slides@<public name>` still reaches the deck.
 9. **Delete test.** Disable the stirling row and the deck row.
-   Verify: `systemctl --diff` between generations shows only their artifacts; `edge:verify` no longer lists them.
+   Verify: `systemctl --diff` between generations shows only their artifacts; edge verify no longer lists them.
 10. **Third tenant.** Add one row and one import for a co-located guest.
-   Verify: `edge:verify` green with no other file touched.
+   Verify: edge verify green with no other file touched.

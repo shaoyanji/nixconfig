@@ -157,7 +157,7 @@ in {
         docsRows = lib.mapAttrsToList docsRowOf rows;
         verify = lib.mapAttrsToList verifyOf rows;
       };
-      description = "Artifacts derived from the enabled rows. Read by the edge host's nginx and by `edge:verify`.";
+      description = "Artifacts derived from the enabled rows. Read by the edge host's nginx and by the planned edge verify task.";
     };
   };
 

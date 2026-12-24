@@ -20,9 +20,9 @@ version: "3"
 vars:
   KIRO_HOST: "devji@100.110.93.14"
   REPO: "shaoyanji/kiro-mcp"
-  TAG: "v0.2.0"
+  TAG: "v0.2.1"
   ASSET: "kiro-mcp-linux-amd64"
-  EXPECTED_MD5: "388dbbf52c09ca9379d2f39a0571c3fb"
+  EXPECTED_MD5: "917e3c1001284b1f6191730359c18c63"
   PUBLIC_URL: "https://mcp-kiro.bountystash.com"
   BIN: "/home/devji/kiro-mcp/bin/kiro-mcp"
   PORT: "8092"
@@ -84,6 +84,7 @@ tasks:
         Environment=PUBLIC_URL=https://mcp-kiro.bountystash.com
         Environment=KIRO_CLI=/home/devji/.local/bin/kiro-cli
         Environment=JOB_MAX_BYTES=33554432
+        Environment=MAX_CONCURRENT=1
         Environment=PATH=/home/devji/.local/bin:/home/devji/.nix-profile/bin:/nix/var/nix/profiles/default/bin:/usr/local/bin:/usr/bin:/bin
         EnvironmentFile=/home/devji/.config/kiro-mcp/env
         ExecStartPre=/bin/mkdir -p /dev/shm/kiro-mcp

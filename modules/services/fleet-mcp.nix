@@ -75,6 +75,7 @@ in {
           "FLEET_AGENT_CONTROL_ENABLED=true"
           "FLEET_AGENT_AUDIT_LOG=${home}/.local/state/fleet-mcp/agent-audit.jsonl"
           "PANE_BACKOFF_STATE=${home}/.local/state/agent-panes/backoff.json"
+          "FLEET_LEASE_STATE=${home}/.local/state/fleet-mcp/leases.json"
         ];
         Restart = "on-failure";
         RestartSec = 2;

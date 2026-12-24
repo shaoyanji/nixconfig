@@ -142,8 +142,8 @@ tasks:
                 print("SMOKE_FAIL: dry_run", name, str(d)[:200]); sys.exit(1)
         # v0.4.0: observability, introspection, gates and the two power controls
         # (dry_run only — the smoke never wakes or powers off anything).
-        if len(names) != 64:
-            print("SMOKE_FAIL: tools/list =", len(names), "want 64"); sys.exit(1)
+        if len(names) != 65:
+            print("SMOKE_FAIL: tools/list =", len(names), "want 65"); sys.exit(1)
         st = call("fleet_sentinel")
         if not st.get("hosts"):
             print("SMOKE_FAIL: fleet_sentinel", str(st)[:200]); sys.exit(1)
@@ -198,6 +198,12 @@ tasks:
         tr0 = call("fleet_tree", {"limit": 3})
         if tr0.get("ok") is not True or tr0.get("read_only") is not True:
             print("SMOKE_FAIL: fleet_tree", str(tr0)[:240]); sys.exit(1)
+        ll = call("fleet_lease", {"action": "list"})
+        if ll.get("ok") is not True or "leases" not in ll:
+            print("SMOKE_FAIL: fleet_lease list", str(ll)[:240]); sys.exit(1)
+        lf = call("fleet_lease", {"action": "acquire", "resource": "job:smoke-lease", "holder": "fleet-mcp-smoke", "dry_run": True})
+        if lf.get("dry_run") is not True or "would_refuse" not in lf:
+            print("SMOKE_FAIL: fleet_lease dry_run", str(lf)[:240]); sys.exit(1)
         da = call("fleet_agent_dispatch", {"pane": "freebuff", "subject": "nixconfig:smoke-dispatch", "action": "dry-run smoke", "claims": ["docs/"], "dry_run": True})
         if da.get("dry_run") is not True or "guards" not in da:
             print("SMOKE_FAIL: fleet_agent_dispatch", str(da)[:240]); sys.exit(1)
@@ -220,6 +226,7 @@ tasks:
                 "params": {"name": badname, "arguments": badargs}}).encode())
             if not json.loads(body)["result"].get("isError"):
                 print("SMOKE_FAIL: negative", badname, badargs); sys.exit(1)
+        print("SMOKE_V070: leases", ll.get("count"), "| lease dry_run would_refuse", lf.get("would_refuse"))
         print("SMOKE_V050: panes", len((fp.get("roster") or {}).get("rows") or []),
               "| tail", pt.get("target"), "| queue live", len(tq.get("live") or []),
               "| reap dry candidates", tr.get("count"), "| dispatch would_refuse", da.get("would_refuse"),

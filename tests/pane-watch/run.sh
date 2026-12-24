@@ -35,6 +35,7 @@ expected="an idle composer reads IDLE
 a released session reads RELEASED, not IDLE
 a freebuff free-session-ended composer reads RELEASED, not IDLE
 a numbered selection prompt reads MODAL, not UNKNOWN
+a devin permission footer reads MODAL, not IDLE
 a two-part question modal reads MODAL, not UNKNOWN
 a released session on an ssh pane reads RELEASED, not SKIP
 a freepi onboarding prompt reads MODAL, not SKIP
@@ -259,6 +260,22 @@ pane modal 'agents:4.0' '── Private input ───────────�
 ↑↓ select · ↵ confirm · ? help me out · esc cancel'
 watch modal
 check "a numbered selection prompt reads MODAL, not UNKNOWN" modal 'MODAL: agents:4.0'
+
+# Devin's tool-permission selector (agents:2.1, 2026-12-24 16:48: the
+# Exec(git fetch) prompt above a composer). Its footer is
+# `↑↓ select · ←→ 1-4 scope · e edit · ↵ confirm · esc cancel`, which the old
+# `↑↓ select · ↵ confirm` pattern did not match, so a parked lane read IDLE and
+# a nudge would have been typed into a question. The marker is the footer, not
+# the option list, so this fixture carries the footer and not the options.
+scenario perm-modal
+target perm-modal 'agents:6.0|bash'
+pane perm-modal 'agents:6.0' '❭ Allow       ← ◼◼◼◼ → Once     Exec(git fetch)
+  Bypass mode
+  Deny
+
+↑↓ select · ←→ 1-4 scope · e edit · ↵ confirm · esc cancel'
+watch perm-modal
+check "a devin permission footer reads MODAL, not IDLE" perm-modal 'MODAL: agents:6.0'
 
 # A freebuff/devin ask_user parks on a two-part question with a Submit button.
 # The header and first question sit above the 12-line capture trim, so this

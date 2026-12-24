@@ -6,20 +6,23 @@ version: "3"
 #   edge    cloudflared tunnel a5af2045-7dae-4cfe-8db5-84e5d59fa815 → mcp-kiro.bountystash.com
 #           (Cloudflare Universal SSL; no paid cert, no extra host)
 #
-# Async MCP gateway in front of kiro-cli: bearer-authenticated JSON-RPC 2.0, job-based
-# kiro_run / kiro_status / kiro_result / kiro_cancel / kiro_list.
+# Async MCP gateway in front of kiro-cli: token-authenticated JSON-RPC 2.0 (Bearer,
+# X-Kiro-Token or ?token=), job-based kiro_run / kiro_resume / kiro_status / kiro_result
+# / kiro_cancel / kiro_list. stream-json output yields the Kiro session_id so callers
+# chain turns (local or cloud repo sessions) with kiro_resume.
 #
 # Deploy is idempotent: render the 0600 env file from sops, fetch the release asset,
 # verify its md5, install, write the user unit, restart it, verify the running exe md5,
-# then smoke-test the PUBLIC URL over the tunnel — /healthz answers with the token (401
-# without) and tools/list has the five tools. `task kiro-mcp:smoke` runs one real
-# kiro-cli job through the gateway. Exit 1 on any failure.
+# then smoke-test the PUBLIC URL over the tunnel — /healthz and tools/list are 401
+# without a token and ok with it (all three token forms), and tools/list carries the
+# six tools. `task kiro-mcp:smoke` runs real kiro-cli jobs (run, resume, v3 refusal,
+# cloud repo session + resume). Exit 1 on any failure.
 vars:
   KIRO_HOST: "devji@100.110.93.14"
   REPO: "shaoyanji/kiro-mcp"
-  TAG: "v0.1.0"
+  TAG: "v0.2.0"
   ASSET: "kiro-mcp-linux-amd64"
-  EXPECTED_MD5: "752f320a2a2aaec628634114dca13445"
+  EXPECTED_MD5: "388dbbf52c09ca9379d2f39a0571c3fb"
   PUBLIC_URL: "https://mcp-kiro.bountystash.com"
   BIN: "/home/devji/kiro-mcp/bin/kiro-mcp"
   PORT: "8092"
@@ -139,12 +142,29 @@ tasks:
         print("SMOKE_OK healthz: v%s kiro_cli_found=%s api_key_present=%s jobs=%s" % (
             h.get("version"), h.get("kiro_cli_found"), h.get("api_key_present"), h.get("jobs")))
 
+        # 1b. the token is also accepted as X-Kiro-Token and ?token= (fleet-mcp parity)
+        def anon(path, headers=None):
+            h = {"User-Agent": "kiro-mcp-smoke"}
+            h.update(headers or {})
+            r = urllib.request.Request(URL + path, headers=h)
+            try:
+                return urllib.request.urlopen(r, timeout=30).status
+            except urllib.error.HTTPError as e:
+                return e.code
+        if anon("/healthz", {"X-Kiro-Token": TOK}) != 200:
+            print("SMOKE_FAIL: X-Kiro-Token auth"); sys.exit(1)
+        if anon("/healthz?token=" + TOK) != 200:
+            print("SMOKE_FAIL: ?token= auth"); sys.exit(1)
+        if anon("/healthz?token=wrong") != 401:
+            print("SMOKE_FAIL: bad ?token= accepted"); sys.exit(1)
+        print("SMOKE_OK auth variants: Bearer, X-Kiro-Token, ?token=")
+
         # 2. tools/list carries the async job tools
         code, body = req("/", {"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}})
         if code != 200:
             print("SMOKE_FAIL: tools/list:", code, body[:200]); sys.exit(1)
         names = [t.get("name") for t in json.loads(body).get("result", {}).get("tools", [])]
-        want = {"kiro_run", "kiro_status", "kiro_result", "kiro_cancel", "kiro_list"}
+        want = {"kiro_run", "kiro_resume", "kiro_status", "kiro_result", "kiro_cancel", "kiro_list"}
         if not want.issubset(set(names)):
             print("SMOKE_FAIL: tools/list:", names); sys.exit(1)
         code, _ = req("/", {"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}}, token=None)
@@ -154,7 +174,7 @@ tasks:
         PY
         echo "DEPLOY_DONE: lumi kiro-mcp deployed + public smoke OK (run 'task kiro-mcp:smoke' for a real kiro-cli job)"
   kiro-mcp:smoke:
-    desc: "Run one real kiro-cli job through the public kiro-mcp gateway (needs a valid KIRO.API.KEY)"
+    desc: "Real kiro-cli jobs through the public gateway: v2 run, kiro_resume turn, v3 refusal, cloud repo session + resume"
     cmds:
       - |
         set -euo pipefail
@@ -164,28 +184,61 @@ tasks:
         URL = "{{.PUBLIC_URL}}"
         TOK = os.environ["KIRO_MCP_TOKEN"]
 
-        def rpc(payload, timeout=120):
-            r = urllib.request.Request(URL + "/", data=json.dumps(payload).encode(),
+        def call(name, args, timeout=150):
+            r = urllib.request.Request(URL + "/", data=json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                                                                   "params": {"name": name, "arguments": args}}).encode(),
                                        headers={"Content-Type": "application/json",
                                                 "Authorization": "Bearer " + TOK,
                                                 "User-Agent": "kiro-mcp-smoke"})
-            body = urllib.request.urlopen(r, timeout=timeout).read()
-            return json.loads(json.loads(body)["result"]["content"][0]["text"])
+            res = json.loads(urllib.request.urlopen(r, timeout=timeout).read())["result"]
+            return json.loads(res["content"][0]["text"]), bool(res.get("isError"))
 
-        doc = rpc({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {
-            "name": "kiro_run",
-            "arguments": {"prompt": "Reply with exactly: KIRO_MCP_OK", "wait_seconds": 60, "timeout_seconds": 180}}})
-        jid = doc.get("job_id")
-        deadline = time.time() + 180
-        while doc.get("status") not in ("done", "failed", "canceled") and time.time() < deadline:
-            time.sleep(2)
-            doc = rpc({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {
-                "name": "kiro_result", "arguments": {"job_id": jid, "wait_seconds": 30}}})
+        def finish(doc, budget=300):
+            jid = doc.get("job_id")
+            end = time.time() + budget
+            while doc.get("status") not in ("done", "failed", "canceled") and time.time() < end:
+                time.sleep(2)
+                doc, _ = call("kiro_result", {"job_id": jid, "wait_seconds": 30})
+            return doc
+
+        # 1. plain run under API-key auth: v2 pinned, session_id returned, finalText output
+        doc, _ = call("kiro_run", {"prompt": "Reply with exactly: KIRO_MCP_OK", "wait_seconds": 60, "timeout_seconds": 180})
+        doc = finish(doc, 180)
         if doc.get("status") != "done":
-            print("SMOKE_FAIL: job", doc.get("status"), doc.get("error"), (doc.get("output") or "")[:300]); sys.exit(1)
+            print("SMOKE_FAIL: run", doc.get("status"), doc.get("error"), (doc.get("output") or "")[:300]); sys.exit(1)
         if "KIRO_MCP_OK" not in (doc.get("output") or ""):
-            print("SMOKE_FAIL: output", (doc.get("output") or "")[:300]); sys.exit(1)
-        print("SMOKE_OK job:", jid, doc.get("status"), "exit", doc.get("exit_code"), "bytes", doc.get("output_bytes"))
+            print("SMOKE_FAIL: run output", (doc.get("output") or "")[:300]); sys.exit(1)
+        sid = doc.get("session_id") or ""
+        if len(sid) < 8:
+            print("SMOKE_FAIL: no session_id on run job", doc); sys.exit(1)
+        if doc.get("engine") != "v2":
+            print("SMOKE_FAIL: expected engine v2 under API key, got", doc.get("engine")); sys.exit(1)
+        print("SMOKE_OK run:", doc["job_id"], "engine", doc["engine"], "session", sid, "exit", doc.get("exit_code"))
+
+        # 2. kiro_resume chains turn 2 on the same session
+        r, _ = call("kiro_resume", {"session_id": sid, "prompt": "Reply with exactly: KIRO_MCP_TURN2", "wait_seconds": 60, "timeout_seconds": 180})
+        r = finish(r, 180)
+        if r.get("status") != "done" or "KIRO_MCP_TURN2" not in (r.get("output") or "") or r.get("session_id") != sid:
+            print("SMOKE_FAIL: resume", r.get("status"), r.get("session_id"), (r.get("output") or "")[:200]); sys.exit(1)
+        print("SMOKE_OK resume:", r["job_id"], "session", r.get("session_id"), "resume_id", r.get("resume_id"))
+
+        # 3. explicit v3 is refused while KIRO_API_KEY auth is in use
+        v3, is_err = call("kiro_run", {"prompt": "hi", "v3": True})
+        if not is_err or v3.get("error") != "v3_rejected_with_api_key":
+            print("SMOKE_FAIL: v3 not refused", v3); sys.exit(1)
+        print("SMOKE_OK v3 refused:", v3.get("error"))
+
+        # 4. cloud repo session, then resume it
+        c, _ = call("kiro_run", {"prompt": "Reply with exactly: KIRO_CLOUD_OK", "repo": "shaoyanji/kiro-mcp", "wait_seconds": 90, "timeout_seconds": 300}, timeout=180)
+        c = finish(c, 300)
+        if c.get("status") != "done" or "KIRO_CLOUD_OK" not in (c.get("output") or "") or not c.get("session_id"):
+            print("SMOKE_FAIL: cloud run", c.get("status"), c.get("error"), (c.get("output") or "")[:300]); sys.exit(1)
+        print("SMOKE_OK cloud run:", c["job_id"], "engine", c.get("engine"), "repo", c.get("repo"), "session", c["session_id"])
+        c2, _ = call("kiro_resume", {"session_id": c["session_id"], "prompt": "Reply with exactly: KIRO_CLOUD_TURN2", "wait_seconds": 90, "timeout_seconds": 300}, timeout=180)
+        c2 = finish(c2, 300)
+        if c2.get("status") != "done" or "KIRO_CLOUD_TURN2" not in (c2.get("output") or "") or c2.get("session_id") != c["session_id"]:
+            print("SMOKE_FAIL: cloud resume", c2.get("status"), c2.get("session_id"), (c2.get("output") or "")[:200]); sys.exit(1)
+        print("SMOKE_OK cloud resume:", c2["job_id"], "session", c2.get("session_id"))
         PY
   kiro-mcp:status:
     desc: "Show the kiro-mcp unit on lumi and the public /healthz"

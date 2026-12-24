@@ -1,0 +1,221 @@
+version: "3"
+# kiro-mcp — ONE host, one binary, one public name.
+#
+#   source  github.com/shaoyanji/kiro-mcp — CI release on tag v* (asset kiro-mcp-linux-amd64)
+#   host    lumi — user systemd unit kiro-mcp.service, 127.0.0.1:8092, job state on /dev/shm
+#   edge    cloudflared tunnel a5af2045-7dae-4cfe-8db5-84e5d59fa815 → mcp-kiro.bountystash.com
+#           (Cloudflare Universal SSL; no paid cert, no extra host)
+#
+# Async MCP gateway in front of kiro-cli: bearer-authenticated JSON-RPC 2.0, job-based
+# kiro_run / kiro_status / kiro_result / kiro_cancel / kiro_list.
+#
+# Deploy is idempotent: render the 0600 env file from sops, fetch the release asset,
+# verify its md5, install, write the user unit, restart it, verify the running exe md5,
+# then smoke-test the PUBLIC URL over the tunnel — /healthz answers with the token (401
+# without) and tools/list has the five tools. `task kiro-mcp:smoke` runs one real
+# kiro-cli job through the gateway. Exit 1 on any failure.
+vars:
+  KIRO_HOST: "devji@100.110.93.14"
+  REPO: "shaoyanji/kiro-mcp"
+  TAG: "v0.1.0"
+  ASSET: "kiro-mcp-linux-amd64"
+  EXPECTED_MD5: "752f320a2a2aaec628634114dca13445"
+  PUBLIC_URL: "https://mcp-kiro.bountystash.com"
+  BIN: "/home/devji/kiro-mcp/bin/kiro-mcp"
+  PORT: "8092"
+  STATE_DIR: "/dev/shm/kiro-mcp"
+  ENV_FILE: "/home/devji/.config/kiro-mcp/env"
+  KIRO_CLI: "/home/devji/.local/bin/kiro-cli"
+
+tasks:
+  kiro-mcp:deploy:
+    desc: "Deploy the released kiro-mcp on lumi (user systemd) + public smoke test"
+    summary: >
+      Idempotent: render /home/devji/.config/kiro-mcp/env (0600) from sops KIRO.API.KEY +
+      KIRO.MCP.TOKEN, fetch the release asset on lumi, verify md5 == EXPECTED_MD5,
+      install, write the user unit (PORT, STATE_DIR on tmpfs, EnvironmentFile,
+      MemoryMax 256M), restart, verify the running exe md5, then smoke the public URL:
+      /healthz and tools/list are 401 without the bearer token and ok with it.
+    cmds:
+      - |
+        set -euo pipefail
+        echo "== render {{.ENV_FILE}} from sops on lumi =="
+        SOPS_FILE="{{.SECRETS}}/{{.ENC_ENVS}}"
+        API_KEY=$(sops -d --extract '["KIRO"]["API_KEY"]' "$SOPS_FILE" || true)
+        MCP_TOKEN=$(sops -d --extract '["KIRO"]["MCP_TOKEN"]' "$SOPS_FILE" || true)
+        [ -n "$API_KEY" ] || { echo "DEPLOY_FAIL: KIRO.API.KEY is empty in sops — run: task infra:secrets:insert:apikeys PATH='[\"KIRO\"][\"API_KEY\"]' VALUE='<key from app.kiro.dev>'" >&2; exit 1; }
+        [ -n "$MCP_TOKEN" ] || { echo "DEPLOY_FAIL: KIRO.MCP.TOKEN is empty in sops" >&2; exit 1; }
+        printf 'KIRO_API_KEY=%s\nKIRO_MCP_TOKEN=%s\n' "$API_KEY" "$MCP_TOKEN" \
+          | ssh -o BatchMode=yes -o ConnectTimeout=10 {{.KIRO_HOST}} \
+            'set -euo pipefail; umask 077; mkdir -p /home/devji/.config/kiro-mcp; cat > {{.ENV_FILE}}.tmp; mv {{.ENV_FILE}}.tmp {{.ENV_FILE}}; chmod 600 {{.ENV_FILE}}'
+        unset API_KEY MCP_TOKEN
+        ssh -o BatchMode=yes -o ConnectTimeout=10 {{.KIRO_HOST}} \
+          'set -euo pipefail; [ "$(stat -c %a {{.ENV_FILE}})" = 600 ] || { echo "DEPLOY_FAIL: env mode" >&2; exit 1; }; grep -q "^KIRO_API_KEY=." {{.ENV_FILE}} || { echo "DEPLOY_FAIL: API_KEY missing" >&2; exit 1; }; grep -q "^KIRO_MCP_TOKEN=." {{.ENV_FILE}} || { echo "DEPLOY_FAIL: MCP_TOKEN missing" >&2; exit 1; }; echo "env ok: 0600, both keys present"'
+      - |
+        set -euo pipefail
+        ssh -o BatchMode=yes -o ConnectTimeout=10 {{.KIRO_HOST}} 'bash -s' <<'REMOTE'
+        set -euo pipefail
+        export PATH=/home/devji/.local/bin:/home/devji/.nix-profile/bin:/nix/var/nix/profiles/default/bin:/usr/local/bin:/usr/bin:/bin
+        echo "== kiro-cli prerequisite on lumi =="
+        command -v kiro-cli >/dev/null || { echo "DEPLOY_FAIL: kiro-cli missing (install the official binary under ~/.local/bin)" >&2; exit 1; }
+        echo "kiro-cli: $(kiro-cli --version 2>&1 | head -1)"
+        if ! kiro-cli whoami 2>&1 | grep -qi 'not logged in'; then
+          echo "DEPLOY_FAIL: kiro-cli still has a stored login; run 'kiro-cli logout' so KIRO_API_KEY wins" >&2; exit 1
+        fi
+        echo "== fetch release asset on lumi =="
+        curl -fsSL -o /tmp/km-asset "https://github.com/{{.REPO}}/releases/download/{{.TAG}}/{{.ASSET}}"
+        A=$(md5sum /tmp/km-asset | cut -d' ' -f1)
+        [ "$A" = "{{.EXPECTED_MD5}}" ] || { echo "DEPLOY_FAIL: asset md5 $A != {{.EXPECTED_MD5}}" >&2; exit 1; }
+        install -d /home/devji/kiro-mcp/bin
+        install -m755 /tmp/km-asset {{.BIN}}
+        mkdir -p /home/devji/.config/systemd/user
+        cat > /home/devji/.config/systemd/user/kiro-mcp.service <<'UNIT'
+        [Unit]
+        Description=kiro-mcp async MCP gateway for Kiro CLI (127.0.0.1:8092)
+
+        [Service]
+        Environment=PORT=8092
+        Environment=STATE_DIR=/dev/shm/kiro-mcp
+        Environment=PUBLIC_URL=https://mcp-kiro.bountystash.com
+        Environment=KIRO_CLI=/home/devji/.local/bin/kiro-cli
+        Environment=JOB_MAX_BYTES=33554432
+        Environment=PATH=/home/devji/.local/bin:/home/devji/.nix-profile/bin:/nix/var/nix/profiles/default/bin:/usr/local/bin:/usr/bin:/bin
+        EnvironmentFile=/home/devji/.config/kiro-mcp/env
+        ExecStartPre=/bin/mkdir -p /dev/shm/kiro-mcp
+        ExecStart=/home/devji/kiro-mcp/bin/kiro-mcp
+        Restart=on-failure
+        RestartSec=2
+        MemoryMax=256M
+
+        [Install]
+        WantedBy=default.target
+        UNIT
+        systemctl --user daemon-reload
+        systemctl --user enable kiro-mcp.service
+        systemctl --user restart kiro-mcp.service
+        sleep 2
+        P=$(pidof kiro-mcp || true)
+        [ -n "$P" ] || { echo "DEPLOY_FAIL: kiro-mcp not running" >&2; systemctl --user status kiro-mcp --no-pager -l | tail -20 >&2 || true; exit 1; }
+        RUN=$(md5sum /proc/$P/exe | cut -d' ' -f1)
+        [ "$RUN" = "{{.EXPECTED_MD5}}" ] || { echo "DEPLOY_FAIL: running md5 $RUN != {{.EXPECTED_MD5}}" >&2; exit 1; }
+        ss -tln | grep -q ':{{.PORT}} ' || { echo "DEPLOY_FAIL: nothing listening on {{.PORT}}" >&2; exit 1; }
+        echo "lumi ok: kiro-mcp pid=$P md5=$RUN port={{.PORT}}"
+        REMOTE
+      - |
+        set -euo pipefail
+        echo "== smoke test {{.PUBLIC_URL}} =="
+        export KIRO_MCP_TOKEN=$(sops -d --extract '["KIRO"]["MCP_TOKEN"]' "{{.SECRETS}}/{{.ENC_ENVS}}")
+        python3 - <<'PY'
+        import json, os, sys, time, urllib.error, urllib.request
+        URL = "{{.PUBLIC_URL}}"
+        TOK = os.environ["KIRO_MCP_TOKEN"]
+
+        def req(path, payload=None, token=TOK, timeout=60):
+            data = json.dumps(payload).encode() if payload is not None else None
+            headers = {"User-Agent": "kiro-mcp-smoke"}
+            if data is not None:
+                headers["Content-Type"] = "application/json"
+            if token:
+                headers["Authorization"] = "Bearer " + token
+            r = urllib.request.Request(URL + path, data=data, headers=headers)
+            try:
+                with urllib.request.urlopen(r, timeout=timeout) as resp:
+                    return resp.status, resp.read()
+            except urllib.error.HTTPError as e:
+                return e.code, e.read()
+
+        # 1. the gateway is authenticated: /healthz refuses an anonymous caller
+        code, _ = req("/healthz", token=None)
+        if code != 401:
+            print("SMOKE_FAIL: /healthz without token:", code); sys.exit(1)
+        code, body = req("/healthz")
+        if code != 200:
+            print("SMOKE_FAIL: /healthz:", code, body[:200]); sys.exit(1)
+        h = json.loads(body)
+        if h.get("service") != "kiro-mcp" or h.get("status") != "ok" or not h.get("kiro_cli_found") or not h.get("api_key_present"):
+            print("SMOKE_FAIL: health:", h); sys.exit(1)
+        print("SMOKE_OK healthz: v%s kiro_cli_found=%s api_key_present=%s jobs=%s" % (
+            h.get("version"), h.get("kiro_cli_found"), h.get("api_key_present"), h.get("jobs")))
+
+        # 2. tools/list carries the async job tools
+        code, body = req("/", {"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}})
+        if code != 200:
+            print("SMOKE_FAIL: tools/list:", code, body[:200]); sys.exit(1)
+        names = [t.get("name") for t in json.loads(body).get("result", {}).get("tools", [])]
+        want = {"kiro_run", "kiro_status", "kiro_result", "kiro_cancel", "kiro_list"}
+        if not want.issubset(set(names)):
+            print("SMOKE_FAIL: tools/list:", names); sys.exit(1)
+        code, _ = req("/", {"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}}, token=None)
+        if code != 401:
+            print("SMOKE_FAIL: tools/list without token:", code); sys.exit(1)
+        print("SMOKE_OK tools:", ",".join(names))
+        PY
+        echo "DEPLOY_DONE: lumi kiro-mcp deployed + public smoke OK (run 'task kiro-mcp:smoke' for a real kiro-cli job)"
+  kiro-mcp:smoke:
+    desc: "Run one real kiro-cli job through the public kiro-mcp gateway (needs a valid KIRO.API.KEY)"
+    cmds:
+      - |
+        set -euo pipefail
+        export KIRO_MCP_TOKEN=$(sops -d --extract '["KIRO"]["MCP_TOKEN"]' "{{.SECRETS}}/{{.ENC_ENVS}}")
+        python3 - <<'PY'
+        import json, os, sys, time, urllib.request
+        URL = "{{.PUBLIC_URL}}"
+        TOK = os.environ["KIRO_MCP_TOKEN"]
+
+        def rpc(payload, timeout=120):
+            r = urllib.request.Request(URL + "/", data=json.dumps(payload).encode(),
+                                       headers={"Content-Type": "application/json",
+                                                "Authorization": "Bearer " + TOK,
+                                                "User-Agent": "kiro-mcp-smoke"})
+            body = urllib.request.urlopen(r, timeout=timeout).read()
+            return json.loads(json.loads(body)["result"]["content"][0]["text"])
+
+        doc = rpc({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {
+            "name": "kiro_run",
+            "arguments": {"prompt": "Reply with exactly: KIRO_MCP_OK", "wait_seconds": 60, "timeout_seconds": 180}}})
+        jid = doc.get("job_id")
+        deadline = time.time() + 180
+        while doc.get("status") not in ("done", "failed", "canceled") and time.time() < deadline:
+            time.sleep(2)
+            doc = rpc({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {
+                "name": "kiro_result", "arguments": {"job_id": jid, "wait_seconds": 30}}})
+        if doc.get("status") != "done":
+            print("SMOKE_FAIL: job", doc.get("status"), doc.get("error"), (doc.get("output") or "")[:300]); sys.exit(1)
+        if "KIRO_MCP_OK" not in (doc.get("output") or ""):
+            print("SMOKE_FAIL: output", (doc.get("output") or "")[:300]); sys.exit(1)
+        print("SMOKE_OK job:", jid, doc.get("status"), "exit", doc.get("exit_code"), "bytes", doc.get("output_bytes"))
+        PY
+  kiro-mcp:status:
+    desc: "Show the kiro-mcp unit on lumi and the public /healthz"
+    cmds:
+      - |
+        set -euo pipefail
+        ssh -o BatchMode=yes -o ConnectTimeout=10 {{.KIRO_HOST}} \
+          'systemctl --user is-active kiro-mcp; systemctl --user show kiro-mcp -p ExecStart -p MemoryMax --value; pidof kiro-mcp || true'
+      - |
+        set -euo pipefail
+        TOK=$(sops -d --extract '["KIRO"]["MCP_TOKEN"]' "{{.SECRETS}}/{{.ENC_ENVS}}")
+        curl -sS -m 15 -H "Authorization: Bearer $TOK" {{.PUBLIC_URL}}/healthz; echo
+  kiro-mcp:manifest:
+    desc: "Show the manifest hub (mcp.bountystash.com) — verify the kiro entry"
+    cmds:
+      - |
+        set -euo pipefail
+        curl -sS -m 15 https://mcp.bountystash.com/ | tee /tmp/mcp-manifest.json >/dev/null
+        python3 -c "import json; m=json.load(open('/tmp/mcp-manifest.json')); assert any(s.get('url')=='{{.PUBLIC_URL}}/' for s in m['servers']), 'hub missing {{.PUBLIC_URL}}'; print('MANIFEST_OK:', len(m['servers']), 'server(s)')"
+  kiro-mcp:teardown:
+    desc: "Stop and remove kiro-mcp on lumi (user unit, binary, state, env); DNS/tunnel untouched"
+    cmds:
+      - |
+        set -euo pipefail
+        ssh -o BatchMode=yes -o ConnectTimeout=10 {{.KIRO_HOST}} 'bash -s' <<'REMOTE'
+        set -euo pipefail
+        systemctl --user disable --now kiro-mcp.service 2>/dev/null || true
+        rm -f /home/devji/.config/systemd/user/kiro-mcp.service
+        systemctl --user daemon-reload
+        rm -rf /home/devji/kiro-mcp/bin /dev/shm/kiro-mcp /home/devji/.config/kiro-mcp
+        if pgrep -f '/home/devji/kiro-mcp/bin/kiro-mcp' >/dev/null; then
+          echo "TEARDOWN_FAIL: kiro-mcp still running" >&2; exit 1
+        fi
+        echo "TEARDOWN_OK: kiro-mcp removed on lumi (DNS/tunnel untouched)"
+        REMOTE

@@ -148,6 +148,10 @@ includes:
     taskfile: taskfiles/vera.yml
     dir: .
     flatten: true
+  kiro-mcp:
+    taskfile: taskfiles/kiro-mcp.yml
+    dir: .
+    flatten: true
   lifecycle:
     taskfile: taskfiles/lifecycle.yml
     dir: .

@@ -302,6 +302,12 @@ fallback_providers:
     model: empero/Muse-Glimmer-1.5-30B
     base_url: https://api.empero.org/v1
     key_env: EMPERO_API_KEY
+  # neon ai gateway (added 2026-12-23): the very last lane. Token and base URL
+  # both live in ai-services-shared-env (NEON_AI_GATEWAY_TOKEN, NEON_AI_GATEWAY_BASE_URL).
+  - provider: custom
+    model: deepseek-v4-1-flash-1214-fast
+    base_url: ${NEON_AI_GATEWAY_BASE_URL}
+    key_env: NEON_AI_GATEWAY_TOKEN
 tts:
   primary: speechify
   speechify:

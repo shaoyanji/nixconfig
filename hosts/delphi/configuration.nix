@@ -295,6 +295,7 @@ in {
     self.modules."services.dsh-web"
     self.modules."services.dsh-free-models"
     self.modules."services.fleet-monitors"
+    self.modules."services.fleet-mcp"
     self.modules."services.fetch-broker"
     self.modules."services.clanker-runner"
     self.modules."services.job-db-scraper"
@@ -321,6 +322,8 @@ in {
   # --- the job pipeline as a page ---
   # Five reads plus the two write routes over the archive's tables; consumer of the appflow-single-writer cutover.
   services.appflowBoard.enable = true;
+
+  services.fleetMcp.enable = true;
 
   # The searchable posting index beside it: boards and provider-backed search in, one deduplicated
   # SQLite/FTS5 database out. Loopback only; the portal mount below is the exposure and the write-origin check.

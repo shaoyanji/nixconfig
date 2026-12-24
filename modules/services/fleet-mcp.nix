@@ -1,0 +1,83 @@
+{
+  config,
+  lib,
+  pkgs,
+  inputs,
+  user,
+  ...
+}: let
+  cfg = config.services.fleetMcp;
+
+  package = inputs.fleet-mcp.packages.${pkgs.stdenv.hostPlatform.system}.fleet-mcp;
+
+  home = config.users.users.${user.name}.home;
+in {
+  options.services.fleetMcp = {
+    enable = lib.mkEnableOption "fleet-mcp (the nixconfig fleet MCP server) as a user systemd unit";
+  };
+
+  config = lib.mkIf cfg.enable {
+    assertions = [
+      {
+        assertion = config.services.agentTurns.enable;
+        message = "services.fleetMcp reads the agent-turns token: enable services.agentTurns on this host.";
+      }
+    ];
+
+    sops.secrets."fleet-mcp-token" = {
+      sopsFile = ../../modules/secrets/apikeys.yaml;
+      key = "FLEET/MCP/TOKEN";
+      owner = user.name;
+      group = "users";
+      mode = "0400";
+    };
+
+    sops.templates."fleet-mcp.env" = {
+      owner = user.name;
+      group = "users";
+      mode = "0400";
+      content = ''
+        FLEET_MCP_TOKEN=${config.sops.placeholder."fleet-mcp-token"}
+        AGENT_TURNS_TOKEN=${config.sops.placeholder."agent-turns-token"}
+        APPFLOW_BOARD_BEARER=${config.sops.placeholder."appflow-board-bearer"}
+      '';
+    };
+
+    systemd.user.services.fleet-mcp = {
+      description = "fleet-mcp — nixconfig fleet MCP server (127.0.0.1:8108)";
+      wantedBy = ["default.target"];
+      unitConfig.ConditionUser = user.name;
+      serviceConfig = {
+        ExecStart = "${package}/bin/fleet-mcp";
+        EnvironmentFile = config.sops.templates."fleet-mcp.env".path;
+        Environment = [
+          "PORT=8108"
+          "NIXCONFIG_DIR=${home}/Documents/nixconfig"
+          "PUBLIC_URL=https://fleet.bountystash.com"
+          "TAILNET_URL=https://delphi.cloudforest-kardashev.ts.net:8470"
+          "PATH=/etc/profiles/per-user/${user.name}/bin:/run/current-system/sw/bin:/run/wrappers/bin:/usr/local/bin:/usr/bin:/bin"
+          "FLEET_MAIL_ATLAS_URL=http://127.0.0.1:8085"
+          "FLEET_APPFLOW_URL=http://127.0.0.1:8462"
+          "FLEET_APPFLOW_API_URL=http://127.0.0.1:8080"
+          "FLEET_JOBS_URL=http://127.0.0.1:8101"
+          "FLEET_AGENT_TURNS_URL=http://127.0.0.1:8093"
+          "FLEET_SENTINEL_URL=https://100.97.61.65/sentinel/status.json"
+          "FLEET_SENTINEL_LOCAL_URL=http://127.0.0.1/sentinel/status.json"
+          "FLEET_GATUS_URL=http://127.0.0.1:8181"
+          "FLEET_POWER_ENABLED=false"
+          "FLEET_POWER_RELAY=devji@100.97.61.65"
+          "FLEET_POWER_RELAY_KEY=${home}/.config/fleet-mcp/power_key"
+          "FLEET_POWER_RELAY_KNOWN_HOSTS=${home}/.config/fleet-mcp/power_known_hosts"
+          "FLEET_POWER_AUDIT_LOG=${home}/.local/state/fleet-mcp/power-audit.jsonl"
+          "TMUX_TMPDIR=/run/user/1000"
+          "FLEET_TURNS_DASHBOARD_URL=http://127.0.0.1:8099"
+          "FLEET_AGENT_CONTROL_ENABLED=true"
+          "FLEET_AGENT_AUDIT_LOG=${home}/.local/state/fleet-mcp/agent-audit.jsonl"
+          "PANE_BACKOFF_STATE=${home}/.local/state/agent-panes/backoff.json"
+        ];
+        Restart = "on-failure";
+        RestartSec = 2;
+      };
+    };
+  };
+}

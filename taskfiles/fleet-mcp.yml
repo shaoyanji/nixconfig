@@ -1,105 +1,45 @@
 version: "3"
 # fleet-mcp — the nixconfig fleet MCP server, hosted on delphi.
 #
-#   source  github.com/shaoyanji/fleet-mcp — CI release on tag v* (arm64 asset)
-#   host    delphi (aarch64) — user systemd unit fleet-mcp.service, 127.0.0.1:8108
+#   source  github.com/shaoyanji/fleet-mcp — flake input `fleet-mcp` (packages.<system>.fleet-mcp)
+#   host    delphi (aarch64) — NixOS systemd.user.services.fleet-mcp, 127.0.0.1:8108
+#   env     sops secrets FLEET/MCP/TOKEN, agent-turns-token, appflow-board-bearer
+#           rendered to /run/secrets/rendered/fleet-mcp.env (never argv, never the store)
 #   edges   tailnet: tailscale serve --https=8470 → 127.0.0.1:8108 (no token)
 #           public:  fleet.bountystash.com Cloudflare Tunnel → 127.0.0.1:8108 (token)
-#   token   sops apikeys FLEET.MCP.TOKEN → ~/.config/fleet-mcp/env on delphi (never argv)
 #
-# Deploy is idempotent: fetch the release asset, md5-gate it, install, write the
-# user unit + env (token from sops over ssh stdin), restart, then smoke-test BOTH
-# edges — the public URL must refuse an unauthenticated call and answer with the
-# token, the tailnet URL must answer without one.
+# The unit and binary come from the nixconfig switch; this task removes the old
+# hand-written user unit/env, restarts the NixOS unit, and smoke-tests BOTH edges.
 
 vars:
   FLEET_HOST: "devji@delphi"
-  REPO: "shaoyanji/fleet-mcp"
-  TAG: "v0.5.0"
-  ASSET: "fleet-mcp-linux-arm64"
-  EXPECTED_MD5: "c1542fae16ea0f71aa90840ac4dfdcaa"
   PUBLIC_URL: "https://fleet.bountystash.com"
   TAILNET_URL: "https://delphi.cloudforest-kardashev.ts.net:8470"
-  BIN: "/home/devji/fleet-mcp/bin/fleet-mcp"
-  PORT: "8108"
 
 tasks:
   fleet-mcp:deploy:
-    desc: "Deploy fleet-mcp on delphi (user systemd) + smoke both edges (token + tailnet)"
+    desc: "Clean legacy fleet-mcp unit/env on delphi, restart the NixOS unit, smoke both edges (token + tailnet)"
     summary: >
-      Idempotent: fetch the arm64 release asset on delphi, verify md5 == EXPECTED_MD5,
-      install to ~/fleet-mcp/bin, write ~/.config/fleet-mcp/env from the sops key
-      FLEET.MCP.TOKEN (over ssh stdin, mode 600), write the user unit (PORT 8108,
-      NIXCONFIG_DIR, PUBLIC_URL, TAILNET_URL), restart, verify the running exe md5,
-      then smoke: public GET without token is 401 / with token 200, tools/list has
-      both compile set, tailnet URL answers without a token.
+      Run after the nixconfig switch that installs services.fleetMcp. Removes the old
+      hand-written ~/.config/systemd/user/fleet-mcp.service and ~/.config/fleet-mcp/env
+      (the NixOS unit and sops template own them now), regenerates the relay key only if
+      missing, restarts fleet-mcp.service, asserts the running exe is /nix/store/.../bin/fleet-mcp,
+      then smoke-tests both edges: public GET without token is 401 / with token 200,
+      tools/list has the full set, tailnet URL answers without a token.
     cmds:
       - |
         set -euo pipefail
         ssh -o BatchMode=yes -o ConnectTimeout=10 {{.FLEET_HOST}} 'bash -s' <<'REMOTE'
         set -euo pipefail
-        echo "== fetch release asset on delphi =="
-        curl -fsSL -o /tmp/fleet-asset "https://github.com/{{.REPO}}/releases/download/{{.TAG}}/{{.ASSET}}"
-        A=$(md5sum /tmp/fleet-asset | cut -d' ' -f1)
-        [ "$A" = "{{.EXPECTED_MD5}}" ] || { echo "DEPLOY_FAIL: asset md5 $A != {{.EXPECTED_MD5}}" >&2; exit 1; }
-        install -d /home/devji/fleet-mcp/bin
-        install -m755 /tmp/fleet-asset {{.BIN}}
-        mkdir -p /home/devji/.config/fleet-mcp
-        cat > /home/devji/.config/systemd/user/fleet-mcp.service <<'UNIT'
-        [Unit]
-        Description=fleet-mcp — nixconfig fleet MCP server (127.0.0.1:8108)
-
-        [Service]
-        EnvironmentFile=%h/.config/fleet-mcp/env
-        Environment=PORT=8108
-        Environment=NIXCONFIG_DIR=/home/devji/Documents/nixconfig
-        Environment=PUBLIC_URL=https://fleet.bountystash.com
-        Environment=TAILNET_URL=https://delphi.cloudforest-kardashev.ts.net:8470
-        Environment=PATH=/etc/profiles/per-user/devji/bin:/run/current-system/sw/bin:/run/wrappers/bin:/usr/local/bin:/usr/bin:/bin
-        Environment=FLEET_MAIL_ATLAS_URL=http://127.0.0.1:8085
-        Environment=FLEET_APPFLOW_URL=http://127.0.0.1:8462
-        Environment=FLEET_APPFLOW_API_URL=http://127.0.0.1:8080
-        Environment=FLEET_JOBS_URL=http://127.0.0.1:8101
-        Environment=FLEET_AGENT_TURNS_URL=http://127.0.0.1:8093
-        # v0.4.0: sentinel (frieren over the tailnet — delphi's DNS answer for
-        # `frieren` is the LAN address it cannot reach), delphi's own sentinel
-        # on loopback, delphi Gatus, and the LAN power relay (frieren forced
-        # command). Power execution stays off until the relay key is authorised
-        # on frieren (services.fleetPowerRelay) — dry_run works either way.
-        Environment=FLEET_SENTINEL_URL=https://100.97.61.65/sentinel/status.json
-        Environment=FLEET_SENTINEL_LOCAL_URL=http://127.0.0.1/sentinel/status.json
-        Environment=FLEET_GATUS_URL=http://127.0.0.1:8181
-        Environment=FLEET_POWER_ENABLED=false
-        Environment=FLEET_POWER_RELAY=devji@100.97.61.65
-        Environment=FLEET_POWER_RELAY_KEY=/home/devji/.config/fleet-mcp/power_key
-        Environment=FLEET_POWER_RELAY_KNOWN_HOSTS=/home/devji/.config/fleet-mcp/power_known_hosts
-        Environment=FLEET_POWER_AUDIT_LOG=/home/devji/.local/state/fleet-mcp/power-audit.jsonl
-        # v0.5.0: Agent Fleet Director plane. TMUX_TMPDIR lets the user unit see
-        # delphi's live tmux server; every mutating director tool defaults to
-        # dry_run=true and only executes when FLEET_AGENT_CONTROL_ENABLED=true.
-        Environment=TMUX_TMPDIR=/run/user/1000
-        Environment=FLEET_TURNS_DASHBOARD_URL=http://127.0.0.1:8099
-        Environment=FLEET_AGENT_CONTROL_ENABLED=true
-        Environment=FLEET_AGENT_AUDIT_LOG=/home/devji/.local/state/fleet-mcp/agent-audit.jsonl
-        Environment=PANE_BACKOFF_STATE=/home/devji/.local/state/agent-panes/backoff.json
-        ExecStart=/home/devji/fleet-mcp/bin/fleet-mcp
-        Restart=on-failure
-        RestartSec=2
-
-        [Install]
-        WantedBy=default.target
-        UNIT
+        [ -f /etc/systemd/user/fleet-mcp.service ] || { echo "DEPLOY_FAIL: /etc/systemd/user/fleet-mcp.service missing — switch delphi first" >&2; exit 1; }
+        echo "== remove legacy hand-written unit/env =="
+        rm -f /home/devji/.config/systemd/user/fleet-mcp.service
+        rm -f /home/devji/.config/systemd/user/default.target.wants/fleet-mcp.service
+        rm -f /home/devji/.config/fleet-mcp/env
+        systemctl --user daemon-reload
         REMOTE
       - |
         set -euo pipefail
-        TOKEN="$(sops -d --extract '["FLEET"]["MCP"]["TOKEN"]' {{.SECRETS}}/{{.ENC_ENVS}})"
-        [ -n "$TOKEN" ] || { echo "DEPLOY_FAIL: FLEET.MCP.TOKEN missing in apikeys" >&2; exit 1; }
-        AT="$(sops -d --extract '["agent-turns-token"]' {{.SECRETS}}/{{.ENC_SECRETS}})"
-        [ -n "$AT" ] || { echo "DEPLOY_FAIL: agent-turns-token missing in secrets.yaml" >&2; exit 1; }
-        AB="$(sops -d --extract '["appflow-board-bearer"]' {{.SECRETS}}/{{.ENC_SECRETS}})"
-        [ -n "$AB" ] || { echo "DEPLOY_FAIL: appflow-board-bearer missing in secrets.yaml" >&2; exit 1; }
-        # Every credential goes to delphi on ssh stdin in one write (never argv, never printed).
-        { printf 'FLEET_MCP_TOKEN=%s\n' "$TOKEN"; printf 'AGENT_TURNS_TOKEN=%s\n' "$AT"; printf 'APPFLOW_BOARD_BEARER=%s\n' "$AB"; } | ssh -o BatchMode=yes {{.FLEET_HOST}} 'umask 077; cat > /home/devji/.config/fleet-mcp/env && chmod 600 /home/devji/.config/fleet-mcp/env'
         # The relay key: generated once on delphi, 0600, never leaves the host. Its
         # public half must equal services.fleetPowerRelay.authorizedKey in
         # modules/services/fleet-power-relay.nix — a fresh key here would not be
@@ -108,14 +48,16 @@ tasks:
         ssh -o BatchMode=yes {{.FLEET_HOST}} 'bash -s' <<'REMOTE'
         set -euo pipefail
         systemctl --user daemon-reload
-        systemctl --user enable fleet-mcp.service
         systemctl --user restart fleet-mcp.service
         sleep 2
         P=$(pidof fleet-mcp || true)
         [ -n "$P" ] || { echo "DEPLOY_FAIL: fleet-mcp not running" >&2; exit 1; }
-        RUN=$(md5sum /proc/$P/exe | cut -d' ' -f1)
-        [ "$RUN" = "{{.EXPECTED_MD5}}" ] || { echo "DEPLOY_FAIL: running md5 $RUN != {{.EXPECTED_MD5}}" >&2; exit 1; }
-        echo "delphi ok: fleet-mcp pid=$P md5=$RUN"
+        EXE=$(readlink /proc/$P/exe)
+        case "$EXE" in
+          /nix/store/*/bin/fleet-mcp) echo "delphi ok: fleet-mcp pid=$P exe=$EXE" ;;
+          *) echo "DEPLOY_FAIL: running exe $EXE is not a /nix/store fleet-mcp" >&2; exit 1 ;;
+        esac
+        systemctl --user show fleet-mcp -p ExecStart --value | grep -q '/nix/store/'
         REMOTE
       - |
         set -euo pipefail

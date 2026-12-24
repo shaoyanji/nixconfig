@@ -401,6 +401,26 @@
         "type": "github"
       }
     },
+    "fleet-mcp": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798109684,
+        "narHash": "sha256-0ec3sv8Tve9A3ZES0k+zscAr86m17JRUvNYhAHCyIp0=",
+        "owner": "shaoyanji",
+        "repo": "fleet-mcp",
+        "rev": "e29bf76f2b0ea84cdb56d6aa3b52ed6de61deacb",
+        "type": "github"
+      },
+      "original": {
+        "owner": "shaoyanji",
+        "repo": "fleet-mcp",
+        "type": "github"
+      }
+    },
     "garnix-lib": {
       "inputs": {
         "nixpkgs": [
@@ -1037,6 +1057,7 @@
         "firefox-addons": "firefox-addons",
         "flake-compat": "flake-compat_2",
         "flake-parts": "flake-parts_2",
+        "fleet-mcp": "fleet-mcp",
         "garnix-lib": "garnix-lib",
         "greeter-qml-common": "greeter-qml-common",
         "home-manager": "home-manager",

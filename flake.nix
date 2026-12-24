@@ -169,6 +169,10 @@
       url = "github:shaoyanji/bountystash";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    fleet-mcp = {
+      url = "github:shaoyanji/fleet-mcp";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   # flake-parts is the assembly root, not a framework layered on top: it owns the

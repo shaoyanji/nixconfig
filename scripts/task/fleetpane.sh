@@ -310,7 +310,7 @@ inv_lookup() {
 # --- classification ----------------------------------------------------------
 # strict modal shapes: a false positive here sends a human to a pane that needs
 # nothing, so only unambiguous prompt text counts.
-MODAL_RE='(\(|\[)[yY]/[nN](\)|\])|\(yes/no\)|do you want to (proceed|continue|allow|overwrite|delete|run)|are you sure|press (enter|any key) to (continue|exit|confirm)|(proceed|continue|overwrite|confirm)\?[[:space:]]*$|^[[:space:]]*[❯›»]?[[:space:]]*[0-9]+[.)][[:space:]]+(yes|no)|waiting for (approval|confirmation|input)|allow .* to (access|run|write)|(approve|grant).*(permission|access)\?|permission required|trust the files in this (folder|workspace)'
+MODAL_RE='(\(|\[)[yY]/[nN](\)|\])|\(yes/no\)|do you want to (proceed|continue|allow|overwrite|delete|run)|are you sure|press (enter|any key) to (continue|exit|confirm)|(proceed|continue|overwrite|confirm)\?[[:space:]]*$|^[[:space:]]*[❯›»]?[[:space:]]*[0-9]+[.)][[:space:]]+(yes|no)|waiting for (approval|confirmation|input)|allow .* to (access|run|write)|(approve|grant).*(permission|access)\?|permission required|trust the files in this (folder|workspace)|↑↓ select · ↵ confirm|↑↓ select · ←→ 1-4 scope|↑↓ navigate.*select|↑↓ navigate[[:space:]]+enter select|↑↓ navigate[[:space:]]*•[[:space:]]*Enter[[:space:]]+select|── Private input ──|^[[:space:]]*❭[[:space:]]+[0-9]+[.)][[:space:]]|❭[[:space:]]+Allow|Bypass mode|Exec\('
 # `Working · 44s` is free-pi's live timer and was the marker whose absence made
 # a working pane read UNKNOWN. The vocabulary is shared with pane-watch.sh.
 BUSY_RE='esc to interrupt|ctrl\+c to (cancel|interrupt)|press esc to stop|Working ·|Working…|Working\.\.\.|Thinking ·|Running tools ·|Typing ·|editing files'

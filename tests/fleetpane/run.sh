@@ -38,6 +38,7 @@ command -v jq >/dev/null || { echo "fixture: jq is required" >&2; exit 2; }
 
 expected="a free-pi working timer reads BUSY
 a y/N prompt reads MODAL
+a devin permission footer reads MODAL
 an untouched shell reads SHELL
 a quiet pane crosses to STALL on the next run
 a static pane on a busy pid reads IDLE, not BUSY
@@ -186,6 +187,12 @@ cat >"$work/captures/agents:5.0" <<'CAP'
 ❭ Describe a task or paste a diff
 SWE-2.1 Medium · bypass                                    ctrl+o to expand edits
 CAP
+cat >"$work/captures/agents:6.0" <<'CAP'
+❭ Allow       ← ◼◼◼◼ → Once     Exec(task)
+  Bypass mode
+  Deny
+↑↓ select · ←→ 1-4 scope · e edit · ↵ confirm · esc cancel
+CAP
 
 # the pids are above Linux's ceiling `pid_max` (4194304), so /proc/<pid> is
 # never a live process — a pane pid that happens to exist would let the probe
@@ -197,6 +204,8 @@ targets() {
   printf 'agents:4.0\tidle\t~> idle\tpython3\t4194308\t%s\t0\t0\t0\t1\n' "$now"
   # a real spinner pid: the cpu column is measured from its advancing ticks
   printf 'agents:5.0\tspinner\t~> spinner\tpython3\t%s\t%s\t0\t0\t0\t1\n' "$spinner_pid" "$now"
+  # devin's tool-permission selector (agents:2.1, 2026-12-24)
+  printf 'agents:6.0\tdevin\t~> devin\tbash\t4194309\t%s\t0\t0\t0\t1\n' "$now"
 }
 now=$(date +%s)
 export FP_TARGETS; FP_TARGETS=$(targets)
@@ -274,6 +283,8 @@ check "a free-pi working timer reads BUSY" \
   '[.panes[]|select(.lane=="agents:1.0")|.state]|first' BUSY
 check "a y/N prompt reads MODAL" \
   '[.panes[]|select(.lane=="agents:2.0")|.state]|first' MODAL
+check "a devin permission footer reads MODAL" \
+  '[.panes[]|select(.lane=="agents:6.0")|.state]|first' MODAL
 check "an untouched shell reads SHELL" \
   '[.panes[]|select(.lane=="agents:3.0")|.state]|first' SHELL
 check "a clean checkout reports 0/0 and its sha" \
@@ -365,7 +376,7 @@ check "the roster joins a pane to its agent's newest turn" \
   '[.roster.rows[]|select(.agent=="fixture-lane")|.newest]|first' "14:00 blocked"
 run roster-table --local-only --repo "$work/repo"
 cases=$((cases + 1)); ran+=("a declared observed pane is not counted undeclared")
-if grep -q 'undeclared 3' <<<"$out"; then
+if grep -q 'undeclared 4' <<<"$out"; then
   ok "a declared observed pane is not counted undeclared"
 else bad "a declared observed pane is not counted undeclared: $(grep 'ROSTER\|undeclared' <<<"$out" | tr '\n' '|')"; fi
 unset FP_ROSTER

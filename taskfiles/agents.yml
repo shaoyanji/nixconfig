@@ -222,14 +222,12 @@ tasks:
   agents:call:
     desc: "Edge caller: needle3 picks a graph lookup for Q= and prefetches it as TOON"
     summary: >
-      scripts/task/toolcall.sh — the tool set is DERIVED from the compiled task
-      graph, so a tool exists only when a task does. Class before score: READ-ONLY tools
-      (`ops:kg:*`, `ops:ask`) prefetch on any validated call, so context arrives in
-      one call instead of a reasoning round; everything else keeps the bands
-      (>= ACT runs, >= CONFIRM shows it, below declines). The argument's type is
-      repaired from the graph, and an unresolvable call falls through to `ops:ask`.
-      Output is TOON; --json for programs. An invented tool is still refused.
-      Exit 0 acted, 2 = hand the turn to a reasoner, 3 = confirmation.
+      scripts/task/toolcall.sh — tools are DERIVED from the task graph. READ-ONLY
+      tools (`ops:kg:*`, `ops:ask`, `ops:notes:show`, `ops:ledger`, `dev:closure:size`)
+      prefetch on any validated call; the rest keep the bands (>= ACT runs, >= CONFIRM
+      shows, below declines). Argument types are repaired from the graph; an
+      unresolvable call falls to `ops:ask`. TOON out, --json for programs.
+      Exit 0 acted, 2 = hand to a reasoner, 3 = confirmation.
     requires:
       vars: [Q]
     cmds:

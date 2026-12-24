@@ -4,7 +4,7 @@ Routing lives in `AGENTS.md` and the `task-plane` skill. This page defines the e
 
 ## Edge caller vs typed lookup
 
-Call a known pattern directly (`task ops:kg:host HOST=fern` — 145 ms, exact). Use `task agents:call Q=` only when the phrasing is unknown; exit 2 names the Pareto quadrant (`needle3` | `decompose` | `reason`). For batch runs, use `task agents:call:batch`. [[flake/policies.nix#edge-caller-before-reasoning]] [[flake/policies.nix#daemon-clears-kelly]]
+Call a known pattern directly (`task ops:kg:host HOST=fern` — 145 ms, exact). Use `task agents:call Q=` only when the phrasing is unknown; exit 2 names the Pareto quadrant (`needle3` | `decompose` | `reason`). For batch runs, use `task agents:call:batch`. The call surface is read-only single lookups (`ops:kg:*`, `ops:ask`, `ops:notes:show`, `ops:ledger`, `dev:closure:size`); `scripts/task/toolcall.sh --list-tools` prints it, and anything that builds, fans out, or needs a human choice stays off it. [[flake/policies.nix#edge-caller-before-reasoning]] [[flake/policies.nix#daemon-clears-kelly]]
 
 There is no generic `nix:eval` task because a catch-all eval risks whole-toplevel forcing [[flake/policies.nix#flake-check-memory-gated]]. Evaluate the exact attribute needed.
 

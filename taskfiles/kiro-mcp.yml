@@ -59,9 +59,11 @@ tasks:
         echo "== kiro-cli prerequisite on lumi =="
         command -v kiro-cli >/dev/null || { echo "DEPLOY_FAIL: kiro-cli missing (install the official binary under ~/.local/bin)" >&2; exit 1; }
         echo "kiro-cli: $(kiro-cli --version 2>&1 | head -1)"
-        if ! kiro-cli whoami 2>&1 | grep -qi 'not logged in'; then
-          echo "DEPLOY_FAIL: kiro-cli still has a stored login; run 'kiro-cli logout' so KIRO_API_KEY wins" >&2; exit 1
-        fi
+        WHO=$(kiro-cli whoami 2>&1 || true)
+        case "$WHO" in
+          *"Not logged in"*) ;;
+          *) echo "DEPLOY_FAIL: kiro-cli still has a stored login; run 'kiro-cli logout' so KIRO_API_KEY wins" >&2; exit 1 ;;
+        esac
         echo "== fetch release asset on lumi =="
         curl -fsSL -o /tmp/km-asset "https://github.com/{{.REPO}}/releases/download/{{.TAG}}/{{.ASSET}}"
         A=$(md5sum /tmp/km-asset | cut -d' ' -f1)

@@ -10,7 +10,7 @@
 
   table = lib.filterAttrs (_: h: h.status == "active" && h.network.mac != "" && h.network.lan_ip != "" && h.network.power_policy != "deny") inv;
 
-  entries = lib.concatStringsSep "\n" (lib.mapAttrsToList (name: h: "    " + ''${lib.escapeShellArg name}: {"mac": "${h.network.mac}", "ip": "${h.network.lan_ip}", "policy": "${h.network.power_policy}"},'') table);
+  entries = lib.concatStringsSep "\n" (lib.mapAttrsToList (name: h: ''"${name}": {"mac": "${h.network.mac}", "ip": "${h.network.lan_ip}", "policy": "${h.network.power_policy}"},'') table);
 
   helper =
     pkgs.writers.writePython3Bin "fleet-power-helper" {

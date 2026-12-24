@@ -31,6 +31,12 @@ in {
     description = "The fleet's one SSH authorized-key list";
   };
 
+  options.ssh.authorizedKeys.fleetPowerRelay = lib.mkOption {
+    type = lib.types.str;
+    default = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGTfJXwYyFBuftOnV9FK9m4HuAQpVaZQBLsCM4H0zk0h fleet-mcp-power-relay@delphi";
+    description = "Restricted power-relay public key (services.fleetPowerRelay.authorizedKey).";
+  };
+
   # Pinned so no host can ship a divergent list (flake/policies.nix asserts it).
   config.ssh.authorizedKeys.keys = sshKeys;
 }

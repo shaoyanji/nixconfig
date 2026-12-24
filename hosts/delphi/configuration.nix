@@ -153,7 +153,6 @@
   # A1 has no KVM (Fact: inventory.toml); the dummy keeps dependents evaluating (note delphi-ops-traps).
   microvmGuest = {
     services = [];
-    stirlingPath = "/microvm/stirling/";
     stirling = null;
     sshPort = 22;
     sshUser = "deck";
@@ -185,26 +184,19 @@
     };
 
   # Stirling is tailnet-only on both vhosts; the public name redirects rather than 403ing a gate no client satisfies.
-  stirlingTailnetUrl = "http://${tailnetHost}${microvmGuest.stirlingPath}/";
-  stirlingProxyLocations = lib.optionalAttrs (microvmGuest.stirling != null) {
-    "${microvmGuest.stirlingPath}/" = {
-      proxyPass = "http://${microvmGuest.address}:${toString microvmGuest.stirling}${microvmGuest.stirlingPath}/";
-      extraConfig =
-        tailnetOnly
-        + ''
-          proxy_http_version 1.1;
-          proxy_set_header Upgrade $http_upgrade;
-          proxy_set_header Connection "upgrade";
-          proxy_buffering off;
-          proxy_read_timeout 900s;
-          client_max_body_size 512m;
-        '';
-    };
-    "= ${microvmGuest.stirlingPath}".extraConfig = tailnetOnly + ''return 301 ${microvmGuest.stirlingPath}/;'';
-  };
-  stirlingPublicRedirect = lib.optionalAttrs (microvmGuest.stirling != null) {
-    "${microvmGuest.stirlingPath}/".extraConfig = ''return 302 ${stirlingTailnetUrl};'';
-    "= ${microvmGuest.stirlingPath}".extraConfig = ''return 302 ${stirlingTailnetUrl};'';
+  stirlingRow = {
+    enable = microvmGuest.stirling != null;
+    guest = microvmGuest.address or null;
+    port =
+      if microvmGuest.stirling == null
+      then 0
+      else microvmGuest.stirling;
+    path = "/microvm/stirling";
+    audience = "tailnet";
+    title = "Stirling PDF";
+    description = "PDF merge, split, OCR and conversion in the microVM guest.";
+    readTimeout = "900s";
+    maxBody = "512m";
   };
 
   # The deck is a terminal app over ssh into the guest, so its web surface is an address card: hosts/microvms/slideshow.md.
@@ -294,6 +286,7 @@ in {
     self.modules."services.appflow-board"
     self.modules."services.dsh-web"
     self.modules."services.dsh-free-models"
+    self.modules."services.fleet-exposure"
     self.modules."services.fleet-monitors"
     self.modules."services.fleet-mcp"
     self.modules."services.fetch-broker"
@@ -311,6 +304,12 @@ in {
     self.modules."services.turns-dashboard"
     self.modules."services.xs-notify"
   ];
+
+  fleet.exposure.stirling = stirlingRow;
+  fleet.edge = {
+    inherit tailnetHost;
+    gate = tailnetOnly;
+  };
 
   # --- YouTube relay: fetch where the peering is good, serve over the tailnet ---
   # Why, and what is unproven (the home-side figure was measured under saturation): docs/media-relay.md.
@@ -803,7 +802,7 @@ in {
             // dataLocation true
             // telemetryLocations true
             // microvmProxyLocations true
-            // stirlingProxyLocations
+            // config.fleet.edge.compiled.locations.tailnet
             // lib.optionalAttrs slidesEnabled (slideshowLocations true);
         };
       }
@@ -867,7 +866,7 @@ in {
               "= /turns".extraConfig = "return 301 /turns/;";
             }
             // microvmProxyLocations false
-            // stirlingPublicRedirect
+            // config.fleet.edge.compiled.locations.public
             // lib.optionalAttrs slidesEnabled (slideshowLocations false);
           # The fallback JSON route stays for manual checks; the worker retired (note delphi-ops-traps).
         };

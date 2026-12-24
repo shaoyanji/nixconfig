@@ -256,6 +256,15 @@ fallback_providers:
     model: deepseek-v4.1-flash-1017
     base_url: https://cheapllm.shop/v1
     key_env: CHEAPLLM_API_KEY
+  # tencent tokenhub (added 2026-12-23): hy4-flash runs on the new-user free
+  # trial (1M tokens, expiry 2027-12-24, postpaid on, USD 30 frozen on the
+  # account). When the trial runs out, swap this lane's model to deepseek —
+  # deepseek-v4.1-flash-1214 / deepseek-v4.1-flash are served by the same
+  # endpoint on the same key.
+  - provider: custom
+    model: hy4-flash
+    base_url: https://tokenhub-intl.tencentcloudmaas.com/v1
+    key_env: TENCENT_TOKENHUB_API_KEY
   - provider: nvidia
     model: nvidia/nemotron-3.5-super-vl-120b-a12b
   - provider: custom

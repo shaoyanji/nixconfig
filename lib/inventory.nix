@@ -76,6 +76,10 @@
       # error ("The option `hosts.<h>.network.mac' does not exist") — the TOML is
       # the reflected data, this file is the truth about its shape.
       mac = str "";
+      power_policy = mkOption {
+        type = types.enum ["allow" "confirm_required" "deny"];
+        default = "allow";
+      };
       tailscale_ip = str "";
       domain = str "";
       nat_ip = str "";

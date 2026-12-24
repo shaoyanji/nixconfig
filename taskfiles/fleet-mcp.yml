@@ -13,11 +13,11 @@ version: "3"
 # token, the tailnet URL must answer without one.
 
 vars:
-  HOST: "devji@delphi"
+  FLEET_HOST: "devji@delphi"
   REPO: "shaoyanji/fleet-mcp"
-  TAG: "v0.3.0"
+  TAG: "v0.4.0"
   ASSET: "fleet-mcp-linux-arm64"
-  EXPECTED_MD5: "01885201171e572fdfe4e383cb3f536a"
+  EXPECTED_MD5: "49fcb3600a89fdb5e037bcf4ae0b8934"
   PUBLIC_URL: "https://fleet.bountystash.com"
   TAILNET_URL: "https://delphi.cloudforest-kardashev.ts.net:8470"
   BIN: "/home/devji/fleet-mcp/bin/fleet-mcp"
@@ -36,7 +36,7 @@ tasks:
     cmds:
       - |
         set -euo pipefail
-        ssh -o BatchMode=yes -o ConnectTimeout=10 {{.HOST}} 'bash -s' <<'REMOTE'
+        ssh -o BatchMode=yes -o ConnectTimeout=10 {{.FLEET_HOST}} 'bash -s' <<'REMOTE'
         set -euo pipefail
         echo "== fetch release asset on delphi =="
         curl -fsSL -o /tmp/fleet-asset "https://github.com/{{.REPO}}/releases/download/{{.TAG}}/{{.ASSET}}"
@@ -61,6 +61,19 @@ tasks:
         Environment=FLEET_APPFLOW_API_URL=http://127.0.0.1:8080
         Environment=FLEET_JOBS_URL=http://127.0.0.1:8101
         Environment=FLEET_AGENT_TURNS_URL=http://127.0.0.1:8093
+        # v0.4.0: sentinel (frieren over the tailnet — delphi's DNS answer for
+        # `frieren` is the LAN address it cannot reach), delphi's own sentinel
+        # on loopback, delphi Gatus, and the LAN power relay (frieren forced
+        # command). Power execution stays off until the relay key is authorised
+        # on frieren (services.fleetPowerRelay) — dry_run works either way.
+        Environment=FLEET_SENTINEL_URL=https://100.97.61.65/sentinel/status.json
+        Environment=FLEET_SENTINEL_LOCAL_URL=http://127.0.0.1/sentinel/status.json
+        Environment=FLEET_GATUS_URL=http://127.0.0.1:8181
+        Environment=FLEET_POWER_ENABLED=false
+        Environment=FLEET_POWER_RELAY=devji@100.97.61.65
+        Environment=FLEET_POWER_RELAY_KEY=/home/devji/.config/fleet-mcp/power_key
+        Environment=FLEET_POWER_RELAY_KNOWN_HOSTS=/home/devji/.config/fleet-mcp/power_known_hosts
+        Environment=FLEET_POWER_AUDIT_LOG=/home/devji/.local/state/fleet-mcp/power-audit.jsonl
         ExecStart=/home/devji/fleet-mcp/bin/fleet-mcp
         Restart=on-failure
         RestartSec=2
@@ -78,8 +91,13 @@ tasks:
         AB="$(sops -d --extract '["appflow-board-bearer"]' {{.SECRETS}}/{{.ENC_SECRETS}})"
         [ -n "$AB" ] || { echo "DEPLOY_FAIL: appflow-board-bearer missing in secrets.yaml" >&2; exit 1; }
         # Every credential goes to delphi on ssh stdin in one write (never argv, never printed).
-        { printf 'FLEET_MCP_TOKEN=%s\n' "$TOKEN"; printf 'AGENT_TURNS_TOKEN=%s\n' "$AT"; printf 'APPFLOW_BOARD_BEARER=%s\n' "$AB"; } | ssh -o BatchMode=yes {{.HOST}} 'umask 077; cat > /home/devji/.config/fleet-mcp/env && chmod 600 /home/devji/.config/fleet-mcp/env'
-        ssh -o BatchMode=yes {{.HOST}} 'bash -s' <<'REMOTE'
+        { printf 'FLEET_MCP_TOKEN=%s\n' "$TOKEN"; printf 'AGENT_TURNS_TOKEN=%s\n' "$AT"; printf 'APPFLOW_BOARD_BEARER=%s\n' "$AB"; } | ssh -o BatchMode=yes {{.FLEET_HOST}} 'umask 077; cat > /home/devji/.config/fleet-mcp/env && chmod 600 /home/devji/.config/fleet-mcp/env'
+        # The relay key: generated once on delphi, 0600, never leaves the host. Its
+        # public half must equal services.fleetPowerRelay.authorizedKey in
+        # modules/services/fleet-power-relay.nix — a fresh key here would not be
+        # authorised, so print it loudly rather than pretend.
+        ssh -o BatchMode=yes {{.FLEET_HOST}} 'K=/home/devji/.config/fleet-mcp/power_key; if [ ! -f "$K" ]; then ssh-keygen -q -t ed25519 -f "$K" -N "" -C fleet-mcp-power-relay@delphi; echo "RELAY_KEY_GENERATED (add to modules/services/fleet-power-relay.nix authorizedKey):"; cat "$K.pub"; fi; chmod 600 "$K"'
+        ssh -o BatchMode=yes {{.FLEET_HOST}} 'bash -s' <<'REMOTE'
         set -euo pipefail
         systemctl --user daemon-reload
         systemctl --user enable fleet-mcp.service
@@ -170,6 +188,50 @@ tasks:
             d = call(name, args)
             if d.get("dry_run") is not True:
                 print("SMOKE_FAIL: dry_run", name, str(d)[:200]); sys.exit(1)
+        # v0.4.0: observability, introspection, gates and the two power controls
+        # (dry_run only — the smoke never wakes or powers off anything).
+        if len(names) != 56:
+            print("SMOKE_FAIL: tools/list =", len(names), "want 56"); sys.exit(1)
+        st = call("fleet_sentinel")
+        if not st.get("hosts"):
+            print("SMOKE_FAIL: fleet_sentinel", str(st)[:200]); sys.exit(1)
+        sv = call("fleet_services", {"with_health": True})
+        if sv.get("count", 0) < 10:
+            print("SMOKE_FAIL: fleet_services", str(sv)[:200]); sys.exit(1)
+        tk = call("nixconfig_tasks", {"namespace": "checks", "limit": 2})
+        if not tk.get("tasks"):
+            print("SMOKE_FAIL: nixconfig_tasks", str(tk)[:200]); sys.exit(1)
+        rd = call("nixconfig_read", {"path": "flake/check-inventory.nix", "max_lines": 2})
+        if rd.get("returned") != 2:
+            print("SMOKE_FAIL: nixconfig_read", str(rd)[:200]); sys.exit(1)
+        for denied in ({"path": "modules/secrets/apikeys.yaml"}, {"path": "../etc/passwd"}):
+            code, body = req(PUBLIC, hdr, json.dumps({"jsonrpc": "2.0", "id": 21, "method": "tools/call",
+                "params": {"name": "nixconfig_read", "arguments": denied}}).encode())
+            if not json.loads(body)["result"].get("isError"):
+                print("SMOKE_FAIL: nixconfig_read allowed", denied); sys.exit(1)
+        fl = call("nixconfig_flake", {"held_only": True})
+        if fl.get("count", 0) < 2:
+            print("SMOKE_FAIL: nixconfig_flake held", str(fl)[:200]); sys.exit(1)
+        kg = call("nixconfig_kg", {"mode": "stats", "limit": 1})
+        if not kg.get("stats"):
+            print("SMOKE_FAIL: nixconfig_kg", str(kg)[:200]); sys.exit(1)
+        ck = call("nixconfig_check", {"target": "sops:drift"})
+        if ck.get("task") != "checks:sops:drift" or "passed" not in ck:
+            print("SMOKE_FAIL: nixconfig_check", str(ck)[:200]); sys.exit(1)
+        wk = call("fleet_wake", {"host": "eisen"})
+        if wk.get("dry_run") is not True or wk.get("ok") is not True:
+            print("SMOKE_FAIL: fleet_wake dry_run", str(wk)[:200]); sys.exit(1)
+        sd = call("fleet_shutdown", {"host": "delphi"})
+        if sd.get("would_refuse") is not True or sd.get("dry_run") is not True:
+            print("SMOKE_FAIL: fleet_shutdown delphi must refuse", str(sd)[:200]); sys.exit(1)
+        sf = call("fleet_shutdown", {"host": "frieren"})
+        if sf.get("would_refuse") is not True:
+            print("SMOKE_FAIL: fleet_shutdown frieren must refuse", str(sf)[:200]); sys.exit(1)
+        print("SMOKE_V040: sentinel degraded", st.get("degraded"), "| services", sv.get("count"),
+              "| tasks", tk.get("count"), "| flake held", fl.get("count"),
+              "| kg nodes", (kg.get("stats") or [{}])[0].get("nodes"), "| gate sops:drift", ck.get("passed"),
+              "| wake eisen would_refuse", wk.get("would_refuse"), "| shutdown delphi/frieren refused",
+              sd.get("would_refuse"), sf.get("would_refuse"))
         print("SMOKE_OK: public 401 wo/ token, token auth ok, tailnet url ok, tools", len(names),
               "| nixconfig HEAD", (repo.get("head") or "")[:12], "| tailnet peers", ts.get("peer_count"), "online", ts.get("online"),
               "| atlas hits", len(sr.get("hits") or []), "| appflow tipico", ec.get("verdict"),
@@ -180,7 +242,7 @@ tasks:
     desc: "Show fleet-mcp on delphi and probe both edges"
     cmds:
       - |
-        ssh -o BatchMode=yes -o ConnectTimeout=10 {{.HOST}} 'systemctl --user is-active fleet-mcp; systemctl --user show fleet-mcp -p ExecStart --value; systemctl --user status fleet-mcp --no-pager -n 3 | tail -5'
+        ssh -o BatchMode=yes -o ConnectTimeout=10 {{.FLEET_HOST}} 'systemctl --user is-active fleet-mcp; systemctl --user show fleet-mcp -p ExecStart --value; systemctl --user status fleet-mcp --no-pager -n 3 | tail -5'
       - |
         set -euo pipefail
         TOKEN="$(sops -d --extract '["FLEET"]["MCP"]["TOKEN"]' {{.SECRETS}}/{{.ENC_ENVS}})"

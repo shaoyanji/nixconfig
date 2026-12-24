@@ -199,6 +199,7 @@ in {
     self.modules."services.aria2-daemon"
     self.modules."services.harmonia"
     self.modules."services.fleet-sentinel"
+    self.modules."services.fleet-power-relay"
     self.modules."profiles.sentinel-push"
     self.modules."services.fleet-classification-gate"
     self.modules."services.ups-telemetry"
@@ -241,6 +242,11 @@ in {
     enable = true;
     port = 8471;
     memoryMax = "64M";
+  };
+
+  services.fleetPowerRelay = {
+    enable = true;
+    authorizedKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGTfJXwYyFBuftOnV9FK9m4HuAQpVaZQBLsCM4H0zk0h fleet-mcp-power-relay@delphi";
   };
 
   # Closed loop: 15-minute observation ledger + health endpoint. gatus watches /sentinel/status.json;

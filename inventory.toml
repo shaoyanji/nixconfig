@@ -63,6 +63,7 @@ tailscale_hostname = "frieren"
 tailnet_domain = "cloudforest-kardashev.ts.net"
 tailscale_ip = "100.97.61.65"
 ssh_alias = "frieren"
+power_policy = "deny"
 
 [[hosts.frieren.network.links]]
 label = "Task control"
@@ -192,6 +193,7 @@ tailscale_hostname = "delphi"
 tailnet_domain = "cloudforest-kardashev.ts.net"
 tailscale_ip = "100.123.145.53"
 ssh_alias = "delphi"
+power_policy = "deny"
 
 # Clickable tailnet endpoints. The URL is compiled from `tailscale_hostname`,
 # `tailnet_domain` and the port, so nothing here retypes the address, and the
@@ -474,6 +476,7 @@ tailscale_hostname = "eisen"
 ssh_alias = "eisen"
 lan_ip = "192.168.3.91"
 mac = "00:e0:22:1c:bb:ed"
+power_policy = "confirm_required"
 
 [hosts.eisen.software]
 module_chain = "globalModulesNixos"
@@ -524,6 +527,8 @@ tailscale = true
 tailscale_hostname = "aristotle"
 tailscale_ip = "100.110.54.71"
 ssh_alias = "aristotle"
+mac = "28:d2:44:61:0a:38"
+power_policy = "confirm_required"
 
 [hosts.aristotle.software]
 module_chain = "globalModulesNixos"
@@ -574,6 +579,8 @@ tailscale = true
 tailscale_ip = "100.110.165.91"
 tailscale_hostname = "diogenes"
 ssh_alias = "diogenes"
+mac = "54:ee:75:1e:b3:44"
+power_policy = "confirm_required"
 
 [hosts.diogenes.software]
 module_chain = "globalModulesNixos"
@@ -1781,6 +1788,8 @@ tailscale_ip = "100.72.61.23"
 tailscale_hostname = "burgernas"
 ssh_alias = "burgernas"
 domain = "https://192.168.3.92:5001"
+mac = "90:09:d0:06:c1:ee"
+power_policy = "confirm_required"
 
 [hosts.burgernas.software]
 module_chain = "Synology DSM 7.4.1 (native, non-Nix)"

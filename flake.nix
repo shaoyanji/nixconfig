@@ -170,7 +170,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     fleet-mcp = {
-      url = "github:shaoyanji/fleet-mcp";
+      url = "github:shaoyanji/fleet-mcp/v0.6.0";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };

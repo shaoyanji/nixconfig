@@ -95,7 +95,6 @@
   # sudo tailscale up --accept-dns=false
   services.tailscale.enable = true;
 
-  # Ensure tailscaled starts on boot with network ready
   systemd.services.tailscaled = {
     after = ["network-online.target"];
     wants = ["network-online.target"];
@@ -109,8 +108,9 @@
     acceptDns = false;
     acceptRoutes = false;
   };
+  # --ssh=false: the power relay's forced command needs OpenSSH, not Tailscale SSH.
   services.tailscale.extraSetFlags = [
-    "--ssh=true"
+    "--ssh=false"
   ];
   # The advertised routes (`192.168.3.0/24` + the DNS /32) are composed by
   # net/dns/tailnet-address.nix from `advertiseRoutes`, so they cannot

@@ -25,8 +25,8 @@ in {
     ];
 
     sops.secrets."fleet-mcp-token" = {
-      sopsFile = ../../modules/secrets/apikeys.yaml;
-      key = "FLEET/MCP/TOKEN";
+      sopsFile = ../../modules/secrets.yaml;
+      key = "fleet-mcp-token";
       owner = user.name;
       group = "users";
       mode = "0400";

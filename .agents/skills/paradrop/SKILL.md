@@ -16,8 +16,8 @@ metadata:
 `gh paradrop` pushes a file straight to GitHub: it is **chunked and encrypted
 locally** (AES-256-GCM, 1 MiB GCM segments, 500 MiB chunks by default), the
 encrypted chunks are uploaded as release assets into the private
-`paradrop-encrypted` repository, and the AES-256 key plus a payload index live
-in `keys.json` in the private `paradrop-keys` repository. Nothing is uploaded in
+`gh-paradrop-encrypted` repository, and the AES-256 key plus a payload index
+live in `keys.json` in the private `gh-paradrop-keys` repository. Nothing is uploaded in
 plaintext and the key never leaves `keys.json`.
 
 The binary is Nix-provided (`modules/scripts/gh-paradrop.nix`, wired into
@@ -30,12 +30,12 @@ The binary is Nix-provided (`modules/scripts/gh-paradrop.nix`, wired into
 - Anything you would otherwise send through a gist, a release upload by hand, or a
   big blob in a repo. Payloads are private and encrypted at rest in GitHub.
 - Do not use it for small text you can commit; do not expect a shared team
-  key — the key lives in `paradrop-keys/keys.json` and only the repo owner reads it.
+  key — the key lives in `gh-paradrop-keys/keys.json` and only the repo owner reads it.
 
 ## Commands
 
 ```bash
-gh paradrop init --create                 # create/check paradrop-keys + paradrop-encrypted (private), write keys.json + key
+gh paradrop init --create                 # create/check gh-paradrop-keys + gh-paradrop-encrypted (private), write keys.json + key
 gh paradrop push ./big.iso                # encrypt locally, chunk, upload; prints id=pd-YYYYMMDD-xxxxxx
 gh paradrop push ./big.iso --chunk-size 104857600 --dry-run   # plan only: no encryption, no upload
 gh paradrop ls                            # list payloads (newest first)
@@ -54,12 +54,17 @@ gh paradrop rm pd-20261224-abc123 --dry-run
   bytes per chunk (default 500 MiB, accepted range 1 MiB to ~1.98 GiB — GitHub
   caps a release asset at 2 GB).
 - Exit code 0 on success, 1 with an `error: ...` line on stderr on failure.
+- Repo names: the two private repos default to `gh-paradrop-keys` and
+  `gh-paradrop-encrypted` (kept apart from the paradrop.net app's `paradrop-keys` /
+  `paradrop-encrypted`). Override per call with `--keys-repo <name>` /
+  `--enc-repo <name>`, or globally with `PARADROP_KEYS_REPO` / `PARADROP_ENC_REPO`
+  (the flag wins over the env var).
 
 ## Where things land
 
-- `paradrop-encrypted` (private repo): one prerelease per payload, tag =
+- `gh-paradrop-encrypted` (private repo): one prerelease per payload, tag =
   payload id, assets = `<id>-0000.pdp`, `<id>-0001.pdp`, … (encrypted chunks).
-- `paradrop-keys` (private repo): `keys.json` — base64 AES-256 key, and one
+- `gh-paradrop-keys` (private repo): `keys.json` — base64 AES-256 key, and one
   entry per payload (name, size, sha256, chunk size, per-chunk metadata, release
   id, created-at). Updated through the GitHub Contents API with SHA-based
   optimistic locking (409 Conflict → re-read, re-apply, retry).
@@ -68,9 +73,9 @@ gh paradrop rm pd-20261224-abc123 --dry-run
 
 ## Gotchas
 
-- `paradrop-keys` must stay private — `init` creates both repos private; if
+- `gh-paradrop-keys` must stay private — `init` creates both repos private; if
   someone flips it public, the key is exposed.
-- A payload id is a release tag in `paradrop-encrypted`; `gh release list` there
+- A payload id is a release tag in `gh-paradrop-encrypted`; `gh release list` there
   shows them as prereleases. Clean up with `gh paradrop rm`, not by deleting
   assets by hand (that leaves a dangling keys.json entry).
 - `pull` verifies the whole-file sha256 and each chunk's sha256 before renaming

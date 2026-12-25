@@ -1,16 +1,16 @@
-# gh-paradrop — .agents/skills/paradrop/SKILL.md (private repos paradrop-encrypted / paradrop-keys)
+# gh-paradrop — .agents/skills/paradrop/SKILL.md (private repos gh-paradrop-encrypted / gh-paradrop-keys)
 {pkgs}: let
   inherit (pkgs) lib;
 in
   pkgs.buildGoModule rec {
     pname = "gh-paradrop";
-    version = "0.1.0";
+    version = "0.1.1";
 
     src = pkgs.fetchFromGitHub {
       owner = "shaoyanji";
       repo = "gh-paradrop";
       tag = "v${version}";
-      hash = "sha256-HY5+mnQVMraNK03pDBSjfR9jXzqFI6KriyeQlQBZPsI=";
+      hash = "sha256-/Dkfm19gB90D4nedNzAadYAgweUnZOxGoCIrSqgloOU=";
     };
 
     # vendor hash for the go.mod at the repo root; usage in .agents/skills/paradrop/SKILL.md

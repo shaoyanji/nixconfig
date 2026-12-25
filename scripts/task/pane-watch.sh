@@ -48,7 +48,7 @@ if [ -n "$roster_host" ] && [ "$roster_host" != "$me" ]; then
   [ "${STRICT:-0}" = "1" ] && exit 4
 fi
 
-targets=$(tmux list-windows -a -F '#{session_name}:#{window_index}.#{pane_index}|#{pane_current_command}|#{pane_pid}' 2>/dev/null)
+targets=$(tmux list-windows -a -F '#{session_name}:#{window_index}.#{pane_index}|#{pane_current_command}|#{pane_pid}|#{pane_dead}' 2>/dev/null)
 
 if [ -z "$targets" ]; then
   echo "UNKNOWN: no tmux server or no agent panes"
@@ -282,6 +282,99 @@ roster_entry() {
   ' <<<"$ROSTER_JSON" 2>/dev/null
 }
 
+# --- crash forensics and bounded RELEASED refresh ----------------------------
+# A declared lane that dies (pane_dead=1), drops to a bare shell, or parks in
+# RELEASED leaves a redacted 100-line receipt under the shared pane state dir
+# and posts one concise blocked xs frame. A RELEASED pane is nudged with Enter
+# only while its backoff rung is due and below the retry ceiling; MODAL and an
+# exhausted RELEASED lane escalate to Hermes instead of typing into it.
+DEATHS_DIR=${PANE_DEATHS_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/agent-panes/deaths}
+BACKOFF_STATE=${PANE_BACKOFF_STATE:-$HOME/.local/state/agent-panes/backoff.json}
+BACKOFF_SCRIPT=$ROOT/scripts/task/pane-backoff.sh
+XS_POST=${PANE_WATCH_XS_POST:-$ROOT/scripts/task/xs-turn-post.sh}
+HEAL_MAX=${PANE_HEAL_MAX_RETRIES:-3}
+
+safe_lane() { printf '%s' "$1" | tr -c 'A-Za-z0-9_.-' '-' ; }
+
+capture_receipt() {
+  tmux capture-pane -p -S -100 -t "$1" 2>/dev/null | pane_redact
+}
+
+lane_for() {
+  local name
+  name=$(jq -r '.name // empty' <<<"$2" 2>/dev/null || true)
+  [ -n "$name" ] || name=$(safe_lane "$1")
+  printf '%s' "$name"
+}
+
+write_receipt() { # target lane -> path
+  local target=$1 safe ts path
+  safe=$(safe_lane "$2")
+  ts=$(date -u +%Y%m%dT%H%M%SZ)
+  mkdir -p "$DEATHS_DIR"
+  path="$DEATHS_DIR/$safe-$ts.log"
+  capture_receipt "$target" >"$path"
+  printf '%s' "$path"
+}
+
+post_blocked() { # lane state death_log escalate
+  local lane=$1 state=$2 path=$3 escalate=$4 subj action rationale
+  subj="nixconfig:pane-$(safe_lane "$lane")"
+  if [ "$escalate" = 1 ]; then
+    action="pane $lane state $state; death-log ${path:-none}; escalate to Hermes"
+    rationale="escalate to Hermes: lane $lane is $state"
+  else
+    action="pane $lane state $state; death-log ${path:-none}"
+    rationale="pane-watch observed $lane in state $state"
+  fi
+  [ -f "$XS_POST" ] || return 0
+  SUBJECT="$subj" ACTION="$action" RATIONALE="$rationale" \
+    OUTCOME="blocked: $lane $state" SOURCE="tmux-pane-steward" \
+    timeout -k 2 8 bash "$XS_POST" >/dev/null 2>&1 || true
+}
+
+signal_dead_lane() { # target entry state
+  local entry=$2 lane receipt
+  lane=$(lane_for "$1" "$entry")
+  receipt=$(write_receipt "$1" "$lane")
+  post_blocked "$lane" "$3" "$receipt" 0
+}
+
+heal_released() { # target; exit 2 = retry ceiling reached, escalate
+  local target=$1 base lvl out next
+  [ -f "$BACKOFF_SCRIPT" ] || return 0
+  base=${target%%.*}
+  bash "$BACKOFF_SCRIPT" due "$target" >/dev/null 2>&1 || return 0
+  lvl=$(jq -r --arg p "$base" '.[$p].level // 0' "$BACKOFF_STATE" 2>/dev/null || printf 0)
+  case $lvl in '' | *[!0-9]*) lvl=0 ;; esac
+  [ "$lvl" -lt "$HEAL_MAX" ] || return 2
+  tmux send-keys -t "$target" Enter 2>/dev/null || true
+  out=$(bash "$BACKOFF_SCRIPT" act "$target" 2>/dev/null || true)
+  next=$(sed -n 's/.*level=\([0-9][0-9]*\).*/\1/p' <<<"$out" | head -n1)
+  [ -n "$next" ] || next=$((lvl + 1))
+  [ "$next" -lt "$HEAL_MAX" ] || return 2
+  return 0
+}
+
+handle_lane_state() { # target state; only declared lanes are acted on
+  local target=$1 state=$2 entry lane receipt rc esc
+  case "$state" in RELEASED | MODAL) ;; *) return 0 ;; esac
+  entry=$(roster_entry "$target" 2>/dev/null || true)
+  [ -n "$entry" ] || return 0
+  lane=$(lane_for "$target" "$entry")
+  if [ "$state" = RELEASED ]; then
+    receipt=$(write_receipt "$target" "$lane")
+    rc=0
+    heal_released "$target" || rc=$?
+    esc=0
+    [ "$rc" = 2 ] && esc=1
+    post_blocked "$lane" RELEASED "$receipt" "$esc"
+  else
+    post_blocked "$lane" MODAL "" 1
+  fi
+}
+
+
 REMOTE_DEST=""
 REMOTE_PORT=""
 REMOTE_TARGET=""
@@ -348,8 +441,14 @@ remote_state() {
   fi
 }
 
-while IFS='|' read -r p cmd pid; do
+while IFS='|' read -r p cmd pid dead; do
   [ -n "$p" ] || continue
+  if [ "${dead:-0}" = 1 ]; then
+    entry=$(roster_entry "$p" 2>/dev/null || true)
+    [ -n "$entry" ] && signal_dead_lane "$p" "$entry" DEAD
+    echo "DEAD: $p"
+    continue
+  fi
   out=$(capture_pane "$p")
   ssh_args=""
   is_ssh=0
@@ -362,8 +461,15 @@ while IFS='|' read -r p cmd pid; do
     if [ "$is_ssh" = 1 ]; then
       state=$(remote_state "$p" "$ssh_args")
       if [ "$state" = "SKIP" ]; then
-        echo "SKIP: $p (remote shell, not driven)"
+        entry=$(roster_entry "$p" 2>/dev/null || true)
+        if [ -n "$entry" ]; then
+          signal_dead_lane "$p" "$entry" SHELL
+          echo "DEAD: $p"
+        else
+          echo "SKIP: $p (remote shell, not driven)"
+        fi
       else
+        handle_lane_state "$p" "$state"
         echo "$state: $p"
       fi
       continue
@@ -372,7 +478,11 @@ while IFS='|' read -r p cmd pid; do
   # A shell prompt on the last screen line means no agent is attached, whatever
   # a dead TUI's scrollback above it still says.
   if at_shell_prompt "$out"; then
-    if [ "$is_ssh" = 1 ]; then
+    entry=$(roster_entry "$p" 2>/dev/null || true)
+    if [ -n "$entry" ]; then
+      signal_dead_lane "$p" "$entry" SHELL
+      echo "DEAD: $p"
+    elif [ "$is_ssh" = 1 ]; then
       echo "SKIP: $p (remote shell, not driven)"
     else
       echo "UNKNOWN: $p"
@@ -388,7 +498,13 @@ while IFS='|' read -r p cmd pid; do
   # and parked on its drive prompt, read SKIP before these markers existed).
   if [ "$is_ssh" = 1 ]; then
     if ! grep -qiE "Add to the current task|Enter a coding task|for commands|Ask Devin|DeepSeek|❭|Freepi v[0-9]|Particle-1|$released_re" <<<"$out"; then
-      echo "SKIP: $p (remote shell, not driven)"
+      entry=$(roster_entry "$p" 2>/dev/null || true)
+      if [ -n "$entry" ]; then
+        signal_dead_lane "$p" "$entry" SHELL
+        echo "DEAD: $p"
+      else
+        echo "SKIP: $p (remote shell, not driven)"
+      fi
       continue
     fi
   fi
@@ -400,5 +516,6 @@ while IFS='|' read -r p cmd pid; do
     next=$(capture_pane "$p")
   fi
   state=$(state_from_captures "$out" "$next")
+  handle_lane_state "$p" "$state"
   echo "$state: $p"
 done <<<"$targets"

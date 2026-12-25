@@ -292,6 +292,12 @@ for p in "${plan[@]}"; do
   printf 'created %s:%s (%s, %s → %s)\n' "$session" "$idx" "$name" "$host" "$target"
 done
 
+# A crashed or exited pane must stay visible for pane-watch's death receipt
+# instead of vanishing with its scrollback, so the option belongs to the session
+# creation path rather than to an operator's interactive tmux session.
+tmux set-option -t "=$session" remain-on-exit on 2>/dev/null ||
+  printf 'panes-rebuild: could not set remain-on-exit on %s; pane-watch receipts may miss a vanished pane\n' "$session" >&2
+
 # The verdict half. pane-watch is the judge of a pane, not a window list, and it
 # already knows the idle and busy shapes of these TUIs.
 state_of() {

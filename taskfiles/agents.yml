@@ -651,6 +651,20 @@ tasks:
     cmds:
       - MODE="{{.MODE}}" APPLY="{{.APPLY}}" bash scripts/task/panes-rebuild.sh "{{.MODE}}"
 
+  agents:pane:watch:
+    desc: "Classify agent panes and record crash forensics: death receipts, blocked xs frames, bounded RELEASED Enter refresh"
+    summary: >
+      scripts/task/pane-watch.sh prints one IDLE/BUSY/MODAL/RELEASED/DEAD/SKIP
+      line per pane. For declared lanes it also writes a redacted 100-line
+      receipt under ~/.local/state/agent-panes/deaths/<lane>-<ts>.log on
+      DEAD, RELEASED or a bare shell, posts a blocked xs frame, and nudges a
+      RELEASED pane with Enter only while pane-backoff.json says the rung is
+      due and below the retry ceiling. MODAL and an exhausted RELEASED lane
+      escalate to Hermes instead of typing into the pane. Run with STRICT=1
+      from the steward cron so a wrong host stops instead of reporting.
+    cmds:
+      - STRICT=1 bash scripts/task/pane-watch.sh
+
   agents:pane:backoff:
     desc: "Systemd-style escalating backoff state for agent panes"
     summary: >
@@ -661,6 +675,18 @@ tasks:
       Example: task agents:pane:backoff CMD=status
     cmds:
       - bash scripts/task/pane-backoff.sh {{.CMD | default "status"}} {{.PANE | default ""}}
+
+  agents:tmux:remain-on-exit:
+    desc: "Set remain-on-exit on the agents tmux session so a crashed pane keeps its scrollback"
+    summary: >
+      scripts/task/agents-tmux.sh remain-on-exit: sets `remain-on-exit on` on
+      the named session (default agents) so a dead pane stays for pane-watch to
+      capture instead of vanishing silently. panes-rebuild applies the same
+      option when it creates the session.
+    vars:
+      SESSION: '{{.SESSION | default "agents"}}'
+    cmds:
+      - bash scripts/task/agents-tmux.sh remain-on-exit "{{.SESSION}}"
 
   agents:tmux:show:
     desc: "Tail one agent lane by name — NAME=freebuff|agy|hermes|devin|…, LINES= (default 40)"

@@ -45,5 +45,11 @@ case "${1:-list}" in
     pane_redact_init
     tmux capture-pane -p -S "-${lines}" -t "$target" | pane_redact
     ;;
-  *) die "usage: agents-tmux.sh [list | show <name> [lines]]" ;;
+  remain-on-exit)
+    session="${2:-agents}"
+    tmux has-session -t "=$session" 2>/dev/null || die "no tmux session '$session'"
+    tmux set-option -t "=$session" remain-on-exit on
+    printf 'agents-tmux: remain-on-exit on for %s\n' "$session"
+    ;;
+  *) die "usage: agents-tmux.sh [list | show <name> [lines] | remain-on-exit [session]]" ;;
 esac

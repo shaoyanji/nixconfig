@@ -71,7 +71,13 @@ a full-width composer box does not hide the working line
 the Braille header logo is not BUSY
 several panes report in window order
 TMUX_TMPDIR defaults to the server socket dir
-an exported TMUX_TMPDIR is preserved"
+an exported TMUX_TMPDIR is preserved
+a dead declared pane writes a redacted death receipt and posts blocked
+a declared lane at a bare shell writes a death receipt and posts blocked
+a released declared pane sends Enter once and records backoff
+a released pane inside backoff is not healed again
+a released lane after max heal retries escalates to Hermes
+a modal declared pane escalates to Hermes"
 
 fail=0
 cases=0
@@ -133,6 +139,11 @@ cat >"$work/bin/nix" <<'STUB'
 cat "${TMUX_STUB_ROSTER:-/dev/null}"
 STUB
 chmod +x "$work/bin/nix"
+cat >"$work/bin/xs-stub" <<'STUB'
+#!/usr/bin/env bash
+printf 'SUBJECT=%s|ACTION=%s|OUTCOME=%s|RATIONALE=%s\n' "${SUBJECT:-}" "${ACTION:-}" "${OUTCOME:-}" "${RATIONALE:-}" >>"${PANE_XS_LOG:?}"
+STUB
+chmod +x "$work/bin/xs-stub"
 cat >"$work/bin/ssh" <<'STUB'
 #!/usr/bin/env bash
 printf 'ssh %s\n' "$*" >>"${TMUX_STUB_LOG:?}"
@@ -158,6 +169,7 @@ scenario() { # name
   : >"$work/$1/ps"
   : >"$work/$1/roster.json"
   : >"$work/$1/ssh-capture"
+  : >"$work/$1/xs-calls"
 }
 target() { printf '%s\n' "$2" >>"$work/$1/targets"; }
 pane() { printf '%s\n' "$3" >"$work/$1/captures/$2"; }
@@ -174,6 +186,10 @@ watch() { # scenario [env...]
       TMUX_STUB_PS="$work/$name/ps" \
       TMUX_STUB_ROSTER="$work/$name/roster.json" \
       TMUX_STUB_SSH_CAPTURE="$work/$name/ssh-capture" \
+      PANE_DEATHS_DIR="$work/$name/deaths" \
+      PANE_BACKOFF_STATE="$work/$name/backoff.json" \
+      PANE_WATCH_XS_POST="$work/bin/xs-stub" \
+      PANE_XS_LOG="$work/$name/xs-calls" \
       bash "$script" 2>"$work/$name/err"
   )"
   rc=$?
@@ -197,6 +213,11 @@ check_log() { # label needle
   cases=$((cases + 1))
   ran+=("$1")
   if grep -q -- "$2" "$log"; then ok "$1"; else bad "$1: $(cat "$log")"; fi
+}
+
+record_case() { # label
+  cases=$((cases + 1))
+  ran+=("$1")
 }
 
 # --- the three states ---------------------------------------------------------
@@ -698,6 +719,110 @@ check_log "TMUX_TMPDIR defaults to the server socket dir" 'TMUX_TMPDIR=/run/user
 watch tmpdir TMUX_TMPDIR=/run/user/4242
 check "an exported TMUX_TMPDIR is preserved" tmpdir 'IDLE: agents:2.0'
 check_log "an exported TMUX_TMPDIR is preserved" 'TMUX_TMPDIR=/run/user/4242 '
+
+# --- crash forensics and bounded RELEASED refresh -----------------------------
+scenario dead-declared
+target dead-declared 'agents:2.0|bash|100|1'
+pane dead-declared 'agents:2.0' 'fatal error sk-projFixtur3fixtur3fixtur3fix last words'
+cat >"$work/dead-declared/roster.json" <<'EOF'
+{"session":"agents","windows":[{"window":2,"name":"devin-local","session":"lumi-agen0","ssh":"devji@100.110.93.14","port":0}]}
+EOF
+watch dead-declared
+check "a dead declared pane writes a redacted death receipt and posts blocked" dead-declared 'DEAD: agents:2.0'
+receipt=$(find "$work/dead-declared/deaths" -name 'devin-local-*.log' 2>/dev/null | head -1)
+if [ -n "$receipt" ] && grep -qF '[REDACTED]' "$receipt" && ! grep -qF 'sk-proj' "$receipt"; then
+  ok "the death receipt exists and is redacted"
+else
+  bad "death receipt missing or unredacted: ${receipt:-none}"
+fi
+if grep -q "capture-pane -p -S -100 -t agents:2.0" "$log"; then
+  ok "the receipt captures the last 100 lines"
+else
+  bad "no 100-line capture: $(cat "$log")"
+fi
+if grep -qF 'SUBJECT=nixconfig:pane-devin-local' "$work/dead-declared/xs-calls" &&
+  grep -qF 'OUTCOME=blocked: devin-local DEAD' "$work/dead-declared/xs-calls" &&
+  grep -qF "deaths/devin-local-" "$work/dead-declared/xs-calls"; then
+  ok "the dead lane posts a blocked xs frame with the receipt path"
+else
+  bad "xs frame missing: $(cat "$work/dead-declared/xs-calls")"
+fi
+
+scenario bare-shell-declared
+target bare-shell-declared 'agents:2.0|bash'
+pane bare-shell-declared 'agents:2.0' '❭ /exit
+devji@delphi:~/Documents/nixconfig$'
+cat >"$work/bare-shell-declared/roster.json" <<'EOF'
+{"session":"agents","windows":[{"window":2,"name":"devin-local","session":"lumi-agen0","ssh":"devji@100.110.93.14","port":0}]}
+EOF
+watch bare-shell-declared
+check "a declared lane at a bare shell writes a death receipt and posts blocked" bare-shell-declared 'DEAD: agents:2.0'
+receipt=$(find "$work/bare-shell-declared/deaths" -name 'devin-local-*.log' 2>/dev/null | head -1)
+if [ -n "$receipt" ] && grep -qF 'OUTCOME=blocked: devin-local SHELL' "$work/bare-shell-declared/xs-calls"; then
+  ok "the bare shell lane has a receipt and a SHELL blocked frame"
+else
+  bad "bare shell receipt/frame missing: ${receipt:-none} $(cat "$work/bare-shell-declared/xs-calls")"
+fi
+if grep -q 'send-keys' "$log"; then bad "a bare shell lane was typed into"; else ok "a bare shell lane is never typed into"; fi
+
+scenario released-heal
+target released-heal 'agents:2.0|bash'
+pane released-heal 'agents:2.0' 'This session was released. Choose a model to start a new session.'
+cat >"$work/released-heal/roster.json" <<'EOF'
+{"session":"agents","windows":[{"window":2,"name":"devin-local","session":"lumi-agen0","ssh":"devji@100.110.93.14","port":0}]}
+EOF
+watch released-heal
+check "a released declared pane sends Enter once and records backoff" released-heal 'RELEASED: agents:2.0'
+if grep -q "send-keys -t agents:2.0 Enter" "$log"; then ok "the RELEASED refresh sends Enter"; else bad "no Enter sent: $(cat "$log")"; fi
+if [ "$(jq -r '."agents:2".level' "$work/released-heal/backoff.json" 2>/dev/null)" = 1 ]; then
+  ok "the heal records level 1 in backoff.json"
+else
+  bad "backoff level wrong: $(cat "$work/released-heal/backoff.json" 2>/dev/null)"
+fi
+receipt=$(find "$work/released-heal/deaths" -name 'devin-local-*.log' 2>/dev/null | head -1)
+if [ -n "$receipt" ] && grep -qF 'OUTCOME=blocked: devin-local RELEASED' "$work/released-heal/xs-calls" &&
+  ! grep -qF 'escalate to Hermes' "$work/released-heal/xs-calls"; then
+  ok "the RELEASED hit writes a receipt and a non-escalating blocked frame"
+else
+  bad "RELEASED receipt/frame wrong: ${receipt:-none} $(cat "$work/released-heal/xs-calls")"
+fi
+watch released-heal
+record_case "a released pane inside backoff is not healed again"
+if [ "$out" = 'RELEASED: agents:2.0' ] && ! grep -q 'send-keys' "$log"; then
+  ok "a released pane inside backoff is not healed again"
+else
+  bad "backoff did not suppress the second heal: out='$out' log=$(cat "$log")"
+fi
+
+scenario released-max
+target released-max 'agents:2.0|bash'
+pane released-max 'agents:2.0' 'This session was released. Choose a model to start a new session.'
+cat >"$work/released-max/roster.json" <<'EOF'
+{"session":"agents","windows":[{"window":2,"name":"devin-local","session":"lumi-agen0","ssh":"devji@100.110.93.14","port":0}]}
+EOF
+printf '%s\n' '{"agents:2":{"level":3,"last":0}}' >"$work/released-max/backoff.json"
+watch released-max
+check "a released lane after max heal retries escalates to Hermes" released-max 'RELEASED: agents:2.0'
+if ! grep -q 'send-keys' "$log" && grep -qF 'escalate to Hermes' "$work/released-max/xs-calls"; then
+  ok "an exhausted RELEASED lane escalates instead of typing"
+else
+  bad "max-retry escalation wrong: log=$(cat "$log") xs=$(cat "$work/released-max/xs-calls")"
+fi
+
+scenario modal-declared
+target modal-declared 'agents:4.0|bash'
+pane modal-declared 'agents:4.0' '  ❭ 1 Make repo public
+↑↓ select · ↵ confirm'
+cat >"$work/modal-declared/roster.json" <<'EOF'
+{"session":"agents","windows":[{"window":4,"name":"lumi-devin","session":"lumi-agen0","ssh":"devji@100.110.93.14","port":0}]}
+EOF
+watch modal-declared
+check "a modal declared pane escalates to Hermes" modal-declared 'MODAL: agents:4.0'
+if ! grep -q 'send-keys' "$log" && grep -qF 'escalate to Hermes' "$work/modal-declared/xs-calls"; then
+  ok "a MODAL lane escalates to Hermes and is never typed into"
+else
+  bad "modal escalation wrong: log=$(cat "$log") xs=$(cat "$work/modal-declared/xs-calls")"
+fi
 
 # --- coverage, both ways ------------------------------------------------------
 while IFS= read -r name; do

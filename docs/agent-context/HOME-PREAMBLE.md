@@ -17,7 +17,7 @@
 
 ## Turn rhythm
 
-- **Posture & glyphs:** `## Epistemic Posture & Turn Rhythm (Trigram Protocol)` in `~/Documents/nixconfig/AGENTS.md` is the copy; its data is `nix eval --json .#epistemics.posture | toon -e`. Render status as `{glyph} [{cognitive act}] — {content}`, ≤3 glyphs per reply, no two adjacent alike; ☷ is transport-only, never semantic.
+- **Posture & glyphs:** `## Epistemic Posture & Turn Rhythm (Bagua Protocol v2.1)` in `~/Documents/nixconfig/AGENTS.md` is the copy; its data is `nix eval --json .#epistemics.posture | toon -e`. Render status as `{glyph} [{act}] — {delta}`, ≤3 glyphs per reply, no two adjacent alike; ☵ blocks ☰/☳ and a stale ref forces ☵ + ☱; ☷ is out-of-band/EOF only, never semantic.
 
 ## Memory
 

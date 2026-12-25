@@ -546,16 +546,26 @@ lib.genAttrs systems.work (
           ids = ts |> builtins.attrNames;
           bags = {
             kun = "000";
-            zhen = "001";
+            gen = "001";
             kan = "010";
-            dui = "011";
-            gen = "100";
+            xun = "011";
+            zhen = "100";
             li = "101";
-            xun = "110";
+            dui = "110";
             qian = "111";
           };
+          requireTokens = {
+            synthesize = ["ground_or_validate" "no_active_uncertainty"];
+            validate = ["target_ref"];
+            ground = ["provenance"];
+            act = ["ground_or_dry_run"];
+            tension = ["typed_blocker"];
+            uncertainty = ["explicit_gap"];
+            halt = ["stop_reason"];
+            eof = ["out_of_band_only"];
+          };
           agents = ../AGENTS.md |> builtins.readFile;
-          refFields = ["requires" "blockedBy" "blocks" "interrupts" "resolvedBy"];
+          refFields = ["blockedBy" "blocks" "interrupts" "resolvedBy"];
           pairsOf = field:
             ids
             |> lib.concatMap (i:
@@ -582,11 +592,15 @@ lib.genAttrs systems.work (
                 ++ lib.optional (t.means or "" == "") "posture.trigrams.${i}.means is empty"
                 ++ lib.optional (!(builtins.hasAttr nm bags)) "posture.trigrams.${i}.name '${nm}' is not one of the eight trigram names"
                 ++ lib.optional (builtins.hasAttr nm bags && (bags.${nm} or "") != (t.bits or "")) "posture.trigrams.${i}.bits '${t.bits or ""}' do not match its name ${nm}"
+                ++ lib.optional ((t.requires or []) != (requireTokens.${i} or [])) "posture.trigrams.${i}.requires '${builtins.toJSON (t.requires or [])}' do not match the protocol requirement"
             );
           orderIssues =
             lib.optional ((p.order |> lib.unique |> builtins.length) != (p.order |> builtins.length)) "posture.order repeats a trigram"
             ++ (p.order |> lib.subtractLists ids |> map (i: "posture.order lists '${i}', which is not a trigram"))
-            ++ (ids |> lib.subtractLists p.order |> map (i: "posture.trigrams.${i} is missing from posture.order"));
+            ++ (ids |> lib.subtractLists p.order |> map (i: "posture.trigrams.${i} is missing from posture.order"))
+            ++ lib.optional ((p.fanInOrder or []) != ["halt" "tension" "uncertainty" "validate" "act" "ground" "synthesize" "eof"]) "posture.fanInOrder must keep defensive priority ☶ > ☴ > ☵ > ☱ > ☳ > ☲ > ☰ > ☷"
+            ++ lib.optional ((p.staleRef.posture or "") != "uncertainty") "posture.staleRef.posture must be uncertainty (☵)"
+            ++ lib.optional ((p.staleRef.forces or "") != "validate") "posture.staleRef.forces must be validate (☱)";
           glyphIssues =
             lib.optional ((glyphs |> lib.unique |> builtins.length) != (glyphs |> builtins.length)) "two trigrams share a glyph"
             ++ (ids
@@ -613,26 +627,31 @@ lib.genAttrs systems.work (
               |> map (q: "posture.trigrams.${q.from}.blockedBy '${q.to}' but ${q.to}.blocks does not name '${q.from}'")
             );
           requiredIssues =
-            lib.optional (!(builtins.elem "evidence" ((ts."assert" or {}).requires or []))) "assert must require evidence (☲): ☰ is illegal without ground"
-            ++ lib.optional (!(builtins.elem "uncertainty" ((ts."assert" or {}).blockedBy or []))) "assert must be blocked by uncertainty (☵)"
-            ++ lib.optional (!(builtins.elem "evidence" ((ts.act or {}).requires or []))) "act must require prior evidence (☲)"
+            lib.optional (!(builtins.elem "ground_or_validate" ((ts.synthesize or {}).requires or []))) "synthesize must require ground or validate (☲ or ☱)"
+            ++ lib.optional (!(builtins.elem "no_active_uncertainty" ((ts.synthesize or {}).requires or []))) "synthesize must require no active uncertainty (☵)"
+            ++ lib.optional (!(builtins.elem "uncertainty" ((ts.synthesize or {}).blockedBy or []))) "synthesize must be blocked by uncertainty (☵)"
+            ++ lib.optional (!(builtins.elem "tension" ((ts.synthesize or {}).blockedBy or []))) "synthesize must be blocked by tension (☴)"
+            ++ lib.optional (!(builtins.elem "ground_or_dry_run" ((ts.act or {}).requires or []))) "act must require ground or dry-run (☲)"
             ++ lib.optional (!(builtins.elem "uncertainty" ((ts.act or {}).blockedBy or []))) "act must be blocked by uncertainty until cleared (☵)"
-            ++ lib.optional (!(builtins.elem "evidence" ((ts.uncertainty or {}).interrupts or []))) "uncertainty must interrupt evidence (☵ interrupts ☲)"
-            ++ lib.optional (!(builtins.elem "evidence" ((ts.uncertainty or {}).resolvedBy or []))) "uncertainty must be resolvable by evidence (☲)"
-            ++ lib.optional (!(builtins.elem "halt" ((ts.uncertainty or {}).resolvedBy or []))) "uncertainty must be resolvable by halt (☶)";
+            ++ lib.optional (!(builtins.elem "ground" ((ts.uncertainty or {}).interrupts or []))) "uncertainty must interrupt ground (☵ interrupts ☲)"
+            ++ lib.optional (!(builtins.elem "synthesize" ((ts.uncertainty or {}).blocks or []))) "uncertainty must block synthesize (☵ blocks ☰)"
+            ++ lib.optional (!(builtins.elem "act" ((ts.uncertainty or {}).blocks or []))) "uncertainty must block act (☵ blocks ☳)"
+            ++ lib.optional (!(builtins.elem "ground" ((ts.uncertainty or {}).resolvedBy or []))) "uncertainty must be resolvable by ground (☲)"
+            ++ lib.optional (!(builtins.elem "halt" ((ts.uncertainty or {}).resolvedBy or []))) "uncertainty must be resolvable by halt (☶)"
+            ++ lib.optional (!(builtins.elem "synthesize" ((ts.tension or {}).blocks or []))) "tension must block synthesize (☴ blocks ☰)";
           transportIssues =
             lib.optional ((transportIds |> builtins.length) != 1) "exactly one trigram must be transportOnly (☷)"
-            ++ lib.optional (transportIds != ["transport"]) "the transport-only trigram must be the bus glyph ☷ (transport)"
+            ++ lib.optional (transportIds != ["eof"]) "the transport-only trigram must be the bus glyph ☷ (eof)"
             ++ (transportIds
               |> lib.concatMap (
                 tid:
                   lib.optional (
                     (ts.${tid}.requires or [])
-                    != []
+                    != ["out_of_band_only"]
                     || (ts.${tid}.blockedBy or []) != []
                     || (ts.${tid}.interrupts or []) != []
                     || (ts.${tid}.blocks or []) != []
-                  ) "${tid} is transport-only and must not carry a forcing function"
+                  ) "${tid} is transport-only, requires only out_of_band_only, and must not carry a forcing function"
                   ++ (allRefs
                     |> builtins.filter (q: q.to == tid)
                     |> map (q: "posture.trigrams.${q.from} references the transport-only glyph '${tid}' — ☷ is never semantic"))
@@ -640,11 +659,15 @@ lib.genAttrs systems.work (
           scope = p.scope or {};
           scopeIssues =
             lib.optional (!(lib.hasInfix "machine-parsed" agents)) "AGENTS.md no longer scopes the rendering contract (machine-parsed keys stay plain ASCII)"
-            ++ ((scope.carries or [])
-              ++ (scope.plain or [])
+            ++ ((scope.glyphs or [])
+              ++ (scope.plainAscii or [])
               |> builtins.filter (s: !(lib.hasInfix s agents))
               |> map (s: "AGENTS.md no longer names the glyph scope term '${s}'"));
           countIssues = lib.optional (!(lib.hasInfix "≤${toString p.maxGlyphs} glyphs" agents)) "AGENTS.md does not state the glyph cap (≤${toString p.maxGlyphs})";
+          protocolIssues =
+            lib.optional ((p.name or "") != "bagua_protocol") "posture.name must be bagua_protocol"
+            ++ lib.optional ((p.version or "") != "2.1") "posture.version must be 2.1"
+            ++ lib.optional ((p.noConsecutiveDuplicates or false) != true) "posture.noConsecutiveDuplicates must be true";
         in
           unknownRefs
           ++ shapeIssues
@@ -655,7 +678,8 @@ lib.genAttrs systems.work (
           ++ requiredIssues
           ++ transportIssues
           ++ scopeIssues
-          ++ countIssues;
+          ++ countIssues
+          ++ protocolIssues;
         issues =
           badSettles
           ++ (badStanding |> map (n: "${n}.standing is not authored/recorded/snapshot/unvetted"))

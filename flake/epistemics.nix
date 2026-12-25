@@ -366,10 +366,17 @@
   # Turn rhythm as data; `AGENTS.md` prose copy, checked against flake/checks.nix
   # so neither can drift; reader `.#epistemics.posture`.
   posture = {
+    name = "bagua_protocol";
+    version = "2.1";
+    strict = false;
+    outputLanguage = "en";
     maxGlyphs = 3;
+    noConsecutiveDuplicates = true;
+    subtitleRule = "dynamic act in this turn; never repeat static role names";
+    format = "{glyph} [{act}] — {delta}";
     scope = {
-      carries = ["replies" "handoffs" "xs rationale" "note summary/body" "commit bodies"];
-      plain = ["subject" "outcome" "claims" "action prefixes" "tool enums" "commit subjects"];
+      glyphs = ["replies" "handoffs" "xs.rationale" "note.summary" "note.body" "commit.body"];
+      plainAscii = ["subject" "outcome" "claims" "action_prefix" "enums" "commit.subject"];
     };
     postures = {
       yang = {
@@ -381,70 +388,82 @@
         when = "specs, failures or drift are ambiguous — the ground is what is being sought";
       };
     };
-    order = ["assert" "validate" "evidence" "act" "tension" "uncertainty" "halt" "transport"];
+    order = ["synthesize" "validate" "ground" "act" "tension" "uncertainty" "halt" "eof"];
+    fanInOrder = ["halt" "tension" "uncertainty" "validate" "act" "ground" "synthesize" "eof"];
+    staleRef = {
+      posture = "uncertainty";
+      forces = "validate";
+    };
     trigrams = {
-      "assert" = {
+      synthesize = {
         glyph = "☰";
         name = "qian";
         bits = "111";
-        act = "assert / verified done";
-        means = "commit cleanly; no hedging";
-        requires = ["evidence"];
-        blockedBy = ["uncertainty"];
+        act = "synthesize";
+        means = "commit cleanly; zero hedging";
+        requires = ["ground_or_validate" "no_active_uncertainty"];
+        blockedBy = ["uncertainty" "tension"];
       };
       validate = {
         glyph = "☱";
         name = "dui";
-        bits = "011";
-        act = "external validation";
-        means = "name the tool, CI run, or live host check";
+        bits = "110";
+        act = "validate";
+        means = "name external tool, check, or source";
+        requires = ["target_ref"];
       };
-      evidence = {
+      ground = {
         glyph = "☲";
         name = "li";
         bits = "101";
-        act = "evidence / ground";
-        means = "cite exact command, exit code, diff, or commit SHA (or mark missing)";
+        act = "ground";
+        means = "cite exact output/diff/sha or mark missing";
+        requires = ["provenance"];
       };
       act = {
         glyph = "☳";
         name = "zhen";
-        bits = "001";
-        act = "act / dispatch";
-        means = "mutate or launch a lane";
-        requires = ["evidence"];
+        bits = "100";
+        act = "act";
+        means = "mutate/dispatch one bounded step";
+        requires = ["ground_or_dry_run"];
         blockedBy = ["uncertainty"];
       };
       tension = {
         glyph = "☴";
         name = "xun";
-        bits = "110";
-        act = "persistent tension";
-        means = "name the exact blocker, conflict, or modal state; hold without forcing a conclusion";
+        bits = "011";
+        act = "tension";
+        means = "name exact blocker/conflict; hold";
+        requires = ["typed_blocker"];
+        blocks = ["synthesize"];
       };
       uncertainty = {
         glyph = "☵";
         name = "kan";
         bits = "010";
-        act = "explicit uncertainty";
-        means = "surface unknowns, caveats, or drift; persists until resolved by ☲ or ☶";
-        interrupts = ["evidence"];
-        blocks = ["assert" "act"];
-        resolvedBy = ["evidence" "halt"];
+        act = "uncertainty";
+        means = "name unknown/drift; block ☰ and ☳";
+        requires = ["explicit_gap"];
+        interrupts = ["ground"];
+        blocks = ["synthesize" "act"];
+        resolvedBy = ["ground" "halt"];
       };
       halt = {
         glyph = "☶";
         name = "gen";
-        bits = "100";
-        act = "halt / re-anchor";
-        means = "stop the loop and return to user intent when blocked or unanswerable";
+        bits = "001";
+        act = "halt";
+        means = "stop loop; re-anchor to user intent";
+        requires = ["stop_reason"];
       };
-      transport = {
+      eof = {
         glyph = "☷";
         name = "kun";
         bits = "000";
-        act = "out-of-band/transport-only";
-        means = "never emit it semantically";
+        act = "eof";
+        means = "out-of-band transport/end only";
+        requires = ["out_of_band_only"];
         transportOnly = true;
       };
     };

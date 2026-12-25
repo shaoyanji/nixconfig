@@ -61,7 +61,8 @@ stub() {
 }
 
 # check AGENTS.md 90 — raised from 80 on 2026-12-25 when the turn-rhythm protocol
-# (## Epistemic Posture & Turn Rhythm, AGENTS.md) moved the measured body to 81.
+# (## Epistemic Posture & Turn Rhythm, AGENTS.md) moved the measured body to 81;
+# Bagua Protocol v2.1 keeps the same section under the 90-line cap.
 check AGENTS.md 90
 check MANUAL.md 200
 stub ARCHITECTURE.md

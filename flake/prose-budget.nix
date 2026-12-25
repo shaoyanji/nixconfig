@@ -14,7 +14,7 @@
     ".agents/skills/stt/SKILL.md" = 74;
     ".agents/skills/voice-loop/SKILL.md" = 71;
     ".agents/skills/xs-turns/SKILL.md" = 128;
-    "AGENTS.md" = 82;
+    "AGENTS.md" = 86;
     "modules/user/ai/skills/jev-ultrafast/SKILL.md" = 108;
     "modules/user/ai/skills/nix-preflight-editor/SKILL.md" = 50;
     "modules/user/ai/skills/simplex-admin/SKILL.md" = 192;

@@ -362,6 +362,94 @@
   };
   evidenceIds = ["verified" "asserted" "resolved" "extracted"];
 
+  # --- the epistemic posture (flake/checks.nix gate) ------------------------
+  # Turn rhythm as data; `AGENTS.md` prose copy, checked against flake/checks.nix
+  # so neither can drift; reader `.#epistemics.posture`.
+  posture = {
+    maxGlyphs = 3;
+    scope = {
+      carries = ["replies" "handoffs" "xs rationale" "note summary/body" "commit bodies"];
+      plain = ["subject" "outcome" "claims" "action prefixes" "tool enums" "commit subjects"];
+    };
+    postures = {
+      yang = {
+        mode = "operational";
+        when = "executing verified queues — the next step is grounded and the work is a delta";
+      };
+      yin = {
+        mode = "exploratory";
+        when = "specs, failures or drift are ambiguous — the ground is what is being sought";
+      };
+    };
+    order = ["assert" "validate" "evidence" "act" "tension" "uncertainty" "halt" "transport"];
+    trigrams = {
+      "assert" = {
+        glyph = "☰";
+        name = "qian";
+        bits = "111";
+        act = "assert / verified done";
+        means = "commit cleanly; no hedging";
+        requires = ["evidence"];
+        blockedBy = ["uncertainty"];
+      };
+      validate = {
+        glyph = "☱";
+        name = "dui";
+        bits = "011";
+        act = "external validation";
+        means = "name the tool, CI run, or live host check";
+      };
+      evidence = {
+        glyph = "☲";
+        name = "li";
+        bits = "101";
+        act = "evidence / ground";
+        means = "cite exact command, exit code, diff, or commit SHA (or mark missing)";
+      };
+      act = {
+        glyph = "☳";
+        name = "zhen";
+        bits = "001";
+        act = "act / dispatch";
+        means = "mutate or launch a lane";
+        requires = ["evidence"];
+        blockedBy = ["uncertainty"];
+      };
+      tension = {
+        glyph = "☴";
+        name = "xun";
+        bits = "110";
+        act = "persistent tension";
+        means = "name the exact blocker, conflict, or modal state; hold without forcing a conclusion";
+      };
+      uncertainty = {
+        glyph = "☵";
+        name = "kan";
+        bits = "010";
+        act = "explicit uncertainty";
+        means = "surface unknowns, caveats, or drift; persists until resolved by ☲ or ☶";
+        interrupts = ["evidence"];
+        blocks = ["assert" "act"];
+        resolvedBy = ["evidence" "halt"];
+      };
+      halt = {
+        glyph = "☶";
+        name = "gen";
+        bits = "100";
+        act = "halt / re-anchor";
+        means = "stop the loop and return to user intent when blocked or unanswerable";
+      };
+      transport = {
+        glyph = "☷";
+        name = "kun";
+        bits = "000";
+        act = "out-of-band/transport-only";
+        means = "never emit it semantically";
+        transportOnly = true;
+      };
+    };
+  };
+
   # Content SHAPE, not force: a proposal is decision-shaped at proposal
   # strength; whether the fleet decided lives in the note's `status`.
   noteClaims = {
@@ -724,6 +812,7 @@
   ];
 in {
   inherit sources kinds judge table review samples sourceIds kindIds spend;
+  inherit posture;
   inherit evidence evidenceIds noteClaims storeRoutes carries canCarry floorAxes;
   inherit standingPrior snrFor routeBandwidth shannonHartley routeSpeedRank heartbeatFor heartbeatTable;
   inherit overrides;

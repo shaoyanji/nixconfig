@@ -538,6 +538,124 @@ lib.genAttrs systems.work (
           ++ lib.optional (builtins.any (r: r.name == "zim-shelf") hbTable."personal-method".routes) "heartbeatTable.personal-method must exclude negative-Kelly zim-shelf"
           ++ lib.optional (builtins.any (r: r.name == "zim-shelf") hbTable."software-behaviour".routes) "heartbeatTable.software-behaviour must exclude biased-high zim-shelf"
           ++ lib.optional (hbTable."fleet-fact".totalCapacityBits <= 0.0 || hbTable."fleet-fact".totalFanout < 1) "heartbeatTable.fleet-fact must have positive Shannon-Hartley capacity and fanout";
+        # Turn-rhythm protocol: forcing functions in flake/epistemics.nix, prose
+        # in `AGENTS.md`; ⚠ keep both lines citing a path (flake/checks.nix census).
+        postureIssues = let
+          p = epistemicsCtl.posture;
+          ts = p.trigrams;
+          ids = ts |> builtins.attrNames;
+          bags = {
+            kun = "000";
+            zhen = "001";
+            kan = "010";
+            dui = "011";
+            gen = "100";
+            li = "101";
+            xun = "110";
+            qian = "111";
+          };
+          agents = ../AGENTS.md |> builtins.readFile;
+          refFields = ["requires" "blockedBy" "blocks" "interrupts" "resolvedBy"];
+          pairsOf = field:
+            ids
+            |> lib.concatMap (i:
+              (ts.${i}.${field} or [])
+              |> map (r: {
+                from = i;
+                to = r;
+              }));
+          allRefs = refFields |> lib.concatMap pairsOf;
+          unknownRefs =
+            allRefs
+            |> builtins.filter (q: !(ts ? ${q.to}))
+            |> map (q: "posture.trigrams.${q.from} names '${q.to}' in a forcing function, which is not a trigram");
+          transportIds = ids |> builtins.filter (i: ts.${i}.transportOnly or false);
+          glyphs = ids |> map (i: ts.${i}.glyph or "");
+          shapeIssues =
+            ids
+            |> lib.concatMap (
+              i: let
+                t = ts.${i};
+                nm = t.name or "";
+              in
+                lib.optional (t.act or "" == "") "posture.trigrams.${i}.act is empty"
+                ++ lib.optional (t.means or "" == "") "posture.trigrams.${i}.means is empty"
+                ++ lib.optional (!(builtins.hasAttr nm bags)) "posture.trigrams.${i}.name '${nm}' is not one of the eight trigram names"
+                ++ lib.optional (builtins.hasAttr nm bags && (bags.${nm} or "") != (t.bits or "")) "posture.trigrams.${i}.bits '${t.bits or ""}' do not match its name ${nm}"
+            );
+          orderIssues =
+            lib.optional ((p.order |> lib.unique |> builtins.length) != (p.order |> builtins.length)) "posture.order repeats a trigram"
+            ++ (p.order |> lib.subtractLists ids |> map (i: "posture.order lists '${i}', which is not a trigram"))
+            ++ (ids |> lib.subtractLists p.order |> map (i: "posture.trigrams.${i} is missing from posture.order"));
+          glyphIssues =
+            lib.optional ((glyphs |> lib.unique |> builtins.length) != (glyphs |> builtins.length)) "two trigrams share a glyph"
+            ++ (ids
+              |> builtins.filter (i: !(lib.hasInfix (ts.${i}.glyph or "?") agents))
+              |> map (i: "AGENTS.md no longer carries the glyph ${ts.${i}.glyph or "?"} for ${i}"));
+          meansIssues =
+            ids
+            |> lib.concatMap (
+              i: let
+                t = ts.${i};
+              in
+                lib.optional (!(lib.hasInfix (t.act or "") agents)) "AGENTS.md no longer names ${i} as '${t.act or ""}'"
+                ++ lib.optional (!(lib.hasInfix (t.means or "") agents)) "AGENTS.md no longer states ${i}'s forcing function ('${t.means or ""}')"
+            );
+          relationIssues =
+            (
+              (pairsOf "blocks" |> builtins.filter (q: ts ? ${q.to}))
+              |> builtins.filter (q: !(builtins.elem q.from (ts.${q.to}.blockedBy or [])))
+              |> map (q: "posture.trigrams.${q.from}.blocks '${q.to}' but ${q.to}.blockedBy does not name '${q.from}'")
+            )
+            ++ (
+              (pairsOf "blockedBy" |> builtins.filter (q: ts ? ${q.to}))
+              |> builtins.filter (q: !(builtins.elem q.from (ts.${q.to}.blocks or [])))
+              |> map (q: "posture.trigrams.${q.from}.blockedBy '${q.to}' but ${q.to}.blocks does not name '${q.from}'")
+            );
+          requiredIssues =
+            lib.optional (!(builtins.elem "evidence" ((ts."assert" or {}).requires or []))) "assert must require evidence (☲): ☰ is illegal without ground"
+            ++ lib.optional (!(builtins.elem "uncertainty" ((ts."assert" or {}).blockedBy or []))) "assert must be blocked by uncertainty (☵)"
+            ++ lib.optional (!(builtins.elem "evidence" ((ts.act or {}).requires or []))) "act must require prior evidence (☲)"
+            ++ lib.optional (!(builtins.elem "uncertainty" ((ts.act or {}).blockedBy or []))) "act must be blocked by uncertainty until cleared (☵)"
+            ++ lib.optional (!(builtins.elem "evidence" ((ts.uncertainty or {}).interrupts or []))) "uncertainty must interrupt evidence (☵ interrupts ☲)"
+            ++ lib.optional (!(builtins.elem "evidence" ((ts.uncertainty or {}).resolvedBy or []))) "uncertainty must be resolvable by evidence (☲)"
+            ++ lib.optional (!(builtins.elem "halt" ((ts.uncertainty or {}).resolvedBy or []))) "uncertainty must be resolvable by halt (☶)";
+          transportIssues =
+            lib.optional ((transportIds |> builtins.length) != 1) "exactly one trigram must be transportOnly (☷)"
+            ++ lib.optional (transportIds != ["transport"]) "the transport-only trigram must be the bus glyph ☷ (transport)"
+            ++ (transportIds
+              |> lib.concatMap (
+                tid:
+                  lib.optional (
+                    (ts.${tid}.requires or [])
+                    != []
+                    || (ts.${tid}.blockedBy or []) != []
+                    || (ts.${tid}.interrupts or []) != []
+                    || (ts.${tid}.blocks or []) != []
+                  ) "${tid} is transport-only and must not carry a forcing function"
+                  ++ (allRefs
+                    |> builtins.filter (q: q.to == tid)
+                    |> map (q: "posture.trigrams.${q.from} references the transport-only glyph '${tid}' — ☷ is never semantic"))
+              ));
+          scope = p.scope or {};
+          scopeIssues =
+            lib.optional (!(lib.hasInfix "machine-parsed" agents)) "AGENTS.md no longer scopes the rendering contract (machine-parsed keys stay plain ASCII)"
+            ++ ((scope.carries or [])
+              ++ (scope.plain or [])
+              |> builtins.filter (s: !(lib.hasInfix s agents))
+              |> map (s: "AGENTS.md no longer names the glyph scope term '${s}'"));
+          countIssues = lib.optional (!(lib.hasInfix "≤${toString p.maxGlyphs} glyphs" agents)) "AGENTS.md does not state the glyph cap (≤${toString p.maxGlyphs})";
+        in
+          unknownRefs
+          ++ shapeIssues
+          ++ orderIssues
+          ++ glyphIssues
+          ++ meansIssues
+          ++ relationIssues
+          ++ requiredIssues
+          ++ transportIssues
+          ++ scopeIssues
+          ++ countIssues;
         issues =
           badSettles
           ++ (badStanding |> map (n: "${n}.standing is not authored/recorded/snapshot/unvetted"))
@@ -553,13 +671,14 @@ lib.genAttrs systems.work (
           ++ floorIssues
           ++ noteClaimIssues
           ++ carryIssues
-          ++ heartbeatIssues;
+          ++ heartbeatIssues
+          ++ postureIssues;
       in
         if issues != []
         then builtins.throw "epistemics table is inconsistent (flake/epistemics.nix):\n  ${issues |> lib.concatStringsSep "\n  "}"
         else
           pkgs.runCommand "epistemics" {} ''
-            echo "epistemics: ${declaredSources |> builtins.length |> toString} sources x ${knownKinds |> builtins.length |> toString} claim kinds, every kind settled and persistable, every route labelled, the evidence ladder ordered, Kelly sign correct"
+            echo "epistemics: ${declaredSources |> builtins.length |> toString} sources x ${knownKinds |> builtins.length |> toString} claim kinds, every kind settled and persistable, every route labelled, the evidence ladder ordered, Kelly sign correct, the eight trigram forcing functions match AGENTS.md"
             touch $out
           '';
 

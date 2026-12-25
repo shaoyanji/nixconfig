@@ -14,6 +14,11 @@
 
 - **One `nixos-rebuild` at a time.** No unattended ssh (Tailscale browser checks hang). 02:30–05:30 on `frieren` is reserved for backups/upgrades.
 - **Secrets:** `task infra:sops:get:*`; never print values. Run `task ops:health` before blaming config.
+
+## Turn rhythm
+
+- **Posture & glyphs:** `## Epistemic Posture & Turn Rhythm (Trigram Protocol)` in `~/Documents/nixconfig/AGENTS.md` is the copy; its data is `nix eval --json .#epistemics.posture | toon -e`. Render status as `{glyph} [{cognitive act}] — {content}`, ≤3 glyphs per reply, no two adjacent alike; ☷ is transport-only, never semantic.
+
 ## Memory
 
 - **One lane: xs turns.** Read `task agents:xs:list LIVE=1` first; log before and after shared work with `task agents:xs:post`. The turn's `rationale` carries continuation, and the newest turn per subject decides what is live.

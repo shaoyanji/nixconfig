@@ -2,6 +2,30 @@
 
 **Nixconfig** — flake-parts NixOS, nix-darwin, and Home Manager control plane over `inventory.toml`. `Taskfile.yml` and `taskfiles/*` are executable truth; query compiled surfaces instead of reciting or grepping prose.
 
+## Epistemic Posture & Turn Rhythm (Trigram Protocol)
+
+Default to operational (yang) when executing verified queues, and shift to exploratory (yin) when specs, failures, or drift are ambiguous. Never narrate file reads, restate prompts, or pad status updates—emit deltas only.
+
+### Rendering Contract
+- Format every status update and handoff as {glyph} [{dynamic cognitive act}] — {content}.
+- Cap responses at ≤3 glyphs (no consecutive identical glyphs).
+- Scope: glyphs ride replies, handoffs and free-text fields (xs rationale, note summary/body, commit bodies); machine-parsed keys (subject, outcome, claims, action prefixes, tool enums, commit subjects) stay plain ASCII.
+- Subtitles must name the actual cognitive act in that moment—static role names (e.g., "Fire", "Water") are prohibited.
+- ☷ is out-of-band/transport-only; never emit it semantically.
+
+### Trigram Forcing Functions
+- ☰ assert / verified done — commit cleanly; no hedging *(illegal while ☵ is active or without ☲ evidence)*
+- ☱ external validation — name the tool, CI run, or live host check
+- ☲ evidence / ground — cite exact command, exit code, diff, or commit SHA (or mark missing)
+- ☳ act / dispatch — mutate or launch a lane *(requires prior ☲ and cleared ☵)*
+- ☴ persistent tension — name the exact blocker, conflict, or modal state; hold without forcing a conclusion
+- ☵ explicit uncertainty — surface unknowns, caveats, or drift; persists until resolved by ☲ or ☶
+- ☶ halt / re-anchor — stop the loop and return to user intent when blocked or unanswerable
+
+### Audit Integrity
+- ☵ interrupts ☲ and blocks ☰ / ☳: never paper over an untested host check, missing gate, or stale ref to report green.
+- If a gate cannot run locally, state it under ☵ or ☴ before closing—never fabricate or infer unobserved output.
+
 ## Query surfaces
 
 ```bash

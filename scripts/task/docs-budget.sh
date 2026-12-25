@@ -60,7 +60,9 @@ stub() {
   fi
 }
 
-check AGENTS.md 80
+# check AGENTS.md 90 — raised from 80 on 2026-12-25 when the turn-rhythm protocol
+# (## Epistemic Posture & Turn Rhythm, AGENTS.md) moved the measured body to 81.
+check AGENTS.md 90
 check MANUAL.md 200
 stub ARCHITECTURE.md
 stub TODO.md

@@ -1981,6 +1981,126 @@ notes = [
   "Last push 2026-06-04.",
 ]
 
+[repos.mcp-conformance]
+url = "https://github.com/shaoyanji/mcp-conformance"
+default_branch = "main"
+status = "active"
+deploy = "GitHub Pages -> https://shaoyanji.github.io/mcp-conformance/ (site/ via .github/workflows/pages.yml)"
+ci = ".github/workflows/ci.yml (go vet + go test); Pages workflow deploys site/"
+authoring = "Kiro cloud build from SPEC.md; repo-ready contract: README, docs/, site/index.html demo, SPEC.md, LICENSE"
+notes = [
+  "MCP endpoint conformance suite (auth, JSON-RPC, tools, healthz, Bagua tags).",
+  "Built autonomously on the kiro-mcp gateway (mcp.bountystash.com); Bagua tags are greppable via bagua-grep.",
+]
+
+[repos.fleet-audit]
+url = "https://github.com/shaoyanji/fleet-audit"
+default_branch = "main"
+status = "active"
+deploy = "GitHub Pages -> https://shaoyanji.github.io/fleet-audit/ (site/ via .github/workflows/pages.yml)"
+ci = ".github/workflows/ci.yml (go vet + go test); Pages workflow deploys site/"
+authoring = "Kiro cloud build from SPEC.md; repo-ready contract: README, docs/, site/index.html demo, SPEC.md, LICENSE"
+notes = [
+  "Audit fleet agent turns, claims and notes against inventory with Bagua posture output.",
+  "Built autonomously on the kiro-mcp gateway (mcp.bountystash.com); Bagua tags are greppable via bagua-grep.",
+]
+
+[repos.kiro-meter]
+url = "https://github.com/shaoyanji/kiro-meter"
+default_branch = "main"
+status = "active"
+deploy = "GitHub Pages -> https://shaoyanji.github.io/kiro-meter/ (site/ via .github/workflows/pages.yml)"
+ci = ".github/workflows/ci.yml (go vet + go test); Pages workflow deploys site/"
+authoring = "Kiro cloud build from SPEC.md; repo-ready contract: README, docs/, site/index.html demo, SPEC.md, LICENSE"
+notes = [
+  "Meter and budget tracker for kiro-mcp jobs, sessions and output volume.",
+  "Built autonomously on the kiro-mcp gateway (mcp.bountystash.com); Bagua tags are greppable via bagua-grep.",
+]
+
+[repos.bagua-grep]
+url = "https://github.com/shaoyanji/bagua-grep"
+default_branch = "main"
+status = "active"
+deploy = "GitHub Pages -> https://shaoyanji.github.io/bagua-grep/ (site/ via .github/workflows/pages.yml)"
+ci = ".github/workflows/ci.yml (go vet + go test); Pages workflow deploys site/"
+authoring = "Kiro cloud build from SPEC.md; repo-ready contract: README, docs/, site/index.html demo, SPEC.md, LICENSE"
+notes = [
+  "Bagua-greppable search and guard validator across files and xs frames.",
+  "Built autonomously on the kiro-mcp gateway (mcp.bountystash.com); Bagua tags are greppable via bagua-grep.",
+]
+
+[repos.xs-bagua]
+url = "https://github.com/shaoyanji/xs-bagua"
+default_branch = "main"
+status = "active"
+deploy = "GitHub Pages -> https://shaoyanji.github.io/xs-bagua/ (site/ via .github/workflows/pages.yml)"
+ci = ".github/workflows/ci.yml (go vet + go test); Pages workflow deploys site/"
+authoring = "Kiro cloud build from SPEC.md; repo-ready contract: README, docs/, site/index.html demo, SPEC.md, LICENSE"
+notes = [
+  "xs cross.stream endpoint client + Bagua epistemic envelope + MCP server.",
+  "Built autonomously on the kiro-mcp gateway (mcp.bountystash.com); Bagua tags are greppable via bagua-grep.",
+]
+
+[repos.fsvm-kernel]
+url = "https://github.com/shaoyanji/fsvm-kernel"
+default_branch = "main"
+status = "active"
+deploy = "GitHub Pages -> https://shaoyanji.github.io/fsvm-kernel/ (site/ via .github/workflows/pages.yml)"
+ci = ".github/workflows/ci.yml (go vet + go test); Pages workflow deploys site/"
+authoring = "Kiro cloud build from SPEC.md; repo-ready contract: README, docs/, site/index.html demo, SPEC.md, LICENSE"
+notes = [
+  "FSVM bounded-state stream kernel (dilation, markers, sketch) with xs ingestion.",
+  "Built autonomously on the kiro-mcp gateway (mcp.bountystash.com); Bagua tags are greppable via bagua-grep.",
+]
+
+[repos.codespace-mcp]
+url = "https://github.com/shaoyanji/codespace-mcp"
+default_branch = "main"
+status = "active"
+deploy = "GitHub Pages -> https://shaoyanji.github.io/codespace-mcp/ (site/ via .github/workflows/pages.yml)"
+ci = ".github/workflows/ci.yml (go vet + go test); Pages workflow deploys site/"
+authoring = "Kiro cloud build from SPEC.md; repo-ready contract: README, docs/, site/index.html demo, SPEC.md, LICENSE"
+notes = [
+  "Async MCP server for GitHub Codespaces lifecycle over gh auth.",
+  "Built autonomously on the kiro-mcp gateway (mcp.bountystash.com); Bagua tags are greppable via bagua-grep.",
+]
+
+[repos.kiro-orchestrator]
+url = "https://github.com/shaoyanji/kiro-orchestrator"
+default_branch = "main"
+status = "active"
+deploy = "GitHub Pages -> https://shaoyanji.github.io/kiro-orchestrator/ (site/ via .github/workflows/pages.yml)"
+ci = ".github/workflows/ci.yml (go vet + go test); Pages workflow deploys site/"
+authoring = "Kiro cloud build from SPEC.md; repo-ready contract: README, docs/, site/index.html demo, SPEC.md, LICENSE"
+notes = [
+  "Spec queue that dispatches autonomous builds to kiro-mcp and verifies repo readiness.",
+  "Built autonomously on the kiro-mcp gateway (mcp.bountystash.com); Bagua tags are greppable via bagua-grep.",
+]
+
+[repos.xs-claims]
+url = "https://github.com/shaoyanji/xs-claims"
+default_branch = "main"
+status = "active"
+deploy = "GitHub Pages -> https://shaoyanji.github.io/xs-claims/ (site/ via .github/workflows/pages.yml)"
+ci = ".github/workflows/ci.yml (go vet + go test); Pages workflow deploys site/"
+authoring = "Kiro cloud build from SPEC.md; repo-ready contract: README, docs/, site/index.html demo, SPEC.md, LICENSE"
+notes = [
+  "Claim, overlap and handoff ledger over xs agent.turns with Bagua guards.",
+  "Built autonomously on the kiro-mcp gateway (mcp.bountystash.com); Bagua tags are greppable via bagua-grep.",
+]
+
+[repos.fleet-pages]
+url = "https://github.com/shaoyanji/fleet-pages"
+default_branch = "main"
+status = "active"
+deploy = "GitHub Pages -> https://shaoyanji.github.io/fleet-pages/ (site/ via .github/workflows/pages.yml)"
+ci = ".github/workflows/ci.yml (go vet + go test); Pages workflow deploys site/"
+authoring = "Kiro cloud build from SPEC.md; repo-ready contract: README, docs/, site/index.html demo, SPEC.md, LICENSE"
+notes = [
+  "Portal generator and readiness checker for fleet project repos and Pages demos.",
+  "Built autonomously on the kiro-mcp gateway (mcp.bountystash.com); Bagua tags are greppable via bagua-grep.",
+]
+
 # A Hoody computer is account-owned and reached by URL, not by LAN or tailnet, so
 # it is `external` like vera — but persistent, which vera is not.
 [hosts.hoody]

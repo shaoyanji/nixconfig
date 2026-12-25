@@ -326,6 +326,8 @@ in {
   services.fleetMcp = {
     enable = true;
     powerEnabled = true;
+    # gh cs ssh codespace offload — modules/services/fleet-mcp.nix sandboxHosts
+    ghCodespace = "fleet-sandbox-r5wq4gx79q9frv9";
   };
 
   # The searchable posting index beside it: boards and provider-backed search in, one deduplicated

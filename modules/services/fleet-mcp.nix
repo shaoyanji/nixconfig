@@ -15,6 +15,16 @@ in {
   options.services.fleetMcp = {
     enable = lib.mkEnableOption "fleet-mcp (the nixconfig fleet MCP server) as a user systemd unit";
     powerEnabled = lib.mkEnableOption "real power execution (fleet_wake / fleet_shutdown) through the frieren relay";
+    sandboxHosts = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = ["clanker" "vera:22" "hoody-twin:22" "nl-ams04:27201" "gh"];
+      description = "Allowlisted sandbox offload hosts (name or name:port); `clanker` uses the local runner, `gh` uses SANDBOX_GH_CODESPACE.";
+    };
+    ghCodespace = lib.mkOption {
+      type = lib.types.str;
+      default = "";
+      description = "GitHub Codespace name (or comma-separated list) exposed as the `gh` sandbox host via `gh cs ssh` using host gh auth.";
+    };
   };
 
   config = lib.mkIf cfg.enable {
@@ -85,6 +95,10 @@ in {
           "FLEET_AGENT_AUDIT_LOG=${home}/.local/state/fleet-mcp/agent-audit.jsonl"
           "PANE_BACKOFF_STATE=${home}/.local/state/agent-panes/backoff.json"
           "FLEET_LEASE_STATE=${home}/.local/state/fleet-mcp/leases.json"
+          "SANDBOX_HOSTS=${lib.concatStringsSep "," cfg.sandboxHosts}"
+          "SANDBOX_GH_CODESPACE=${cfg.ghCodespace}"
+          "SANDBOX_CLANKER_URL=http://127.0.0.1:8467"
+          "SANDBOX_AUDIT_LOG=${home}/.local/state/fleet-mcp/sandbox-audit.jsonl"
         ];
         Restart = "on-failure";
         RestartSec = 2;

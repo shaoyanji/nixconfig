@@ -12,7 +12,7 @@ Each task names the command that proves it. Commands marked (nix host) cannot ru
    Verify: `nix build .#artifacts.docs`, then the row appears in the output; `task checks:host HOST=delphi`.
 5. **Compile `transport = ssh`.** Socket unit, `Match` block and principals file from the row. Remove the assertion for `ssh`.
    Verify: (nix host) `task checks:host HOST=delphi`; `systemctl --diff` between generations lists only the deck's units.
-6. **Edge verify task.** New `taskfiles/edge.yml`; until it lands, pages name it in plain words. Read `compiled.verify` through `nix eval --json`, probe each row from the public IP and from a tailnet client, send the spoofed Host.
+6. **Edge verify task.** `taskfiles/edge.yml` defines `edge:verify`. Read `compiled.verify` through `nix eval --json`, probe each row from the public IP and from a tailnet client, send the spoofed Host.
    Verify: `task checks:tasks` passes; edge verify exits 0 on the live edge and exits non-zero with a row's guest stopped.
 7. **Gatus check per row.** Emit one gatus endpoint per row from the registry.
    Verify: stop the guest, the row turns red within one scrape interval; edge verify reports the same row.

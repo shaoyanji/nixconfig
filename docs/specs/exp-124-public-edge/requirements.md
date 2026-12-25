@@ -35,7 +35,7 @@ Status: proposed, P1. Source: xs note `exp-124`. Edge host: delphi.
 
 ## Proof: the edge verify task
 
-Edge verify is a planned task. It is not in the task graph yet, so this page names it in plain words.
+Edge verify is the task `task edge:verify` (`taskfiles/edge.yml`, `scripts/task/edge-verify.sh`).
 
 13. Edge verify shall read the compiled registry and probe every enabled row from the public IP and from the tailnet.
 14. Edge verify shall send the spoofed-Host request of statement 9 for every `tailnet` row.

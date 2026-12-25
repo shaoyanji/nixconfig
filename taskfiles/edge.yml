@@ -1,0 +1,17 @@
+version: "3"
+
+vars:
+  EDGE_HOST: '{{.EDGE_HOST | default "delphi"}}'
+
+tasks:
+  edge:verify:
+    desc: Probe every fleet.exposure row from the public IP, a spoofed Host and the tailnet
+    summary: >
+      Reads compiled.verify (nix eval --json) and, per row, probes the public IP
+      with the real Host, with the tailnet Host spoofed, and from this tailnet
+      client, then compares each status with the row's expect. Env:
+      EDGE_PUBLIC_HOST, EDGE_PUBLIC_IP; flags --json, --verbose via CLI_ARGS.
+      Exit 0 = all match, 1 = mismatch (first, or all with --json), 2 = no rows
+      or missing input. Spec: docs/specs/exp-124-public-edge/.
+    cmds:
+      - EDGE_HOST={{.EDGE_HOST}} bash scripts/task/edge-verify.sh {{.CLI_ARGS}}

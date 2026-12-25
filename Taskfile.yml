@@ -108,6 +108,10 @@ includes:
     taskfile: taskfiles/dragoncourt.yml
     dir: .
     flatten: true
+  edge:
+    taskfile: taskfiles/edge.yml
+    dir: .
+    flatten: true
   envs:
     taskfile: taskfiles/envs.yml
     dir: .

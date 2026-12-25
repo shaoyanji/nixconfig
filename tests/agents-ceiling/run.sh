@@ -67,7 +67,7 @@ else
 fi
 
 # Case 2 — well under the ceiling.
-seed "$tmp/small" 4096
+seed "$tmp/small" "$((ceiling / 2))"
 out="$(bash "$gate" "$tmp/small" 2>&1)"
 rc=$?
 if [ "$rc" -eq 0 ]; then

@@ -49,6 +49,11 @@ today="$(date +%F)"
 
 HTTP=""
 BODY_TEXT=""
+# Per-run response body: mktemp gives a 0600, unpredictable name (a fixed name in
+# the world-writable /tmp could be pre-created or read by another local user), and
+# the trap removes it on every exit path, including a die() mid-retry.
+BODY_FILE="$(mktemp "${TMPDIR:-/tmp}/mail-alias.XXXXXX")"
+trap 'rm -f "$BODY_FILE"' EXIT
 
 die() {
   echo "mail-alias: $*" >&2
@@ -71,12 +76,12 @@ load_key() {
 # means "wrong domain spelling", which must never be retried into silence.
 api() {
   local method="$1" path="$2" body="${3:-}" start now waited=0 wait=4
-  local -a args=(-s -m 25 -u "api:$MAIL_KEY" -X "$method" -o /tmp/mail-alias.body -w '%{http_code}')
+  local -a args=(-s -m 25 -u "api:$MAIL_KEY" -X "$method" -o "$BODY_FILE" -w '%{http_code}')
   [ -n "$body" ] && args+=(-H 'Content-Type: application/json' -d "$body")
   start="$(date +%s)"
   while :; do
     HTTP="$(curl "${args[@]}" "$api_base$path" 2>/dev/null || echo 000)"
-    BODY_TEXT="$(cat /tmp/mail-alias.body 2>/dev/null || true)"
+    BODY_TEXT="$(cat "$BODY_FILE" 2>/dev/null || true)"
     case "$HTTP" in
       429)
         wait="$(printf '%s' "$BODY_TEXT" | jq -r '.retry_after // empty' 2>/dev/null || true)"

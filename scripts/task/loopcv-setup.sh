@@ -18,6 +18,11 @@ source scripts/task/lib/paths.sh
 MODE=${1:-verify}
 HOST=${2:-}
 
+# One private 0700 directory per run, removed on exit. A fixed l1.json / d.out
+# under the world-writable /tmp was predictable and clobberable.
+TMPD="$(mktemp -d "${TMPDIR:-/tmp}/loopcv-setup.XXXXXX")"
+trap 'rm -rf "$TMPD"' EXIT
+
 fail=0
 ok()  { printf '  \033[32mok\033[0m   %s\n' "$1"; }
 no()  { printf '  \033[31mFAIL\033[0m %s\n' "$1"; fail=1; }
@@ -45,9 +50,9 @@ host_exec() {
 # Live smoke on THIS machine using the repo client (reads submodule apikeys).
 local_smoke() {
   step "live smoke (this host)"
-  if bash scripts/task/mcp-loopcv.sh tools/list >/tmp/l1.json 2>&1; then
-    grep -q 'create_job_search' /tmp/l1.json && ok "tools/list returns create_job_search" || no "tools/list missing create_job_search"
-  else no "tools/list failed"; cat /tmp/l1.json | head -c 300; fi
+  if bash scripts/task/mcp-loopcv.sh tools/list >"$TMPD/l1.json" 2>&1; then
+    grep -q 'create_job_search' "$TMPD/l1.json" && ok "tools/list returns create_job_search" || no "tools/list missing create_job_search"
+  else no "tools/list failed"; cat "$TMPD/l1.json" | head -c 300; fi
   local sid
   sid=$(bash scripts/task/mcp-loopcv.sh tools/call '{"name":"create_job_search","arguments":{"title":"Senior Rust Engineer","location":"Germany","remote":true,"experience":"Senior"}}' 2>/dev/null \
         | python3 -c 'import sys,json; d=json.load(sys.stdin); t=json.loads(d["result"]["content"][0]["text"]); print(t.get("searchId",""))' 2>/dev/null || true)
@@ -71,7 +76,7 @@ remote_smoke() {
   # ssh re-joins argv into a string the remote shell re-parses, which eats JSON
   # quotes — so pass base64 blobs and decode on the remote. Never the plaintext key.
   local remote_script b64dump b64client
-  remote_script=$(mktemp)
+  remote_script="$TMPD/remote.sh"
   b64dump=$(printf '%s' "$dump" | base64 | tr -d '\n')
   b64client=$(printf '%s' "$client" | base64 | tr -d '\n')
   cat > "$remote_script" <<'REMOTE'
@@ -95,7 +100,7 @@ REMOTE
 case "$MODE" in
   verify)
     step "sops drift gate"
-    if bash scripts/task/sops-drift-check.sh --all >/tmp/d.out 2>&1; then ok "drift clean (all files, mirror==submodule)"; else no "drift detected"; tail -5 /tmp/d.out; fi
+    if bash scripts/task/sops-drift-check.sh --all >"$TMPD/d.out" 2>&1; then ok "drift clean (all files, mirror==submodule)"; else no "drift detected"; tail -5 "$TMPD/d.out"; fi
     step "key present (non-leaking)"
     _ak=$(apikeys_file) || { _ak=""; no "apikeys plane unresolved"; }
     if [ -n "${_ak:-}" ]; then

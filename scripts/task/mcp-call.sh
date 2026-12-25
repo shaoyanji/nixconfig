@@ -31,10 +31,13 @@ if not auth: print("mcp-call: no Authorization",file=sys.stderr); sys.exit(1)
 print(url); print(auth)
 PY
 }
-read_dump > /tmp/mcp_call_env.$$ || { rm -f /tmp/mcp_call_env.$$; exit 1; }
-url=$(sed -n '1p' /tmp/mcp_call_env.$$)
-auth=$(sed -n '2p' /tmp/mcp_call_env.$$)
-rm -f /tmp/mcp_call_env.$$
+# Keep the dump-derived url + Authorization in memory only. The previous version
+# wrote both to a predictable path under the world-writable /tmp with the caller's
+# umask (044 by default), so another local user could read the header or
+# pre-create the file; no temp file now means nothing to leak or clean up.
+dump_out=$(read_dump) || exit 1
+url=$(printf '%s\n' "$dump_out" | sed -n '1p')
+auth=$(printf '%s\n' "$dump_out" | sed -n '2p')
 
 rpc() {
   local body=$1 sid=${2:-}

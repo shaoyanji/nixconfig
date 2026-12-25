@@ -71,6 +71,11 @@ in {
       Restart = "on-failure";
       RestartSec = "2s";
       DynamicUser = true;
+      NoNewPrivileges = true;
+      PrivateTmp = true;
+      ProtectSystem = "strict";
+      ProtectHome = true;
+      RestrictAddressFamilies = ["AF_INET" "AF_INET6" "AF_UNIX"];
     };
   };
 

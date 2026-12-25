@@ -95,6 +95,15 @@ in {
         ExecStart = "${cfg.package}/bin/llm-decision-router";
         Restart = "always";
         RestartSec = 3;
+        DynamicUser = true;
+        NoNewPrivileges = true;
+        PrivateTmp = true;
+        ProtectSystem = "strict";
+        ProtectHome = true;
+        ProtectKernelTunables = true;
+        ProtectControlGroups = true;
+        RestrictAddressFamilies = ["AF_INET" "AF_INET6" "AF_UNIX"];
+        MemoryDenyWriteExecute = true;
         Environment = [
           "PORT=${toString cfg.port}"
           "BIND=${cfg.bind}"

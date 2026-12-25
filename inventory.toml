@@ -1902,6 +1902,14 @@ command = 'nix shell nixpkgs#nodejs_22 -c npx -y free-pi-cli --redeem QWEN4'
 # remains credential-plane history, not the transport this roster compiles.
 note = "Measured 2026-12-19 on delphi: session agents window 5 is `ssh vera` attached to remote tmux session redeem window 0, with the free-pi/dev lane visible on vera (originally measured 2026-12-12; supersedes pre-reboot row at window 3)."
 
+[[panes.windows]]
+window = 6
+name = "freebuff2"
+agent = "freebuff"
+host = "delphi"
+command = 'nu -c freebuff'
+note = "Measured 2026-12-25 on delphi: session agents window 6 is a second freebuff lane spawned by ~/.local/state/agent-panes/agents-6-freebuff2.sh at 17:08Z (nu -c freebuff, pane cwd /tmp/fleetmcp); it ran a fleet-mcp sandbox toolset turn and idles at the composer."
+
 # ------------------------------------------------------------------------------
 # REPOSITORIES OUTSIDE THIS TREE
 # ------------------------------------------------------------------------------

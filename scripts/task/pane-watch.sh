@@ -290,6 +290,7 @@ roster_entry() {
 # exhausted RELEASED lane escalate to Hermes instead of typing into it.
 DEATHS_DIR=${PANE_DEATHS_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/agent-panes/deaths}
 BACKOFF_STATE=${PANE_BACKOFF_STATE:-$HOME/.local/state/agent-panes/backoff.json}
+MODAL_DIR=${PANE_MODAL_DIR:-$(dirname "$BACKOFF_STATE")/modal}
 BACKOFF_SCRIPT=$ROOT/scripts/task/pane-backoff.sh
 XS_POST=${PANE_WATCH_XS_POST:-$ROOT/scripts/task/xs-turn-post.sh}
 HEAL_MAX=${PANE_HEAL_MAX_RETRIES:-3}
@@ -357,11 +358,21 @@ heal_released() { # target; exit 2 = retry ceiling reached, escalate
 }
 
 handle_lane_state() { # target state; only declared lanes are acted on
-  local target=$1 state=$2 entry lane receipt rc esc
-  case "$state" in RELEASED | MODAL) ;; *) return 0 ;; esac
+  local target=$1 state=$2 entry lane receipt rc esc marker
+  case "$state" in
+    RELEASED | MODAL) ;;
+    *)
+      [ -d "$MODAL_DIR" ] || return 0
+      ;;
+  esac
   entry=$(roster_entry "$target" 2>/dev/null || true)
   [ -n "$entry" ] || return 0
   lane=$(lane_for "$target" "$entry")
+  marker="$MODAL_DIR/$(safe_lane "$lane")"
+  if [ "$state" != MODAL ]; then
+    rm -f "$marker" 2>/dev/null || true
+  fi
+  case "$state" in RELEASED | MODAL) ;; *) return 0 ;; esac
   if [ "$state" = RELEASED ]; then
     receipt=$(write_receipt "$target" "$lane")
     rc=0
@@ -370,7 +381,11 @@ handle_lane_state() { # target state; only declared lanes are acted on
     [ "$rc" = 2 ] && esc=1
     post_blocked "$lane" RELEASED "$receipt" "$esc"
   else
-    post_blocked "$lane" MODAL "" 1
+    if [ ! -e "$marker" ]; then
+      mkdir -p "$MODAL_DIR"
+      date -u +%Y%m%dT%H%M%SZ >"$marker"
+      post_blocked "$lane" MODAL "" 1
+    fi
   fi
 }
 

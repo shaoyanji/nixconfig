@@ -8,7 +8,7 @@ platforms: [linux]
 metadata:
   hermes:
     tags: ['paradrop', 'github', 'encryption', 'files', 'gh-extension']
-    related_skills: ['github']
+    related_skills: []
 ---
 
 # paradrop — encrypted, chunked drops to GitHub
@@ -80,3 +80,5 @@ gh paradrop rm pd-20261224-abc123 --dry-run
   assets by hand (that leaves a dangling keys.json entry).
 - `pull` verifies the whole-file sha256 and each chunk's sha256 before renaming
   the output into place; a mismatch is a hard failure and leaves no partial file.
+
+Truth: `modules/scripts/gh-paradrop.nix` (the CLI package) and `modules/env.nix` (the `programs.gh.extensions` wiring); this page is the procedure.

@@ -1907,6 +1907,7 @@ window = 6
 name = "freebuff2"
 agent = "freebuff"
 host = "delphi"
+dir = "/tmp/fleetmcp"
 command = 'nu -c freebuff'
 note = "Measured 2026-12-25 on delphi: session agents window 6 is a second freebuff lane spawned by ~/.local/state/agent-panes/agents-6-freebuff2.sh at 17:08Z (nu -c freebuff, pane cwd /tmp/fleetmcp); it ran a fleet-mcp sandbox toolset turn and idles at the composer."
 

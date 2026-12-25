@@ -91,7 +91,7 @@ running_re='(working\.\.\.|working\.\.|Thinking ·|Running tools ·|Typing ·|Wo
 # Goal running). devin writes the other states (`Goal paused|complete|cleared|blocked|
 # marked`) and a transcript quoting the phrase writes `shows ● Goal running`, so the
 # marker requires the footer's `· ●` pair.
-idle_re='Enter a coding task|Add to the current task|for commands|Ask Devin to build|Ask Devin to|^> *$|^❭'
+idle_re='Enter a coding task|Add to the current task|for commands|Ask Devin to build|Ask Devin to|^> *$|^❭|credits left · resets'
 # A released session keeps its header and model footer but offers a picker where
 # the composer was: typing into it starts nothing, and reading it as IDLE is
 # what would make a steward nudge a lane that cannot take a turn.
@@ -108,7 +108,7 @@ modal_re='(\(|\[)[yY]/[nN](\)|\])|\(yes/no\)|do you want to (proceed|continue|al
 # composer. Static across two samples, so the two-sample rule called it IDLE and a
 # steward would have typed into a working lane (agents:5.1, 2026-12-06 05:05).
 live_task_re='● \[[0-9]{2}:[0-9]{2}:[0-9]{2}\].*running|[0-9]+ task\(s\)'
-agent_re='Add to the current task|Enter a coding task|for commands|Ask Devin|DeepSeek|❭|working\.\.\.|working\.\.|Thinking ·|Running tools ·|Typing ·|Working ·|Type to steer while it works|for shortcuts|Gemini [0-9]|This session was released|Choose a model to start a new session|Your free session ended|[0-9]+ task\(s\)|↑↓ select|── Private input ──|Goal running|Freepi v[0-9]|Particle-1'
+agent_re='Add to the current task|Enter a coding task|for commands|Ask Devin|DeepSeek|❭|working\.\.\.|working\.\.|Thinking ·|Running tools ·|Typing ·|Working ·|Type to steer while it works|for shortcuts|Gemini [0-9]|This session was released|Choose a model to start a new session|Your free session ended|[0-9]+ task\(s\)|↑↓ select|── Private input ──|Goal running|Freepi v[0-9]|Freepi - dev|Particle-1|credits left · resets'
 
 has_busy() { grep -qiE "$busy_re" <<<"$1"; }
 
@@ -497,7 +497,7 @@ while IFS='|' read -r p cmd pid dead; do
   # still shows (measured 2026-12-14 17:50 on delphi, 0:5.1, free-pi attached
   # and parked on its drive prompt, read SKIP before these markers existed).
   if [ "$is_ssh" = 1 ]; then
-    if ! grep -qiE "Add to the current task|Enter a coding task|for commands|Ask Devin|DeepSeek|❭|Freepi v[0-9]|Particle-1|$released_re" <<<"$out"; then
+    if ! grep -qiE "Add to the current task|Enter a coding task|for commands|Ask Devin|DeepSeek|❭|Freepi v[0-9]|Freepi - dev|Particle-1|credits left · resets|$released_re" <<<"$out"; then
       entry=$(roster_entry "$p" 2>/dev/null || true)
       if [ -n "$entry" ]; then
         signal_dead_lane "$p" "$entry" SHELL

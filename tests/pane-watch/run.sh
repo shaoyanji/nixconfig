@@ -39,6 +39,7 @@ a devin permission footer reads MODAL, not IDLE
 a two-part question modal reads MODAL, not UNKNOWN
 a released session on an ssh pane reads RELEASED, not SKIP
 a freepi onboarding prompt reads MODAL, not SKIP
+a long-answer free-pi pane reads IDLE, not UNKNOWN
 an advancing working timer reads BUSY
 an advancing thinking spinner reads BUSY
 an advancing free-pi Working row reads BUSY
@@ -534,6 +535,27 @@ That code has expired or has been fully claimed.
 🔥 Particle-1 · free  ~   4,000 + 3,000 credits'
 watch freepi-modal
 check "a freepi onboarding prompt reads MODAL, not SKIP" freepi-modal 'MODAL: agents:5.1'
+
+# A long-answer free-pi capture pushes the header above the 12-line window and
+# shows only the answer tail, the composer dividers, and the credits footer
+# (agents:5.1, 2026-12-25: read UNKNOWN before credits left · resets was matched).
+scenario freepi-long-answer
+target freepi-long-answer 'agents:5.1|ssh'
+pane freepi-long-answer 'agents:5.1' '  line 1 of a long free-pi answer
+  line 2 of a long free-pi answer
+  line 3 of a long free-pi answer
+  line 4 of a long free-pi answer
+  line 5 of a long free-pi answer
+  line 6 of a long free-pi answer
+  line 7 of a long free-pi answer
+  line 8 of a long free-pi answer
+  line 9 of a long free-pi answer
+────────────────────────────────────────────────────────────────────
+────────────────────────────────────────────────────────────────────
+🔥 DeepSeek V4.1 Flash · free  ~                  4,000 + 3,000 credits left · resets 12:00 AM
+[redeem] 0:npm*                                                "Freepi - dev" 16:44 25-Dec-26'
+watch freepi-long-answer
+check "a long-answer free-pi pane reads IDLE, not UNKNOWN" freepi-long-answer 'IDLE: agents:5.1'
 
 scenario ssh-busy
 target ssh-busy 'agents:3.0|ssh'

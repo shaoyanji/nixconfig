@@ -97,7 +97,8 @@ in {
           "FLEET_LEASE_STATE=${home}/.local/state/fleet-mcp/leases.json"
           "SANDBOX_HOSTS=${lib.concatStringsSep "," cfg.sandboxHosts}"
           "SANDBOX_GH_CODESPACE=${cfg.ghCodespace}"
-          "SANDBOX_CLANKER_URL=http://127.0.0.1:8467"
+          "SANDBOX_HTTP_HOST=clanker"
+          "SANDBOX_HTTP_URL=http://127.0.0.1:8104"
           "SANDBOX_AUDIT_LOG=${home}/.local/state/fleet-mcp/sandbox-audit.jsonl"
         ];
         Restart = "on-failure";

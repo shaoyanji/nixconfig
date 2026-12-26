@@ -76,6 +76,10 @@ includes:
     taskfile: taskfiles/cal.yml
     dir: .
     flatten: true
+  career:
+    taskfile: taskfiles/career.yml
+    dir: .
+    flatten: true
   check:
     taskfile: taskfiles/check.yml
     dir: .

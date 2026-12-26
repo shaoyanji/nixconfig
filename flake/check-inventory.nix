@@ -31,6 +31,7 @@
     "checks:oom-guard:quiet:test" = "leaf";
     "checks:resolver:health" = "leaf";
     "checks:resolver:loopback" = "leaf";
+    "checks:resume-unify:test" = "leaf";
     "checks:codespace" = "leaf";
     "checks:codespace:sync" = "leaf";
     "checks:counts" = "leaf";

@@ -1,0 +1,27 @@
+version: "3"
+# career — resume unification: the parity gate and the gist planner.
+# Spec: docs/resume-unification.md. Facts stay in the canonical files; these
+# tasks only read them and print or check.
+
+tasks:
+  career:unify:check:
+    desc: "[gate] unified resume parity: canonical, projection, both gists and cv.typ"
+    summary: >
+      Runs scripts/task/resume-unify.sh check: canonical -> projection after the
+      contact strip; canonical -> English gist resume.json; German corpus ->
+      German gist lebenslauf.json; lib/matt/cv.typ vs resume-mcp cv.typ by
+      sha256; and coverage through matt-gist.sh drift. Read-only. Exit 0 = every
+      leg ok, 1 = any DRIFT, 2 = unreadable input or usage.
+    cmds:
+      - bash scripts/task/resume-unify.sh check
+
+  career:unify:plan:
+    desc: "Print the gh api PATCH payloads that would bring both resume gists into parity"
+    summary: >
+      Prints a JSON array with one entry per gist (resume.json, lebenslauf.json):
+      the gh api -X PATCH /gists/<id> command and the files payload that matches
+      the canonical English resume (phone removed) and the merged, reconciled
+      German corpus. Writes nothing; APPLY=1 resume-unify.sh apply is the
+      operator step.
+    cmds:
+      - bash scripts/task/resume-unify.sh plan

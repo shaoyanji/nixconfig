@@ -133,6 +133,7 @@ tasks:
       - task: checks:cv:letter:test
       - task: checks:cv:published:test
       - task: checks:cv:working-copy:test
+      - task: checks:resume-unify:test
       - task: checks:dms:chain
       - task: checks:dms:chain:test
       - task: checks:mail:jev-route:test
@@ -1139,6 +1140,17 @@ tasks:
       seed tracks the surface. HEAD stays clean.
     cmds:
       - bash tests/skills-mirror/run.sh
+
+  checks:resume-unify:test:
+    desc: "Regression fixture for the unified resume parity gate (parity, extra gist project, cv.typ mismatch, plan JSON)"
+    summary: >
+      tests/resume-unify/run.sh seeds a canonical resume, projection, both gists
+      and cv.typ copies in a temp dir, with no network or gh: parity exits 0
+      with contact fields stripped from the projection, an extra gist project
+      or a cv.typ sha256 mismatch exits 1, and plan prints valid JSON for both
+      gist filenames without writing.
+    cmds:
+      - bash tests/resume-unify/run.sh
 
   checks:tasks:
     desc: "[gate] Task graph: yq compiles it, Python applies the rules, go-task confirms the name set"

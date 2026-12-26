@@ -220,7 +220,7 @@ else
     # ledger carried before it was removed.
     # Sail Research is the designated paid last resort: $5/mo free credit,
     # deepseek flash at ~$0.05-0.30/M (2026-11-24 pricing).
-    case "$fb_base|$fb_model" in
+    case "$fb_provider|$fb_base|$fb_model" in
       *sailresearch.com*deepseek-ai/DeepSeek-V4.1-Flash-1017)
         ok "fallback $fb_provider/$fb_model is the declared paid lane (sail, ~\$0.30/M out)"
         continue ;;
@@ -232,6 +232,29 @@ else
       # free-lane case above with that evidence.
       *hiapi.sh*deepseek-v4.1-flash | *hiapi.ai*deepseek-v4.1-flash)
         ok "fallback $fb_provider/$fb_model is the declared paid lane (hiapi promotion, top-up 2026-11-30)"
+        continue ;;
+      # Paid last-resort lanes added 2026-12-21..23 without a spend declaration:
+      # each is a metered route whose id carries no :free, so the exact pair is
+      # declared here as the spend decision instead of being waved through.
+      # empero (2026-12-21): last lane, keyed in sops, no free tier claimed.
+      *api.empero.org*empero/Muse-Glimmer-1.5-30B)
+        ok "fallback $fb_provider/$fb_model is the declared paid lane (empero last resort)"
+        continue ;;
+      # neon ai gateway (2026-12-23): base_url comes from sops
+      # (${NEON_AI_GATEWAY_BASE_URL}), token from NEON_AI_GATEWAY_TOKEN.
+      *NEON_AI_GATEWAY_BASE_URL*deepseek-v4-1-flash-1214-fast)
+        ok "fallback $fb_provider/$fb_model is the declared paid lane (neon gateway)"
+        continue ;;
+      # tencent tokenhub hy4-flash (2026-12-23): new-user trial (1M tokens,
+      # expires 2027-12-24), postpaid on with USD 30 frozen — bills after the
+      # trial, so declared paid; revisit the lane at expiry.
+      *tokenhub-intl.tencentcloudmaas.com*hy4-flash)
+        ok "fallback $fb_provider/$fb_model is the declared paid lane (tencent hy4 trial, expiry 2027-12-24)"
+        continue ;;
+      # openrouter tencent/hy4.1-flash:floor (2026-12-23): `:floor` is the
+      # cheapest paid provider on the endpoint, the final catchall.
+      openrouter*tencent/hy4.1-flash:floor)
+        ok "fallback $fb_provider/$fb_model is the declared paid lane (openrouter :floor catchall)"
         continue ;;
       # Free-provider lanes whose keys hold no balance: completion-probed
       # 2026-11-28, PONG from each; aihubmix's 100/day tier answered HTTP 200 in

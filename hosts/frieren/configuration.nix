@@ -509,6 +509,11 @@ in {
     firecrawl.enable = true;
   };
 
+  systemd.services."home-manager-${user.name}" = {
+    after = ["nix-daemon.service"];
+    wants = ["nix-daemon.service"];
+  };
+
   # --- Boot parameters for GPU power saving ---
   # consoleblank removed — display output is now active for the media center.
   # i915 power saving params are still good for the iGPU even with active display.

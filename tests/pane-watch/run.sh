@@ -38,6 +38,7 @@ a numbered selection prompt reads MODAL, not UNKNOWN
 a devin permission footer reads MODAL, not IDLE
 a two-part question modal reads MODAL, not UNKNOWN
 an agy first-run splash reads MODAL, not IDLE
+a freebuff referral popup reads MODAL, not IDLE
 a released session on an ssh pane reads RELEASED, not SKIP
 a freepi onboarding prompt reads MODAL, not SKIP
 a long-answer free-pi pane reads IDLE, not UNKNOWN
@@ -336,6 +337,20 @@ pane agy-splash-modal 'agents:3.1' '  Introducing Gemini Helium
 > '
 watch agy-splash-modal
 check "an agy first-run splash reads MODAL, not IDLE" agy-splash-modal 'MODAL: agents:3.1'
+
+scenario referral-popup-modal
+target referral-popup-modal 'agents:6.1|bash'
+pane referral-popup-modal 'agents:6.1' ' ┌──────────────────────────────────────────────────────────────────┐
+ │ 11 day streak                                                    │
+ │ May use data for AI training                                     │
+ │                                                                  │
+ │ ✦ Refer friends → earn hours:                                    │
+ │                                                                  │
+ │ ⎘ Copy invite link  Learn More ↵                                 │
+ └──────────────────────────────────────────────────────────────────┘
+│  ▍Enter a coding task or / for commands                                      │'
+watch referral-popup-modal
+check "a freebuff referral popup reads MODAL, not IDLE" referral-popup-modal 'MODAL: agents:6.1'
 
 scenario working
 target working 'agents:2.0|bash'

@@ -102,7 +102,11 @@ released_re='This session was released|Choose a model to start a new session|You
 # 2026-12-07 05:45: UNKNOWN + a real selection prompt). The rest is fleetpane's
 # MODAL_RE, kept in step so both read modal shapes the same way. A false positive
 # costs a missed nudge; a false IDLE confirms an irreversible choice.
-modal_re='(\(|\[)[yY]/[nN](\)|\])|\(yes/no\)|do you want to (proceed|continue|allow|overwrite|delete|run)|are you sure|press (enter|any key) to (continue|exit|confirm)|(proceed|continue|overwrite|confirm)\?[[:space:]]*$|^[[:space:]]*[❯›»]?[[:space:]]*[0-9]+[.)][[:space:]]+(yes|no)|waiting for (approval|confirmation|input)|allow .* to (access|run|write)|(approve|grant).*(permission|access)\?|permission required|trust the files in this (folder|workspace)|↑↓ select · ↵ confirm|↑↓ select · ←→ 1-4 scope|↑↓ navigate.*select|↑↓ navigate[[:space:]]+enter select|↑↓ navigate[[:space:]]*•[[:space:]]*Enter[[:space:]]+select|── Private input ──|^[[:space:]]*❭[[:space:]]+[0-9]+[.)][[:space:]]|❭[[:space:]]+Allow|Bypass mode|Exec\(|Enter / Y[[:space:]]+Enable Secret Shield.*\[[nN]\][[:space:]]+Skip|esc to dismiss|│[[:space:]]+Open[[:space:]]+│'
+# The first-run splash ("Introducing Gemini Helium … esc to dismiss") is an
+# onboarding banner, not a question: esc is its documented dismiss and the
+# footer is the ordinary agent chrome, so it must not read MODAL. A false
+# MODAL parks a finished lane on a banner that never asks anything.
+modal_re='(\(|\[)[yY]/[nN](\)|\])|\(yes/no\)|do you want to (proceed|continue|allow|overwrite|delete|run)|are you sure|press (enter|any key) to (continue|exit|confirm)|(proceed|continue|overwrite|confirm)\?[[:space:]]*$|^[[:space:]]*[❯›»]?[[:space:]]*[0-9]+[.)][[:space:]]+(yes|no)|waiting for (approval|confirmation|input)|allow .* to (access|run|write)|(approve|grant).*(permission|access)\?|permission required|trust the files in this (folder|workspace)|↑↓ select · ↵ confirm|↑↓ select · ←→ 1-4 scope|↑↓ navigate.*select|↑↓ navigate[[:space:]]+enter select|↑↓ navigate[[:space:]]*•[[:space:]]*Enter[[:space:]]+select|── Private input ──|^[[:space:]]*❭[[:space:]]+[0-9]+[.)][[:space:]]|❭[[:space:]]+Allow|Bypass mode|Exec\(|Enter / Y[[:space:]]+Enable Secret Shield.*\[[nN]\][[:space:]]+Skip|│[[:space:]]+Open[[:space:]]+│'
 # The project-directory picker parks on a boxed `Open` button below its
 # `Recent:` list — `│  Open  │` is the chrome the tail -n 6 window still holds
 # once `▍Select project directory...` scrolls off (agents:6.1, 2026-12-26). The

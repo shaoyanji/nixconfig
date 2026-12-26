@@ -37,7 +37,7 @@ a freebuff free-session-ended composer reads RELEASED, not IDLE
 a numbered selection prompt reads MODAL, not UNKNOWN
 a devin permission footer reads MODAL, not IDLE
 a two-part question modal reads MODAL, not UNKNOWN
-an agy first-run splash reads MODAL, not IDLE
+an agy first-run splash reads IDLE, not MODAL
 a freebuff referral popup reads MODAL, not IDLE
 a freebuff referral popup above the composer reads MODAL, not IDLE
 a freebuff project-directory picker reads MODAL, not UNKNOWN
@@ -334,13 +334,18 @@ pane ask-modal 'agents:1.1' '  I can'"'"'t find the proposal list you mean in th
 watch ask-modal
 check "a two-part question modal reads MODAL, not UNKNOWN" ask-modal 'MODAL: agents:1.1'
 
+# agents:3.1, 2026-12-26: the first-run splash ("Introducing Gemini Helium …
+# esc to dismiss") is an onboarding banner, not a question — esc is its
+# documented dismiss and the footer is ordinary agent chrome. It reads IDLE;
+# the steward dismisses it with esc and nudges the lane, it does not park it.
 scenario agy-splash-modal
 target agy-splash-modal 'agents:3.1|bash'
 pane agy-splash-modal 'agents:3.1' '  Introducing Gemini Helium
   esc to dismiss
-> '
+> 
+? for shortcuts                auto · Gemini Helium · low'
 watch agy-splash-modal
-check "an agy first-run splash reads MODAL, not IDLE" agy-splash-modal 'MODAL: agents:3.1'
+check "an agy first-run splash reads IDLE, not MODAL" agy-splash-modal 'IDLE: agents:3.1'
 
 scenario referral-popup-modal
 target referral-popup-modal 'agents:6.1|bash'

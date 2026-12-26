@@ -37,6 +37,7 @@ a freebuff free-session-ended composer reads RELEASED, not IDLE
 a numbered selection prompt reads MODAL, not UNKNOWN
 a devin permission footer reads MODAL, not IDLE
 a two-part question modal reads MODAL, not UNKNOWN
+an agy first-run splash reads MODAL, not IDLE
 a released session on an ssh pane reads RELEASED, not SKIP
 a freepi onboarding prompt reads MODAL, not SKIP
 a long-answer free-pi pane reads IDLE, not UNKNOWN
@@ -327,6 +328,14 @@ pane ask-modal 'agents:1.1' '  I can'"'"'t find the proposal list you mean in th
  ← for history · ? for help'
 watch ask-modal
 check "a two-part question modal reads MODAL, not UNKNOWN" ask-modal 'MODAL: agents:1.1'
+
+scenario agy-splash-modal
+target agy-splash-modal 'agents:3.1|bash'
+pane agy-splash-modal 'agents:3.1' '  Introducing Gemini Helium
+  esc to dismiss
+> '
+watch agy-splash-modal
+check "an agy first-run splash reads MODAL, not IDLE" agy-splash-modal 'MODAL: agents:3.1'
 
 scenario working
 target working 'agents:2.0|bash'

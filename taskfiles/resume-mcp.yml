@@ -12,7 +12,7 @@ version: "3"
 # fetches as a real PDF. Exit 1 on any failure.
 vars:
   RESUME_HOST: "devji@100.110.93.14"
-  REPO: "shaoyanji/resume-mcp"
+  RESUME_REPO: "shaoyanji/resume-mcp"
   TAG: "v0.9.0"
   ASSET: "resume-mcp-linux-amd64"
   EXPECTED_MD5: "fc377a5611c798ff5ac7357f71917ff9"
@@ -36,7 +36,7 @@ tasks:
         ssh -o BatchMode=yes -o ConnectTimeout=10 {{.RESUME_HOST}} 'bash -s' <<'REMOTE'
         set -euo pipefail
         echo "== fetch release asset on lumi =="
-        curl -fsSL -o /tmp/rm-asset "https://github.com/{{.REPO}}/releases/download/{{.TAG}}/{{.ASSET}}"
+        curl -fsSL -o /tmp/rm-asset "https://github.com/{{.RESUME_REPO}}/releases/download/{{.TAG}}/{{.ASSET}}"
         A=$(md5sum /tmp/rm-asset | cut -d' ' -f1)
         [ "$A" = "{{.EXPECTED_MD5}}" ] || { echo "DEPLOY_FAIL: asset md5 $A != {{.EXPECTED_MD5}}" >&2; exit 1; }
         install -d /home/devji/resume-mcp/bin

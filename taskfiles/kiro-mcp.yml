@@ -19,7 +19,7 @@ version: "3"
 # cloud repo session + resume). Exit 1 on any failure.
 vars:
   KIRO_HOST: "devji@100.110.93.14"
-  REPO: "shaoyanji/kiro-mcp"
+  KIRO_REPO: "shaoyanji/kiro-mcp"
   TAG: "v0.2.1"
   ASSET: "kiro-mcp-linux-amd64"
   EXPECTED_MD5: "917e3c1001284b1f6191730359c18c63"
@@ -68,7 +68,7 @@ tasks:
           *) echo "DEPLOY_FAIL: kiro-cli still has a stored login; run 'kiro-cli logout' so KIRO_API_KEY wins" >&2; exit 1 ;;
         esac
         echo "== fetch release asset on lumi =="
-        curl -fsSL -o /tmp/km-asset "https://github.com/{{.REPO}}/releases/download/{{.TAG}}/{{.ASSET}}"
+        curl -fsSL -o /tmp/km-asset "https://github.com/{{.KIRO_REPO}}/releases/download/{{.TAG}}/{{.ASSET}}"
         A=$(md5sum /tmp/km-asset | cut -d' ' -f1)
         [ "$A" = "{{.EXPECTED_MD5}}" ] || { echo "DEPLOY_FAIL: asset md5 $A != {{.EXPECTED_MD5}}" >&2; exit 1; }
         install -d /home/devji/kiro-mcp/bin

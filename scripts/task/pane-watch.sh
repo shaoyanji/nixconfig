@@ -102,7 +102,12 @@ released_re='This session was released|Choose a model to start a new session|You
 # 2026-12-07 05:45: UNKNOWN + a real selection prompt). The rest is fleetpane's
 # MODAL_RE, kept in step so both read modal shapes the same way. A false positive
 # costs a missed nudge; a false IDLE confirms an irreversible choice.
-modal_re='(\(|\[)[yY]/[nN](\)|\])|\(yes/no\)|do you want to (proceed|continue|allow|overwrite|delete|run)|are you sure|press (enter|any key) to (continue|exit|confirm)|(proceed|continue|overwrite|confirm)\?[[:space:]]*$|^[[:space:]]*[❯›»]?[[:space:]]*[0-9]+[.)][[:space:]]+(yes|no)|waiting for (approval|confirmation|input)|allow .* to (access|run|write)|(approve|grant).*(permission|access)\?|permission required|trust the files in this (folder|workspace)|↑↓ select · ↵ confirm|↑↓ select · ←→ 1-4 scope|↑↓ navigate.*select|↑↓ navigate[[:space:]]+enter select|↑↓ navigate[[:space:]]*•[[:space:]]*Enter[[:space:]]+select|── Private input ──|^[[:space:]]*❭[[:space:]]+[0-9]+[.)][[:space:]]|❭[[:space:]]+Allow|Bypass mode|Exec\(|Enter / Y[[:space:]]+Enable Secret Shield.*\[[nN]\][[:space:]]+Skip|esc to dismiss|Refer friends → earn hours|Copy invite link'
+modal_re='(\(|\[)[yY]/[nN](\)|\])|\(yes/no\)|do you want to (proceed|continue|allow|overwrite|delete|run)|are you sure|press (enter|any key) to (continue|exit|confirm)|(proceed|continue|overwrite|confirm)\?[[:space:]]*$|^[[:space:]]*[❯›»]?[[:space:]]*[0-9]+[.)][[:space:]]+(yes|no)|waiting for (approval|confirmation|input)|allow .* to (access|run|write)|(approve|grant).*(permission|access)\?|permission required|trust the files in this (folder|workspace)|↑↓ select · ↵ confirm|↑↓ select · ←→ 1-4 scope|↑↓ navigate.*select|↑↓ navigate[[:space:]]+enter select|↑↓ navigate[[:space:]]*•[[:space:]]*Enter[[:space:]]+select|── Private input ──|^[[:space:]]*❭[[:space:]]+[0-9]+[.)][[:space:]]|❭[[:space:]]+Allow|Bypass mode|Exec\(|Enter / Y[[:space:]]+Enable Secret Shield.*\[[nN]\][[:space:]]+Skip|esc to dismiss'
+# Freebuff's referral popup box sits above the composer box and footer lines
+# (~11-13 rows from screen bottom on agents:6.1), past the tail -n 6 window that
+# guards modal_re against scrollback quotes. Anchor to the box border + icon so
+# prose quoting the phrase stays IDLE.
+popup_re='│[[:space:]]*(✦ Refer friends → earn hours|⎘ Copy invite link)'
 # agy (antigravity) runs a long tool as a background task: a timestamped task row
 # ending in `running` and `N task(s) · /tasks` in the footer sit above a free
 # composer. Static across two samples, so the two-sample rule called it IDLE and a
@@ -120,7 +125,7 @@ state_from_captures() {
   local out="$1" next="${2:-}" work work_next
   if grep -qiE "$released_re" <<<"$out"; then
     echo "RELEASED"
-  elif grep -qE "$modal_re" <<<"$(tail -n 6 <<<"$out")"; then
+  elif grep -qE "$modal_re" <<<"$(tail -n 6 <<<"$out")" || grep -qE "$popup_re" <<<"$(tail -n 16 <<<"$out")"; then
     # a question is showing: the caret picks the answer, so this is dead to a nudge.
     # The check is scoped to the bottom of the capture: a live question's chrome
     # sits at screen bottom, while scrollback that QUOTES modal strings — agents:3.1's

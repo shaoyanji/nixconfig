@@ -39,6 +39,7 @@ a devin permission footer reads MODAL, not IDLE
 a two-part question modal reads MODAL, not UNKNOWN
 an agy first-run splash reads MODAL, not IDLE
 a freebuff referral popup reads MODAL, not IDLE
+a freebuff referral popup above the composer reads MODAL, not IDLE
 a commit summary quoting modal chrome stays IDLE
 a released session on an ssh pane reads RELEASED, not SKIP
 a freepi onboarding prompt reads MODAL, not SKIP
@@ -353,6 +354,28 @@ pane referral-popup-modal 'agents:6.1' ' ┌────────────
 │  ▍Enter a coding task or / for commands                                      │'
 watch referral-popup-modal
 check "a freebuff referral popup reads MODAL, not IDLE" referral-popup-modal 'MODAL: agents:6.1'
+
+scenario referral-popup-separated-modal
+target referral-popup-separated-modal 'agents:6.1|bash'
+pane referral-popup-separated-modal 'agents:6.1' ' ┌──────────────────────────────────────────────────────────────────┐
+ │ 11 day streak                                                    │
+ │ May use data for AI training                                     │
+ │                                                                  │
+ │ ✦ Refer friends → earn hours:                                    │
+ │                                                                  │
+ │ ⎘ Copy invite link  Learn More ↵                                 │
+ └──────────────────────────────────────────────────────────────────┘
+
+╭──────────────────────────────────────────────────────────────────────────────╮
+│                                                                              │
+│  ▍Enter a coding task or / for commands                                      │
+│                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────╯
+ DeepSeek V4.1 Flash Fast • Balanced · /tmp/fleetmcp · /model to change · Chat:
+ New chat
+ ← for history · ? for help'
+watch referral-popup-separated-modal
+check "a freebuff referral popup above the composer reads MODAL, not IDLE" referral-popup-separated-modal 'MODAL: agents:6.1'
 
 # agents:3.1, 2026-12-26: its own e58f3773 commit summary scrolled through the
 # capture quoting the modal strings that commit had just added (`esc to

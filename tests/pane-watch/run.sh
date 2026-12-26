@@ -40,6 +40,7 @@ a two-part question modal reads MODAL, not UNKNOWN
 an agy first-run splash reads MODAL, not IDLE
 a freebuff referral popup reads MODAL, not IDLE
 a freebuff referral popup above the composer reads MODAL, not IDLE
+a freebuff project-directory picker reads MODAL, not UNKNOWN
 a commit summary quoting modal chrome stays IDLE
 a released session on an ssh pane reads RELEASED, not SKIP
 a freepi onboarding prompt reads MODAL, not SKIP
@@ -376,6 +377,28 @@ pane referral-popup-separated-modal 'agents:6.1' ' ┌────────�
  ← for history · ? for help'
 watch referral-popup-separated-modal
 check "a freebuff referral popup above the composer reads MODAL, not IDLE" referral-popup-separated-modal 'MODAL: agents:6.1'
+
+# agents:6.1, 2026-12-26: freebuff's project-directory picker parks on a boxed
+# recent list — `Recent:`, numbered `[N] path` rows and an `Open` button — with
+# none of the select/confirm chrome modal_re reads, and its
+# `▍Select project directory...` prompt scrolls off the 12-line window. The
+# `│  Open  │` button is the box-anchored marker the tail still holds.
+scenario filepicker-modal
+target filepicker-modal 'agents:6.1|bash'
+pane filepicker-modal 'agents:6.1' '                           │ 📁   mcp-hub                                             │
+                           │ 📁   pics                                                │
+                           │ 📁   Pictures                                            │
+                           │ 📁   vaults                                              │
+                           │ 📁   vps-status                                          │
+                           └──────────────────────────────────────────────────────────┘
+                           Recent:
+                            [1] ~/Documents/nixconfig
+─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                             ┌────────┐
+                           ~                                                 │  Open  │
+                                                                             └────────┘'
+watch filepicker-modal
+check "a freebuff project-directory picker reads MODAL, not UNKNOWN" filepicker-modal 'MODAL: agents:6.1'
 
 # agents:3.1, 2026-12-26: its own e58f3773 commit summary scrolled through the
 # capture quoting the modal strings that commit had just added (`esc to

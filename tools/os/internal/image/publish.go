@@ -154,6 +154,17 @@ func adoptMissingRows(existing []byte, resources []cloudResource, skipRe *regexp
 // adoptCloudinary is adopt_cloudinary: a manifest row for every upload that
 // has none. Adoption never rewrites a row that exists — the URL already being
 // served is the one consumers have — and never deletes from the account.
+// adoptPrefixes is the set of Cloudinary id roots adoption scans. Most rows
+// live under `assets/`, but the halibel batch uploads under `wall/` without
+// that prefix; scanning only `assets/` left those uploads invisible to
+// publish/adopt, so one consumer saw them and the manifest did not.
+func adoptPrefixes() []string {
+	if p := os.Getenv("ADOPT_PREFIX"); p != "" {
+		return []string{p}
+	}
+	return []string{"assets/", "wall/", "site/", "blog/", "fleet/"}
+}
+
 func adoptCloudinary(root, repo string) {
 	rows := root + "/published/urls.tsv"
 	existing, err := os.ReadFile(rows)
@@ -161,19 +172,19 @@ func adoptCloudinary(root, repo string) {
 		return
 	}
 
-	prefix := os.Getenv("ADOPT_PREFIX")
-	if prefix == "" {
-		prefix = "assets/"
-	}
 	c, err := cloudinaryCreds(repo)
 	if err != nil {
 		say("adopt: Cloudinary credentials unreadable (%v); the rows stay the manifest", err)
 		return
 	}
-	resources, err := cloudListAll(c, prefix, 500)
-	if err != nil {
-		say("adopt: Cloudinary listing unreadable (%v); the rows stay the manifest", err)
-		return
+	var resources []cloudResource
+	for _, prefix := range adoptPrefixes() {
+		rs, err := cloudListAll(c, prefix, 500)
+		if err != nil {
+			say("adopt: Cloudinary listing unreadable (%v); the rows stay the manifest", err)
+			return
+		}
+		resources = append(resources, rs...)
 	}
 
 	// The id is the path without its extension: wall|site|blog keep the

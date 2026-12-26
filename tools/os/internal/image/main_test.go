@@ -873,6 +873,20 @@ func TestLaneSettingTypes(t *testing.T) {
 	}
 }
 
+// adoptPrefixes scans assets/ plus the prefix-less lane roots the halibel
+// batch uses, and still honours an explicit ADOPT_PREFIX override.
+func TestAdoptPrefixes(t *testing.T) {
+	t.Setenv("ADOPT_PREFIX", "")
+	got := strings.Join(adoptPrefixes(), ",")
+	if got != "assets/,wall/,site/,blog/,fleet/" {
+		t.Fatalf("adoptPrefixes() = %q", got)
+	}
+	t.Setenv("ADOPT_PREFIX", "custom/")
+	if got := strings.Join(adoptPrefixes(), ","); got != "custom/" {
+		t.Fatalf("adoptPrefixes() override = %q", got)
+	}
+}
+
 // adoptMissingRows reconciles uploads returned by cloudListAll without touching
 // existing rows or adopting skipped/unrelated public ids.
 func TestAdoptMissingRows(t *testing.T) {

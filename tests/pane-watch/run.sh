@@ -39,6 +39,7 @@ a devin permission footer reads MODAL, not IDLE
 a two-part question modal reads MODAL, not UNKNOWN
 an agy first-run splash reads MODAL, not IDLE
 a freebuff referral popup reads MODAL, not IDLE
+a commit summary quoting modal chrome stays IDLE
 a released session on an ssh pane reads RELEASED, not SKIP
 a freepi onboarding prompt reads MODAL, not SKIP
 a long-answer free-pi pane reads IDLE, not UNKNOWN
@@ -351,6 +352,29 @@ pane referral-popup-modal 'agents:6.1' ' ┌────────────
 │  ▍Enter a coding task or / for commands                                      │'
 watch referral-popup-modal
 check "a freebuff referral popup reads MODAL, not IDLE" referral-popup-modal 'MODAL: agents:6.1'
+
+# agents:3.1, 2026-12-26: its own e58f3773 commit summary scrolled through the
+# capture quoting the modal strings that commit had just added (`esc to
+# dismiss`, `Refer friends → earn hours`, `Copy invite link`) while the agy
+# composer sat empty — the whole-capture modal grep read MODAL and the lane
+# escalated to Hermes while idle. The question chrome lives at the bottom of
+# the screen; a scrollback quote above the composer is history.
+scenario scrollback-modal-quote
+target scrollback-modal-quote 'agents:3.1|bash'
+pane scrollback-modal-quote 'agents:3.1' '  splash and freebuff referral popup as MODAL); git push is finishing in the background.
+  ☲ [ground] — Committed and pushed e58f3773 (5d19a0af..e58f3773 main -> main): added esc to dismiss and
+  Refer friends → earn hours|Copy invite link to modal_re in scripts/task/pane-watch.sh:105 plus agy-splash-
+  modal and referral-popup-modal in tests/pane-watch/run.sh:332-352.
+  ☱ [validate] — task checks:pane-watch:test passed (exit 0, pane-watch fixture: 52 cases, including both new
+  cases).
+  ☰ [synthesize] — Both agents:3.1 first-run splash and agents:6.1 referral popup now classify as MODAL
+  instead of IDLE.
+─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+>
+─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+? for shortcuts                                                                        auto · Gemini Helium · low'
+watch scrollback-modal-quote
+check "a commit summary quoting modal chrome stays IDLE" scrollback-modal-quote 'IDLE: agents:3.1'
 
 scenario working
 target working 'agents:2.0|bash'

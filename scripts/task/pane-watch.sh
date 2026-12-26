@@ -120,8 +120,13 @@ state_from_captures() {
   local out="$1" next="${2:-}" work work_next
   if grep -qiE "$released_re" <<<"$out"; then
     echo "RELEASED"
-  elif grep -qE "$modal_re" <<<"$out"; then
-    # a question is showing: the caret picks the answer, so this is dead to a nudge
+  elif grep -qE "$modal_re" <<<"$(tail -n 6 <<<"$out")"; then
+    # a question is showing: the caret picks the answer, so this is dead to a nudge.
+    # The check is scoped to the bottom of the capture: a live question's chrome
+    # sits at screen bottom, while scrollback that QUOTES modal strings — agents:3.1's
+    # own e58f3773 commit summary naming `esc to dismiss` / `Refer friends → earn
+    # hours` / `Copy invite link` above an empty `>` composer, 2026-12-26 — is
+    # history, and a whole-capture grep parked the lane MODAL and escalated it.
     echo "MODAL"
   elif grep -qE "$live_task_re" <<<"${next:-$out}"; then
     # a background task row says running right now — no advancing line needed

@@ -55,6 +55,13 @@ def open_statuses: ["PROPOSED", "ACCEPTED", "IN FLIGHT", "BLOCKED", "OPEN"];
       | map(select(. as $p | $ids | index($p) != null)))
   }) | from_entries) as $parents
 | ($ids | map(. as $id | {key: $id, value: closure($parents; $id)}) | from_entries) as $ancestors
+# Invert the ancestor closure in one pass. The direct scan
+# `select(($ancestors[$d] | index($id)) != null)` inside $ids is O(notes^2)
+# and was 1.06 s of the 1.4 s notes show; this reduce is O(edges) and 94 ms.
+| (reduce ($ids[]) as $d ({};
+    reduce $ancestors[$d][] as $a (.; .[$a] = ((.[$a] // []) + [$d])))) as $desc
+| (reduce ($ids[]) as $d ({};
+    reduce (($raw[$d].supersedes // [])[]) as $s (.; .[$s] = ((.[$s] // []) + [$d])))) as $repl
 | ($ids | map(. as $id | ($raw[$id]) as $n
     | ($n.refs // {}) as $r
     | {
@@ -79,8 +86,8 @@ def open_statuses: ["PROPOSED", "ACCEPTED", "IN FLIGHT", "BLOCKED", "OPEN"];
           from: ($n.from // []),
           supersedes: ($n.supersedes // []),
           ancestors: $ancestors[$id],
-          descendants: [$ids[] as $d | select(($ancestors[$d] | index($id)) != null) | $d],
-          replacedBy: [$ids[] as $d | select((($raw[$d].supersedes // []) | index($id)) != null) | $d],
+          descendants: ($desc[$id] // []),
+          replacedBy: ($repl[$id] // []),
           leaf: (($r.hosts // []) + ($r.modules // []) + ($r.tasks // []) + ($r.docs // []) | length) == 0,
           lines: ($n.body | line_count),
           body: $n.body

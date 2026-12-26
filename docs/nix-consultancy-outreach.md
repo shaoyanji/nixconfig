@@ -55,7 +55,7 @@ Rates exclude VAT and expenses; travel is by agreement. Start with a paid 2–3 
 statement of work or a monthly retainer. Do not put a number in the first message; anchor after the scope is known.
 
 `[SENDER]` is a US citizen with permanent German residence (Niederlassungserlaubnis), works from Germany, and needs no
-sponsorship. English is native; German is C1. For a German client, lead in German and attach the English one-page profile
+sponsorship. English is native; German is B2 (oral passed, written retake pending). For a German client, lead in German and attach the English one-page profile
 only if asked.
 
 ---
@@ -237,7 +237,7 @@ Best,
 **Company:** regulated-platform and hypervisor vendor.
 
 Use LinkedIn or the published contact form. Do not guess a personal email address. If a German message is appropriate, use
-the variant below; `[SENDER]`'s German is C1.
+the variant below; `[SENDER]`'s German is B2 (oral passed, written retake pending).
 
 ### Why them
 
@@ -287,7 +287,7 @@ gates and rollback.
 I could take on the platform and build side of your Linux distribution or your
 internal infrastructure: reproducible artifacts, cache and CI, secrets and
 access, and documentation that survives an audit. I am Germany-based, German is
-C1, and I am available on a B2B contract from 01.12.2026.
+B2 (oral passed, written retake pending), and I am available on a B2B contract from 01.12.2026.
 
 I have not worked under BSI accreditation, and my KVM and Rust depth is not your
 engineering team's. I would learn the constraints rather than pretend otherwise.
@@ -317,7 +317,7 @@ SOPS/age-verschlüsselte Secrets und eine SSH-CA mit kurzlebigen Zertifikaten.
 Für Ihre Plattform könnte ich die Betriebs- und Build-Seite übernehmen:
 reproduzierbare Artefakte, CI-Gates, Rollbacks und dokumentierte Übergaben für
 regulierte Kunden. Ich bin in Deutschland ansässig, arbeite auf B2B-Basis und
-spreche Deutsch auf C1-Niveau.
+spreche Deutsch auf B2-Niveau (mündlich bestanden, schriftliche Nachprüfung ausstehend).
 
 Hätten Sie in den nächsten zwei Wochen 30 Minuten für ein technisches Gespräch?
 Falls das Thema intern schon abgedeckt ist, reicht ein kurzer Hinweis.

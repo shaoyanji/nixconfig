@@ -64,7 +64,7 @@
       "language": "Englisch"
     },
     {
-      "fluency": "B1/B2",
+      "fluency": "B2 — oral passed, written retake pending",
       "language": "Deutsch"
     }
   ],
@@ -195,7 +195,7 @@
         "ZEBRA"
       ],
       "name": "EEX ZEBRA Monitor",
-      "resumeName": "EEX ZEBRA Monitor",
+      "resumeName": "EEX ZEBRA monitor",
       "startDate": "2026-12-16",
       "type": "tool",
       "url": "https://github.com/shaoyanji/eex-zebra-monitor"

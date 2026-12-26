@@ -166,6 +166,150 @@
         "renewables"
       ],
       "url": "https://unu.edu"
+    },
+    {
+      "name": "Fluxgrid",
+      "entity": "Personal",
+      "type": "open source",
+      "start": "2026-12",
+      "end": "",
+      "summary": "European day-ahead electricity and natural gas price dashboard with a paper-trading desk, options payoff lab and weather Kelly sizing.",
+      "summaryDe": "Preis-Dashboard für den europäischen Day-Ahead-Strom- und -Gasmarkt mit Paper-Trading-Desk, Options-Payoff-Labor und Weather-Kelly-Kalkulation.",
+      "keywords": [
+        "Energy Trading",
+        "Electricity Prices",
+        "VaR",
+        "Options",
+        "Elysia",
+        "TypeScript"
+      ],
+      "url": "https://github.com/shaoyanji/fluxgrid",
+      "resumeName": "Fluxgrid"
+    },
+    {
+      "name": "Interlude",
+      "entity": "Personal",
+      "type": "open source",
+      "start": "2026-12",
+      "end": "",
+      "summary": "Local-first conversation reflection: an editable session brief, a BAGUA 1.9i evidence audit and a portable handoff packet for the next agent — in a Chrome/Firefox extension or a static site, with no API key.",
+      "summaryDe": "Lokale Gesprächsreflexion: editierbares Session-Briefing, BAGUA-1.9i-Evidenzaudit und portables Übergabe-Paket für den nächsten Agenten — als Chrome-/Firefox-Erweiterung oder statische Seite, ohne API-Schlüssel.",
+      "keywords": [
+        "TypeScript",
+        "Browser Extension",
+        "LLM Agents",
+        "BAGUA",
+        "Local-first"
+      ],
+      "url": "https://github.com/shaoyanji/interlude",
+      "resumeName": "Interlude"
+    },
+    {
+      "name": "Wind — when do two winds move together?",
+      "entity": "Personal",
+      "type": "research",
+      "start": "2026-12",
+      "end": "",
+      "summary": "An interactive wind study: replays measured wind paths from Bremen and Bremerhaven (DWD, 2015-2025) and maps how wind agreement changes from ten minutes to four days across 734 ERA5 grid cells.",
+      "summaryDe": "Interaktive Windstudie: Spielt gemessene Windpfade aus Bremen und Bremerhaven (DWD, 2015–2025) nach und zeigt, wie die Wind-Übereinstimmung von zehn Minuten bis vier Tagen über 734 ERA5-Rasterzellen variiert.",
+      "keywords": [
+        "Wind",
+        "DWD",
+        "ERA5",
+        "Weather",
+        "Time Series",
+        "JavaScript"
+      ],
+      "url": "https://shaoyanji.github.io/wind/",
+      "resumeName": "Wind — when do two winds move together?"
+    },
+    {
+      "name": "Flexbench",
+      "entity": "Personal",
+      "type": "open source",
+      "start": "2026-12",
+      "end": "",
+      "summary": "Two-asset virtual power plant (battery + heat pump): probabilistic forecasting, two-stage stochastic MILP dispatch and a rolling backtest on German day-ahead prices.",
+      "summaryDe": "Virtuelles Kraftwerk aus Batterie und Wärmepumpe: probabilistische Prognosen, zweistufiger stochastischer MILP-Einsatz und rollierender Backtest auf deutschen Day-Ahead-Preisen.",
+      "keywords": [
+        "MILP",
+        "Stochastic Optimisation",
+        "Virtual Power Plant",
+        "Energy"
+      ],
+      "url": "https://github.com/shaoyanji/flexbench",
+      "resumeName": "Flexbench"
+    },
+    {
+      "name": "Stadt-twin",
+      "entity": "Personal",
+      "type": "open source",
+      "start": "2026-12",
+      "end": "",
+      "summary": "Open-source municipal energy digital twin: open-data ingest, 8760-hour PV, wind and battery simulation, DCF/DSCR finance and council reports.",
+      "summaryDe": "Open-Source-Energie-Digitaler-Zwilling einer Kommune: Open-Data-Import, 8760-h-Simulation von PV, Wind und Batterie, DCF/DSCR-Finanzierung und Ratsberichte.",
+      "keywords": [
+        "Digital Twin",
+        "PV",
+        "Wind",
+        "Battery",
+        "DCF",
+        "DSCR"
+      ],
+      "url": "https://github.com/shaoyanji/stadt-twin",
+      "resumeName": "Stadt-twin"
+    },
+    {
+      "name": "EEX ZEBRA monitor",
+      "entity": "Personal",
+      "type": "tool",
+      "start": "2026-12",
+      "end": "",
+      "summary": "Reconstructs option deltas on the EEX Phelix-DE power curve and tracks zero-extrinsic back-ratio (ZEBRA) structures.",
+      "summaryDe": "Rekonstruiert Options-Deltas auf der EEX-Phelix-DE-Stromkurve und verfolgt Zero-Extrinsic-Back-Ratio-Strukturen (ZEBRA).",
+      "keywords": [
+        "EEX",
+        "Options",
+        "Power",
+        "ZEBRA"
+      ],
+      "url": "https://github.com/shaoyanji/eex-zebra-monitor",
+      "resumeName": "EEX ZEBRA monitor"
+    },
+    {
+      "name": "bagua-weather",
+      "entity": "Personal",
+      "type": "research",
+      "start": "2026-11",
+      "end": "",
+      "summary": "8-state Markov regime model of weather for energy risk on open DWD data.",
+      "summaryDe": "8-Zustands-Markov-Regimemodell des Wetters für Energierisiken auf offenen DWD-Daten.",
+      "keywords": [
+        "Markov Chain",
+        "Weather",
+        "DWD",
+        "Energy Risk",
+        "Python"
+      ],
+      "url": "https://github.com/shaoyanji/bagua-weather",
+      "resumeName": "bagua-weather"
+    },
+    {
+      "name": "Lastgang",
+      "entity": "Personal",
+      "type": "tool",
+      "start": "2026-12",
+      "end": "",
+      "summary": "German power-price analysis and 4-hour battery arbitrage backtest CLI on SMARD data.",
+      "summaryDe": "Analyse deutscher Strompreise und 4-Stunden-Batterie-Arbitrage-Backtest als CLI auf SMARD-Daten.",
+      "keywords": [
+        "SMARD",
+        "Power Prices",
+        "Battery Arbitrage",
+        "CLI"
+      ],
+      "url": "https://github.com/shaoyanji/lastgang",
+      "resumeName": "Lastgang"
     }
   ]
 }

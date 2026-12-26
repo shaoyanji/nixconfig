@@ -27,6 +27,14 @@
   },
   "education": [
     {
+      "area": "AI Engineering",
+      "endDate": "2027-03-01",
+      "institution": "Quantic School of Business and Technology",
+      "startDate": "2026-01-01",
+      "studyType": "Master of Science (MSAIE)",
+      "url": "https://quantic.edu/"
+    },
+    {
       "area": "Renewable Energy Management",
       "courses": [
         "Intermittent Renewable Energy and Weather Patterns Analyzed through Artificial Neural Networks"
@@ -58,7 +66,7 @@
       "language": "English"
     },
     {
-      "fluency": "C1",
+      "fluency": "B1/B2",
       "language": "German"
     }
   ],
@@ -70,6 +78,171 @@
     "theme": "papirus"
   },
   "projects": [
+    {
+      "description": "European day-ahead electricity and natural gas price dashboard with a paper-trading desk, options payoff lab and weather Kelly sizing.",
+      "endDate": "",
+      "entity": "Personal",
+      "highlights": [
+        "Market API for day-ahead power and gas prices on Node/Elysia with a Sanity-backed price importer and browser-local watchlists, price rules and alerts",
+        "Paper trading desk: rolling MWh exposure, net P&L less round-trip cost, stops and targets, beta-hedged VaR and expected shortfall, and a rolling z-score backtest",
+        "Options payoff lab that discounts settlement values and checks strike intervals and both tails for break-evens and unbounded exposure",
+        "Weather Kelly tab that sizes weather-linked positions from DWD observations over 30/60/90-day windows with gap reporting"
+      ],
+      "keywords": [
+        "Energy Trading",
+        "Electricity Prices",
+        "VaR",
+        "Options",
+        "Elysia",
+        "TypeScript"
+      ],
+      "name": "Fluxgrid",
+      "startDate": "2026-12-17",
+      "type": "open source",
+      "url": "https://github.com/shaoyanji/fluxgrid"
+    },
+    {
+      "description": "Local-first conversation reflection: an editable session brief, a BAGUA 1.9i evidence audit and a portable handoff packet for the next agent — in a Chrome/Firefox extension or a static site, with no API key.",
+      "endDate": "",
+      "entity": "Personal",
+      "highlights": [
+        "Turns a chat transcript into an editable brief (goals, constraints, success criteria, next step), a trigram evidence audit and source-linked annotations, all in the browser",
+        "Exports and re-imports the handoff packet as JSON, YAML, TOML or TOON, upgrading older Interlude 1/2 handoffs on import",
+        "Ships as one entry page compiled into MV3 Chrome and Firefox builds with a pre-validated schema and bundled format libraries"
+      ],
+      "keywords": [
+        "TypeScript",
+        "Browser Extension",
+        "LLM Agents",
+        "BAGUA",
+        "Local-first"
+      ],
+      "name": "Interlude",
+      "startDate": "2026-12-17",
+      "type": "open source",
+      "url": "https://github.com/shaoyanji/interlude"
+    },
+    {
+      "description": "An interactive wind study: replays measured wind paths from Bremen and Bremerhaven (DWD, 2015-2025) and maps how wind agreement changes from ten minutes to four days across 734 ERA5 grid cells.",
+      "endDate": "",
+      "entity": "Personal",
+      "highlights": [
+        "Replays hourly wind from two DWD stations 56 km apart as running paths; de-drifted path agreement reaches 0.987 over 27 days",
+        "Change agreement falls from 0.93 at 24-hour windows to 0.25 at one hour and 0.014 at ten minutes; a 734-cell ERA5 atlas maps the distance to half agreement",
+        "Checks the ERA5 grid against the instruments: 0.663 versus 0.227 agreement for one-hour changes"
+      ],
+      "keywords": [
+        "Wind",
+        "DWD",
+        "ERA5",
+        "Weather",
+        "Time Series",
+        "JavaScript"
+      ],
+      "name": "Wind — when do two winds move together?",
+      "startDate": "2026-12-17",
+      "type": "research",
+      "url": "https://shaoyanji.github.io/wind/"
+    },
+    {
+      "description": "Two-asset virtual power plant (battery + heat pump): probabilistic forecasting, two-stage stochastic MILP dispatch and a rolling backtest on German day-ahead prices.",
+      "endDate": "",
+      "entity": "Personal",
+      "highlights": [
+        "Probabilistic forecasts feed a two-stage stochastic MILP that schedules a battery and a heat pump",
+        "Rolling backtest against German day-ahead prices"
+      ],
+      "keywords": [
+        "MILP",
+        "Stochastic Optimisation",
+        "Virtual Power Plant",
+        "Energy"
+      ],
+      "name": "Flexbench",
+      "startDate": "2026-12-16",
+      "type": "open source",
+      "url": "https://github.com/shaoyanji/flexbench"
+    },
+    {
+      "description": "Open-source municipal energy digital twin: open-data ingest, 8760-hour PV, wind and battery simulation, DCF/DSCR finance and council reports.",
+      "endDate": "",
+      "entity": "Personal",
+      "highlights": [
+        "Ingests municipal open data and runs 8760-hour PV/wind/battery simulation with DCF/DSCR financing",
+        "Interactive web UI and council-ready reports"
+      ],
+      "keywords": [
+        "Digital Twin",
+        "PV",
+        "Wind",
+        "Battery",
+        "DCF",
+        "DSCR"
+      ],
+      "name": "Stadt-twin",
+      "startDate": "2026-12-16",
+      "type": "open source",
+      "url": "https://github.com/shaoyanji/stadt-twin"
+    },
+    {
+      "description": "Reconstructs option deltas on the EEX Phelix-DE power curve and tracks zero-extrinsic back-ratio (ZEBRA) structures.",
+      "endDate": "",
+      "entity": "Personal",
+      "highlights": [
+        "Reconstructs option deltas on the Phelix-DE curve from settlement data",
+        "Flags zero-extrinsic back-ratio (ZEBRA) structures"
+      ],
+      "keywords": [
+        "EEX",
+        "Options",
+        "Power",
+        "ZEBRA"
+      ],
+      "name": "EEX ZEBRA monitor",
+      "startDate": "2026-12-16",
+      "type": "tool",
+      "url": "https://github.com/shaoyanji/eex-zebra-monitor"
+    },
+    {
+      "description": "8-state Markov regime model of weather for energy risk on open DWD data.",
+      "endDate": "",
+      "entity": "Personal",
+      "highlights": [
+        "Discretises hourly DWD sunshine, wind and precipitation into 8 regimes and fits global and season-by-time-of-day first-order Markov chains",
+        "Scores the chain against simple baselines on held-out years; an ablation justifies 8 states against 4 and 16",
+        "Simulates scenario paths for PPA and weather-derivative payoffs"
+      ],
+      "keywords": [
+        "Markov Chain",
+        "Weather",
+        "DWD",
+        "Energy Risk",
+        "Python"
+      ],
+      "name": "bagua-weather",
+      "startDate": "2026-11-19",
+      "type": "research",
+      "url": "https://github.com/shaoyanji/bagua-weather"
+    },
+    {
+      "description": "German power-price analysis and 4-hour battery arbitrage backtest CLI on SMARD data.",
+      "endDate": "",
+      "entity": "Personal",
+      "highlights": [
+        "Load-profile (Lastgang) analysis of German power prices from SMARD data",
+        "4-hour battery arbitrage backtest"
+      ],
+      "keywords": [
+        "SMARD",
+        "Power Prices",
+        "Battery Arbitrage",
+        "CLI"
+      ],
+      "name": "Lastgang",
+      "startDate": "2026-12-16",
+      "type": "tool",
+      "url": "https://github.com/shaoyanji/lastgang"
+    },
     {
       "description": "Artificial Intelligence applied to weather prediction",
       "endDate": "2014-02-24",

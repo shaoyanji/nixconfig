@@ -150,6 +150,7 @@ tasks:
       - task: checks:push-guard
       - task: checks:push-guard:callers
       - task: checks:lumi-vault-sync
+      - task: checks:vault-inbox:test
       - task: checks:lumi-hm-update
       - task: checks:lumi-sudoers
       - task: checks:notes
@@ -4086,6 +4087,16 @@ tasks:
       Exit 0 all named, 1 bypass or stale row, 2 cannot tell.
     cmds:
       - bash scripts/task/push-callers-check.sh
+
+  checks:vault-inbox:test:
+    desc: "Fixture for dev:vault:inbox (daily path, frontmatter, append-only, unreachable vault exit 2)"
+    summary: >
+      Proves scripts/task/vault-inbox.sh writes one file per host per day with
+      source/host/date/status/tags frontmatter, appends without losing the first
+      entry, and exits 2 before writing when the vault directory is unreachable.
+      Temp tree, no vault, ~0.5 s.
+    cmds:
+      - bash tests/vault-inbox/run.sh
 
   checks:lumi-vault-sync:
     desc: "[gate] The vault lane fast-forwards or refuses — never rebases, never leaves a refusal silent"

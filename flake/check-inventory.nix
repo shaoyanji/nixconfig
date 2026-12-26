@@ -305,6 +305,7 @@
     "checks:units:home:test" = "leaf";
     "checks:units:test" = "leaf";
     "checks:ups:drill" = "leaf";
+    "checks:vault-inbox:test" = "leaf";
     "checks:wrangler" = "leaf";
     "checks:wrangler:test" = "leaf";
     "checks:xs-turn-list:test" = "leaf";

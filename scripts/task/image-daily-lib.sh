@@ -61,9 +61,14 @@ fetch_briefs() {
 
 # Refuse a root that cannot be one. The alternative is what happened: nothing to
 # read, a four-second exit 1, and a green timer that looks like a spent allowance.
-[ -n "$BRIEFS_URL" ] && fetch_briefs
-[ -f "$BRIEFS" ] ||
-  die "no briefs at $BRIEFS — this script resolved its root to '$repo'; set REPO to the checkout root or BRIEFS_URL to a gist raw URL"
+# The gate needs only die/say/need and never reads briefs, and briefs no longer
+# live in the checkout (0541c55c), so it sets IMAGE_DAILY_NO_BRIEFS=1 before
+# sourcing this file. Every command still refuses a missing briefs book.
+if [ "${IMAGE_DAILY_NO_BRIEFS:-0}" != 1 ]; then
+  [ -n "$BRIEFS_URL" ] && fetch_briefs
+  [ -f "$BRIEFS" ] ||
+    die "no briefs at $BRIEFS — this script resolved its root to '$repo'; set REPO to the checkout root or BRIEFS_URL to a gist raw URL"
+fi
 
 need() {
   local c

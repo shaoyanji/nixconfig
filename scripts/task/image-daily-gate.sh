@@ -27,6 +27,8 @@
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # shellcheck source=image-daily-lib.sh
+# The gate reads no briefs; they live in a gist now, not the checkout.
+export IMAGE_DAILY_NO_BRIEFS=1
 source "$here/image-daily-lib.sh"
 
 

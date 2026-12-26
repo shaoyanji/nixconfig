@@ -66,7 +66,7 @@ providers:
 # inference-api.nousresearch.com.
 model:
   provider: nous
-  default: upstage/solar-mini-4-5:free
+  default: tencent/hy4.1-flash
 agent:
   max_turns: 150
   reasoning_effort: medium

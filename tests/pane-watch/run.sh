@@ -42,6 +42,7 @@ a freebuff referral popup reads MODAL, not IDLE
 a commit summary quoting modal chrome stays IDLE
 a released session on an ssh pane reads RELEASED, not SKIP
 a freepi onboarding prompt reads MODAL, not SKIP
+a Secret Shield setup prompt reads MODAL, not UNKNOWN
 a long-answer free-pi pane reads IDLE, not UNKNOWN
 an advancing working timer reads BUSY
 an advancing thinking spinner reads BUSY
@@ -583,6 +584,29 @@ That code has expired or has been fully claimed.
 🔥 Particle-1 · free  ~   4,000 + 3,000 credits'
 watch freepi-modal
 check "a freepi onboarding prompt reads MODAL, not SKIP" freepi-modal 'MODAL: agents:5.1'
+
+# agents:5.1, 2026-12-26: free-pi's Secret Shield setup panel is a parked
+# question (`Enter / Y Enable Secret Shield (recommended) [N] Skip`) that the
+# old modal_re did not match, so the pane read UNKNOWN and a nudge's Enter would
+# have answered the operator. The capture is the real remote screen, with the
+# Particle-1 footer and the tmux status line so the ssh gate sees an agent TUI.
+scenario secret-shield-modal
+target secret-shield-modal 'agents:5.1|ssh'
+pane secret-shield-modal 'agents:5.1' '╭─ ● Secret Shield · local privacy ───────────╮
+│  Keep credentials off the wire automatically (best-effort):      │
+│  ✓ API keys & tokens (OpenAI, Anthropic, Stripe, GitHub, JWT)   │
+│  ✓ Private keys (PEM / SSH / TLS key blocks)                     │
+│  ✓ Crypto secrets (WIF, xprv, EVM keys, Solana, seed phrases)   │
+│  Replaced with local placeholders before leaving your machine    │
+│  and restored transparently in replies and tool calls.           │
+│  Vault stays on this device (~/.free-pi/agent) · /secret-shield  │
+╰──────────────────────────────────────────────────────────────────╯
+   Enter / Y  Enable Secret Shield (recommended)    [N] Skip
+
+🔥 Particle-1 · free  ~   4,000 + 3,000 credits
+[redeem] 0:npm*                             "vera-elven-goddess" 03:52 26-Dec-26'
+watch secret-shield-modal
+check "a Secret Shield setup prompt reads MODAL, not UNKNOWN" secret-shield-modal 'MODAL: agents:5.1'
 
 # A long-answer free-pi capture pushes the header above the 12-line window and
 # shows only the answer tail, the composer dividers, and the credits footer

@@ -669,10 +669,10 @@ in {
       }
       {
         name = "bountystash app";
-        url = "https://app.bountystash.com/healthz";
+        url = "http://127.0.0.1:3000/healthz";
         group = "delphi";
         interval = "2m";
-        conditions = ["[STATUS] == 200"];
+        conditions = ["[STATUS] == 200" "[BODY] == ok"];
       }
       # Two of frieren's checks no probe can carry: the Steam cache binds loopback only (`/__health` on
       # 127.0.0.1:8081, no exposure, no vhost), and the resolver check names 10.99.0.53 — the failover address

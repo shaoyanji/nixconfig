@@ -1,6 +1,8 @@
 # A2A peer roster read by scripts/task/a2a-probe.sh. Data only: token_env names
 # the environment variable that holds a bearer token, never a value.
 # role: librarian (a Hermes gateway) or worker (a purpose-built A2A worker).
+# probe_repo (worker only) names a throwaway repo in the worker allowlist and probe_base its
+# base ref (default main); without probe_repo the handoff and dedupe checks stay SKIP.
 # planned = true marks a peer that does not exist yet; its url stays empty.
 
 [[peer]]

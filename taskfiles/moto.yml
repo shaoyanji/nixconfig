@@ -123,7 +123,7 @@ tasks:
             fi
             ;;
           "wishlist"*)
-            task wishlist
+            task moto:wishlist
             ;;
           *)
             echo "Exited."

@@ -64,13 +64,14 @@
 
   # The unit expects a running compositor. Existence is a different question: a
   # unit can be gated correctly by `mkIf` and never appear at all.
+  sessionTargets = ["graphical-session.target" "graphical-session-pre.target"];
   sessionBound = u:
     (
-      ["graphical-session.target" "graphical-session-pre.target"]
+      sessionTargets
       |> lib.any (t: (listOf (installSection u) "WantedBy" ++ listOf (installSection u) "RequiredBy") |> builtins.elem t)
     )
     || (
-      ["graphical-session.target" "graphical-session-pre.target"]
+      sessionTargets
       |> lib.any (t: (listOf (unitSection u) "PartOf" ++ listOf (unitSection u) "Wants" ++ listOf (unitSection u) "Requires") |> builtins.elem t)
     );
 

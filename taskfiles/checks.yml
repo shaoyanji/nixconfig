@@ -89,6 +89,7 @@ tasks:
       - task: checks:agents-tmux:test
       - task: checks:pane-nudge:test
       - task: checks:pane-send:test
+      - task: checks:hermes-env-sync:test
       - task: checks:pane-redact:test
       - task: checks:pane-watch:test
       - task: checks:fleetpane:test
@@ -1961,6 +1962,16 @@ tasks:
       once a working line appears (exit 6 otherwise).
     cmds:
       - bash tests/pane-send/run.sh
+
+  checks:hermes-env-sync:test:
+    desc: "Regression fixture for the A2A_PEER_TOKENS composition in hermes-env-sync"
+    summary: >
+      Runs hermes-env-sync against a fake HOME: with only the pair partner in
+      A2A_TRUSTED_PEERS the derived peer tokens carry no hoody-twin entry, with
+      hoody-twin listed the hoody token is composed again, and the delphi and
+      frieren peerName lines name the pair partner only.
+    cmds:
+      - timeout 120 bash tests/hermes-env-sync/run.sh
 
   checks:pane-nudge:test:
     desc: "Regression fixture for pane-nudge (tmux-driving contract, line shape, input validation)"

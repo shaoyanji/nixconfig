@@ -294,7 +294,6 @@ in {
     self.modules."services.appflow-board"
     self.modules."services.bountystash"
     self.modules."services.dsh-web"
-    self.modules."services.dsh-free-models"
     self.modules."services.fleet-monitors"
     self.modules."services.fleet-mcp"
     self.modules."services.fetch-broker"
@@ -364,14 +363,6 @@ in {
     enable = true;
     usProxy = "http://${config.fleet.inventory.hosts.lumi.network.tailscale_ip}:8470";
     localProxy = "http://${config.fleet.inventory.hosts.frieren.network.tailscale_ip}:8471";
-  };
-
-  # --- the free-model relay, durable: free lanes behind an OpenAI-compatible gateway on loopback :8326 ---
-  services.dshFreeModels = {
-    enable = true;
-    user = user.name;
-    trustedHosts = ["${tailnetHost}:8327"];
-    environmentFile = config.sops.templates."dsh-web.env".path;
   };
 
   # One half of the failover group; frieren runs the same module and /32 — `.address` alone does nothing, the bind is behind `enable`.
@@ -1481,15 +1472,6 @@ in {
           title = "Fetch broker";
           description = "Lane-aware research fetches: bulk on delphi, US through lumi, residential through frieren with conditional cache validation.";
           requires = ["fetch-broker.service"];
-        };
-        # Machine-facing: OpenAI-compatible /v1, api-key gated (minted at first run under ~/.dsh/openai-gateway/). No card — a client reads this, not a browser.
-        free-models = {
-          port = 8327;
-          upstream = "http://127.0.0.1:${toString config.services.dshFreeModels.gatewayPort}";
-          title = "Free-model gateway";
-          description = "OpenAI-compatible relay; the bearer key lives in ~/.dsh/openai-gateway/api-key.";
-          requires = ["dsh-free-models.service"];
-          hideCard = true;
         };
       }
       // lib.optionalAttrs (lib.hasAttr "zettelGraph" config.services) {

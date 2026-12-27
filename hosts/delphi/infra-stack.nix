@@ -322,8 +322,6 @@ in {
       {unit = "systemone-decision-serve.service";}
       {unit = "nginx.service";}
       {unit = "tailscaled.service";}
-      {unit = "dsh-free-models.service";}
-      {unit = "tailscale-serve-free-models.service";}
       {unit = "ntfy.service";}
       {unit = "tailscale-serve-ntfy.service";}
       {

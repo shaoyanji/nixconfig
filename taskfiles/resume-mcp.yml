@@ -13,9 +13,9 @@ version: "3"
 vars:
   RESUME_HOST: "devji@100.110.93.14"
   RESUME_REPO: "shaoyanji/resume-mcp"
-  TAG: "v0.9.0"
+  TAG: "v0.9.1"
   ASSET: "resume-mcp-linux-amd64"
-  EXPECTED_MD5: "fc377a5611c798ff5ac7357f71917ff9"
+  EXPECTED_MD5: "1de00e58cb84873082b51ff6210192f3"
   PUBLIC_URL: "https://mcp-resume.bountystash.com"
   BIN: "/home/devji/resume-mcp/bin/resume-mcp"
   PORT: "8091"
@@ -95,6 +95,8 @@ tasks:
             print("SMOKE_FAIL: used_default_resume is true"); sys.exit(1)
         if t.get("pdf_error"):
             print("SMOKE_FAIL: pdf_error", t["pdf_error"]); sys.exit(1)
+        if t.get("cover_letter_format") != "formal" or not t.get("signature_rendered") or not t.get("signature_sha256"):
+            print("SMOKE_FAIL: cover provenance", t.get("cover_letter_format"), t.get("signature_rendered"), t.get("signature_sha256")); sys.exit(1)
         link = t.get("resume_pdf") or ""
         body = urllib.request.urlopen(urllib.request.Request(link, headers={"User-Agent": "resume-mcp-smoke"}), timeout=60).read()
         if not body.startswith(b"%PDF-"):
@@ -108,6 +110,8 @@ tasks:
         td = json.loads(rpc(call_de)["result"]["content"][0]["text"])
         if td.get("error") or td.get("pdf_error"):
             print("SMOKE_FAIL: de error", td.get("error"), td.get("gist_lookup_stage"), td.get("pdf_error")); sys.exit(1)
+        if td.get("cover_letter_format") != "formal" or not td.get("signature_rendered"):
+            print("SMOKE_FAIL: de cover provenance", td.get("cover_letter_format"), td.get("signature_rendered")); sys.exit(1)
         if td.get("source_gist_id") == t.get("source_gist_id") or "Berufserfahrung" not in (td.get("resume") or ""):
             print("SMOKE_FAIL: de did not read lebenslauf.json:", td.get("source_gist_id")); sys.exit(1)
         body_de = urllib.request.urlopen(urllib.request.Request(td.get("resume_pdf") or "", headers={"User-Agent": "resume-mcp-smoke"}), timeout=60).read()

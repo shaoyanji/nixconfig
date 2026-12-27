@@ -10,14 +10,13 @@
   packages = inputs.bountystash.packages.${system};
   migrations = "${inputs.bountystash}/db/migrations";
   stateDir = "/var/lib/${cfg.stateDirectory}";
-  databaseUrl = "host=/run/postgresql user=${cfg.userName} dbname=${cfg.database} sslmode=disable";
 
   migrate = pkgs.writeShellApplication {
     name = "bountystash-migrate";
-    runtimeInputs = [config.services.postgresql.finalPackage pkgs.coreutils];
+    runtimeInputs = [pkgs.postgresql pkgs.coreutils];
     text = ''
       set -euo pipefail
-      url=${lib.escapeShellArg databaseUrl}
+      url="$DATABASE_URL"
       psql "$url" -v ON_ERROR_STOP=1 -c "CREATE TABLE IF NOT EXISTS bountystash_schema_migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT NOW());" >/dev/null
       for f in ${migrations}/*.sql; do
         name=$(basename "$f")
@@ -78,6 +77,14 @@ in {
       description = "systemd StateDirectory and home for the service user.";
     };
 
+    localPostgres = {
+      enable = lib.mkOption {
+        type = lib.types.bool;
+        default = false;
+        description = "Run a local PostgreSQL server for bountystash instead of the managed Neon database.";
+      };
+    };
+
     cveSync = {
       enable = lib.mkOption {
         type = lib.types.bool;
@@ -102,7 +109,7 @@ in {
       description = "Bountystash service";
     };
 
-    services.postgresql = {
+    services.postgresql = lib.mkIf cfg.localPostgres.enable {
       enable = true;
       ensureDatabases = [cfg.database];
       ensureUsers = [
@@ -118,6 +125,11 @@ in {
       mode = "0400";
     };
 
+    sops.secrets."bountystash-database-url" = {
+      sopsFile = ../secrets.yaml;
+      mode = "0400";
+    };
+
     sops.templates."bountystash-console.env" = {
       owner = cfg.userName;
       group = cfg.userName;
@@ -127,16 +139,26 @@ in {
       '';
     };
 
+    sops.templates."bountystash-database.env" = {
+      owner = cfg.userName;
+      group = cfg.userName;
+      mode = "0400";
+      content = ''
+        DATABASE_URL=${config.sops.placeholder."bountystash-database-url"}
+      '';
+    };
+
     systemd.services.bountystash-migrate = {
       description = "Apply bountystash PostgreSQL migrations";
       wantedBy = ["multi-user.target"];
-      after = ["postgresql.service" "postgresql-setup.service"];
-      requires = ["postgresql.service" "postgresql-setup.service"];
+      after = lib.optionals cfg.localPostgres.enable ["postgresql.service" "postgresql-setup.service"];
+      requires = lib.optionals cfg.localPostgres.enable ["postgresql.service" "postgresql-setup.service"];
       serviceConfig = {
         Type = "oneshot";
         RemainAfterExit = true;
         User = cfg.userName;
         Group = cfg.userName;
+        EnvironmentFile = [config.sops.templates."bountystash-database.env".path];
         ExecStart = lib.getExe migrate;
         UMask = "0027";
         PrivateTmp = true;
@@ -162,8 +184,8 @@ in {
         WorkingDirectory = "%S/${cfg.stateDirectory}";
         Environment = [
           "PORT=${toString cfg.webPort}"
-          "DATABASE_URL=${databaseUrl}"
         ];
+        EnvironmentFile = [config.sops.templates."bountystash-database.env".path];
         ExecStart = "${packages.web}/bin/web";
         Restart = "on-failure";
         RestartSec = 5;
@@ -195,10 +217,12 @@ in {
         WorkingDirectory = "%S/${cfg.stateDirectory}";
         Environment = [
           "PORT=${toString cfg.consolePort}"
-          "DATABASE_URL=${databaseUrl}"
           "ALLOWED_ORIGINS=https://app.bountystash.com,https://bountystash.com,https://www.bountystash.com,https://cv-resume-40q.pages.dev"
         ];
-        EnvironmentFile = [config.sops.templates."bountystash-console.env".path];
+        EnvironmentFile = [
+          config.sops.templates."bountystash-console.env".path
+          config.sops.templates."bountystash-database.env".path
+        ];
         ExecStart = "${packages.console-api}/bin/console-api";
         Restart = "on-failure";
         RestartSec = 5;
@@ -217,13 +241,13 @@ in {
     systemd.services.bountystash-cve-sync = lib.mkIf cfg.cveSync.enable {
       description = "Sync NVD, KEV and EPSS vulnerability intelligence into bountystash";
       wants = ["network-online.target"];
-      after = ["network-online.target" "bountystash-migrate.service" "postgresql.service"];
+      after = ["network-online.target" "bountystash-migrate.service"] ++ lib.optionals cfg.localPostgres.enable ["postgresql.service"];
       requires = ["bountystash-migrate.service"];
       serviceConfig = {
         Type = "oneshot";
         User = cfg.userName;
         Group = cfg.userName;
-        Environment = ["DATABASE_URL=${databaseUrl}"];
+        EnvironmentFile = [config.sops.templates."bountystash-database.env".path];
         ExecStart = "${packages.cve-sync}/bin/cve-sync";
         TimeoutStartSec = "45min";
         UMask = "0027";

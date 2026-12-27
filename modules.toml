@@ -122,7 +122,7 @@ option = "environment.persistence.enable"
 path = "modules/profiles/impermanence.nix"
 description = "Erase-your-darlings root filesystem rollback on every boot"
 default = false
-hosts = ["ares", "garnixMachine"]
+hosts = ["ares"]
 
 # ------------------------------------------------------------------------------
 # 2. SYSTEM SERVICES

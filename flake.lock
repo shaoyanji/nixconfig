@@ -422,26 +422,6 @@
         "type": "github"
       }
     },
-    "garnix-lib": {
-      "inputs": {
-        "nixpkgs": [
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1758561011,
-        "narHash": "sha256-yYXd4qOH22Oe5PaaoGms0imXYweQeEeme+VUoMm4zwY=",
-        "owner": "garnix-io",
-        "repo": "garnix-lib",
-        "rev": "fbd9865a68c8f7f4bd9d4e136f27be04098fe1ee",
-        "type": "github"
-      },
-      "original": {
-        "owner": "garnix-io",
-        "repo": "garnix-lib",
-        "type": "github"
-      }
-    },
     "git-hooks-nix": {
       "inputs": {
         "flake-compat": "flake-compat",
@@ -1059,7 +1039,6 @@
         "flake-compat": "flake-compat_2",
         "flake-parts": "flake-parts_2",
         "fleet-mcp": "fleet-mcp",
-        "garnix-lib": "garnix-lib",
         "greeter-qml-common": "greeter-qml-common",
         "home-manager": "home-manager",
         "iets": "iets",

@@ -123,7 +123,7 @@ in rec {
   # The `globalModules*` names below are derived, so `flake/host-inventory.nix`
   # and every `hosts/*` file keep working unchanged.
   featureModules = {
-    # The floor: injection only. garnixMachine and netbook name it so
+    # The floor: injection only. netbook names it so
     # `features` is never empty.
     inventory = inventoryModules;
 

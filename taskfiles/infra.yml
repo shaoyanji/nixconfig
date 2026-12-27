@@ -1175,7 +1175,7 @@ tasks:
         choice=$(
           {
             printf '%s\n' "infra:deploy:host:{{.PI}}"
-            printf '%s\n' infra:deploy:host:garnixMachine infra:deploy:host:mtfuji infra:deploy:host:frieren infra:deploy:host:kellerbench infra:deploy:host:deckstation
+            printf '%s\n' infra:deploy:host:mtfuji infra:deploy:host:frieren infra:deploy:host:kellerbench infra:deploy:host:deckstation
             printf '%s\n' exit
           } | awk '!seen[$0]++' | gum choose
         )
@@ -1188,7 +1188,7 @@ tasks:
         host=$(
           {
             printf '%s\n' {{.PI}}
-            printf '%s\n' garnixMachine mtfuji frieren kellerbench deckstation
+            printf '%s\n' mtfuji frieren kellerbench deckstation
             printf '%s\n' exit
           } | awk '!seen[$0]++' | gum choose
         )

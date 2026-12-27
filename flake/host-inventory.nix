@@ -52,14 +52,6 @@ in
         hmFeatures = hmDesktop;
       }
   ) {
-    garnixMachine = {
-      features = ["inventory"];
-      modules = [
-        inputs.garnix-lib.nixosModules.garnix
-        ../hosts/garnixMachine.nix
-      ];
-    };
-
     poseidon = {
       # The fleet desktop chain. The host imports base-desktop-environment itself;
       # the Ryoku tier it ran from 2026-11-02 to 2026-11-11 is retired.

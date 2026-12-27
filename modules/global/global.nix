@@ -51,7 +51,7 @@ in {
       description = ''
         Whether to prioritize fast WAN substituters (Cachix, upstream)
         over the private LAN Harmonia cache. Defaults to true for cloud hosts
-        (delphi, garnixMachine).
+        (delphi).
       '';
     };
 

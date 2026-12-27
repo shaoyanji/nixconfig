@@ -124,10 +124,6 @@
     kickstart-nixvim.inputs.flake-parts.follows = "flake-parts";
     kickstart-nixvim.inputs.nixvim.inputs.flake-parts.follows = "flake-parts";
     kickstart-nixvim.inputs.nixvim.inputs.nixpkgs.follows = "nixpkgs";
-    garnix-lib = {
-      url = "github:garnix-io/garnix-lib";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
     nix-darwin.url = "github:nix-darwin/nix-darwin/nix-darwin-26.11";
     nix-darwin.inputs.nixpkgs.follows = "nixpkgs";
     nix-homebrew.url = "github:zhaofengli-wip/nix-homebrew";

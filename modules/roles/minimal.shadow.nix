@@ -24,7 +24,7 @@ _: {
   # and each update flow then staged `flake.lock garnix.yaml`. Revive order
   # matters: the garnix.yaml file returns first, the recipe second — the recipe
   # alone leaves `git add` failing on a missing path. Garnix itself lives on as
-  # the garnixMachine host + garnix-lib input, not the builds.include file.
+  # a dedicated host and flake input, not the builds.include file.
   #
   # service-oauth.sh (the old scripts/task/ helper, deleted 6cc689f8): OAuth
   # moved into the owning skill — calendar → `.agents/skills/calendar/scripts/calendar-auth.sh`,

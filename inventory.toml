@@ -16,11 +16,11 @@ title = "Fleet Device & Host Inventory"
 description = "Canonical hardware, operational status, network, and agent persona registry for all fleet devices."
 version = "1.1.0"
 canonical_repo = "https://github.com/shaoyanji/nixconfig"
-total_devices = 43
+total_devices = 42
 active_nix_devices = 15
 active_external_devices = 10
 wip_devices = 0
-preserved_devices = 18
+preserved_devices = 17
 
 # ------------------------------------------------------------------------------
 # 1. CORE SERVERS & INFRASTRUCTURE
@@ -1533,41 +1533,6 @@ constraints = ["Non-Nix environment: no nix, nixos-rebuild or nix store.", "The 
 # ------------------------------------------------------------------------------
 # 7. CI RUNNERS, VMS & EPHEMERAL TOOLS
 # ------------------------------------------------------------------------------
-[hosts.garnixMachine]
-hostname = "garnixMachine"
-status = "preserved"
-status_detail = "Preserved for Garnix CI runner configuration patterns; not actively deployed."
-kind = "nixos"
-arch = "x86_64-linux"
-role = "Garnix CI Runner & Bountystash Host"
-category = "cloud"
-desktop_environment = "headless"
-users = ["devji"]
-
-[hosts.garnixMachine.hardware]
-model = "Garnix Cloud Runner Instance"
-cpu = "x86_64 Cloud vCPU"
-ram = "Cloud Allocated"
-storage_type = "Cloud Storage"
-storage_layout = "Standard Nix store"
-
-[hosts.garnixMachine.network]
-ssh_alias = "garnix"
-
-[hosts.garnixMachine.software]
-module_chain = "garnix.server"
-impermanence = false
-key_services = ["Garnix CI runner engine", "Bountystash web application (:3000 with Nginx proxy)", "SOPS secrets from /var/garnix/keys/repo-key"]
-services = [{ name = "garnix-runner" }, { name = "bountystash", port = 3000 }, { name = "sops" }]
-traits = ["ci-runner", "bountystash-host", "cloud-nixos"]
-
-[hosts.garnixMachine.persona]
-title = "Continuous Integration & Deployment Runner (Preserved)"
-system_prompt_hint = "You represent the Garnix CI runner and cloud deployment configuration patterns."
-compute_tier = "ci-cloud"
-allowed_tasks = ["Configuration pattern reference"]
-constraints = ["Preserved host; do not target for live deployment."]
-
 [hosts.sledgehammer]
 hostname = "sledgehammer"
 status = "preserved"

@@ -451,8 +451,11 @@ _config_version: 59
 # Power, wake and deploy commands are operator-only (unauthorized night wakes of
 # eisen). The globs below are prefix matches, so `bash -c '...'` evades them while
 # `command_allowlist` keeps shell -c approved; scripts/task/lib/agent-gate.sh
-# (TTY + HERMES_SUPERVISED_CHILD + quiet hours) is the second barrier, and the
-# monthly qmd timer is exempt because it never goes through `task`.
+# (TTY + HERMES_SUPERVISED_CHILD + AGENT_SESSION + quiet hours) is the second
+# barrier, and the gated scripts carry the same check. The monthly qmd timer is
+# exempt through AGENT_GATE_UNIT=qmd-eisen-embed-sync in its unit Environment; an
+# agent could set that variable itself, hence the `*AGENT_GATE_UNIT=*` rule.
+# Same-user raw magic-packet senders need no script, so only these globs stop them.
 # Runbook: docs/hermes-autonomy-runbook.md
 approvals:
   deny:
@@ -482,6 +485,7 @@ approvals:
     - ssh * poweroff*
     - ssh * shutdown*
     - ssh * reboot*
+    - "*AGENT_GATE_UNIT=*"
 command_allowlist:
   - delete in root path
   - execute_code

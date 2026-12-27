@@ -151,6 +151,63 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
+# >>> agent-gate inline (same checks as scripts/task/lib/agent-gate.sh)
+# Running this script directly must not walk around the gate on
+# dev:qmd:sync:eisen. The lib cannot be sourced here: modules/scripts/qmd-eisen-embed-sync.nix
+# readFile()s this file alone into the store, where no relative lib path exists,
+# so the minimal check is inlined and tests/agent-gate/run.sh pins it against the lib.
+# Refuses (exit 4): no TTY, HERMES_SUPERVISED_CHILD or AGENT_SESSION set, or
+# 02:30-05:30 local (AGENT_GATE_QUIET_OK=1 overrides the clock only). The monthly
+# systemd timer sets AGENT_GATE_UNIT=qmd-eisen-embed-sync; that exempts the run
+# only while AGENT_SESSION and HERMES_SUPERVISED_CHILD are unset. An agent could
+# set that variable itself, so the hermes deny list carries `*AGENT_GATE_UNIT=*`.
+qmd_agent_gate() {
+  local cmd="task dev:qmd:sync:eisen" hhmm mins agent=0
+  if [ "${AGENT_GATE_UNIT:-}" = "qmd-eisen-embed-sync" ] &&
+    [ -z "${AGENT_SESSION:-}" ] && [ -z "${HERMES_SUPERVISED_CHILD:-}" ]; then
+    return 0
+  fi
+  if [ -n "${HERMES_SUPERVISED_CHILD:-}" ] || [ -n "${AGENT_SESSION:-}" ]; then
+    agent=1
+  elif [ "${AGENT_GATE_TEST:-}" = "1" ] && [ "${AGENT_GATE_FORCE_TTY:-}" = "1" ]; then
+    agent=0
+  elif ! [ -t 0 ] || { ! [ -t 1 ] && ! [ -t 2 ]; }; then
+    agent=1
+  fi
+  if [ "$agent" -eq 1 ]; then
+    {
+      echo "agent-gate: qmd-eisen-embed-sync refused (no terminal, or HERMES_SUPERVISED_CHILD or AGENT_SESSION is set)."
+      echo "STOP. This is a power/deploy action and agents may not run it. Ask the operator to run: $cmd"
+    } >&2
+    exit 4
+  fi
+  hhmm="${AGENT_GATE_NOW_HHMM:-}"
+  if [ "${AGENT_GATE_TEST:-}" != "1" ] || [ -z "$hhmm" ]; then
+    hhmm="$(date +%H%M)"
+  fi
+  case "$hhmm" in
+    [0-9][0-9][0-9][0-9]) ;;
+    *) return 0 ;;
+  esac
+  mins=$((10#${hhmm:0:2} * 60 + 10#${hhmm:2:2}))
+  if [ "$mins" -ge 150 ] && [ "$mins" -lt 330 ] && [ "${AGENT_GATE_QUIET_OK:-}" != "1" ]; then
+    {
+      echo "agent-gate: qmd-eisen-embed-sync refused during quiet hours (02:30-05:30 local)."
+      echo "STOP. This is a power/deploy action and agents may not run it. Ask the operator to run: $cmd"
+      echo "  Operator at the keyboard: AGENT_GATE_QUIET_OK=1 $cmd"
+    } >&2
+    exit 4
+  fi
+  return 0
+}
+# <<< agent-gate inline
+
+# --check, --status and --dry-run return before any WoL or power action (main
+# and run_sync below), so they stay open to agents; everything else is gated.
+if [[ "$CHECK_ONLY" -eq 0 && "$STATUS_ONLY" -eq 0 && "$DRY_RUN" -eq 0 ]]; then
+  qmd_agent_gate
+fi
+
 # Check if Eisen is currently reachable over SSH
 is_eisen_online() {
   ssh -o BatchMode=yes -o ConnectTimeout=3 -o StrictHostKeyChecking=accept-new "$EISEN_SSH_HOST" "true" 2>/dev/null

@@ -11,7 +11,11 @@ powers and deploys. An agent that needs one of those stops and asks.
 1. **Default deny for agents, allow for a person at a terminal.**
    `scripts/task/lib/agent-gate.sh` is the first cmd of each gated task. It
    refuses (exit 4) when stdin is not a TTY, when neither stdout nor stderr is
-   one, when `HERMES_SUPERVISED_CHILD` is set, or inside quiet hours. The
+   one, when `HERMES_SUPERVISED_CHILD` or `AGENT_SESSION` is set, or inside
+   quiet hours. `AGENT_SESSION=<lane>` is the pane marker: `panes-rebuild.sh`,
+   `freebuff-headless`, `freebuff-remote` and `agy-subagent` export it, so an
+   agent in a tmux pane (which has a pty) is refused too. A person typing in an
+   agent pane's own shell inherits it and is refused: use a separate shell. The
    refusal reads: `STOP. This is a power/deploy action and agents may not run
    it. Ask the operator to run: <command>`.
    Policy: [[flake/policies.nix#side-effect-tasks-source-the-gate]]. Fixture:
@@ -27,8 +31,19 @@ powers and deploys. An agent that needs one of those stops and asks.
 
 Exempt on purpose: the `qmd-eisen-embed-sync` systemd timer on frieren
 (02:00 on the 1st of the month, `hosts/frieren/infra-stack.nix`). It runs the
-script directly and never goes through `task`, so the task gate does not see it.
-It is the only legitimate scheduled wake.
+script directly and never goes through `task`. It is the only legitimate
+scheduled wake. The script gates itself (an inlined copy of the check, since the
+store build cannot source the lib), and the unit sets
+`Environment=AGENT_GATE_UNIT=qmd-eisen-embed-sync`, honored only while
+`AGENT_SESSION` and `HERMES_SUPERVISED_CHILD` are unset. Honest limit: an agent
+could set that variable itself, so `approvals.deny` carries `*AGENT_GATE_UNIT=*`.
+`deploy-netbook.sh` and `instabox.sh suspend` gate themselves with the lib, so a
+direct `bash scripts/task/...` call is covered. `instabox.sh wake` stays open
+because the unattended delphi agent cascade wakes the clanker box with it.
+
+Not covered by any script guard: a same-user raw magic-packet sender
+(`wakeonlan`, `etherwake`, a python UDP socket) needs no script. Only the deny
+globs and keeping those tools off the host stop it.
 
 Agents are also never told how to wake eisen: skills, the persona and task
 scripts do not name the wake task ([[flake/policies.nix#agents-never-told-to-wake]]).

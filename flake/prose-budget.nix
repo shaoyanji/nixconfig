@@ -6,13 +6,14 @@
     ".agents/skills/atuin/SKILL.md" = 155;
     ".agents/skills/calendar/SKILL.md" = 200;
     ".agents/skills/checks/SKILL.md" = 99;
-    ".agents/skills/cpg/SKILL.md" = 198;
+    ".agents/skills/cpg/SKILL.md" = 199;
     ".agents/skills/google-drive/SKILL.md" = 55;
     ".agents/skills/jevdecide/SKILL.md" = 171;
     ".agents/skills/nix-module-sandboxing/SKILL.md" = 104;
     ".agents/skills/paradrop/SKILL.md" = 72;
     ".agents/skills/router/SKILL.md" = 68;
     ".agents/skills/stt/SKILL.md" = 74;
+    ".agents/skills/tmux-panes/SKILL.md" = 112;
     ".agents/skills/voice-loop/SKILL.md" = 71;
     ".agents/skills/xs-turns/SKILL.md" = 128;
     "AGENTS.md" = 86;

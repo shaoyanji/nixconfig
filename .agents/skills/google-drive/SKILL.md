@@ -1,6 +1,6 @@
 ---
 name: google-drive
-description: "Google Drive on any host through rclone: one script runs the OAuth handshake (with an optional tailscale funnel for a browser elsewhere), or verifies the existing remote and its quota. Covers dead tokens and reconnect."
+description: "Pick me when Google Drive must work on a host through rclone: one script runs the OAuth handshake (optional tailscale funnel) or verifies the remote and quota. Covers dead tokens and reconnect."
 version: 0.2.0
 author: Shaoyan Ji
 license: MIT

@@ -1,9 +1,11 @@
 ---
 name: system-triage-decision
-description: "System One triage (Julia-1/Laya) for calibrated confidence scoring, TIER 1/2 categorization, and threshold-gated remediation routing."
+description: "Pick me when a system issue needs triage: System One (Julia-1/Laya) gives calibrated confidence, TIER 1/2 categorization and threshold-gated remediation routing."
 version: 0.1.0
 platforms: [linux]
-tags: [triage, systemone, decisions]
+metadata:
+  hermes:
+    tags: [triage, systemone, decisions]
 ---
 
 # System triage decision (System One AI decision models)

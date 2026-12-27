@@ -1,6 +1,6 @@
 ---
 name: checks
-description: "Validation, Nix lint, sops drift, repo health."
+description: "Pick me when validating the repo: Nix lint and format, sops drift, task-graph integrity, host evals, fleet health. Run it for CI, an audit or a deploy gate, never as a pre-rebuild ritual."
 version: 0.1.0
 author: Shaoyan Ji (shaoyanji), Hermes Agent
 license: MIT

@@ -1,9 +1,11 @@
 ---
 name: wiki-decision-recommend
-description: "Offline Kiwix article recommendations powered by System One (Julia-1/Laya) with calibrated confidence threshold gating."
+description: "Pick me when you need an offline Kiwix article recommendation: System One (Julia-1/Laya) ranks candidates and gates on a calibrated confidence threshold."
 version: 0.1.0
 platforms: [linux]
-tags: [wiki, kiwix, systemone]
+metadata:
+  hermes:
+    tags: [wiki, kiwix, systemone]
 ---
 
 # Wiki decision recommender

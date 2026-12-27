@@ -1,9 +1,11 @@
 ---
 name: nix-preflight-editor
-description: Precision editor and preflight syntax validator for Nix files. Verifies AST syntax with nix-instantiate --parse, inspects multi-anchor line context before edits, and guards against Nix multiline string delimiter ('') traps.
+description: "Pick me before editing a Nix file: it checks syntax with nix-instantiate --parse, inspects multi-anchor line context and guards against the Nix multiline string delimiter trap."
 version: 0.1.0
 platforms: [linux]
-tags: [nix, editor]
+metadata:
+  hermes:
+    tags: [nix, editor]
 ---
 
 # Nix preflight editor

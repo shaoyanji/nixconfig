@@ -1,6 +1,6 @@
 ---
 name: nix-module-sandboxing
-description: "Use when a hardened NixOS service writes files or runs a CLI. Check parent traversal, ProtectHome, ReadWritePaths and secret ownership with a systemd-run probe before deployment."
+description: "Pick me when a hardened NixOS service writes files or runs a CLI. Check parent traversal, ProtectHome, ReadWritePaths and secret ownership with a systemd-run probe before deployment."
 version: 0.1.0
 author: Shaoyan Ji (shaoyanji)
 license: MIT

@@ -1,6 +1,6 @@
 ---
 name: paradrop
-description: "Encrypted large-file drops to private GitHub repos (gh paradrop)."
+description: "Pick me when a large file must reach GitHub encrypted: gh paradrop chunks and encrypts it locally, uploads to a private repo, and keeps the key in a separate private repo."
 version: 0.1.0
 author: Shaoyan Ji (shaoyanji), Hermes Agent
 license: MIT

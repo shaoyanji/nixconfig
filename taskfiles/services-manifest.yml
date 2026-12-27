@@ -1,0 +1,57 @@
+version: "3"
+# Service deploy manifest wrappers. Every call goes through the fleet-mcp
+# `deploy` toolset on loopback (service_manifest, service_hash,
+# service_manifest_update, service_deploy); dry_run stays the default.
+
+tasks:
+  services:manifest:list:
+    desc: "List services declared in taskfiles/service-manifest.json via fleet-mcp service_manifest"
+    silent: true
+    cmds:
+      - python3 scripts/task/service-manifest-mcp.py service_manifest mode=list
+
+  services:manifest:diff:
+    desc: "Compare the service manifest with flake.lock and running units (drift only updates it)"
+    vars:
+      SERVICE: '{{.SERVICE | default ""}}'
+    silent: true
+    cmds:
+      - python3 scripts/task/service-manifest-mcp.py service_manifest mode=diff {{if .SERVICE}}service={{.SERVICE}}{{end}}
+
+  services:manifest:hash:
+    desc: "Compute the pinned rev/narHash or release sha256 for one manifest service without writing"
+    vars:
+      SERVICE: '{{.SERVICE | default ""}}'
+      SOURCE: '{{.SOURCE | default "flake"}}'
+      REF: '{{.REF | default ""}}'
+    requires:
+      vars: [SERVICE]
+    silent: true
+    cmds:
+      - python3 scripts/task/service-manifest-mcp.py service_hash service={{.SERVICE}} source={{.SOURCE}} {{if .REF}}ref={{.REF}}{{end}}
+
+  services:manifest:update:
+    desc: "Update one manifest service hash (DRY_RUN=true by default; DRY_RUN=false writes the manifest)"
+    vars:
+      SERVICE: '{{.SERVICE | default ""}}'
+      REF: '{{.REF | default ""}}'
+      DRY_RUN: '{{.DRY_RUN | default "true"}}'
+      UPDATE_FLAKE_LOCK: '{{.UPDATE_FLAKE_LOCK | default "false"}}'
+    requires:
+      vars: [SERVICE]
+    silent: true
+    cmds:
+      - python3 scripts/task/service-manifest-mcp.py service_manifest_update service={{.SERVICE}} dry_run={{.DRY_RUN}} update_flake_lock={{.UPDATE_FLAKE_LOCK}} {{if .REF}}ref={{.REF}}{{end}}
+
+  services:manifest:deploy:
+    desc: "Deploy ONE manifest service via service_deploy (DRY_RUN=true by default; needs CONFIRM=true to activate)"
+    vars:
+      SERVICE: '{{.SERVICE | default ""}}'
+      HOST: '{{.HOST | default ""}}'
+      DRY_RUN: '{{.DRY_RUN | default "true"}}'
+      CONFIRM: '{{.CONFIRM | default "false"}}'
+    requires:
+      vars: [SERVICE]
+    silent: true
+    cmds:
+      - python3 scripts/task/service-manifest-mcp.py service_deploy service={{.SERVICE}} dry_run={{.DRY_RUN}} confirm={{.CONFIRM}} {{if .HOST}}host={{.HOST}}{{end}}

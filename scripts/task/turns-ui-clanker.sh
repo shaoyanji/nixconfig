@@ -4,8 +4,8 @@
 # The pattern this exists to demonstrate: a public demo needs a reader that is
 # genuinely outside the fleet. `clanker` is that reader — an Instabox VM with no
 # tailnet, no xs token and no way to publish — and `templates/agent-shell` gives
-# it a real Chromium. The page under test is the public mount, so the demo also
-# proves the read-only posture: rows render, prompts do not.
+# it a real Chromium. The page under test is the tailnet mount, so the demo also
+# proves the Hermes reader renders the prompt form.
 #
 # Only one step is privileged: the post. It happens here, on delphi, where the
 # token lives, and only after the suite says it is watching (it prints
@@ -18,7 +18,7 @@
 set -euo pipefail
 
 ROOT=$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
-TARGET=${TARGET:-https://delphi.bountystash.com/turns/}
+TARGET=${TARGET:-https://delphi.cloudforest-kardashev.ts.net:8460/}
 BOX=${BOX:-clanker}
 TIMEOUT=${TIMEOUT:-900}
 WATCH_SECONDS=${WATCH_SECONDS:-180}

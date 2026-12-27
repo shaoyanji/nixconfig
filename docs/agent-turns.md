@@ -123,7 +123,7 @@ reader over this shim, so it adds no second store.
 ## Graph view
 
 `graph.html` is the same log as a picture instead of a list, beside the reader at
-`https://delphi.bountystash.com/turns/graph.html` and on the tailnet mount: time
+`https://delphi.cloudforest-kardashev.ts.net:8460/graph.html` on the tailnet mount: time
 runs left to right because the ledger is append-only, each agent gets a lane, and
 an edge joins two turns that share a `subject` (solid) or a `claim` (faint). The
 claim edge is the one worth looking for — it is where two agents touch the same

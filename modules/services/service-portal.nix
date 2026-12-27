@@ -632,6 +632,8 @@
     }) (builtins.attrNames cfg.telemetry.targets);
   });
 
+  systemUnit = u: builtins.hasAttr (lib.removeSuffix ".service" u) config.systemd.services;
+
   # Prefix test, not a regex: POSIX ERE rejected the bracket form of `[::1]`
   # at eval (measured on delphi, 2026-10-21), and a mount upstream is a literal
   # loopback URL in every case this registry will ever hold.
@@ -818,8 +820,8 @@ in {
       lib.mapAttrs' (n: m:
         lib.nameValuePair "tailscale-serve-${n}" {
           description = "Tailnet-only HTTPS front for ${m.title}";
-          after = ["tailscaled.service"] ++ m.requires;
-          wants = ["tailscaled.service"] ++ m.requires;
+          after = ["tailscaled.service"] ++ lib.filter systemUnit m.requires;
+          wants = ["tailscaled.service"] ++ lib.filter systemUnit m.requires;
           # `After=` is ordering, not readiness: at boot tailscaled is still
           # NoState, `tailscale serve` exits 1 exactly once, and the unit then
           # stays failed with no retry — every mount on delphi was down until a
@@ -927,7 +929,7 @@ in {
         message = "services.servicePortal.telemetry.targets: baseUrl must be loopback; the aggregator is not a LAN probe.";
       }
       {
-        assertion = builtins.all (m: builtins.all (u: builtins.hasAttr (lib.removeSuffix ".service" u) config.systemd.services) m.requires) (builtins.attrValues cfg.mounts);
+        assertion = builtins.all (m: builtins.all (u: systemUnit u || builtins.hasAttr (lib.removeSuffix ".service" u) config.systemd.user.services) m.requires) (builtins.attrValues cfg.mounts);
         message = "services.servicePortal.mounts: `requires` names a unit that does not exist on this host.";
       }
       {

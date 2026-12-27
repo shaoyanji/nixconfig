@@ -1506,6 +1506,16 @@ in {
           requires = ["anki-sync-server.service"];
           hideCard = true;
         };
+      }
+      // lib.optionalAttrs (lib.hasAttr "fleetMcp" config.services) {
+        fleet-mcp = {
+          port = 8470;
+          upstream = "http://127.0.0.1:${toString config.services.fleetMcp.port}";
+          title = "Fleet MCP";
+          description = "The fleet as MCP tools: hosts, services, gates, leases and agent turns.";
+          requires = ["fleet-mcp.service"];
+          hideCard = true;
+        };
       };
     entries.gatus = {
       title = "Fleet monitors (external vantage)";

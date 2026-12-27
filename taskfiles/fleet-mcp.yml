@@ -6,7 +6,7 @@ version: "3"
 #   env     sops secrets fleet-mcp-token (modules/secrets.yaml), agent-turns-token,
 #           appflow-board-bearer rendered to /run/secrets/rendered/fleet-mcp.env
 #           (never argv, never the store)
-#   edges   tailnet: tailscale serve --https=8470 → 127.0.0.1:8108 (no token)
+#   edges   tailnet: servicePortal.mounts.fleet-mcp → tailscale-serve-fleet-mcp (:8470 → 127.0.0.1:8108, no token)
 #           public:  fleet.bountystash.com Cloudflare Tunnel → 127.0.0.1:8108 (token)
 #
 # The unit and binary come from the nixconfig switch; this task removes the old

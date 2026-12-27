@@ -6,14 +6,13 @@
 # turn announcing itself. This script asserts all of them against a real
 # Chromium through `agent-browser`, and prints one PASS/FAIL line per check.
 #
-# It is deliberately host-agnostic: the same file runs on delphi against a
-# loopback port, and inside `templates/agent-shell` on clanker against the
-# public mount — which is the demo that matters, because that box has no
-# tailnet, no token and no way to prompt.
+# It is deliberately host-agnostic: the same file runs on delphi against the
+# tailnet mount or a loopback port, and inside `templates/agent-shell` on any
+# host with `agent-browser` on PATH.
 #
 # Env:
-#   TARGET=          URL (default https://delphi.bountystash.com/turns/)
-#   PROMPTS=         absent (default, the public reader) | present (tailnet mount)
+#   TARGET=          URL (default https://delphi.cloudforest-kardashev.ts.net:8460/)
+#   PROMPTS=         present (default, the tailnet reader) | absent (read-only reader)
 #   WATCH=0          skip the toast phase (it needs a POST from a host with a token)
 #   WATCH_SECONDS=   how long that phase waits (default 180)
 #   EXPECT_SUBJECT=  subject the orchestrator posts (default nixconfig:turns-ui)
@@ -25,8 +24,8 @@
 # Exit: 0 every check passed · 1 at least one failed · 2 preflight
 set -uo pipefail
 
-TARGET=${TARGET:-https://delphi.bountystash.com/turns/}
-PROMPTS=${PROMPTS:-absent}
+TARGET=${TARGET:-https://delphi.cloudforest-kardashev.ts.net:8460/}
+PROMPTS=${PROMPTS:-present}
 WATCH=${WATCH:-1}
 WATCH_SECONDS=${WATCH_SECONDS:-180}
 EXPECT_SUBJECT=${EXPECT_SUBJECT:-nixconfig:turns-ui}

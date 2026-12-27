@@ -1,29 +1,26 @@
 #!/usr/bin/env bash
 # turns-live-demo.sh — publish one turn to the xs store and prove it reaches an
-# open browser on the public surface, with no tailnet and no funnel.
+# open browser on the live surface, with no funnel.
 #
-# The public mount is `https://delphi.bountystash.com/turns/`: nginx proxies a
-# second turns-dashboard reader that runs `-read-only` and has no Hermes. That is
-# why this can be a public page at all — the row carries no prompt form and
-# `POST /api/prompt` answers 403 there, so a stranger can read the log and cannot
-# spend an agent turn.
+# The live surface is the tailnet mount `https://delphi.cloudforest-kardashev.ts.net:8460/`:
+# the turns-dashboard reader with Hermes behind each row's prompt form.
 #
 # What this proves, in one run:
-#   posture   the public mount serves rows and carries no prompt form
+#   posture   the tailnet mount serves rows and carries the prompt form
 #   live      the page's stream is connected before the post
 #   publish   one turn posted through scripts/task/xs-turn-post.sh, the publisher
 #             agents use — one POST, no rebuild, no deploy
-#   push      the frame arrives on the public stream AND the row appears in the
+#   push      the frame arrives on the stream AND the row appears in the
 #             open page while a window marker set before the post survives (a
 #             page that navigated would have cleared it)
 #
 # Task: agents:xs:demo · host: delphi (the shim and the store live there)
-# Exit: 0 push proved on the public mount · 1 the row never arrived ·
+# Exit: 0 push proved on the tailnet mount · 1 the row never arrived ·
 #       2 preflight, nothing was posted
 set -euo pipefail
 
 ROOT=$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
-PUBLIC=${PUBLIC_URL:-https://delphi.bountystash.com/turns/}
+PUBLIC=${PUBLIC_URL:-https://delphi.cloudforest-kardashev.ts.net:8460/}
 SHIM=${SHIM:-http://127.0.0.1:8093}
 TOKEN_FILE=${TOKEN_FILE:-/run/secrets/agent-turns-token-dashboard}
 STATE=${XDG_STATE_HOME:-$HOME/.local/state}/agent-turns/demo
@@ -73,18 +70,15 @@ preflight() {
   [ -r "$TOKEN_FILE" ] || die 2 "cannot read $TOKEN_FILE, the dashboard's own token"
 
   code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$PUBLIC" || true)
-  [ "$code" = 200 ] || die 2 "the public mount $PUBLIC answered ${code:-nothing}"
+  [ "$code" = 200 ] || die 2 "the tailnet mount $PUBLIC answered ${code:-nothing}"
 
   mkdir -p "$STATE"
   curl -sN --max-time 15 "${PUBLIC%/}/api/stream" >"$STATE/page.txt" 2>/dev/null || true
-  grep -q 'id="turn-' "$STATE/page.txt" || die 2 "the public mount served an empty log — nothing to demonstrate against"
-  # The posture check, and it has to be the rendered page: probing /api/prompt
-  # would be spent on the tailnet unit, where a valid body starts a real agent
-  # turn. A read-only reader never renders the form.
-  if grep -q 'class="ask"' "$STATE/page.txt"; then
-    die 2 "the public mount renders a prompt form — that reader is not -read-only, and a public page must not be able to prompt"
+  grep -q 'id="turn-' "$STATE/page.txt" || die 2 "the tailnet mount served an empty log — nothing to demonstrate against"
+  if ! grep -q 'class="ask"' "$STATE/page.txt"; then
+    die 2 "the tailnet mount renders no prompt form — this is not the Hermes reader"
   fi
-  say posture "$PUBLIC: rows, no prompt form (read-only reader)"
+  say posture "$PUBLIC: rows, prompt form present (Hermes reader)"
 }
 
 run() {
@@ -123,13 +117,13 @@ run() {
 
   say publish "nixconfig:turns-demo ($run_id) id $uuid"
   SUBJECT=nixconfig:turns-demo \
-    ACTION="Public live demo $run_id: one turn posted to the store while $PUBLIC was open, and watched arriving there without a reload" \
-    RATIONALE="The cheap publish path: the same shim POST agents:xs:post makes, with no rebuild in it. The mount is the read-only reader, so the public page cannot start an agent turn." \
+    ACTION="Live demo $run_id: one turn posted to the store while $PUBLIC was open, and watched arriving there without a reload" \
+    RATIONALE="The cheap publish path: the same shim POST agents:xs:post makes, with no rebuild in it." \
     OUTCOME=done SOURCE=turns-demo ID="$uuid" XS_TURNS_URL="$SHIM" \
     bash "$ROOT/scripts/task/xs-turn-post.sh" || die 1 "the publisher failed; nothing was demonstrated"
 
   wait_for "$STATE/stream.txt" "turn-$uuid" 20 ||
-    die 1 "the public stream never carried turn-$uuid (see $STATE/stream.txt)"
+    die 1 "the stream never carried turn-$uuid (see $STATE/stream.txt)"
   say stream "frame turn-$uuid arrived through ${PUBLIC%/}/api/stream"
 
   if [ "${filled:-0}" = 1 ]; then
@@ -147,7 +141,7 @@ run() {
     ab screenshot "$STATE/shot.png" >/dev/null 2>&1 || true
   fi
 
-  say result "PASS — one POST reached an open browser on the public mount, and nothing was rebuilt"
+  say result "PASS — one POST reached an open browser on the tailnet mount, and nothing was rebuilt"
 }
 
 run

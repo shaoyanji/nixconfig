@@ -531,14 +531,14 @@ tasks:
       - bash scripts/task/xs-turn-post.sh
 
   agents:xs:demo:
-    desc: "Prove publish -> live push on the public mount: one real turn posted, the row asserted in an open browser, no funnel and no rebuild"
+    desc: "Prove publish -> live push on the tailnet mount: one real turn posted, the row asserted in an open browser, no funnel and no rebuild"
     summary: >
-      The cheap end-to-end proof on delphi. The public mount
-      `https://delphi.bountystash.com/turns/` proxies a read-only reader, so it
-      renders rows and no prompt form; this asserts that posture, opens the page,
+      The cheap end-to-end proof on delphi. The tailnet mount
+      `https://delphi.cloudforest-kardashev.ts.net:8460/` serves the Hermes reader,
+      so it renders rows and the prompt form; this asserts that posture, opens the page,
       posts one turn through the publisher agents use, and requires the row in the
       open page while a window marker set before the post survives, plus the frame
-      on the public stream. No rebuild, no exposure for the run. PUBLIC_URL=,
+      on the stream. No rebuild, no exposure for the run. PUBLIC_URL=,
       BROWSER=0, AGENT_BROWSER=. Exit 0 = push proved, 1 = the row never arrived,
       2 = preflight (nothing was posted).
     env:
@@ -548,10 +548,10 @@ tasks:
       - bash scripts/task/turns-live-demo.sh
 
   agents:xs:suite:
-    desc: "Full browser suite for the turns dashboard, run on clanker against the public mount (the live-demo pattern)"
+    desc: "Full browser suite for the turns dashboard, run on clanker against the tailnet mount (the live-demo pattern)"
     summary: >
-      The page is the public mount and the browser is a host outside the fleet:
-      clanker, through `templates/agent-shell`, with no tailnet and no token.
+      The page is the tailnet mount and the browser is a host outside the fleet:
+      clanker, through `templates/agent-shell`, with no token.
       Only the post is privileged, and it happens here when the suite prints
       `PHASE toast-watch` — so the toast is proved on a reader that could not
       have caused it. Covers posture, movement, the key list, the finder, `?q=`

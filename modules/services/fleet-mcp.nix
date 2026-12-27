@@ -14,6 +14,11 @@
 in {
   options.services.fleetMcp = {
     enable = lib.mkEnableOption "fleet-mcp (the nixconfig fleet MCP server) as a user systemd unit";
+    port = lib.mkOption {
+      type = lib.types.port;
+      default = 8108;
+      description = "Loopback port for fleet-mcp.";
+    };
     powerEnabled = lib.mkEnableOption "real power execution (fleet_wake / fleet_shutdown) through the frieren relay";
     sandboxHosts = lib.mkOption {
       type = lib.types.listOf lib.types.str;
@@ -62,7 +67,7 @@ in {
         ExecStart = "${package}/bin/fleet-mcp";
         EnvironmentFile = config.sops.templates."fleet-mcp.env".path;
         Environment = [
-          "PORT=8108"
+          "PORT=${toString cfg.port}"
           "NIXCONFIG_DIR=${home}/Documents/nixconfig"
           "PUBLIC_URL=https://fleet.bountystash.com"
           "TAILNET_URL=https://delphi.cloudforest-kardashev.ts.net:8470"

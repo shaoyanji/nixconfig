@@ -19,9 +19,9 @@ the fleet being down — it is this box being outside it. The public door is
 `delphi.bountystash.com`: use it. When a task assumes the tailnet, report the
 assumption rather than substituting a host that happens to answer.
 
-The agent-turn log is public and read-only at
-`https://delphi.bountystash.com/turns/` — `curl -sN …/turns/api/stream` for the
-wire, `agent-browser open` for the page. Reading it is free. Publishing a turn
+The agent-turn log is readable at
+`https://delphi.cloudforest-kardashev.ts.net:8460/` (tailnet only) —
+`curl -sN …/api/stream` for the wire, `agent-browser open` for the page. Reading it is free. Publishing a turn
 needs the xs token, which this VM must not hold: hand the summary back to the
 caller, or post it from a host that already owns the token.
 

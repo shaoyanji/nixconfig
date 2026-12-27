@@ -1,6 +1,6 @@
 # A2A coding-handoff worker
 
-A small A2A v1.0 peer that takes one kind of task, a coding handoff, and starts a coding agent for it. It is not a Hermes gateway: Hermes has no per-peer toolsets, so a peer that reaches it gets the full agent. The worker is a deterministic stdlib Python server, `scripts/a2a-worker/a2a_worker.py`, with no LLM turn in the request path.
+A small A2A v1.0 peer that takes one kind of task, a coding handoff, and starts a coding agent for it. It is not a Hermes gateway: Hermes has no per-peer toolsets, so a peer that reaches it gets the full agent. Operator steps, upstream findings, probe scorecard and the vera and clanker design are in `docs/ops/a2a-workers.md`. The worker is a deterministic stdlib Python server, `scripts/a2a-worker/a2a_worker.py`, with no LLM turn in the request path.
 
 ## Contract
 

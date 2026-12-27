@@ -196,6 +196,10 @@ includes:
     taskfile: taskfiles/services-core.yml
     dir: .
     flatten: true
+  services-manifest:
+    taskfile: taskfiles/services-manifest.yml
+    dir: .
+    flatten: true
   services-legacy:
     taskfile: taskfiles/services-legacy.yml
     dir: .

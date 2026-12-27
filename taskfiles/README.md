@@ -67,9 +67,11 @@ Quick reference to who owns each taskfile and where to go for lifecycle, deploym
 - `taskfiles/vox.yml` – vox explainer layer (`vox:*`) with its three model roles, optional engines, and doctor/battery checks; pinned in `flake/cli.nix`
 - `taskfiles/services-core.yml` – canonical `services:*` wrappers routed to `infra:*`
 - `taskfiles/services-legacy.yml` – deprecated wildcard aliases (`switch:*`, `boot:*`)
+- `taskfiles/services-manifest.yml` – deploy manifest wrappers (`services:manifest:list|diff|hash|update|deploy`) over the fleet-mcp `deploy` toolset (dry_run default)
 
 ## Truth boundaries
 - `taskfiles/site-manifest.json` is the site/static deployment metadata source; query it through `scripts/task/site-target.sh` or `dev:site:*` wrappers.
+- `taskfiles/service-manifest.json` is the deployable-service manifest (declared flake rev/narHash and GitHub-release sha256); query it through `services:manifest:*` or the fleet-mcp `deploy` toolset.
 - `lib/docs.nix` owns every generated doc page and the docs-tree layout: pages come from the compiled `.#inventory` and `modules.toml`, and `nix build .#artifacts.docs` is the ONLY copy (nothing generated is committed). The rendered site is `lib/aki-site.nix` (`task docs:site`), whose navigation is compiled from the knowledge graph.
 - `scripts/task/*` are helper implementations only.
 - `AGENTS.md` and `.agents/*` document routing/guidance; they do not execute.

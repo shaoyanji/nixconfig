@@ -57,10 +57,11 @@ outside this log). No writes.
 - `ops:memory:distill` — hygiene dry-run (supersession, distillation, decay)
 - `ops:memory:contradictions` — contradictions only (`MODE=contradictions`)
 - `ops:memory:regression` — `checks:fleet-memory:test` + `checks:fleet-memory-hygiene:test`
-- Weekly self-report: `ops:memory:report`
-
-Scheduling is left to the operator's cron plane; no recurring job was created
-in this phase.
+- Weekly self-report: `ops:memory:report`. **Scheduled**: cron job
+`fleet-memory-weekly` (`c824372447dd`, `every monday 9am` Europe/Berlin,
+`no_agent`, `deliver: local`, script `~/.hermes/scripts/fleet-memory-weekly.sh`
+→ `scripts/task/fleet-memory-weekly.sh` in repo). Next fire 2026-12-28 09:00 CET;
+the digest runs report, contradictions, regression and drills with zero LLM cost.
 
 ## Failure drills (KNOWN, `task ops:memory:drills`)
 

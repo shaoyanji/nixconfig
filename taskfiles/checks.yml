@@ -91,6 +91,7 @@ tasks:
       - task: checks:pane-send:test
       - task: checks:hermes-env-sync:test
       - task: checks:a2a-probe:test
+      - task: checks:a2a-worker:test
       - task: checks:pane-redact:test
       - task: checks:pane-watch:test
       - task: checks:fleetpane:test
@@ -1983,6 +1984,16 @@ tasks:
       --max-time and that no token reaches output or argv.
     cmds:
       - timeout 120 bash tests/a2a-probe/run.sh
+
+  checks:a2a-worker:test:
+    desc: "Regression fixture for the A2A coding-handoff worker (real server, real git worktree, stub tmux)"
+    summary: >
+      Starts a2a_worker.py on a loopback port: public card with one skill, 401
+      on a bad bearer, version and method refusals, envelope refusals, ack
+      with one worktree and one xs claim, dedupe also after a restart, shell
+      metacharacters never run, and the a2a-probe passes against it.
+    cmds:
+      - timeout 120 bash tests/a2a-worker/run.sh
 
   checks:pane-nudge:test:
     desc: "Regression fixture for pane-nudge (tmux-driving contract, line shape, input validation)"

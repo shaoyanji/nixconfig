@@ -70,7 +70,7 @@ Order matters. Run them from delphi unless noted; never paste a token in chat or
    `sops -d modules/secrets.yaml | yq -r '.["agent-turns-token-hoody"]' | task hoody:ssh -- 'umask 077; cat > /root/xs-token'`.
    `hoody:ssh` is documented to answer "permission denied" until 2027-01-01 (see its summary), so use the Hoody console if it does.
 3. `A2A_PAIR_TOKEN_HOODY` already exists in the shared blob (commit `18416a72`). Read it from the rendered Hermes env on delphi and send it the same way, so hoody ends up holding `A2A_WORKER_TOKENS=librarian:<token>` and `AGENT_TURNS_TOKEN=<token>` in `/etc/a2a-worker/env` (root, mode 0600). `librarian` is the caller name the worker records.
-4. On hoody, as root, from a nixconfig checkout: `bash scripts/a2a-worker/install.sh`, write the env file, then `systemctl daemon-reload && systemctl enable --now a2a-worker`. List the repos in `A2A_WORKER_REPOS` and their paths in `ReadWritePaths`.
+4. On hoody, as root, from a nixconfig checkout: `bash scripts/a2a-worker/install.sh`, write the env file, then `systemctl daemon-reload && systemctl enable --now a2a-worker`. List the repos in `A2A_WORKER_REPOS` and their paths in `ReadWritePaths`, each with a `-` prefix (`ReadWritePaths=-/srv/repo`) so a missing path does not stop the unit.
 5. Switch frieren and delphi so the `peerName` change applies. `hermes-env-sync` runs at activation; run `bash scripts/task/hermes-env-sync.sh` by hand if `~/.hermes/.env` still has a hoody entry, then restart the gateway.
 6. `task agents:a2a:probe PEER=hoody-twin`. All applicable checks should PASS. Then add `probe_repo` (a throwaway repo in `A2A_WORKER_REPOS`) to the hoody row of `scripts/task/a2a-peers.toml` and run once with `HANDOFF=1`. That starts a real agent.
 

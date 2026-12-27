@@ -65,7 +65,7 @@ cat >"$etc/env.example" <<'ENV'
 A2A_WORKER_TOKENS=
 # The worker's own xs turn token (turns it posts and the agent's report helper posts).
 AGENT_TURNS_TOKEN=
-# Repos a task may name, name=/absolute/path comma separated. Add each path to ReadWritePaths.
+# Repos a task may name, name=/absolute/path comma separated. Add each path to ReadWritePaths as -/path.
 A2A_WORKER_REPOS=
 # Optional: restrict lanes, override the agent command words.
 #A2A_WORKER_LANES=
@@ -99,7 +99,7 @@ NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true
 PrivateTmp=true
-ReadWritePaths=/var/lib/a2a-worker
+ReadWritePaths=-/var/lib/a2a-worker
 
 [Install]
 WantedBy=multi-user.target
@@ -109,4 +109,4 @@ chmod 0644 "$unit_dir/a2a-worker.service"
 if [ "$files_only" = 0 ]; then
   install -d -m 0700 -o a2a -g a2a /var/lib/a2a-worker/state /var/lib/a2a-worker/tmux
 fi
-printf 'install: done. Next: write %s/env, add repo paths to ReadWritePaths, then systemctl daemon-reload && systemctl enable --now a2a-worker\n' "$etc"
+printf 'install: done. Next: write %s/env, add repo paths to ReadWritePaths (with a - prefix), then systemctl daemon-reload && systemctl enable --now a2a-worker\n' "$etc"

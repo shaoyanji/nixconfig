@@ -46,9 +46,10 @@ in {
       description = "Worktrees, briefs and the dedupe store; %S is the user state dir.";
     };
     environmentFile = lib.mkOption {
-      type = lib.types.nullOr lib.types.path;
+      type = lib.types.nullOr lib.types.str;
       default = null;
-      description = "Path of a file holding A2A_WORKER_TOKENS and AGENT_TURNS_TOKEN; never the values.";
+      example = "%h/.config/a2a-worker/worker.env";
+      description = "Absolute runtime path (outside the Nix store) of a file holding A2A_WORKER_TOKENS and AGENT_TURNS_TOKEN; never the values. A string, so the file is not copied into the store.";
     };
     xsUrl = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
@@ -68,6 +69,10 @@ in {
         assertion = cfg.environmentFile != null && cfg.repos != {};
         message = "programs.a2a-worker needs environmentFile (tokens) and at least one repo.";
       }
+      {
+        assertion = cfg.environmentFile == null || (lib.hasPrefix "/" cfg.environmentFile && !(lib.hasPrefix "/nix/store" cfg.environmentFile));
+        message = "programs.a2a-worker.environmentFile must be an absolute runtime path outside /nix/store.";
+      }
     ];
 
     systemd.user.services.a2a-worker = {
@@ -77,7 +82,7 @@ in {
       };
       Service = {
         ExecStart = "${pkgs.python3}/bin/python3 ${src}/a2a_worker.py";
-        EnvironmentFile = toString cfg.environmentFile;
+        EnvironmentFile = cfg.environmentFile;
         Environment =
           [
             "PATH=${agentPath}:%h/.nix-profile/bin"
@@ -99,7 +104,7 @@ in {
         NoNewPrivileges = true;
         ProtectSystem = "strict";
         PrivateTmp = true;
-        ReadWritePaths = [cfg.stateDir "%t" "%h/.config" "%h/.local" "%h/.cache"] ++ lib.attrValues cfg.repos;
+        ReadWritePaths = ["-${cfg.stateDir}" "%t" "%h/.config" "%h/.local" "%h/.cache"] ++ map (p: "-${p}") (lib.attrValues cfg.repos);
       };
       Install.WantedBy = ["default.target"];
     };

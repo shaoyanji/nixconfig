@@ -1592,7 +1592,7 @@ in {
     a2a = {
       enable = true;
       servePort = 8475;
-      peerName = "frieren";
+      peerName = "frieren,hoody-twin";
     };
   };
 

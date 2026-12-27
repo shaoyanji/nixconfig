@@ -400,6 +400,11 @@ a2a_agents:
     auth:
       type: bearer
       token: ${A2A_PEER_TOKEN}
+  hoody-twin:
+    url: http://100.103.100.122:9900
+    auth:
+      type: bearer
+      token: ${A2A_PAIR_TOKEN_HOODY}
 platform_toolsets:
   cli:
     - hermes-cli

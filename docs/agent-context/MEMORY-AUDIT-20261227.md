@@ -14,7 +14,7 @@ Reproduce: `task agents:xs:list LIVE=1`, `nix eval --json .#memoryLayers`,
 | xs turns | 200 visible events (2026-12-27 04:25–21:41 UTC), 73 distinct subjects | `task agents:xs:post` | `task agents:xs:list` → `/v1/events` | newest per subject = live | single memory bus | HTTP read model hard-caps `scanned=200`; `limit=500` and `offset=200` ignored; older events only in `/var/lib/xs-agent-turns` (root) | ~0 |
 | notes (`agent.notes`) | 373 design notes (489 KB, `lib/agent-notes/notes.json`, pin `644426ae`, generated 2026-12-26) | `task ops:notes:add` (xs topic) | `task ops:notes:near`, `ops:notes:lineage` | daily snapshot | design intent, never event memory | snapshot drift vs live xs topic | ~0 |
 | qdrant-fleet | 27,205 points: email archive (majority), vault zettels (`note:`, 302 state refs), nixconfig docs (`nixconfig:`, 141 state refs) | `qdrant-fleet.py sync` (content hash) | `qdrant-fleet.py ask` | incremental | index only | 384d MiniLM cloud inference; no xs turns, design notes or git commits indexed; cloud dependency | 0 (free tier) |
-| kg | `.#knowledgeGraph` structural edges | nix evaluation | `task ops:kg:*` | commit-time | structure only | no prose or events | ~0 |
+| kg | `.#knowledgeGraph` structural edges | nix evaluation | `task ops:kg` | commit-time | structure only | no prose or events | ~0 |
 | qmd | prose index over docs + code | — | `qmd` | — | search hits | **MISSING** on delphi (`command -v qmd` fails) | n/a |
 | vault | Obsidian-Git-Sync zettels | read-only | path `/Volumes/data/Obsidian-Git-Sync` | — | personal prose | **ABSENT** on delphi | n/a |
 | deep consult | mem0 + supermemory REST | read-only | keys in `~/.config/hermes/hermes.env` | — | advisory | unverified reachability this phase | — |

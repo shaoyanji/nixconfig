@@ -92,6 +92,7 @@ tasks:
       - task: checks:hermes-env-sync:test
       - task: checks:a2a-probe:test
       - task: checks:a2a-worker:test
+      - task: checks:a2a-wake-send:test
       - task: checks:pane-redact:test
       - task: checks:pane-watch:test
       - task: checks:fleetpane:test
@@ -1994,6 +1995,15 @@ tasks:
       metacharacters never run, and the a2a-probe passes against it.
     cmds:
       - timeout 120 bash tests/a2a-worker/run.sh
+
+  checks:a2a-wake-send:test:
+    desc: "Regression fixture for a2a-wake-send (stub instabox and curl, bounded card check)"
+    summary: >
+      Wake runs before any curl, the card check carries --max-time and a
+      fixed retry count, the token never reaches argv, and exit codes 2 to 5
+      name usage, wake, card and POST failures.
+    cmds:
+      - timeout 120 bash tests/a2a-wake-send/run.sh
 
   checks:pane-nudge:test:
     desc: "Regression fixture for pane-nudge (tmux-driving contract, line shape, input validation)"

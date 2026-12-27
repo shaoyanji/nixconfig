@@ -8,6 +8,15 @@
 # taking the diff (nothing else changed). Next hermes that bumps the schema:
 # `cp config.yaml /tmp/hh/config.yaml && HERMES_HOME=/tmp/hh hermes doctor
 # --fix && diff -u config.yaml /tmp/hh/config.yaml`.
+#
+# This file is SEEDED to ~/.hermes/config.yaml as a copy, not linked (see
+# modules/user/ai/hermes-user.nix, hermesPersonaSymlinks). The seed runs only
+# when the live file is missing or a symlink, so an edit here does not reach a
+# host that already has a regular file. Hermes itself (the gateway, the
+# `_config_version` migrator, `hermes doctor --fix`) may also rewrite the live
+# copy. `task checks:hermes` compares approvals.deny and command_allowlist of
+# the live file against this one; the sync steps are in
+# docs/hermes-autonomy-runbook.md.
 terminal:
   backend: local
   timeout: 180
@@ -449,12 +458,17 @@ _config_version: 59
 # a plain process rather than a gateway tool shell.
 #
 # Power, wake and deploy commands are operator-only (unauthorized night wakes of
-# eisen). The globs below are prefix matches, so `bash -c '...'` evades them while
-# `command_allowlist` keeps shell -c approved; scripts/task/lib/agent-gate.sh
-# (TTY + HERMES_SUPERVISED_CHILD + AGENT_SESSION + quiet hours) is the second
-# barrier, and the gated scripts carry the same check. The monthly qmd timer is
-# exempt through AGENT_GATE_UNIT=qmd-eisen-embed-sync in its unit Environment; an
-# agent could set that variable itself, hence the `*AGENT_GATE_UNIT=*` rule.
+# eisen). The globs below are prefix matches, so `bash -c '...'` evades them.
+# command_allowlist used to pre-approve four shell-wrapper patterns (-c/-lc
+# flag, -e/-c flag, two heredocs), which made that evasion silent; those four
+# were removed, so a wrapped command now takes whatever path Hermes gives an
+# unlisted command (an approval prompt for a person; how a cron or gateway turn
+# with no one to answer behaves is not verified in this repo). The three kept
+# entries are unchanged. scripts/task/lib/agent-gate.sh (TTY +
+# HERMES_SUPERVISED_CHILD + AGENT_SESSION + quiet hours) is the second barrier,
+# and the gated scripts carry the same check. The monthly qmd timer is exempt
+# through AGENT_GATE_UNIT=qmd-eisen-embed-sync in its unit Environment; an agent
+# could set that variable itself, hence the `*AGENT_GATE_UNIT=*` rule.
 # Same-user raw magic-packet senders need no script, so only these globs stop them.
 # Runbook: docs/hermes-autonomy-runbook.md
 approvals:
@@ -489,10 +503,6 @@ approvals:
 command_allowlist:
   - delete in root path
   - execute_code
-  - script execution via -e/-c flag
-  - script execution via heredoc
-  - shell command via -c/-lc flag
-  - shell execution via heredoc
   - upload a secret or credential file via curl/wget (possible exfiltration)
 memory:
   write_approval: true

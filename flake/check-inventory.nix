@@ -163,6 +163,7 @@
     "checks:live-leg" = "leaf";
     "checks:pre-push:test" = "leaf";
     "checks:agent-gate:test" = "leaf";
+    "checks:hermes:test" = "leaf";
     "checks:agents-tmux:test" = "leaf";
     "checks:pane-nudge:test" = "leaf";
     "checks:pane-send:test" = "leaf";

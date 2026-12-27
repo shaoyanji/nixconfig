@@ -85,6 +85,7 @@ tasks:
       - task: checks:units:home:test
       - task: checks:pane-backoff:test
       - task: checks:agent-gate:test
+      - task: checks:hermes:test
       - task: checks:agents-tmux:test
       - task: checks:pane-nudge:test
       - task: checks:pane-send:test
@@ -1931,6 +1932,17 @@ tasks:
       command. The clock and TTY seams are inert without AGENT_GATE_TEST=1.
     cmds:
       - bash tests/agent-gate/run.sh
+
+  checks:hermes:test:
+    desc: "Regression fixture for the hermes-check paused-cron allowlist (paused-ok file, HERMES_CHECK_PAUSED_OK)"
+    summary: >
+      Pins the cron section of scripts/task/hermes-check.sh under a fake HOME: an
+      unlisted paused job fails and cites `hermes cron resume`, ids and names in
+      ~/.config/hermes/paused-ok or HERMES_CHECK_PAUSED_OK are reported as paused
+      on purpose, comments and partial ids allow nothing, and one listed job does
+      not excuse another. Needs jq.
+    cmds:
+      - bash tests/hermes-check/run.sh
 
   checks:agents-tmux:test:
     desc: "Regression fixture for agents-tmux (all-session list, SESSION=, name collisions, socket dir, roster-host guard)"

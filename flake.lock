@@ -24,11 +24,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798183053,
-        "narHash": "sha256-H++AJkoWb17QNeFrICumtXMa3w9ONj8QIfL/SBGeArA=",
+        "lastModified": 1798357040,
+        "narHash": "sha256-nUPvRM4kIUCKHY9zZS+8Ocv6F0h90j3ylVK5wRM5koE=",
         "owner": "shaoyanji",
         "repo": "bountystash",
-        "rev": "17f9112e3864f1e767fb4a8d082632d0182737da",
+        "rev": "57bc193ab5fd8c8ed91ebf6b2013307afd92ba70",
         "type": "github"
       },
       "original": {

@@ -292,6 +292,7 @@ in {
     self.modules."net.dns.tailnet-address"
     self.modules."services.agent-turns"
     self.modules."services.appflow-board"
+    self.modules."services.bountystash"
     self.modules."services.dsh-web"
     self.modules."services.dsh-free-models"
     self.modules."services.fleet-monitors"
@@ -315,6 +316,12 @@ in {
   # --- YouTube relay: fetch where the peering is good, serve over the tailnet ---
   # Why, and what is unproven (the home-side figure was measured under saturation): docs/media-relay.md.
   services.media-relay.enable = true;
+
+  services.bountystash = {
+    enable = true;
+    domain = "app.bountystash.com";
+    webPort = 3000;
+  };
 
   # The bucket half: `→ R2` on the page, playback from the edge (docs/media-relay.md)
   services.media-relay.r2.enable = true;
@@ -659,6 +666,13 @@ in {
           "[BODY].ok == true"
           "[BODY].remote_count > 0"
         ];
+      }
+      {
+        name = "bountystash app";
+        url = "https://app.bountystash.com/healthz";
+        group = "delphi";
+        interval = "2m";
+        conditions = ["[STATUS] == 200"];
       }
       # Two of frieren's checks no probe can carry: the Steam cache binds loopback only (`/__health` on
       # 127.0.0.1:8081, no exposure, no vhost), and the resolver check names 10.99.0.53 — the failover address

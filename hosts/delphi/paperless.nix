@@ -42,7 +42,7 @@ in {
       PAPERLESS_TIKA_ENABLED = true;
       PAPERLESS_TIKA_ENDPOINT = "http://127.0.0.1:9998";
       PAPERLESS_GOTENBERG_ENABLED = true;
-      PAPERLESS_GOTENBERG_ENDPOINT = "http://127.0.0.1:3000";
+      PAPERLESS_GOTENBERG_ENDPOINT = "http://127.0.0.1:3005";
     };
   };
 
@@ -78,6 +78,7 @@ in {
   # route nothing calls.
   services.gotenberg = {
     enable = true;
+    port = 3005;
     # flake/module-sets.nix cachePkgs pin — a branch tip ahead of hydra compiles for hours.
     libreoffice.package = cachePkgs.libreoffice-unwrapped;
     chromium = {

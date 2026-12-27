@@ -17,19 +17,49 @@ Option (b): `hoody-twin` is out of `peerName` on frieren (`hosts/frieren/configu
 
 Trade-off: frieren and delphi keep the `hermes-cli` toolset for each other, so a holder of the pair token has a full shell there. A minimal `a2a` toolset would remove that, and it would also stop the librarian handing tasks to its partner. Residual risk accepted: the pair token is the fleet's trust root for those two hosts.
 
+## Security boundary
+
+A holder of a worker bearer token gets agent-level execution on the worker host as the worker user. The worker process itself runs no caller-chosen command: request fields pass strict patterns and reach `git`, `launch.sh` and the xs poster as argv lists. But the point of the product is that the brief is read by a coding agent started with `--trust-agents`, and that agent can run commands, read that user's files and credentials, and post xs turns with the worker's xs token. So the token is a shell-equivalent credential for the worker user. Treat it that way: tailnet-only bind, a dedicated unprivileged user, repos that hold nothing secret, and a token that is rotated if it leaks.
+
+Mitigations in the worker, none of which is a sandbox:
+
+- The brief is written to a 0600 file after control characters (ESC, CR, other C0 and C1 codes) are stripped. The pane receives one line, sent as a bracketed paste, that names the file. A brief cannot submit extra lines or inject terminal sequences into the TUI.
+- A caller can name any ref in an allowlisted repo as `base`, including unmerged branches.
+- The tmux server keeps the environment of its first launch, including `AGENT_TURNS_TOKEN`, until it restarts, so a rotated xs token reaches new tasks only after `tmux kill-server` for the `a2a` user.
+
+The bearer `A2A_PAIR_TOKEN_HOODY` is the one in the shared Hermes env blob on delphi and frieren, so every Hermes agent turn there can call the worker. Phase 1 protects the librarians from hoody, not hoody from the librarians' agents.
+
+## Worker behavior notes
+
+- Task states: a new subject is stored as submitted (`state=launching`) and finalized to working once the agent is started, or to failed. A duplicate that arrives during the launch gets the submitted ack with the same task id. A failed subject can be retried; its worktree and branch are removed on failure, and a retry after a crash reuses a leftover worktree. A record left launching by a crash is marked failed at the next start.
+- Launches in one lane run one after the other, so two first tasks in a lane cannot both create the tmux session.
+- `GetTask` never leaves working. Completion arrives only as an xs turn through `report.sh`.
+- A repeated subject returns the first task's ack even if the second envelope differs in repo, base or brief.
+- `A2A_WORKER_LANES` set to a list with no valid lane name stops the worker at start. Invalid entries in a list that also has valid ones are dropped.
+
 Why a purpose-built worker and not a locked-down Hermes: Hermes has no per-peer toolsets, an inbound turn is an LLM turn (nondeterministic ack, provider secrets, 3 GiB of RAM on hoody), and the client needs only a card GET and `SendMessage`. The worker holds one A2A bearer token and its own xs token.
 
 ## Probe scorecard
 
-`task agents:a2a:probe PEER=<name> [FORMAT=json|toon] [HANDOFF=1]` prints one row per peer. Checks: `card`, `bad_token` (401 or 403, never 200), `ping` (200 under 5 s), `offline_fast`, and for workers `dedupe`, `handoff` (only with `HANDOFF=1`), `separation` (one advertised skill, no command output). Score is passes over applicable checks; SKIP does not count. Exit 0 all pass, 1 a FAIL, 2 cannot run.
+`task agents:a2a:probe PEER=<name> [FORMAT=json|toon] [HANDOFF=1]` prints one row per peer. Checks:
+
+- `card`: 200 with a name and an interface url.
+- `bad_token`: 401 or 403, never 200.
+- `ping`: 200 under 5 s with a parseable JSON-RPC body that has `result` and no `error`. HTML or an empty 200 fails.
+- `offline_fast`: the peer's own host on closed port 1 fails or answers non-200 within 10 s, one attempt per peer.
+- Workers, `handoff`: with `HANDOFF=1` and a `probe_repo` in `scripts/task/a2a-peers.toml`, a valid envelope for that repo is acked with state working or submitted and an xs link. This starts a real coding agent on the worker, so use a throwaway repo. A refused or failed task fails the check.
+- Workers, `dedupe`: the same envelope sent again must return the same task id and ack, not a refusal. From outside, the probe cannot see whether a second agent started; the worker fixture checks that.
+- Workers, `envelope_guard`: the card advertises exactly one skill, and a message with no envelope gets a failed task or an error, never working. It guards the envelope check. It does not show that the worker cannot run commands (see "Security boundary").
+
+Without `HANDOFF=1` or without `probe_repo`, `handoff` and `dedupe` are SKIP with the reason in `reasons`. Score is passes over applicable checks; SKIP does not count. Exit 0 all pass, 1 a FAIL, 2 cannot run.
 
 Example row (format only):
 
 ```json
-{"peer":"hoody-twin","role":"worker","score":"6/6","checks":{"card":"PASS","bad_token":"PASS","ping":"PASS","offline_fast":"PASS","dedupe":"PASS","separation":"PASS","handoff":"SKIP"}}
+{"peer":"hoody-twin","role":"worker","card":"PASS","bad_token":"PASS","ping":"PASS","ping_ms":42,"offline_fast":"PASS","dedupe":"SKIP","handoff":"SKIP","envelope_guard":"PASS","score":"4/4","reasons":"dedupe=starts a real agent (pass --handoff); handoff=starts a real agent (pass --handoff)"}
 ```
 
-Pass looks like every applicable check PASS and exit 0. The probe's dedupe brief has no REQUIREMENTS LOCK, so a live worker refuses it and the check proves a stable xs link only. Launch dedupe is covered by `checks:a2a-worker:test`.
+The row is flat: one key per check plus `score` and `reasons`. Pass looks like every applicable check PASS and exit 0. A `4/4` row without `--handoff` says the worker answers, authenticates and refuses junk. It does not say a handoff works; run it once with `HANDOFF=1` for that. Launch behavior (one worktree, no second launch, cleanup after a failed launch) is covered by `checks:a2a-worker:test`.
 
 ## Operator steps
 
@@ -42,7 +72,7 @@ Order matters. Run them from delphi unless noted; never paste a token in chat or
 3. `A2A_PAIR_TOKEN_HOODY` already exists in the shared blob (commit `18416a72`). Read it from the rendered Hermes env on delphi and send it the same way, so hoody ends up holding `A2A_WORKER_TOKENS=librarian:<token>` and `AGENT_TURNS_TOKEN=<token>` in `/etc/a2a-worker/env` (root, mode 0600). `librarian` is the caller name the worker records.
 4. On hoody, as root, from a nixconfig checkout: `bash scripts/a2a-worker/install.sh`, write the env file, then `systemctl daemon-reload && systemctl enable --now a2a-worker`. List the repos in `A2A_WORKER_REPOS` and their paths in `ReadWritePaths`.
 5. Switch frieren and delphi so the `peerName` change applies. `hermes-env-sync` runs at activation; run `bash scripts/task/hermes-env-sync.sh` by hand if `~/.hermes/.env` still has a hoody entry, then restart the gateway.
-6. `task agents:a2a:probe PEER=hoody-twin`. Expect `6/6`. Then once with `HANDOFF=1` against a throwaway repo.
+6. `task agents:a2a:probe PEER=hoody-twin`. All applicable checks should PASS. Then add `probe_repo` (a throwaway repo in `A2A_WORKER_REPOS`) to the hoody row of `scripts/task/a2a-peers.toml` and run once with `HANDOFF=1`. That starts a real agent.
 
 Follow-up: `inventory.toml` `[hosts.hoody.network]` says `tailscale = false`, but the node `hoody-twin` (100.103.100.122) is measured on the tailnet. Correct it in a later change, not in this branch.
 

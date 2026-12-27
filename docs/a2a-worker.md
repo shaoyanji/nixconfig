@@ -7,11 +7,13 @@ A small A2A v1.0 peer that takes one kind of task, a coding handoff, and starts 
 - `GET /.well-known/agent-card.json` (alias `agent.json`) and `GET /health` are public. The card advertises one skill, `coding-handoff`.
 - `POST /` is JSON-RPC with a bearer token from `A2A_WORKER_TOKENS` (`name:token,...`, compared in constant time). Methods: `SendMessage` and `message/send`, `GetTask` and `tasks/get`. Anything else is method-not-found. `A2A-Version` must be `1.0` or `1.0.0` when sent. Bodies are capped at 64 KiB.
 - The envelope is a JSON object or `key: value` lines with `subject` (`<repo>:<id>`), `repo` (a name from `A2A_WORKER_REPOS`, never a path), `base` (a ref name), `lane` (`^[a-z0-9-]{1,32}$`) and a brief carrying a REQUIREMENTS LOCK block.
-- An accepted task returns at once a `task` with state working and an artifact `subject=<s> xs=xs:<s> branch=<b> worktree=<w>`. A refused envelope returns a failed task that says why. The same subject again returns the same ack, also after a restart (`subjects.json` in the state dir).
+- An accepted task returns a `task` with state working and an artifact `subject=<s> xs=xs:<s> branch=<b> worktree=<w> state=working` once the agent is started. A refused envelope returns a failed task that says why, as does a failed launch (the worktree and branch are removed and the subject can be retried). The same subject again returns the same ack, also after a restart (`subjects.json` in the state dir); during the launch the repeat gets state submitted. Launches in one lane run one after the other.
 
 ## What runs
 
-Only `git worktree add -b a2a/<lane>/<slug>` in an allowlisted repo, `launch.sh` and the xs poster, each started with an argv list from values that passed a pattern. The brief goes to a file and is pasted into tmux through a named buffer. No endpoint runs a caller's command, and nothing uses a shell string. `launch.sh` opens window `<slug>` in session `a2a-<lane>` with `env AGENT_SESSION=<lane>` and `freebuff --trust-agents --cwd <worktree>`.
+Only `git worktree add -b a2a/<lane>/<slug>` in an allowlisted repo, `launch.sh` and the xs poster, each started with an argv list from values that passed a pattern. The brief goes to a 0600 file with control characters stripped, and the pane gets one bracketed-paste line that tells the agent to read that file. No endpoint of the worker runs a caller's command, and nothing uses a shell string. The agent that reads the brief does run commands, though (see below). `launch.sh` opens window `<slug>` in session `a2a-<lane>` with `env AGENT_SESSION=<lane>` and `freebuff --trust-agents --cwd <worktree>`.
+
+Security boundary: the worker process is narrow, the product is not. A token holder gets agent-level execution as the worker user, because the brief is executed by an agent started with `--trust-agents`. The bearer token is a shell-equivalent credential on the worker host. Details and mitigations: `docs/ops/a2a-workers.md`, section Security boundary.
 
 The worker's own environment holds the bearer tokens and `AGENT_TURNS_TOKEN`; its children get `AGENT_TURNS_TOKEN` and no bearer token. The coding agent runs as the worker's user with that user's credentials. It holds no fleet sops key, and the xs token can only post turns. The result comes back as an xs turn through `report.sh`, not through A2A.
 
@@ -25,4 +27,4 @@ Hoody is not flake-managed: run `scripts/a2a-worker/install.sh` there as root. I
 
 `checks:a2a-worker:test` runs the worker against a temp repo with stub tmux. `agents:a2a:probe` scores a live worker, and the fixture runs the probe against the test worker.
 
-Probe limit: the probe's dedupe brief carries no REQUIREMENTS LOCK, so a live worker refuses it with a failed task that still names `xs:<subject>`. The probe compares those links, which proves a stable link and not a second launch. The fixture covers the launch dedupe.
+Probe limit: with `--handoff` and a `probe_repo`, the probe sends a valid envelope twice and requires the same working task both times. It cannot see from outside whether a second agent started; the fixture checks that against a real worktree.

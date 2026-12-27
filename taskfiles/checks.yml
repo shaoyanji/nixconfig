@@ -1980,8 +1980,9 @@ tasks:
     desc: "Regression fixture for the A2A peer probe (stubbed curl, one case per check)"
     summary: >
       Runs a2a-probe against a stub curl: healthy, bad token accepted, card 404,
-      slow ping, fast and slow unreachable peers, planned peers, worker dedupe,
-      handoff and separation, and the usage exits. Also pins that every call has
+      slow ping, non-JSON and result-less 200 pings, per-peer closed-port checks,
+      planned peers, worker handoff and dedupe with a valid envelope,
+      envelope_guard, and the usage exits. Also pins that every call has
       --max-time and that no token reaches output or argv.
     cmds:
       - timeout 120 bash tests/a2a-probe/run.sh
@@ -1992,7 +1993,10 @@ tasks:
       Starts a2a_worker.py on a loopback port: public card with one skill, 401
       on a bad bearer, version and method refusals, envelope refusals, ack
       with one worktree and one xs claim, dedupe also after a restart, shell
-      metacharacters never run, and the a2a-probe passes against it.
+      metacharacters never run, control characters are stripped from the
+      brief, a failed launch is cleaned up and retried, concurrent duplicates
+      and same-lane launches, crash recovery, an all-invalid lane list refusing
+      to start, and the a2a-probe passing against it with --handoff.
     cmds:
       - timeout 120 bash tests/a2a-worker/run.sh
 
@@ -2001,7 +2005,8 @@ tasks:
     summary: >
       Wake runs before any curl, the card check carries --max-time and a
       fixed retry count, the token never reaches argv, and exit codes 2 to 5
-      name usage, wake, card and POST failures.
+      name usage, wake, card and POST failures, including a worker refusal
+      (TASK_STATE_FAILED) and a non-JSON 200.
     cmds:
       - timeout 120 bash tests/a2a-wake-send/run.sh
 

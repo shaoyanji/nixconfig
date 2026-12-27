@@ -716,8 +716,9 @@ tasks:
     summary: >
       scripts/task/a2a-probe.sh reads scripts/task/a2a-peers.toml and prints one
       row per peer with PASS, FAIL or SKIP for card, bad_token, ping, offline_fast,
-      dedupe, handoff and separation, plus a score. PEER= filters to one peer,
-      FORMAT=json|toon picks the output, HANDOFF=1 runs the live handoff check,
+      dedupe, handoff and envelope_guard, plus a score. PEER= filters to one peer,
+      FORMAT=json|toon picks the output, HANDOFF=1 starts a real agent on a worker
+      with a probe_repo and checks handoff and dedupe,
       A2A_PROBE_SSH=1 adds an ssh latency baseline. Exit 0 every non-SKIP check
       passes, 1 a check failed, 2 usage. Tokens are read from the env, never printed.
     cmds:

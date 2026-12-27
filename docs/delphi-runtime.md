@@ -269,7 +269,8 @@ returns 401 without the key and 200 with it.
 while `tailscale serve` still answers **502** for about a minute (measured
 2026-10-21, first 200 at ~60 s): read the log for `Stirling-PDF Started.`, do not
 treat the 502 as a broken mount. It lives here because it is stateless — the old
-bookmark `pdf.frieren.lan` points at a closed port on frieren now.
+bookmark `pdf.frieren.lan` has no vhost on frieren now; it has no PDF vhost or
+port 443 listener there and falls through to the frieren landing page.
 
 Verify the whole set at once:
 

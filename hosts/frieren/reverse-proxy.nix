@@ -493,11 +493,25 @@ in {
       # Anki sync moved to delphi 2026-11-02. Until it moved, the client URL was
       # `anki.frieren.lan:27701` — a hostname and a hole, no vhost. A vhost is
       # what survives a move, so the URL becomes the name alone.
-      "anki.frieren.lan" = {
-        locations."/" = {
-          proxyPass = "http://100.123.145.53:27701";
-        };
-      };
+      "anki.frieren.lan" =
+        {
+          locations."/" = {
+            proxyPass = "http://100.123.145.53:27701";
+          };
+        }
+        |> mkTlsVhost;
+
+      "docs.frieren.lan" =
+        {
+          listen = [
+            {
+              addr = "0.0.0.0";
+              port = 443;
+              ssl = true;
+            }
+          ];
+        }
+        |> mkTlsVhost;
 
       # Home Assistant over TLS (web UI, companion apps and webhooks all want
       # a secure context). The backend binds 0.0.0.0:8123; this vhost is the

@@ -84,49 +84,46 @@
         && (t |> lib.hasSuffix ".nix")
     );
 
-  # `self.modules."roles.home"` (and the unquoted form). Quoted names are the
-  # convention; both are read so an edge cannot disappear because of the syntax.
-  # Split on the prefix and read the name off the chunk that follows: a regex
-  # capture here would also hand back the dotted segments.
-  nameRefs = text: let
-    # Comments name things too, and a name in prose is not an edge. Dropping them
-    # also keeps an example in a header from looking like a real import.
-    code = text |> lib.splitString "\n" |> lib.concatMapStringsSep "\n" (l: l |> builtins.split "#" |> builtins.head);
-    # Both vocabularies: a chain names a module as `moduleFiles."x"` before any
-    # `self` exists, a module as `self.modules."x"`.
-    chunks = code |> builtins.split ''self\.modules\.|moduleFiles\.'' |> builtins.filter builtins.isString;
+  # Shared skeleton of the two scanners below: `#` tails are prose, not edges;
+  # split on `prefix`, drop element 0, map `refIn`, filter nulls.
+  refsAfter = prefix: refIn: text: let
+    code =
+      text
+      |> lib.splitString "\n"
+      |> lib.concatMapStringsSep "\n" (l: l |> builtins.split "#" |> builtins.head);
     # The chunk runs to the end of the file; match against its first line only.
     # A whole-file `.*` pattern is a regex over tens of kilobytes and nix dumps
     # core on it (measured on the larger module files).
-    refIn = chunk: let
-      line = chunk |> builtins.split "\n" |> builtins.head;
-      quoted = line |> builtins.match "\"([A-Za-z0-9_.-]+)\".*";
-      bare = line |> builtins.match "([A-Za-z0-9_.-]+).*";
-    in
-      if quoted != null
-      then quoted |> builtins.head
-      else if bare != null
-      then bare |> builtins.head
-      else null;
+    chunks = code |> builtins.split prefix |> builtins.filter builtins.isString;
   in
     if chunks == []
     then []
     else chunks |> builtins.tail |> map refIn |> builtins.filter (n: n != null);
 
-  nixFileRefs = text: let
-    code = text |> lib.splitString "\n" |> lib.concatMapStringsSep "\n" (l: l |> builtins.split "#" |> builtins.head);
-    chunks = code |> builtins.split ''self\.nixFiles\.'' |> builtins.filter builtins.isString;
-    refIn = chunk: let
-      line = chunk |> builtins.split "\n" |> builtins.head;
-      m = line |> builtins.match ''([A-Za-z0-9_.-]+)\."([A-Za-z0-9_.-]+\.nix)".*'';
-    in
-      if m == null
-      then null
-      else "${m |> builtins.head |> lib.splitString "." |> lib.concatStringsSep "/"}/${m |> builtins.tail |> builtins.head}";
+  # `self.modules."roles.home"` (and the unquoted form). Quoted names are the
+  # convention; both are read so an edge cannot disappear because of the syntax.
+  # Split on the prefix and read the name off the chunk that follows: a regex
+  # capture here would also hand back the dotted segments.
+  # Both vocabularies: a chain names a module as `moduleFiles."x"` before any
+  # `self` exists, a module as `self.modules."x"`.
+  nameRefs = refsAfter ''self\.modules\.|moduleFiles\.'' (chunk: let
+    line = chunk |> builtins.split "\n" |> builtins.head;
+    quoted = line |> builtins.match "\"([A-Za-z0-9_.-]+)\".*";
+    bare = line |> builtins.match "([A-Za-z0-9_.-]+).*";
   in
-    if chunks == []
-    then []
-    else chunks |> builtins.tail |> map refIn |> builtins.filter (n: n != null);
+    if quoted != null
+    then quoted |> builtins.head
+    else if bare != null
+    then bare |> builtins.head
+    else null);
+
+  nixFileRefs = refsAfter ''self\.nixFiles\.'' (chunk: let
+    line = chunk |> builtins.split "\n" |> builtins.head;
+    m = line |> builtins.match ''([A-Za-z0-9_.-]+)\."([A-Za-z0-9_.-]+\.nix)".*'';
+  in
+    if m == null
+    then null
+    else "${m |> builtins.head |> lib.splitString "." |> lib.concatStringsSep "/"}/${m |> builtins.tail |> builtins.head}");
 
   nixFileRefsOf = p:
     if p == "AGENTS.nix"

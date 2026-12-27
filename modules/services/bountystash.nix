@@ -113,6 +113,11 @@ in {
       ];
     };
 
+    sops.secrets."resend-api-key" = {
+      sopsFile = ../secrets.yaml;
+      mode = "0400";
+    };
+
     sops.templates."bountystash-console.env" = {
       owner = cfg.userName;
       group = cfg.userName;

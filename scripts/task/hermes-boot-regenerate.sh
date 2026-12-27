@@ -38,9 +38,10 @@ Rigid calls (one call, bounded output):
 Write: task agents:xs:post with measured evidence; continuation in rationale.
 Never write ~/.hermes/handoff*.md or ~/.agents/handoffs/* (fails checks:hermes).
 Never write secrets, credentials or unverified claims as facts.
-CONFIDENCE=low|none, mutating work or code changes: escalate to a tmux pane
-(freebuff first, agy -p for JSON-shaped tasks, devin for long autonomous runs)
-with a REQUIREMENTS LOCK brief, then write the result back as an xs turn.
+CONFIDENCE=low|none, mutating work or code changes: hold the line, do not guess;
+escalate to a freebuff tmux pane with a REQUIREMENTS LOCK brief, and write the
+result back as an xs turn. The default model keeps budget in line; freebuff is
+the handoff, not weak-model answer generation.
 EOF
 
 cat >"$OUT_DIR/USER.md" <<'EOF'

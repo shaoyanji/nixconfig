@@ -1,7 +1,10 @@
-# Weak-model affordances and handoff eval — Phase 3 (2026-12-27)
+# Weak-model affordances — Phase 3 (2026-12-27)
 
-Status: **STOPPED — eval does not beat baseline.** Known measurements below.
-Do not build Phases 4–6 on this handoff layer until the weak model improves.
+Status: **handoff eval retired by operator decision (2026-12-27).** The default
+model (`upstage/solar-mini-4-5:free`) holds the line and keeps budget in line;
+the real handoff is a freebuff tmux pane with a REQUIREMENTS LOCK brief, not
+weak-model answer generation. The eval numbers below are retained as evidence
+for why that decision was made, not as a gate to iterate on.
 
 ## Artifacts
 
@@ -53,8 +56,6 @@ and 0.0800 but still far below baseline.
 
 `checks:fleet-memory:test` (6 cases), `checks:tasks`, `checks:prose`,
 `checks:inventory:compiled`: rc 0. The interface and skills are usable as
-assistive lookup for stronger models, but the Phase 3 handoff criterion failed.
-Next step before Phases 4–6: either (a) give the weak model a full compact
-context (Phase 1 `MEM_FORMAT=json`, top-3) instead of the brief, or (b) move the
-weak default model off `upstage/solar-mini-4-5:free` to a stronger free lane
-and re-run this exact eval. Do not treat this layer as a handoff success.
+assistive lookup for the hold-the-line default model, with freebuff panes as
+the work handoff. Operator decision retired the handoff eval; continue with
+Phases 4–6 on that basis.

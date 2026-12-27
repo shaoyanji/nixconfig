@@ -158,7 +158,7 @@ arguments replaces the scan, which is how it is proven against scratch clones.
 
 ## Wiki stack, cache-warm, hermes, SSH CA
 
-- **Kiwix is declarative** (`hosts/frieren/kiwix.nix`, native
+- **Kiwix is declarative** (`modules/services/kiwix.nix`, native
   `services.kiwix-serve`): ZIMs are store paths / `fetchurl` entries, served on
   8088 and reverse-proxied at `http://wiki.frieren.lan`. Data lives in
   `/var/lib/kiwix` (NOT `$HOME` — DynamicUser + ProtectHome can't read

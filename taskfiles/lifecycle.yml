@@ -3,7 +3,7 @@ version: "3"
 tasks:
 
   # CI has no build matrix to toggle: eligibility is `inventory.toml`
-  # (`ci`, `status`), read by scripts/ci/detect-affected-hosts.py. The operator
+  # (`ci`, `status`), read by scripts/task/ci-affected-hosts.py. The operator
   # surface is `dev:ci:plan`, `dev:ci:plan:worktree` and `dev:ci:trigger:<host>`;
   # see docs/ci-pipeline.md.
 

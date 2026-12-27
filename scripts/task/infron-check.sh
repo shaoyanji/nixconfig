@@ -127,10 +127,12 @@ persona="$repo/modules/user/ai/hermes-persona/config.yaml"
 
 echo "== hermes spend guard"
 # The persona is read structurally here, not grepped: a paid id can hide in
-# fields a `(deepseek|qwen)` pattern never sees — model.default, a fallback
-# entry, another providers.<name> block, or the catalog a live /models probe
-# serves the picker. The spend rule the file must keep (measured 2026-11-19,
-# when a picker-selected nemotron-3.5-super billed the prepaid balance):
+# fields a `(deepseek|qwen)` pattern never sees — a fallback entry, another
+# providers.<name> block, or the catalog a live /models probe serves the picker.
+# `model.default` is deliberately out of scope: it is the Nous Portal OAuth
+# primary (operator-chosen, currently tencent/hy4.1-flash), not an Infron
+# balance id. The spend rule the file must keep (measured 2026-11-19, when a
+# picker-selected nemotron-3.5-super billed the prepaid balance):
 #
 #   1. on a metered route (custom endpoint, openrouter) an id may only be
 #      named with its `:free` suffix — that suffix is the zero-billing contract
@@ -150,11 +152,6 @@ if ! command -v yq >/dev/null 2>&1; then
 elif [ ! -f "$persona" ]; then
   bad "cannot read the persona's spend fields: $persona is missing"
 else
-  persona_default="$(yq -r '.model.default // ""' "$persona")"
-  case "$persona_default" in
-    *:free) ok "model.default $persona_default is :free" ;;
-    *) bad "model.default '$persona_default' is not :free — the primary bills on every turn" ;;
-  esac
   case "$(yq -r '.model.provider // ""' "$persona")" in
     custom | infron | nous) ok "model.provider stays on a declared route" ;;
     *) bad "model.provider moved off the declared routes — gate its ids before merging" ;;

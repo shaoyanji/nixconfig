@@ -226,14 +226,15 @@ in rec {
     entries = "${info}/registration" |> readInfo |> parseRegistration;
     totalBytes = "${info}/total-nar-size" |> readInfo |> fromJSON;
     rollup = entries |> rollupOf |> map (s: s // {top = s.top |> lib.take topPerSubsystem;});
+    rootStorePath = toString (head declared);
   in {
     inherit host entries totalBytes rollup;
-    rootPath = toString (head declared);
-    rootName = baseNameOf (toString (head declared));
+    rootPath = rootStorePath;
+    rootName = baseNameOf rootStorePath;
     label =
       if rootLabel != null
       then rootLabel
-      else toString (head declared);
+      else rootStorePath;
     pathCount = length entries;
     top = entries |> lib.sort bySizeDesc |> lib.take topN;
     infoPath = toString info;

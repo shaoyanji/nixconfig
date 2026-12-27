@@ -65,7 +65,7 @@ providers:
 # inference-api.nousresearch.com.
 model:
   provider: nous
-  default: tencent/hy4.1-flash
+  default: upstage/solar-mini-4-5:free
 agent:
   max_turns: 150
   reasoning_effort: medium
@@ -316,11 +316,16 @@ fallback_providers:
     model: deepseek-v4-1-flash-1214-fast
     base_url: ${NEON_AI_GATEWAY_BASE_URL}
     key_env: NEON_AI_GATEWAY_TOKEN
-  # tencent hy4.1-flash via openrouter (added 2026-12-23): the very last
-  # catchall, after every free/metered lane above has been burned through.
-  # `:floor` routes to the cheapest provider on the openrouter endpoint.
+  # tencent hy4.1-flash via openrouter (added 2026-12-23): the cheapest
+  # openrouter route, after every free/metered lane above has been burned
+  # through. `:floor` routes to the cheapest provider on the openrouter endpoint.
   - provider: openrouter
     model: tencent/hy4.1-flash:floor
+  # tencent hy4.1-flash via nous (2026-12-27): the very last catchall lane,
+  # on the same Nous Portal OAuth route as the main model. Re-added below the
+  # openrouter floor so the chain ends on the nous account.
+  - provider: nous
+    model: tencent/hy4.1-flash
 tts:
   primary: speechify
   speechify:

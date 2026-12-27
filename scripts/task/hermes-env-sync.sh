@@ -93,17 +93,33 @@ done <<<"$ALIASES"
 derived_keys="${derived_keys}A2A_PEER_TOKEN
 A2A_PEER_TOKENS
 "
-a2a_token="$(grep -m1 '^A2A_PAIR_TOKEN_FRIEREN_DELPHI=' "$RENDERED" 2>/dev/null | cut -d= -f2- || true)"
-a2a_peer="$(grep -m1 '^A2A_TRUSTED_PEERS=' "$RENDERED" 2>/dev/null | cut -d= -f2- || true)"
-a2a_peer="${a2a_peer%%,*}"
-a2a_peer="${a2a_peer//[[:space:]]/}"
-if [ -n "$a2a_token" ] && [ -n "$a2a_peer" ]; then
+a2a_trusted="$(grep -m1 '^A2A_TRUSTED_PEERS=' "$RENDERED" 2>/dev/null | cut -d= -f2- || true)"
+a2a_token_fd="$(grep -m1 '^A2A_PAIR_TOKEN_FRIEREN_DELPHI=' "$RENDERED" 2>/dev/null | cut -d= -f2- || true)"
+a2a_token_hoody="$(grep -m1 '^A2A_PAIR_TOKEN_HOODY=' "$RENDERED" 2>/dev/null | cut -d= -f2- || true)"
+a2a_first_peer="${a2a_trusted%%,*}"
+a2a_first_peer="${a2a_first_peer//[[:space:]]/}"
+
+a2a_peer_tokens=""
+if [ -n "$a2a_token_fd" ] && [ -n "$a2a_first_peer" ]; then
+  a2a_peer_tokens="${a2a_first_peer}:${a2a_token_fd}"
+fi
+if [ -n "$a2a_token_hoody" ] && printf '%s' "$a2a_trusted" | grep -q 'hoody-twin'; then
+  if [ -n "$a2a_peer_tokens" ]; then
+    a2a_peer_tokens="${a2a_peer_tokens},hoody-twin:${a2a_token_hoody}"
+  else
+    a2a_peer_tokens="hoody-twin:${a2a_token_hoody}"
+  fi
+fi
+
+if [ -n "$a2a_token_fd" ] && [ -n "$a2a_first_peer" ]; then
   if ! grep -qE '^A2A_PEER_TOKEN=' "$RENDERED" 2>/dev/null; then
-    alias_lines="${alias_lines}A2A_PEER_TOKEN=${a2a_token}
+    alias_lines="${alias_lines}A2A_PEER_TOKEN=${a2a_token_fd}
 "
   fi
+fi
+if [ -n "$a2a_peer_tokens" ]; then
   if ! grep -qE '^A2A_PEER_TOKENS=' "$RENDERED" 2>/dev/null; then
-    alias_lines="${alias_lines}A2A_PEER_TOKENS=${a2a_peer}:${a2a_token}
+    alias_lines="${alias_lines}A2A_PEER_TOKENS=${a2a_peer_tokens}
 "
   fi
 fi

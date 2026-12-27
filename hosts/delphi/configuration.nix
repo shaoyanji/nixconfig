@@ -690,7 +690,7 @@ in {
   # No client can prelogin at the vault's own port: cli refuses http, the *.frieren.lan cert lives on
   # frieren's nginx, crab-hole has no zone — the name gets a static answer, frieren's tailnet IP
   # (Fact: inventory.toml). rbw is the vault client; bw survives for passkeys only.
-  networking.hosts."100.97.61.65" = ["vault.frieren.lan"];
+  networking.hosts."100.97.61.65" = ["vault.frieren.lan" "frieren.cloudforest-kardashev.ts.net"];
 
   # --- The gokrazy appliance's build artifacts ---------------------------------
   # .github/workflows/gok.yml sends them here over Taildrop and `task infra:gok:deploy` pushes from
@@ -1592,7 +1592,7 @@ in {
     a2a = {
       enable = true;
       servePort = 8475;
-      peerName = "frieren";
+      peerName = "frieren,hoody-twin";
     };
   };
 

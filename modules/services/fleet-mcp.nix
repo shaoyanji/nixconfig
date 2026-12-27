@@ -23,7 +23,7 @@ in {
     sandboxHosts = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       default = ["clanker" "vera:22" "hoody-twin:22" "nl-ams04:27201" "gh"];
-      description = "Allowlisted sandbox offload hosts (name or name:port); `clanker` uses the local runner, `gh` uses SANDBOX_GH_CODESPACE.";
+      description = "Allowlisted sandbox offload hosts (name or name:port); `clanker` uses the local runner, `gh` uses SANDBOX_GH_CODESPACE. The sandbox_hosts probe dials these names directly — no ~/.ssh/config, no MagicDNS — so each SSH name must resolve via DNS or networking.extraHosts.";
     };
     ghCodespace = lib.mkOption {
       type = lib.types.str;
@@ -33,6 +33,12 @@ in {
   };
 
   config = lib.mkIf cfg.enable {
+    networking.extraHosts = ''
+      100.114.16.46 vera
+      100.103.100.122 hoody-twin
+      100.64.255.73 nl-ams04
+    '';
+
     assertions = [
       {
         assertion = config.services.agentTurns.enable;

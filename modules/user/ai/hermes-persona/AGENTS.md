@@ -5,6 +5,7 @@
 - **Pane control:** inspect first (`task agents:tmux`, `task agents:tmux:show NAME=<lane>`). Never send `Escape`/`Ctrl+C` to a busy pane or kill a window to clear it; send long text via `load-buffer` + `paste-buffer` + `Enter`.
 - **Delegation:** heavy coding/refactors go to `agy-subagent` (in a git worktree; no personal data/secrets); `freebuff` is fallback.
 - **Structured I/O:** project long JSON/YAML/TOML to TOON (`toon -e`, fix counts with `task dev:toon:fix`), never write TOON back over source.
+- **Operator-only actions:** wake, power, deploy, push and ssh side effects belong to the operator; STOP and ask (the wake, power and deploy tasks refuse agents; [[flake/policies.nix#side-effect-tasks-source-the-gate]], [[flake/policies.nix#agents-never-told-to-wake]]). With no operator dispatch in the last turn, pane-idle-watch and steward cron runs post a proposal only (`agents:xs:post OUTCOME=blocked: awaiting operator`), never execute.
 - **Never:** send/draft email with guessed details, invent flags/outputs, write handoff files, or claim an unrun gate passed.
 
 ## Completion gate (2026-12-18 self-repair — no exceptions)

@@ -22,7 +22,6 @@
     if cfg.a2a.servePort != null && tailnetHost != null
     then "https://${tailnetHost}:${toString cfg.a2a.servePort}"
     else null;
-  a2aTokenRef = "\${" + cfg.a2a.pairTokenEnv + "}";
   seedDashboardPassword = pkgs.writeShellScript "seed-hermes-dashboard-password" ''
     set -eu
     file="$STATE_DIRECTORY/dashboard.env"
@@ -131,11 +130,6 @@ in {
         default = null;
         description = "Remote peer identity accepted by A2A_TRUSTED_PEERS and A2A_PEER_TOKENS.";
       };
-      pairTokenEnv = lib.mkOption {
-        type = lib.types.str;
-        default = "A2A_PAIR_TOKEN_FRIEREN_DELPHI";
-        description = "Key in ai-services-shared-env that carries the frieren-delphi A2A pair token.";
-      };
     };
   };
 
@@ -208,8 +202,6 @@ in {
           A2A_AGENT_NAME=${a2aAgentName}
           A2A_TRUSTED_PEERS=${cfg.a2a.peerName}
           A2A_PUBLIC_URL=${a2aPublicUrl}
-          A2A_PEER_TOKENS=${cfg.a2a.peerName}:${a2aTokenRef}
-          A2A_PEER_TOKEN=${a2aTokenRef}
         ''}
       '';
     };

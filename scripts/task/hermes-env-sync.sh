@@ -87,6 +87,27 @@ while IFS='=' read -r target source; do
 "
 done <<<"$ALIASES"
 
+# A2A: the blob carries the pair token once; Hermes reads the per-peer form
+# plus the outbound alias. Compose both here so no rendered value contains an
+# unexpanded reference.
+derived_keys="${derived_keys}A2A_PEER_TOKEN
+A2A_PEER_TOKENS
+"
+a2a_token="$(grep -m1 '^A2A_PAIR_TOKEN_FRIEREN_DELPHI=' "$RENDERED" 2>/dev/null | cut -d= -f2- || true)"
+a2a_peer="$(grep -m1 '^A2A_TRUSTED_PEERS=' "$RENDERED" 2>/dev/null | cut -d= -f2- || true)"
+a2a_peer="${a2a_peer%%,*}"
+a2a_peer="${a2a_peer//[[:space:]]/}"
+if [ -n "$a2a_token" ] && [ -n "$a2a_peer" ]; then
+  if ! grep -qE '^A2A_PEER_TOKEN=' "$RENDERED" 2>/dev/null; then
+    alias_lines="${alias_lines}A2A_PEER_TOKEN=${a2a_token}
+"
+  fi
+  if ! grep -qE '^A2A_PEER_TOKENS=' "$RENDERED" 2>/dev/null; then
+    alias_lines="${alias_lines}A2A_PEER_TOKENS=${a2a_peer}:${a2a_token}
+"
+  fi
+fi
+
 # --- seed .env.local once, from the keys the rendered file does not define ----
 if [ ! -e "$LOCAL" ] && [ -f "$TARGET" ]; then
   keyfile="$(mktemp)"

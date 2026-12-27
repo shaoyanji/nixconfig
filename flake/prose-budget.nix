@@ -2,7 +2,7 @@
 {lib}: let
   argueAbove = 200;
   pages = {
-    ".agents/skills/agent-browser/SKILL.md" = 197;
+    ".agents/skills/agent-browser/SKILL.md" = 192;
     ".agents/skills/atuin/SKILL.md" = 155;
     ".agents/skills/calendar/SKILL.md" = 200;
     ".agents/skills/checks/SKILL.md" = 99;

@@ -20,41 +20,36 @@ usage. Default is headless; switch to headed for debugging.
 
 ## 1. Getting the binary (it is usually NOT installed)
 
-The package is `pkgs.llm-agents.agent-browser` from numtide's llm-agents.nix,
-and it is installed only on the `full` AI tier (`modules/user/ai/default.nix`) —
-its closure carries its own Chromium (~700 MiB), which is why light hosts leave
-it out. Absence is not a blocker: the flake is prebuilt on `cache.numtide.com`,
-so a cold `nix shell` is ~17 s and a warm one is instant.
+`pkgs.llm-agents.agent-browser` (numtide llm-agents.nix) ships its own Chromium
+(~700 MiB), so only `full` tier hosts have it; the flake is cached on
+`cache.numtide.com`, so a cold `nix shell` is ~17 s.
 
 ```bash
 nix shell --option builders "" github:numtide/llm-agents.nix#agent-browser \
   -c agent-browser open https://example.com
 ```
 
-Inside this repo the same flake is an input (`flake.nix` → `llm-agents`, wired
-as the `pkgs.llm-agents` overlay in `flake/module-sets.nix`), but the output set
-is `packages.{artifacts,cli,servers,sites}` — there is no passthrough, so an
-ad-hoc run still goes through `github:`. On a `full`-tier host it is simply
-`agent-browser` on PATH.
+The repo's `llm-agents` input has no passthrough; use `github:` ad-hoc or the
+`agent-browser` on PATH of a `full` tier host. `--option builders ""` keeps the
+invocation off nixbuild.net (a cache hit costs nothing, a compile bills).
 
-`--option builders ""` keeps the invocation off nixbuild.net: a cache hit costs
-nothing, a compile would bill the free tier.
+### Offloading browser work from delphi and lumi
 
-### Offloading browser work from lumi
-
-Do not install or run this browser on lumi. Use clanker's batch session surface:
+Delphi (2 OCPU) orchestrates; never run `agent-browser` on delphi or lumi.
+Run the full open → act → confirm loop inside a remote sandbox:
+- **Authenticated / PII (job applications):** run `worker.py` on vera via
+  `bash scripts/task/vera.sh ssh 'bash -s'` (vera has `agent-browser` and a
+  persistent profile); one `AGENT_BROWSER_SESSION` per lane.
+- **Public pages / disposable tests:** clanker's batch session surface:
 
 ```bash
 task clanker:browser -- tests/clanker-browser/session.sh --wait
 ```
 
-The task uploads one POSIX shell script, starts clanker's pinned Alpine
-container with the browser-dedicated `/data/browser-overlay`, enters the root
-flake's pinned numtide package with `nix shell
-github:numtide/llm-agents.nix/<locked-rev>#agent-browser`, and runs the whole
-browser session there. Chromium, its runtime memory, its crashpad processes and
-its Nix store growth stay on clanker; lumi only uploads the script, polls the
-job, and downloads `$CLANKER_OUT` into `.clanker-out/<job>/out`.
+The task uploads one POSIX shell script and starts clanker's pinned Alpine
+container with the `/data/browser-overlay`; Chromium, its memory, crashpad and
+Nix store growth stay on clanker, and `$CLANKER_OUT` is downloaded to
+`.clanker-out/<job>/out`.
 
 Write the entire open → act → snapshot/evaluate → capture → close sequence in
 that one script. The container is ephemeral, so a second task invocation is a

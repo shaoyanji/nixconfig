@@ -272,7 +272,26 @@ else
     "systemctl restart hermes-gateway*" \
     "systemctl stop hermes-gateway*" \
     "hermes gateway restart" \
-    "hermes gateway stop"; do
+    "hermes gateway stop" \
+    "task infra:wol*" \
+    "task -s infra:wol*" \
+    "task infra:deploy*" \
+    "task infra:apply*" \
+    "task infra:rebuild*" \
+    "task dev:qmd:sync:eisen*" \
+    "task burgernas:wol*" \
+    "task burgernas:poweroff*" \
+    "task instabox:suspend*" \
+    "task instabox:wake*" \
+    "wakeonlan*" \
+    "etherwake*" \
+    "ether-wake*" \
+    "bash scripts/task/qmd-eisen-embed-sync.sh*" \
+    "systemctl start qmd-eisen-embed-sync*" \
+    "nixos-rebuild*" \
+    "ssh * poweroff*" \
+    "ssh * shutdown*" \
+    "ssh * reboot*"; do
     grep -qxF -- "$rule" <<<"$deny" || missing="$missing|$rule"
   done
   if [ -z "$missing" ]; then
@@ -302,6 +321,14 @@ if command -v hermes >/dev/null 2>&1; then
     ok "live verdict: the self-unit restart is denied to agent turns"
   else
     bad "live verdict does not deny \`systemctl --user restart hermes-gateway\`: $(grep -m1 'verdict' <<<"$verdict" || echo 'no verdict line')"
+  fi
+  # The wake path is denied to agent turns the same way (operator-only, see
+  # docs/hermes-autonomy-runbook.md).
+  verdict="$(hermes approvals test 'task infra:wol:eisen' 2>&1 || true)"
+  if grep -q 'user-deny' <<<"$verdict" ; then
+    ok "live verdict: \`task infra:wol:eisen\` is denied to agent turns"
+  else
+    bad "live verdict does not deny \`task infra:wol:eisen\`: $(grep -m1 'verdict' <<<"$verdict" || echo 'no verdict line')"
   fi
 fi
 if command -v hermes >/dev/null 2>&1; then

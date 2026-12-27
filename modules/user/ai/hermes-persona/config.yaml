@@ -447,6 +447,13 @@ _config_version: 59
 # (2026-11-22 18:54), and every stop then races the shutdown watchdog. Fleet
 # infra still restarts services through `task infra:*`, whose systemctl call is
 # a plain process rather than a gateway tool shell.
+#
+# Power, wake and deploy commands are operator-only (unauthorized night wakes of
+# eisen). The globs below are prefix matches, so `bash -c '...'` evades them while
+# `command_allowlist` keeps shell -c approved; scripts/task/lib/agent-gate.sh
+# (TTY + HERMES_SUPERVISED_CHILD + quiet hours) is the second barrier, and the
+# monthly qmd timer is exempt because it never goes through `task`.
+# Runbook: docs/hermes-autonomy-runbook.md
 approvals:
   deny:
     - systemctl --user restart hermes-gateway*
@@ -456,6 +463,25 @@ approvals:
     - systemctl stop hermes-gateway*
     - hermes gateway restart
     - hermes gateway stop
+    - task infra:wol*
+    - task -s infra:wol*
+    - task infra:deploy*
+    - task infra:apply*
+    - task infra:rebuild*
+    - task dev:qmd:sync:eisen*
+    - task burgernas:wol*
+    - task burgernas:poweroff*
+    - task instabox:suspend*
+    - task instabox:wake*
+    - wakeonlan*
+    - etherwake*
+    - ether-wake*
+    - bash scripts/task/qmd-eisen-embed-sync.sh*
+    - systemctl start qmd-eisen-embed-sync*
+    - nixos-rebuild*
+    - ssh * poweroff*
+    - ssh * shutdown*
+    - ssh * reboot*
 command_allowlist:
   - delete in root path
   - execute_code

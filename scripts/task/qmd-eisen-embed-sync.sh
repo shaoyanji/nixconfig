@@ -161,6 +161,10 @@ done
 # systemd timer sets AGENT_GATE_UNIT=qmd-eisen-embed-sync; that exempts the run
 # only while AGENT_SESSION and HERMES_SUPERVISED_CHILD are unset. An agent could
 # set that variable itself, so the hermes deny list carries `*AGENT_GATE_UNIT=*`.
+# AGENT_GATE_TEST/FORCE_TTY/NOW_HHMM are test seams kept identical to the lib so
+# the extracted block can be run through the same matrix. They only matter to a
+# caller with neither AGENT_SESSION nor HERMES_SUPERVISED_CHILD set, who is
+# already unmarked and could simply run in a pty.
 qmd_agent_gate() {
   local cmd="task dev:qmd:sync:eisen" hhmm mins agent=0
   if [ "${AGENT_GATE_UNIT:-}" = "qmd-eisen-embed-sync" ] &&

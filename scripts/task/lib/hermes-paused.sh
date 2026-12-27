@@ -30,10 +30,14 @@ hermes_paused_classify() {
   tokens="$(hermes_paused_ok_tokens "$okfile")"
   line="$(jq -r '(.jobs // [])[]
     | select(.enabled == false or (.state // "") == "paused")
-    | [(.id // "?"), (.name // "?")] | @tsv' "$jobs" 2>/dev/null)" || return 1
+    | [((.id // "") | if . == "" then "?" else . end),
+       ((.name // "") | if . == "" then "?" else . end)] | @tsv' "$jobs" 2>/dev/null)" || return 1
   [ -n "$line" ] || return 0
   while IFS=$'\t' read -r id name; do
-    if grep -qxF -e "$id" <<<"$tokens" || grep -qxF -e "$name" <<<"$tokens"; then
+    # "?" stands for a missing or empty field and never matches; a blank line in
+    # $tokens (empty list) would otherwise match an empty pattern.
+    if { [ "$id" != "?" ] && [ -n "$tokens" ] && grep -qxF -e "$id" <<<"$tokens"; } ||
+      { [ "$name" != "?" ] && [ -n "$tokens" ] && grep -qxF -e "$name" <<<"$tokens"; }; then
       printf 'ok\t%s/%s\n' "$id" "$name"
     else
       printf 'paused\t%s/%s\n' "$id" "$name"

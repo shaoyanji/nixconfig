@@ -138,7 +138,9 @@ idle panes are never driven. The workflow:
 
    The check then prints `ok paused on purpose: <id>/<name>`. One shot instead
    of a file: `HERMES_CHECK_PAUSED_OK="<id> <name>" task checks:hermes` (space or
-   comma separated). `HERMES_CHECK_PAUSED_OK_FILE` moves the file.
+   comma separated). `HERMES_CHECK_PAUSED_OK_FILE` moves the file. The file is
+   owned by the agent user, so any process of that user can edit it: it is a
+   hygiene signal against a forgotten pause, not a security control.
 3. Remove the line when the job is resumed or deleted. A job that is not listed
    still fails, and ids match exactly (no prefixes).
 4. A job that is no longer wanted: check `hermes cron --help` for a remove or
@@ -234,7 +236,9 @@ standalone home configuration. The backup holds runtime keys the gateway wrote
 Launchers under `~/.local/state/agent-panes/*.sh` are written by
 `scripts/task/panes-rebuild.sh`. A launcher made before the marker existed has
 no `export AGENT_SESSION=` line, so its agent is not refused by the gate. Either
-rebuild them, or patch in place:
+rebuild them, or patch in place. Panes already running when the marker was
+deployed (or before the rebuild) stay unmarked until they are respawned, so
+`AGENT_SESSION` does not protect them yet; respawn each one when its lane is idle:
 
 ```bash
 task agents:panes:rebuild APPLY=1

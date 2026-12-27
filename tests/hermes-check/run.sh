@@ -128,6 +128,25 @@ else
   bad "clean cron case regressed (rc=$rc)"; echo "$out"
 fi
 
+# 9. an empty name or id must not match the blank line of an empty token list.
+cat >"$home/.hermes/cron/jobs.json" <<'JSON'
+{"jobs": [{"id": "ddd444", "name": "", "enabled": false}, {"id": "", "name": "unnamed-id", "state": "paused"}]}
+JSON
+rm -f "$okfile"
+run
+if [ "$rc" -eq 1 ] && grep -q 'paused job(s):.*ddd444' <<<"$out" && ! grep -q 'paused on purpose' <<<"$out"; then
+  ok "empty name or id does not match an empty allowlist"
+else
+  bad "empty name/id slipped through with no allowlist (rc=$rc)"; echo "$out"
+fi
+printf 'other\n' >"$okfile"
+run
+if [ "$rc" -eq 1 ] && ! grep -q 'paused on purpose' <<<"$out"; then
+  ok "empty name or id does not match a non-empty allowlist"
+else
+  bad "empty name/id slipped through with an allowlist (rc=$rc)"; echo "$out"
+fi
+
 echo
 if [ "$fail" -ne 0 ]; then
   echo "hermes-check fixture: FAILED" >&2

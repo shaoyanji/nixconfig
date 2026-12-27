@@ -1589,6 +1589,11 @@ in {
     dashboard.servePort = 8473;
     telegramSecret = "delphi-telegram";
     simplex.daemon = false;
+    a2a = {
+      enable = true;
+      servePort = 8475;
+      peerName = "frieren";
+    };
   };
 
   # globalModulesContainers (noDE) switches the AI CLI stack OFF for container hosts, and that

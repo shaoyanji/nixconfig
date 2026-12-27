@@ -13,6 +13,16 @@
   dashboardEnabled = cfg.dashboard.servePort != null;
   dashboardPort = 9119;
   tailnetHost = config.services.servicePortal.tailnetHost;
+  a2aEnabled = cfg.a2a.enable;
+  a2aAgentName =
+    if cfg.a2a.agentName != null
+    then cfg.a2a.agentName
+    else config.networking.hostName;
+  a2aPublicUrl =
+    if cfg.a2a.servePort != null && tailnetHost != null
+    then "https://${tailnetHost}:${toString cfg.a2a.servePort}"
+    else null;
+  a2aTokenRef = "\${" + cfg.a2a.pairTokenEnv + "}";
   seedDashboardPassword = pkgs.writeShellScript "seed-hermes-dashboard-password" ''
     set -eu
     file="$STATE_DIRECTORY/dashboard.env"
@@ -98,6 +108,35 @@ in {
         description = "Port for the simplex-chat WebSocket daemon.";
       };
     };
+
+    a2a = {
+      enable = lib.mkEnableOption "A2A (Agent-to-Agent) inbound server and outbound peer tools";
+      port = lib.mkOption {
+        type = lib.types.port;
+        default = 9900;
+        description = "Loopback port the Hermes gateway listens on for inbound A2A.";
+      };
+      servePort = lib.mkOption {
+        type = lib.types.nullOr lib.types.port;
+        default = null;
+        description = "Tailnet HTTPS port for the loopback A2A server, or null to leave it unexposed.";
+      };
+      agentName = lib.mkOption {
+        type = lib.types.nullOr lib.types.str;
+        default = null;
+        description = "Name advertised on the A2A Agent Card; null uses networking.hostName.";
+      };
+      peerName = lib.mkOption {
+        type = lib.types.nullOr lib.types.str;
+        default = null;
+        description = "Remote peer identity accepted by A2A_TRUSTED_PEERS and A2A_PEER_TOKENS.";
+      };
+      pairTokenEnv = lib.mkOption {
+        type = lib.types.str;
+        default = "A2A_PAIR_TOKEN_FRIEREN_DELPHI";
+        description = "Key in ai-services-shared-env that carries the frieren-delphi A2A pair token.";
+      };
+    };
   };
 
   config = lib.mkIf cfg.enable {
@@ -109,6 +148,10 @@ in {
       ++ lib.optional dashboardEnabled {
         assertion = config.services.servicePortal.enable && tailnetHost != null;
         message = "profiles.hermes.dashboard.servePort requires the service portal with a tailnet hostname.";
+      }
+      ++ lib.optional a2aEnabled {
+        assertion = config.home-manager.users.${user.name}.programs.hermes-user.gateway.enable && config.services.servicePortal.enable && tailnetHost != null && cfg.a2a.servePort != null && cfg.a2a.peerName != null;
+        message = "profiles.hermes.a2a requires the Hermes gateway, service portal with a tailnet hostname, a servePort and a peerName.";
       };
 
     services.servicePortal.mounts.hermes-api = lib.mkIf apiEnabled {
@@ -121,6 +164,12 @@ in {
       port = cfg.dashboard.servePort;
       upstream = "http://127.0.0.1:${toString dashboardPort}";
       title = "Hermes dashboard";
+      hideCard = true;
+    };
+    services.servicePortal.mounts.hermes-a2a = lib.mkIf (a2aEnabled && cfg.a2a.servePort != null) {
+      port = cfg.a2a.servePort;
+      upstream = "http://127.0.0.1:${toString cfg.a2a.port}";
+      title = "Hermes A2A";
       hideCard = true;
     };
     users.users.${user.name}.linger = lib.mkIf (apiEnabled || dashboardEnabled) true;
@@ -153,6 +202,15 @@ in {
         ${config.sops.placeholder."ai-services-shared-env"}
         HERMES_AGENT_TIMEOUT=${toString cfg.agentTimeout}
         ${lib.optionalString (cfg.telegramSecret != null) config.sops.placeholder."${cfg.telegramSecret}"}
+        ${lib.optionalString a2aEnabled ''
+          A2A_HOST=127.0.0.1
+          A2A_PORT=${toString cfg.a2a.port}
+          A2A_AGENT_NAME=${a2aAgentName}
+          A2A_TRUSTED_PEERS=${cfg.a2a.peerName}
+          A2A_PUBLIC_URL=${a2aPublicUrl}
+          A2A_PEER_TOKENS=${cfg.a2a.peerName}:${a2aTokenRef}
+          A2A_PEER_TOKEN=${a2aTokenRef}
+        ''}
       '';
     };
 

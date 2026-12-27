@@ -379,6 +379,36 @@ platforms:
       chat_id: '8679391100'
       name: Matt Ji
       user_id: '8679391100'
+# A2A (Agent-to-Agent) phase 1: frieren <-> delphi over loopback tailnet mounts.
+# Tokens are never literals here: A2A_PEER_TOKEN is composed in hermes.env from
+# A2A_PAIR_TOKEN_FRIEREN_DELPHI in the shared sops blob.
+gateway:
+  platforms:
+    a2a:
+      enabled: true
+      extra:
+        port: 9900
+a2a_agents:
+  frieren:
+    url: https://frieren.cloudforest-kardashev.ts.net:8475
+    auth:
+      type: bearer
+      token: ${A2A_PEER_TOKEN}
+  delphi:
+    url: https://delphi.cloudforest-kardashev.ts.net:8475
+    auth:
+      type: bearer
+      token: ${A2A_PEER_TOKEN}
+platform_toolsets:
+  cli:
+    - hermes-cli
+    - a2a
+  telegram:
+    - hermes-telegram
+    - a2a
+  a2a:
+    - hermes-cli
+    - a2a
 # A dead IPv6 route (advertised, never answers) makes every connect spend its
 # IPv6 attempt first: `hermes doctor`'s 44-check pass took 23 s for exactly this
 # reason, and `doctor_connectivity` reported openrouter.ai unreachable after a 2 s

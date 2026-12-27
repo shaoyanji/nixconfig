@@ -433,6 +433,11 @@ in {
     gateway.servePort = 8472;
     dashboard.servePort = 8473;
     telegramSecret = "hermes";
+    a2a = {
+      enable = true;
+      servePort = 8475;
+      peerName = "delphi";
+    };
   };
 
   services.aria2-daemon = {

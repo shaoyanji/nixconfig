@@ -17,7 +17,7 @@ set -uo pipefail
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 helper="$repo/scripts/infron-chat.sh"
 free_primary="moonshotai/kimi-k3.1-pro:free"
-free_backup="qwen/qwen3.8-27b:free"
+free_backup="qwen/qwen4-35b-a3b-uncensored:free"
 fail=0
 
 ok() { printf '  ok    %s\n' "$*"; }

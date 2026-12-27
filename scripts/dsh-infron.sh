@@ -15,7 +15,7 @@
 # Usage:
 #   dsh-infron "summarise the staged diff"
 #   printf '%s' "$log" | dsh-infron -
-#   INFRON_MODEL=qwen/qwen3.8-27b:free dsh-infron "…"
+#   INFRON_MODEL=qwen/qwen4-35b-a3b-uncensored:free dsh-infron "…"
 #
 # Exit: 0 answered · 2 configuration (model or key) · otherwise the agent's status.
 set -euo pipefail

@@ -16,7 +16,7 @@
 # Usage:
 #   infron-subagent "summarise the staged diff"
 #   printf '%s' "$log" | infron-subagent "what failed?"
-#   INFRON_MODEL=qwen/qwen3.8-27b:free infron-subagent "…"
+#   INFRON_MODEL=qwen/qwen4-35b-a3b-uncensored:free infron-subagent "…"
 #
 # Exit: 0 answered · 2 configuration (model or key) · otherwise the agent's status.
 set -euo pipefail
@@ -58,7 +58,7 @@ if command -v reasonix >/dev/null 2>&1; then
 name        = "infron"
 kind        = "openai"
 base_url    = "https://llm.onerouter.pro/v1"
-models      = ["moonshotai/kimi-k3.1-pro:free", "qwen/qwen3.8-27b:free"]
+models      = ["moonshotai/kimi-k3.1-pro:free", "qwen/qwen4-35b-a3b-uncensored:free"]
 default     = "moonshotai/kimi-k3.1-pro:free"
 api_key_env = "INFRON_API_KEY"
 context_window = 131072

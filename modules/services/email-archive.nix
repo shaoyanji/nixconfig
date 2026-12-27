@@ -706,7 +706,7 @@ in {
 
       secondFallbackModel = lib.mkOption {
         type = lib.types.str;
-        default = "qwen/qwen3.8-27b:free";
+        default = "qwen/qwen4-35b-a3b-uncensored:free";
         description = "Model tried when the first remote model cannot answer.";
       };
 

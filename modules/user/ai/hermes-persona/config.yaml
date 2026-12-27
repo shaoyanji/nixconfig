@@ -27,7 +27,7 @@ providers:
     api: https://llm.onerouter.pro/v1
     key_env: INFRON_API_KEY
     api_mode: openai
-    default_model: qwen/qwen3.8-27b:free
+    default_model: qwen/qwen4-35b-a3b-uncensored:free
     # Picker pin, both halves needed: `models:` as a LIST is an allowlist (a
     # dict is per-model metadata, not a catalog narrow — hermes_cli's
     # `_models_config_is_allowlist`), and `discover_models: false` stops the
@@ -35,7 +35,7 @@ providers:
     # probe is how a billed `nemotron-3.5-super` was one pick away (2026-11-19).
     discover_models: false
     models:
-      - qwen/qwen3.8-27b:free
+      - qwen/qwen4-35b-a3b-uncensored:free
       # - moonshotai/kimi-k3.1-pro:free
   hiapi:
     api: https://api.hiapi.sh/v1

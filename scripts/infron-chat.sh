@@ -2,7 +2,7 @@
 # infron — one chat call on the Infron route, primary model then its backup.
 #
 # The route (llm.onerouter.pro) serves two `:free` ids that the fleet runs as its
-# workhorses: kimi-k3.1-pro as the primary and qwen3.8-27b as the backup.
+# workhorses: kimi-k3.1-pro as the primary and qwen4-35b-a3b-uncensored as the backup.
 # Both are billed at zero, and the account holds a $5 balance that nothing tops
 # up, so every caller needs the same two facts — which model answers first, and
 # what to fall back to. This is that one place: a script calls `infron` instead of
@@ -35,7 +35,7 @@ set -uo pipefail
 BASE="${INFRON_BASE_URL:-https://llm.onerouter.pro/v1}"
 BASE="${BASE%/}"
 PRIMARY="${INFRON_MODEL:-moonshotai/kimi-k3.1-pro:free}"
-BACKUP="${INFRON_BACKUP_MODEL:-qwen/qwen3.8-27b:free}"
+BACKUP="${INFRON_BACKUP_MODEL:-qwen/qwen4-35b-a3b-uncensored:free}"
 SYSTEM=""
 MAX_TOKENS=1024
 TEMPERATURE=0.2

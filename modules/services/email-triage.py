@@ -899,7 +899,7 @@ def main() -> int:
     )
     parser.add_argument(
         "--second-fallback-model",
-        default=os.environ.get("INFRON_BACKUP_MODEL", "qwen/qwen3.8-27b:free"),
+        default=os.environ.get("INFRON_BACKUP_MODEL", "qwen/qwen4-35b-a3b-uncensored:free"),
         help="second model id tried when the first cannot answer",
     )
     parser.add_argument(

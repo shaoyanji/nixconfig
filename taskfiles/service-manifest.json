@@ -3,13 +3,12 @@
   "defaultHost": "delphi",
   "services": {
     "bountystash": {
-      "kind": "flake",
-      "host": "delphi",
-      "source": "github:shaoyanji/bountystash",
-      "ref": "master",
-      "rev": "57bc193ab5fd8c8ed91ebf6b2013307afd92ba70",
-      "narHash": "sha256-nUPvRM4kIUCKHY9zZS+8Ocv6F0h90j3ylVK5wRM5koE=",
+      "deployTask": "services:deploy:bountystash",
       "flakeInput": "bountystash",
+      "health": "https://app.bountystash.com/healthz",
+      "host": "delphi",
+      "kind": "flake",
+      "narHash": "sha256-nUPvRM4kIUCKHY9zZS+8Ocv6F0h90j3ylVK5wRM5koE=",
       "packages": {
         "aarch64-linux": [
           "web",
@@ -18,39 +17,40 @@
           "bountystash-tui"
         ]
       },
+      "ref": "master",
+      "rev": "57bc193ab5fd8c8ed91ebf6b2013307afd92ba70",
+      "source": "github:shaoyanji/bountystash",
       "units": [
         "bountystash-web.service",
         "bountystash-console-api.service",
         "bountystash-migrate.service",
         "bountystash-cve-sync.timer"
-      ],
-      "health": "https://app.bountystash.com/healthz",
-      "deployTask": "services:deploy:bountystash"
+      ]
     },
     "fleet-mcp": {
-      "kind": "flake+github-release",
-      "host": "delphi",
-      "source": "github:shaoyanji/fleet-mcp",
-      "ref": "v0.8.0",
-      "rev": "af5394a9b65ae7d2bfc27eaa69b762868d5a928b",
-      "narHash": "sha256-KRTor2ICLLnLIrQ/iR3ZiDf4tJwNkXuSZmz8cf5SfAo=",
+      "deployTask": "fleet-mcp:deploy",
       "flakeInput": "fleet-mcp",
-      "release": {
-        "tag": "v0.8.0",
-        "asset": "fleet-mcp-0.8.0-linux-arm64.tar.gz",
-        "sha256": "sha256-S/G4/R+XVe6saMadkh7uctu8pM7HviX0QVAop+4EphU="
-      },
+      "health": "https://fleet.bountystash.com/healthz",
+      "host": "delphi",
+      "kind": "flake+github-release",
+      "narHash": "sha256-dw2YKOa/LFFuSaJgoQUk49HP8cENDGTEo+h/lsI29mw=",
       "packages": {
         "aarch64-linux": [
           "fleet-mcp"
         ]
       },
+      "ref": "1355555",
+      "release": {
+        "asset": "fleet-mcp-0.8.0-linux-arm64.tar.gz",
+        "sha256": "sha256-S/G4/R+XVe6saMadkh7uctu8pM7HviX0QVAop+4EphU=",
+        "tag": "v0.8.0"
+      },
+      "rev": "1355555ca60297e4ae1320029867a659b1717efa",
+      "scope": "user",
+      "source": "github:shaoyanji/fleet-mcp",
       "units": [
         "fleet-mcp.service"
-      ],
-      "scope": "user",
-      "health": "https://fleet.bountystash.com/healthz",
-      "deployTask": "fleet-mcp:deploy"
+      ]
     }
   }
 }

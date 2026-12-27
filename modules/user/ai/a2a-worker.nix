@@ -49,7 +49,7 @@ in {
       type = lib.types.nullOr lib.types.str;
       default = null;
       example = "%h/.config/a2a-worker/worker.env";
-      description = "Absolute runtime path (outside the Nix store) of a file holding A2A_WORKER_TOKENS and AGENT_TURNS_TOKEN; never the values. A string, so the file is not copied into the store.";
+      description = "Absolute runtime path, or one starting with the systemd %h/ specifier (outside the Nix store) of a file holding A2A_WORKER_TOKENS and AGENT_TURNS_TOKEN; never the values. A string, so the file is not copied into the store.";
     };
     xsUrl = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
@@ -70,8 +70,8 @@ in {
         message = "programs.a2a-worker needs environmentFile (tokens) and at least one repo.";
       }
       {
-        assertion = cfg.environmentFile == null || (lib.hasPrefix "/" cfg.environmentFile && !(lib.hasPrefix "/nix/store" cfg.environmentFile));
-        message = "programs.a2a-worker.environmentFile must be an absolute runtime path outside /nix/store.";
+        assertion = cfg.environmentFile == null || ((lib.hasPrefix "/" cfg.environmentFile || lib.hasPrefix "%h/" cfg.environmentFile) && !(lib.hasPrefix "/nix/store" cfg.environmentFile));
+        message = "programs.a2a-worker.environmentFile must be an absolute runtime path or start with %h/, and must not be under /nix/store.";
       }
     ];
 

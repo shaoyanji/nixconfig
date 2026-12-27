@@ -19,7 +19,7 @@ The worker's own environment holds the bearer tokens and `AGENT_TURNS_TOKEN`; it
 
 ## Install
 
-Nix hosts: `programs.a2a-worker` in `modules/user/ai/a2a-worker.nix` (default off, enabled on no host). Set `environmentFile` to an absolute path string such as `"/home/user/.config/a2a-worker/worker.env"` (a Nix path literal like `./worker.env` would copy the tokens into the store, so the module asserts against relative and `/nix/store` values) and list `repos`. State dir and repo paths are written to `ReadWritePaths` with a `-` prefix so a missing worktree does not stop the unit.
+Nix hosts: `programs.a2a-worker` in `modules/user/ai/a2a-worker.nix` (default off, enabled on no host). Set `environmentFile` to a string that starts with `/` or the systemd `%h/` specifier, such as `"/home/user/.config/a2a-worker/worker.env"` or `"%h/.config/a2a-worker/worker.env"` (a Nix path literal like `./worker.env` would copy the tokens into the store, so the module asserts against values that start with neither `/` nor `%h/`, and against `/nix/store` values) and list `repos`. State dir and repo paths are written to `ReadWritePaths` with a `-` prefix so a missing worktree does not stop the unit.
 
 Hoody is not flake-managed: run `scripts/a2a-worker/install.sh` there as root. It installs under `/opt/a2a-worker`, creates user `a2a` and a unit bound to the tailnet address `100.103.100.122`, and ships an env template with no values. Unverified: that hoody runs systemd, that `freebuff` is installed for user `a2a`, and that the Hoody firewall passes tailnet traffic to port 9900.
 

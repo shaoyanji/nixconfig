@@ -9,9 +9,11 @@
 # One persistent tmux session `a2a-<lane>` per lane, one window per task, started
 # with `env AGENT_SESSION=<lane>` (the pane marker, docs/hermes-autonomy-runbook.md).
 # The agent is `freebuff --trust-agents --cwd <worktree>`; A2A_WORKER_AGENT_CMD
-# replaces the command words (tests, other agents). The brief is pasted through a
-# named tmux buffer with one Enter. A fresh TUI needs time to draw its prompt, so
-# delivery runs detached and this script returns at once.
+# replaces the command words (tests, other agents). The agent is told to read the
+# 0600 brief file by one line sent as a bracketed paste (paste-buffer -p) and one
+# Enter; the brief itself, with control characters already stripped by the
+# worker, is never typed into the pane. A fresh TUI needs time to draw its prompt,
+# so delivery runs detached and this script returns at once.
 #   A2A_WORKER_BOOT_WAIT      seconds to let a new pane settle before pasting (default 8)
 #   A2A_WORKER_DELIVER_DETACH 0 delivers inline (tests)
 # Exit: 0 started · 2 bad input · 1 tmux failure
@@ -24,8 +26,8 @@ deliver() { # deliver <target> <brief-file>
   case $wait in '' | *[!0-9]*) wait=8 ;; esac
   [ "$wait" -eq 0 ] || sleep "$wait"
   buf="a2a-$$"
-  tmux load-buffer -b "$buf" "$brief" || exit 1
-  tmux paste-buffer -b "$buf" -d -t "$target" || exit 1
+  tmux set-buffer -b "$buf" -- "Read the task brief in $brief and carry it out exactly. Work only in this worktree." || exit 1
+  tmux paste-buffer -p -b "$buf" -d -t "$target" || exit 1
   tmux send-keys -t "$target" Enter || exit 1
 }
 

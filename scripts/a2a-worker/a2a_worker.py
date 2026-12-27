@@ -45,6 +45,8 @@ MAX_BODY = 64 * 1024
 SKILL_ID = "coding-handoff"
 S_WORKING = "TASK_STATE_WORKING"
 S_FAILED = "TASK_STATE_FAILED"
+S_SUBMITTED = "TASK_STATE_SUBMITTED"
+CONTROL_RE = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
 
 SUBJECT_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}:[A-Za-z0-9][A-Za-z0-9._-]{0,95}$")
 REPO_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
@@ -134,23 +136,35 @@ class Store:
         os.replace(tmp, self.path)
 
     def reserve(self, subject, rec):
-        """Return (existing, True) when the subject is known, else store rec and return (rec, False)."""
+        """Return (existing, True, None) when the subject is live, else store rec.
+
+        A record in the failed state does not block a retry: it is replaced and
+        returned as the third item so the caller can reuse its leftovers.
+        """
         with self.lock:
-            if subject in self.data:
-                return self.data[subject], True
+            prior = self.data.get(subject)
+            if prior is not None and prior.get("state") != S_FAILED:
+                return prior, True, None
             self.data[subject] = rec
             self._save()
-            return rec, False
+            return rec, False, prior
+
+    def interrupted(self):
+        """Mark records left in the submitted (launching) state by a crash as failed."""
+        with self.lock:
+            changed = False
+            for subj, rec in self.data.items():
+                if rec.get("state") == S_SUBMITTED:
+                    rec["state"] = S_FAILED
+                    rec["ack"] = "subject=%s xs=xs:%s state=failed reason=worker restarted during launch" % (subj, subj)
+                    changed = True
+            if changed:
+                self._save()
 
     def update(self, subject, **kw):
         with self.lock:
             if subject in self.data:
                 self.data[subject].update(kw)
-                self._save()
-
-    def drop(self, subject):
-        with self.lock:
-            if self.data.pop(subject, None) is not None:
                 self._save()
 
     def find(self, key):
@@ -170,6 +184,10 @@ class Worker:
         self.repos = parse_repos(env.get("A2A_WORKER_REPOS", ""))
         lanes = [x.strip() for x in env.get("A2A_WORKER_LANES", "").split(",") if x.strip()]
         self.lanes = [x for x in lanes if LANE_RE.match(x)]
+        if lanes and not self.lanes:
+            raise SystemExit("a2a-worker: A2A_WORKER_LANES is set but no entry is a valid lane name; refusing to start")
+        self.lane_locks = {}
+        self.lane_locks_guard = threading.Lock()
         here = Path(__file__).resolve().parent
         self.launch = env.get("A2A_WORKER_LAUNCH", str(here / "launch.sh"))
         self.report = env.get("A2A_WORKER_REPORT", str(here / "report.sh"))
@@ -179,6 +197,7 @@ class Worker:
             (self.state_dir / sub).mkdir(parents=True, exist_ok=True)
         os.chmod(self.state_dir, 0o700)
         self.store = Store(self.state_dir / "subjects.json")
+        self.store.interrupted()
         self.public_url = env.get("A2A_PUBLIC_URL", "")
         # Environment handed to children: no bearer tokens, only what they need.
         self.child_env = {"PATH": env.get("PATH", "/usr/bin:/bin"), "HOME": env.get("HOME", str(self.state_dir)),
@@ -305,6 +324,16 @@ class Worker:
         t.start()
         t.join(1.5)
 
+    def lane_lock(self, lane):
+        with self.lane_locks_guard:
+            return self.lane_locks.setdefault(lane, threading.Lock())
+
+    def cleanup(self, repo, wt_path, branch):
+        """Remove the worktree and branch this attempt created, so a retry starts clean."""
+        self.run(["git", "-C", self.repos[repo], "worktree", "remove", "--force", str(wt_path)], 30)
+        self.run(["git", "-C", self.repos[repo], "worktree", "prune"], 30)
+        self.run(["git", "-C", self.repos[repo], "branch", "-D", branch], 30)
+
     def ack_text(self, subject, branch, wt_name, state):
         return "subject=%s xs=xs:%s branch=%s worktree=%s state=%s" % (subject, subject, branch, wt_name, state)
 
@@ -316,32 +345,43 @@ class Worker:
         wt_name = "%s-%s" % (lane, slug)
         task_id = "task-" + hashlib.sha1(subject.encode()).hexdigest()[:16]
         ctx = "ctx-" + hashlib.sha256(("a2a\0" + subject).encode()).hexdigest()[:16]
-        rec = {"taskId": task_id, "contextId": ctx, "state": S_WORKING, "lane": lane, "repo": repo,
-               "branch": branch, "worktree": wt_name, "ack": self.ack_text(subject, branch, wt_name, "working")}
-        existing, dup = self.store.reserve(subject, rec)
+        rec = {"taskId": task_id, "contextId": ctx, "state": S_SUBMITTED, "lane": lane, "repo": repo,
+               "branch": branch, "worktree": wt_name, "ack": self.ack_text(subject, branch, wt_name, "launching")}
+        existing, dup, prior = self.store.reserve(subject, rec)
         if dup:
             return build_task(existing["taskId"], existing["contextId"], existing["state"], existing["ack"])
 
         wt_path = self.state_dir / "worktrees" / wt_name
         brief_file = self.state_dir / "briefs" / (slug + ".md")
+        created = False
         try:
             footer = ("\n\nWORKER CONTEXT\nsubject: %s\nbranch: %s\nbase: %s\nWork only in this worktree and commit "
                       "on this branch. When finished run `bash %s %s done` (or `failed`) with BRANCH, COMMITS "
                       "and GATE set in the environment.\n") % (subject, branch, base, self.report, subject)
-            brief_file.write_text(brief.rstrip() + footer)
-            os.chmod(brief_file, 0o600)
-            git = self.run(["git", "-C", self.repos[repo], "worktree", "add", "-b", branch, str(wt_path), base], 30)
-            if git.returncode != 0:
-                raise RuntimeError("git worktree add failed: " + (git.stderr.strip().splitlines() or ["?"])[-1][:200])
+            clean = CONTROL_RE.sub("", brief.replace("\r\n", "\n").replace("\r", "\n"))
+            fd = os.open(str(brief_file), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, "w") as fh:
+                fh.write(clean.rstrip() + footer)
+            if prior is None or not wt_path.is_dir():
+                git = self.run(["git", "-C", self.repos[repo], "worktree", "add", "-b", branch, str(wt_path), base], 30)
+                if git.returncode != 0:
+                    raise RuntimeError("git worktree add failed: " + (git.stderr.strip().splitlines() or ["?"])[-1][:200])
+                created = True
             self.xs_claim(subject, "in_progress", "a2a worker accepted %s on %s" % (subject, branch), {"BRANCH": branch})
-            launch = self.run(["bash", self.launch, lane, wt_name, str(wt_path), str(brief_file)], 20)
+            with self.lane_lock(lane):
+                launch = self.run(["bash", self.launch, lane, wt_name, str(wt_path), str(brief_file)], 20)
             if launch.returncode != 0:
                 raise RuntimeError("launch failed: " + (launch.stderr.strip().splitlines() or ["?"])[-1][:200])
-        except (RuntimeError, OSError, subprocess.SubprocessError) as exc:
-            self.store.drop(subject)
+        except Exception as exc:
+            if created:
+                self.cleanup(repo, wt_path, branch)
+            fail = "subject=%s xs=xs:%s state=failed reason=%s" % (subject, subject, exc)
+            self.store.update(subject, state=S_FAILED, ack=fail)
             self.xs_claim(subject, "failed: launch error", "a2a worker could not start %s" % subject)
-            return build_task(task_id, ctx, S_FAILED, "subject=%s xs=xs:%s state=failed reason=%s" % (subject, subject, exc))
-        return build_task(task_id, ctx, S_WORKING, rec["ack"])
+            return build_task(task_id, ctx, S_FAILED, fail)
+        working = self.ack_text(subject, branch, wt_name, "working")
+        self.store.update(subject, state=S_WORKING, ack=working)
+        return build_task(task_id, ctx, S_WORKING, working)
 
     def handle_get(self, params):
         key = params.get("id") if isinstance(params, dict) else None

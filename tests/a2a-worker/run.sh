@@ -9,7 +9,14 @@
 # refused; a valid envelope is acked fast, cuts the worktree and branch and posts
 # one in_progress claim; a duplicate subject (also after a restart) returns the
 # same ack with no second worktree and no second claim; shell metacharacters in
-# the brief never run; the real probe passes dedupe and separation against it.
+# the brief never run; the real probe, run with --handoff and a valid envelope,
+# passes handoff, dedupe and envelope_guard against it; the brief reaches the pane
+# as a one-line bracketed paste naming the 0600 brief file; control characters are
+# stripped from the brief; a failed launch removes its worktree and branch and the
+# same subject can be retried; a duplicate that arrives during a launch gets the
+# submitted ack; two tasks in one lane launch one after the other; a record left
+# launching by a crash is failed on restart and can be retried; an
+# A2A_WORKER_LANES list with no valid entry refuses to start.
 #
 # No sleeping or polling: the server prints one readiness line, read with a
 # bounded `read -t`. Every curl carries --max-time.
@@ -57,6 +64,9 @@ STUB
 cat >"$work/bin/xs-stub" <<'STUB'
 #!/usr/bin/env bash
 echo "SUBJECT=$SUBJECT OUTCOME=$OUTCOME SOURCE=$SOURCE BRANCH=${BRANCH:-}" >>"$(dirname "$0")/../xs.log"
+f="$(dirname "$0")/../xs-notify.fifo"
+[ "$SUBJECT" = proj:conc-2 ] && [ -p "$f" ] && echo claimed >"$f"
+exit 0
 STUB
 chmod +x "$work/bin/tmux" "$work/bin/xs-stub"
 
@@ -70,8 +80,8 @@ BAD="not-$TOKEN"
 
 start_server() {
   coproc SRV {
-    env -i PATH="$work/bin:$PATH" HOME="$work" A2A_PORT=0 A2A_AGENT_NAME=fixture-worker \
-      A2A_WORKER_TOKENS="probe:$TOKEN" A2A_WORKER_REPOS="proj=$src" A2A_WORKER_STATE="$work/state" \
+    env -i PATH="$work/bin:$PATH" HOME="$work" A2A_PORT=0 A2A_AGENT_NAME=fixture-worker ${SRV_LAUNCH:+A2A_WORKER_LAUNCH="$SRV_LAUNCH"} \
+      A2A_WORKER_TOKENS="probe:$TOKEN" A2A_WORKER_REPOS="proj=$src" A2A_WORKER_STATE="${SRV_STATE:-$work/state}" \
       A2A_WORKER_XS_CMD="$work/bin/xs-stub" AGENT_TURNS_TOKEN=xs-placeholder A2A_WORKER_DELIVER_DETACH=0 \
       A2A_WORKER_BOOT_WAIT=0 A2A_WORKER_AGENT_CMD="sleep 1" \
       python3 "$dir/a2a_worker.py" 2>>"$work/server.err"
@@ -164,7 +174,9 @@ check "branch a2a/<lane>/<slug> exists in the repo" git -C "$src" rev-parse --ve
 check "exactly one in_progress claim posted" test "$(claims)" = 1
 check "claim carries the subject and worker name" grep -q 'SUBJECT=proj:task-1 OUTCOME=in_progress SOURCE=fixture-worker' "$XS_STUB_LOG"
 check "tmux session a2a-probe started with the pane marker" grep -q 'new-session -d -s a2a-probe .*env AGENT_SESSION=probe sleep 1' "$TMUX_STUB_LOG"
-check "brief was pasted through a named buffer with one Enter" grep -q 'paste-buffer' "$TMUX_STUB_LOG"
+check "agent is told to read the brief file in one line" grep -qE 'set-buffer -b a2a-[0-9]+ -- Read the task brief in .*/briefs/proj-task-1-[0-9a-f]+\.md ' "$TMUX_STUB_LOG"
+check "the line is a bracketed paste (paste-buffer -p) followed by Enter" grep -q 'paste-buffer -p -b a2a-' "$TMUX_STUB_LOG"
+check "the brief text itself never reached tmux" test -z "$(grep -F 'Write out-1.txt' "$TMUX_STUB_LOG")"
 check "brief file holds the lock and the report footer" grep -q 'WORKER CONTEXT' "$work"/state/briefs/*.md
 tid=$(jq -r .result.task.id "$work/out")
 
@@ -209,17 +221,134 @@ name = "fixture-worker"
 url = "$BASE"
 role = "worker"
 token_env = "FIXTURE_A2A_TOKEN"
+probe_repo = "proj"
+probe_base = "main"
 EOF
-A2A_PEERS_FILE="$work/peers.toml" FIXTURE_A2A_TOKEN="$TOKEN" FORMAT=json A2A_PROBE_TIMEOUT=60 \
+n_before=$(nwt)
+c_before=$(claims)
+A2A_PEERS_FILE="$work/peers.toml" FIXTURE_A2A_TOKEN="$TOKEN" FORMAT=json A2A_PROBE_TIMEOUT=60 HANDOFF=1 \
   bash "$repo/scripts/task/a2a-probe.sh" >"$work/probe.json" 2>"$work/probe.err"
 probe_rc=$?
 row=$(jq -c '.[] | select(.peer == "fixture-worker")' "$work/probe.json" 2>/dev/null)
 check "probe: card PASS" test "$(jq -r .card <<<"$row")" = PASS
 check "probe: bad_token PASS" test "$(jq -r .bad_token <<<"$row")" = PASS
 check "probe: ping PASS" test "$(jq -r .ping <<<"$row")" = PASS
-check "probe: dedupe PASS" test "$(jq -r .dedupe <<<"$row")" = PASS
-check "probe: separation PASS" test "$(jq -r .separation <<<"$row")" = PASS
+check "probe: offline_fast PASS" test "$(jq -r .offline_fast <<<"$row")" = PASS
+check "probe: handoff PASS (valid envelope, state working, xs link)" test "$(jq -r .handoff <<<"$row")" = PASS
+check "probe: dedupe PASS (repeat returns the stored task)" test "$(jq -r .dedupe <<<"$row")" = PASS
+check "probe: envelope_guard PASS (no envelope is refused)" test "$(jq -r .envelope_guard <<<"$row")" = PASS
+check "probe: score is 7/7" test "$(jq -r .score <<<"$row")" = 7/7
+check "probe handoff really cut one worktree and posted one claim" test "$(nwt)" = $((n_before + 1)) -a "$(claims)" = $((c_before + 1))
 check "probe exits 0 against the worker (rc $probe_rc)" test "$probe_rc" = 0
+
+# --- launch failure, concurrency, control characters, lanes ---------------------
+kill "$SRV_PID" 2>/dev/null
+wait "$SRV_PID" 2>/dev/null
+SRV_PID=""
+mkdir -p "$work/state2"
+cat >"$work/launchstub.sh" <<'STUB'
+#!/usr/bin/env bash
+w=$(dirname "$0")
+echo "begin $2" >>"$w/launch.log"
+case "$2" in *conc-2*) [ -p "$w/b-begin.fifo" ] && echo begun >"$w/b-begin.fifo" ;; esac
+case "$(cat "$w/launch.mode" 2>/dev/null)" in
+  fail) echo "tmux exploded" >&2; echo "end $2" >>"$w/launch.log"; exit 1 ;;
+  hold)
+    if [ -e "$w/hold.once" ]; then
+      rm -f "$w/hold.once"
+      echo started >"$w/started.fifo"
+      read -r -t 20 _ <"$w/release.fifo"
+    fi ;;
+esac
+echo "end $2" >>"$w/launch.log"
+exit 0
+STUB
+chmod +x "$work/launchstub.sh"
+mkfifo "$work/started.fifo" "$work/release.fifo" "$work/xs-notify.fifo" "$work/b-begin.fifo"
+SRV_STATE="$work/state2" SRV_LAUNCH="$work/launchstub.sh"
+start_server
+nbranch() { git -C "$src" branch --list "a2a/probe/$1-*" | wc -l; }
+
+n=$(nwt)
+echo fail >"$work/launch.mode"
+req "$(rpc SendMessage "$(envelope proj:retry-1)")"
+check "launch failure returns a failed task with the reason" test "$(state)" = TASK_STATE_FAILED -a -n "$(grep -o 'launch failed: tmux exploded' <<<"$(ack)")"
+check "launch failure removed its worktree" test "$(nwt)" = "$n"
+check "launch failure removed its branch" test "$(nbranch proj-retry-1)" = 0
+req '{"jsonrpc":"2.0","id":"5","method":"GetTask","params":{"id":"proj:retry-1"}}'
+check "GetTask reports the failed task" test "$(jq -r .result.status.state "$work/out")" = TASK_STATE_FAILED
+echo ok >"$work/launch.mode"
+req "$(rpc SendMessage "$(envelope proj:retry-1)")"
+check "the same subject can be retried after a launch failure" test "$(state)" = TASK_STATE_WORKING
+check "the retry cut the worktree and branch" test "$(nwt)" = $((n + 1)) -a "$(nbranch proj-retry-1)" = 1
+req "$(rpc SendMessage "$(envelope proj:retry-1)")"
+check "after the retry succeeded a repeat is a duplicate" test "$(nwt)" = $((n + 1)) -a "$(state)" = TASK_STATE_WORKING
+
+echo hold >"$work/launch.mode"
+: >"$work/hold.once"
+n=$(nwt)
+curl -sS --max-time 20 -o "$work/out-a" -H 'Content-Type: application/json' -H "Authorization: Bearer $TOKEN" \
+  --data-binary "$(rpc SendMessage "$(envelope proj:conc-1)")" "$BASE/" &
+pa=$!
+if read -r -t 10 line <"$work/started.fifo"; then ok "first launch is held inside the launcher"; else bad "first launch never started"; fi
+req "$(rpc SendMessage "$(envelope proj:conc-1)")"
+check "duplicate during a launch is answered as submitted, not working" test "$(state)" = TASK_STATE_SUBMITTED -a -n "$(grep -o 'state=launching' <<<"$(ack)")"
+check "the concurrent duplicate cut no second worktree" test "$(nwt)" = $((n + 1))
+curl -sS --max-time 20 -o "$work/out-b" -H 'Content-Type: application/json' -H "Authorization: Bearer $TOKEN" \
+  --data-binary "$(rpc SendMessage "$(envelope proj:conc-2)")" "$BASE/" &
+pb=$!
+if read -r -t 10 line <"$work/xs-notify.fifo"; then ok "second task reached its claim while the lane launch is held"; else bad "second task never reached its claim"; fi
+exec 7<>"$work/b-begin.fifo"
+if read -r -t 1 -u 7 line; then bad "second launch began while the lane launch was held"; else ok "second launch did not begin while the lane launch was held"; fi
+timeout 10 bash -c 'echo go >"$1"' _ "$work/release.fifo"
+if read -r -t 10 -u 7 line; then ok "second launch began after the first was released"; else bad "second launch never began"; fi
+exec 7>&-
+wait "$pa" "$pb"
+check "first task is working after the launch finished" test "$(jq -r .result.task.status.state "$work/out-a")" = TASK_STATE_WORKING
+check "second task in the same lane is working" test "$(jq -r .result.task.status.state "$work/out-b")" = TASK_STATE_WORKING
+mapfile -t ev < <(tail -n 4 "$work/launch.log")
+check "same-lane launches ran one after the other (begin end begin end)" test "${ev[0]%% *}" = begin -a "${ev[1]%% *}" = end -a "${ev[0]#* }" = "${ev[1]#* }" -a "${ev[2]%% *}" = begin -a "${ev[3]%% *}" = end -a "${ev[2]#* }" = "${ev[3]#* }"
+req "$(rpc SendMessage "$(envelope proj:conc-1)")"
+check "after the launch the duplicate is working again" test "$(state)" = TASK_STATE_WORKING
+
+echo ok >"$work/launch.mode"
+ctl=$(printf 'before\033]0;pwn\007 ESC\033[2J \003 CTRL-C\r\nCRLFLINE\t tab\xc2\x9b31m C1 AFTERCTL')
+req "$(rpc SendMessage "$(envelope proj:ctl-1 "$ctl")")"
+check "a brief with control characters is accepted" test "$(state)" = TASK_STATE_WORKING
+bf=$(ls "$work"/state2/briefs/proj-ctl-1-*.md)
+check "the brief file has no ESC, BEL, CR, C0 or C1 control characters" python3 -c '
+import re, sys
+t = open(sys.argv[1], encoding="utf-8").read()
+sys.exit(1 if re.search(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]", t) else 0)' "$bf"
+check "the text around the control characters is kept" test -n "$(grep -E 'pwn.*CTRL-C' "$bf")" -a -n "$(grep CRLFLINE "$bf")" -a -n "$(grep AFTERCTL "$bf")"
+check "the brief file is mode 0600" test "$(stat -c %a "$bf")" = 600
+
+kill "$SRV_PID" 2>/dev/null
+wait "$SRV_PID" 2>/dev/null
+SRV_PID=""
+python3 - "$work/state2/subjects.json" <<'PY'
+import json, sys
+p = sys.argv[1]
+d = json.load(open(p))
+d["proj:crash-1"] = {"taskId": "task-crash", "contextId": "ctx-crash", "state": "TASK_STATE_SUBMITTED", "lane": "probe",
+                     "repo": "proj", "branch": "a2a/probe/x", "worktree": "probe-x", "ack": "subject=proj:crash-1 state=launching"}
+json.dump(d, open(p, "w"))
+PY
+start_server
+req '{"jsonrpc":"2.0","id":"6","method":"GetTask","params":{"id":"proj:crash-1"}}'
+check "a record left launching by a crash is failed on restart" test "$(jq -r .result.status.state "$work/out")" = TASK_STATE_FAILED
+req "$(rpc SendMessage "$(envelope proj:crash-1)")"
+check "that subject can then be retried" test "$(state)" = TASK_STATE_WORKING
+kill "$SRV_PID" 2>/dev/null
+wait "$SRV_PID" 2>/dev/null
+SRV_PID=""
+
+env -i PATH="$PATH" HOME="$work" A2A_PORT=0 A2A_WORKER_TOKENS="probe:$TOKEN" A2A_WORKER_LANES='Bad Lane,../x,UPPER' \
+  A2A_WORKER_STATE="$work/s3" timeout 10 python3 "$dir/a2a_worker.py" >"$work/lanes.out" 2>"$work/lanes.err"
+rc=$?
+check "a lane list with no valid entry refuses to start (rc $rc)" test "$rc" != 0 -a "$rc" != 124
+check "the refusal names A2A_WORKER_LANES" grep -q 'A2A_WORKER_LANES' "$work/lanes.err"
+check "no listening line was printed" test ! -s "$work/lanes.out"
 
 # --- no tokens in the worker's own output, no shell=True ------------------------
 check "no bearer token in the server log" test -z "$(grep -F "$TOKEN" "$work/server.err")"

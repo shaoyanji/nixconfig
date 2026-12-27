@@ -2,7 +2,8 @@
 # appflow-gate.sh — the proof that the database can replace the files.
 #
 #   appflow-gate.sh roundtrip   read-only: export vs rows vs stored text
-#   appflow-gate.sh packet ID   build a packet whose JD came from the database,
+#   appflow-gate.sh packet ID [--max-highlights N] [--max-projects N]
+#                               build a packet whose JD came from the database,
 #                               in a scratch dir, and judge the live row
 #
 # The deletion rule: nothing is retired until both halves pass, because a file
@@ -54,7 +55,7 @@ mode=${1:-}
 case "$mode" in
   roundtrip | packet) ;;
   *)
-    echo "usage: appflow-gate.sh roundtrip | packet ID" >&2
+    echo "usage: appflow-gate.sh roundtrip | packet ID [--max-highlights N] [--max-projects N]" >&2
     exit 2
     ;;
 esac
@@ -64,10 +65,30 @@ trap 'rm -rf "$work"' EXIT
 
 if [ "$mode" = "packet" ]; then
   id=${2:-}
+  shift $(( $# < 2 ? $# : 2 ))
   [ -n "$id" ] || {
     echo "appflow-gate: packet needs an application id" >&2
     exit 2
   }
+  # The same selection caps the packet builder takes, so a row that needs a
+  # shorter projection can be gated with the caps it will be staged with.
+  extra=()
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --max-highlights | --max-projects)
+        [ $# -ge 2 ] || { echo "appflow-gate: $1 needs a value" >&2; exit 2; }
+        case "$2" in
+          '' | *[!0-9]*) echo "appflow-gate: $1 needs a whole number, got $2" >&2; exit 2 ;;
+        esac
+        extra+=("$1" "$2")
+        shift 2
+        ;;
+      *)
+        echo "appflow-gate: unknown argument $1" >&2
+        exit 2
+        ;;
+    esac
+  done
 
   mkdir -p "$work/jd"
 
@@ -105,7 +126,7 @@ if [ "$mode" = "packet" ]; then
   # one. Writing the default target replaced the live packet with the gate's own
   # build (and the file list the applicant sends with it).
   out=$(APPFLOW_CONFIG="$work" bash "$repo/scripts/task/appflow-packet.sh" --id "$id" \
-    --out "$work/packet" 2>&1) || {
+    --out "$work/packet" "${extra[@]}" 2>&1) || {
     echo "$out" >&2
     echo "appflow-gate: the packet build failed" >&2
     exit 1

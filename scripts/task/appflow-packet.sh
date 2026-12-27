@@ -15,7 +15,8 @@
 #
 # Usage:
 #   appflow-packet.sh --id <application> [--resume P] [--letter P] [--jd P]
-#                     [--language de|en] [--out <link>]
+#                     [--language de|en] [--pages N] [--out <link>]
+#                     [--max-highlights N] [--max-projects N]
 set -euo pipefail
 
 API="${EMAIL_ARCHIVE_API:-https://delphi.cloudforest-kardashev.ts.net:8450}"
@@ -32,6 +33,8 @@ resume=""
 letter=""
 pages=""
 language=""
+max_highlights=""
+max_projects=""
 example=0
 repair=0
 
@@ -45,6 +48,8 @@ while [ $# -gt 0 ]; do
     --letter) letter="${2:-}"; shift 2 ;;
     --jd) jd="${2:-}"; shift 2 ;;
     --pages) pages="${2:-}"; shift 2 ;;
+    --max-highlights) max_highlights="${2:-}"; shift 2 ;;
+    --max-projects) max_projects="${2:-}"; shift 2 ;;
     --language) language="${2:-}"; shift 2 ;;
     --out) out="${2:-}"; shift 2 ;;
     --example) example=1; shift ;;
@@ -256,6 +261,25 @@ if [ -n "$pages" ]; then
   pages_clause="pages = $pages;"
 fi
 
+# Selection caps for one row: a shorter projection is the only lever when the
+# derived CV spills past the page budget (reverion, 2026-12-27). Unset keeps
+# mkPacket's defaults (4 highlights, 4 projects).
+select_parts=()
+for cap in max_highlights max_projects; do
+  value="${!cap}"
+  if [ -n "$value" ]; then
+    case "$value" in
+      *[!0-9]*) echo "appflow-packet: --${cap//_/-} needs a whole number, got $value" >&2; exit 2 ;;
+    esac
+  fi
+done
+[ -n "$max_highlights" ] && select_parts+=("maxHighlights = $max_highlights;")
+[ -n "$max_projects" ] && select_parts+=("maxProjects = $max_projects;")
+select_clause=""
+if [ ${#select_parts[@]} -gt 0 ]; then
+  select_clause="select = { ${select_parts[*]} };"
+fi
+
 expr="let
   repo = $REPO;
   flake = builtins.getFlake (\"path:\" + toString repo);
@@ -267,6 +291,7 @@ in
     $letter_clause
     $jd_clause
     $pages_clause
+    $select_clause
     name = \"$name\";
   }"
 

@@ -98,6 +98,7 @@
     "checks:flake" = "leaf";
     "checks:flake:advisory" = "leaf";
     "checks:flake:transitive" = "leaf";
+    "checks:fleet-memory:test" = "leaf";
     "checks:fleetpane:test" = "leaf";
     "checks:fusion" = "leaf";
     "checks:gcal" = "leaf";

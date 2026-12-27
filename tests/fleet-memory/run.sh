@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Regression fixture for modules/scripts/fleet-memory.py (ops:memory:ask core).
+# Offline: short AGENT_TURNS_TOKEN disables xs reads and NO_QDRANT=1 disables
+# vector recall. Proves exact-key BM25 priority, provenance fields, bounded K,
+# toon output and the Q= requirement. No tailnet, token or secret needed.
+set -euo pipefail
+
+here=$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+repo=$(CDPATH='' cd -- "$here/../.." && pwd)
+script=$repo/modules/scripts/fleet-memory.py
+[ -f "$script" ] || { echo "fleet-memory-test: $script missing" >&2; exit 2; }
+command -v jq >/dev/null || { echo "fleet-memory-test: jq required" >&2; exit 2; }
+
+export FLEET_MEMORY_ROOT="$repo" AGENT_TURNS_TOKEN=short NO_QDRANT=1
+
+out=$(Q=agent-contract K=3 python3 "$script")
+echo "$out" | jq -e '
+  .degraded == true and (.results | length) == 3
+  and .results[0].id == "note:agent-contract"
+  and .results[0].authority == "design"
+  and .results[0].source == "notes"
+  and (.results[0].ts | type) == "string"
+  and (.results[0].score | type) == "number"
+' >/dev/null || { echo "fleet-memory-test: provenance or ranking failed" >&2; exit 1; }
+
+toon=$(Q=agent-contract K=3 FORMAT=toon python3 "$script")
+[ "$(printf '%s\n' "$toon" | wc -l)" -eq 3 ] || { echo "fleet-memory-test: toon row count" >&2; exit 1; }
+printf '%s\n' "$toon" | grep -q '^notes|design|' || { echo "fleet-memory-test: toon provenance" >&2; exit 1; }
+
+if python3 "$script" >/dev/null 2>&1; then
+  echo "fleet-memory-test: missing Q= must exit 2" >&2; exit 1
+fi
+
+echo "fleet-memory-test: ok (4 cases)"

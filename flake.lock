@@ -408,16 +408,16 @@
         ]
       },
       "locked": {
-        "lastModified": 1798277167,
-        "narHash": "sha256-KRTor2ICLLnLIrQ/iR3ZiDf4tJwNkXuSZmz8cf5SfAo=",
+        "lastModified": 1798369685,
+        "narHash": "sha256-dw2YKOa/LFFuSaJgoQUk49HP8cENDGTEo+h/lsI29mw=",
         "owner": "shaoyanji",
         "repo": "fleet-mcp",
-        "rev": "af5394a9b65ae7d2bfc27eaa69b762868d5a928b",
+        "rev": "1355555ca60297e4ae1320029867a659b1717efa",
         "type": "github"
       },
       "original": {
         "owner": "shaoyanji",
-        "ref": "v0.8.0",
+        "ref": "1355555",
         "repo": "fleet-mcp",
         "type": "github"
       }

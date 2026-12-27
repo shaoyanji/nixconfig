@@ -82,6 +82,7 @@ in {
           "FLEET_TAILNET_DOMAIN=cloudforest-kardashev.ts.net"
           "FLEET_TOOLSETS=all"
           "FLEET_READONLY=false"
+          "FLEET_DEPLOY_ENABLED=true"
           "FLEET_LOG_LEVEL=info"
           "FLEET_LOG_FORMAT=json"
           "FLEET_POWER_ENABLED=${lib.boolToString cfg.powerEnabled}"

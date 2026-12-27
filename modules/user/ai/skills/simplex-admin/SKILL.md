@@ -169,13 +169,13 @@ To onboard a new host agent (e.g. `nas`, `serv00`, `air`):
 
 ## Self-hosted private SMP server (`smp-server`)
 
-To eliminate reliance on public relays (`smp5.simplex.im`, etc.), the fleet runs a dedicated private SMP message broker on `frieren` via `modules/services/simplex-smp-server.nix`.
+To eliminate reliance on public relays (`smp5.simplex.im`, etc.), the fleet runs a dedicated private SMP message broker via `modules/services/simplex-smp-server.nix`: on `frieren` today, and on `delphi` (tailnet only) as the migration target. Frieren's keeps serving until queues are rotated.
 
 ### 1. Declarative NixOS Service
 
-`modules/services/simplex-smp-server.nix` is the option surface (`ip`,
-`tailscaleIp`, `port`, `openFirewall`); `hosts/frieren/configuration.nix` is the
-caller that sets them. Read the option rather than copying a block that drifts.
+`modules/services/simplex-smp-server.nix` is the option surface (`hosts`,
+`port`, `openFirewall`); `hosts/frieren/configuration.nix` and
+`hosts/delphi/configuration.nix` set them. Read the option rather than copying a block that drifts.
 
 ### 2. Trust is the fingerprint, and the URI carries both addresses
 

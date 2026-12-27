@@ -307,6 +307,7 @@ in {
     self.modules."services.offload-bridge"
     self.modules."services.paperless-watchdog"
     self.modules."services.service-portal"
+    self.modules."services.simplex-smp-server"
     self.modules."services.systemone-decision"
     self.modules."services.turns-dashboard"
     self.modules."services.xs-notify"
@@ -518,6 +519,11 @@ in {
           lan = false;
           tailnet = true;
         };
+        simplex-smp = {
+          port = config.services.simplex-smp-server.port;
+          lan = false;
+          tailnet = true;
+        };
       }
       // lib.optionalAttrs (lib.hasAttr "paperless" config.services) {
         # Moved off the NAS — offload: docs/service-offload.md + note open-frieren-offload.
@@ -541,6 +547,14 @@ in {
           tailnet = true;
         };
       };
+  };
+
+  # SimpleX SMP relay (modules/services/simplex-smp-server.nix): tailnet-only via the registry above, so the module's own firewall hole stays shut.
+  services.simplex-smp-server = {
+    enable = true;
+    hosts = ["delphi.cloudforest-kardashev.ts.net"];
+    port = 5223;
+    openFirewall = false;
   };
 
   # --- Fleet monitors, from OUTSIDE the LAN ---------------------------------
@@ -619,6 +633,11 @@ in {
         headers = {
           Host = "audiobooks.frieren.lan";
         };
+      }
+      {
+        name = "delphi smp-server";
+        url = "tcp://127.0.0.1:${toString config.services.simplex-smp-server.port}";
+        group = "delphi";
       }
       # lumi's edge end to end: public HTTPS, then both tailnet ports (.#inventory hosts.lumi.network).
       {

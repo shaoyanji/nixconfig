@@ -82,7 +82,7 @@ through nginx on port 80/443.
 | Pastebin | `nginx` + `/var/lib/paste` | 80 | `paste.frieren.lan`* |
 | iVentoy (PXE/ISO) | `iventoy` | 26000, 16000, 10809 | `http://frieren.lan:26000` |
 | Vaultwarden | `vaultwarden` on **delphi** | 8222 tailnet | `vault.frieren.lan`* (moved 2026-11-02; DOMAIN unchanged so passkeys survive) |
-| SimpleX SMP relay | `smp-server` | 5223 | inter-agent messaging |
+| SimpleX SMP relay | `smp-server` on **frieren** and **delphi** | 5223 (delphi: tailnet only) | inter-agent messaging; delphi is the migration target, frieren serves until queues are rotated |
 | Atuin history sync | `atuin` | 8888 loopback | `atuin.frieren.lan`*; one account, sign-ups closed [[flake/policies.nix#history-sync-is-one-server]] |
 | Miniflux | `miniflux` on **delphi** | 8098 loopback / 8455 tailnet | `https://delphi.cloudforest-kardashev.ts.net:8455` — feeds, not mail (added 2026-11-06) |
 | Umami | `umami` on **delphi** | 8061 loopback / 8456 tailnet | `https://delphi.cloudforest-kardashev.ts.net:8456` — first-party analytics, tailnet-only by decision: it cannot collect from public pages |

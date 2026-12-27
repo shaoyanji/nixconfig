@@ -1496,6 +1496,16 @@ in {
           description = "Fetched media, range-served: fuzzy search over the library, YouTube search with thumbnails, and a field that queues a fetch.";
           requires = ["nginx.service"];
         };
+      }
+      // lib.optionalAttrs (lib.hasAttr "anki-sync-server" config.services) {
+        anki = {
+          port = 8474;
+          upstream = "http://127.0.0.1:${toString config.services.anki-sync-server.port}";
+          title = "Anki sync";
+          description = "Anki collection sync endpoint over tailnet TLS, with a real Tailscale certificate.";
+          requires = ["anki-sync-server.service"];
+          hideCard = true;
+        };
       };
     entries.gatus = {
       title = "Fleet monitors (external vantage)";

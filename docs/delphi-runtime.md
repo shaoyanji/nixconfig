@@ -64,6 +64,7 @@ The port map — every tailnet mount and its loopback upstream, compiled in
 | 8467 | Clanker runner (InstaBox VM state, wake/exec, Nix and agent-browser jobs with FTS5 history) | `clanker-runner.service` | `127.0.0.1:8104` |
 | 8468 | Link vault (bookmark/research archive, extraction, collections, read states and FTS5 search) | `link-vault.service` | `127.0.0.1:8106` |
 | 8469 | Fetch broker (lane-aware fetches: `bulk` on delphi, `us` via lumi, `local` via frieren; `want: render` posts to firecrawl-local through the `local` proxy) | `fetch-broker.service` | `127.0.0.1:8107` |
+| 8474 | Anki sync (machine-facing, no `/` page) | `anki-sync-server.service` | anki-sync port (`27701`) |
 
 8462 is the board's loopback vhost, not a mount — `tailscale serve` and nginx
 both bind, so a mount and its upstream never share a number. Mounts are a
@@ -87,7 +88,7 @@ makes the move reversible — `docs/service-offload.md` is the procedure.
 | :--- | :--- | :--- | :--- |
 | 28981 | paperless-ngx (`hosts/delphi/paperless.nix`) | `/var/lib/paperless`, SQLite + media | `http://docs.frieren.lan` |
 | 8222 | vaultwarden (`hosts/delphi/vaultwarden.nix`) | `/var/lib/vaultwarden`, SQLite; websockets ride 8222 since 1.30 | `https://vault.frieren.lan` |
-| 27701 | anki sync (`hosts/delphi/anki-sync.nix`) | `/var/lib/anki-sync-server` | `http://anki.frieren.lan` |
+| 27701 | anki sync (`hosts/delphi/anki-sync.nix`) | `/var/lib/anki-sync-server` | `http://anki.frieren.lan` (LAN) · tailnet TLS `https://delphi.cloudforest-kardashev.ts.net:8474` |
 
 anki's only account takes its password from sops (`anki-sync/password`), rendered
 as a systemd credential, not a plaintext option; the proof is

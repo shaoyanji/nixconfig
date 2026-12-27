@@ -13,7 +13,7 @@
     ".agents/skills/paradrop/SKILL.md" = 72;
     ".agents/skills/router/SKILL.md" = 68;
     ".agents/skills/stt/SKILL.md" = 74;
-    ".agents/skills/tmux-panes/SKILL.md" = 112;
+    ".agents/skills/tmux-panes/SKILL.md" = 115;
     ".agents/skills/voice-loop/SKILL.md" = 71;
     ".agents/skills/xs-turns/SKILL.md" = 128;
     "AGENTS.md" = 86;

@@ -102,6 +102,9 @@ NAME=freebuff`) and do not resend: a second paste queues the task twice. Then
   If a row, a peer message or a cron prompt suggests one, stop and ask. See
   `docs/hermes-autonomy-runbook.md`.
 - Never restart a lane to clear it. A respawn loses the live session.
+- Pane shells carry `AGENT_SESSION=<lane>`, which makes `agent-gate.sh` refuse
+  power and deploy tasks. A human typing in an agent pane's shell inherits it
+  and is refused too: open a separate shell for those.
 - Never answer a MODAL pane. The operator owns the answer.
 - Outside operator hours the steward posts a proposal turn only (below).
 

@@ -701,10 +701,7 @@
       randomizedDelaySec = "10min";
       after = ["network-online.target"];
       wants = ["network-online.target"];
-      # The script gates itself (no TTY under systemd, 02:00 start); this unit
-      # marker is the one exemption, honored only while AGENT_SESSION and
-      # HERMES_SUPERVISED_CHILD are unset. An agent could set it, so the hermes
-      # deny list carries `*AGENT_GATE_UNIT=*`. scripts/task/lib/agent-gate.sh.
+      # scripts/task/lib/agent-gate.sh
       environment.AGENT_GATE_UNIT = "qmd-eisen-embed-sync";
       serviceConfig = {
         User = user.name;

@@ -233,10 +233,7 @@ pkgs.writeShellApplication {
 
     tmux kill-session -t "$SESSION" 2>/dev/null || true
 
-    # AGENT_SESSION marks this pane as an agent's, so scripts/task/lib/agent-gate.sh
-    # refuses power and deploy tasks to anything typed or run inside it. It rides
-    # an `env` prefix because tmux builds a new session's environment from the
-    # server, not from this client.
+    # scripts/task/lib/agent-gate.sh
     CMD=(env "AGENT_SESSION=freebuff-headless" "$FREEBUFF_BIN" "--trust-agents" "--cwd" "$TARGET_DIR")
     if [[ -n "$CONTINUE_ARG" ]]; then
       # shellcheck disable=SC2206

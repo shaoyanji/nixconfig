@@ -804,7 +804,6 @@
     if xs == [] || !(xs |> builtins.head |> pred)
     then []
     else [(xs |> builtins.head)] ++ (xs |> builtins.tail |> takeWhile pred);
-  # nixpkgs lib has neither takeWhile nor dropWhile.
   dropWhile = pred: xs:
     if xs == [] || !(xs |> builtins.head |> pred)
     then xs
@@ -833,13 +832,7 @@
         && (p |> read |> hasInfix "programs.niri.enable = lib.mkForce false")
     );
 
-  # --- agent gate: power, wake and deploy tasks refuse agents ------------------
-  # Rule: flake/policies.nix#side-effect-tasks-source-the-gate, runbook docs/hermes-autonomy-runbook.md.
-  # A task block runs from its two-space key to the next two-space key; reading the
-  # text keeps this cheap (no yaml parse). Only a cmd line counts, a `- bash ...` or
-  # case-arm `*) bash ...` line that runs the gate with the task's own name, so prose
-  # in a summary cannot satisfy it. tests/agent-gate/run.sh greps the same shape.
-  # The list is fixed: a power task added later is not caught until it is listed here.
+  # flake/policies.nix#side-effect-tasks-source-the-gate / scripts/task/lib/agent-gate.sh
   gatedTasks = [
     {file = "taskfiles/infra.yml"; task = "infra:wol:eisen";}
     {file = "taskfiles/infra.yml"; task = "infra:wol:host:eisen";}
@@ -869,9 +862,6 @@
     |> map (g: "${g.file}:${g.task}");
 
   # flake/policies.nix#agents-never-told-to-wake
-  # What an agent reads: skills, the hermes persona, and the task scripts. Taskfiles
-  # and docs/ are human-facing and may name the wake task; hermes-check.sh and the
-  # persona config.yaml spell it because they assert and declare the deny rule.
   wakeAdviceExempt = ["scripts/task/hermes-check.sh" "modules/user/ai/hermes-persona/config.yaml"];
   agentReadRoots = [".agents/skills/" "modules/user/ai/hermes-persona/" "scripts/task/"];
   agentReadExts = [".md" ".sh" ".yaml" ".yml" ".json" ".txt" ".py" ".toml" ".tsv"];

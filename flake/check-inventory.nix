@@ -163,7 +163,9 @@
     "checks:live-leg" = "leaf";
     "checks:pre-push:test" = "leaf";
     "checks:agent-gate:test" = "leaf";
+    "checks:agents-tmux:test" = "leaf";
     "checks:pane-nudge:test" = "leaf";
+    "checks:pane-send:test" = "leaf";
     "checks:pane-redact:test" = "leaf";
     "checks:immich-amazon-import:test" = "leaf";
     "checks:secrets-push:test" = "leaf";

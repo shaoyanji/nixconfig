@@ -25,6 +25,8 @@
 # selection — and the operator owns the answer: Enter there confirms whatever
 # the caret is on, so a modal pane is reported and never typed into. The word
 # is fleetpane.sh's; this watcher joins that vocabulary rather than invent one.
+# PANE_WATCH_READONLY=1 turns every side effect off (receipts, xs frames, the
+# RELEASED Enter) so a caller such as pane-send.sh can reuse the classifier.
 # Exit: 0 always — a state report, never a failure.
 set -uo pipefail
 
@@ -354,6 +356,7 @@ post_blocked() { # lane state death_log escalate
 
 signal_dead_lane() { # target entry state
   local entry=$2 lane receipt
+  [ "${PANE_WATCH_READONLY:-0}" = 1 ] && return 0
   lane=$(lane_for "$1" "$entry")
   receipt=$(write_receipt "$1" "$lane")
   post_blocked "$lane" "$3" "$receipt" 0
@@ -377,6 +380,7 @@ heal_released() { # target; exit 2 = retry ceiling reached, escalate
 
 handle_lane_state() { # target state; only declared lanes are acted on
   local target=$1 state=$2 entry lane receipt rc esc marker
+  [ "${PANE_WATCH_READONLY:-0}" = 1 ] && return 0
   case "$state" in
     RELEASED | MODAL) ;;
     *)

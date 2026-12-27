@@ -828,6 +828,47 @@
         && (p |> read |> hasInfix "programs.niri.enable = lib.mkForce false")
     );
 
+  # --- agent gate: power, wake and deploy tasks refuse agents ------------------
+  # Rule: flake/policies.nix#side-effect-tasks-source-the-gate, runbook docs/hermes-autonomy-runbook.md.
+  # A task block runs from its two-space key to the next two-space key; reading the
+  # text keeps this cheap (no yaml parse) and makes a deleted gate line the failure.
+  gatedTasks = [
+    {file = "taskfiles/infra.yml"; task = "infra:wol:eisen";}
+    {file = "taskfiles/infra.yml"; task = "infra:wol:host:eisen";}
+    {file = "taskfiles/infra.yml"; task = "infra:deploy:host:netbook";}
+    {file = "taskfiles/infra.yml"; task = "infra:apply:host:netbook";}
+    {file = "taskfiles/infra.yml"; task = "infra:apply:fleet";}
+    {file = "taskfiles/dev.yml"; task = "dev:qmd:sync:eisen";}
+    {file = "taskfiles/burgernas.yml"; task = "burgernas:wol";}
+    {file = "taskfiles/burgernas.yml"; task = "burgernas:poweroff";}
+    {file = "taskfiles/instabox.yml"; task = "instabox:suspend";}
+    {file = "taskfiles/instabox.yml"; task = "instabox:wake";}
+  ];
+  isTaskKey = l: lib.hasPrefix "  " l && !(lib.hasPrefix "   " l) && !(lib.hasPrefix "  #" l);
+  taskBlock = file: task:
+    linesOf file
+    |> lib.dropWhile (l: l != "  ${task}:")
+    |> lib.drop 1
+    |> lib.takeWhile (l: !(isTaskKey l));
+  ungatedTasks =
+    gatedTasks
+    |> builtins.filter (g: !(taskBlock g.file g.task |> lib.any (hasInfix "lib/agent-gate.sh")))
+    |> map (g: "${g.file}:${g.task}");
+
+  # flake/policies.nix#agents-never-told-to-wake
+  # What an agent reads: skills, the hermes persona, and the task scripts. Taskfiles
+  # and docs/ are human-facing and may name the wake task; hermes-check.sh and the
+  # persona config.yaml spell it because they assert and declare the deny rule.
+  wakeAdviceExempt = ["scripts/task/hermes-check.sh" "modules/user/ai/hermes-persona/config.yaml"];
+  agentReadRoots = [".agents/skills/" "modules/user/ai/hermes-persona/" "scripts/task/"];
+  agentReadExts = [".md" ".sh" ".yaml" ".yml" ".json" ".txt" ".py" ".toml" ".tsv"];
+  isAgentRead = r:
+    lib.any (d: lib.hasPrefix d r) agentReadRoots
+    && lib.any (e: lib.hasSuffix e r) agentReadExts
+    && !(builtins.elem r wakeAdviceExempt);
+  agentReadFiles = treeFiles |> map rel |> builtins.filter isAgentRead;
+  wakeAdvice = agentReadFiles |> builtins.filter (r: has r "infra:wol");
+
   policies = {
     desktop-fork-not-disable = {
       rule = "Swapping the compositor means forking the userland: a host may not import `base-desktop-environment` and force `programs.niri.enable = false` in the same module. That combination keeps niri, DMS, zen, nautilus and the portal/keyring stack installed behind a different WM, so the session changes and everything it opens does not. Drop the profile and declare the modules instead.";
@@ -1688,6 +1729,20 @@
       proof = "lib/aki-site.nix reads ./site/style.css, ./site/aki.js, ./site/kg.js";
       holds = has "lib/aki-site.nix" "./site/style.css" && has "lib/aki-site.nix" "./site/aki.js" && has "lib/aki-site.nix" "./site/kg.js";
       detail = "an inlined asset would drop the readFile and with it reviewable, checkable source";
+    };
+
+    side-effect-tasks-source-the-gate = {
+      rule = "A task that wakes or powers a machine, or deploys to one, runs `scripts/task/lib/agent-gate.sh` as its first cmd. The gate refuses without a TTY, under `HERMES_SUPERVISED_CHILD` (exported by the hermes gateway unit, so every gateway, cron and A2A tool shell carries it) and during quiet hours 02:30-05:30 (`AGENT_GATE_QUIET_OK=1` overrides the clock only). The monthly `qmd-eisen-embed-sync` timer runs the script directly and is exempt. A deleted gate line is how an agent wakes the gaming PC at night again; the runbook is docs/hermes-autonomy-runbook.md.";
+      proof = "taskfiles/{infra,dev,burgernas,instabox}.yml task blocks for the gated list reference lib/agent-gate.sh · tests/agent-gate/run.sh";
+      holds = ungatedTasks == [];
+      detail = "gated tasks without the gate: ${ungatedTasks |> lib.concatStringsSep ", "}";
+    };
+
+    agents-never-told-to-wake = {
+      rule = "Nothing an agent reads (skills, the hermes persona, task scripts) names `infra:wol`. An agent that finds eisen off reports it and asks the operator; a hint that names the wake task is an invitation to run it. Taskfiles and docs/ are human-facing and may name it. The runbook is docs/hermes-autonomy-runbook.md.";
+      proof = ".agents/skills/** · modules/user/ai/hermes-persona/* (except config.yaml, which declares the deny rule) · scripts/task/** (except hermes-check.sh, which asserts it) contain no `infra:wol`";
+      holds = wakeAdvice == [];
+      detail = "files that advertise the wake task to an agent: ${wakeAdvice |> lib.concatStringsSep ", "}";
     };
   };
 

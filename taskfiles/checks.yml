@@ -90,6 +90,7 @@ tasks:
       - task: checks:pane-nudge:test
       - task: checks:pane-send:test
       - task: checks:hermes-env-sync:test
+      - task: checks:a2a-probe:test
       - task: checks:pane-redact:test
       - task: checks:pane-watch:test
       - task: checks:fleetpane:test
@@ -1972,6 +1973,16 @@ tasks:
       frieren peerName lines name the pair partner only.
     cmds:
       - timeout 120 bash tests/hermes-env-sync/run.sh
+
+  checks:a2a-probe:test:
+    desc: "Regression fixture for the A2A peer probe (stubbed curl, one case per check)"
+    summary: >
+      Runs a2a-probe against a stub curl: healthy, bad token accepted, card 404,
+      slow ping, fast and slow unreachable peers, planned peers, worker dedupe,
+      handoff and separation, and the usage exits. Also pins that every call has
+      --max-time and that no token reaches output or argv.
+    cmds:
+      - timeout 120 bash tests/a2a-probe/run.sh
 
   checks:pane-nudge:test:
     desc: "Regression fixture for pane-nudge (tmux-driving contract, line shape, input validation)"

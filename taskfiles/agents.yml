@@ -711,6 +711,18 @@ tasks:
     cmds:
       - bash scripts/task/pane-poll.sh
 
+  agents:a2a:probe:
+    desc: "Score every A2A peer: card, bad token, ping, fail-fast, worker checks — PEER= FORMAT= HANDOFF="
+    summary: >
+      scripts/task/a2a-probe.sh reads scripts/task/a2a-peers.toml and prints one
+      row per peer with PASS, FAIL or SKIP for card, bad_token, ping, offline_fast,
+      dedupe, handoff and separation, plus a score. PEER= filters to one peer,
+      FORMAT=json|toon picks the output, HANDOFF=1 runs the live handoff check,
+      A2A_PROBE_SSH=1 adds an ssh latency baseline. Exit 0 every non-SKIP check
+      passes, 1 a check failed, 2 usage. Tokens are read from the env, never printed.
+    cmds:
+      - PEER="{{.PEER | default ""}}" FORMAT="{{.FORMAT | default ""}}" HANDOFF="{{.HANDOFF | default ""}}" bash scripts/task/a2a-probe.sh
+
   agents:brief:lock-check:
     desc: "Gate a brief before it is sent: complete REQUIREMENTS LOCK and disjoint ranges — CLI_ARGS=<brief>..."
     summary: >

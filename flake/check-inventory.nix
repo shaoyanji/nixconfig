@@ -168,6 +168,7 @@
     "checks:pane-nudge:test" = "leaf";
     "checks:pane-send:test" = "leaf";
     "checks:hermes-env-sync:test" = "leaf";
+    "checks:a2a-probe:test" = "leaf";
     "checks:pane-redact:test" = "leaf";
     "checks:immich-amazon-import:test" = "leaf";
     "checks:secrets-push:test" = "leaf";

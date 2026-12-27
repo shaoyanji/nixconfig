@@ -36,7 +36,6 @@ providers:
     discover_models: false
     models:
       - qwen/qwen4-35b-a3b-uncensored:free
-      # - moonshotai/kimi-k3.1-pro:free
   hiapi:
     api: https://api.hiapi.sh/v1
     key_env: HIAPI_API_KEY

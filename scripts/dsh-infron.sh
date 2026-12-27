@@ -21,7 +21,7 @@
 set -euo pipefail
 
 repo="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
-primary="moonshotai/kimi-k3.1-pro:free"
+primary="qwen/qwen4-35b-a3b-uncensored:free"
 model="${INFRON_MODEL:-$primary}"
 patch="$repo/modules/user/ai/dsh-infron.patch.yml"
 

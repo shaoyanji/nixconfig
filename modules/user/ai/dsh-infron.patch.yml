@@ -14,9 +14,9 @@
         api: openai-completions
         baseURL: https://llm.onerouter.pro/v1
         models:
-          - id: "moonshotai/kimi-k3.1-pro:free"
+          - id: "qwen/qwen4-35b-a3b-uncensored:free"
           - id: "qwen/qwen4-35b-a3b-uncensored:free"
 - id: agent-default-model
   config:
     provider: infron
-    model: "moonshotai/kimi-k3.1-pro:free"
+    model: "qwen/qwen4-35b-a3b-uncensored:free"

@@ -894,7 +894,7 @@ def main() -> int:
     )
     parser.add_argument(
         "--second-model",
-        default=os.environ.get("INFRON_MODEL", "moonshotai/kimi-k3.1-pro:free"),
+        default=os.environ.get("INFRON_MODEL", "qwen/qwen4-35b-a3b-uncensored:free"),
         help="model id for the remote second opinion; must end in :free",
     )
     parser.add_argument(

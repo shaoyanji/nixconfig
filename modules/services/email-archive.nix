@@ -700,7 +700,7 @@ in {
 
       secondModel = lib.mkOption {
         type = lib.types.str;
-        default = "moonshotai/kimi-k3.1-pro:free";
+        default = "qwen/qwen4-35b-a3b-uncensored:free";
         description = "Model id for the remote second opinion; must end in `:free`.";
       };
 

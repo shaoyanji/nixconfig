@@ -22,7 +22,7 @@
 set -euo pipefail
 
 repo="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
-model="${INFRON_MODEL:-moonshotai/kimi-k3.1-pro:free}"
+model="${INFRON_MODEL:-qwen/qwen4-35b-a3b-uncensored:free}"
 
 case $model in
   *:free) ;;
@@ -58,8 +58,8 @@ if command -v reasonix >/dev/null 2>&1; then
 name        = "infron"
 kind        = "openai"
 base_url    = "https://llm.onerouter.pro/v1"
-models      = ["moonshotai/kimi-k3.1-pro:free", "qwen/qwen4-35b-a3b-uncensored:free"]
-default     = "moonshotai/kimi-k3.1-pro:free"
+models      = ["qwen/qwen4-35b-a3b-uncensored:free"]
+default     = "qwen/qwen4-35b-a3b-uncensored:free"
 api_key_env = "INFRON_API_KEY"
 context_window = 131072
 BLOCK

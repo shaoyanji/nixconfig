@@ -36,11 +36,11 @@ authoritative local stores; docs and qdrant add noise on exact-source recall).
 
 | Metric (320 questions) | Baseline | Phase 1 strict | Phase 1 live-aware |
 | :--- | :--- | :--- | :--- |
-| recall@1 | 0.3719 | 0.4781 | **0.8750** |
-| recall@3 | 0.6000 | 0.7469 | **0.8969** |
-| recall@5 | 0.7094 | 0.8344 | **0.8969** |
-| recall@10 | 0.8125 | 0.9000 | **0.9000** |
-| mean query ms | ~68 | 62.5 | 62.5 |
+| recall@1 | 0.3719 | 0.4844 | **0.8750** |
+| recall@3 | 0.6000 | 0.7438 | **0.8906** |
+| recall@5 | 0.7094 | 0.8344 | **0.8906** |
+| recall@10 | 0.8125 | 0.8938 | **0.8938** |
+| mean query ms | ~68 | 62.3 | 62.3 |
 | mean output tokens | ~54 | 36.8 | 36.8 |
 
 Live-aware counts a newer xs turn on the same subject as correct, which is the

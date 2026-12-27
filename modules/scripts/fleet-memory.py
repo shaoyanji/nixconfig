@@ -73,7 +73,9 @@ def load_notes():
             "subject": n["note"], "title": n.get("title", ""),
             "text": " ".join([n["note"], str(n.get("title") or ""), str(n.get("summary") or ""),
                               " ".join(str(x) for x in n.get("refs", []))]),
-            "lineage": list(n.get("ancestors", [])) + list(n.get("descendants", [])),
+            "lineage": [str(x) for x in (n.get("from", []) or [])]
+                       + [str(x) for x in (n.get("supersedes", []) or [])],
+            "supersedes": [str(x) for x in (n.get("supersedes", []) or [])],
             "status": n.get("status", ""),
         })
     return out

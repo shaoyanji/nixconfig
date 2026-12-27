@@ -1047,3 +1047,17 @@ tasks:
       NO_QDRANT: '{{.NO_QDRANT | default ""}}'
     cmds:
       - Q="{{.Q}}" K="{{.K}}" FORMAT="{{.MEM_FORMAT}}" NO_QDRANT="{{.NO_QDRANT}}" python3 modules/scripts/fleet-memory.py
+
+  ops:memory:hygiene:
+    desc: "Dry-run supersession, contradiction, distillation and decay report (Q not needed)"
+    summary: >
+      `fleet-memory-hygiene` marks without deleting: newest xs turn per subject
+      supersedes older ones, outcome reversals and conflicting note statuses are
+      flagged, subjects with 3+ turns become distillation candidates with
+      pointers to originals (authority `distilled`, never authoritative), and a
+      per-class TTL policy lists what would expire. Dry-run only: APPLY=1 is
+      refused. OUT= writes the full JSON report; stdout is bounded.
+    vars:
+      OUT: '{{.OUT | default ""}}'
+    cmds:
+      - OUT="{{.OUT}}" python3 modules/scripts/fleet-memory-hygiene.py

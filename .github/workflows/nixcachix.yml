@@ -187,7 +187,13 @@ jobs:
           name: shaoyanji
           authToken: "${{ secrets.CACHIX_AUTH_TOKEN }}"
           useDaemon: false
-          installCommand: nix profile install nixpkgs#cachix
+          installCommand: |
+            for n in 1 2 3; do
+              nix profile install nixpkgs#cachix && exit 0
+              echo "cachix install attempt $n of 3 failed" >&2
+              sleep $((n * 15))
+            done
+            exit 1
 
       # The build IS the gate: `site-links.sh` runs twice inside this derivation.
       # A failure names the page and the target, so the job log is the report.
@@ -408,7 +414,13 @@ jobs:
           name: shaoyanji
           authToken: "${{ secrets.CACHIX_AUTH_TOKEN }}"
           useDaemon: false
-          installCommand: nix profile install nixpkgs#cachix
+          installCommand: |
+            for n in 1 2 3; do
+              nix profile install nixpkgs#cachix && exit 0
+              echo "cachix install attempt $n of 3 failed" >&2
+              sleep $((n * 15))
+            done
+            exit 1
 
       # Every artifact the host needs to be substitutable — for an embedded host
       # that includes `sdImage`, whose Raspberry Pi kernel is not on
@@ -626,7 +638,13 @@ jobs:
           name: shaoyanji
           authToken: "${{ secrets.CACHIX_AUTH_TOKEN }}"
           useDaemon: false
-          installCommand: nix profile install nixpkgs#cachix
+          installCommand: |
+            for n in 1 2 3; do
+              nix profile install nixpkgs#cachix && exit 0
+              echo "cachix install attempt $n of 3 failed" >&2
+              sleep $((n * 15))
+            done
+            exit 1
 
       - name: Boot to stage-2 (no stage-1 handoff = failure)
         if: matrix.kind == 'nixos'

@@ -40,9 +40,23 @@ jobs:
             experimental-features = nix-command flakes pipe-operators
 
       - name: Update root flake inputs and transitive pins
+        # A flake fetch is a download: runs of 2026-12-25 and 2026-12-27 died on
+        # "cannot read file from tarball: Truncated tar archive detected". A failed
+        # update leaves flake.lock untouched, so retrying the same command is safe.
         run: |
-          nix flake update
-          nix flake update impermanence/nixpkgs dms/dank-qml-common 2>/dev/null || true
+          retry() {
+            local n
+            for n in 1 2 3; do
+              "$@" && return 0
+              echo "attempt $n of 3 failed: $*" >&2
+              [ "$n" -lt 3 ] && sleep $((n * 20))
+            done
+            return 1
+          }
+          retry nix flake update
+          # Best effort: the transitive pins are a bonus, but say so when they fail.
+          retry nix flake update impermanence/nixpkgs dms/dank-qml-common \
+            || echo "::warning::transitive pin update failed after 3 attempts"
 
       - name: Check for lockfile changes
         id: diff

@@ -95,9 +95,19 @@ func stagePublish(root, lane string) (shifted, gone int) {
 // plus how many rows were added. Existing rows stay untouched.
 func adoptMissingRows(existing []byte, resources []cloudResource, skipRe *regexp.Regexp) ([]byte, int) {
 	have := map[string]bool{}
+	// A badge is addressed by host, not by day, so a dated row
+	// (`badge/2026-11-11/frieren.png`) and an adopted row
+	// (`badge/frieren.png`) name the same public id `assets/fleet/frieren`.
+	// Without this map adopt adds the dateless twin every pass, leaving two
+	// manifest rows on one Cloudinary asset and a ghost row with no file.
+	haveFleet := map[string]bool{}
 	for _, line := range strings.Split(string(existing), "\n") {
 		if i := strings.Index(line, "\t"); i >= 0 {
-			have[line[:i]] = true
+			p := line[:i]
+			have[p] = true
+			if strings.HasPrefix(p, "badge/") {
+				haveFleet[noExt(filepath.Base(p))] = true
+			}
 		}
 	}
 	var add []string
@@ -116,7 +126,11 @@ func adoptMissingRows(existing []byte, resources []cloudResource, skipRe *regexp
 		case (parts[0] == "wall" || parts[0] == "site" || parts[0] == "blog") && len(parts) > 1:
 			path = rel + "." + format
 		case parts[0] == "fleet" && len(parts) == 2:
+			if haveFleet[parts[1]] {
+				continue
+			}
 			path = "badge/" + parts[1] + "." + format
+			haveFleet[parts[1]] = true
 		default:
 			continue
 		}

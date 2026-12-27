@@ -912,6 +912,25 @@ func TestAdoptMissingRows(t *testing.T) {
 	}
 }
 
+// adoptMissingRows must not add the dateless badge twin when a dated row for
+// the same host already exists: both derive the same assets/fleet/<host> id
+// and one asset cannot be two manifest rows.
+func TestAdoptMissingRowsBadgeDedup(t *testing.T) {
+	existing := []byte("badge/2026-11-11/frieren.png\thttps://example.com/old\t10\n")
+	res := []cloudResource{
+		{PublicID: "assets/fleet/frieren", SecureURL: "https://example.com/new", Bytes: 20, Format: "png"},
+		{PublicID: "assets/fleet/delphi", SecureURL: "https://example.com/delphi", Bytes: 30, Format: "png"},
+	}
+	merged, added := adoptMissingRows(existing, res, nil)
+	if added != 1 {
+		t.Fatalf("added = %d, want 1 (%s)", added, merged)
+	}
+	s := string(merged)
+	if strings.Contains(s, "badge/frieren.png") || !strings.Contains(s, "badge/delphi.png\thttps://example.com/delphi\t30") {
+		t.Fatalf("badge dedupe wrong: %s", s)
+	}
+}
+
 // --- publish.go -------------------------------------------------------------
 
 // writeLedger materializes ledger.jsonl rows the way record() would — one

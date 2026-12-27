@@ -24,6 +24,7 @@ Environment (the bearer tokens come from an EnvironmentFile, never a flag):
   A2A_WORKER_STATE    state dir: worktrees/, briefs/, subjects.json (default ~/.local/state/a2a-worker)
   A2A_WORKER_LAUNCH   launcher script (default launch.sh beside this file)
   A2A_WORKER_XS_CMD   executable that posts one xs turn from env (SUBJECT, ACTION, OUTCOME ...)
+  A2A_WORKER_CLEANUP_TIMEOUT   seconds allowed per git call when removing a failed launch (default 30)
 Prints one line `a2a-worker listening http://HOST:PORT` on stdout when ready.
 """
 import hashlib
@@ -199,6 +200,10 @@ class Worker:
         self.store = Store(self.state_dir / "subjects.json")
         self.store.interrupted()
         self.public_url = env.get("A2A_PUBLIC_URL", "")
+        try:
+            self.cleanup_timeout = max(1, int(env.get("A2A_WORKER_CLEANUP_TIMEOUT", "30")))
+        except ValueError:
+            self.cleanup_timeout = 30
         # Environment handed to children: no bearer tokens, only what they need.
         self.child_env = {"PATH": env.get("PATH", "/usr/bin:/bin"), "HOME": env.get("HOME", str(self.state_dir)),
                           "GIT_TERMINAL_PROMPT": "0", "LC_ALL": "C"}
@@ -330,9 +335,13 @@ class Worker:
 
     def cleanup(self, repo, wt_path, branch):
         """Remove the worktree and branch this attempt created, so a retry starts clean."""
-        self.run(["git", "-C", self.repos[repo], "worktree", "remove", "--force", str(wt_path)], 30)
-        self.run(["git", "-C", self.repos[repo], "worktree", "prune"], 30)
-        self.run(["git", "-C", self.repos[repo], "branch", "-D", branch], 30)
+        for argv in (["worktree", "remove", "--force", str(wt_path)], ["worktree", "prune"], ["branch", "-D", branch]):
+            try:
+                res = self.run(["git", "-C", self.repos[repo]] + argv, self.cleanup_timeout)
+                if res.returncode != 0:
+                    log("cleanup: git %s exited %d: %s" % (argv[0], res.returncode, res.stderr.strip()[:200]))
+            except (OSError, subprocess.SubprocessError) as exc:
+                log("cleanup: git %s failed: %s" % (argv[0], exc))
 
     def ack_text(self, subject, branch, wt_name, state):
         return "subject=%s xs=xs:%s branch=%s worktree=%s state=%s" % (subject, subject, branch, wt_name, state)

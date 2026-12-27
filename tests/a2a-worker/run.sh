@@ -16,7 +16,9 @@
 # same subject can be retried; a duplicate that arrives during a launch gets the
 # submitted ack; two tasks in one lane launch one after the other; a record left
 # launching by a crash is failed on restart and can be retried; an
-# A2A_WORKER_LANES list with no valid entry refuses to start.
+# A2A_WORKER_LANES list with no valid entry refuses to start; a git call in the
+# failed-launch cleanup that times out still ends in a failed record and an xs
+# failure claim; a failed brief delivery is logged to deliver.log.
 #
 # No sleeping or polling: the server prints one readiness line, read with a
 # bounded `read -t`. Every curl carries --max-time.
@@ -59,6 +61,7 @@ cat >"$work/bin/tmux" <<'STUB'
 #!/usr/bin/env bash
 echo "$*" >>"$(dirname "$0")/../tmux.log"
 [ "${1:-}" = has-session ] && exit 1
+[ "${1:-}" = paste-buffer ] && [ -e "$(dirname "$0")/../tmux.fail" ] && { echo "no such pane" >&2; exit 1; }
 exit 0
 STUB
 cat >"$work/bin/xs-stub" <<'STUB'
@@ -68,7 +71,17 @@ f="$(dirname "$0")/../xs-notify.fifo"
 [ "$SUBJECT" = proj:conc-2 ] && [ -p "$f" ] && echo claimed >"$f"
 exit 0
 STUB
-chmod +x "$work/bin/tmux" "$work/bin/xs-stub"
+realgit=$(command -v git)
+cat >"$work/bin/git" <<STUB
+#!/usr/bin/env bash
+w=\$(dirname "\$0")/..
+case "\$*" in
+  *"worktree remove"*) [ -e "\$w/git.hang" ] && read -r -t 20 _ <"\$w/git.fifo" ;;
+esac
+exec "$realgit" "\$@"
+STUB
+chmod +x "$work/bin/tmux" "$work/bin/xs-stub" "$work/bin/git"
+mkfifo "$work/git.fifo"
 
 # A real repo with one commit on branch main.
 src="$work/src"
@@ -83,7 +96,7 @@ start_server() {
     env -i PATH="$work/bin:$PATH" HOME="$work" A2A_PORT=0 A2A_AGENT_NAME=fixture-worker ${SRV_LAUNCH:+A2A_WORKER_LAUNCH="$SRV_LAUNCH"} \
       A2A_WORKER_TOKENS="probe:$TOKEN" A2A_WORKER_REPOS="proj=$src" A2A_WORKER_STATE="${SRV_STATE:-$work/state}" \
       A2A_WORKER_XS_CMD="$work/bin/xs-stub" AGENT_TURNS_TOKEN=xs-placeholder A2A_WORKER_DELIVER_DETACH=0 \
-      A2A_WORKER_BOOT_WAIT=0 A2A_WORKER_AGENT_CMD="sleep 1" \
+      A2A_WORKER_BOOT_WAIT=0 A2A_WORKER_AGENT_CMD="sleep 1" A2A_WORKER_CLEANUP_TIMEOUT=1 \
       python3 "$dir/a2a_worker.py" 2>>"$work/server.err"
   }
   local line
@@ -284,6 +297,16 @@ check "the retry cut the worktree and branch" test "$(nwt)" = $((n + 1)) -a "$(n
 req "$(rpc SendMessage "$(envelope proj:retry-1)")"
 check "after the retry succeeded a repeat is a duplicate" test "$(nwt)" = $((n + 1)) -a "$(state)" = TASK_STATE_WORKING
 
+echo fail >"$work/launch.mode"
+: >"$work/git.hang"
+req "$(rpc SendMessage "$(envelope proj:hang-1)")"
+rm -f "$work/git.hang"
+check "a cleanup git call that times out still returns a failed task" test "$(state)" = TASK_STATE_FAILED -a -n "$(grep -o 'launch failed: tmux exploded' <<<"$(ack)")"
+req '{"jsonrpc":"2.0","id":"7","method":"GetTask","params":{"id":"proj:hang-1"}}'
+check "the record reached failed despite the cleanup timeout" test "$(jq -r .result.status.state "$work/out")" = TASK_STATE_FAILED
+check "the xs failure claim was still posted" grep -q 'SUBJECT=proj:hang-1 OUTCOME=failed' "$XS_STUB_LOG"
+check "the cleanup timeout was logged" grep -q 'cleanup: git worktree failed' "$work/server.err"
+
 echo hold >"$work/launch.mode"
 : >"$work/hold.once"
 n=$(nwt)
@@ -349,6 +372,15 @@ rc=$?
 check "a lane list with no valid entry refuses to start (rc $rc)" test "$rc" != 0 -a "$rc" != 124
 check "the refusal names A2A_WORKER_LANES" grep -q 'A2A_WORKER_LANES' "$work/lanes.err"
 check "no listening line was printed" test ! -s "$work/lanes.out"
+
+# --- delivery failures are logged, not dropped -----------------------------------
+mkdir -p "$work/dstate/briefs" "$work/dwt"
+: >"$work/dstate/briefs/b.md"
+: >"$work/tmux.fail"
+env -i PATH="$work/bin:$PATH" HOME="$work" A2A_WORKER_DELIVER_DETACH=0 A2A_WORKER_BOOT_WAIT=0 A2A_WORKER_AGENT_CMD="sleep 1" \
+  timeout 120 bash "$dir/launch.sh" probe dwin "$work/dwt" "$work/dstate/briefs/b.md" >/dev/null 2>&1
+rm -f "$work/tmux.fail"
+check "a failed paste is written to deliver.log in the state dir" grep -q 'deliver a2a-probe:dwin: paste-buffer failed' "$work/dstate/deliver.log"
 
 # --- no tokens in the worker's own output, no shell=True ------------------------
 check "no bearer token in the server log" test -z "$(grep -F "$TOKEN" "$work/server.err")"

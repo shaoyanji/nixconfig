@@ -56,10 +56,10 @@ Without `HANDOFF=1` or without `probe_repo`, `handoff` and `dedupe` are SKIP wit
 Example row (format only):
 
 ```json
-{"peer":"hoody-twin","role":"worker","card":"PASS","bad_token":"PASS","ping":"PASS","ping_ms":42,"offline_fast":"PASS","dedupe":"SKIP","handoff":"SKIP","envelope_guard":"PASS","score":"4/4","reasons":"dedupe=starts a real agent (pass --handoff); handoff=starts a real agent (pass --handoff)"}
+{"peer":"hoody-twin","role":"worker","card":"PASS","bad_token":"PASS","ping":"PASS","ping_ms":42,"offline_fast":"PASS","dedupe":"SKIP","handoff":"SKIP","envelope_guard":"PASS","score":"5/5","reasons":"dedupe=starts a real agent (pass --handoff); handoff=starts a real agent (pass --handoff)"}
 ```
 
-The row is flat: one key per check plus `score` and `reasons`. Pass looks like every applicable check PASS and exit 0. A `4/4` row without `--handoff` says the worker answers, authenticates and refuses junk. It does not say a handoff works; run it once with `HANDOFF=1` for that. Launch behavior (one worktree, no second launch, cleanup after a failed launch) is covered by `checks:a2a-worker:test`.
+The row is flat: one key per check plus `score` and `reasons`. Pass looks like every applicable check PASS and exit 0. A `5/5` row without `--handoff` says the worker answers, authenticates and refuses junk. It does not say a handoff works; run it once with `HANDOFF=1` for that. Launch behavior (one worktree, no second launch, cleanup after a failed launch) is covered by `checks:a2a-worker:test`.
 
 ## Operator steps
 

@@ -9,11 +9,19 @@ Read-only: never writes to xs, notes, qdrant or the repo. Credentials are read
 in-process only and never printed. Env: Q, K, FORMAT, NO_QDRANT, WEIGHTS,
 HOST, SCOPE.
 """
-import json, math, os, re, subprocess, sys, time
+import hashlib, json, math, os, re, subprocess, sys, time
 
 ROOT = os.environ.get("FLEET_MEMORY_ROOT", "/home/devji/Documents/nixconfig")
 XS_URL = os.environ.get("XS_TURNS_URL", "https://delphi.cloudforest-kardashev.ts.net:8449")
 STOP = {"the", "and", "for", "with", "from", "that", "this", "into", "not", "was", "are", "has", "have"}
+SECRET_RE = re.compile(
+    r"(sk-[A-Za-z0-9_-]{16,}|Bearer\s+[A-Za-z0-9._-]{16,}|"
+    r"postgres(?:ql)?://[^\s\"']+|gh[pousr]_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|"
+    r"-----BEGIN [A-Z ]*PRIVATE KEY-----|([Pp]assword|[Tt]oken|[Ss]ecret)=[^\s\"',;&]{8,})")
+
+
+def redact(s):
+    return SECRET_RE.sub("[REDACTED]", str(s or ""))
 
 
 def toks(s):
@@ -197,12 +205,29 @@ def main():
     k = int(os.environ.get("K", "8"))
     fmt = os.environ.get("FORMAT", "json")
     no_qdrant = os.environ.get("NO_QDRANT", "") == "1"
+    scope = os.environ.get("SCOPE", "fleet")
+    host = os.environ.get("HOST", "*")
+    stats = os.environ.get("STATS") == "1"
+    log = os.environ.get("LOG") == "1"
     weights = json.loads(os.environ.get("WEIGHTS", '{"xs":1.0,"notes":1.0,"git":1.0,"docs":0.4,"qdrant":0.3}'))
-    if not q:
+    if not q and not stats:
         print("fleet-memory: Q= required", file=sys.stderr)
         return 2
+    if scope == "peer-private":
+        # Per-peer A2A DMs stay behind the peer token; never enter shared retrieval.
+        print(json.dumps({"query": q, "scope": scope, "results": [],
+                          "note": "peer-private: use A2A peer DM with per-peer token"}))
+        return 0
 
     docs = load_xs() + load_notes() + load_git() + load_docs()
+    if host != "*":
+        docs = [d for d in docs if d.get("host") in ("fleet", host)]
+    if stats:
+        print(json.dumps({"scope": scope, "host": host, "docs": len(docs),
+                          "by_store": {s: sum(1 for d in docs if d["store"] == s)
+                                       for s in ("xs", "notes", "git", "docs")},
+                          "rebuild_ms": round((time.perf_counter() - t0) * 1000, 1)}))
+        return 0
     by_store = {}
     for d in docs:
         by_store.setdefault(d["store"], []).append(d)
@@ -231,7 +256,7 @@ def main():
                 "id": ref, "source": d["store"], "authority": d["authority"],
                 "ts": d["ts"], "host": d["host"], "live": d["live"],
                 "superseded_by": d.get("superseded_by"),
-                "title": d["title"][:140], "snippet": d["text"][:240],
+                "title": redact(d["title"])[:140], "snippet": redact(d["text"])[:240],
                 "score": round(fused[ref], 5),
             })
         else:
@@ -242,14 +267,25 @@ def main():
     out = {"query": q, "k": k, "degraded": no_qdrant, "ms": round((time.perf_counter() - t0) * 1000, 1),
            "results": results}
     brief = fmt == "brief"
+    top = results[:min(5, k)]
+    auth = [r for r in top if r["authority"] != "index"]
+    gap = (top[0]["score"] / top[1]["score"]) if len(top) > 1 and top[1]["score"] > 0 else 9.0
+    exact = bool(re.search(r"(?:^|[^a-z0-9])" + re.escape(q.lower()) + r"(?:[^a-z0-9]|$)",
+                           (auth[0].get("title", "") + " " + auth[0]["id"]).lower())) if auth else False
+    confidence = ("high" if auth and (gap >= 1.8 or exact) else
+                  "low" if auth else "none")
+    if log:
+        log_dir = os.path.expanduser("~/.local/state/fleet-memory")
+        os.makedirs(log_dir, exist_ok=True)
+        rec = {"ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+               "q_sha": hashlib.sha256(q.encode()).hexdigest()[:16],
+               "scope": scope, "host": host, "k": k, "degraded": no_qdrant,
+               "confidence": confidence, "ms": round((time.perf_counter() - t0) * 1000, 1),
+               "sources_hit": sorted(set(r["source"] for r in results)),
+               "result_ids": [r["id"] for r in results[:k]]}
+        with open(log_dir + "/query-log.jsonl", "a") as f:
+            f.write(json.dumps(rec, ensure_ascii=False) + "\n")
     if brief:
-        top = results[:min(5, k)]
-        auth = [r for r in top if r["authority"] != "index"]
-        gap = (top[0]["score"] / top[1]["score"]) if len(top) > 1 and top[1]["score"] > 0 else 9.0
-        exact = bool(re.search(r"(?:^|[^a-z0-9])" + re.escape(q.lower()) + r"(?:[^a-z0-9]|$)",
-                               (auth[0].get("title", "") + " " + auth[0]["id"]).lower())) if auth else False
-        confidence = ("high" if auth and (gap >= 1.8 or exact) else
-                      "low" if auth else "none")
         if confidence == "none":
             top = []  # never feed index-only noise to the weak model
         lines = [f"CONFIDENCE={confidence} QUERY={q[:60]}"]

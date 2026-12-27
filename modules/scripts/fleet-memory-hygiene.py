@@ -144,6 +144,10 @@ def main():
     out = os.environ.get("OUT")
     if out:
         open(out, "w").write(json.dumps(report, ensure_ascii=False, indent=1))
+    mode = os.environ.get("MODE", "")
+    if mode == "contradictions":
+        print(json.dumps({"dry_run": True, "contradictions": report["contradictions"]}, ensure_ascii=False))
+        return 0
     print(json.dumps(report, ensure_ascii=False))
     return 0
 

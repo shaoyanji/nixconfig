@@ -37,4 +37,12 @@ none=$(Q=zzzz-nonexistent-fleet-key K=5 FORMAT=brief python3 "$script")
 [ "$(printf '%s\n' "$none" | wc -l)" -eq 1 ] && printf '%s\n' "$none" | grep -q '^CONFIDENCE=none ' \
   || { echo "fleet-memory-test: brief none must emit zero rows" >&2; exit 1; }
 
-echo "fleet-memory-test: ok (6 cases)"
+peer=$(SCOPE=peer-private Q=agent-contract python3 "$script")
+echo "$peer" | jq -e '.scope == "peer-private" and (.results | length) == 0' >/dev/null \
+  || { echo "fleet-memory-test: peer-private scope" >&2; exit 1; }
+STATS=1 python3 "$script" | jq -e '.docs > 0 and (.by_store.xs == 0) and (.rebuild_ms | type) == "number"' >/dev/null \
+  || { echo "fleet-memory-test: stats rebuild" >&2; exit 1; }
+Q=agent-contract K=3 python3 "$script" | jq -e '.degraded == true' >/dev/null \
+  || { echo "fleet-memory-test: degraded flag" >&2; exit 1; }
+
+echo "fleet-memory-test: ok (9 cases)"

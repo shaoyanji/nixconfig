@@ -1075,7 +1075,7 @@ tasks:
       K: '{{.K | default "5"}}'
       NO_QDRANT: '{{.NO_QDRANT | default ""}}'
     cmds:
-      - Q="{{.Q}}" K="{{.K}}" FORMAT=brief NO_QDRANT="{{.NO_QDRANT}}" python3 modules/scripts/fleet-memory.py
+      - Q="{{.Q}}" K="{{.K}}" FORMAT=brief NO_QDRANT="{{.NO_QDRANT}}" LOG=1 python3 modules/scripts/fleet-memory.py
 
   ops:memory:boot:
     desc: "Dry-run regeneration of ~/.hermes boot priming from the memory layer"
@@ -1089,3 +1089,61 @@ tasks:
       APPLY: '{{.APPLY | default ""}}'
     cmds:
       - OUT_DIR="{{.OUT_DIR}}" APPLY="{{.APPLY}}" bash scripts/task/hermes-boot-regenerate.sh
+
+  ops:memory:report:
+    desc: "Weekly retrieval self-report (hit rate, stale incidents, degraded, cost; dry-run)"
+    summary: >
+      Reads ~/.local/state/fleet-memory/query-log.jsonl (hashed queries only)
+      and prints bounded JSON: high-confidence hit rate, stale-answer incidents,
+      degraded queries, mean ms and cost per answer. No writes.
+    cmds:
+      - python3 scripts/task/fleet-memory-report.py
+
+  ops:memory:reindex:
+    desc: "Dry-run rebuild proof of the local BM25 index (STATS=1, no vector egress)"
+    summary: >
+      Rebuilds the in-memory index from xs, notes, git and docs and reports
+      document counts and wall time. Qdrant is a rebuildable index; use
+      `python3 modules/scripts/qdrant-fleet.py sync --source nixconfig` to
+      verify the bounded cloud-sync path (incremental by content hash).
+    cmds:
+      - STATS=1 python3 modules/scripts/fleet-memory.py
+
+  ops:memory:distill:
+    desc: "Dry-run supersession, distillation and decay report (APPLY refused)"
+    summary: >
+      Alias of the hygiene dry-run: marks superseded xs turns and distillation
+      candidates with pointers to originals, lists TTL expiries, never deletes.
+    cmds:
+      - python3 modules/scripts/fleet-memory-hygiene.py
+
+  ops:memory:contradictions:
+    desc: "Dry-run contradiction report only (bounded output)"
+    summary: >
+      Emits only xs outcome reversals and conflicting note statuses detected by
+      fleet-memory-hygiene. Mark-only, no rewrites.
+    cmds:
+      - MODE=contradictions python3 modules/scripts/fleet-memory-hygiene.py
+
+  ops:memory:regression:
+    desc: "Golden regression fixtures for retrieval and hygiene"
+    summary: >
+      Runs checks:fleet-memory:test and checks:fleet-memory-hygiene:test —
+      exact-key priority, provenance, bounded K, confidence, dry-run marking
+      and APPLY refusal. Offline, no tailnet or secrets.
+    cmds:
+      - task: checks:fleet-memory:test
+      - task: checks:fleet-memory-hygiene:test
+
+  ops:memory:drills:
+    desc: "Failure drills: Qdrant down, xs shim down, supermemory down"
+    summary: >
+      Proves graceful degradation to local lexical with explicit degraded=true
+      when Qdrant is unreachable (NO_QDRANT=1), continues without xs when the
+      shim token is unavailable (short token), and confirms supermemory/mem0
+      are not on the critical path (no credential required). Never hallucinates
+      from priming; CONFIDENCE=none emits zero rows.
+    cmds:
+      - NO_QDRANT=1 Q=agent-contract K=3 FORMAT=brief python3 modules/scripts/fleet-memory.py
+      - AGENT_TURNS_TOKEN=short STATS=1 python3 modules/scripts/fleet-memory.py
+      - SCOPE=peer-private Q=agent-contract python3 modules/scripts/fleet-memory.py

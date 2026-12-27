@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Fixture for scripts/task/a2a-wake-send.sh with stub instabox and stub curl.
 # Pins: wake runs before any curl, the card check is bounded (--max-time, --retry 5),
-# the token never reaches argv, a dead card gives exit 4, a refused task exit 5,
+# the token never reaches argv, a dead card gives exit 4, a refused task (error key, TASK_STATE_FAILED or a non-JSON body) exit 5,
 # a failed wake exit 3 with no curl call, bad usage exit 2.
 set -uo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -13,6 +13,7 @@ bad() { echo "FAIL $*"; fail=1; }
 work="$(mktemp -d)"; trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/bin"
 export LOG="$work/log"
+export DEFAULT_REPLY='{"result":{"task":{"status":{"state":"working"}}}}'
 cat >"$work/wake.sh" <<'S'
 #!/usr/bin/env bash
 echo "wake $*" >>"$LOG"
@@ -25,7 +26,7 @@ echo "curl $*" >>"$LOG"
 case "$*" in
   *agent-card.json*) [ "${STUB_CARD_DEAD:-0}" = 1 ] && exit 7; exit 0 ;;
 esac
-printf '%s' "${STUB_REPLY:-{\"result\":{\"task\":{\"status\":{\"state\":\"working\"}}}\}}"
+printf '%s' "${STUB_REPLY:-$DEFAULT_REPLY}"
 S
 chmod +x "$work/bin/curl"
 printf 'subject: nixconfig:t1\nrepo: nixconfig\n' >"$work/env.txt"
@@ -45,6 +46,17 @@ grep -q 'POST\|data-binary' "$LOG" && bad "posted after dead card" || ok "no pos
 
 rc=$(STUB_REPLY='{"error":{"code":-32050}}' run clanker http://x:1 "$work/env.txt")
 [ "$rc" = 5 ] && ok "refused 5" || bad "refused rc=$rc"
+
+refused='{"jsonrpc":"2.0","id":"1","result":{"task":{"id":"t","status":{"state":"TASK_STATE_FAILED","message":{"parts":[{"text":"state=refused reason=repo is not in the allowlist"}]}}}}}'
+rc=$(STUB_REPLY="$refused" run clanker http://x:1 "$work/env.txt")
+[ "$rc" = 5 ] && ok "worker refusal (TASK_STATE_FAILED, no error key) 5" || bad "worker refusal rc=$rc"
+grep -q 'did not accept' "$work/err" && ok "refusal says so on stderr" || bad "no refusal message"
+
+rc=$(STUB_REPLY='<html>captive portal</html>' run clanker http://x:1 "$work/env.txt")
+[ "$rc" = 5 ] && ok "non-JSON 200 is 5" || bad "non-JSON reply rc=$rc"
+
+rc=$(STUB_REPLY='{"jsonrpc":"2.0","id":"1","result":{"task":{"id":"t","status":{"state":"TASK_STATE_WORKING"}}}}' run clanker http://x:1 "$work/env.txt")
+[ "$rc" = 0 ] && ok "TASK_STATE_WORKING reply 0" || bad "working reply rc=$rc"
 
 rc=$(STUB_WAKE_FAIL=1 run clanker http://x:1 "$work/env.txt")
 [ "$rc" = 3 ] && ok "wake fail 3" || bad "wake fail rc=$rc"

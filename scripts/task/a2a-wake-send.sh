@@ -5,6 +5,7 @@
 # Budget: card check is one curl with --max-time 5 and curl's own --retry 5 --retry-delay 2,
 # so at most 6 attempts and about 40 s; this script has no sleep and no loop.
 # Env: INSTABOX_SH overrides the wake script (tests).
+# Accepted is judged by parsing the reply with jq, not by substring.
 # Exit: 0 sent and accepted, 2 usage, 3 wake failed, 4 agent card never answered,
 #       5 POST failed or refused.
 set -uo pipefail
@@ -16,7 +17,9 @@ case "$name" in *[!a-z0-9-]* | '') echo "a2a-wake-send: bad name" >&2; exit 2 ;;
 case "$url" in http://* | https://*) ;; *) echo "a2a-wake-send: url must be http(s)" >&2; exit 2 ;; esac
 [ -r "$env_file" ] || { echo "a2a-wake-send: cannot read $env_file" >&2; exit 2; }
 [ -n "${A2A_SEND_TOKEN:-}" ] || { echo "a2a-wake-send: A2A_SEND_TOKEN not set" >&2; exit 2; }
-command -v curl >/dev/null 2>&1 || { echo "a2a-wake-send: curl not on PATH" >&2; exit 2; }
+for tool in curl jq python3; do
+  command -v "$tool" >/dev/null 2>&1 || { echo "a2a-wake-send: $tool not on PATH" >&2; exit 2; }
+done
 
 wake=${INSTABOX_SH:-$here/instabox.sh}
 bash "$wake" wake "$name" || { echo "a2a-wake-send: wake $name failed" >&2; exit 3; }
@@ -40,4 +43,8 @@ PY
 resp=$(curl -sS --max-time 30 -H "@$hdr" --data-binary "@$body" "$url/") \
   || { echo "a2a-wake-send: POST failed" >&2; exit 5; }
 printf '%s\n' "$resp"
-case "$resp" in *'"error"'* | *'"failed"'*) exit 5 ;; esac
+# Accepted means a JSON-RPC result whose task is not failed, rejected or canceled.
+# A refusal from the worker is HTTP 200 with state TASK_STATE_FAILED, so the body decides.
+jq -e 'type == "object" and (has("error") | not) and (.result != null)
+  and (((.result.task.status.state // .result.status.state // "") | ascii_downcase | test("failed|rejected|cancel")) | not)' \
+  >/dev/null 2>&1 <<<"$resp" || { echo "a2a-wake-send: worker did not accept the envelope" >&2; exit 5; }

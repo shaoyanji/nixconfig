@@ -164,8 +164,8 @@
         (pkgs.writeShellApplication {
           name = "agy-gemini";
           # No runtimeInputs: antigravity-cli is resolved at call time —
-          # PATH first, then `nix run` fresh off the numtide cache, so the
-          # wrapper's closure never bakes the agy package and never pins it.
+          # PATH first, then `nix run` off the numtide cache at the llm-agents rev
+          # flake.lock records, so the wrapper's closure never bakes the agy package.
           runtimeInputs = [pkgs.nix];
           text = ''
             usage() {
@@ -225,7 +225,7 @@
             if command -v agy >/dev/null 2>&1; then
               exec agy "''${args[@]}" "$@"
             fi
-            exec nix run "github:numtide/llm-agents.nix#antigravity-cli" -- "''${args[@]}" "$@"
+            exec nix run "github:numtide/llm-agents.nix/${inputs.llm-agents.rev}#antigravity-cli" -- "''${args[@]}" "$@"
           '';
         })
         .overrideAttrs (old: {

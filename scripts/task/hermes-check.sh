@@ -303,21 +303,22 @@ else
     grep -qxF -- "$rule" <<<"$deny" || missing="$missing|$rule"
   done
   if [ -z "$missing" ]; then
-    ok "approvals.deny keeps agent turns off the gateway's own unit ($(grep -c . <<<"$deny") rules)"
+    ok "approvals.deny asserts the gateway self-unit, wake, deploy/apply/rebuild and AGENT_GATE_UNIT rules ($(grep -c . <<<"$deny") rules)"
   else
-    bad "approvals.deny lost self-unit rule(s): $(tr '|' ' ' <<<"$missing" | sed 's/^ *//')"
+    bad "approvals.deny lost gateway self-unit, wake, deploy/apply/rebuild or AGENT_GATE_UNIT rule(s): $(tr '|' ' ' <<<"$missing" | sed 's/^ *//')"
   fi
   # command_allowlist: the shell-wrapper entries were removed so that
   # `bash -c 'task infra:wol:eisen'` is not pre-approved. Assert the file keeps
-  # exactly the three kept entries (runbook: allowlist decision table).
+  # exactly the two legacy entries kept pending live `hermes approvals test`
+  # verification (runbook: allowlist decision table). An entry PRE-APPROVES its
+  # pattern, so an extra one is a widening.
   allow="$(yq -p yaml -o json -r '.command_allowlist // [] | .[]' "$persona" 2>/dev/null)"
   allow_want="delete in root path
-execute_code
-upload a secret or credential file via curl/wget (possible exfiltration)"
+execute_code"
   if [ "$(sort <<<"$allow")" = "$(sort <<<"$allow_want")" ]; then
-    ok "command_allowlist holds the three kept entries and no shell-wrapper pattern"
+    ok "command_allowlist holds only the two legacy entries and no shell-wrapper or upload pattern"
   else
-    bad "command_allowlist differs from the documented three entries (a -c/-lc or heredoc pattern is back?): $(tr '\n' '|' <<<"$allow")"
+    bad "command_allowlist differs from the documented two entries (a -c/-lc, heredoc or upload pattern is back?): $(tr '\n' '|' <<<"$allow")"
   fi
   # `// empty` is jq syntax and yq v4 errors on it, which read as "absent".
   drain="$(yq -p yaml -o json -r '.agent.cron_drain_timeout // ""' "$persona" 2>/dev/null)"

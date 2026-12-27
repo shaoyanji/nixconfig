@@ -27,7 +27,9 @@ powers and deploys. An agent that needs one of those stops and asks.
 3. **Hermes deny globs.** `approvals.deny` in
    `modules/user/ai/hermes-persona/config.yaml` blocks the wake, power, deploy
    and rebuild command prefixes in agent turns. `scripts/task/hermes-check.sh`
-   asserts every rule, the three-entry `command_allowlist`, the live `hermes approvals test` verdicts and the live-versus-repo config drift.
+   asserts every deny rule (gateway self-unit, wake, deploy/apply/rebuild,
+   `AGENT_GATE_UNIT`), the two-entry `command_allowlist`, the live
+   `hermes approvals test` verdicts and the live-versus-repo config drift.
 
 Exempt on purpose: the `qmd-eisen-embed-sync` systemd timer on frieren
 (02:00 on the 1st of the month, `hosts/frieren/infra-stack.nix`). It runs the
@@ -65,8 +67,8 @@ Taskfiles and docs may, because a person reads them.
   operator's own detached deploy as an agent and refuse it. No workflow, systemd
   unit or script calls them non-interactively (only `services:deploy:host:*`,
   `infra:deploy:menu` and `infra:job:start`, all operator-started). The deny
-  globs `task infra:deploy*` and `task infra:apply*` are their only barrier, and
-  they are prefix matches (next item).
+  globs for `infra:deploy:host:*`, `infra:apply:host:*` and `infra:rebuild:*`
+  are their only barrier, and they are prefix matches (next item).
 - The gated list is fixed in `flake/policies.nix` (`gatedTasks`). A new power
   or deploy task is not covered until it is added there and to its taskfile.
 - The `approvals.deny` globs are prefix matches, so `bash -c 'task
@@ -171,25 +173,27 @@ with the repo file and fails with the fix command.
 
 ### Allowlist decisions
 
-The entries name Hermes's built-in dangerous-command patterns that were
-"approve always". What exactly the matcher does with them is not verified in
-this repo; the decisions follow from the entry names.
+Each `command_allowlist` entry names one of Hermes's built-in dangerous-command
+patterns and PRE-APPROVES it: a command matching the pattern runs without an
+approval prompt. An entry therefore widens what an agent turn can do, and
+removing one is the safe direction (the pattern prompts or is denied again).
+What exactly the matcher does with an entry is not verified in this repo.
 
 | Entry | Decision | Why |
 | --- | --- | --- |
-| `shell command via -c/-lc flag` | remove | `bash -c 'task infra:wol:eisen'` slips past the prefix globs, and this entry would pre-approve it |
-| `shell execution via heredoc` | remove | same evasion with a heredoc piped to a shell |
-| `script execution via -e/-c flag` | remove | `python3 -c` can open a raw UDP socket, the wake path no script guard stops |
-| `script execution via heredoc` | remove | same, with a heredoc |
-| `delete in root path` | keep | no repo evidence for a gap; removing it adds prompts for a path-scoped class |
-| `execute_code` | keep | the code-execution tool, not a shell wrapper; no repo evidence for a gap |
-| `upload a secret or credential file via curl/wget (possible exfiltration)` | keep | a protective pattern name, not a shell wrapper; test it, do not drop it |
+| `shell command via -c/-lc flag` | removed | `bash -c 'task infra:wol:eisen'` slips past the prefix globs, and this entry would pre-approve it |
+| `shell execution via heredoc` | removed | same evasion with a heredoc piped to a shell |
+| `script execution via -e/-c flag` | removed | `python3 -c` can open a raw UDP socket, the wake path no script guard stops |
+| `script execution via heredoc` | removed | same, with a heredoc |
+| `upload a secret or credential file via curl/wget (possible exfiltration)` | removed | it pre-approves a possible exfiltration pattern; without the entry the pattern prompts again |
+| `delete in root path` | legacy, kept pending live `hermes approvals test` verification | no repo evidence for a gap, but also none that pre-approval is wanted; verify on a host, then decide |
+| `execute_code` | legacy, kept pending live `hermes approvals test` verification | the code-execution tool; kept only until live testing shows what it does when unlisted |
 
 Trade-off: a person at a terminal gets more approval prompts for `sh -c`,
 `python -c` and heredocs. No file in the repo documents how a cron, gateway or
 A2A turn (nobody to answer) treats an unlisted dangerous command, and no
 documented cron job in the repo (`pane-idle-watch`, steward crons) is shown to
-depend on these four entries. Unverified: if a cron job starts stalling on a
+depend on the removed entries. Unverified: if a cron job starts stalling on a
 wrapped command after the sync, look in `hermes cron incidents` and the job's
 log before re-adding an entry; re-adding `shell command via -c/-lc flag` reopens
 the wake evasion.
@@ -235,7 +239,13 @@ standalone home configuration. The backup holds runtime keys the gateway wrote
 
 Launchers under `~/.local/state/agent-panes/*.sh` are written by
 `scripts/task/panes-rebuild.sh`. A launcher made before the marker existed has
-no `export AGENT_SESSION=` line, so its agent is not refused by the gate. Either
+no `export AGENT_SESSION=` line, so its agent is not refused by the gate.
+Remote (ssh) windows: `panes-rebuild.sh` prefixes the window command with
+`env AGENT_SESSION=<lane>`, and that command runs inside `tmux new-session -A`
+on the far host. A remote session the rebuild creates therefore carries the
+marker. `-A` attaches instead when the remote session already exists, and an
+attached session keeps its old environment, so the marker is missing there;
+kill or recreate that remote session to get it. Either
 rebuild them, or patch in place. Panes already running when the marker was
 deployed (or before the rebuild) stay unmarked until they are respawned, so
 `AGENT_SESSION` does not protect them yet; respawn each one when its lane is idle:

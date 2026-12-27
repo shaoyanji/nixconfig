@@ -459,12 +459,14 @@ _config_version: 59
 #
 # Power, wake and deploy commands are operator-only (unauthorized night wakes of
 # eisen). The globs below are prefix matches, so `bash -c '...'` evades them.
-# command_allowlist used to pre-approve four shell-wrapper patterns (-c/-lc
-# flag, -e/-c flag, two heredocs), which made that evasion silent; those four
-# were removed, so a wrapped command now takes whatever path Hermes gives an
-# unlisted command (an approval prompt for a person; how a cron or gateway turn
-# with no one to answer behaves is not verified in this repo). The three kept
-# entries are unchanged. scripts/task/lib/agent-gate.sh (TTY +
+# command_allowlist entries PRE-APPROVE their pattern (no prompt). It used to
+# pre-approve four shell-wrapper patterns (-c/-lc flag, -e/-c flag, two
+# heredocs), which made that evasion silent, and the curl/wget secret-upload
+# pattern; those five were removed, so such a command now takes whatever path
+# Hermes gives an unlisted command (an approval prompt for a person; how a cron
+# or gateway turn with no one to answer behaves is not verified in this repo).
+# `delete in root path` and `execute_code` are legacy entries kept only pending
+# live `hermes approvals test` verification. scripts/task/lib/agent-gate.sh (TTY +
 # HERMES_SUPERVISED_CHILD + AGENT_SESSION + quiet hours) is the second barrier,
 # and the gated scripts carry the same check. The monthly qmd timer is exempt
 # through AGENT_GATE_UNIT=qmd-eisen-embed-sync in its unit Environment; an agent
@@ -503,7 +505,6 @@ approvals:
 command_allowlist:
   - delete in root path
   - execute_code
-  - upload a secret or credential file via curl/wget (possible exfiltration)
 memory:
   write_approval: true
 voice:

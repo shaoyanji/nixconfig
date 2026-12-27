@@ -33,19 +33,19 @@
       "health": "https://fleet.bountystash.com/healthz",
       "host": "delphi",
       "kind": "flake+github-release",
-      "narHash": "sha256-dw2YKOa/LFFuSaJgoQUk49HP8cENDGTEo+h/lsI29mw=",
+      "narHash": "sha256-ugl/6bUvHUT9tva8NFAb9ZE4eyCQjqNSSqwuzQYvFO8=",
       "packages": {
         "aarch64-linux": [
           "fleet-mcp"
         ]
       },
-      "ref": "1355555",
+      "ref": "0602adf",
       "release": {
         "asset": "fleet-mcp-0.8.0-linux-arm64.tar.gz",
         "sha256": "sha256-S/G4/R+XVe6saMadkh7uctu8pM7HviX0QVAop+4EphU=",
         "tag": "v0.8.0"
       },
-      "rev": "1355555ca60297e4ae1320029867a659b1717efa",
+      "rev": "0602adfb9e65cbb78107cf16e1e6199a1086e714",
       "scope": "user",
       "source": "github:shaoyanji/fleet-mcp",
       "units": [

@@ -1029,3 +1029,21 @@ tasks:
     cmds:
       - bash scripts/task/notes-snapshot.sh
 
+
+  ops:memory:ask:
+    desc: "One provenance-first retrieval call across fleet memory (Q=)"
+    summary: >
+      `fleet-memory` fuses local BM25 (xs turns, design notes, git history,
+      repo docs), 1-hop note lineage, xs recency/liveness and optional qdrant
+      vectors through weighted reciprocal rank fusion. Every result carries
+      source, timestamp, authority tier and supersession in bounded JSON.
+      Vars: Q=, K= (default 8), MEM_FORMAT=json|toon, NO_QDRANT=1 to degrade to
+      local lexical only when the vector index is down.
+    requires:
+      vars: [Q]
+    vars:
+      K: '{{.K | default "8"}}'
+      MEM_FORMAT: '{{.MEM_FORMAT | default "json"}}'
+      NO_QDRANT: '{{.NO_QDRANT | default ""}}'
+    cmds:
+      - Q="{{.Q}}" K="{{.K}}" FORMAT="{{.MEM_FORMAT}}" NO_QDRANT="{{.NO_QDRANT}}" python3 modules/scripts/fleet-memory.py

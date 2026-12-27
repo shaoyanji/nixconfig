@@ -1,0 +1,251 @@
+#!/usr/bin/env python3
+"""fleet-memory — one bounded, provenance-first retrieval interface.
+
+Fuses local BM25 (xs turns, design notes, git history, repo docs), 1-hop note
+lineage, xs recency/liveness, and optional qdrant vector recall through weighted
+reciprocal rank fusion. Every result carries source, timestamp and authority.
+
+Read-only: never writes to xs, notes, qdrant or the repo. Credentials are read
+in-process only and never printed. Env: Q, K, FORMAT, NO_QDRANT, WEIGHTS,
+HOST, SCOPE.
+"""
+import json, math, os, re, subprocess, sys, time
+
+ROOT = os.environ.get("FLEET_MEMORY_ROOT", "/home/devji/Documents/nixconfig")
+XS_URL = os.environ.get("XS_TURNS_URL", "https://delphi.cloudforest-kardashev.ts.net:8449")
+STOP = {"the", "and", "for", "with", "from", "that", "this", "into", "not", "was", "are", "has", "have"}
+
+
+def toks(s):
+    return [w for w in re.findall(r"[a-z0-9][a-z0-9_.-]{2,}", (s or "").lower()) if w not in STOP]
+
+
+def xs_token():
+    tok = os.environ.get("AGENT_TURNS_TOKEN", "")
+    if tok:
+        return tok
+    import urllib.request
+    env = subprocess.run(
+        ["bash", "-lc", f"cd {ROOT} && source scripts/task/lib/paths.sh >/dev/null 2>&1 && "
+         "secret_get '[\"agent-turns-token\"]'"],
+        capture_output=True, text=True)
+    return env.stdout.strip() if env.returncode == 0 else ""
+
+
+def load_xs():
+    import urllib.request
+    tok = xs_token()
+    if len(tok) < 32:
+        return []
+    req = urllib.request.Request(XS_URL + "/v1/events?limit=200", headers={"Authorization": "Bearer " + tok})
+    with urllib.request.urlopen(req, timeout=15) as r:
+        events = json.load(r).get("events", [])
+    newest = {}
+    for e in events:
+        s = e.get("subject", "")
+        if s not in newest or (e.get("ts", "") or "") > (newest[s].get("ts", "") or ""):
+            newest[s] = e
+    docs = []
+    for e in events:
+        ref = "xs:" + e["id"]
+        live = newest.get(e.get("subject", ""), {}).get("id") == e["id"]
+        docs.append({
+            "id": ref, "store": "xs", "authority": "bus", "ts": e.get("ts", ""),
+            "host": "delphi", "live": live,
+            "superseded_by": None if live else "xs:" + newest[e["subject"]]["id"],
+            "subject": e.get("subject", ""),
+            "title": e.get("subject", ""),
+            "text": " ".join(str(e.get(k) or "") for k in ("subject", "action", "rationale", "claims", "outcome")),
+        })
+    return docs
+
+
+def load_notes():
+    p = ROOT + "/lib/agent-notes/notes.json"
+    if not os.path.exists(p):
+        return []
+    data = json.load(open(p))
+    out = []
+    for n in data.get("notes", []):
+        out.append({
+            "id": "note:" + n["note"], "store": "notes", "authority": "design",
+            "ts": n.get("date", ""), "host": "fleet", "live": True,
+            "subject": n["note"], "title": n.get("title", ""),
+            "text": " ".join([n["note"], str(n.get("title") or ""), str(n.get("summary") or ""),
+                              " ".join(str(x) for x in n.get("refs", []))]),
+            "lineage": list(n.get("ancestors", [])) + list(n.get("descendants", [])),
+            "status": n.get("status", ""),
+        })
+    return out
+
+
+def load_git(limit=4000):
+    p = subprocess.run(
+        ["git", "-C", ROOT, "log", "-n", str(limit), "--pretty=format:%H%x1f%s%x1f%cs"],
+        capture_output=True, text=True)
+    lines = [l for l in p.stdout.splitlines() if "\x1f" in l]
+    out = []
+    for ix, line in enumerate(lines):
+        parts = line.split("\x1f")
+        if len(parts) != 3:
+            continue
+        sha, subj, date = parts
+        out.append({
+            "id": "git:" + sha[:12], "store": "git", "authority": "repo",
+            "ts": date, "host": "fleet", "live": True,
+            "recency": 1.0 - ix / max(len(lines), 1),
+            "subject": subj, "title": subj, "text": subj,
+        })
+    return out
+
+
+def load_docs(limit=1200):
+    out = []
+    for base in ("docs", ".agents/skills"):
+        d = os.path.join(ROOT, base)
+        for dirpath, _, names in os.walk(d):
+            for fn in names:
+                if not fn.endswith(".md"):
+                    continue
+                path = os.path.join(dirpath, fn)
+                if os.path.getsize(path) > 60000:
+                    continue
+                try:
+                    text = open(path).read()
+                except OSError:
+                    continue
+                rel = os.path.relpath(path, ROOT)
+                for ix, para in enumerate(re.split(r"\n\s*\n", text)):
+                    if len(para) < 40:
+                        continue
+                    out.append({
+                        "id": f"doc:{rel}#{ix}", "store": "docs", "authority": "repo",
+                        "ts": "", "host": "fleet", "live": True,
+                        "subject": rel, "title": rel, "text": para[:2000],
+                    })
+                    if len(out) >= limit:
+                        return out
+    return out
+
+
+def bm25(docs, query, k1=1.2, b=0.75):
+    if not docs:
+        return {}
+    q = toks(query)
+    if not q:
+        return {}
+    freq = [dict((t, len(re.findall(r"(?:^|[^a-z0-9])" + re.escape(t) + r"(?:[^a-z0-9]|$)",
+                                    d["text"].lower()))) for t in q if t in d["text"].lower()) for d in docs]
+    n = len(docs)
+    df = {}
+    for f in freq:
+        for t in f:
+            df[t] = df.get(t, 0) + 1
+    idf = {t: math.log(1 + (n - c + 0.5) / (c + 0.5)) for t, c in df.items()}
+    avgdl = sum(len(d["text"].split()) for d in docs) / n or 1.0
+    scores = {}
+    for i, d in enumerate(docs):
+        dl = len(d["text"].split()) or 1
+        s = 0.0
+        for t, tf in freq[i].items():
+            s += idf[t] * (tf * (k1 + 1)) / (tf + k1 * (1 - b + b * dl / avgdl))
+        # Exact-id / subject key match is the exact-name signal embeddings fumble.
+        ident = (d["subject"] + " " + d["id"]).lower()
+        for t in q:
+            if re.search(r"(?:^|[^a-z0-9])" + re.escape(t) + r"(?:[^a-z0-9]|$)", ident):
+                s += 8.0
+        if d["store"] == "xs":
+            if not d["live"]:
+                s *= 0.5  # superseded turns are demoted, never deleted
+            elif d.get("title", "").lower() == query.strip().lower():
+                s *= 1.3
+        scores[d["id"]] = s
+    return scores
+
+
+def lineage_boost(docs, scores):
+    by_id = {d["id"]: d for d in docs}
+    boost = {}
+    for did, s in scores.items():
+        d = by_id.get(did, {})
+        for rel in d.get("lineage", [])[:8]:
+            rid = "note:" + rel
+            if rid in by_id:
+                boost[rid] = max(boost.get(rid, 0.0), s * 0.35)
+    for rid, s in boost.items():
+        scores[rid] = scores.get(rid, 0.0) + s
+    return scores
+
+
+def qdrant_hits(query, k):
+    p = subprocess.run(
+        ["python3", ROOT + "/modules/scripts/qdrant-fleet.py", "ask", "--limit", str(k), query],
+        capture_output=True, text=True, cwd=ROOT)
+    if p.returncode != 0:
+        return []
+    try:
+        return json.loads(p.stdout)
+    except Exception:
+        return []
+
+
+def main():
+    t0 = time.perf_counter()
+    q = os.environ.get("Q", "").strip()
+    k = int(os.environ.get("K", "8"))
+    fmt = os.environ.get("FORMAT", "json")
+    no_qdrant = os.environ.get("NO_QDRANT", "") == "1"
+    weights = json.loads(os.environ.get("WEIGHTS", '{"xs":1.0,"notes":1.0,"git":1.0,"docs":0.4,"qdrant":0.3}'))
+    if not q:
+        print("fleet-memory: Q= required", file=sys.stderr)
+        return 2
+
+    docs = load_xs() + load_notes() + load_git() + load_docs()
+    by_store = {}
+    for d in docs:
+        by_store.setdefault(d["store"], []).append(d)
+    scores = bm25(docs, q)
+    scores = lineage_boost(docs, scores)
+    ranked = {}
+    for store, sdocs in by_store.items():
+        ids = sorted((d["id"] for d in sdocs), key=lambda i: -scores.get(i, 0.0))
+        cap = min(3, k) if store in ("git", "docs") else k
+        ranked[store] = [i for i in ids if scores.get(i, 0.0) > 0][:cap]
+    if not no_qdrant:
+        ranked["qdrant"] = [h.get("ref", "") for h in qdrant_hits(q, k)]
+
+    by_id = {d["id"]: d for d in docs}
+    fused = {}
+    for store, ids in ranked.items():
+        w = weights.get(store, 1.0)
+        for rank, ref in enumerate(ids):
+            fused[ref] = fused.get(ref, 0.0) + w / (60 + rank + 1)
+    order = sorted(fused, key=lambda r: -fused[r])[:k]
+    results = []
+    for ref in order:
+        d = by_id.get(ref)
+        if d:
+            results.append({
+                "id": ref, "source": d["store"], "authority": d["authority"],
+                "ts": d["ts"], "host": d["host"], "live": d["live"],
+                "superseded_by": d.get("superseded_by"),
+                "title": d["title"][:140], "snippet": d["text"][:240],
+                "score": round(fused[ref], 5),
+            })
+        else:
+            results.append({
+                "id": ref, "source": "qdrant", "authority": "index",
+                "ts": "", "host": "fleet", "live": True, "score": round(fused[ref], 5),
+            })
+    out = {"query": q, "k": k, "degraded": no_qdrant, "ms": round((time.perf_counter() - t0) * 1000, 1),
+           "results": results}
+    if fmt == "toon":
+        for r in results:
+            print(f"{r['source']}|{r['authority']}|{r['ts']}|{r['id']}|{r.get('title','')[:80]}")
+        return 0
+    print(json.dumps(out, ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

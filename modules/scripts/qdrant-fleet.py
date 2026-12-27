@@ -229,9 +229,10 @@ def cmd_init(base, key):
     if COLLECTION not in [c["name"] for c in existing]:
         req("PUT", base, key, f"/collections/{COLLECTION}", {"vectors": {"size": DIMS, "distance": "Cosine"}})
         print(f"created collection {COLLECTION} ({DIMS}d cosine)")
-    for field in ("source", "date"):
+    for field in ("source", "date", "host", "subject", "timestamp", "authority",
+                  "supersedes", "superseded_by", "hash"):
         req("PUT", base, key, f"/collections/{COLLECTION}/index", {"field_name": field, "field_schema": "keyword"})
-    print("payload indexes: source, date")
+    print("payload indexes: source, date, host, subject, timestamp, authority, supersedes, superseded_by, hash")
 
 
 def iter_source(source, limit):
@@ -293,6 +294,13 @@ def cmd_sync(base, key, args):
                     "ref": ref,
                     "title": item["title"][:200],
                     "date": item["date"],
+                    "host": "delphi",
+                    "subject": item["title"][:200],
+                    "timestamp": item["date"],
+                    "authority": "index",
+                    "supersedes": "",
+                    "superseded_by": "",
+                    "hash": h,
                     "chunk": ix,
                     "text": c,
                 },

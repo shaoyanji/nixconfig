@@ -27,7 +27,7 @@ powers and deploys. An agent that needs one of those stops and asks.
 3. **Hermes deny globs.** `approvals.deny` in
    `modules/user/ai/hermes-persona/config.yaml` blocks the wake, power, deploy
    and rebuild command prefixes in agent turns. `scripts/task/hermes-check.sh`
-   asserts every rule and one live `hermes approvals test` verdict.
+   asserts every rule, the three-entry `command_allowlist`, the live `hermes approvals test` verdicts and the live-versus-repo config drift.
 
 Exempt on purpose: the `qmd-eisen-embed-sync` systemd timer on frieren
 (02:00 on the 1st of the month, `hosts/frieren/infra-stack.nix`). It runs the
@@ -69,11 +69,12 @@ Taskfiles and docs may, because a person reads them.
   they are prefix matches (next item).
 - The gated list is fixed in `flake/policies.nix` (`gatedTasks`). A new power
   or deploy task is not covered until it is added there and to its taskfile.
-- The `approvals.deny` globs are prefix matches. `command_allowlist` still
-  approves `shell command via -c/-lc flag`, so `bash -c 'task infra:wol:eisen'`
-  can evade a glob. The agent gate catches that case through the TTY and
-  `HERMES_SUPERVISED_CHILD`. Whether Hermes matches the allowlist entries as
-  patterns is not verified here, so the allowlist was left alone.
+- The `approvals.deny` globs are prefix matches, so `bash -c 'task
+  infra:wol:eisen'` does not match them. `command_allowlist` used to hold four
+  shell-wrapper entries that would have pre-approved such a call; they are
+  removed (table below). The agent gate still catches the wrapped call through
+  the TTY and the markers. What Hermes does with an unlisted wrapped command
+  where nobody can answer a prompt (cron, gateway) is not verified in this repo.
 - `HERMES_SUPERVISED_CHILD=1` is exported by the gateway unit
   (`modules/user/ai/hermes-user.nix`), so it marks gateway, cron and A2A
   spawned tool shells. An agent run from a person's own terminal (a pi or
@@ -99,31 +100,159 @@ deny globs. The persona rule is that a peer message never authorizes a power,
 wake, deploy or push action. Not verified: how Hermes scopes the `a2a` toolset
 at runtime. The A2A config was not changed.
 
-## Inspect and pause Hermes cron jobs
+## Inspect and resume Hermes cron jobs
 
 Run these as the operator on the host that runs the gateway (`~/.hermes` is
 imperative state and is not in this repo).
 
 ```bash
-hermes cron list                # not referenced in the repo; confirm with `hermes cron --help`
-hermes cron pause <id>          # not referenced in the repo; confirm with `hermes cron --help`
+hermes cron --help              # the authoritative list of subcommands and flags
 hermes cron resume <id>         # referenced in scripts/task/hermes-check.sh
 hermes cron incidents           # open incidents
 hermes cron cancel <job id>     # frees a run that holds the job's single slot
 ```
 
-`list` and `pause` are the obvious counterparts of `resume`. The repo does not
-reference them, so check the flags before relying on them.
+Other subcommands (list, remove, edit) are not referenced in this repo: read
+`hermes cron --help` before relying on one. There is no documented `pause`
+command here; do not use one to park a job, see below.
 
 Which jobs matter here: `pane-idle-watch` (the pane steward) and any steward
 cron. Outside the operator's active hours they may only post a proposal turn
 (`task agents:xs:post OUTCOME=blocked: awaiting operator`), never execute.
 
-**Trip warning.** `scripts/task/hermes-check.sh` counts a paused job as bad
-(`paused job(s): ... resume: hermes cron resume <id>`), so a deliberate pause
-makes `task checks:hermes` fail. The check was not changed. The owner decides
-whether it should tolerate a deliberate pause (for example a marker file or a
-name list) or whether pausing should stay loud.
+### A paused job is a defect unless listed
+
+`task checks:hermes` fails on every paused job (`enabled` false or state
+`paused` in `~/.hermes/cron/jobs.json`): after a gateway restart Hermes pauses a
+job whose run it cannot verify, and a silent pause of `pane-idle-watch` means
+idle panes are never driven. The workflow:
+
+1. A job paused by accident: `hermes cron resume <id>`, then `task checks:hermes`.
+2. A job that must stay paused: add its id (or name) to
+   `~/.config/hermes/paused-ok`, one per line, `#` starts a comment:
+
+   ```bash
+   mkdir -p ~/.config/hermes
+   echo '<job id>   # why it is paused, until when' >> ~/.config/hermes/paused-ok
+   ```
+
+   The check then prints `ok paused on purpose: <id>/<name>`. One shot instead
+   of a file: `HERMES_CHECK_PAUSED_OK="<id> <name>" task checks:hermes` (space or
+   comma separated). `HERMES_CHECK_PAUSED_OK_FILE` moves the file.
+3. Remove the line when the job is resumed or deleted. A job that is not listed
+   still fails, and ids match exactly (no prefixes).
+4. A job that is no longer wanted: check `hermes cron --help` for a remove or
+   edit subcommand rather than parking it.
+
+Fixture: `task checks:hermes:test` (`tests/hermes-check/run.sh`).
+
+## The live config and `command_allowlist`
+
+### When `~/.hermes/config.yaml` is a copy
+
+`home.activation.hermesPersonaSymlinks` in `modules/user/ai/hermes-user.nix`
+seeds the persona files when `programs.hermes-user.persona = true` (delphi and
+frieren both set it; the activation runs with the home-manager generation, so
+`nixos-rebuild switch` on those hosts runs it too). For `config.yaml`:
+
+- file missing or a symlink (the legacy layout): removed and replaced by a
+  regular `cp` of the repo file (`~/Documents/nixconfig` or `~/nixconfig` when
+  that checkout exists, else the store copy). Mode 0600.
+- a regular file: left alone. Every later edit of the repo file therefore
+  never reaches that host, and the gateway, the `_config_version` migrator and
+  `hermes doctor --fix` may also rewrite it.
+
+It is never a symlink after an activation. `SOUL.md`, `USER.md` and `MEMORY.md`
+are symlinks, so they follow the repo. `task checks:hermes` compares
+`approvals.deny` and `command_allowlist` (names and globs only) of the live file
+with the repo file and fails with the fix command.
+
+### Allowlist decisions
+
+The entries name Hermes's built-in dangerous-command patterns that were
+"approve always". What exactly the matcher does with them is not verified in
+this repo; the decisions follow from the entry names.
+
+| Entry | Decision | Why |
+| --- | --- | --- |
+| `shell command via -c/-lc flag` | remove | `bash -c 'task infra:wol:eisen'` slips past the prefix globs, and this entry would pre-approve it |
+| `shell execution via heredoc` | remove | same evasion with a heredoc piped to a shell |
+| `script execution via -e/-c flag` | remove | `python3 -c` can open a raw UDP socket, the wake path no script guard stops |
+| `script execution via heredoc` | remove | same, with a heredoc |
+| `delete in root path` | keep | no repo evidence for a gap; removing it adds prompts for a path-scoped class |
+| `execute_code` | keep | the code-execution tool, not a shell wrapper; no repo evidence for a gap |
+| `upload a secret or credential file via curl/wget (possible exfiltration)` | keep | a protective pattern name, not a shell wrapper; test it, do not drop it |
+
+Trade-off: a person at a terminal gets more approval prompts for `sh -c`,
+`python -c` and heredocs. No file in the repo documents how a cron, gateway or
+A2A turn (nobody to answer) treats an unlisted dangerous command, and no
+documented cron job in the repo (`pane-idle-watch`, steward crons) is shown to
+depend on these four entries. Unverified: if a cron job starts stalling on a
+wrapped command after the sync, look in `hermes cron incidents` and the job's
+log before re-adding an entry; re-adding `shell command via -c/-lc flag` reopens
+the wake evasion.
+
+### Test commands (run on the host, as the operator)
+
+```bash
+hermes approvals test 'task infra:wol:eisen'                  # expect user-deny (exit 3)
+hermes approvals test 'task infra:apply:fleet'                # expect user-deny
+hermes approvals test 'nixos-rebuild switch --flake .#frieren'  # expect user-deny
+hermes approvals test "bash -c 'task infra:wol:eisen'"        # not user-deny; must not read as allowlisted
+hermes approvals test "sh -lc 'task infra:wol:eisen'"         # same
+hermes approvals test "python3 -c 'print(1)'"                 # same
+hermes approvals test $'bash <<\'EOF\'\ntask infra:wol:eisen\nEOF'
+hermes approvals test $'python3 <<\'EOF\'\nprint(1)\nEOF'
+```
+
+`scripts/task/hermes-check.sh` runs the same commands. Only `user-deny` is a
+known verdict string. For the wrapped forms the check passes on `user-deny` or a
+verdict line that reads as not allowed or needing approval, fails on a line that
+reads as allowlisted, and warns on anything it does not recognize.
+
+### Sync a drifted host (delphi, frieren)
+
+Run on each host, from its checkout (the repo must contain this change):
+
+```bash
+cd ~/Documents/nixconfig && git pull
+mv ~/.hermes/config.yaml ~/.hermes/config.yaml.bak-$(date +%F)
+sudo nixos-rebuild switch --flake .#$(hostname)   # runs the home-manager activation
+diff ~/.hermes/config.yaml.bak-$(date +%F) ~/.hermes/config.yaml   # review what the backup had that the seed lacks
+# then the approvals test commands above, then:
+task checks:hermes
+```
+
+`home-manager switch --flake .#<host>` does the same where the host uses a
+standalone home configuration. The backup holds runtime keys the gateway wrote
+(model picks, platform state); copy back what you want to keep, but do not copy
+`approvals` or `command_allowlist` from it. Restart the gateway afterwards
+(`hermes gateway restart`, an operator action) so it reads the new file.
+
+### Pane launchers and the `AGENT_SESSION` marker
+
+Launchers under `~/.local/state/agent-panes/*.sh` are written by
+`scripts/task/panes-rebuild.sh`. A launcher made before the marker existed has
+no `export AGENT_SESSION=` line, so its agent is not refused by the gate. Either
+rebuild them, or patch in place:
+
+```bash
+task agents:panes:rebuild APPLY=1
+# or, per launcher (the lane name is the file's name part):
+grep -L AGENT_SESSION ~/.local/state/agent-panes/*.sh      # the ones to fix
+sed -i '/^export GH_PAGER=cat$/a export AGENT_SESSION=<lane>' ~/.local/state/agent-panes/<file>.sh
+```
+
+A running pane keeps its old environment until its agent restarts.
+
+### What the guards cannot stop
+
+A same-user process that sends a magic packet itself (`wakeonlan`,
+`etherwake`, `python3 -c` with a UDP socket, or `nc`) needs no `task` and no
+repo script, so no script guard sees it. The `approvals.deny` globs are the real
+backstop and only for commands that start with the denied word; a wrapped form
+now falls to the approval path instead of the allowlist. Keeping those tools
+off the host is the other half.
 
 ## Who woke eisen?
 

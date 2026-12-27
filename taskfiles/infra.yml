@@ -660,6 +660,7 @@ tasks:
       kernel/initrd (exit 3), edited `/etc/nixos` (4), dead system bus after the
       switch (5; 6 = switch non-zero). Vars: TARGET=, STAGE=, ACTION=preflight.
     cmds:
+      - bash scripts/task/lib/agent-gate.sh infra:apply:host:netbook "task infra:apply:host:netbook"
       - bash scripts/task/deploy-netbook.sh
 
   infra:apply:host:*:
@@ -797,6 +798,7 @@ tasks:
       HOSTS: '{{.HOSTS | default .DERIVED}}'
       ACTION: '{{.ACTION | default "switch"}}'
     cmds:
+      - bash scripts/task/lib/agent-gate.sh infra:apply:fleet "task infra:apply:fleet"
       - |
         if [ -z "{{.HOSTS}}" ]; then
           echo "ERROR: no hosts to apply to — inventory.toml has no 'managed = true' host (or is unreadable)." >&2
@@ -820,7 +822,12 @@ tasks:
       machine answered — this task cannot know that. `infra:wol:eisen:online`
       is the half that proves it booted; it asks the same question
       `burgernas:online` does (a TCP connect on the LAN address).
+
+      Operator-only: the first cmd is scripts/task/lib/agent-gate.sh, which
+      refuses without a TTY, under HERMES_SUPERVISED_CHILD, and 02:30-05:30
+      (AGENT_GATE_QUIET_OK=1 overrides the clock only).
     cmds:
+      - bash scripts/task/lib/agent-gate.sh infra:wol:eisen "task infra:wol:eisen"
       - |
         set -euo pipefail
         mac="$(nix eval --raw .?submodules=1#inventory.hosts.eisen.network.mac)"
@@ -987,6 +994,7 @@ tasks:
   infra:wol:host:eisen:
     desc: Alias for infra:wol:eisen
     cmds:
+      - bash scripts/task/lib/agent-gate.sh infra:wol:eisen "task infra:wol:eisen"
       - task infra:wol:eisen
 
   infra:deploy:host:netbook:
@@ -996,6 +1004,7 @@ tasks:
       pushes to: `netbook` is not a resolvable name on the machine that runs the
       deploy, so `ssh root@netbook` failed the task AFTER a successful switch.
     cmds:
+      - bash scripts/task/lib/agent-gate.sh infra:deploy:host:netbook "task infra:deploy:host:netbook"
       - task infra:apply:host:netbook
       - ssh root@192.168.3.36 "hostname && nixos-version"
 

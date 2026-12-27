@@ -46,6 +46,7 @@ tasks:
   burgernas:wol:
     desc: Wake BurgerNAS via Wake-on-LAN (magic packet to its eth0 MAC)
     cmds:
+      - bash scripts/task/lib/agent-gate.sh burgernas:wol "task burgernas:wol"
       - wakeonlan -i 192.168.3.255 {{.BURGERNAS_MAC}} || wakeonlan {{.BURGERNAS_MAC}}
 
   burgernas:online:
@@ -63,6 +64,7 @@ tasks:
   burgernas:poweroff:
     desc: Cleanly power off BurgerNAS (via synopoweroff)
     cmds:
+      - bash scripts/task/lib/agent-gate.sh burgernas:poweroff "task burgernas:poweroff"
       - |
         ssh {{.BURGERNAS_ALIAS}} 'sudo /usr/syno/sbin/synopoweroff || sudo /sbin/poweroff'
 

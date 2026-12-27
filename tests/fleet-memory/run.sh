@@ -31,4 +31,10 @@ if python3 "$script" >/dev/null 2>&1; then
   echo "fleet-memory-test: missing Q= must exit 2" >&2; exit 1
 fi
 
-echo "fleet-memory-test: ok (4 cases)"
+brief=$(Q=agent-contract K=5 FORMAT=brief python3 "$script")
+printf '%s\n' "$brief" | head -1 | grep -q '^CONFIDENCE=high ' || { echo "fleet-memory-test: brief high" >&2; exit 1; }
+none=$(Q=zzzz-nonexistent-fleet-key K=5 FORMAT=brief python3 "$script")
+[ "$(printf '%s\n' "$none" | wc -l)" -eq 1 ] && printf '%s\n' "$none" | grep -q '^CONFIDENCE=none ' \
+  || { echo "fleet-memory-test: brief none must emit zero rows" >&2; exit 1; }
+
+echo "fleet-memory-test: ok (6 cases)"

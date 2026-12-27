@@ -241,6 +241,24 @@ def main():
             })
     out = {"query": q, "k": k, "degraded": no_qdrant, "ms": round((time.perf_counter() - t0) * 1000, 1),
            "results": results}
+    brief = fmt == "brief"
+    if brief:
+        top = results[:min(5, k)]
+        auth = [r for r in top if r["authority"] != "index"]
+        gap = (top[0]["score"] / top[1]["score"]) if len(top) > 1 and top[1]["score"] > 0 else 9.0
+        exact = bool(re.search(r"(?:^|[^a-z0-9])" + re.escape(q.lower()) + r"(?:[^a-z0-9]|$)",
+                               (auth[0].get("title", "") + " " + auth[0]["id"]).lower())) if auth else False
+        confidence = ("high" if auth and (gap >= 1.8 or exact) else
+                      "low" if auth else "none")
+        if confidence == "none":
+            top = []  # never feed index-only noise to the weak model
+        lines = [f"CONFIDENCE={confidence} QUERY={q[:60]}"]
+        for r in top:
+            add = (" => " + r.get("snippet", "")[:120].replace("\n", " ")) if r.get("snippet") and top.index(r) < 3 else ""
+            lines.append(f"{r['source']}|{r['authority']}|{r['ts'][:10]}|{r['live']}|{r['id']}|"
+                         + (r.get("superseded_by") or "-") + "|" + r.get("title", "")[:56] + add)
+        print("\n".join(lines))
+        return 0
     if fmt == "toon":
         for r in results:
             print(f"{r['source']}|{r['authority']}|{r['ts']}|{r['id']}|{r.get('title','')[:80]}")

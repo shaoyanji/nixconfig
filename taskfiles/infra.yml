@@ -994,7 +994,7 @@ tasks:
   infra:wol:host:eisen:
     desc: Alias for infra:wol:eisen
     cmds:
-      - bash scripts/task/lib/agent-gate.sh infra:wol:eisen "task infra:wol:eisen"
+      - bash scripts/task/lib/agent-gate.sh infra:wol:host:eisen "task infra:wol:host:eisen"
       - task infra:wol:eisen
 
   infra:deploy:host:netbook:

@@ -804,6 +804,11 @@
     if xs == [] || !(xs |> builtins.head |> pred)
     then []
     else [(xs |> builtins.head)] ++ (xs |> builtins.tail |> takeWhile pred);
+  # nixpkgs lib has neither takeWhile nor dropWhile.
+  dropWhile = pred: xs:
+    if xs == [] || !(xs |> builtins.head |> pred)
+    then xs
+    else xs |> builtins.tail |> dropWhile pred;
 
   trackedSubmissions =
     treeFiles
@@ -831,7 +836,10 @@
   # --- agent gate: power, wake and deploy tasks refuse agents ------------------
   # Rule: flake/policies.nix#side-effect-tasks-source-the-gate, runbook docs/hermes-autonomy-runbook.md.
   # A task block runs from its two-space key to the next two-space key; reading the
-  # text keeps this cheap (no yaml parse) and makes a deleted gate line the failure.
+  # text keeps this cheap (no yaml parse). Only a cmd line counts, a `- bash ...` or
+  # case-arm `*) bash ...` line that runs the gate with the task's own name, so prose
+  # in a summary cannot satisfy it. tests/agent-gate/run.sh greps the same shape.
+  # The list is fixed: a power task added later is not caught until it is listed here.
   gatedTasks = [
     {file = "taskfiles/infra.yml"; task = "infra:wol:eisen";}
     {file = "taskfiles/infra.yml"; task = "infra:wol:host:eisen";}
@@ -847,12 +855,17 @@
   isTaskKey = l: lib.hasPrefix "  " l && !(lib.hasPrefix "   " l) && !(lib.hasPrefix "  #" l);
   taskBlock = file: task:
     linesOf file
-    |> lib.dropWhile (l: l != "  ${task}:")
+    |> dropWhile (l: l != "  ${task}:")
     |> lib.drop 1
-    |> lib.takeWhile (l: !(isTaskKey l));
+    |> takeWhile (l: !(isTaskKey l));
+  isGateCmd = task: l: let
+    t = l |> lib.trim;
+    call = "bash scripts/task/lib/agent-gate.sh ${task} ";
+  in
+    (lib.hasPrefix "- ${call}" t) || (lib.hasPrefix "*) ${call}" t);
   ungatedTasks =
     gatedTasks
-    |> builtins.filter (g: !(taskBlock g.file g.task |> lib.any (hasInfix "lib/agent-gate.sh")))
+    |> builtins.filter (g: !(taskBlock g.file g.task |> lib.any (isGateCmd g.task)))
     |> map (g: "${g.file}:${g.task}");
 
   # flake/policies.nix#agents-never-told-to-wake
@@ -1732,7 +1745,7 @@
     };
 
     side-effect-tasks-source-the-gate = {
-      rule = "A task that wakes or powers a machine, or deploys to one, runs `scripts/task/lib/agent-gate.sh` as its first cmd. The gate refuses without a TTY, under `HERMES_SUPERVISED_CHILD` (exported by the hermes gateway unit, so every gateway, cron and A2A tool shell carries it) and during quiet hours 02:30-05:30 (`AGENT_GATE_QUIET_OK=1` overrides the clock only). The monthly `qmd-eisen-embed-sync` timer runs the script directly and is exempt. A deleted gate line is how an agent wakes the gaming PC at night again; the runbook is docs/hermes-autonomy-runbook.md.";
+      rule = "Each task in the fixed `gatedTasks` list (the wake, power-off and netbook/fleet deploy tasks: `infra:wol:eisen`, `infra:wol:host:eisen`, `infra:deploy:host:netbook`, `infra:apply:host:netbook`, `infra:apply:fleet`, `dev:qmd:sync:eisen`, `burgernas:wol`, `burgernas:poweroff`, `instabox:suspend`, `instabox:wake`) runs `scripts/task/lib/agent-gate.sh` as a cmd line naming itself. A power task not in the list is not covered until it is added. The wildcard `infra:deploy:host:*`, `infra:apply:host:*` and `infra:rebuild:*` are deliberately not gated: `infra:job:start` runs them with stdout and stderr piped to `tee`, which the gate reads as an agent, so gating them would break the operator's detached deploy; hermes deny globs are their only barrier. The gate refuses without a TTY, under `HERMES_SUPERVISED_CHILD` (exported by the hermes gateway unit, so every gateway, cron and A2A tool shell carries it) and during quiet hours 02:30-05:30 (`AGENT_GATE_QUIET_OK=1` overrides the clock only). The monthly `qmd-eisen-embed-sync` timer runs the script directly and is exempt. A deleted gate line is how an agent wakes the gaming PC at night again; the runbook is docs/hermes-autonomy-runbook.md.";
       proof = "taskfiles/{infra,dev,burgernas,instabox}.yml task blocks for the gated list reference lib/agent-gate.sh · tests/agent-gate/run.sh";
       holds = ungatedTasks == [];
       detail = "gated tasks without the gate: ${ungatedTasks |> lib.concatStringsSep ", "}";

@@ -44,10 +44,16 @@ Taskfiles and docs may, because a person reads them.
 ### Known gaps
 
 - `infra:rebuild:*`, `infra:deploy:host:*` and `infra:apply:host:*` (the
-  wildcards) are not gated. `task infra:job:start RUN=<task>` runs a task in a
-  detached tmux window whose stdout and stderr are pipes, so the TTY test would
-  refuse the documented detached flow. The deny globs cover them, and nothing
-  else.
+  wildcards, one task per prefix, not one per host) are not gated, on purpose.
+  `task infra:job:start RUN=<task>` runs a task through `scripts/task/job.sh`,
+  whose runner pipes stdout and stderr into `tee`, so the gate would read the
+  operator's own detached deploy as an agent and refuse it. No workflow, systemd
+  unit or script calls them non-interactively (only `services:deploy:host:*`,
+  `infra:deploy:menu` and `infra:job:start`, all operator-started). The deny
+  globs `task infra:deploy*` and `task infra:apply*` are their only barrier, and
+  they are prefix matches (next item).
+- The gated list is fixed in `flake/policies.nix` (`gatedTasks`). A new power
+  or deploy task is not covered until it is added there and to its taskfile.
 - The `approvals.deny` globs are prefix matches. `command_allowlist` still
   approves `shell command via -c/-lc flag`, so `bash -c 'task infra:wol:eisen'`
   can evade a glob. The agent gate catches that case through the TTY and

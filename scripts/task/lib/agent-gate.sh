@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # agent-gate — refuse a power or deploy task to anything that is not a person at a terminal.
 #
-# Why (night wakes of eisen): `task infra:wol:eisen` and its relatives are plain
+# Why (night wakes of eisen): the wake and power tasks of the fleet are plain
 # commands, so a gateway turn, a cron prompt or an A2A-driven worker could run
 # them whenever a ledger row suggested it. Three independent signals say "agent",
 # and any one of them refuses the task:

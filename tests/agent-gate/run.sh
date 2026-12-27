@@ -85,4 +85,44 @@ out="$(env -u HERMES_SUPERVISED_CHILD bash -c '. "$1"; agent_gate_is_agent && ec
 out="$(AGENT_GATE_TEST=1 AGENT_GATE_FORCE_TTY=1 env -u HERMES_SUPERVISED_CHILD bash -c '. "$1"; agent_gate_is_agent && echo agent || echo person' _ "$gate" </dev/null)"
 [ "$out" = person ] && ok "sourced agent_gate_is_agent says person with a forced TTY" || bad "sourced forced: got '$out'"
 
+# Wiring: every task in flake/policies.nix gatedTasks has a cmd line that runs the
+# gate with its own name. Same shape the policy matches: a `- bash ...` line or a
+# case-arm `*) bash ...` line, never summary prose. The list is read from the
+# policy so the two cannot drift.
+gate_cmd_in_block() { # <taskfile> <task>
+  awk -v key="  $2:" -v call="bash scripts/task/lib/agent-gate.sh $2 " '
+    $0 == key { inb = 1; next }
+    inb && /^  [^ #]/ { exit }
+    inb { t = $0; sub(/^[ \t]+/, "", t)
+          if (index(t, "- " call) == 1 || index(t, "*) " call) == 1) found = 1 }
+    END { exit found ? 0 : 1 }' "$1"
+}
+tasks="$(sed -n 's/^ *{file = "\([^"]*\)"; task = "\([^"]*\)";}.*/\1 \2/p' "$repo/flake/policies.nix")"
+[ "$(printf '%s\n' "$tasks" | grep -c .)" -ge 10 ] && ok "policy lists $(printf '%s\n' "$tasks" | grep -c .) gated tasks" || bad "could not read gatedTasks from flake/policies.nix"
+while read -r f t; do
+  [ -n "$f" ] || continue
+  if gate_cmd_in_block "$repo/$f" "$t"; then ok "$t runs the gate as a cmd"; else bad "$t has no gate cmd line in $f"; fi
+done <<< "$tasks"
+
+# Matcher self-check: prose naming the gate must not pass, a cmd line must.
+printf 'tasks:\n  a:b:\n    summary: >\n      uses scripts/task/lib/agent-gate.sh a:b somewhere\n    cmds:\n      - echo hi\n  c:d:\n    cmds:\n      - bash scripts/task/lib/agent-gate.sh a:b "x"\n' | sed '1d' >"$work/tf.yml"
+gate_cmd_in_block "$work/tf.yml" "a:b" && bad "matcher accepted summary prose" || ok "matcher rejects summary prose"
+printf '  a:b:\n    cmds:\n      - bash scripts/task/lib/agent-gate.sh a:b "x"\n' >"$work/tf.yml"
+gate_cmd_in_block "$work/tf.yml" "a:b" && ok "matcher accepts a cmd line" || bad "matcher rejected a cmd line"
+
+# dev:qmd:sync:eisen skips the gate for read-only flags. That skip is safe only
+# while the script handles each of them before any WoL or power action.
+dev="$repo/taskfiles/dev.yml"
+for fl in --dry-run --check --status --help -h; do
+  grep -qF -- "*\" $fl \"*" "$dev" && ok "dev.yml skips the gate for $fl" || bad "dev.yml case lacks $fl"
+done
+qs="$repo/scripts/task/qmd-eisen-embed-sync.sh"
+for fl in '--check)' '--status)' '--dry-run)' '-h|--help)'; do
+  grep -qF -- "    $fl" "$qs" && ok "qmd-eisen-embed-sync parses $fl" || bad "qmd-eisen-embed-sync no longer parses $fl"
+done
+main_body="$(awk '/^main\(\) \{/,/^}/' "$qs")"
+printf '%s\n' "$main_body" | awk '/CHECK_ONLY/{c=NR} /STATUS_ONLY/{s=NR} /run_sync/{r=NR} END{exit (c && s && r && c<r && s<r) ? 0 : 1}' \
+  && ok "--check and --status return from main before run_sync (the only WoL path)" || bad "main no longer handles --check/--status before run_sync"
+grep -q 'if \[\[ "\$DRY_RUN" -eq 1 \]\]' "$qs" && ok "--dry-run is guarded before the WoL send" || bad "--dry-run guard missing"
+
 exit $fail

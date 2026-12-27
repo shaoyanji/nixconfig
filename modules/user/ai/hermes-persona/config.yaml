@@ -176,10 +176,13 @@ display:
 # balance (2026-11-19) was this model resolved through a metered route.
 fallback_providers:
   # openference leads from 2026-11-29: DeepSeek-V4.1-Flash-1017-Free answered a
-  # real streaming PONG that day (HTTP 200, finish_reason=stop). Credential
-  # expires 2026-12-31 — remove this lane or rotate after that date. The
-  # endpoint requires `stream: true`; a non-streaming request returns 400
-  # streaming_required, which a caller must treat as a failover signal.
+  # real streaming PONG that day (HTTP 200, finish_reason=stop).
+  # FLAG — REMOVE BEFORE 2026-12-31 (operator decision 2026-12-27: kept with
+  # this note instead of dropped in that change): its credential expires
+  # 2026-12-31. Delete this lane (or rotate OPENFERENCE_API_KEY) on or before
+  # that date. The endpoint requires `stream: true`; a non-streaming request
+  # returns 400 streaming_required, which a caller must treat as a failover
+  # signal.
   # The deepseek-v4.1-flash lanes lead (2026-11-28): the strongest free model
   # first, one lane per independent provider so a single provider's outage or
   # quota cannot take the chain down with it. All four answered a PONG
@@ -201,12 +204,10 @@ fallback_providers:
   # PONG completion (HTTP 200, finish_reason=stop) on 2026-12-01; the
   # wallet-billed `deepseek/deepseek-v4.1-flash` is the sibling id to fall back
   # to if the `-free` suffix also runs dry.
-  # First fallback lane (2026-12-19): DeepSeek V4.1 Flash 1214 through the same
-  # Nous Portal OAuth route as the main model (`provider: nous` resolves the
-  # hermes auth-store token). The solar free model is the only zero-cost portal
-  # model; this lane is the paid sibling that answers when the free one fails.
-  - provider: nous
-    model: deepseek/deepseek-v4.1-flash-1214
+  # The paid nous / deepseek/deepseek-v4.1-flash-1214 lane that led this chain
+  # from 2026-12-19 was removed on 2026-12-27: the main model is the zero-cost
+  # upstage/solar-mini-4-5:free, and a failover must not jump to a billed
+  # model. The free lanes lead; the last lane stays nous / tencent/hy4.1-flash.
   - provider: custom
     model: deepseek/deepseek-v4.1-flash-1214-free
     base_url: https://api.orcarouter.ai/v1

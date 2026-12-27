@@ -115,6 +115,20 @@ in {
         default = 9900;
         description = "Loopback port the Hermes gateway listens on for inbound A2A.";
       };
+      replyTimeout = lib.mkOption {
+        type = lib.types.int;
+        default = 600;
+        description = ''
+          A2A_REPLY_TIMEOUT: seconds an inbound A2A task waits for the agent's
+          reply. This is the key Hermes v1.1.1 actually reads
+          (plugins/platforms/a2a/adapter.py `_reply_timeout()`, upstream
+          default 300) and it also sets the floor of the orphan-task sweep.
+          It is an environment variable, not `gateway.platforms.a2a.extra.*`
+          (which reads only port, advertised_toolsets and agents).
+          A2A carries short control/handoff envelopes only; bulk transfers
+          go through files, SSH or git, never one long LLM turn.
+        '';
+      };
       servePort = lib.mkOption {
         type = lib.types.nullOr lib.types.port;
         default = null;
@@ -202,6 +216,7 @@ in {
           A2A_AGENT_NAME=${a2aAgentName}
           A2A_TRUSTED_PEERS=${cfg.a2a.peerName}
           A2A_PUBLIC_URL=${a2aPublicUrl}
+          A2A_REPLY_TIMEOUT=${toString cfg.a2a.replyTimeout}
         ''}
       '';
     };

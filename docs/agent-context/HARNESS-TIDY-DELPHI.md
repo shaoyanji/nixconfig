@@ -150,14 +150,18 @@ A2A turns failed `[agent did not reply in time]` without duplicate work.
   (10), 180 s timeouts (4), `max-jobs=0` Nix builds (4), secrets-mirror /
   policy divergence (3), appflow tracker (2), explicit args (2), KG state
   (2). All were red in Phase 1 baseline; none is a regression.
-- PR #65 CI `hygiene` failed on `secrets-mirror-is-a-copy`:
-  `modules/secrets.yaml` (commit `18416a72`) is newer than and differs from
-  `modules/secrets/secrets.yaml` (submodule `fdc73c9` recorded in
-  `872b76a4`). `task infra:secrets:sync` refuses to clobber a newer mirror.
-  ACCEPTED with reason: this divergence predates this branch and adopting
-  either direction touches `modules/secrets` or discards a newer encrypted
-  mirror — operator decision required, never guessed. `plan` and
-  `site-cv-links` CI checks pass.
+- PR #65 CI `hygiene` initially failed on `secrets-mirror-is-a-copy`.
+  Operator decision 2026-12-28: `modules/secrets.yaml` (head mirror) is
+  canonical, `modules/secrets/secrets.yaml` is the submodule backup.
+  Decrypted length check (lengths only, no values printed): mirror **22,452
+  chars / 438 lines** vs submodule backup **22,362 chars / 437 lines**,
+  same 70 keys, one added key `A2A_PAIR_TOKEN_HOODY` in the mirror. Adopted
+  mirror → submodule backup; `task infra:secrets:sync` now reports
+  identical, and `checks:policies`, `checks:sops:drift`,
+  `checks:sops:drift:test`, `checks:prose` are green locally. For CI
+  (`submodules: recursive` at gitlink `fdc73c9`) a new commit in the private
+  secrets repo and a parent gitlink bump are still needed — awaiting the
+  operator's branch choice (`master` vs `main`).
 - One week of scheduled self-report: PROMISED, not yet observed. The
   `fleet-memory-weekly` cron (Mondays 09:00 Europe/Berlin, `no_agent`,
   `deliver: local`) is scheduled and its script was dry-run green; hit rate,

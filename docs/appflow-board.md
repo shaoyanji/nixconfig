@@ -48,7 +48,7 @@ later is not reachable until it is named here too.
 
 - No writes, no auth of its own: the tailnet is the boundary, as with the media
   relay.
-- No derived follow-up date. The 7-day rule is prose in `docs/job-cold-email.md`
+- No derived follow-up date. The 7-day rule is prose in the cold-email page (moved to the private vault)
   and `agents:apps:set` records the next action it is given, so the board and the
   task plane cannot apply two different clocks.
 - No packet, no PDF, no file listing: the pipeline is text and the artifacts are

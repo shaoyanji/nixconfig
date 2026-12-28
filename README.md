@@ -43,8 +43,8 @@ flake/policies ──► checks                # executable policy gates
 Live render: **[shaoyanji.github.io/nixconfig](https://shaoyanji.github.io/nixconfig)** —
 the compiled documentation site, rebuilt on pushes to `main`.
 
-Case studies: [`docs/case-studies.md`](docs/case-studies.md) — three incidents the
-architecture caught, told at commit resolution.
+Case studies (three incidents the architecture caught, told at commit resolution)
+moved to the private vault.
 
 ## Layout
 

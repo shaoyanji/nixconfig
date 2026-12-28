@@ -32,6 +32,9 @@
   boot.kernelParams = ["cma=16M"];
   boot.tmp.cleanOnBoot = true;
 
+  # nixos-hardware's raspberry-pi-3 sets the vendor kernel as a mkDefault: not in cache.nixos.org, so a nixpkgs bump compiled it. Why mainline is safe and the rollback: .agents/deploy/hosts/minyx.md
+  boot.kernelPackages = pkgs.linuxPackages;
+
   # `max-jobs = 0`: a cache miss fails fast instead of compiling on 1 GiB and an SD card — delphi
   # pushes closures via hosts/delphi/minyx-keeper.nix, so recovery arrives prebuilt; a one-off build
   # is `nix build --max-jobs 1`. auto-optimise-store off: optimisation rewrites store links on a

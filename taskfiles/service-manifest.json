@@ -2,6 +2,22 @@
   "version": 1,
   "defaultHost": "delphi",
   "services": {
+    "agent-turns": {
+      "deployable": false,
+      "host": "delphi",
+      "kind": "github-release",
+      "note": "GitHub release tarball built by modules/services/agent-turns.nix; watch/hash via MCP, activate through a nixconfig switch",
+      "ref": "v0.16.1",
+      "release": {
+        "asset": "cross-stream-v0.16.1-linux-arm64.tar.gz",
+        "sha256": "sha256-ACX631qdVdX1ycTFYagK6/xjYsMkPk/HQXOeC9K5/NQ=",
+        "tag": "v0.16.1"
+      },
+      "source": "github:cablehead/xs",
+      "units": [
+        "xs-agent-turns.service"
+      ]
+    },
     "bountystash": {
       "deployTask": "services:deploy:bountystash",
       "flakeInput": "bountystash",
@@ -33,19 +49,19 @@
       "health": "https://fleet.bountystash.com/healthz",
       "host": "delphi",
       "kind": "flake+github-release",
-      "narHash": "sha256-DT+gz6HsUCQNGiR9mgKiaykF5zPCK2Fd+JWJQGQHbgo=",
+      "narHash": "sha256-0PtI7JMjs8cUz8015EIPyRqUOSoEBsXAOdKY1tAig2A=",
       "packages": {
         "aarch64-linux": [
           "fleet-mcp"
         ]
       },
-      "ref": "b9369f8",
+      "ref": "dc22d77",
       "release": {
         "asset": "fleet-mcp-0.8.0-linux-arm64.tar.gz",
         "sha256": "sha256-S/G4/R+XVe6saMadkh7uctu8pM7HviX0QVAop+4EphU=",
         "tag": "v0.8.0"
       },
-      "rev": "b9369f8a9f5f089cd86171408fe36afb419e4a41",
+      "rev": "dc22d77f25f518d00851ce9f114e56a872bb56e6",
       "scope": "user",
       "source": "github:shaoyanji/fleet-mcp",
       "units": [

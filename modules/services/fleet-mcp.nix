@@ -94,6 +94,7 @@ in {
           "FLEET_TOOLSETS=all"
           "FLEET_READONLY=false"
           "FLEET_DEPLOY_ENABLED=true"
+          "FLEET_DEPLOY_SUDO=/run/wrappers/bin/sudo"
           "FLEET_LOG_LEVEL=info"
           "FLEET_LOG_FORMAT=json"
           "FLEET_POWER_ENABLED=${lib.boolToString cfg.powerEnabled}"

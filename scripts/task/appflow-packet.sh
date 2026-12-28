@@ -2,10 +2,10 @@
 # shellcheck shell=bash
 # Build an application packet with Nix: the artifact is a store path.
 #
-# One base file — a JSON Resume at ~/.config/appflow/resume.json — plus the
-# application record from the hub's API. `nix build` evaluates
-# modules/plugins/appflow/packet.nix, so typst runs in the sandbox and nothing is
-# written into a state directory.
+# One base file — the public resume.json / lebenslauf.json gist (cache-backed;
+# a local JSON Resume is the offline fallback) — plus the application record from
+# the hub's API. `nix build` evaluates modules/plugins/appflow/packet.nix, so
+# typst runs in the sandbox and nothing is written into a state directory.
 #
 # The base file is a corpus, not a page. When a job description is supplied the
 # packet is built from its projection onto that description: `--jd FILE`, or
@@ -172,9 +172,19 @@ if [ "$example" = 1 ]; then
 fi
 
 # A description kept next to the application's other material: `-` reads stdin,
-# so a scraped ad never has to be pasted into a file by hand.
-if [ -z "$jd" ] && [ -n "$id" ] && [ -f "$CONFIG/jd/$id.txt" ]; then
-  jd="$CONFIG/jd/$id.txt"
+# so a scraped ad never has to be pasted into a file by hand. Without a local
+# file the stored `jd` document in the database is the reference text.
+if [ -z "$jd" ] && [ -n "$id" ]; then
+  if [ -f "$CONFIG/jd/$id.txt" ]; then
+    jd="$CONFIG/jd/$id.txt"
+  else
+    db_jd=$(curl -fsS --max-time 20 "$API/api/application-document?applicationId=$(jq -rn --arg v "$id" '$v|@uri')" 2>/dev/null \
+      | jq -j '[.[] | select(.kind == "jd") | .body][0] // empty' 2>/dev/null || true)
+    if [ -n "$db_jd" ]; then
+      printf '%s' "$db_jd" >"$work/jd-db.txt"
+      jd="$work/jd-db.txt"
+    fi
+  fi
 fi
 jd_clause=""
 if [ -n "$jd" ]; then
@@ -189,24 +199,32 @@ if [ -n "$jd" ]; then
 fi
 
 # A German application is built from the German corpus, not from German headings
-# over English prose: `~/.config/appflow/lebenslauf.json` is written by
-# `task matt:gist:sync-de` from lib/matt/lebenslauf.json. The fictional example
-# stays on its own file, and an explicit --resume always wins.
+# over English prose. The corpus comes from the public gist (fresh when gh can
+# reach it, else the cache); a local file is only the offline fallback. The
+# fictional example stays on its own file, and an explicit --resume always wins.
 lang="$(jq -r '.language // "de"' "$work/application.json")"
 if [ -n "$resume" ]; then
   resume_src="$resume"
-elif [ "$example" != 1 ] && [ "$lang" = "de" ] && [ -f "$CONFIG/lebenslauf.json" ]; then
-  resume_src="$CONFIG/lebenslauf.json"
 else
-  resume_src="$CONFIG/resume.json"
-  if [ "$example" != 1 ] && [ "$lang" = "de" ]; then
-    echo "appflow-packet: German application with no $CONFIG/lebenslauf.json" >&2
-    echo "  the CV carries German headings over English prose; run task matt:gist:sync-de." >&2
+  if [ "$lang" = "de" ]; then corpus_leaf=lebenslauf; else corpus_leaf=resume; fi
+  gist_src=$(bash "$REPO/scripts/task/matt-gist.sh" gist-path "$corpus_leaf" 2>/dev/null || true)
+  if [ -n "$gist_src" ] && [ -s "$gist_src" ]; then
+    resume_src="$gist_src"
+  elif [ "$example" = 1 ]; then
+    resume_src="$REPO/modules/plugins/appflow/templates/example/resume.json"
+  elif [ "$lang" = "de" ] && [ -f "$CONFIG/lebenslauf.json" ]; then
+    resume_src="$CONFIG/lebenslauf.json"
+  else
+    resume_src="$CONFIG/resume.json"
+    if [ "$lang" = "de" ] && [ ! -f "$CONFIG/lebenslauf.json" ]; then
+      echo "appflow-packet: German application with no German gist or $CONFIG/lebenslauf.json" >&2
+      echo "  the CV would carry German headings over English prose; run task matt:gist:pull." >&2
+    fi
   fi
 fi
 if [ ! -f "$resume_src" ]; then
   echo "appflow-packet: no resume.json at $resume_src" >&2
-  echo "  it is a JSON Resume (jsonresume.org); put it in $CONFIG/, or pass --resume." >&2
+  echo "  the gists were unreachable and no local JSON Resume exists; run task matt:gist:pull." >&2
   exit 2
 fi
 cp "$resume_src" "$work/resume.json"

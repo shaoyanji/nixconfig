@@ -92,20 +92,11 @@ if [ "$mode" = "packet" ]; then
 
   mkdir -p "$work/jd"
 
-  # The corpus stays the corpus: pinned by its own file until it moves to the
-  # database (then this copy becomes a query too). Everything the packet knows
-  # about *this* application comes from the row and its text.
-  #
   # `pii.json` belongs in the set: it is the phone number and street address the
   # real packet carries, and staged without it the build proves an address-less
-  # CV that no row holds (measured 2026-11-27 on the HiSolutions packet).
-  for f in resume.json lebenslauf.json pii.json; do
-    [ -f "$HOME/.config/appflow/$f" ] && cp "$HOME/.config/appflow/$f" "$work/$f"
-  done
-  [ -f "$work/resume.json" ] || {
-    echo "appflow-gate: no ~/.config/appflow/resume.json to build from" >&2
-    exit 2
-  }
+  # CV that no row holds (measured 2026-11-27 on the HiSolutions packet). The
+  # corpus itself is resolved from the public gists by the packet builder.
+  [ -f "$HOME/.config/appflow/pii.json" ] && cp "$HOME/.config/appflow/pii.json" "$work/pii.json"
 
   # The letter is still a file (`letters/<id>.json`), and it is read from
   # APPFLOW_CONFIG, which this script points at $work. Without the copy a

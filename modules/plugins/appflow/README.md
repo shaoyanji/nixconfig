@@ -81,7 +81,7 @@ reason to keep the CV short everywhere.
 
 ```bash
 task agents:apps:select JD=<file>      # what this description keeps, and what it drops
-task agents:apps:packet ID=<app>       # uses ~/.config/appflow/jd/<id>.txt when it exists
+task agents:apps:packet ID=<app>       # JD text from the database (or a local jd/<id>.txt)
 task agents:apps:packet ID=<app> JD=-  # read the description from stdin
 ```
 
@@ -276,30 +276,32 @@ apps:queue:resolve -- --restore <id>` puts it back. The ledger is
 
 ## Personal data
 
-The repository is public. The base file is `~/.config/appflow/resume.json` — a
-[JSON Resume](https://jsonresume.org) with the contact block, work and education;
-it is never committed, and `templates/example/resume.json` is the fictional stand-in
-that lets the build be tested. A per-application letter lives in
+The repository is public. The resume corpus is the public `resume.json` and
+`lebenslauf.json` gists, fetched by the packet builder through
+`scripts/task/matt-gist.sh gist-path` and kept in the local cache; a JSON Resume
+at `~/.config/appflow/resume.json` (or `lebenslauf.json`) is the offline
+fallback. It is never committed, and `templates/example/resume.json` is the
+fictional stand-in that lets the build be tested. A per-application letter lives in
 `~/.config/appflow/letters/<application>.json`, which the builder takes by default
 when `--letter` is not given (the one generic `letter.json` is the fallback), and it
 stays where the operator keeps it.
 
 Language is a second corpus, not a second template. The record picks `de` or
 `en`; the headings, section titles and month names come from `strings.json`, and
-the prose comes from the matching resume. The German one is authored in this
-repo (`lib/matt/lebenslauf.json`: the same five roles and ten projects, translated
-bullet for bullet) and written to `~/.config/appflow/lebenslauf.json` by
-`task matt:gist:sync-de`, which also carries the contact block the public copy
-does not hold.
+the prose comes from the matching resume. The German gist
+(`lebenslauf.json`) feeds a `de` packet; `lib/matt/lebenslauf.json` is the repo
+translation and `task matt:gist:sync-de` writes it to
+`~/.config/appflow/lebenslauf.json` for offline use.
 
 ```bash
 task matt:gist:drift     # every English role and project has a German counterpart
 task matt:gist:sync-de   # lib/matt/lebenslauf.json -> $APPFLOW_CONFIG/lebenslauf.json
 ```
 
-A `de` application builds from the German file when it exists, and says so when
-it does not: German headings over English bullets is the one failure the record's
-language is supposed to prevent.
+A `de` application builds from the German gist (cache-backed) when reachable,
+falls back to the local file, and says so when neither exists: German headings
+over English bullets is the one failure the record's language is supposed to
+prevent.
 
 A job description is a row: `application_document`, keyed by application and
 kind (`jd`, `note`, anything a caller names), with the body as text and the

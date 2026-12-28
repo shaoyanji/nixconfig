@@ -8,6 +8,7 @@
 # into `lib/matt/resume.json` and everything else checks that copy.
 #
 #   matt-gist.sh pull        fetch the gists into the cache
+#   matt-gist.sh gist-path resume|lebenslauf   fetch one gist into the cache and print its path
 #   matt-gist.sh sync        reconcile: canonical -> repo, or a direct projection edit -> canonical
 #   matt-gist.sh sync-de     write the German corpus to $CONFIG/lebenslauf.json
 #   matt-gist.sh drift       repo copy vs canonical, then role/project coverage (default)
@@ -45,10 +46,33 @@ resume_gist=b7b844737e6469c9160bf41aa8970068
 lebenslauf_gist=541b117a49173c4ba8c23b5d126b1fd1
 cmd=${1:-drift}
 
-pull() {
+# Resolve one public gist to its cache path. A reachable gist replaces the
+# cached copy, so a stale cache never feeds a packet; an unreachable gist falls
+# back to the last fetched copy.
+gist_path() {
+  local name=${1:-} id file tmp
+  case "$name" in
+    resume) id=$resume_gist ;;
+    lebenslauf) id=$lebenslauf_gist ;;
+    *) echo "matt-gist: gist-path needs resume or lebenslauf" >&2; return 2 ;;
+  esac
+  file="$cache/$name.json"
   mkdir -p "$cache"
-  gh gist view "$resume_gist" --raw >"$cache/resume.json" || return 1
-  gh gist view "$lebenslauf_gist" --raw >"$cache/lebenslauf.json" || return 1
+  if command -v gh >/dev/null 2>&1; then
+    tmp="$file.tmp.$$"
+    if gh gist view "$id" --raw >"$tmp" 2>/dev/null && [ -s "$tmp" ]; then
+      mv "$tmp" "$file"
+    else
+      rm -f "$tmp"
+    fi
+  fi
+  [ -s "$file" ] || return 1
+  printf '%s\n' "$file"
+}
+
+pull() {
+  gist_path resume >/dev/null || return 1
+  gist_path lebenslauf >/dev/null || return 1
   printf 'pulled resume.json and lebenslauf.json into %s\n' "$cache"
 }
 
@@ -431,12 +455,13 @@ push() {
 
 case "$cmd" in
   pull) pull ;;
+  gist-path) shift; gist_path "${1:-}" ;;
   sync) sync ;;
   sync-de) sync_de ;;
   push) push ;;
   drift | "") drift ;;
   *)
-    echo "usage: matt-gist.sh [pull|sync|drift|push]" >&2
+    echo "usage: matt-gist.sh [pull|gist-path resume|lebenslauf|sync|drift|push]" >&2
     exit 2
     ;;
 esac

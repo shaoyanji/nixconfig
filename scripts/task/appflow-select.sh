@@ -16,7 +16,15 @@ selector="$repo/modules/plugins/appflow/jdselect.py"
 
 jd=""
 id=""
-resume="${APPFLOW_RESUME:-$config/resume.json}"
+resume="${APPFLOW_RESUME:-}"
+if [ -z "$resume" ]; then
+  gist_resume=$(bash "$repo/scripts/task/matt-gist.sh" gist-path resume 2>/dev/null || true)
+  if [ -n "$gist_resume" ] && [ -s "$gist_resume" ]; then
+    resume="$gist_resume"
+  else
+    resume="$config/resume.json"
+  fi
+fi
 dump=""
 max_highlights=4
 max_projects=4

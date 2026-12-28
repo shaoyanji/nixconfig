@@ -12,6 +12,7 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  actions: write # dispatch nixcachix.yml for the bump PR
 
 concurrency:
   group: auto-upgrade-pins
@@ -32,11 +33,9 @@ jobs:
         uses: cachix/install-nix-action@v30
         with:
           install_url: ${{ env.NIX_INSTALL_URL }}
-          # Writes access-tokens into nix.conf: mail-atlas-tui is a PRIVATE repo,
-          # so an anonymous flake update 404s on api.github.com (measured
-          # 2026-12-09, run 48403721754). Hosts authenticate the same way through
-          # modules/sops.nix.
-          github_access_token: ${{ secrets.GH_PAT }}
+          # Rate limit only: every locked input is public now (the private
+          # mail-atlas-tui input is gone), so GITHUB_TOKEN is enough.
+          github_access_token: ${{ secrets.GITHUB_TOKEN }}
           extra_nix_config: |
             experimental-features = nix-command flakes pipe-operators
 
@@ -75,13 +74,14 @@ jobs:
           nix eval --json .#bagua.summary
 
       - name: Open or update auto-upgrade PR
+        id: pr
         if: steps.diff.outputs.changed == 'true'
         uses: peter-evans/create-pull-request@v7
         with:
-          # GITHUB_TOKEN may not open PRs in this repo ("not permitted to create
-          # or approve pull requests", run 48421445155); the PAT the rest of CI
-          # already uses can.
-          token: ${{ secrets.GH_PAT }}
+          # GITHUB_TOKEN can open PRs since the repo setting "Allow GitHub
+          # Actions to create and approve pull requests" is on. Its pushes start
+          # no push-triggered workflows, hence the dispatch step below.
+          token: ${{ secrets.GITHUB_TOKEN }}
           branch: chore/auto-upgrade-pins
           # `[ci all]` makes nixcachix.yml build every CI-eligible active host for this
           # bump, not one anchor per runner shape: an upstream break in a host the anchor
@@ -96,3 +96,14 @@ jobs:
             in the job summary. Merging to main advances `deploy-<host>` for each green host
             (docs/ci-pipeline.md).
           delete-branch: true
+
+      # A branch pushed with GITHUB_TOKEN triggers no workflows, so nixcachix.yml
+      # never sees the bump. workflow_dispatch is exempt from that rule. host=all
+      # is what `[ci all]` resolves to (every active host; see
+      # scripts/task/ci-affected-hosts.py); running on the branch ref makes the
+      # checks attach to the PR head sha.
+      - name: Dispatch nixcachix build for every active host
+        if: steps.pr.outputs.pull-request-operation == 'created' || steps.pr.outputs.pull-request-operation == 'updated'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run nixcachix.yml --ref chore/auto-upgrade-pins -f host=all

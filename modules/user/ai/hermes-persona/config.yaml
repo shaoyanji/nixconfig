@@ -380,6 +380,17 @@ platforms:
       chat_id: '8679391100'
       name: Matt Ji
       user_id: '8679391100'
+# Hermes Webapp (issue 72): the gateway serves the mobile/desktop workspace on
+# 127.0.0.1:9120, replacing the legacy `hermes dashboard` on 9119 (tailnet 8473).
+# No secret belongs here: `hermes webapp register --public-url <url>` writes the
+# Nous Portal OAuth client registration to
+# ~/.hermes/webapp/sign-in-registration.json and sets webapp.public_url per host
+# in the live ~/.hermes/config.yaml. The tracked persona file cannot carry one
+# host-specific public_url because delphi and frieren share it.
+webapp:
+  enabled: true
+  host: 127.0.0.1
+  port: 9120
 # A2A (Agent-to-Agent) phase 1: frieren <-> delphi over loopback tailnet mounts.
 # Tokens are never literals here: A2A_PEER_TOKEN is composed in hermes.env from
 # A2A_PAIR_TOKEN_FRIEREN_DELPHI in the shared sops blob.

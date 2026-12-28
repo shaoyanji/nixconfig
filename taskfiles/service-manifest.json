@@ -1,7 +1,22 @@
 {
-  "version": 1,
   "defaultHost": "delphi",
   "services": {
+    "agent-turns": {
+      "deployable": false,
+      "host": "delphi",
+      "kind": "github-release",
+      "note": "GitHub release tarball built by modules/services/agent-turns.nix; watch/hash via MCP, activate through a nixconfig switch",
+      "ref": "v0.16.1",
+      "release": {
+        "asset": "cross-stream-v0.16.1-linux-arm64.tar.gz",
+        "sha256": "sha256-ACX631qdVdX1ycTFYagK6/xjYsMkPk/HQXOeC9K5/NQ=",
+        "tag": "v0.16.1"
+      },
+      "source": "github:cablehead/xs",
+      "units": [
+        "xs-agent-turns.service"
+      ]
+    },
     "bountystash": {
       "deployTask": "services:deploy:bountystash",
       "flakeInput": "bountystash",
@@ -27,46 +42,31 @@
         "bountystash-cve-sync.timer"
       ]
     },
-    "agent-turns": {
-      "kind": "github-release",
-      "host": "delphi",
-      "source": "github:cablehead/xs",
-      "ref": "v0.16.1",
-      "release": {
-        "tag": "v0.16.1",
-        "asset": "cross-stream-v0.16.1-linux-arm64.tar.gz",
-        "sha256": "sha256-ACX631qdVdX1ycTFYagK6/xjYsMkPk/HQXOeC9K5/NQ="
-      },
-      "units": [
-        "xs-agent-turns.service"
-      ],
-      "deployable": false,
-      "note": "GitHub release tarball built by modules/services/agent-turns.nix; watch/hash via MCP, activate through a nixconfig switch"
-    },
     "fleet-mcp": {
       "deployTask": "fleet-mcp:deploy",
       "flakeInput": "fleet-mcp",
       "health": "https://fleet.bountystash.com/healthz",
       "host": "delphi",
       "kind": "flake+github-release",
-      "narHash": "sha256-DT+gz6HsUCQNGiR9mgKiaykF5zPCK2Fd+JWJQGQHbgo=",
+      "narHash": "sha256-1yVBp9Bs7s/myVEen334FnkJhyhfWOFJL7tsVtZyTvM=",
       "packages": {
         "aarch64-linux": [
           "fleet-mcp"
         ]
       },
-      "ref": "b9369f8",
+      "ref": "695b779",
       "release": {
         "asset": "fleet-mcp-0.8.0-linux-arm64.tar.gz",
         "sha256": "sha256-S/G4/R+XVe6saMadkh7uctu8pM7HviX0QVAop+4EphU=",
         "tag": "v0.8.0"
       },
-      "rev": "b9369f8a9f5f089cd86171408fe36afb419e4a41",
+      "rev": "695b7799d475de03270f329cfdd14ae3a07cc951",
       "scope": "user",
       "source": "github:shaoyanji/fleet-mcp",
       "units": [
         "fleet-mcp.service"
       ]
     }
-  }
+  },
+  "version": 1
 }

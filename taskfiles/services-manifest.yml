@@ -1,7 +1,8 @@
 version: "3"
 # Service deploy manifest wrappers. Every call goes through the fleet-mcp
 # `deploy` toolset on loopback (service_manifest, service_hash,
-# service_manifest_update, service_deploy); dry_run stays the default.
+# service_release_check, service_manifest_update, service_deploy);
+# dry_run stays the default.
 
 tasks:
   services:manifest:list:
@@ -29,6 +30,18 @@ tasks:
     silent: true
     cmds:
       - python3 scripts/task/service-manifest-mcp.py service_hash service={{.SERVICE}} source={{.SOURCE}} {{if .REF}}ref={{.REF}}{{end}}
+
+  services:manifest:check:
+    desc: "Check one manifest service for a newer upstream flake commit or GitHub release (read-only)"
+    vars:
+      SERVICE: '{{.SERVICE | default ""}}'
+      SOURCE: '{{.SOURCE | default "auto"}}'
+      REF: '{{.REF | default ""}}'
+    requires:
+      vars: [SERVICE]
+    silent: true
+    cmds:
+      - python3 scripts/task/service-manifest-mcp.py service_release_check service={{.SERVICE}} source={{.SOURCE}} {{if .REF}}ref={{.REF}}{{end}}
 
   services:manifest:update:
     desc: "Update one manifest service hash (DRY_RUN=true by default; DRY_RUN=false writes the manifest)"

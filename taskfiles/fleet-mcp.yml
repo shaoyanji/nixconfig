@@ -142,8 +142,13 @@ tasks:
                 print("SMOKE_FAIL: dry_run", name, str(d)[:200]); sys.exit(1)
         # v0.4.0: observability, introspection, gates and the two power controls
         # (dry_run only — the smoke never wakes or powers off anything).
-        if len(names) != 79:
-            print("SMOKE_FAIL: tools/list =", len(names), "want 79"); sys.exit(1)
+        if len(names) != 80:
+            print("SMOKE_FAIL: tools/list =", len(names), "want 80"); sys.exit(1)
+        code, body = req(PUBLIC, hdr, json.dumps({"jsonrpc": "2.0", "id": 10, "method": "tools/call",
+            "params": {"name": "service_release_check", "arguments": {"service": "../etc/passwd"}}}).encode())
+        res = json.loads(body)["result"]
+        if not res.get("isError"):
+            print("SMOKE_FAIL: service_release_check accepted path traversal", res.get("content")); sys.exit(1)
         st = call("fleet_sentinel")
         if not st.get("hosts"):
             print("SMOKE_FAIL: fleet_sentinel", str(st)[:200]); sys.exit(1)

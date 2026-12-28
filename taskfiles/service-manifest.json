@@ -27,6 +27,22 @@
         "bountystash-cve-sync.timer"
       ]
     },
+    "agent-turns": {
+      "kind": "github-release",
+      "host": "delphi",
+      "source": "github:cablehead/xs",
+      "ref": "v0.16.1",
+      "release": {
+        "tag": "v0.16.1",
+        "asset": "cross-stream-v0.16.1-linux-arm64.tar.gz",
+        "sha256": "sha256-ACX631qdVdX1ycTFYagK6/xjYsMkPk/HQXOeC9K5/NQ="
+      },
+      "units": [
+        "xs-agent-turns.service"
+      ],
+      "deployable": false,
+      "note": "GitHub release tarball built by modules/services/agent-turns.nix; watch/hash via MCP, activate through a nixconfig switch"
+    },
     "fleet-mcp": {
       "deployTask": "fleet-mcp:deploy",
       "flakeInput": "fleet-mcp",

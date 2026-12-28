@@ -74,7 +74,7 @@ Order matters. Run them from delphi unless noted; never paste a token in chat or
 5. Switch frieren and delphi so the `peerName` change applies. `hermes-env-sync` runs at activation; run `bash scripts/task/hermes-env-sync.sh` by hand if `~/.hermes/.env` still has a hoody entry, then restart the gateway.
 6. `task agents:a2a:probe PEER=hoody-twin`. All applicable checks should PASS. Then add `probe_repo` (a throwaway repo in `A2A_WORKER_REPOS`) to the hoody row of `scripts/task/a2a-peers.toml` and run once with `HANDOFF=1`. That starts a real agent.
 
-Follow-up: `inventory.toml` `[hosts.hoody.network]` says `tailscale = false`, but the node `hoody-twin` (100.103.100.122) is measured on the tailnet. Correct it in a later change, not in this branch.
+`inventory.toml` `[hosts.hoody.network]` records the tailnet node `hoody-twin` (100.103.100.122).
 
 ### Rollback
 

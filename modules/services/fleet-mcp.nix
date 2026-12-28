@@ -11,6 +11,24 @@
   package = inputs.fleet-mcp.packages.${pkgs.stdenv.hostPlatform.system}.fleet-mcp;
 
   home = config.users.users.${user.name}.home;
+
+  peers =
+    ["vera" "hoody" "nl-ams04"]
+    |> map (key: let
+      h = config.fleet.inventory.hosts.${key};
+      name =
+        if h.network.tailscale_hostname != ""
+        then h.network.tailscale_hostname
+        else key;
+      sshd = lib.findFirst (s: s.name == "sshd") {port = 22;} h.software.services;
+    in {
+      inherit name;
+      ip = h.network.tailscale_ip;
+      port =
+        if sshd.port == null
+        then 22
+        else sshd.port;
+    });
 in {
   options.services.fleetMcp = {
     enable = lib.mkEnableOption "fleet-mcp (the nixconfig fleet MCP server) as a user systemd unit";
@@ -22,7 +40,7 @@ in {
     powerEnabled = lib.mkEnableOption "real power execution (fleet_wake / fleet_shutdown) through the frieren relay";
     sandboxHosts = lib.mkOption {
       type = lib.types.listOf lib.types.str;
-      default = ["clanker" "vera:22" "hoody-twin:22" "nl-ams04:27201" "gh"];
+      default = ["clanker"] ++ map (p: "${p.name}:${toString p.port}") peers ++ ["gh"];
       description = "Allowlisted sandbox offload hosts (name or name:port); `clanker` uses the local runner, `gh` uses SANDBOX_GH_CODESPACE. The sandbox_hosts probe dials these names directly — no ~/.ssh/config, no MagicDNS — so each SSH name must resolve via DNS or networking.extraHosts.";
     };
     ghCodespace = lib.mkOption {
@@ -33,11 +51,7 @@ in {
   };
 
   config = lib.mkIf cfg.enable {
-    networking.extraHosts = ''
-      100.114.16.46 vera
-      100.103.100.122 hoody-twin
-      100.64.255.73 nl-ams04
-    '';
+    networking.extraHosts = lib.concatMapStringsSep "\n" (p: "${p.ip} ${p.name}") peers + "\n";
 
     assertions = [
       {

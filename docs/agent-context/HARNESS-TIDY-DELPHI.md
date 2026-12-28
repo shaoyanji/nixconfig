@@ -139,9 +139,25 @@ A2A turns failed `[agent did not reply in time]` without duplicate work.
   `ops:harness:drills`, `ops:memory:boot:check`, `bash
   ~/.hermes/scripts/fleet-memory-weekly.sh`.
 - Diff against Phase 1 baseline: no green check in the final gate set went
-  red; the 112 baseline red checks remain host-state issues (recheck
-  incomplete due to gateway shutdown — PROMISED: finish the low-concurrency
-  recheck in an operator window if full-suite green is required).
+  red. Completed low-concurrency recheck of 108 baseline red checks (2
+  workers, 180 s timeout; 4 arg-required checks excluded:
+  `checks:blast`, `checks:boot`, `checks:boot:self`, and `checks:audit:system`
+  from the first run): **28 recovered green, 80 still red** → combined
+  **225 pass / 80 red** of 305 invoked targets. Verbatim recheck results in
+  `~/.hermes/cache/scratch/harness-checks-recheck.jsonl`. The 80 red
+  group into site/CV build state (20), other host-state (33: audit
+  pipeline, btrfs, DNS, flake, edge, HA, watchdog, etc.), decision suite
+  (10), 180 s timeouts (4), `max-jobs=0` Nix builds (4), secrets-mirror /
+  policy divergence (3), appflow tracker (2), explicit args (2), KG state
+  (2). All were red in Phase 1 baseline; none is a regression.
+- PR #65 CI `hygiene` failed on `secrets-mirror-is-a-copy`:
+  `modules/secrets.yaml` (commit `18416a72`) is newer than and differs from
+  `modules/secrets/secrets.yaml` (submodule `fdc73c9` recorded in
+  `872b76a4`). `task infra:secrets:sync` refuses to clobber a newer mirror.
+  ACCEPTED with reason: this divergence predates this branch and adopting
+  either direction touches `modules/secrets` or discards a newer encrypted
+  mirror — operator decision required, never guessed. `plan` and
+  `site-cv-links` CI checks pass.
 - One week of scheduled self-report: PROMISED, not yet observed. The
   `fleet-memory-weekly` cron (Mondays 09:00 Europe/Berlin, `no_agent`,
   `deliver: local`) is scheduled and its script was dry-run green; hit rate,

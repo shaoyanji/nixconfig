@@ -1,9 +1,11 @@
 ---
 name: wsl-browser-controller
-description: "Inspect and control live Windows Chrome/Edge tabs from WSL2 via Windows UI Automation without CDP flags."
+description: "Pick me when a task must inspect or drive live Windows Chrome/Edge tabs from WSL2: it uses Windows UI Automation, so no CDP flags are needed."
 version: 0.1.0
 platforms: [linux]
-tags: [browser, wsl]
+metadata:
+  hermes:
+    tags: [browser, wsl]
 ---
 
 # WSL browser controller skill

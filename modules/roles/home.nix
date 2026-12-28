@@ -6,8 +6,8 @@
   lib,
   pkgs,
   user,
-  # Set by `fleet.dankShell.enable` through modules/global/nixos.nix. Default
-  # true keeps every darwin/demo/home host on the DMS imports.
+  # Set by `fleet.dankShell.enable` through modules/global/home-manager-shared.nix;
+  # the default, true, keeps every darwin/demo/home host on the DMS imports.
   dankShell ? true,
   # `fleet.hmUserFeatures` reaches here the same way `dankShell` does: a module
   # argument, because reading `config.fleet…` inside `imports` is the recursion

@@ -252,7 +252,7 @@ if [ -x "$HOME/.nix-profile/bin/nix" ]; then
   printf "overlay_entries: %s\n" "$(find /data/nix-overlay -mindepth 1 -maxdepth 1 2>/dev/null | wc -l)"
   printf "browser_overlay_entries: %s\n" "$(find /data/browser-overlay -mindepth 1 -maxdepth 1 2>/dev/null | wc -l)"
 else
-  echo "not installed (task instabox:clanker:up)"
+  echo "not installed (task clanker:up)"
 fi
 echo "== jobs"
 for d in $(ls -dt /data/jobs/*/ 2>/dev/null | head -20); do

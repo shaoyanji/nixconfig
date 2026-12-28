@@ -61,9 +61,12 @@ in {
     environment = {
       JAVA_TOOL_OPTIONS = "-Xms32m -Xmx128m";
     };
+    unitConfig.X-Fleet-Role = "daemon";
     serviceConfig = {
       Type = "simple";
       ExecStart = "${lib.getExe pkgs.tika} -noFork --host 127.0.0.1 --port 9998";
+      Restart = "on-failure";
+      RestartSec = "10s";
       MemoryHigh = "192M";
       MemoryMax = "256M";
       DynamicUser = true;

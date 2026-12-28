@@ -408,7 +408,17 @@ tasks:
       updates local lexical indices on Frieren, pushes index.sqlite to Eisen NVMe,
       runs multi-threaded qmd embed on Eisen's 12-core Xeon, and pulls the updated
       vector database and model weights back to Frieren.
+
+      Operator-only: it sends a WoL packet and powers eisen off. The read-only
+      flags (--dry-run, --check, --status, --help) skip scripts/task/lib/agent-gate.sh;
+      every other run passes through it. The monthly frieren timer runs the script
+      directly and never reaches this task.
     cmds:
+      - |
+        case " {{.CLI_ARGS}} " in
+          *" --dry-run "* | *" --check "* | *" --status "* | *" --help "* | *" -h "*) ;;
+          *) bash scripts/task/lib/agent-gate.sh dev:qmd:sync:eisen "task dev:qmd:sync:eisen" ;;
+        esac
       - bash scripts/task/qmd-eisen-embed-sync.sh {{.CLI_ARGS}}
 
   dev:inventory:menu:

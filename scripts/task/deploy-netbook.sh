@@ -67,6 +67,16 @@ die() {
 # --- orchestrator: stage the tree on the builder, then run this script there ----
 if [ "${ON_BUILDER:-0}" != "1" ]; then
   root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+  # Self-gate: `bash scripts/task/deploy-netbook.sh` must not walk around the
+  # gate on infra:apply:host:netbook. Only the orchestrator half is gated (the
+  # builder half runs over a non-TTY ssh by design); preflight and verify only
+  # read. HONEST LIMIT: AGENT_SESSION and the TTY test stop a pane agent, not a
+  # same-user process that clears them; the hermes deny globs cover that.
+  case "$ACTION" in
+    preflight | verify) ;;
+    rollback) . "$root/scripts/task/lib/agent-gate.sh"; agent_gate infra:rollback:host:netbook "task infra:rollback:host:netbook" ;;
+    *) . "$root/scripts/task/lib/agent-gate.sh"; agent_gate infra:apply:host:netbook "task infra:apply:host:netbook" ;;
+  esac
   say "staging the tree on ${BUILDER}:${REMOTE}"
   rsync -az --delete \
     --exclude .git --exclude result --exclude 'result-*' \

@@ -676,6 +676,62 @@ tasks:
     cmds:
       - bash scripts/task/pane-backoff.sh {{.CMD | default "status"}} {{.PANE | default ""}}
 
+  agents:tmux:
+    desc: "List every agent pane by session, window and name (read-only) — SESSION= narrows to one session"
+    summary: >
+      scripts/task/agents-tmux.sh list: one row per pane of every tmux session
+      (session:window.pane, pane id, window name, command, title). SESSION=
+      narrows to one session; unset lists all. Read-only, and it refuses a
+      host that is not the inventory.toml [panes] host. Proves which lanes
+      exist, not what they are doing: use agents:pane:watch for state.
+    cmds:
+      - SESSION="{{.SESSION | default ""}}" bash scripts/task/agents-tmux.sh list
+
+  agents:pane:send:
+    desc: "State-gated one-line nudge into an agent pane — TARGET=, SUBJECT=, ACTION=, CLAIM="
+    summary: >
+      scripts/task/pane-send.sh classifies the pane with pane-watch (read-only)
+      and sends only into an IDLE pane. It refuses BUSY, MODAL, RELEASED, DEAD
+      and SKIP, a wrong host and a detached tmux session (which drops the
+      paste), then waits up to PANE_SEND_CONFIRM_SECS (default 20) for a working
+      line. The exit codes are in the script header. Vars: TARGET=<session>:<window>,
+      SUBJECT=<repo>:<id>, ACTION=<one line>, CLAIM=<path> (optional).
+      Example: task agents:pane:send TARGET=agents:1 SUBJECT=nixconfig:x ACTION="read the xs row"
+    cmds:
+      - TARGET="{{.TARGET | default ""}}" SUBJECT="{{.SUBJECT | default ""}}" CLAIM="{{.CLAIM | default ""}}" ACTION="{{.ACTION | default ""}}" bash scripts/task/pane-send.sh
+
+  agents:pane:poll:
+    desc: "One xs read for every live pane subject (replaces N pane scrapes)"
+    summary: >
+      scripts/task/pane-poll.sh: one row per live subject from the turn log
+      (`agents:xs:list LIVE=1`): subject, source, outcome, age, text. Exit 0
+      live turns exist, 1 nothing live, 2 no ledger answer. Proves what a
+      lane logged, not what its screen shows. Use it after agents:pane:send
+      to see whether the lane posted a turn.
+    cmds:
+      - bash scripts/task/pane-poll.sh
+
+  agents:brief:lock-check:
+    desc: "Gate a brief before it is sent: complete REQUIREMENTS LOCK and disjoint ranges — CLI_ARGS=<brief>..."
+    summary: >
+      scripts/task/brief-lock-check.sh --preflight: every brief must carry a
+      REQUIREMENTS LOCK (count, naming, style, subject, publish) and numeric
+      naming ranges must not overlap between briefs. Exit 0 passes, 1 fails,
+      2 usage. Example: task agents:brief:lock-check -- brief-a.md brief-b.md
+    cmds:
+      - bash scripts/task/brief-lock-check.sh --preflight {{.CLI_ARGS}}
+
+  agents:brief:verify-done:
+    desc: "Completion gate: check a batch against its brief's lock — CLI_ARGS=<brief> <dir> [manifest]"
+    summary: >
+      scripts/task/verify-done.sh: count, naming and manifest rows are checked
+      against the REQUIREMENTS LOCK; style and subject are advisory and need
+      CONFIRM_ADVISORIES=yes after someone looked at the artifacts. Exit 0 only
+      when every locked item holds. Example:
+      task agents:brief:verify-done -- brief.md ./out
+    cmds:
+      - bash scripts/task/verify-done.sh {{.CLI_ARGS}}
+
   agents:tmux:remain-on-exit:
     desc: "Set remain-on-exit on the agents tmux session so a crashed pane keeps its scrollback"
     summary: >
@@ -694,8 +750,10 @@ tasks:
       `tmux capture-pane -t 0:3.1` breaks when a lane opens or closes; this
       resolves the window's pane_title (`~> hermes`) or window_name to an id
       that survives index drift, then captures the tail. scripts/task/agents-tmux.sh.
+      A name that exists in several sessions is refused until SESSION=<session>
+      says which.
     cmds:
-      - bash scripts/task/agents-tmux.sh show "{{.NAME}}" "{{.LINES}}"
+      - SESSION="{{.SESSION | default ""}}" bash scripts/task/agents-tmux.sh show "{{.NAME}}" "{{.LINES}}"
 
   browse:
     desc: "[deprecated] Legacy browse menu - use direct commands"

@@ -84,7 +84,11 @@ tasks:
       - task: checks:units:test
       - task: checks:units:home:test
       - task: checks:pane-backoff:test
+      - task: checks:agent-gate:test
+      - task: checks:hermes:test
+      - task: checks:agents-tmux:test
       - task: checks:pane-nudge:test
+      - task: checks:pane-send:test
       - task: checks:pane-redact:test
       - task: checks:pane-watch:test
       - task: checks:fleetpane:test
@@ -1917,6 +1921,46 @@ tasks:
       collapse back to level 1. Exit 0 = every case held, 1 = one did not.
     cmds:
       - bash tests/pane-backoff/run.sh
+
+  checks:agent-gate:test:
+    desc: "Regression fixture for agent-gate (no TTY, supervised child, quiet hours, refusal text)"
+    summary: >
+      Pins the refusal that keeps agents off power and deploy tasks: no TTY
+      exits 4, HERMES_SUPERVISED_CHILD refuses even under a TTY, 02:30-05:30
+      refuses unless AGENT_GATE_QUIET_OK=1 (which clears nothing else), a
+      person outside quiet hours passes, and the refusal names the exact human
+      command. The clock and TTY seams are inert without AGENT_GATE_TEST=1.
+    cmds:
+      - bash tests/agent-gate/run.sh
+
+  checks:hermes:test:
+    desc: "Regression fixture for the hermes-check paused-cron allowlist (paused-ok file, HERMES_CHECK_PAUSED_OK)"
+    summary: >
+      Pins the cron section of scripts/task/hermes-check.sh under a fake HOME: an
+      unlisted paused job fails and cites `hermes cron resume`, ids and names in
+      ~/.config/hermes/paused-ok or HERMES_CHECK_PAUSED_OK are reported as paused
+      on purpose, comments and partial ids allow nothing, and one listed job does
+      not excuse another. Needs jq.
+    cmds:
+      - bash tests/hermes-check/run.sh
+
+  checks:agents-tmux:test:
+    desc: "Regression fixture for agents-tmux (all-session list, SESSION=, name collisions, socket dir, roster-host guard)"
+    summary: >
+      Pins the lane map: list shows every pane of every session, show resolves
+      a name inside SESSION= and refuses one that lives in two sessions, the
+      socket dir derives from id -u or TMUX_TMPDIR, and a non-roster host exits 2.
+    cmds:
+      - bash tests/agents-tmux/run.sh
+
+  checks:pane-send:test:
+    desc: "Regression fixture for pane-send (BUSY/MODAL/DEAD/detached refused, IDLE sent and confirmed)"
+    summary: >
+      Pins the state gate in front of a pane nudge: only IDLE is sent to, a
+      detached session and a wrong host are refused, and a send counts only
+      once a working line appears (exit 6 otherwise).
+    cmds:
+      - bash tests/pane-send/run.sh
 
   checks:pane-nudge:test:
     desc: "Regression fixture for pane-nudge (tmux-driving contract, line shape, input validation)"

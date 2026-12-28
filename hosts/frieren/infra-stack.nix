@@ -701,6 +701,8 @@
       randomizedDelaySec = "10min";
       after = ["network-online.target"];
       wants = ["network-online.target"];
+      # scripts/task/lib/agent-gate.sh
+      environment.AGENT_GATE_UNIT = "qmd-eisen-embed-sync";
       serviceConfig = {
         User = user.name;
         Group = "users";

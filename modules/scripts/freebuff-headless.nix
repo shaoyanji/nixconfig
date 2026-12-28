@@ -233,7 +233,8 @@ pkgs.writeShellApplication {
 
     tmux kill-session -t "$SESSION" 2>/dev/null || true
 
-    CMD=("$FREEBUFF_BIN" "--trust-agents" "--cwd" "$TARGET_DIR")
+    # scripts/task/lib/agent-gate.sh
+    CMD=(env "AGENT_SESSION=freebuff-headless" "$FREEBUFF_BIN" "--trust-agents" "--cwd" "$TARGET_DIR")
     if [[ -n "$CONTINUE_ARG" ]]; then
       # shellcheck disable=SC2206
       CMD+=($CONTINUE_ARG)

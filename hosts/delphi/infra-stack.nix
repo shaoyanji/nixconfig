@@ -98,7 +98,7 @@
     export GEMINI_API_KEY=$(printf '%q' "$key")
     trap 'rm -f "\$0"' EXIT
     mkdir -p out
-    timeout 1500 nix run github:numtide/llm-agents.nix#antigravity-cli -- --settings '{"modelProvider":"gemini"}' --model "gemini-3.8-flash" --output-format json --dangerously-skip-permissions -p $(printf '%q' "$prompt") > out/report.json 2> out/agy.log
+    timeout 1500 nix run github:numtide/llm-agents.nix/${self.inputs.llm-agents.rev}#antigravity-cli -- --settings '{"modelProvider":"gemini"}' --model "gemini-3.8-flash" --output-format json --dangerously-skip-permissions -p $(printf '%q' "$prompt") > out/report.json 2> out/agy.log
     JOB_EOF
     )"
 

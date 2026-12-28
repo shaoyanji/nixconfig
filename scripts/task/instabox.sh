@@ -608,6 +608,14 @@ case "$cmd" in
     printf 'downloaded %s:%s -> %s\n' "$id" "$2" "$3"
     ;;
   start | stop | suspend | resume | wake)
+    # `suspend` is operator-only (task instabox:suspend runs the same gate). `wake`
+    # stays open here on purpose: the unattended delphi agent cascade wakes the
+    # clanker box with it, and a cloud box is not a house power action.
+    if [ "$cmd" = suspend ]; then
+      # shellcheck source=lib/agent-gate.sh
+      . "$here/lib/agent-gate.sh"
+      agent_gate instabox:suspend "task instabox:suspend"
+    fi
     id="$(resolve "${1:-}")"
     API_IDEMPOTENCY_KEY="$(cat /proc/sys/kernel/random/uuid)"
     out="$(api POST "/v1/machines/$id/$cmd" '{}')"

@@ -85,9 +85,9 @@ server)
   port=${authority##*:}
   [ "$port" = "$authority" ] && port=80
   timeout 2 bash -c "</dev/tcp/$host/$port" 2>/dev/null ||
-    die "nothing listening on $host:$port — eisen is off (task infra:wol:eisen), or its nginx is down"
+    die "nothing listening on $host:$port — eisen is off: ask the operator to wake it, or its nginx is down"
   curl -fsS --max-time 60 "$SERVER/health" >/dev/null ||
-    die "$SERVER is not answering — eisen may be off (task infra:wol:eisen), or the generation predates parakeet-stt"
+    die "$SERVER is not answering — eisen may be off: ask the operator to wake it, or the generation predates parakeet-stt"
   # --data-binary, never -F: the endpoint takes raw bytes and ffmpeg chokes on
   # a multipart body. --fail-with-body so a 4xx prints its reason instead of
   # being mistaken for a transcript.

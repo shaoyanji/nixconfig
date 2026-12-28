@@ -157,6 +157,9 @@ in {
             if [ -n "$schema" ]; then args+=(--json-schema "$schema"); fi
             if [ -n "$mode" ]; then args+=(--mode "$mode"); fi
 
+            # scripts/task/lib/agent-gate.sh
+            export AGENT_SESSION=agy-subagent
+
             if [ "$toon" = 1 ]; then
               agy-gemini "''${args[@]}" | toon -e --stats
             else

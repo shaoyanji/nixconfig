@@ -1147,3 +1147,22 @@ tasks:
       - NO_QDRANT=1 Q=agent-contract K=3 FORMAT=brief python3 modules/scripts/fleet-memory.py
       - AGENT_TURNS_TOKEN=short STATS=1 python3 modules/scripts/fleet-memory.py
       - SCOPE=peer-private Q=agent-contract python3 modules/scripts/fleet-memory.py
+
+  ops:harness:drills:
+    desc: "Safety and failure drills (canary redaction, degraded lanes, A2A timeout boundary)"
+    summary: >
+      Runs tests/harness-drills/run.sh: synthetic credential canary through
+      memory resolve, hashed-key query log, Qdrant down, xs down, freebuff
+      missing, cpg auth absent, and explicit A2A reply timeout/peers. Dry-run,
+      bounded output, no panes spawned, no secrets printed.
+    cmds:
+      - bash tests/harness-drills/run.sh
+
+  ops:memory:boot:check:
+    desc: "Dry-run boot priming drift report (no live write)"
+    summary: >
+      Prints byte deltas between live ~/.hermes USER/MEMORY/SOUL and the
+      regenerated priming from .#memoryLayers and live xs turns. APPLY=1 is
+      required to write and memory.write_approval stays on.
+    cmds:
+      - bash scripts/task/hermes-boot-regenerate.sh

@@ -6,8 +6,9 @@ decisions, procedures, preferences and ephemeral rows with a TTL policy, and
 lists distillation candidates (compressed entries with pointers to originals,
 authority `distilled` — originals always win on conflict).
 """
-import collections, json, os, subprocess, sys, time, urllib.request
+import collections, json, os, subprocess, sys, time
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 ROOT = os.environ.get("FLEET_MEMORY_ROOT", "/home/devji/Documents/nixconfig")
 XS_URL = os.environ.get("XS_TURNS_URL", "https://delphi.cloudforest-kardashev.ts.net:8449")
 
@@ -24,9 +25,10 @@ def load_xs():
         tok = env.stdout.strip() if env.returncode == 0 else ""
     if len(tok) < 32:
         return []
-    req = urllib.request.Request(XS_URL + "/v1/events?limit=200", headers={"Authorization": "Bearer " + tok})
-    with urllib.request.urlopen(req, timeout=15) as r:
-        return json.load(r).get("events", [])
+    # Windowed xs read (repo/source windows over shim's 2000-frame scan), same
+    # cache as fleet-memory.py so hygiene sees >200 events without a second API.
+    import fleet_memory_shim as fm
+    return fm.windowed_events(XS_URL, tok)
 
 
 def base_outcome(e):

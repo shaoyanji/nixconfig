@@ -9,10 +9,13 @@ Read-only: never writes to xs, notes, qdrant or the repo. Credentials are read
 in-process only and never printed. Env: Q, K, FORMAT, NO_QDRANT, WEIGHTS,
 HOST, SCOPE.
 """
-import hashlib, json, math, os, re, subprocess, sys, time
+import collections, hashlib, json, math, os, re, subprocess, sys, time
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 ROOT = os.environ.get("FLEET_MEMORY_ROOT", "/home/devji/Documents/nixconfig")
 XS_URL = os.environ.get("XS_TURNS_URL", "https://delphi.cloudforest-kardashev.ts.net:8449")
+XS_CACHE = os.path.expanduser("~/.local/state/fleet-memory/xs-window.json")
+XS_TTL = int(os.environ.get("XS_TTL", "300"))
 STOP = {"the", "and", "for", "with", "from", "that", "this", "into", "not", "was", "are", "has", "have"}
 SECRET_RE = re.compile(
     r"(sk-[A-Za-z0-9_-]{16,}|Bearer\s+[A-Za-z0-9._-]{16,}|"
@@ -41,13 +44,9 @@ def xs_token():
 
 
 def load_xs():
-    import urllib.request
-    tok = xs_token()
-    if len(tok) < 32:
-        return []
-    req = urllib.request.Request(XS_URL + "/v1/events?limit=200", headers={"Authorization": "Bearer " + tok})
-    with urllib.request.urlopen(req, timeout=15) as r:
-        events = json.load(r).get("events", [])
+    """Windowed xs read (>200 events via repo/source windows), cached 300 s."""
+    import fleet_memory_shim as fm
+    events = fm.windowed_events(XS_URL, xs_token(), force=os.environ.get("XS_WINDOW") == "1")
     newest = {}
     for e in events:
         s = e.get("subject", "")
@@ -89,9 +88,9 @@ def load_notes():
     return out
 
 
-def load_git(limit=4000):
+def load_git(limit=7000):
     p = subprocess.run(
-        ["git", "-C", ROOT, "log", "-n", str(limit), "--pretty=format:%H%x1f%s%x1f%cs"],
+        ["git", "-C", ROOT, "log", "--all", "-n", str(limit), "--pretty=format:%H%x1f%s%x1f%cs"],
         capture_output=True, text=True)
     lines = [l for l in p.stdout.splitlines() if "\x1f" in l]
     out = []
@@ -104,7 +103,7 @@ def load_git(limit=4000):
             "id": "git:" + sha[:12], "store": "git", "authority": "repo",
             "ts": date, "host": "fleet", "live": True,
             "recency": 1.0 - ix / max(len(lines), 1),
-            "subject": subj, "title": subj, "text": subj,
+            "subject": subj, "title": subj, "text": sha[:12] + " " + subj,
         })
     return out
 
@@ -164,6 +163,8 @@ def bm25(docs, query, k1=1.2, b=0.75):
         for t in q:
             if re.search(r"(?:^|[^a-z0-9])" + re.escape(t) + r"(?:[^a-z0-9]|$)", ident):
                 s += 8.0
+        if d["store"] == "git":
+            s *= 1.0 + float(os.environ.get("GIT_RECENCY", "0.5")) * d.get("recency", 0.0)
         if d["store"] == "xs":
             if not d["live"]:
                 s *= 0.5  # superseded turns are demoted, never deleted
@@ -209,7 +210,7 @@ def main():
     host = os.environ.get("HOST", "*")
     stats = os.environ.get("STATS") == "1"
     log = os.environ.get("LOG") == "1"
-    weights = json.loads(os.environ.get("WEIGHTS", '{"xs":1.0,"notes":1.0,"git":1.0,"docs":0.4,"qdrant":0.3}'))
+    weights = json.loads(os.environ.get("WEIGHTS", '{"xs":1.0,"notes":1.0,"git":1.5,"docs":0.4,"qdrant":0.0}'))
     if not q and not stats:
         print("fleet-memory: Q= required", file=sys.stderr)
         return 2
@@ -236,7 +237,8 @@ def main():
     ranked = {}
     for store, sdocs in by_store.items():
         ids = sorted((d["id"] for d in sdocs), key=lambda i: -scores.get(i, 0.0))
-        cap = min(3, k) if store in ("git", "docs") else k
+        cap = min(int(os.environ.get("GIT_CAP", "10")), k) if store == "git" else (
+            min(3, k) if store == "docs" else k)
         ranked[store] = [i for i in ids if scores.get(i, 0.0) > 0][:cap]
     if not no_qdrant:
         ranked["qdrant"] = [h.get("ref", "") for h in qdrant_hits(q, k)]
@@ -247,6 +249,12 @@ def main():
         w = weights.get(store, 1.0)
         for rank, ref in enumerate(ids):
             fused[ref] = fused.get(ref, 0.0) + w / (60 + rank + 1)
+    # Exact design-note key beats generic commit traffic (authority design > repo).
+    for ref, d in by_id.items():
+        if d.get("authority") == "design":
+            ident = (d.get("subject", "") + " " + d.get("title", "") + " " + ref).lower()
+            if re.search(r"(?:^|[^a-z0-9])" + re.escape(q.lower()) + r"(?:[^a-z0-9]|$)", ident):
+                fused[ref] = fused.get(ref, 0.0) + 0.01
     order = sorted(fused, key=lambda r: -fused[r])[:k]
     results = []
     for ref in order:
@@ -264,7 +272,7 @@ def main():
                 "id": ref, "source": "qdrant", "authority": "index",
                 "ts": "", "host": "fleet", "live": True, "score": round(fused[ref], 5),
             })
-    out = {"query": q, "k": k, "degraded": no_qdrant, "ms": round((time.perf_counter() - t0) * 1000, 1),
+    out = {"query": redact(q), "k": k, "degraded": no_qdrant, "ms": round((time.perf_counter() - t0) * 1000, 1),
            "results": results}
     brief = fmt == "brief"
     top = results[:min(5, k)]
@@ -288,7 +296,7 @@ def main():
     if brief:
         if confidence == "none":
             top = []  # never feed index-only noise to the weak model
-        lines = [f"CONFIDENCE={confidence} QUERY={q[:60]}"]
+        lines = [f"CONFIDENCE={confidence} QUERY={redact(q)[:60]}"]
         for r in top:
             add = (" => " + r.get("snippet", "")[:120].replace("\n", " ")) if r.get("snippet") and top.index(r) < 3 else ""
             lines.append(f"{r['source']}|{r['authority']}|{r['ts'][:10]}|{r['live']}|{r['id']}|"

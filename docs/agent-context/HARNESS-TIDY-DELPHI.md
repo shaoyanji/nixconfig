@@ -160,8 +160,12 @@ A2A turns failed `[agent did not reply in time]` without duplicate work.
   identical, and `checks:policies`, `checks:sops:drift`,
   `checks:sops:drift:test`, `checks:prose` are green locally. For CI
   (`submodules: recursive` at gitlink `fdc73c9`) a new commit in the private
-  secrets repo and a parent gitlink bump are still needed — awaiting the
-  operator's branch choice (`master` vs `main`).
+  secrets repo and parent gitlink bump were needed. Resolved: the checked-out
+  submodule commit `fdc73c9` is on `origin/main` (not `master`); another lane
+  pushed synced commit `0867dd5` (`secrets: add A2A pair token for hoody-twin`)
+  to `main`, and PR #65 gitlink is bumped to `0867dd5` (`6fead2a7`). **All PR
+  #65 CI checks pass** (run `52278845799`: hygiene, plan, site-cv-links, 4
+  build-machines; boot-canary and publish-delphi-ref skipped).
 - One week of scheduled self-report: PROMISED, not yet observed. The
   `fleet-memory-weekly` cron (Mondays 09:00 Europe/Berlin, `no_agent`,
   `deliver: local`) is scheduled and its script was dry-run green; hit rate,

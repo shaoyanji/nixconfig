@@ -232,16 +232,12 @@
       })
     );
 
-  # A root markdown file is either one of the living documents or a pointer
-  # stub. Anything else is a new document that belongs in `docs/`.
+  # A root markdown file is one of the living documents (the manuals and the
+  # README). Anything else is a new document that belongs in `docs/`.
   knownRootMd = [
     "AGENTS.md"
-    "ARCHITECTURE.md"
-    "EXPERIMENTS.md"
-    "HANDOFF.md"
     "MANUAL.md"
     "README.md"
-    "TODO.md"
   ];
   rootMd = filesWithSuffix "." ".md";
   strayRootMd = rootMd |> builtins.filter (f: !(knownRootMd |> builtins.elem f));

@@ -60,7 +60,7 @@ affects_graph() {
   local f
   while IFS= read -r f; do
     case "$f" in
-      inventory.toml | AGENTS.md | MANUAL.md | ARCHITECTURE.md | AUDIT.md | TODO.md | HANDOFF.md | EXPERIMENTS.md | README.md)
+      inventory.toml | AGENTS.md | MANUAL.md | AUDIT.md | README.md)
         return 0
         ;;
       docs/*.md) return 0 ;; # non-recursive, matching lib/knowledge-graph.nix

@@ -40,35 +40,11 @@ check() {
   fi
 }
 
-stub() {
-  f="$1"
-  max=10
-  if [ ! -f "$f" ]; then
-    echo "MISSING $f"
-    fail=1
-    return
-  fi
-  n=$(wc -l <"$f")
-  if [ "$n" -gt "$max" ]; then
-    echo "NOT-A-STUB $f: $n > $max lines (content belongs in AGENTS.nix)"
-    fail=1
-  elif ! grep -q 'AGENTS.nix' "$f"; then
-    echo "NOT-A-STUB $f: does not point at AGENTS.nix"
-    fail=1
-  else
-    echo "ok    $f: stub ($n lines) -> AGENTS.nix"
-  fi
-}
-
 # check AGENTS.md 90 — raised from 80 on 2026-12-25 when the turn-rhythm protocol
 # (## Epistemic Posture & Turn Rhythm, AGENTS.md) moved the measured body to 81;
 # Bagua Protocol v2.1 keeps the same section under the 90-line cap.
 check AGENTS.md 90
 check MANUAL.md 200
-stub ARCHITECTURE.md
-stub TODO.md
-stub HANDOFF.md
-stub EXPERIMENTS.md
 
 # Runbook class (`.agents/SCHEMA.md` §2), 400 lines: `docs/*.md` and `.agents/**/*.md`.
 # The list is derived rather than hand-kept, because three runbooks drifted past the

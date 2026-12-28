@@ -248,7 +248,7 @@ Key places to inspect:
 - Deploy docs (`.agents/deploy/hosts/<old-name>.md` — delete if exists)
 - Agent skills (`.agents/skills/*/SKILL.md`)
 - Fleet pattern docs (`docs/`)
-- `AGENTS.md`, `README.md`, `HANDOFF.md` (if a migration handoff exists)
+- `AGENTS.md`, `README.md`
 
 #### 2. Migrate shared modules
 
@@ -301,7 +301,6 @@ rm -rf hosts/<old-name>
 | `docs/*fleet-pattern.md` (or similar) | Remove from Current Hosts lists and validation examples |
 | `inventory.toml` | Host entry: remove it, or set `status = "preserved"` / `ci = false` (CI eligibility dies with the entry) |
 | `AGENTS.md` | Update CI pipeline section, module chain tables if stale |
-| `HANDOFF.md` (if it exists for this migration) | Mark migration complete, update module paths |
 | `README.md` | Update any examples or NAS client references that name the old host |
 | `.sops.yaml` | Remove old host's age key entry (not strictly necessary — extra keys don't break anything — but keeps the file clean) |
 

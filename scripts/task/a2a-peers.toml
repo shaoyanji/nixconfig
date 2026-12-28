@@ -39,3 +39,10 @@ role = "worker"
 token_env = "A2A_PAIR_TOKEN_CLANKER"
 wake = "instabox clanker"
 planned = true
+
+[[peer]]
+name = "altare"
+url = ""
+role = "worker"
+token_env = "A2A_PAIR_TOKEN_ALTARE"
+planned = true

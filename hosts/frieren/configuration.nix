@@ -96,23 +96,31 @@
     |> lib.filterAttrs (_: host: host.managed && host.kind == "nixos" && host.status == "active")
     |> builtins.attrNames;
 
-  # Warms the LAN cache (modules/services/harmonia.nix), same `github:` source as the
-  # 04:00 upgrade; pins each generation under /nix/var/nix/gcroots/fleet/$h against
+  # Warms the LAN cache (modules/services/harmonia.nix) from `github:` main, not deploy-<host>,
+  # so it is the early warning for hosts CI skips; pins each generation under /nix/var/nix/gcroots/fleet/$h against
   # nix.gc. flake.lock refreshes stay manual: task infra:warm:cache UPDATE=1.
   fleetWarmCache = pkgs.writeShellScript "fleet-warm-cache" ''
-    set -u
+    set -u -o pipefail
     fail=0
+    failed=""
+    log=$(mktemp)
+    trap 'rm -f "$log"' EXIT
     mkdir -p /nix/var/nix/gcroots/fleet
     for h in \
       ${lib.concatStringsSep " " warmHosts}
     do
       echo "==> warming & pinning current generation: $h"
       out_link="/nix/var/nix/gcroots/fleet/$h"
-      ${config.nix.package}/bin/nix --extra-experimental-features "nix-command flakes pipe-operators" build \
+      if ! ${config.nix.package}/bin/nix --extra-experimental-features "nix-command flakes pipe-operators" build \
         "github:shaoyanji/nixconfig#nixosConfigurations.$h.config.system.build.toplevel" \
         --out-link "$out_link" \
-        -L || fail=1
+        -L 2>&1 | tee "$log"; then
+        fail=1
+        failed="$failed
+    $h: $(grep -m1 -E 'error:' "$log" | cut -c1-300)"
+      fi
     done
+    [ -z "$failed" ] || echo "==> FAILED hosts (first error line each):$failed"
     exit $fail
   '';
   fleetWarmCacheJob = systemdJobs.mkTimerJob {} {
@@ -350,7 +358,7 @@ in {
   # `github:` eval needs no submodule: modules/secrets.yaml is tracked.
   system.autoUpgrade = {
     enable = true;
-    flake = "github:shaoyanji/nixconfig#frieren";
+    flake = "github:shaoyanji/nixconfig/deploy-frieren#frieren";
     # --upgrade once unpacked a channel for ~2.5min at 04:02 — flakes ignore it
     # (Story: note frieren-ops-history).
     upgrade = false;

@@ -6,6 +6,11 @@
   ...
 }: let
   cfg = config.services.simplex-smp-server;
+  firstHost = builtins.head (cfg.hosts ++ [""]);
+  hostFlag =
+    if builtins.match "[0-9]+\\.[0-9]+\\.[0-9]+\\.[0-9]+" firstHost != null
+    then "--ip"
+    else "--fqdn";
 in {
   options.services.simplex-smp-server = {
     enable = lib.mkEnableOption "SimpleX Messaging Protocol (SMP) server broker";
@@ -18,16 +23,15 @@ in {
       description = "Port to listen on for incoming SMP TLS connections.";
     };
 
-    ip = lib.mkOption {
-      type = lib.types.str;
-      default = config.fleet.inventory.hosts.frieren.network.lan_ip;
-      description = "Primary LAN IP address or FQDN for server TLS certificate generation.";
-    };
-
-    tailscaleIp = lib.mkOption {
-      type = lib.types.nullOr lib.types.str;
-      default = config.fleet.inventory.hosts.frieren.network.tailscale_ip;
-      description = "Tailscale IPv4 address for remote access over Tailnet.";
+    hosts = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [];
+      example = ["smp.example.ts.net"];
+      description = ''
+        Names or IPv4 addresses the server advertises in `host =`. The first
+        is the TLS certificate Common Name at first init (`--ip` for an
+        address, `--fqdn` for a name); all of them are written to the ini.
+      '';
     };
 
     openFirewall = lib.mkOption {
@@ -38,6 +42,17 @@ in {
   };
 
   config = lib.mkIf cfg.enable {
+    assertions = [
+      {
+        assertion = cfg.hosts != [];
+        message = "services.simplex-smp-server.hosts must name at least one address or DNS name.";
+      }
+      {
+        assertion = lib.all (h: builtins.match "[A-Za-z0-9.-]+" h != null) cfg.hosts;
+        message = "services.simplex-smp-server.hosts entries may hold only letters, digits, dots and hyphens.";
+      }
+    ];
+
     users.users.smp = {
       isSystemUser = true;
       group = "smp";
@@ -73,7 +88,7 @@ in {
         if [ ! -f /etc/opt/simplex/smp-server.ini ]; then
           echo "Initializing SimpleX SMP server..."
           ${cfg.package}/bin/smp-server init -y \
-            --ip ${cfg.ip} \
+            ${hostFlag} ${firstHost} \
             --disable-web \
             --no-password
 
@@ -85,9 +100,9 @@ in {
             sed -i '/^\[INFORMATION\]/a source_code = https://github.com/simplex-chat/simplexmq' /etc/opt/simplex/smp-server.ini
           fi
 
-          ${lib.optionalString (cfg.tailscaleIp != null) ''
+          ${lib.optionalString (lib.length cfg.hosts > 1) ''
           # If tailscaleIp is defined, advertise both LAN and Tailscale IPs in transport host
-          sed -i 's/^host = .*/host = ${cfg.ip},${cfg.tailscaleIp}/' /etc/opt/simplex/smp-server.ini
+          sed -i 's/^host = .*/host = ${lib.concatStringsSep "," cfg.hosts}/' /etc/opt/simplex/smp-server.ini
         ''}
         fi
       '';

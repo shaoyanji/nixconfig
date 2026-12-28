@@ -492,8 +492,7 @@ in {
   # SimpleX Chat SMP relay server (modules/services/simplex-smp-server.nix)
   services.simplex-smp-server = {
     enable = true;
-    ip = "192.168.3.25";
-    tailscaleIp = "100.97.61.65";
+    hosts = ["192.168.3.25" "100.97.61.65"];
     port = 5223;
   };
 

@@ -246,6 +246,24 @@ check "host=all ignores the diff and keeps ci = false reachable" "cassini clanke
 check "host=auto falls back to the diff" "" \
   "$(detect --dispatch-host auto --files-from "$tmp/docs.txt" --format names)"
 
+# --- the `[ci all]` commit marker ------------------------------------------
+# 51711e44 described the marker mid-subject and its push built the whole fleet,
+# a ci = false Pi kernel included. It is a trailing subject marker, on two refs.
+pins_ref=refs/heads/chore/auto-upgrade-pins
+all_subject='chore(flake): auto-upgrade flake inputs and pins [ci all]'
+check "[ci all] on the pins branch is every CI-eligible active host" "cassini clanker delphi frieren lumi" \
+  "$(detect --ref "$pins_ref" --commit-msg "$all_subject" --files-from "$tmp/docs.txt" --format names)"
+check "[ci all] never selects a ci = false host" "" \
+  "$(detect --ref "$pins_ref" --commit-msg "$all_subject" --files-from "$tmp/docs.txt" --format names | tr ' ' '\n' | grep -x stark)"
+check "[ci all] survives the squash suffix on main" "cassini clanker delphi frieren lumi" \
+  "$(detect --ref refs/heads/main --commit-msg "$all_subject (#66)" --files-from "$tmp/docs.txt" --format names)"
+check "[ci all] mid-subject is prose, so the diff decides" "" \
+  "$(detect --ref "$pins_ref" --commit-msg 'ci: lock refs, [ci all] on the pins PR, summary' --files-from "$tmp/docs.txt" --format names)"
+check "[ci all] in a body is prose, so the diff decides" "" \
+  "$(detect --ref "$pins_ref" --commit-msg $'docs: note\n\nthe pins PR carries [ci all]' --files-from "$tmp/docs.txt" --format names)"
+check "[ci all] on a feature branch is prose, so the diff decides" "" \
+  "$(detect --ref refs/heads/some-branch --commit-msg "$all_subject" --files-from "$tmp/docs.txt" --format names)"
+
 # --- the GitHub step contract ----------------------------------------------
 : >"$tmp/gh"
 GITHUB_OUTPUT="$tmp/gh" python3 "$script" --inventory "$inv" \

@@ -23,6 +23,33 @@ func testGateway(upstream *httptest.Server, timeout time.Duration) *llmGateway {
 	return newLLMGateway(proxy, timeout)
 }
 
+// newUpstream starts an httptest upstream and returns a `release` func that
+// unblocks any handler waiting on the returned channel. Cleanup order is the
+// point: release runs BEFORE the server closes (t.Cleanup is LIFO), so a failed
+// assertion can no longer leave Close() waiting forever on a handler parked in
+// `<-release`. That hang, not the assertion, is what ran to Go's 10m test
+// timeout in the Nix build of eisen.
+func newUpstream(t *testing.T, h func(release <-chan struct{}) http.HandlerFunc) (srv *httptest.Server, release func()) {
+	t.Helper()
+	ch := make(chan struct{})
+	var once sync.Once
+	srv = httptest.NewServer(h(ch))
+	t.Cleanup(srv.Close)
+	release = func() { once.Do(func() { close(ch) }) }
+	t.Cleanup(release)
+	return srv, release
+}
+
+// waitEntered fails the test, instead of hanging it, if the upstream is never reached.
+func waitEntered(t *testing.T, entered <-chan struct{}) {
+	t.Helper()
+	select {
+	case <-entered:
+	case <-time.After(5 * time.Second):
+		t.Fatal("upstream was never reached")
+	}
+}
+
 func readErrorCode(t *testing.T, body []byte) string {
 	t.Helper()
 	var parsed map[string]interface{}
@@ -39,14 +66,14 @@ func readErrorCode(t *testing.T, body []byte) string {
 
 func TestLLMGatewayBusyReturns429(t *testing.T) {
 	entered := make(chan struct{})
-	release := make(chan struct{})
-	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		close(entered)
-		<-release // block until the test releases the first request
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte(`{"choices":[]}`))
-	}))
-	defer upstream.Close()
+	upstream, release := newUpstream(t, func(block <-chan struct{}) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			close(entered)
+			<-block // block until the test releases the first request
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(`{"choices":[]}`))
+		}
+	})
 
 	gateway := testGateway(upstream, 5*time.Second)
 
@@ -64,7 +91,7 @@ func TestLLMGatewayBusyReturns429(t *testing.T) {
 		}
 	}()
 
-	<-entered // upstream has the first request; the slot is held
+	waitEntered(t, entered) // upstream has the first request; the slot is held
 
 	// Second concurrent request must fail fast, never queue.
 	req2 := httptest.NewRequest(http.MethodPost, "/v1/chat/completions",
@@ -78,7 +105,7 @@ func TestLLMGatewayBusyReturns429(t *testing.T) {
 		t.Fatalf("second request: expected error code llm_busy, got %q", code)
 	}
 
-	close(release)
+	release()
 	wg.Wait()
 }
 
@@ -127,24 +154,22 @@ func TestLLMGatewaySlotReleasedAfterCompletion(t *testing.T) {
 
 func TestLLMGatewaySlotReleasedAfterCancel(t *testing.T) {
 	entered := make(chan struct{})
-	release := make(chan struct{})
 	var calls atomic.Int32
-	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if calls.Add(1) == 1 {
-			close(entered)
-			// Return on client cancel OR test release: blocking on the
-			// request context alone leaves httptest.Server.Close() hanging
-			// on this handler if the context never fires in the harness.
-			select {
-			case <-r.Context().Done():
-			case <-release:
+	upstream, release := newUpstream(t, func(block <-chan struct{}) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			if calls.Add(1) == 1 {
+				close(entered)
+				// Return on client cancel OR test release.
+				select {
+				case <-r.Context().Done():
+				case <-block:
+				}
+				return
 			}
-			return
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(`{"choices":[]}`))
 		}
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte(`{"choices":[]}`))
-	}))
-	defer upstream.Close()
+	})
 
 	gateway := testGateway(upstream, 5*time.Second)
 
@@ -159,10 +184,14 @@ func TestLLMGatewaySlotReleasedAfterCancel(t *testing.T) {
 		// Result ignored: the client went away, so the write fails silently.
 	}()
 
-	<-entered      // upstream has the request; the slot is held
-	cancel()       // client disconnects mid-generation
-	close(release) // let the upstream handler return so Close() cannot hang
-	<-done         // handler returned; the slot must be released
+	waitEntered(t, entered) // upstream has the request; the slot is held
+	cancel()                // client disconnects mid-generation
+	release()               // let the upstream handler return
+	select {
+	case <-done: // handler returned; the slot must be released
+	case <-time.After(5 * time.Second):
+		t.Fatal("first handler did not return after cancel")
+	}
 
 	req2 := httptest.NewRequest(http.MethodPost, "/v1/chat/completions",
 		strings.NewReader(`{"model":"qwen3.6-35b-a3b"}`))
@@ -215,22 +244,23 @@ func TestCleanResponseContent(t *testing.T) {
 // request does not 429 while the first handler is still blocked.
 func TestSlotReleasedOnDisconnectWithStuckUpstream(t *testing.T) {
 	entered := make(chan struct{})
-	release := make(chan struct{})
 	var calls atomic.Int32
-	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if calls.Add(1) == 1 {
-			close(entered)
-			// Ignore r.Context().Done(): the upstream is stuck.
-			<-release
+	upstream, release := newUpstream(t, func(block <-chan struct{}) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			if calls.Add(1) == 1 {
+				close(entered)
+				// Ignore r.Context().Done(): the upstream is stuck.
+				<-block
+			}
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(`{"choices":[]}`))
 		}
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte(`{"choices":[]}`))
-	}))
-	defer upstream.Close()
+	})
 
 	gateway := testGateway(upstream, 5*time.Second)
 
 	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
 	go func() {
 		req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/v1/chat/completions",
 			strings.NewReader(`{"model":"qwen3.6-35b-a3b"}`))
@@ -238,10 +268,23 @@ func TestSlotReleasedOnDisconnectWithStuckUpstream(t *testing.T) {
 		gateway.serveChat(rec, req, false)
 	}()
 
-	<-entered // upstream has the request; the slot is held
-	cancel() // client disconnects; upstream stays stuck (release still open)
+	waitEntered(t, entered) // upstream has the request; the slot is held
+	cancel()                // client disconnects; upstream stays stuck (release still open)
 
-	// The slot must already be free, even though handler 1 is blocked.
+	// serveChat frees the slot from a goroutine that wakes on ctx.Done(), so it
+	// is free shortly AFTER cancel() returns, not at that instant. Sending into
+	// the capacity-1 slot channel blocks until the release happens and takes it
+	// back, so this waits on the event instead of racing it. Asserting the 429
+	// straight after cancel() failed intermittently (the Nix build of eisen), and
+	// the Fatalf then hung in Close() on the handler parked in `<-block`.
+	select {
+	case gateway.slot <- struct{}{}:
+		gateway.release()
+	case <-time.After(3 * time.Second):
+		t.Fatal("slot still held 3s after disconnect")
+	}
+
+	// Handler 1 is still blocked; a new request must be admitted regardless.
 	req2 := httptest.NewRequest(http.MethodPost, "/v1/chat/completions",
 		strings.NewReader(`{"model":"qwen3.6-35b-a3b"}`))
 	rec2 := httptest.NewRecorder()
@@ -252,16 +295,13 @@ func TestSlotReleasedOnDisconnectWithStuckUpstream(t *testing.T) {
 	}()
 	select {
 	case <-done2:
-		if rec2.Code == http.StatusTooManyRequests {
-			t.Fatalf("second request: expected slot freed on disconnect, got 429")
-		}
 		if rec2.Code != http.StatusOK {
-			t.Fatalf("second request: expected 200, got %d", rec2.Code)
+			t.Fatalf("second request: expected 200 after disconnect, got %d", rec2.Code)
 		}
 	case <-time.After(3 * time.Second):
-		t.Fatalf("second request did not complete (slot still held after disconnect)")
+		t.Fatal("second request did not complete (slot still held after disconnect)")
 	}
-	close(release) // let the stuck upstream return; handler 1 exits
+	release() // let the stuck upstream return; handler 1 exits
 }
 
 // --- Decision handler: lane selection, error-classed fallback, observability ---

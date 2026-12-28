@@ -215,15 +215,34 @@ def get_changed_files(base=None, head=None, working_tree=False):
     return [f.strip() for f in diff_out.splitlines() if f.strip()]
 
 
-def parse_commit_directives(msg, active_hosts, all_nix_hosts=None):
+# `[ci all]` is a sweep of the whole fleet, so it is honoured narrowly: only as the
+# trailing marker of the commit SUBJECT (the first line; GitHub's squash appends
+# ` (#N)` after it), and only on the refs that mean it. The auto-upgrade PR branch
+# carries it, and so does main once that PR is squash-merged. Anywhere else it is
+# prose: 51711e44 mentioned the marker mid-subject while describing it, and the push
+# built 15 hosts, minyx's kernel included. A feature branch that wants the sweep
+# dispatches `host=all`.
+CI_ALL_SUBJECT = re.compile(r"\[ci all\]\s*(\(#\d+\))?\s*$", re.IGNORECASE)
+CI_ALL_REFS = ("refs/heads/chore/auto-upgrade-pins", "refs/heads/main")
+
+
+def ci_all_requested(msg, ref=None):
+    subject = (msg or "").strip().splitlines()[0] if (msg or "").strip() else ""
+    if not CI_ALL_SUBJECT.search(subject):
+        return False
+    return ref is None or ref in CI_ALL_REFS
+
+
+def parse_commit_directives(msg, active_hosts, all_nix_hosts=None, ci_excluded=(), ref=None):
     if not msg:
         return None, None
 
     if re.search(r"\[(skip ci|ci skip|no ci)\]", msg, re.IGNORECASE):
         return [], "Skipped via commit message directive ([skip ci])"
 
-    if re.search(r"\[ci all\]", msg, re.IGNORECASE):
-        return sorted(list(active_hosts.keys())), "Explicit [ci all] directive in commit message"
+    if ci_all_requested(msg, ref):
+        eligible = sorted(h for h in active_hosts if h not in ci_excluded)
+        return eligible, "Explicit [ci all] directive in commit subject (every CI-eligible active host)"
 
     match = re.search(r"\[ci[:\s]+([a-zA-Z0-9_,\s-]+)\]", msg, re.IGNORECASE)
     if match:
@@ -366,6 +385,8 @@ def main():
     parser.add_argument("--working-tree", action="store_true", help="Inspect local uncommitted changes")
     parser.add_argument("--files-from", help="Read the changed paths from this file instead of git")
     parser.add_argument("--inventory", help="Read the fleet from this inventory.toml instead of the repo's")
+    parser.add_argument("--ref", help="Git ref the run is for (github.ref); `[ci all]` is honoured only on "
+                                      + ", ".join(CI_ALL_REFS) + ". Omitted: any ref (local runs)")
     parser.add_argument("--commit-msg", help="Commit message to inspect for directives")
     parser.add_argument("--dispatch-host",
                         help="workflow_dispatch host= input: 'auto' (default), 'all', or comma-separated names")
@@ -385,7 +406,9 @@ def main():
     directed_hosts, directive_reason = dispatch_targets(args.dispatch_host, active_hosts, all_nix_hosts)
     if directed_hosts is None:
         commit_msg = args.commit_msg or get_commit_message()
-        directed_hosts, directive_reason = parse_commit_directives(commit_msg, active_hosts, all_nix_hosts)
+        directed_hosts, directive_reason = parse_commit_directives(
+            commit_msg, active_hosts, all_nix_hosts, ci_excluded=ci_excluded, ref=args.ref or None
+        )
 
     if directed_hosts is not None:
         targets = directed_hosts

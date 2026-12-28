@@ -14,6 +14,7 @@
     vendorHash = null;
     env.CGO_ENABLED = 0;
     doCheck = true;
+    checkFlags = ["-timeout=120s"];
   };
 in {
   options.services.llm-decision-router = {

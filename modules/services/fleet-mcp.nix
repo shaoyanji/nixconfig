@@ -12,7 +12,6 @@
 
   home = config.users.users.${user.name}.home;
 
-  # Sandbox peers come from inventory.toml; the probe dials the tailnet name.
   peers =
     ["vera" "hoody" "nl-ams04"]
     |> map (key: let

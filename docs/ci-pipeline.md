@@ -34,7 +34,8 @@ Path rules:
 
 Commit-message overrides, checked before anything else: `[skip ci]` / `[ci skip]`
 builds nothing, `[ci all]` builds every CI-eligible active host, `[ci h1,h2]`
-builds the named hosts even if their inventory entry excludes them.
+builds the named hosts even if their inventory entry excludes them. The daily
+lock-bump PR carries `[ci all]` (see Upstream breakage below).
 
 ## What it builds
 
@@ -50,16 +51,54 @@ nix build -L .?submodules=1#hostChecks.<arch>.<host>        # the module-system 
 Manual dispatch with `drv_diagnostics` compares checkout and exact-ref
 derivation paths. Normal builds skip those extra evaluations.
 
-### delphi's deployment ref
+### Deploy refs: a host upgrades to what CI proved
 
-`delphi` does not follow `main` directly. When a main-branch matrix includes
-delphi, `publish-delphi-ref` waits for every `build-machines` job — including
-the cachix post-job store scan — and then fast-forwards `deploy-delphi` to that
-commit. The host's `system.autoUpgrade` follows
-`github:shaoyanji/nixconfig/deploy-delphi#delphi` with `max-jobs = 0`, so a
-commit whose closure is not already in the caches fails closed instead of
-compiling on the 2-OCPU host. A missing `CACHIX_AUTH_TOKEN` fails the publish
-job rather than advancing the ref to an unwarmed closure.
+A host's `system.autoUpgrade` follows `deploy-<host>`, not `main`. After every
+`build-machines` leg has finished (the cachix post-job store scan included),
+`publish-deploy-refs` reads each leg's conclusion from the run's jobs API
+(legs are named `build-machines (<host>)`) and fast-forwards `deploy-<host>` to
+the pushed commit for every NixOS host whose own leg is green. A red leg holds
+its ref where it was and leaves the other hosts' refs free to move, so one
+broken host never freezes the fleet and no host is handed a commit CI did not
+build for it. A missing `CACHIX_AUTH_TOKEN` fails the job instead of advancing a
+ref to an unwarmed closure. Refs are created on first use.
+
+| Host | Follows | Notes |
+| :--- | :--- | :--- |
+| `delphi` | `deploy-delphi` | `max-jobs = 0`: a commit not yet cached fails closed instead of compiling on 2 OCPUs |
+| `frieren` | `deploy-frieren` | 05:00 `nixos-upgrade`; the Sunday `fleet-warm-cache` still builds `main` for every host, as the early warning for hosts CI skips |
+
+Any other host that gains `system.autoUpgrade` points it at `deploy-<host>`; the
+ref already exists once that host has had a green leg. A host with `ci = false`
+(`minyx`) only gets a ref after a deliberate `task dev:ci:trigger:minyx`.
+
+A ref lags `main` when no commit since touched that host's build inputs, which is
+correct, and when its leg is red, which is the point. See how far it lags:
+
+```bash
+git fetch origin && git log --oneline origin/deploy-frieren..origin/main -- hosts/frieren modules lib flake flake.lock
+```
+
+### Upstream breakage: where it stops
+
+The daily `auto-upgrade-pins.yml` run opens one PR (`chore/auto-upgrade-pins`)
+with a new `flake.lock`. Its commit and title carry `[ci all]`, so that PR builds
+every CI-eligible active host instead of one anchor per runner shape: an upstream
+break that only reaches `fern` or `poseidon` fails there, with
+`::error title=<host> build failed::` and the first `error:` line in the job
+summary. It does not auto-merge. The merge to main rebuilds the same trees from
+cache and advances `deploy-<host>` for each green host, so a host that stays red
+stays on its previous proven commit while the others move on.
+
+Case on record (nixpkgs `a70507a5`, `linux_latest` = 7.4): evdi 1.15.1 cannot
+build against 7.4 (`drm/drm_fb_helper.h` moved). Hosts that import
+`profiles.dell-dock` and follow `linuxPackages_latest` (`fern`, `poseidon`) fail
+on it; `frieren` pins 6.12 and `minyx` runs the Raspberry Pi vendor kernel, and
+neither imports the dock. `modules/profiles/dell-dock.nix` applies the two
+upstream commits (DisplayLink/evdi `67dfbede6f`, `51748043f3`, vendored in
+`modules/config/patches/`) to evdi 1.15.1 on kernel 7.4 and later only. It drops
+out by itself when nixpkgs moves evdi past 1.15.1; if the new release lacks the
+fix, the build fails again and says so.
 
 ### The fleet gate, and why there are two shapes of it
 

@@ -68,9 +68,16 @@ jobs:
           # already uses can.
           token: ${{ secrets.GH_PAT }}
           branch: chore/auto-upgrade-pins
-          commit-message: 'chore(flake): auto-upgrade flake inputs and pins'
-          title: 'chore(flake): auto-upgrade flake inputs and pins'
+          # `[ci all]` makes nixcachix.yml build every CI-eligible active host for this
+          # bump, not one anchor per runner shape: an upstream break in a host the anchor
+          # does not cover (fern, poseidon) fails here, not on the host. The squash title
+          # carries it to main, where the builds are cache hits and advance deploy-<host>.
+          commit-message: 'chore(flake): auto-upgrade flake inputs and pins [ci all]'
+          title: 'chore(flake): auto-upgrade flake inputs and pins [ci all]'
           body: |
             Automated daily flake & transitive pin upgrade.
-            Merging triggers `nixcachix.yml` to build and cache updated host closures and modules.
+            This PR's CI builds every CI-eligible active host (`[ci all]`). Merge only when
+            every `build-machines (<host>)` leg is green; a red leg names its first error line
+            in the job summary. Merging to main advances `deploy-<host>` for each green host
+            (docs/ci-pipeline.md).
           delete-branch: true

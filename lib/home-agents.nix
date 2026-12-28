@@ -82,6 +82,26 @@
 
     '';
 
+    taskFile = root + "/taskfiles/${host}.yml";
+    taskLines =
+      if builtins.pathExists taskFile
+      then taskFile |> builtins.readFile |> lib.splitString "\n"
+      else [];
+    entryPoints =
+      lib.range 0 (builtins.length taskLines - 1)
+      |> lib.concatMap (i: let
+        m = builtins.match "  (${host}:[A-Za-z0-9:_-]+):" (builtins.elemAt taskLines i);
+        d =
+          if i + 1 < builtins.length taskLines
+          then builtins.match "    desc: (.*)" (builtins.elemAt taskLines (i + 1))
+          else null;
+      in
+        lib.optional (m != null) "`task ${builtins.head m}`${lib.optionalString (d != null) " - ${builtins.head d}"}");
+    entryPointsText =
+      if !worker || entryPoints == []
+      then ""
+      else "\n## Entry points\n\n" + bullets entryPoints + "\n";
+
     notHere =
       lib.optional ((h.system_type or "") == "non-nix") "Nix: not installed, so no `nix` commands."
       ++ lib.optional ((h.kind or "") == "external") "Flake management: not flake-managed, so no `nixos-rebuild` or `home-manager switch` target."
@@ -112,7 +132,7 @@
     ${hardware}${network}
     ## Allowed Workloads
     ${tasks}
-    ${constraints}${notHereText}${notes}
+    ${constraints}${entryPointsText}${notHereText}${notes}
     ---
 
     ${persona}

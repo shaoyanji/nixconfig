@@ -17,10 +17,10 @@ description = "Canonical hardware, operational status, network, and agent person
 version = "1.1.0"
 canonical_repo = "https://github.com/shaoyanji/nixconfig"
 total_devices = 42
-active_nix_devices = 15
+active_nix_devices = 14
 active_external_devices = 10
 wip_devices = 0
-preserved_devices = 17
+preserved_devices = 18
 
 # ------------------------------------------------------------------------------
 # 1. CORE SERVERS & INFRASTRUCTURE
@@ -1211,13 +1211,13 @@ tailscale_ip = "100.126.186.109"
 
 [hosts.minyx]
 hostname = "minyx"
-status = "active"
-status_detail = "DNS failover member for the frieren.lan zone (blocky backend, keepalived BACKUP at priority 100). Promoted off preserved on 2026-10-27; its closure is warmed by deliberate GitHub CI dispatch and deployed substitution-only by delphi."
+status = "preserved"
+status_detail = "Preserved while the Raspberry Pi 3 is offline (Tailscale last seen 2026-10-29, LAN unreachable since): no CI cost and no daily keeper gap. Formerly DNS failover member for the frieren.lan zone (blocky backend, keepalived BACKUP at priority 100)."
 managed = true
 builder = "delphi"
-# Active and in the rotation, but not a routine CI target: its sdImage/kernel are
-# expensive artifacts, so warming stays a deliberate `task dev:ci:trigger:minyx`.
-# delphi is the declared deployer and never compiles the closure itself.
+# Preserved and offline; kept out of every CI matrix so the aarch64 kernel and
+# closure do not spend CI budget. Re-promote to active with a deliberate
+# `task dev:ci:trigger:minyx` when the board is back on the LAN.
 ci = false
 kind = "nixos"
 arch = "aarch64-linux"

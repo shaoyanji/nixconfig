@@ -414,6 +414,7 @@ a2a_agents:
     auth:
       type: bearer
       token: ${A2A_PAIR_TOKEN_HOODY}
+    timeout: 30
 platform_toolsets:
   cli:
     - hermes-cli
@@ -421,6 +422,9 @@ platform_toolsets:
   telegram:
     - hermes-telegram
     - a2a
+  # Upstream has no per-peer toolsets (plugins/platforms/a2a/adapter.py, gateway/platforms/base.py toolsets_for_source).
+  # Inbound A2A turns get platform_toolsets.a2a for every trusted peer, so trust stays narrow.
+  # Inbound peers are frieren and delphi only; hoody-twin is outbound, workers return results via xs not A2A.
   a2a:
     - hermes-cli
     - a2a

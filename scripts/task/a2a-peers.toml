@@ -1,0 +1,41 @@
+# A2A peer roster read by scripts/task/a2a-probe.sh. Data only: token_env names
+# the environment variable that holds a bearer token, never a value.
+# role: librarian (a Hermes gateway) or worker (a purpose-built A2A worker).
+# probe_repo (worker only) names a throwaway repo in the worker allowlist and probe_base its
+# base ref (default main); without probe_repo the handoff and dedupe checks stay SKIP.
+# planned = true marks a peer that does not exist yet; its url stays empty.
+
+[[peer]]
+name = "frieren"
+url = "https://frieren.cloudforest-kardashev.ts.net:8475"
+role = "librarian"
+token_env = "A2A_PEER_TOKEN"
+ssh = "frieren"
+
+[[peer]]
+name = "delphi"
+url = "https://delphi.cloudforest-kardashev.ts.net:8475"
+role = "librarian"
+token_env = "A2A_PEER_TOKEN"
+ssh = "delphi"
+
+[[peer]]
+name = "hoody-twin"
+url = "http://100.103.100.122:9900"
+role = "worker"
+token_env = "A2A_PAIR_TOKEN_HOODY"
+
+[[peer]]
+name = "vera"
+url = ""
+role = "worker"
+token_env = "A2A_PAIR_TOKEN_VERA"
+planned = true
+
+[[peer]]
+name = "clanker"
+url = ""
+role = "worker"
+token_env = "A2A_PAIR_TOKEN_CLANKER"
+wake = "instabox clanker"
+planned = true

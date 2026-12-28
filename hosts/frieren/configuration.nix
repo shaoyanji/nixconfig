@@ -436,7 +436,7 @@ in {
     a2a = {
       enable = true;
       servePort = 8475;
-      peerName = "delphi,hoody-twin";
+      peerName = "delphi";
     };
   };
 

@@ -1,4 +1,5 @@
 {
+  "version": 1,
   "defaultHost": "delphi",
   "services": {
     "agent-turns": {
@@ -48,25 +49,24 @@
       "health": "https://fleet.bountystash.com/healthz",
       "host": "delphi",
       "kind": "flake+github-release",
-      "narHash": "sha256-1yVBp9Bs7s/myVEen334FnkJhyhfWOFJL7tsVtZyTvM=",
+      "narHash": "sha256-0PtI7JMjs8cUz8015EIPyRqUOSoEBsXAOdKY1tAig2A=",
       "packages": {
         "aarch64-linux": [
           "fleet-mcp"
         ]
       },
-      "ref": "695b779",
+      "ref": "dc22d77",
       "release": {
         "asset": "fleet-mcp-0.8.0-linux-arm64.tar.gz",
         "sha256": "sha256-S/G4/R+XVe6saMadkh7uctu8pM7HviX0QVAop+4EphU=",
         "tag": "v0.8.0"
       },
-      "rev": "695b7799d475de03270f329cfdd14ae3a07cc951",
+      "rev": "dc22d77f25f518d00851ce9f114e56a872bb56e6",
       "scope": "user",
       "source": "github:shaoyanji/fleet-mcp",
       "units": [
         "fleet-mcp.service"
       ]
     }
-  },
-  "version": 1
+  }
 }

@@ -588,7 +588,7 @@ in {
   # programs.dms-greeter.enable = false;  # hosts/frieren/configuration.nix
   fleet.dankShell.enable = false; # hosts/frieren/configuration.nix
 
-  # specialisation.desktop (hosts/frieren/desktop.nix; restore with dms in flake/host-inventory.nix)
+  # specialisation.desktop disabled (hosts/frieren/desktop.nix kept for later; restore with dms + desktop HM suites in flake/host-inventory.nix)
   # specialisation.desktop.configuration = { imports = [./desktop.nix]; };  # hosts/frieren/desktop.nix
 
   boot.loader.systemd-boot.configurationLimit = 20;

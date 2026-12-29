@@ -25,7 +25,7 @@ Machine-enforced where possible:
 | Fleet membership, hardware, status | `inventory.toml` (compiled by `lib/inventory.nix`) | `.#inventory`, `.#artifacts.docs` (`nix build`) |
 | Optional profiles / services / knobs | `modules.toml` | `.#artifacts.docs` → `modules-registry.md` |
 | What is executable | `taskfiles/*.yml` | `AGENTS.md`, skills |
-| What a host runs | `hosts/<host>/*.nix` | `MANUAL.md` (service map) |
+| What a host runs | `hosts/<host>/*.nix`, `inventory.toml` | `.#inventory`, `docs/generated/fleet-services.md` |
 | Why a design exists, and what is still open | xs topic `agent.notes` (`task ops:notes`) | `.#agentsNotes`, `.#artifacts.docs` |
 | What happened | the agent turn log (xs) — `task agents:xs:list Q="…"` reads it, `agents:xs:post` writes it | commit messages |
 | How to operate | `MANUAL.md`, `.agents/deploy/` | skills |

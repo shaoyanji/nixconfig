@@ -1,6 +1,6 @@
 # frieren — operator manual
 
-> The service map for the live fleet mainframe, and the pointer for everything else.
+> The pointer for the live fleet mainframe, and for everything else.
 > Design rationale is the note record (`task ops:notes`); what happened is the turn log
 > (`task agents:xs:list`); agent routing is `AGENTS.md`; the sentinel runbook is the
 > `fleet-sentinel` skill. Live truth is `ss -tlnp`, `systemctl status <unit>` and
@@ -20,84 +20,14 @@ What the registry does not hold, and this page therefore keeps:
 - Storage: `/srv/data` ↔ `/Volumes/data` (bind mount + NFS export; `docs/storage-taxonomy.md`).
 - Watchdog: the battery is the UPS; UPower clean poweroff at 5 %.
 
-The tailnet address is the only dual-homed identity. `*` below marks a service reached
-through nginx on port 80/443.
+The tailnet address is the only dual-homed identity.
 
-## 2. Service inventory (audited 2026-11-28)
+## 2. Service inventory
 
-### Core platform
-
-| Service | Unit | Listen | Reach |
-| :--- | :--- | :--- | :--- |
-| SSH | `sshd` | 22 | `ssh frieren` |
-| Nginx portal/reverse proxy | `nginx` | 80, 443 | `http://frieren.lan/` |
-| Tailscale | `tailscaled` | — | tailnet |
-| DNS (ad-block + local) | `pihole-ftl`, `unbound` | 53, 5335 | router → frieren |
-| NFS | `nfs-mountd`, `rpc-statd`, `nfs-idmapd` | 2049 (+ pinned 20048/32765/32766, 111 accepted) | fleet mounts |
-| Samba | `samba-smbd`, `samba-nmbd`, `samba-winbindd`, `samba-wsdd` | 139, 445 | Finder/Explorer |
-| Avahi | `avahi-daemon` | 5353/udp | zero-conf discovery |
-| PostgreSQL | `postgresql` | 5432 | Immich; the fleet turn/note projection |
-| Docker | `docker` | — | container workloads |
-| Nix daemon | `nix-daemon` | — | builds/store |
-
-### Storage, backup, cache
-
-| Service | Unit | Listen | Reach / note |
-| :--- | :--- | :--- | :--- |
-| Harmonia LAN cache | `harmonia` | 5000 | `cache.frieren.lan`*, `nix.settings.substituters` |
-| Restic (local) | `restic-backups-frieren-local.timer` | — | `/srv/backup/restic` |
-| Restic (BurgerNAS) | `restic-backups-frieren-burgernas.timer` | — | SFTP + WoL/poweroff |
-| Restic drill | `restic-drill.timer` | — | weekly `check` + sampled restore |
-| Checkout fast-forward | `checkout-ff.timer` | — | 02:45, `/Volumes/data/projects/{nixconfig,bountystash-console}` |
-| PostgreSQL backup | `postgresqlBackup-immich.timer` | — | 03:00 |
-| SMART | `smartd`, `scrutiny` | 8124 | `smart.frieren.lan`* |
-| Btrfs watchdog | `btrfs-watchdog.timer` | — | `modules/services/btrfs-watchdog.nix` |
-| Snapshot/sqlite/ups drills | `sqlite-maintenance`, `ups-simulation-drill` | — | timers from graduated experiments |
-| InfluxDB (Scrutiny) | `influxdb2` | 8086 loopback | metrics for Scrutiny |
-
-### Media and documents
-
-| Service | Unit | Listen | Reach |
-| :--- | :--- | :--- | :--- |
-| Jellyfin | `jellyfin` | 8096 | `media.frieren.lan`* |
-| Plex | `plex` | 32400 | direct LAN/tailnet port |
-| Audiobookshelf | `audiobookshelf` | 13378 | `audiobooks.frieren.lan`* |
-| Immich | `immich-server`, `immich-machine-learning`, `redis-immich` | 2283 | `photos.frieren.lan`* |
-| Paperless-ngx | `paperless-web`, `-consumer`, `-scheduler`, `-task-queue` on **delphi** | 28981 tailnet | `docs.frieren.lan`* (moved off frieren 2026-11-02; frieren keeps the vhost and the shelter copy) |
-| Gotenberg / Tika | `gotenberg`, `tika` on **delphi** | loopback | Paperless helpers, now beside paperless |
-| Stirling PDF | `stirling-pdf` on **delphi** | 7351 loopback / 8445 tailnet | `https://delphi.cloudforest-kardashev.ts.net:8445` (moved off frieren 2026-10-21; `pdf.frieren.lan` no longer serves it) |
-| *arr stack | `sonarr`, `radarr`, `lidarr`, `readarr`, `prowlarr` | 8989/7878/8686/8787/9696 | LAN, library hygiene |
-| Transmission | `transmission` | 9091 loopback | `torrent.frieren.lan`* (leech-only) |
-| aria2 | `aria2` | 6800 loopback, 6801 LAN/tailnet | `aria.frieren.lan`* |
-| Anki sync | `anki-sync-server` on **delphi** | 27701 tailnet | `anki.frieren.lan`* (moved 2026-11-02; was `anki.frieren.lan:27701`) |
-
-### Knowledge, automation, fleet
-
-| Service | Unit | Listen | Reach |
-| :--- | :--- | :--- | :--- |
-| Kiwix (Wikipedia/ArchWiki) | `kiwix-serve` | 8088 | `wiki.frieren.lan`* |
-| Home Assistant | `home-assistant` | 8123 | `ha.frieren.lan`* |
-| Gatus | `gatus` on **delphi** | 8181 tailnet | `http://delphi.cloudforest-kardashev.ts.net:8181` |
-| Fleet sentinel | `fleet-sentinel.timer` | via nginx | `sentinel.frieren.lan`* → `/sentinel/` |
-| Pastebin | `nginx` + `/var/lib/paste` | 80 | `paste.frieren.lan`* |
-| iVentoy (PXE/ISO) | `iventoy` | 26000, 16000, 10809 | `http://frieren.lan:26000` |
-| Vaultwarden | `vaultwarden` on **delphi** | 8222 tailnet | `vault.frieren.lan`* (moved 2026-11-02; DOMAIN unchanged so passkeys survive) |
-| SimpleX SMP relay | `smp-server` on **frieren** and **delphi** | 5223 (delphi: tailnet only) | inter-agent messaging; delphi is the migration target, frieren serves until queues are rotated |
-| Atuin history sync | `atuin` | 8888 loopback | `atuin.frieren.lan`*; one account, sign-ups closed [[flake/policies.nix#history-sync-is-one-server]] |
-| Miniflux | `miniflux` on **delphi** | 8098 loopback / 8455 tailnet | `https://delphi.cloudforest-kardashev.ts.net:8455` — feeds, not mail (added 2026-11-06) |
-| Umami | `umami` on **delphi** | 8061 loopback / 8456 tailnet | `https://delphi.cloudforest-kardashev.ts.net:8456` — first-party analytics, tailnet-only by decision: it cannot collect from public pages |
-| Radicale | `radicale` on **delphi** | 5232 loopback / 8457 tailnet | `https://delphi.cloudforest-kardashev.ts.net:8457` — CalDAV/CardDAV; `htpasswd` rendered at start from sops, rights `owner_only`, a `personal` collection seeded by the unit so the principal is never empty; client is `accounts.calendar.accounts.radicale`, phone is DAVx5, gate is `checks:caldav` |
-| ntfy | `ntfy` on **delphi** | 8096 loopback / 8458 tailnet | `https://delphi.cloudforest-kardashev.ts.net:8458` — push to the phone: one user `fleet` (sops) with rights on topic `fleet`, anonymous denied. Publishers: the appflow sync (a parked question), `fleet-sentinel` (a state change, hashed so a repeated verdict posts once) and `checks:ntfy`. gatus pages through the SimpleX bridge, not here |
-| Vikunja | `vikunja` on **delphi** | 8097 loopback / 8459 tailnet | `https://delphi.cloudforest-kardashev.ts.net:8459` — tasks, CalDAV and a REST API; JWT secret from sops |
-| Ollama | `ollama` | 11434 | local inference (if enabled) |
-| LLM decision router | `llm-decision-router` on **eisen** | 8000 loopback | `eisen` upstream, not on frieren |
-
-> Orientation only. `ss -tlnp` and `systemctl status <unit>` are the live truth, and
-> `.agents/SCHEMA.md` §1 forbids a second fleet table — this is the service map, not a copy of
-> `inventory.toml`. The service map is compiled: `docs/generated/fleet-services.md` lists
-> every registry port with the hosts that enable it, every endpoint a host declares in
-> `network.links`, and every service a host declares in `software.services`. Unit names
-> and reach URLs stay prose because no compiled source owns them.
+The unit, port and reach tables are compiled, not kept here. Per host: `nix eval --json .#inventory.hosts.frieren | toon -e`
+and `docs/generated/fleet-services.md` (every registry port, `network.links` endpoint and
+`software.services` entry, built by `lib/docs.nix`). Live listeners: `task checks:ports`,
+`ss -tlnp`, `systemctl status <unit>`. Services also run on **delphi** and **eisen**; read their cards.
 
 ## 3. The closed loop, and the agent context
 

@@ -68,7 +68,7 @@ build), `systemctl reset-failed` + restart, re-verify the endpoint, then commit 
 04:00 self-upgrade stays aligned. Record it under *Recent*.
 
 **TIER 2 — xs turn / `AGENTS.nix` note.** Multi-step features, missing credentials/hardware, operator
-decisions, fleet-wide refactors. Design studies go to `nixconfig/EXPERIMENTS.md`.
+decisions, fleet-wide refactors. Design studies go on the notes bus (`task ops:notes:add`, kind `experiment`).
 
 ## Live state — measured 2026-12-01 05:02–05:12 CET (failure-woken quiet-reflex audit)
 

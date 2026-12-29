@@ -14,8 +14,9 @@ rotate-ssh-cert      # sign a cert for yourself
 ssh frieren          # any host that trusts the CA accepts it
 ```
 
-`rotate-ssh-cert` is available on any host with `ssh.ca.enableClient = true`. The cert is
-cached in `~/.ssh/id_ed25519-cert.pub` and used through `CertificateFile` in the SSH config.
+`rotate-ssh-cert` is installed on hosts with `ssh.ca.enableSigner = true` (frieren and delphi
+only, enforced by an assertion in `modules/ssh-ca.nix`). Certs are valid 90 days (`-V "+90d"`).
+The cert is cached in `~/.ssh/id_ed25519-cert.pub` and used through `CertificateFile` in the SSH config.
 
 ## Provisioning a new server
 

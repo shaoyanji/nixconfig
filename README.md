@@ -96,7 +96,7 @@ install from a NixOS ISO are in [`docs/host-lifecycle.md`](docs/host-lifecycle.m
 
 ## Supported hosts
 
-The fleet roster — 41 registered hosts across NixOS, nix-darwin, standalone Home Manager,
+The fleet roster — 42 registered hosts across NixOS, nix-darwin, standalone Home Manager,
 external non-Nix nodes, preserved and WIP machines — is defined once in
 [`inventory.toml`](inventory.toml), the machine-readable source of truth, and
 rendered by `lib/docs.nix`. Run `task docs:build` to print the store path
@@ -129,7 +129,7 @@ flow, new server/workstation provisioning and TOTP with cloak are in
 
 ## Other configuration notes
 
-- The NAS client recovery profile now lives in `modules/profiles/nas-client.nix`, which automounts `/Volumes/data` from the NAS host (`frieren`, previously `thinsandy`) for non-NAS hosts so the compatibility path stays available without relying on `hosts/common/localmounts.nix`.
+- The NAS client recovery profile now lives in `modules/profiles/nas-client.nix`, which automounts `/Volumes/data` from the NAS host (`frieren`, previously `thinsandy`) for non-NAS hosts so the compatibility path stays available.
 - Agent tooling is present in the current tree: Hermes and ZeroClaw are configured in Nix, and the xs ledger is exposed through `task agents:xs:*`. See [`AGENTS.md`](AGENTS.md) for the current entry points.
 - The experimental devcontainer configuration was reverted; there is no current repo-provided devcontainer image, so use the Taskfiles, flake outputs, and hosted workflows directly.
 

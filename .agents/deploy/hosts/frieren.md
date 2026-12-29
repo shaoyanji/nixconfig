@@ -177,8 +177,8 @@ arguments replaces the scan, which is how it is proven against scratch clones.
 - **hermes-gateway:** never run `hermes gateway install` on frieren; edit the
   unit in `modules/user/ai/hermes-user.nix`. Full checklist in
   `.agents/deploy/hosts/frieren.md`.
-- **SSH CA:** every host (incl. frieren) can sign certs — `ssh.ca.enableClient`
-  - `rotate-ssh-cert` (1-week user certs, CA key via sops-nix at
+- **SSH CA:** frieren and delphi are the only signers (`ssh.ca.enableSigner`)
+  - `rotate-ssh-cert` (90-day user certs, CA key via sops-nix at
     `~/.ssh/user_ca_key`).
 
 ## Pi-hole log retention

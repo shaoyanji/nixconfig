@@ -47,7 +47,6 @@
   '';
   fleetMenu = import self.modules."scripts.fleet-menu" {inherit pkgs;};
   appimageMenu = import self.modules."scripts.appimage-menu" {inherit pkgs;};
-  bountystashWallpaper = import self.modules."scripts.bountystash-wallpaper" {inherit pkgs;};
 
   screenshot = pkgs.writeShellApplication {
     name = "dwl-screenshot";
@@ -182,9 +181,7 @@
     });
 
   wallpaperLine =
-    if cfg.wallpaperSource == "bountystash"
-    then "${bountystashWallpaper}/bin/bountystash-wallpaper &"
-    else if cfg.wallpaper == null
+    if cfg.wallpaper == null
     then ""
     else if lib.hasPrefix "/" cfg.wallpaper
     then "swaybg -m fill -i ${lib.escapeShellArg cfg.wallpaper} &"
@@ -266,12 +263,6 @@ in {
         Frieren base colour as a colour (swaybg -c), an absolute path for an
         image (swaybg -m fill -i), or null for none.
       '';
-    };
-
-    wallpaperSource = lib.mkOption {
-      type = lib.types.enum ["static" "bountystash"];
-      default = "static";
-      description = "Wallpaper lane: static (colour/path) or bountystash (shared Cloudinary webpull).";
     };
 
     extraKeybinds = lib.mkOption {
@@ -371,7 +362,6 @@ in {
       [
         fleetMenu
         appimageMenu
-        bountystashWallpaper
         pkgs.brightnessctl
         # The notifier a host's `autostart` starts. It is a package and a
         # baseline config rather than a service because a session daemon has to
@@ -391,7 +381,7 @@ in {
         pkgs.wmenu
         pkgs.wtype
       ]
-      ++ lib.optional (cfg.wallpaper != null || cfg.wallpaperSource == "bountystash") pkgs.swaybg;
+      ++ lib.optional (cfg.wallpaper != null) pkgs.swaybg;
 
     # fnott reads $XDG_CONFIG_HOME/fnott/fnott.ini first and /etc/xdg second, so
     # this is the baseline a host gets for free and a user's own file still wins.

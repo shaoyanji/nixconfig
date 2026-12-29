@@ -63,6 +63,8 @@ cmd_wallpaper() {
 
   [ "${DRY:-0}" = "1" ] && { printf '%s\n' "$pick"; return 0; }
   command -v swaybg >/dev/null || die "swaybg is not installed on this host"
+  # nixpkgs wraps swaybg, so its comm is `.swaybg-wrapped`, not `swaybg`.
+  pkill -x .swaybg-wrapped 2>/dev/null || true
   pkill -x swaybg 2>/dev/null || true
   setsid swaybg -m fill -i "$pick" >/dev/null 2>&1 &
   say "$(basename "$pick")"

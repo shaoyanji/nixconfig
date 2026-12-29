@@ -64,7 +64,6 @@
       url = "https://res.cloudinary.com/de1eajx01/image/upload/v1797630796/assets/wall/2026-12-18/frieren-wallpaper-34.png";
       sha256 = "1sy8c0slrhp9g1711qs53hrxp2sf7fym3mkifxs579mazw5d3dhy";
     }}";
-    wallpaperSource = "static";
     renderDrmDevice = "/dev/dri/by-path/pci-0000:04:00.0-render";
     clamshellInternalOutput = "eDP-1";
     clamshellExternalOutput = "DVI-I-1";

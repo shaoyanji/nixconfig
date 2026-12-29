@@ -300,7 +300,6 @@ static const Key keys[] = {
 	 * visibly does something. */
 	{ MODKEY,                      XKB_KEY_s,           spawn,            SHCMD("dwl-screenshot region") },
 	{ MODKEY,                      XKB_KEY_Print,       spawn,            SHCMD("dwl-screenshot screen") },
-	{ MODKEY|WLR_MODIFIER_SHIFT,   XKB_KEY_w,           spawn,            SHCMD("bountystash-wallpaper --next") },
 
 	/* media keys, as niri binds them */
 	{ 0, XKB_KEY_XF86AudioRaiseVolume, spawn,           {.v = volup} },

@@ -1,13 +1,9 @@
 # lib/agent-cascade.nix — the agy -> freebuff -> hermes fallback, as shell text.
-# Used by hosts/frieren/infra-stack.nix and hosts/delphi/infra-stack.nix; each
-# reads only its own ~/.hermes/.env and rendered hermes.env, so no credential
-# crosses hosts. Tier 4 (Crush) was retired 2026-11-06: no free credits left.
+# Used by hosts/frieren/infra-stack.nix and hosts/delphi/infra-stack.nix.
 {
   pkgs,
   home,
   tier1Model,
-  # frieren loads the env files before Tier 1 (the fallback tiers read keys from
-  # them); delphi loads none until Tier 3, because its Tier 1 is the OAuth route.
   loadEnvBeforeTier1 ? false,
 }: let
   loadEnv = ''

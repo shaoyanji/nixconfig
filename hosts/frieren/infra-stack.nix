@@ -247,7 +247,6 @@
             echo "=== [$(date)] Phased Audible Liberation Batch Finished Successfully ==="
     '';
 
-  # Env files load before Tier 1: the fallback tiers read their keys from them.
   agentCascadeScript = import self.nixFiles.lib."agent-cascade.nix" {
     inherit pkgs;
     home = user.home;

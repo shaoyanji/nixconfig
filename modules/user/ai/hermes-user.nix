@@ -234,7 +234,6 @@ in {
       port = config.programs.hermes-user.firecrawl.port;
     };
 
-    # mkIf, not an `exit 0` in the script: activation fragments share one shell, so an exit here would skip every later fragment.
     home.activation.hermesPersonaSymlinks = lib.mkIf config.programs.hermes-user.persona (lib.hm.dag.entryAfter ["writeBoundary"] ''
       run mkdir -p $HOME/.hermes
       run mkdir -p $HOME/.hermes/memories

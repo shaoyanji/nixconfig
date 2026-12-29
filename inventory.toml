@@ -2087,7 +2087,9 @@ notes = [
 ]
 
 [hosts.hoody.network]
-tailscale = false
+tailscale = true
+tailscale_hostname = "hoody-twin"
+tailscale_ip = "100.103.100.122"
 
 [hosts.hoody.hardware]
 model = "Hoody free-plan computer"
@@ -2096,6 +2098,20 @@ gpu = "None"
 ram = "3 GiB"
 storage_type = "Virtual root disk"
 storage_layout = "20 GiB root"
+
+[hosts.hoody.software]
+module_chain = "Debian 13 free-plan computer (external to the flake)"
+impermanence = false
+key_services = ["A2A worker `hoody-twin` on tailnet :9900 (docs/ops/a2a-workers.md)"]
+services = [{ name = "a2a-worker", port = 9900 }]
+traits = ["cloud-server", "x86_64", "external", "a2a-worker", "dev-anchor"]
+
+[hosts.hoody.persona]
+title = "Hoody Dev Anchor (hoody-twin)"
+system_prompt_hint = "You are a 3 GiB RAM / 20 GiB disk Hoody free-plan computer: a persistent dev anchor and small build target that runs as the A2A worker hoody-twin."
+compute_tier = "offload"
+allowed_tasks = ["Small builds and scratch work", "Small services", "A2A worker jobs (hoody-twin)"]
+constraints = ["No full nix eval: 3 GiB RAM and 20 GiB disk.", "vera keeps the browser lane and clanker the heavy builds."]
 
 # ------------------------------------------------------------------------------
 # O. OVERFLOW WORKERS / CONTAINERS (external, non-Nix, often ephemeral)

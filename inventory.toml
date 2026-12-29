@@ -698,6 +698,7 @@ storage_layout = "SK hynix SC311 SATA SSD (system) + 1TB HDD /mnt/steam (btrfs+z
 [hosts.stark.network]
 tailscale = true
 tailscale_ip = "100.114.55.122"
+tailscale_tags = ["tag:experimental"]
 ssh_alias = "stark"
 
 [hosts.stark.software]
@@ -981,6 +982,7 @@ storage_layout = "f2fs root, vfat /boot, systemd-boot"
 [hosts.netbook.network]
 tailscale = true
 tailscale_ip = "100.72.110.107"
+tailscale_tags = ["tag:experimental"]
 ssh_alias = "netbook"
 
 [hosts.netbook.software]
@@ -1114,6 +1116,7 @@ storage_layout = "20 GiB ext4 root"
 [hosts.vera.network]
 tailscale = true
 tailscale_ip = "100.114.16.46"
+tailscale_tags = ["tag:ci"]
 ssh_alias = "vera-elven-goddess.lt.internal"
 external_id = "vps_345c472f-9072-48aa-83a8-87c681034d8d"
 
@@ -1158,6 +1161,7 @@ tailscale = true
 tailscale_hostname = "lumi"
 tailnet_domain = "cloudforest-kardashev.ts.net"
 tailscale_ip = "100.110.93.14"
+tailscale_tags = ["tag:ci"]
 nat_ip = "93.127.139.146"
 nat_ssh_port = 10033
 ssh_alias = "lumi"
@@ -2152,6 +2156,7 @@ tailscale = true
 tailscale_hostname = "nl-ams04"
 tailnet_domain = "cloudforest-kardashev.ts.net"
 tailscale_ip = "100.64.255.73"
+tailscale_tags = ["tag:experimental"]
 [hosts.nl-ams04.software]
 module_chain = "Debian 13 container (proot/altare-sshd; non-Nix, not flake-managed)"
 impermanence = false
@@ -2182,3 +2187,106 @@ constraints = [
   "Ephemeral container: nothing here is source of truth; the repo is.",
   "Root-only; do not expose more than :8765 read-only.",
 ]
+
+# Live tailnet devices that are not fleet inventory hosts. The gate
+# `ops:tailnet:inventory` checks each row's name, IP and tags against the live
+# device list, so a new unlisted device fails until it is recorded here or as a
+# `[hosts.<name>]` row. `tags` uses the lowercase form the Tailscale API returns.
+[tailnet]
+[[tailnet.unmanaged]]
+name = "burger"
+ip = "100.120.134.106"
+note = "iOS device (hostname Burger); not a fleet host"
+
+[[tailnet.unmanaged]]
+name = "devbox"
+ip = "100.127.97.82"
+note = "Linux device; not a fleet host"
+
+[[tailnet.unmanaged]]
+name = "dietpepsi"
+ip = "100.80.32.83"
+note = "Linux device; not a fleet host"
+
+[[tailnet.unmanaged]]
+name = "dietrichpimpernel"
+ip = "100.71.91.28"
+note = "Linux device; not a fleet host"
+
+[[tailnet.unmanaged]]
+name = "dietzappy"
+ip = "100.80.247.12"
+note = "Linux device; not a fleet host"
+
+[[tailnet.unmanaged]]
+name = "freebuff-buffy"
+ip = "100.78.12.91"
+note = "Linux Freebuff agent sandbox; not a fleet host"
+
+[[tailnet.unmanaged]]
+name = "hermes-hosted"
+ip = "100.118.169.93"
+note = "Linux hosted Hermes instance; not a fleet host"
+
+[[tailnet.unmanaged]]
+name = "hermes-hosted-1"
+ip = "100.89.38.106"
+note = "Linux hosted Hermes instance; not a fleet host"
+
+[[tailnet.unmanaged]]
+name = "io"
+ip = "100.80.205.35"
+note = "iOS device; not a fleet host"
+
+[[tailnet.unmanaged]]
+name = "matts-ipad-11307"
+ip = "100.89.170.84"
+note = "iOS device (hostname Matts-iPad-11307); not a fleet host"
+
+[[tailnet.unmanaged]]
+name = "muse"
+ip = "100.114.60.93"
+tags = ["tag:extagent"]
+note = "external agent device (tag:extagent); not a fleet host"
+
+[[tailnet.unmanaged]]
+name = "muse-1"
+ip = "100.114.103.10"
+tags = ["tag:extagent"]
+note = "external agent device (tag:extagent); not a fleet host"
+
+[[tailnet.unmanaged]]
+name = "muse-2"
+ip = "100.85.11.28"
+tags = ["tag:extagent"]
+note = "external agent device (tag:extagent); not a fleet host"
+
+[[tailnet.unmanaged]]
+name = "muse-3"
+ip = "100.89.53.59"
+note = "external agent device; live without tag:extagent; not a fleet host"
+
+[[tailnet.unmanaged]]
+name = "penguin-1"
+ip = "100.112.14.14"
+note = "second Linux device named penguin; not the inventory penguin host"
+
+[[tailnet.unmanaged]]
+name = "piberry"
+ip = "100.75.100.67"
+note = "Linux device; not a fleet host"
+
+[[tailnet.unmanaged]]
+name = "proxmox"
+ip = "100.88.23.62"
+note = "Linux Proxmox host; not a fleet host"
+
+[[tailnet.unmanaged]]
+name = "samsung-sm-g900f"
+ip = "100.66.160.74"
+note = "Android device (hostname localhost); not a fleet host"
+
+[[tailnet.unmanaged]]
+name = "tailscale-termux"
+ip = "100.91.87.86"
+note = "Android Termux device; not a fleet host"

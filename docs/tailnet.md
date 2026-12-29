@@ -30,6 +30,16 @@ The GitOps workflow tests it on pull requests when credentials are available and
 applies it on main. `task ops:tailnet:policy:apply` replaces the whole live policy,
 not just the SSH rule; it requires write scope.
 
+## Inventory tags and drift
+
+`[hosts.<name>.network] tailscale_tags` records the ACL tags on a fleet device,
+and `[[tailnet.unmanaged]]` records live devices that are not fleet hosts.
+`task ops:tailnet:inventory` compares both with the live device list and the
+policy file: a fleet host must match on IP and tags, an unlisted live device
+fails until it is recorded, and every tag in inventory or policy must have a
+`tagOwners` entry. Active hosts marked `tailscale = true` must be enrolled;
+preserved hosts are reported but do not fail.
+
 The policy auto-approves the resolver and frieren LAN prefixes when offered by
 an admin-owned device. Exit nodes have a separate auto-approver rule. A new
 `autoApprovers` rule does not retroactively approve a pending offer; re-offer

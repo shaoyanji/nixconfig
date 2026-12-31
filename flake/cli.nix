@@ -35,6 +35,7 @@
       deadnix.pkg = pkgs.deadnix;
       statix.pkg = pkgs.statix;
       nom.pkg = pkgs.nix-output-monitor;
+      dix.pkg = pkgs.dix;
     };
     net = {
       dig.pkg = pkgs.dnsutils;

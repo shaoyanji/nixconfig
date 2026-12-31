@@ -129,7 +129,14 @@ gate_cmd_in_block() { # <taskfile> <task>
           if (index(t, "- " call) == 1 || index(t, "*) " call) == 1) found = 1 }
     END { exit found ? 0 : 1 }' "$1"
 }
-tasks="$(sed -n 's/^ *{file = "\([^"]*\)"; task = "\([^"]*\)";}.*/\1 \2/p' "$repo/flake/policies.nix")"
+tasks="$(awk '
+  /gatedTasks = \[/ {inb = 1; next}
+  inb && /^  \];/ {exit}
+  inb {
+    if (match($0, /file = "[^"]*"/)) f = substr($0, RSTART + 8, RLENGTH - 9)
+    if (match($0, /task = "[^"]*"/)) t = substr($0, RSTART + 8, RLENGTH - 9)
+    if (f != "" && t != "") {print f " " t; f = ""; t = ""}
+  }' "$repo/flake/policies.nix")"
 [ "$(printf '%s\n' "$tasks" | grep -c .)" -ge 10 ] && ok "policy lists $(printf '%s\n' "$tasks" | grep -c .) gated tasks" || bad "could not read gatedTasks from flake/policies.nix"
 while read -r f t; do
   [ -n "$f" ] || continue

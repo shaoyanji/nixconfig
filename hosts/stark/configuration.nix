@@ -1,10 +1,36 @@
 # stark — Dell Inspiron 24 3477 All-in-One Dux (DMS on niri) desktop with Steam.
 {
+  config,
   self,
   pkgs,
   user,
   ...
-}: {
+}: let
+  wifiProfile = {
+    connection = {
+      id = "Obi LAN Kenobi";
+      uuid = "c51367c5-20df-4a81-8d79-bc9ede3fb118";
+      type = "wifi";
+      interface-name = "wlp3s0";
+      autoconnect = "true";
+      autoconnect-priority = "100";
+    };
+    wifi = {
+      ssid = "$WIFI_SSID";
+      mode = "infrastructure";
+      bssid = "D8:A4:91:F2:4C:9C";
+    };
+    wifi-security = {
+      key-mgmt = "wpa-psk";
+      psk = "$WIFI_PSK";
+    };
+    ipv4.method = "auto";
+    ipv6 = {
+      method = "auto";
+      addr-gen-mode = "default";
+    };
+  };
+in {
   imports = [
     ./hardware-configuration.nix
     ./nvidia-mx110.nix
@@ -32,6 +58,18 @@
   ssh.ca.enableClient = false;
 
   profiles.dnsClient.enable = true;
+
+  networking.networkmanager.ensureProfiles = {
+    environmentFiles = [config.sops.templates."network-manager.env".path];
+    profiles."Obi LAN Kenobi" = wifiProfile;
+  };
+
+  sops.secrets."wifi-ssid" = {key = "gokrazy/gok/wifi_ssid";};
+  sops.secrets."wifi-psk" = {key = "gokrazy/gok/wifi_psk";};
+  sops.templates."network-manager.env".content = ''
+    WIFI_SSID=${config.sops.placeholder."wifi-ssid"}
+    WIFI_PSK=${config.sops.placeholder."wifi-psk"}
+  '';
 
   # --- Steam under gamescope ---
   # Steam is a Dux app; programs.steam.gamescopeSession (steam.nix) plus this

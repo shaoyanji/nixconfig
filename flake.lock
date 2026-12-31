@@ -1027,6 +1027,26 @@
         "type": "github"
       }
     },
+    "nur-repo": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798720563,
+        "narHash": "sha256-TEAR80O2mSs39VYiOOv7cG6lOOIQM/8zoaqgQPZQh4c=",
+        "owner": "shaoyanji",
+        "repo": "nur-repo",
+        "rev": "dc707ccd52c9b58c0691750c8d878f56b21d6c56",
+        "type": "github"
+      },
+      "original": {
+        "owner": "shaoyanji",
+        "repo": "nur-repo",
+        "type": "github"
+      }
+    },
     "root": {
       "inputs": {
         "bountystash": "bountystash",
@@ -1060,6 +1080,7 @@
         "nixpkgs-nvidia": "nixpkgs-nvidia",
         "nixpkgs-stable": "nixpkgs-stable",
         "nixpkgs-unstable": "nixpkgs-unstable",
+        "nur-repo": "nur-repo",
         "sops-nix": "sops-nix",
         "zen-browser": "zen-browser"
       }

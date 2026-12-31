@@ -82,6 +82,7 @@
   # Leaf-name → module set. Deleted leaves never return as unimported files:
   # modules-dead owns dsh-launcher/reasonix, checks:zed-mcp:chain zed-mcp.
   aiFeatures = {
+    a2a-worker = [self.modules."user.ai.a2a-worker"];
     aichat = [self.modules."user.ai.aichat"];
     antigravity-cli = [self.modules."user.ai.antigravity-cli"];
     skills = [self.modules."user.ai.skills"];

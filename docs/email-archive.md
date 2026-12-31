@@ -320,7 +320,7 @@ attachments under the archive's tree — why the unit runs as root with
   instead of overwriting, so a second pass only duplicates files.
 - **HTML is converted, not dropped.** A message whose only body part is
   `text/html` — most bulk mail — is run through **`html2markdown`**
-  (`modules/scripts/html2markdown.nix`, upstream Go CLI v2.5.2, `buildGoModule`)
+  (`pkgs/html2markdown` in the `shaoyanji/nur-repo` flake input, upstream Go CLI v2.5.2, `buildGoModule`)
   and the markdown is stored as `body_plain`. `--refill` revisits rows an older
   run stored without text.
 - **`thread_id` is the parent `In-Reply-To` id**, because Gmail's thread id is

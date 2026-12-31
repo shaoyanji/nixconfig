@@ -6,32 +6,7 @@
   ...
 }: let
   cfg = config.services."immich-amazon-import";
-  aphotos = pkgs.stdenvNoCC.mkDerivation {
-    pname = "aphotos";
-    version = "0.1.5";
-
-    src = pkgs.fetchurl {
-      url = "https://github.com/thedavidweng/amazon-photos/releases/download/v0.1.5/aphotos_0.1.5_linux_amd64.tar.gz";
-      hash = "sha256-FTRopEYItKeBI3U6+WX3BlC1S3n8dupxF0PkB2W7wrY=";
-    };
-
-    nativeBuildInputs = [pkgs.autoPatchelfHook];
-    buildInputs = [pkgs.stdenv.cc.cc.lib];
-
-    unpackPhase = "tar -xzf $src";
-    installPhase = ''
-      install -Dm755 aphotos $out/bin/aphotos
-    '';
-
-    meta = {
-      description = "Unofficial Amazon Photos CLI and SDK";
-      homepage = "https://github.com/thedavidweng/amazon-photos";
-      license = pkgs.lib.licenses.mit;
-      mainProgram = "aphotos";
-      platforms = ["x86_64-linux"];
-      sourceProvenance = [pkgs.lib.sourceTypes.binaryNativeCode];
-    };
-  };
+  inherit (pkgs) aphotos;
   stateDir = "/var/lib/${cfg.stateDirectory}";
 
   syncScript = pkgs.writeShellScript "immich-amazon-import" ''

@@ -39,6 +39,13 @@
   };
   inputs = {
     nixpkgs-stable.url = "github:NixOS/nixpkgs/nixos-26.11";
+    # Loose binary packages (simplex-chat, smp-server, html2markdown,
+    # gh-paradrop, npgsqlrest, aphotos, iventoy), applied as an overlay by
+    # flake/systems.nix and flake/module-sets.nix.
+    nur-repo = {
+      url = "github:shaoyanji/nur-repo";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     nixpkgs.follows = "nixpkgs-stable";
     nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
     # kernel+driver pin via `nvidiaPkgs` (flake/module-sets.nix): bump with
@@ -191,7 +198,7 @@
     projected = import ./flake/outputs.nix {
       inherit inputs self nixpkgs;
     };
-    systemsCtl = import ./flake/systems.nix {inherit nixpkgs;};
+    systemsCtl = import ./flake/systems.nix {inherit inputs nixpkgs;};
   in
     # The artifact namespaces are nested (`.#artifacts.docs`, `.#cli.ai.vox` and
     # their siblings), so they live in `legacyPackages`: the `packages` schema is

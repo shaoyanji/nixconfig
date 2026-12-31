@@ -20,7 +20,7 @@ encrypted chunks are uploaded as release assets into the private
 live in `keys.json` in the private `gh-paradrop-keys` repository. Nothing is uploaded in
 plaintext and the key never leaves `keys.json`.
 
-The binary is Nix-provided (`modules/scripts/gh-paradrop.nix`, wired into
+The binary is Nix-provided (`pkgs/gh-paradrop` in the `shaoyanji/nur-repo` flake input, wired into
 `programs.gh.extensions` in `modules/env.nix`); there is nothing to install.
 
 ## When to use
@@ -81,4 +81,4 @@ gh paradrop rm pd-20261224-abc123 --dry-run
 - `pull` verifies the whole-file sha256 and each chunk's sha256 before renaming
   the output into place; a mismatch is a hard failure and leaves no partial file.
 
-Truth: `modules/scripts/gh-paradrop.nix` (the CLI package) and `modules/env.nix` (the `programs.gh.extensions` wiring); this page is the procedure.
+Truth: `pkgs/gh-paradrop` in the `shaoyanji/nur-repo` input (the CLI package) and `modules/env.nix` (the `programs.gh.extensions` wiring); this page is the procedure.

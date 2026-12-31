@@ -13,7 +13,7 @@
   # node and another is not a module, it is a hop — and a hop is what makes a grep lie about what
   # exists. Systems, overlays and the package set live in flake/systems.nix because `flake.nix` needs
   # them too: flake-parts' `systems` option drives `perSystem`, where the dev shells are now built.
-  systemsCtl = import ./systems.nix {inherit nixpkgs;};
+  systemsCtl = import ./systems.nix {inherit inputs nixpkgs;};
   inherit (systemsCtl) systems pkgsFor;
 
   # The assembler is bound to a nixpkgs at construction time, so a host that

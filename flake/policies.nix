@@ -834,16 +834,46 @@
 
   # flake/policies.nix#side-effect-tasks-source-the-gate / scripts/task/lib/agent-gate.sh
   gatedTasks = [
-    {file = "taskfiles/infra.yml"; task = "infra:wol:eisen";}
-    {file = "taskfiles/infra.yml"; task = "infra:wol:host:eisen";}
-    {file = "taskfiles/infra.yml"; task = "infra:deploy:host:netbook";}
-    {file = "taskfiles/infra.yml"; task = "infra:apply:host:netbook";}
-    {file = "taskfiles/infra.yml"; task = "infra:apply:fleet";}
-    {file = "taskfiles/dev.yml"; task = "dev:qmd:sync:eisen";}
-    {file = "taskfiles/burgernas.yml"; task = "burgernas:wol";}
-    {file = "taskfiles/burgernas.yml"; task = "burgernas:poweroff";}
-    {file = "taskfiles/instabox.yml"; task = "instabox:suspend";}
-    {file = "taskfiles/instabox.yml"; task = "instabox:wake";}
+    {
+      file = "taskfiles/infra.yml";
+      task = "infra:wol:eisen";
+    }
+    {
+      file = "taskfiles/infra.yml";
+      task = "infra:wol:host:eisen";
+    }
+    {
+      file = "taskfiles/infra.yml";
+      task = "infra:deploy:host:netbook";
+    }
+    {
+      file = "taskfiles/infra.yml";
+      task = "infra:apply:host:netbook";
+    }
+    {
+      file = "taskfiles/infra.yml";
+      task = "infra:apply:fleet";
+    }
+    {
+      file = "taskfiles/dev.yml";
+      task = "dev:qmd:sync:eisen";
+    }
+    {
+      file = "taskfiles/burgernas.yml";
+      task = "burgernas:wol";
+    }
+    {
+      file = "taskfiles/burgernas.yml";
+      task = "burgernas:poweroff";
+    }
+    {
+      file = "taskfiles/instabox.yml";
+      task = "instabox:suspend";
+    }
+    {
+      file = "taskfiles/instabox.yml";
+      task = "instabox:wake";
+    }
   ];
   isTaskKey = l: lib.hasPrefix "  " l && !(lib.hasPrefix "   " l) && !(lib.hasPrefix "  #" l);
   taskBlock = file: task:

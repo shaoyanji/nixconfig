@@ -1,9 +1,5 @@
 # iventoy — PXE boot server for the /Volumes/data/isos collection.
-{
-  pkgs,
-  lib,
-  ...
-}: let
+{pkgs, ...}: let
   inherit (pkgs) iventoy;
 
   # Refresh program files from the store on every start while preserving the

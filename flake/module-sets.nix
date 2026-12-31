@@ -73,7 +73,7 @@
       # answers instead of a source build.
       {
         nixpkgs.overlays = [
-          (import self.nixFiles.overlays."simplex-chat.nix")
+          inputs.nur-repo.overlays.default
           (import self.nixFiles.overlays."molly-brown.nix")
           (import self.nixFiles.overlays."age-plugin-tpm-unbroken.nix")
           (final: _prev: {

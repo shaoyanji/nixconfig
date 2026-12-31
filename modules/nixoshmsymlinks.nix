@@ -17,6 +17,22 @@
   # symlinks that resolve to nothing. That is the declared category, not a name list.
   hasNas = (invHost.category or "") != "cloud";
   cfg = config.nixoshmsymlinks;
+  nasLinks = {
+    "vaults/personal" = "${nixNAS}/Obsidian-Git-Sync";
+    "vaults/work" = "${nixNAS}/work";
+    "Documents/nixconfig" = "${nixNAS}/nixconfig";
+    "Documents/jobby" = "${nixNAS}/jobby";
+    "Documents/docs" = "${nixNAS}/documents";
+    "Documents/books" = "${nixNAS}/books";
+    "Downloads/downloads" = "${nixNAS}/downloads";
+    "Downloads/storage" = "${nixNAS}/storage";
+    "Applications/appimages" = "${nixNAS}/appimages";
+    "Music/muzik" = "${nixNAS}/music";
+    "Pictures/pictures" = "${nixNAS}/pics";
+    "Videos/videos" = "${nixNAS}/video";
+    "Libation/Books" = "${nixNAS}/audiobooks/Books";
+    ".ollama/models" = "${nixNAS}/ollama";
+  };
 in {
   options.nixoshmsymlinks = {
     enable =
@@ -29,22 +45,13 @@ in {
   config = lib.mkIf cfg.enable {
     home = {
       packages = [];
-      file = {
-        "vaults/personal".source = config.lib.file.mkOutOfStoreSymlink "${nixNAS}/Obsidian-Git-Sync";
-        "vaults/work".source = config.lib.file.mkOutOfStoreSymlink "${nixNAS}/work";
-        "Documents/nixconfig".source = config.lib.file.mkOutOfStoreSymlink "${nixNAS}/nixconfig";
-        "Documents/jobby".source = config.lib.file.mkOutOfStoreSymlink "${nixNAS}/jobby";
-        "Documents/docs".source = config.lib.file.mkOutOfStoreSymlink "${nixNAS}/documents";
-        "Documents/books".source = config.lib.file.mkOutOfStoreSymlink "${nixNAS}/books";
-        "Downloads/downloads".source = config.lib.file.mkOutOfStoreSymlink "${nixNAS}/downloads";
-        "Downloads/storage".source = config.lib.file.mkOutOfStoreSymlink "${nixNAS}/storage";
-        "Applications/appimages".source = config.lib.file.mkOutOfStoreSymlink "${nixNAS}/appimages";
-        "Music/muzik".source = config.lib.file.mkOutOfStoreSymlink "${nixNAS}/music";
-        "Pictures/pictures".source = config.lib.file.mkOutOfStoreSymlink "${nixNAS}/pics";
-        "Videos/videos".source = config.lib.file.mkOutOfStoreSymlink "${nixNAS}/video";
-        "Libation/Books".source = config.lib.file.mkOutOfStoreSymlink "${nixNAS}/audiobooks/Books";
-        ".ollama/models".source = config.lib.file.mkOutOfStoreSymlink "${nixNAS}/ollama";
-      };
+      activation.nixNasSymlinks = lib.hm.dag.entryAfter ["linkGeneration"] (
+        lib.concatStringsSep "\n" (lib.mapAttrsToList (rel: target: ''
+            run mkdir -p "$HOME/${builtins.dirOf rel}"
+            run ln -sfn "${target}" "$HOME/${rel}"
+          '')
+          nasLinks)
+      );
       sessionPath =
         lib.optionals pkgs.stdenv.hostPlatform.isAarch64 [
         ]

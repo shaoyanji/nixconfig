@@ -1,7 +1,6 @@
 # niri: compositor package, keybinds, portals and the spawn targets (kitty, fuzzel).
 {
   pkgs,
-  config,
   lib,
   ...
 }:
@@ -85,10 +84,11 @@ lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
 
   # Unified Kando menu config: symlinked out-of-store directly to the nixconfig
   # repository so in-GUI menu edits sync across all DMS devices via git.
-  xdg.configFile."kando/menus.json".source =
-    config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/Documents/nixconfig/modules/config/kando/menus.json";
-  xdg.configFile."kando/menu.json".source =
-    config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/Documents/nixconfig/modules/config/kando/menus.json";
+  home.activation.kandoMenuSymlinks = lib.hm.dag.entryAfter ["linkGeneration"] ''
+    run mkdir -p "$HOME/.config/kando"
+    run ln -sfn "$HOME/Documents/nixconfig/modules/config/kando/menus.json" "$HOME/.config/kando/menus.json"
+    run ln -sfn "$HOME/Documents/nixconfig/modules/config/kando/menus.json" "$HOME/.config/kando/menu.json"
+  '';
 
   xdg.configFile."DankMaterialShell/plugins/Sentinel/plugin.json".text = ''
     {
@@ -476,7 +476,6 @@ lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
 
   home.packages = with pkgs; [
     xwayland-satellite
-    swaybg
     kando
     catppuccin-kde
     catppuccin-kvantum

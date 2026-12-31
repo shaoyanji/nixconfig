@@ -8,6 +8,15 @@
 # taking the diff (nothing else changed). Next hermes that bumps the schema:
 # `cp config.yaml /tmp/hh/config.yaml && HERMES_HOME=/tmp/hh hermes doctor
 # --fix && diff -u config.yaml /tmp/hh/config.yaml`.
+#
+# This file is SEEDED to ~/.hermes/config.yaml as a copy, not linked (see
+# modules/user/ai/hermes-user.nix, hermesPersonaSymlinks). The seed runs only
+# when the live file is missing or a symlink, so an edit here does not reach a
+# host that already has a regular file. Hermes itself (the gateway, the
+# `_config_version` migrator, `hermes doctor --fix`) may also rewrite the live
+# copy. `task checks:hermes` compares approvals.deny and command_allowlist of
+# the live file against this one; the sync steps are in
+# docs/hermes-autonomy-runbook.md.
 terminal:
   backend: local
   timeout: 180
@@ -416,6 +425,7 @@ a2a_agents:
     auth:
       type: bearer
       token: ${A2A_PAIR_TOKEN_HOODY}
+    timeout: 30
 platform_toolsets:
   cli:
     - hermes-cli
@@ -423,6 +433,9 @@ platform_toolsets:
   telegram:
     - hermes-telegram
     - a2a
+  # Upstream has no per-peer toolsets (plugins/platforms/a2a/adapter.py, gateway/platforms/base.py toolsets_for_source).
+  # Inbound A2A turns get platform_toolsets.a2a for every trusted peer, so trust stays narrow.
+  # Inbound peers are frieren and delphi only; hoody-twin is outbound, workers return results via xs not A2A.
   a2a:
     - hermes-cli
     - a2a
@@ -464,6 +477,23 @@ _config_version: 59
 # (2026-11-22 18:54), and every stop then races the shutdown watchdog. Fleet
 # infra still restarts services through `task infra:*`, whose systemctl call is
 # a plain process rather than a gateway tool shell.
+#
+# Power, wake and deploy commands are operator-only (unauthorized night wakes of
+# eisen). The globs below are prefix matches, so `bash -c '...'` evades them.
+# command_allowlist entries PRE-APPROVE their pattern (no prompt). It used to
+# pre-approve four shell-wrapper patterns (-c/-lc flag, -e/-c flag, two
+# heredocs), which made that evasion silent, and the curl/wget secret-upload
+# pattern; those five were removed, so such a command now takes whatever path
+# Hermes gives an unlisted command (an approval prompt for a person; how a cron
+# or gateway turn with no one to answer behaves is not verified in this repo).
+# `delete in root path` and `execute_code` are legacy entries kept only pending
+# live `hermes approvals test` verification. scripts/task/lib/agent-gate.sh (TTY +
+# HERMES_SUPERVISED_CHILD + AGENT_SESSION + quiet hours) is the second barrier,
+# and the gated scripts carry the same check. The monthly qmd timer is exempt
+# through AGENT_GATE_UNIT=qmd-eisen-embed-sync in its unit Environment; an agent
+# could set that variable itself, hence the `*AGENT_GATE_UNIT=*` rule.
+# Same-user raw magic-packet senders need no script, so only these globs stop them.
+# Runbook: docs/hermes-autonomy-runbook.md
 approvals:
   deny:
     - systemctl --user restart hermes-gateway*
@@ -473,14 +503,29 @@ approvals:
     - systemctl stop hermes-gateway*
     - hermes gateway restart
     - hermes gateway stop
+    - task infra:wol*
+    - task -s infra:wol*
+    - task infra:deploy*
+    - task infra:apply*
+    - task infra:rebuild*
+    - task dev:qmd:sync:eisen*
+    - task burgernas:wol*
+    - task burgernas:poweroff*
+    - task instabox:suspend*
+    - task instabox:wake*
+    - wakeonlan*
+    - etherwake*
+    - ether-wake*
+    - bash scripts/task/qmd-eisen-embed-sync.sh*
+    - systemctl start qmd-eisen-embed-sync*
+    - nixos-rebuild*
+    - ssh * poweroff*
+    - ssh * shutdown*
+    - ssh * reboot*
+    - "*AGENT_GATE_UNIT=*"
 command_allowlist:
   - delete in root path
   - execute_code
-  - script execution via -e/-c flag
-  - script execution via heredoc
-  - shell command via -c/-lc flag
-  - shell execution via heredoc
-  - upload a secret or credential file via curl/wget (possible exfiltration)
 memory:
   write_approval: true
 voice:

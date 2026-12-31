@@ -1,6 +1,9 @@
 # The architectures, overlays and package set this flake fans out to, shared by
 # `flake.nix` (the flake-parts `systems` option) and `flake/outputs.nix`.
-{nixpkgs}: let
+{
+  inputs,
+  nixpkgs,
+}: let
   systems = {
     # No darwin entry: the one macOS machine is configuration-only and reachable
     # by name through `darwinConfigurations`; nothing else fans out to it.
@@ -11,7 +14,8 @@
   };
 
   overlays = [
-    (import ../overlays/simplex-chat.nix)
+    # simplex-chat, smp-server, html2markdown, gh-paradrop, npgsqlrest, aphotos, iventoy
+    inputs.nur-repo.overlays.default
     (import ../overlays/nvidia-persistenced-fix.nix)
     (import ../overlays/nushell-plugins-compat.nix)
     # molly-brown is newer than nixpkgs' 2023 snapshot (upstream has no tags)

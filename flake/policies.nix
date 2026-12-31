@@ -804,6 +804,10 @@
     if xs == [] || !(xs |> builtins.head |> pred)
     then []
     else [(xs |> builtins.head)] ++ (xs |> builtins.tail |> takeWhile pred);
+  dropWhile = pred: xs:
+    if xs == [] || !(xs |> builtins.head |> pred)
+    then xs
+    else xs |> builtins.tail |> dropWhile pred;
 
   trackedSubmissions =
     treeFiles
@@ -827,6 +831,76 @@
         (p |> read |> hasInfix "base-desktop-environment")
         && (p |> read |> hasInfix "programs.niri.enable = lib.mkForce false")
     );
+
+  # flake/policies.nix#side-effect-tasks-source-the-gate / scripts/task/lib/agent-gate.sh
+  gatedTasks = [
+    {
+      file = "taskfiles/infra.yml";
+      task = "infra:wol:eisen";
+    }
+    {
+      file = "taskfiles/infra.yml";
+      task = "infra:wol:host:eisen";
+    }
+    {
+      file = "taskfiles/infra.yml";
+      task = "infra:deploy:host:netbook";
+    }
+    {
+      file = "taskfiles/infra.yml";
+      task = "infra:apply:host:netbook";
+    }
+    {
+      file = "taskfiles/infra.yml";
+      task = "infra:apply:fleet";
+    }
+    {
+      file = "taskfiles/dev.yml";
+      task = "dev:qmd:sync:eisen";
+    }
+    {
+      file = "taskfiles/burgernas.yml";
+      task = "burgernas:wol";
+    }
+    {
+      file = "taskfiles/burgernas.yml";
+      task = "burgernas:poweroff";
+    }
+    {
+      file = "taskfiles/instabox.yml";
+      task = "instabox:suspend";
+    }
+    {
+      file = "taskfiles/instabox.yml";
+      task = "instabox:wake";
+    }
+  ];
+  isTaskKey = l: lib.hasPrefix "  " l && !(lib.hasPrefix "   " l) && !(lib.hasPrefix "  #" l);
+  taskBlock = file: task:
+    linesOf file
+    |> dropWhile (l: l != "  ${task}:")
+    |> lib.drop 1
+    |> takeWhile (l: !(isTaskKey l));
+  isGateCmd = task: l: let
+    t = l |> lib.trim;
+    call = "bash scripts/task/lib/agent-gate.sh ${task} ";
+  in
+    (lib.hasPrefix "- ${call}" t) || (lib.hasPrefix "*) ${call}" t);
+  ungatedTasks =
+    gatedTasks
+    |> builtins.filter (g: !(taskBlock g.file g.task |> lib.any (isGateCmd g.task)))
+    |> map (g: "${g.file}:${g.task}");
+
+  # flake/policies.nix#agents-never-told-to-wake
+  wakeAdviceExempt = ["scripts/task/hermes-check.sh" "modules/user/ai/hermes-persona/config.yaml"];
+  agentReadRoots = [".agents/skills/" "modules/user/ai/hermes-persona/" "scripts/task/"];
+  agentReadExts = [".md" ".sh" ".yaml" ".yml" ".json" ".txt" ".py" ".toml" ".tsv"];
+  isAgentRead = r:
+    lib.any (d: lib.hasPrefix d r) agentReadRoots
+    && lib.any (e: lib.hasSuffix e r) agentReadExts
+    && !(builtins.elem r wakeAdviceExempt);
+  agentReadFiles = treeFiles |> map rel |> builtins.filter isAgentRead;
+  wakeAdvice = agentReadFiles |> builtins.filter (r: has r "infra:wol");
 
   policies = {
     desktop-fork-not-disable = {
@@ -1688,6 +1762,20 @@
       proof = "lib/aki-site.nix reads ./site/style.css, ./site/aki.js, ./site/kg.js";
       holds = has "lib/aki-site.nix" "./site/style.css" && has "lib/aki-site.nix" "./site/aki.js" && has "lib/aki-site.nix" "./site/kg.js";
       detail = "an inlined asset would drop the readFile and with it reviewable, checkable source";
+    };
+
+    side-effect-tasks-source-the-gate = {
+      rule = "Each task in the fixed `gatedTasks` list (the wake, power-off and netbook/fleet deploy tasks: `infra:wol:eisen`, `infra:wol:host:eisen`, `infra:deploy:host:netbook`, `infra:apply:host:netbook`, `infra:apply:fleet`, `dev:qmd:sync:eisen`, `burgernas:wol`, `burgernas:poweroff`, `instabox:suspend`, `instabox:wake`) runs `scripts/task/lib/agent-gate.sh` as a cmd line naming itself. A power task not in the list is not covered until it is added. The wildcard `infra:deploy:host:*`, `infra:apply:host:*` and `infra:rebuild:*` are deliberately not gated: `infra:job:start` runs them with stdout and stderr piped to `tee`, which the gate reads as an agent, so gating them would break the operator's detached deploy; hermes deny globs are their only barrier. The gate refuses without a TTY, under `HERMES_SUPERVISED_CHILD` (exported by the hermes gateway unit, so every gateway, cron and A2A tool shell carries it), under `AGENT_SESSION` (the pane marker `scripts/task/panes-rebuild.sh`, freebuff-headless, freebuff-remote and agy-subagent export, so a pane agent with a pty is refused) and during quiet hours 02:30-05:30 (`AGENT_GATE_QUIET_OK=1` overrides the clock only). The scripts the tasks call gate themselves (`qmd-eisen-embed-sync.sh` through an inlined copy of the check, `deploy-netbook.sh` and `instabox.sh suspend` through the lib), so a direct `bash scripts/task/...` call is covered. The monthly `qmd-eisen-embed-sync` timer is exempt only through `AGENT_GATE_UNIT=qmd-eisen-embed-sync` in its unit Environment, honored while `AGENT_SESSION` and `HERMES_SUPERVISED_CHILD` are unset; an agent could set that variable itself, so hermes `approvals.deny` carries `*AGENT_GATE_UNIT=*`. A same-user raw magic-packet sender needs no script and no script guard stops it. A deleted gate line is how an agent wakes the gaming PC at night again; the runbook is docs/hermes-autonomy-runbook.md.";
+      proof = "taskfiles/{infra,dev,burgernas,instabox}.yml task blocks for the gated list reference lib/agent-gate.sh · tests/agent-gate/run.sh";
+      holds = ungatedTasks == [];
+      detail = "gated tasks without the gate: ${ungatedTasks |> lib.concatStringsSep ", "}";
+    };
+
+    agents-never-told-to-wake = {
+      rule = "Nothing an agent reads (skills, the hermes persona, task scripts) names `infra:wol`. An agent that finds eisen off reports it and asks the operator; a hint that names the wake task is an invitation to run it. Taskfiles and docs/ are human-facing and may name it. The runbook is docs/hermes-autonomy-runbook.md.";
+      proof = ".agents/skills/** · modules/user/ai/hermes-persona/* (except config.yaml, which declares the deny rule) · scripts/task/** (except hermes-check.sh, which asserts it) contain no `infra:wol`";
+      holds = wakeAdvice == [];
+      detail = "files that advertise the wake task to an agent: ${wakeAdvice |> lib.concatStringsSep ", "}";
     };
   };
 

@@ -12,6 +12,7 @@
   };
 
   preamble = root + "/docs/agent-context/HOME-PREAMBLE.md" |> builtins.readFile;
+  workerPreamble = root + "/docs/agent-context/WORKER-PREAMBLE.md" |> builtins.readFile;
 
   bullets = xs: xs |> lib.concatMapStringsSep "\n" (x: "- ${x}");
   line = label: v: lib.optionalString (v != "" && v != null) "- **${label}**: ${v}\n";
@@ -32,6 +33,7 @@
     net = h.network or {};
     p = h.persona or {};
     persona = personaFor host;
+    worker = builtins.elem (p.compute_tier or "") ["offload" "sandbox"] || (h.kind or "") == "external";
 
     hardware =
       line "Model" (hw.model or "")
@@ -80,12 +82,45 @@
 
     '';
 
+    taskFile = root + "/taskfiles/${host}.yml";
+    taskLines =
+      if builtins.pathExists taskFile
+      then taskFile |> builtins.readFile |> lib.splitString "\n"
+      else [];
+    entryPoints =
+      lib.range 0 (builtins.length taskLines - 1)
+      |> lib.concatMap (i: let
+        m = builtins.match "  (${host}:[A-Za-z0-9:_-]+):" (builtins.elemAt taskLines i);
+        d =
+          if i + 1 < builtins.length taskLines
+          then builtins.match "    desc: (.*)" (builtins.elemAt taskLines (i + 1))
+          else null;
+      in
+        lib.optional (m != null) "`task ${builtins.head m}`${lib.optionalString (d != null) " - ${builtins.head d}"}");
+    entryPointsText =
+      if !worker || entryPoints == []
+      then ""
+      else "\n## Entry points\n\n" + bullets entryPoints + "\n";
+
+    notHere =
+      lib.optional ((h.system_type or "") == "non-nix") "Nix: not installed, so no `nix` commands."
+      ++ lib.optional ((h.kind or "") == "external") "Flake management: not flake-managed, so no `nixos-rebuild` or `home-manager switch` target."
+      ++ lib.optional (!(net.tailscale or false)) "Tailnet: not joined.";
+    notHereText =
+      if !worker || notHere == []
+      then ""
+      else "\n## Not on this host\n\n" + bullets notHere + "\n";
+
     notes =
       if (h.notes or []) == []
       then ""
       else "\n## Notes\n\n" + (h.notes |> bullets) + "\n";
   in ''
-    ${resourceAlert}${preamble}
+    ${resourceAlert}${
+      if worker
+      then workerPreamble
+      else preamble
+    }
     ---
 
     # Host: ${host} (${badges.${h.status or "preserved"} or (h.status or "unknown")} · `${h.kind or "unknown"}` · `${h.arch or "unknown"}` · `${p.compute_tier or "unclassified"}`)
@@ -97,7 +132,7 @@
     ${hardware}${network}
     ## Allowed Workloads
     ${tasks}
-    ${constraints}${notes}
+    ${constraints}${entryPointsText}${notHereText}${notes}
     ---
 
     ${persona}

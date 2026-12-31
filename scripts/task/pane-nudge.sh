@@ -11,7 +11,7 @@
 #          CLAIM=<path> ACTION=<one-line>
 # Exit: 0 sent · 1 tmux/target problem · 2 bad input.
 #
-# Mechanics follow tmux-pane-driving: C-u clears a half-typed input, then a
+# Mechanics follow .agents/skills/tmux-panes: C-u clears a half-typed input, then a
 # named buffer + paste-buffer + one Enter — never send-keys for the text itself.
 # No Escape: it aborts a worker's running turn in a TUI, and in a readline pane
 # it leaves a pending meta prefix that swallows the paste's first character.

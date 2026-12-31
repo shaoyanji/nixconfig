@@ -30,7 +30,6 @@
     if pkgs.stdenv.hostPlatform.system == "x86_64-linux"
     then (self.legacyPackages.${pkgs.stdenv.hostPlatform.system} or {}).cli.ai.gemini-api or null
     else null;
-  ghParadrop = import self.modules."scripts.gh-paradrop" {inherit pkgs;};
 in {
   imports = [
     self.modules."nixoshmsymlinks"
@@ -75,7 +74,7 @@ in {
         gh-notify
         gh-markdown-preview
         gh-skyline
-        ghParadrop
+        pkgs.gh-paradrop
       ];
       settings = {
         git_protocol = "ssh";

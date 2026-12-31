@@ -1,6 +1,6 @@
 ---
 name: calendar
-description: "Google → vdirsyncer → khal → notification. scripts/calendar-auth.sh fetch pulls a live OAuth token from a fleet peer (one shot, no browser); consent is the fallback. Covers the token gate and DMS toasts."
+description: "Pick me when calendar sync or its OAuth token gate breaks: Google to vdirsyncer to khal to notification. scripts/calendar-auth.sh fetch pulls a live token from a fleet peer in one shot; consent is the fallback."
 version: 0.3.0
 author: Shaoyan Ji (shaoyanji), Hermes Agent
 license: MIT

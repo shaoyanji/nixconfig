@@ -187,7 +187,13 @@ jobs:
           name: shaoyanji
           authToken: "${{ secrets.CACHIX_AUTH_TOKEN }}"
           useDaemon: false
-          installCommand: nix profile install nixpkgs#cachix
+          installCommand: |
+            for n in 1 2 3; do
+              nix profile install nixpkgs#cachix && exit 0
+              echo "cachix install attempt $n of 3 failed" >&2
+              sleep $((n * 15))
+            done
+            exit 1
 
       # The build IS the gate: `site-links.sh` runs twice inside this derivation.
       # A failure names the page and the target, so the job log is the report.
@@ -321,6 +327,8 @@ jobs:
     # class, so the missing trusted-public-keys line is the fix and this budget
     # stays at the value it was measured for (`docs/issue-classes.md`).
     timeout-minutes: 60
+    # The deploy-ref job reads each leg's conclusion by this name.
+    name: build-machines (${{ matrix.host }})
     strategy:
       fail-fast: false
       matrix: ${{ fromJson(needs.plan.outputs.matrix) }}
@@ -408,7 +416,13 @@ jobs:
           name: shaoyanji
           authToken: "${{ secrets.CACHIX_AUTH_TOKEN }}"
           useDaemon: false
-          installCommand: nix profile install nixpkgs#cachix
+          installCommand: |
+            for n in 1 2 3; do
+              nix profile install nixpkgs#cachix && exit 0
+              echo "cachix install attempt $n of 3 failed" >&2
+              sleep $((n * 15))
+            done
+            exit 1
 
       # Every artifact the host needs to be substitutable — for an embedded host
       # that includes `sdImage`, whose Raspberry Pi kernel is not on
@@ -433,8 +447,10 @@ jobs:
       # `?submodules=1`.
       - env:
           DRV_DIAGNOSTICS: ${{ inputs.drv_diagnostics }}
+          MATRIX_HOST: ${{ matrix.host }}
         run: |
           set -euo pipefail
+          log="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/nix-build.log"
           # The same key set as extra_nix_config, repeated on the command that
           # matters: cachix/cachix-action@v14 writes nix.conf after this file, and
           # whichever trusted-public-keys line Nix reads last is the only one it
@@ -447,7 +463,20 @@ jobs:
               echo "drv-checkout: $(nix eval --raw ".#${attr}.drvPath" 2>/dev/null || echo eval-failed)"
               echo "drv-tarball: $(nix eval --raw "${ref}#${attr}.drvPath" 2>/dev/null || echo eval-failed)"
             fi
-            nix build -L --option trusted-public-keys "$keys" "${ref}#${attr}"
+            if ! nix build -L --option trusted-public-keys "$keys" "${ref}#${attr}" 2>&1 | tee "$log"; then
+              echo "::endgroup::"
+              first=$(grep -m1 -E 'error:' "$log" | tr -d '\r' | cut -c1-300 || true)
+              nixerr=$(grep -m1 -E '^error:' "$log" | tr -d '\r' | cut -c1-300 || true)
+              echo "::error title=${MATRIX_HOST} build failed::${first:-no error line}"
+              {
+                echo "### ${MATRIX_HOST}: ${attr} failed"
+                echo '```'
+                echo "first error: ${first:-none}"
+                echo "nix:         ${nixerr:-none}"
+                echo '```'
+              } >>"$GITHUB_STEP_SUMMARY"
+              exit 1
+            fi
             echo "::endgroup::"
           done
 
@@ -478,58 +507,79 @@ jobs:
         run: nix build -L .?submodules=1#hostChecks.${{ matrix.arch }}.${{ matrix.host }}
 
 
-  publish-delphi-ref:
+  # One last-known-good ref per host: `deploy-<host>` advances to this commit
+  # only when that host's own build-machines leg concluded `success`, so a host
+  # that follows its ref never sees a commit CI did not prove for it. A red leg
+  # holds its ref and leaves every other host's ref free to move. Why:
+  # docs/ci-pipeline.md
+  publish-deploy-refs:
     needs: [plan, build-machines]
     if: >-
+      always() &&
       github.ref == 'refs/heads/main' &&
       needs.plan.outputs.has_machines == 'true' &&
-      contains(needs.plan.outputs.affected_hosts, 'delphi')
+      (needs.build-machines.result == 'success' || needs.build-machines.result == 'failure')
     permissions:
       contents: write
+      actions: read
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     env:
       CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
     steps:
-      - name: Advance deploy-delphi after the cache push
+      - name: Advance deploy-<host> for every host whose leg succeeded
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
           SHA: ${{ github.sha }}
+          RUN_ID: ${{ github.run_id }}
+          MATRIX: ${{ needs.plan.outputs.matrix }}
         run: |
           set -euo pipefail
           if [ -z "$CACHIX_AUTH_TOKEN" ]; then
-            echo "::error::CACHIX_AUTH_TOKEN is absent; deploy-delphi must not advance to an unwarmed closure"
+            echo "::error::CACHIX_AUTH_TOKEN is absent; a deploy ref must not advance to an unwarmed closure"
             exit 1
           fi
-          auth_header="Authorization: Bearer ${GITHUB_TOKEN}"
-          api="https://api.github.com/repos/${REPO}/git/refs/heads/deploy-delphi"
-          exists=$(curl -sS -o /tmp/deploy-delphi-ref-before.json -w '%{http_code}' \
-            -H "$auth_header" \
-            -H 'Accept: application/vnd.github+json' \
-            -H 'X-GitHub-Api-Version: 2022-11-28' \
-            "$api")
-          if [ "$exists" = "404" ]; then
-            method=POST
-            url="https://api.github.com/repos/${REPO}/git/refs"
-            body=$(jq -cn --arg sha "$SHA" '{ref: "refs/heads/deploy-delphi", sha: $sha}')
-          else
-            method=PATCH
-            url="$api"
-            body=$(jq -cn --arg sha "$SHA" '{sha: $sha, force: false}')
-          fi
-          status=$(curl -sS -o /tmp/deploy-delphi-ref.json -w '%{http_code}' \
-            -X "$method" \
-            -H "$auth_header" \
-            -H 'Accept: application/vnd.github+json' \
-            -H 'X-GitHub-Api-Version: 2022-11-28' \
-            -d "$body" \
-            "$url")
-          cat /tmp/deploy-delphi-ref.json
-          case "$status" in
-            200|201) ;;
-            *) echo "::error::could not advance deploy-delphi (HTTP $status)"; exit 1 ;;
-          esac
+          hdr=(-H "Authorization: Bearer ${GITHUB_TOKEN}" -H 'Accept: application/vnd.github+json' -H 'X-GitHub-Api-Version: 2022-11-28')
+          # needs.build-machines is finished here, post-job cachix push included,
+          # so a leg's conclusion is its final one.
+          curl -fsS "${hdr[@]}" -o /tmp/jobs.json \
+            "https://api.github.com/repos/${REPO}/actions/runs/${RUN_ID}/jobs?per_page=100"
+          failed=0
+          {
+            echo "### deploy refs at ${SHA:0:12}"
+            echo "| host | leg | ref |"
+            echo "| --- | --- | --- |"
+          } >>"$GITHUB_STEP_SUMMARY"
+          for h in $(jq -r '.include[] | select(.kind == "nixos") | .host' <<<"$MATRIX"); do
+            leg=$(jq -r --arg n "build-machines ($h)" '[.jobs[] | select(.name == $n)][0].conclusion // "missing"' /tmp/jobs.json)
+            if [ "$leg" != "success" ]; then
+              echo "::warning title=deploy-$h held::build leg concluded '$leg'; deploy-$h stays at its last proven commit"
+              echo "| $h | $leg | held |" >>"$GITHUB_STEP_SUMMARY"
+              continue
+            fi
+            api="https://api.github.com/repos/${REPO}/git/refs/heads/deploy-$h"
+            code=$(curl -sS -o /dev/null -w '%{http_code}' "${hdr[@]}" "$api")
+            if [ "$code" = "404" ]; then
+              method=POST
+              url="https://api.github.com/repos/${REPO}/git/refs"
+              body=$(jq -cn --arg ref "refs/heads/deploy-$h" --arg sha "$SHA" '{ref: $ref, sha: $sha}')
+            else
+              method=PATCH
+              url="$api"
+              body=$(jq -cn --arg sha "$SHA" '{sha: $sha, force: false}')
+            fi
+            status=$(curl -sS -o /tmp/ref.json -w '%{http_code}' -X "$method" "${hdr[@]}" -d "$body" "$url")
+            case "$status" in
+              200|201) echo "| $h | success | advanced |" >>"$GITHUB_STEP_SUMMARY" ;;
+              *)
+                echo "::error title=deploy-$h not advanced::HTTP $status $(head -c 300 /tmp/ref.json)"
+                echo "| $h | success | HTTP $status |" >>"$GITHUB_STEP_SUMMARY"
+                failed=1
+                ;;
+            esac
+          done
+          exit "$failed"
 
 
   # Boot the host's REAL module graph before a services change can be trusted.
@@ -626,7 +676,13 @@ jobs:
           name: shaoyanji
           authToken: "${{ secrets.CACHIX_AUTH_TOKEN }}"
           useDaemon: false
-          installCommand: nix profile install nixpkgs#cachix
+          installCommand: |
+            for n in 1 2 3; do
+              nix profile install nixpkgs#cachix && exit 0
+              echo "cachix install attempt $n of 3 failed" >&2
+              sleep $((n * 15))
+            done
+            exit 1
 
       - name: Boot to stage-2 (no stage-1 handoff = failure)
         if: matrix.kind == 'nixos'

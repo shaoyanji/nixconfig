@@ -108,7 +108,7 @@ Eisen's existing service is the constraint, not Pi:
   DFlash2 speculative decode, ~5.75 of 8 GiB VRAM);
 - cold load 2–3 min (21 GiB GGUF), `/v1/models` does **not** load weights;
 - the gaming guard stops llama-swap while a Steam game runs and restarts it after;
-- `task infra:wol:eisen` already exists for the cold-host path.
+- A cold host is woken by the operator (agents are refused by the agent gate); an agent that finds eisen off stops and asks.
 
 Three layers, no new daemon:
 
@@ -116,7 +116,7 @@ Three layers, no new daemon:
    LAN URL, tailnet URL) into a store path, and point `PI_CODING_AGENT_DIR` at it, so
    the endpoint can never drift from the server it names.
 2. **Control** — one `pi-eisen` shim: probe `/v1/models` (1 s) → else
-   `task infra:wol:eisen` + poll → `max_tokens: 1` completion to force the load →
+   operator-run wake (`pi-eisen` calls `infra:wol:eisen`, which refuses agents) + poll → `max_tokens: 1` completion to force the load →
    `exec pi`. Per session, never per request.
 3. **Lifecycle** — none. llama-swap idles the model out; a gaming desktop must never
    be auto-slept by an agent harness.

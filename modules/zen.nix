@@ -10,6 +10,18 @@
     inputs.zen-browser.homeModules.beta
   ];
 
+  home.activation.zenSessionsGuard =
+    lib.mkIf (
+      pkgs.stdenv.hostPlatform.isLinux && config.programs.zen-browser.enable
+    ) (lib.hm.dag.entryBefore ["checkLinkTargets"] ''
+      for f in "$HOME"/.config/zen/*/zen-sessions.jsonlz4; do
+        [ -f "$f" ] || continue
+        if [ "$(head -c 7 "$f" 2>/dev/null)" != "mozLz40" ]; then
+          run rm -f "$f"
+        fi
+      done
+    '');
+
   # Zen expects profiles under ~/.zen on Linux, but the flake's Home Manager
   # module populates ~/.config/zen. Mirror the out-of-store symlink pattern
   # from nixoshmsymlinks.nix so all hosts resolve profiles consistently.

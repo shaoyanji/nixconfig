@@ -20,6 +20,7 @@ concurrency:
 jobs:
   upgrade-pins:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -40,9 +41,23 @@ jobs:
             experimental-features = nix-command flakes pipe-operators
 
       - name: Update root flake inputs and transitive pins
+        # A flake fetch is a download: runs of 2026-12-25 and 2026-12-27 died on
+        # "cannot read file from tarball: Truncated tar archive detected". A failed
+        # update leaves flake.lock untouched, so retrying the same command is safe.
         run: |
-          nix flake update
-          nix flake update impermanence/nixpkgs dms/dank-qml-common 2>/dev/null || true
+          retry() {
+            local n
+            for n in 1 2 3; do
+              "$@" && return 0
+              echo "attempt $n of 3 failed: $*" >&2
+              [ "$n" -lt 3 ] && sleep $((n * 20))
+            done
+            return 1
+          }
+          retry nix flake update
+          # Best effort: the transitive pins are a bonus, but say so when they fail.
+          retry nix flake update impermanence/nixpkgs dms/dank-qml-common \
+            || echo "::warning::transitive pin update failed after 3 attempts"
 
       - name: Check for lockfile changes
         id: diff
@@ -68,9 +83,16 @@ jobs:
           # already uses can.
           token: ${{ secrets.GH_PAT }}
           branch: chore/auto-upgrade-pins
-          commit-message: 'chore(flake): auto-upgrade flake inputs and pins'
-          title: 'chore(flake): auto-upgrade flake inputs and pins'
+          # `[ci all]` makes nixcachix.yml build every CI-eligible active host for this
+          # bump, not one anchor per runner shape: an upstream break in a host the anchor
+          # does not cover (fern, poseidon) fails here, not on the host. The squash title
+          # carries it to main, where the builds are cache hits and advance deploy-<host>.
+          commit-message: 'chore(flake): auto-upgrade flake inputs and pins [ci all]'
+          title: 'chore(flake): auto-upgrade flake inputs and pins [ci all]'
           body: |
             Automated daily flake & transitive pin upgrade.
-            Merging triggers `nixcachix.yml` to build and cache updated host closures and modules.
+            This PR's CI builds every CI-eligible active host (`[ci all]`). Merge only when
+            every `build-machines (<host>)` leg is green; a red leg names its first error line
+            in the job summary. Merging to main advances `deploy-<host>` for each green host
+            (docs/ci-pipeline.md).
           delete-branch: true

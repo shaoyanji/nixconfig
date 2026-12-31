@@ -81,14 +81,14 @@ SHARED_NIX_PATTERNS = [
 ]
 
 # Markdown compiled straight into host closures (lib/home-agents.nix reads
-# hermes-persona/AGENTS.md and HOME-PREAMBLE.md; hermes-user.nix packages
+# hermes-persona/AGENTS.md and the *-PREAMBLE.md files; hermes-user.nix packages
 # hermes-persona/, personas/, and skills/). Checked before NON_BUILD_PATTERNS
 # so a persona edit advances deploy-delphi instead of reading as docs.
 PACKAGED_MD_PATTERNS = [
     r"^modules/user/ai/hermes-persona/.*\.md$",
     r"^modules/user/ai/personas/.*\.md$",
     r"^modules/user/ai/skills/.*\.md$",
-    r"^docs/agent-context/HOME-PREAMBLE\.md$",
+    r"^docs/agent-context/(HOME|WORKER)-PREAMBLE\.md$",
 ]
 
 

@@ -1,6 +1,6 @@
 ---
 name: jevdecide
-description: Jev decisions for hermes — TypeSafe Jev first, with openrouter, Laya and the in-repo scorer only as fallbacks; classify or choose with jev-decide, route a lane on calibrated probabilities, never let a model authorise an action.
+description: "Pick me when a decision needs calibrated probabilities: classify or choose with jev-decide (TypeSafe Jev first; openrouter, Laya and the in-repo scorer only as fallbacks), route a lane, never let a model authorise an action."
 version: 3.0.0
 author: Shaoyan Ji (shaoyanji), Hermes Agent
 license: MIT

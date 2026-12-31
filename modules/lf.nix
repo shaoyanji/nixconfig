@@ -143,7 +143,7 @@ in {
   # and the result cannot be substituted. A fixed-output derivation moves the
   # fetch to build time and keeps evaluation offline-safe.
   xdg.configFile."lf/icons".source = pkgs.fetchurl {
-    url = "https://raw.githubusercontent.com/gokcehan/lf/refs/heads/master/etc/icons.example";
+    url = "https://raw.githubusercontent.com/gokcehan/lf/6cabb0e8e43c8a374fcb1e0d4225141f478ce212/etc/icons.example";
     hash = "sha256:12cwy6kfa2wj7nzffaxn5bka21yjqa5sx38nzdhyg1dq0c6jnjkk";
   };
 

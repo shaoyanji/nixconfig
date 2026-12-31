@@ -67,6 +67,24 @@
     };
   };
 
+  unmanagedDeviceModule = {
+    options = {
+      name = str "";
+      ip = str "";
+      tags = strs;
+      note = str "";
+    };
+  };
+
+  tailnetModule = {
+    options = {
+      unmanaged = mkOption {
+        type = types.listOf (types.submodule unmanagedDeviceModule);
+        default = [];
+      };
+    };
+  };
+
   networkModule = {
     options = {
       lan_ip = str "";
@@ -90,6 +108,7 @@
       ssh_alias = str "";
       external_id = str "";
       tailscale_hostname = str "";
+      tailscale_tags = strs;
       # The fleet's tailnet suffix, declared only by hosts that publish links.
       tailnet_domain = str "";
       gemini_url = str "";
@@ -289,12 +308,17 @@
             type = types.submodule panesModule;
             default = {};
           };
+          tailnet = mkOption {
+            type = types.submodule tailnetModule;
+            default = {};
+          };
         };
         config = {
           metadata = raw.metadata or {};
           hosts = raw.hosts or {};
           repos = raw.repos or {};
           panes = raw.panes or {};
+          tailnet = raw.tailnet or {};
         };
       }
     ];
@@ -620,6 +644,24 @@
       hosts)
     (lib.mapAttrsToList
       (name: host: let
+        net = host.network;
+        badTags = net.tailscale_tags |> builtins.filter (t: !(lib.hasPrefix "tag:" t));
+      in
+        lib.optional (net.tailscale_tags != [] && !net.tailscale)
+        "hosts.${name}: network.tailscale_tags is set but network.tailscale is false"
+        ++ lib.optional (badTags != [])
+        "hosts.${name}: network.tailscale_tags entries must start with tag: (${builtins.concatStringsSep ", " badTags})")
+      hosts)
+    (let
+      rows = evaluated.config.tailnet.unmanaged;
+      rowNames = rows |> builtins.catAttrs "name";
+    in
+      lib.optional (builtins.any (r: r.name == "" || r.ip == "") rows)
+      "tailnet.unmanaged: every row needs a name and an ip"
+      ++ lib.optional (rowNames != lib.unique rowNames)
+      "tailnet.unmanaged: duplicate device name")
+    (lib.mapAttrsToList
+      (name: host: let
         svcs = host.software.services;
         names = svcs |> builtins.catAttrs "name";
         ports = svcs |> builtins.filter (s: s.port != null) |> builtins.catAttrs "port";
@@ -634,9 +676,11 @@
     paneIssues
   ];
 
+  tailnet = evaluated.config.tailnet;
+
   compiled = {
     metadata = metadata // declaredCounts;
-    inherit hosts derived repos panes;
+    inherit hosts derived repos panes tailnet;
   };
 in
   compiled
@@ -648,6 +692,7 @@ in
       repos
       derived
       issues
+      tailnet
       ;
     # True when the file is internally consistent. Checks assert this.
     ok = issues == [];

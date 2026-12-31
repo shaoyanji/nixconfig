@@ -1,6 +1,6 @@
 ---
 name: agent-browser
-description: "Headless Chrome automation via agent-browser CLI."
+description: "Pick me when a task needs a real headless Chrome session: open pages, snapshot the accessibility tree, click, fill and screenshot through the agent-browser CLI from llm-agents."
 version: 0.2.1
 author: Shaoyan Ji (shaoyanji), Hermes Agent
 license: MIT

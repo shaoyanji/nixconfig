@@ -660,6 +660,7 @@ tasks:
       kernel/initrd (exit 3), edited `/etc/nixos` (4), dead system bus after the
       switch (5; 6 = switch non-zero). Vars: TARGET=, STAGE=, ACTION=preflight.
     cmds:
+      - bash scripts/task/lib/agent-gate.sh infra:apply:host:netbook "task infra:apply:host:netbook"
       - bash scripts/task/deploy-netbook.sh
 
   infra:apply:host:*:
@@ -797,6 +798,7 @@ tasks:
       HOSTS: '{{.HOSTS | default .DERIVED}}'
       ACTION: '{{.ACTION | default "switch"}}'
     cmds:
+      - bash scripts/task/lib/agent-gate.sh infra:apply:fleet "task infra:apply:fleet"
       - |
         if [ -z "{{.HOSTS}}" ]; then
           echo "ERROR: no hosts to apply to — inventory.toml has no 'managed = true' host (or is unreadable)." >&2
@@ -811,16 +813,17 @@ tasks:
   infra:wol:eisen:
     desc: Wake Eisen (workstation) via Wake-on-LAN, address read from the compiled inventory
     summary: >
-      The MAC and the broadcast network are host facts, so they are read from
-      `.?submodules=1#inventory.hosts.eisen.network.{mac,lan_ip}` — compiled by
-      `lib/inventory.nix` from `inventory.toml`, which is the reflection. Nothing
-      is spelled twice here: a re-cased NIC edit is a data edit.
+      The MAC and broadcast network are read from
+      `.?submodules=1#inventory.hosts.eisen.network.{mac,lan_ip}` (compiled by
+      `lib/inventory.nix` from `inventory.toml`), so nothing is spelled twice.
 
       Exit 0 means the magic packets were handed to the kernel, NOT that the
-      machine answered — this task cannot know that. `infra:wol:eisen:online`
-      is the half that proves it booted; it asks the same question
-      `burgernas:online` does (a TCP connect on the LAN address).
+      machine answered; `infra:wol:eisen:online` proves it booted.
+
+      Operator-only: the first cmd is scripts/task/lib/agent-gate.sh
+      (docs/hermes-autonomy-runbook.md lists what it refuses).
     cmds:
+      - bash scripts/task/lib/agent-gate.sh infra:wol:eisen "task infra:wol:eisen"
       - |
         set -euo pipefail
         mac="$(nix eval --raw .?submodules=1#inventory.hosts.eisen.network.mac)"
@@ -987,6 +990,7 @@ tasks:
   infra:wol:host:eisen:
     desc: Alias for infra:wol:eisen
     cmds:
+      - bash scripts/task/lib/agent-gate.sh infra:wol:host:eisen "task infra:wol:host:eisen"
       - task infra:wol:eisen
 
   infra:deploy:host:netbook:
@@ -996,6 +1000,7 @@ tasks:
       pushes to: `netbook` is not a resolvable name on the machine that runs the
       deploy, so `ssh root@netbook` failed the task AFTER a successful switch.
     cmds:
+      - bash scripts/task/lib/agent-gate.sh infra:deploy:host:netbook "task infra:deploy:host:netbook"
       - task infra:apply:host:netbook
       - ssh root@192.168.3.36 "hostname && nixos-version"
 

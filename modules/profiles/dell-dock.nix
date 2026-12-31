@@ -5,6 +5,18 @@
   ...
 }: let
   cfg = config.profiles.dell-dock;
+  # Why: docs/ci-pipeline.md
+  evdiKernel74Patches = [
+    ../config/patches/evdi-1.15.1-kernel-7.4-build.patch
+    ../config/patches/evdi-1.15.1-kernel-7.4-fbhelper.patch
+  ];
+  withEvdiFix = kernelPackages:
+    kernelPackages.extend (_: kprev: {
+      evdi = kprev.evdi.overrideAttrs (old:
+        lib.optionalAttrs (old.version == "1.15.1" && lib.versionAtLeast kernelPackages.kernel.version "7.4") {
+          patches = (old.patches or []) ++ evdiKernel74Patches;
+        });
+    });
 in {
   options.profiles.dell-dock = {
     enable = lib.mkOption {
@@ -122,6 +134,10 @@ in {
 
     # Synaptics upstream zip is fetched via fetchurl so hydra/nixbuild can build it without requireFile prompts.
     nixpkgs.overlays = [
+      (_final: prev:
+        lib.genAttrs
+        (builtins.filter (name: prev ? ${name}) ["linuxPackages_latest" "linuxPackages_7_4"])
+        (name: withEvdiFix prev.${name}))
       (final: _prev: {
         displaylink = _prev.displaylink.overrideAttrs (_old: {
           src = final.fetchurl {

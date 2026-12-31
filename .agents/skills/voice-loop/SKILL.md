@@ -61,7 +61,7 @@ curl -s --max-time 60 http://tts.lan/health   # warm-up with a real budget
 **Never poll `/health` in a loop or a monitor.** Each probe wakes the service and
 defeats the idle saving. Socket state (`systemctl is-active qwen-tts.socket`) is
 the liveness signal that costs nothing — that is what `task infra:status:eisen`
-reports.
+reports. If eisen is off, ask the operator to wake it; an agent never does.
 
 A streamed request is an open connection and is never cut off mid-audio; a
 non-streamed one needs the generous timeout the script passes.

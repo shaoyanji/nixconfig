@@ -30,7 +30,7 @@ warm_tts() {
   # On demand: the socket accepts at once and the model loads after it, so a
   # short probe reports health on a server that cannot answer yet.
   curl -fsS --max-time 60 "$TTS/health" >/dev/null ||
-    die "$TTS is not answering — is eisen up? (task infra:status:eisen)"
+    die "$TTS is not answering — eisen is off: ask the operator to wake it (check: task infra:status:eisen)"
 }
 
 say() {

@@ -28,7 +28,7 @@
       # Attach if the session exists, otherwise create it running the Freebuff
       # TUI. bash -lc so the non-login SSH shell still picks up /etc/profile
       # PATH and finds the per-user `freebuff` binary.
-      REMOTE="tmux new-session -A -s '$SESSION' bash -lc 'freebuff --trust-agents --cwd $CWD'"
+      REMOTE="tmux new-session -A -s '$SESSION' env AGENT_SESSION=freebuff-terminal bash -lc 'freebuff --trust-agents --cwd $CWD'"
 
       if command -v kitty >/dev/null 2>&1; then
         exec kitty --title "$TITLE" -e ssh -t "$FREEBUFF_HOST" "$REMOTE"
@@ -116,9 +116,9 @@
             REMOTE_DIR="$PWD"
           fi
           if [[ -n "$REMOTE_DIR" ]]; then
-            exec ssh -t "$FREEBUFF_HOST" "freebuff --trust-agents --cwd $(printf '%q' "$REMOTE_DIR")"
+            exec ssh -t "$FREEBUFF_HOST" "env AGENT_SESSION=freebuff-remote freebuff --trust-agents --cwd $(printf '%q' "$REMOTE_DIR")"
           else
-            exec ssh -t "$FREEBUFF_HOST" "freebuff --trust-agents"
+            exec ssh -t "$FREEBUFF_HOST" "env AGENT_SESSION=freebuff-remote freebuff --trust-agents"
           fi
           ;;
         -a|--attach)

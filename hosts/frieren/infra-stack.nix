@@ -610,7 +610,8 @@
     # Why: [[flake/policies.nix#library-crosses-the-wire]]
     DEST_PATH="/volume1/peachcable"
     KEY="${user.home}/.ssh/id_ed25519"
-    SSH="${pkgs.openssh}/bin/ssh -i $KEY -o StrictHostKeyChecking=accept-new -o BatchMode=yes -o ConnectTimeout=5"
+    SSH="${pkgs.openssh}/bin/ssh -i $KEY -o StrictHostKeyChecking=accept-new -o BatchMode=yes -o ConnectTimeout=5 -o ControlMaster=auto -o ControlPath=$RUNTIME_DIRECTORY/cm-%C -o ControlPersist=120"
+    trap '$SSH -O exit "$DEST_HOST" >/dev/null 2>&1 || true' EXIT
 
     if ! timeout 5 ${pkgs.bash}/bin/bash -c 'cat < /dev/null > /dev/tcp/192.168.3.92/22' 2>/dev/null; then
       echo "BurgerNAS offline; skipping library sync."
@@ -638,7 +639,9 @@
         -e "$SSH" \
         "$SRC/$dir/" "$DEST_HOST:$DEST_PATH/$dir/"
     done
-    ${pkgs.rsync}/bin/rsync -qs --no-perms -e "$SSH" "$SRC/.library.tsv" "$DEST_HOST:$DEST_PATH/.library.tsv" || true
+    if [ -f "$SRC/.library.tsv" ]; then
+      ${pkgs.rsync}/bin/rsync -qs --no-perms -e "$SSH" "$SRC/.library.tsv" "$DEST_HOST:$DEST_PATH/.library.tsv"
+    fi
     echo "=== [$(date -Is)] Library mirror finished. ==="
   '';
 
@@ -667,6 +670,7 @@
       serviceConfig = {
         User = "devji";
         Group = "users";
+        RuntimeDirectory = "burgernas-library-sync";
         ExecStart = burgernasLibrarySync;
       };
     };
@@ -701,6 +705,8 @@
       randomizedDelaySec = "10min";
       after = ["network-online.target"];
       wants = ["network-online.target"];
+      # scripts/task/lib/agent-gate.sh
+      environment.AGENT_GATE_UNIT = "qmd-eisen-embed-sync";
       serviceConfig = {
         User = user.name;
         Group = "users";

@@ -58,7 +58,7 @@
         echo "pi-eisen: eisen is not answering and PI_EISEN_NO_WAKE is set" >&2
         exit 1
       fi
-      task -s infra:wol:eisen >&2 || { echo "pi-eisen: could not wake eisen" >&2; exit 1; }
+      task -s infra:wol:eisen >&2 || { echo "pi-eisen: eisen was not woken (task refused or failed); an agent stops here and asks the operator" >&2; exit 1; }
       i=0
       until probe; do
         i=$((i + 1))
@@ -82,6 +82,7 @@
   # Leaf-name → module set. Deleted leaves never return as unimported files:
   # modules-dead owns dsh-launcher/reasonix, checks:zed-mcp:chain zed-mcp.
   aiFeatures = {
+    a2a-worker = [self.modules."user.ai.a2a-worker"];
     aichat = [self.modules."user.ai.aichat"];
     antigravity-cli = [self.modules."user.ai.antigravity-cli"];
     skills = [self.modules."user.ai.skills"];

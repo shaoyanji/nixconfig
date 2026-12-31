@@ -85,7 +85,10 @@
 
   // Who may tag a device. Deliberately the human GitHub identity and nothing
   // else: a member who could tag `extagent` could mint the SSH grant above, and a
-  // tag is the only thing that rule trusts.
+  // tag is the only thing that rule trusts. Fleet-host tags live in
+  // `network.tailscale_tags` in inventory.toml; non-fleet devices and their tags
+  // live in `[tailnet.unmanaged]`. `task ops:tailnet:inventory` compares both
+  // with the live device list and requires every tag used to be owned here.
   "tagOwners": {
     "tag:ci": ["shaoyanji@github"],
     "tag:extagent": ["shaoyanji@github"],

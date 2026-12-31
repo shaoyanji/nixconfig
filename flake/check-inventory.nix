@@ -164,7 +164,15 @@
     "checks:pane-backoff:test" = "leaf";
     "checks:live-leg" = "leaf";
     "checks:pre-push:test" = "leaf";
+    "checks:agent-gate:test" = "leaf";
+    "checks:hermes:test" = "leaf";
+    "checks:agents-tmux:test" = "leaf";
     "checks:pane-nudge:test" = "leaf";
+    "checks:pane-send:test" = "leaf";
+    "checks:hermes-env-sync:test" = "leaf";
+    "checks:a2a-probe:test" = "leaf";
+    "checks:a2a-worker:test" = "leaf";
+    "checks:a2a-wake-send:test" = "leaf";
     "checks:pane-redact:test" = "leaf";
     "checks:immich-amazon-import:test" = "leaf";
     "checks:secrets-push:test" = "leaf";

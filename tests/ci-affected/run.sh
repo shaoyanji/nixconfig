@@ -86,6 +86,7 @@ TOML
 printf 'modules/services/foo.nix\n' >"$tmp/shared.txt"
 printf 'modules/user/ai/hermes-persona/AGENTS.md\n' >"$tmp/persona.txt"
 printf 'docs/agent-context/HOME-PREAMBLE.md\n' >"$tmp/preamble.txt"
+printf 'docs/agent-context/WORKER-PREAMBLE.md\n' >"$tmp/worker-preamble.txt"
 printf 'docs/x.md\ntaskfiles/ci.yml\n' >"$tmp/docs.txt"
 printf 'lib/agent-notes/notes.json\n' >"$tmp/notes.txt"
 printf 'hosts/lumi/home.nix\n' >"$tmp/home.txt"
@@ -226,6 +227,8 @@ preamble_out=$(detect --files-from "$tmp/preamble.txt" --format json)
 check "HOME-PREAMBLE markdown triggers a shared build" "true" "$(jq -r '.has_machines' <<<"$preamble_out")"
 check "HOME-PREAMBLE markdown reaches delphi" "delphi" \
   "$(jq -r '[.affected_hosts[] | select(. == "delphi")] | join("")' <<<"$preamble_out")"
+worker_out=$(detect --files-from "$tmp/worker-preamble.txt" --format json)
+check "WORKER-PREAMBLE markdown triggers a shared build" "true" "$(jq -r '.has_machines' <<<"$worker_out")"
 check "a preserved host is ignored" "" \
   "$(detect --files-from "$tmp/preserved.txt" --format names)"
 excluded_out=$(detect --files-from "$tmp/excluded.txt" --format json)

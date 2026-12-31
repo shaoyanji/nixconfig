@@ -1,6 +1,6 @@
 # Needle 3 engine and weights, pinned once for every consumer; the engine URL is
 # a revision, not `main`, since upstream deleted linux-arm64/. Packaging follows
-# overlays/simplex-chat.nix: autoPatchelfHook, never patchelf by hand. docs/mail-agent.md.
+# pkgs/simplex-chat in the nur-repo input: autoPatchelfHook, never patchelf by hand. docs/mail-agent.md.
 {pkgs}: let
   version = "3";
 in rec {

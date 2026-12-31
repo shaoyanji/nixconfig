@@ -41,6 +41,7 @@ jobs:
   # artifact is made on purpose.
   preflight:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     outputs:
       run: ${{ steps.status.outputs.run }}
     steps:

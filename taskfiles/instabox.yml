@@ -103,6 +103,7 @@ tasks:
   instabox:suspend:
     desc: Suspend a machine (the API's "pause")
     cmds:
+      - bash scripts/task/lib/agent-gate.sh instabox:suspend "task instabox:suspend"
       - bash scripts/task/instabox.sh suspend {{.CLI_ARGS}}
 
   instabox:resume:
@@ -113,6 +114,7 @@ tasks:
   instabox:wake:
     desc: Wake a machine that auto-suspended itself
     cmds:
+      - bash scripts/task/lib/agent-gate.sh instabox:wake "task instabox:wake"
       - bash scripts/task/instabox.sh wake {{.CLI_ARGS}}
 
   instabox:ports:

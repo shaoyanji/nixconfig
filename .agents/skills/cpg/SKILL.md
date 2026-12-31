@@ -205,6 +205,7 @@ web chat); a task you can do, or an answer already in this repo; authorization â
 second model agreeing is not permission.
 
 Related: `jevdecide` (grader and router), `image-generate` (local Qwen when the
-allowance is spent), `tmux` (a run that outlives the shell).
+allowance is spent), `tmux-panes` (a run that outlives the shell). Image batches
+driven through panes: `references/completion-gate.md`.
 
 Truth: `scripts/task/images-check.sh`, `taskfiles/images.yml` â€” the publish lane; this page is the procedure.

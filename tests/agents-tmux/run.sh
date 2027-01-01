@@ -102,7 +102,7 @@ run -- show nosuch
 if [ $rc -eq 2 ] && grep -q "no pane named or titled 'nosuch'" "$work/err"; then ok "an unknown name exits 2, named"; else bad "unknown: rc=$rc"; fi
 
 # --- socket dir ---------------------------------------------------------------------
-run -- list
+run -u TMUX_TMPDIR -- list
 grep -q 'TMUX_TMPDIR=/run/user/4242 ' "$log" && ok "socket dir derives from id -u" || bad "socket dir: $(head -1 "$log")"
 run TMUX_TMPDIR=/tmp/custom-sock -- list
 grep -q 'TMUX_TMPDIR=/tmp/custom-sock ' "$log" && ok "an exported TMUX_TMPDIR is preserved" || bad "TMUX_TMPDIR override: $(head -1 "$log")"

@@ -171,7 +171,10 @@ in rec {
       |> appendModules [
         {
           nixpkgs.config.allowUnfree = true;
-          nixpkgs.overlays = [inputs.llm-agents.overlays.shared-nixpkgs];
+          nixpkgs.overlays = [
+            inputs.nur-repo.overlays.default
+            inputs.llm-agents.overlays.shared-nixpkgs
+          ];
         }
       ];
   };

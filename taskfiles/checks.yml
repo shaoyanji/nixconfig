@@ -160,6 +160,8 @@ tasks:
       - task: checks:push-guard:callers
       - task: checks:lumi-vault-sync
       - task: checks:vault-inbox:test
+      - task: checks:fleet-memory:test
+      - task: checks:fleet-memory-hygiene:test
       - task: checks:lumi-hm-update
       - task: checks:lumi-sudoers
       - task: checks:notes
@@ -2048,6 +2050,25 @@ tasks:
       is one UNKNOWN line at exit 0. Stubbed tmux, so no live session is touched.
     cmds:
       - bash tests/pane-watch/run.sh
+
+  checks:fleet-memory-hygiene:test:
+    desc: "Regression fixture for fleet-memory-hygiene (dry-run marking, contradiction, TTL, APPLY refusal)"
+    summary: >
+      Proves supersession edges, note status conflicts, TTL decay and APPLY=1
+      refusal on a temp notes tree with a short token. No tailnet, token or
+      secret; never mutates the fixture tree.
+    cmds:
+      - bash tests/fleet-memory-hygiene/run.sh
+
+  checks:fleet-memory:test:
+    desc: "Regression fixture for fleet-memory (provenance, exact-key BM25, bounded K, toon, Q= gate)"
+    summary: >
+      Proves modules/scripts/fleet-memory.py returns compact provenance-tagged
+      results with exact-key priority, respects K, emits toon rows and refuses
+      an empty Q=. Offline: short token disables xs and NO_QDRANT=1 disables
+      vector recall. No tailnet, token or secret involved.
+    cmds:
+      - bash tests/fleet-memory/run.sh
 
   checks:fleetpane:test:
     desc: "Regression fixture for fleetpane (roster four words + agent join, BUSY/MODAL/STALL, not-a-checkout, refused versus unreachable, redaction)"

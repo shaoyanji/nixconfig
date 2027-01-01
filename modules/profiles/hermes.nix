@@ -12,6 +12,9 @@
   apiPort = 8642;
   dashboardEnabled = cfg.dashboard.servePort != null;
   dashboardPort = 9119;
+  # Hermes Webapp (issue 72, docs/hermes-webapp-9120.md): gateway-served on 9120.
+  webappEnabled = cfg.webapp.servePort != null;
+  webappPort = 9120;
   tailnetHost = config.services.servicePortal.tailnetHost;
   a2aEnabled = cfg.a2a.enable;
   a2aAgentName =
@@ -95,6 +98,12 @@ in {
       description = "Tailnet HTTPS port for the Hermes web dashboard, or null to leave it disabled.";
     };
 
+    webapp.servePort = lib.mkOption {
+      type = lib.types.nullOr lib.types.port;
+      default = null;
+      description = "Tailnet HTTPS port for the Hermes Webapp (127.0.0.1:9120), or null to leave it disabled.";
+    };
+
     simplex = {
       daemon = lib.mkOption {
         type = lib.types.bool;
@@ -157,6 +166,10 @@ in {
         assertion = config.services.servicePortal.enable && tailnetHost != null;
         message = "profiles.hermes.dashboard.servePort requires the service portal with a tailnet hostname.";
       }
+      ++ lib.optional webappEnabled {
+        assertion = config.services.servicePortal.enable && tailnetHost != null;
+        message = "profiles.hermes.webapp.servePort requires the service portal with a tailnet hostname.";
+      }
       ++ lib.optional a2aEnabled {
         assertion = config.home-manager.users.${user.name}.programs.hermes-user.gateway.enable && config.services.servicePortal.enable && tailnetHost != null && cfg.a2a.servePort != null && cfg.a2a.peerName != null;
         message = "profiles.hermes.a2a requires the Hermes gateway, service portal with a tailnet hostname, a servePort and a peerName.";
@@ -172,6 +185,12 @@ in {
       port = cfg.dashboard.servePort;
       upstream = "http://127.0.0.1:${toString dashboardPort}";
       title = "Hermes dashboard";
+      hideCard = true;
+    };
+    services.servicePortal.mounts.hermes-webapp = lib.mkIf webappEnabled {
+      port = cfg.webapp.servePort;
+      upstream = "http://127.0.0.1:${toString webappPort}";
+      title = "Hermes Webapp";
       hideCard = true;
     };
     services.servicePortal.mounts.hermes-a2a = lib.mkIf (a2aEnabled && cfg.a2a.servePort != null) {

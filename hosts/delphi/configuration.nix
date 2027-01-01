@@ -1606,6 +1606,7 @@ in {
     gateway.enable = true;
     gateway.servePort = 8472;
     dashboard.servePort = 8473;
+    webapp.servePort = 8476;
     telegramSecret = "delphi-telegram";
     simplex.daemon = false;
     a2a = {

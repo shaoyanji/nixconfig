@@ -440,6 +440,7 @@ in {
     enable = true;
     gateway.servePort = 8472;
     dashboard.servePort = 8473;
+    webapp.servePort = 8476;
     telegramSecret = "hermes";
     a2a = {
       enable = true;

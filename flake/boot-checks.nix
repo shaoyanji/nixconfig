@@ -89,6 +89,7 @@ let
       };
     };
     swapDevices = lib.mkForce [];
+    boot.resumeDevice = lib.mkForce "";
 
     # Direct kernel boot: the bootloader is hardware, not boot logic.
     boot.loader.grub.enable = lib.mkForce false;

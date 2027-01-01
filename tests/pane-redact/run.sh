@@ -178,7 +178,7 @@ Add to the current task"
 cat >"$work/bin/tmux" <<'EOF'
 #!/usr/bin/env bash
 case "$1" in
-  list-windows) printf '~> fixpane|fixpane|0:@1\n' ;;
+  list-panes) printf '0|0|0|%%0|fixpane|bash|~> fixpane\n' ;;
   capture-pane) printf 'lane output fixture-alpha-token-0001 trailing\nplain second line\n' ;;
   list-sessions) printf '0 (1 windows)\n' ;;
 esac

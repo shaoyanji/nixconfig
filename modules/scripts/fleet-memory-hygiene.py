@@ -9,7 +9,7 @@ authority `distilled` — originals always win on conflict).
 import collections, json, os, subprocess, sys, time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-ROOT = os.environ.get("FLEET_MEMORY_ROOT", "/home/devji/Documents/nixconfig")
+ROOT = os.environ.get("FLEET_MEMORY_ROOT", os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 XS_URL = os.environ.get("XS_TURNS_URL", "https://delphi.cloudforest-kardashev.ts.net:8449")
 
 TTL_DAYS = {"event": 14, "ephemeral": 2, "decision": 180,

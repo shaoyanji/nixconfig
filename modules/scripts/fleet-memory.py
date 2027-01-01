@@ -12,7 +12,7 @@ HOST, SCOPE.
 import collections, hashlib, json, math, os, re, subprocess, sys, time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-ROOT = os.environ.get("FLEET_MEMORY_ROOT", "/home/devji/Documents/nixconfig")
+ROOT = os.environ.get("FLEET_MEMORY_ROOT", os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 XS_URL = os.environ.get("XS_TURNS_URL", "https://delphi.cloudforest-kardashev.ts.net:8449")
 XS_CACHE = os.path.expanduser("~/.local/state/fleet-memory/xs-window.json")
 XS_TTL = int(os.environ.get("XS_TTL", "300"))

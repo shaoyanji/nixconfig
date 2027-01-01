@@ -2,7 +2,7 @@
 # Weekly fleet-memory maintenance digest (dry-run, bounded, no LLM).
 # Cron script-only job: prints self-report, contradictions, regression and drills.
 set -euo pipefail
-cd /home/devji/Documents/nixconfig
+cd "$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
 echo "=== memory report ==="
 task ops:memory:report

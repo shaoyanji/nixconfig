@@ -43,10 +43,18 @@ cat >"$home/.hermes/cron/jobs.json" <<'JSON'
 JSON
 okfile="$home/.config/hermes/paused-ok"
 
+stubbin="$tmp/bin"
+mkdir -p "$stubbin"
+for cmd in bash sh env jq awk grep sed cat head tail tr wc sort uniq cut dirname basename id hostname date mktemp rm cp mv ln mkdir readlink python3 stat ls find xargs; do
+  if p="$(command -v "$cmd" 2>/dev/null)"; then
+    ln -sf "$p" "$stubbin/$cmd"
+  fi
+done
+
 # run [ENV...]: the check under the fake HOME; prints output, sets rc.
 run() {
   out="$(env -u HERMES_CHECK_PAUSED_OK -u HERMES_CHECK_PAUSED_OK_FILE \
-    HOME="$home" "$@" bash "$check" 2>&1)"
+    PATH="$stubbin" HOME="$home" "$@" bash "$check" 2>&1)"
   rc=$?
 }
 

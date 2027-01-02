@@ -46,9 +46,9 @@ nixos-rebuild switch -L --builders "" --flake .#minyx \
   and delphi runs `--accept-routes=true`, so the cloud host opens TCP/22 to a LAN
   address.
 - **The build is native and cheap, unlike the image.** Delphi and minyx are both
-  aarch64, so nothing is emulated; the RPi kernel and modules substitute from
-  `shaoyanji.cachix.org` (155 MiB) and ~26 derivations compile in about five
-  minutes. `--builders ""` keeps a routine push off nixbuild.net. Once built, the
+  aarch64, so nothing is emulated; the kernel and modules substitute from
+  `cache.nixos.org` (mainline, see "Kernel" below) and a few small derivations
+  compile in minutes. `--builders ""` keeps a routine push off nixbuild.net. Once built, the
   switch is a closure copy plus activation — measured 19.7 s in
   `switch-to-configuration` on 2026-10-27.
 - **Nothing goes through frieren or harmonia.** The copy is delphi → minyx over the
@@ -63,9 +63,75 @@ nixos-rebuild switch -L --builders "" --flake .#minyx \
   Attach remote builders for that one push (nixbuild.net — budgeted, 25
   build-hours/month) instead of letting delphi grind, then push as usual. Routine
   config changes never need them.
-- **Rollback is a reflash.** The previous generation stays on the card
-  (`nixos-1-default` in `/boot/extlinux/extlinux.conf`, kernel in `/boot/nixos`),
-  but the board is headless: choosing it needs a serial console.
+- **Rollback is a boot-entry edit, not a reflash.** The previous generation stays on
+  the stick (`nixos-<N>-default` in `/boot/extlinux/extlinux.conf`, kernel in
+  `/boot/nixos`). The board is headless, so see "Kernel" for the stick-in-a-laptop path.
+
+## Kernel: mainline, so a nixpkgs bump is cache-only
+
+`nixos-hardware`'s `raspberry-pi-3` module sets `boot.kernelPackages` with `mkDefault`
+to the vendor kernel (`linux-rpi-6.18.65-stable_20261127`, `raspberry-pi/common/kernel.nix`
+at the locked rev `c9ac4ad6`). That kernel is built from `raspberrypi/linux` and is in no
+public cache, so every nixpkgs bump recompiled it: on the aarch64 CI runner for over an hour
+in run 52258921934, and on delphi for the daily keeper, which builds with `--builders ""`.
+`configuration.nix` now sets `boot.kernelPackages = pkgs.linuxPackages`, the mainline kernel
+Hydra builds and `cache.nixos.org` serves. Everything else the module sets stays: extlinux,
+`console=ttyS0`, the Pi wireless firmware in `hardware.firmware`, the initrd modules.
+
+What minyx uses, and where mainline has it (checked against the sources, not on the board):
+
+| Need | Mainline |
+| :--- | :--- |
+| USB stick root, initrd | `USB_DWC2=y`, `USB_STORAGE=y` in the arm64 defconfig; DT `bcm283x-rpi-usb-host.dtsi` sets `dr_mode = "host"` |
+| Wired `enu1u1` | `USB_NET_SMSC95XX` (LAN9514 on the same hub); the name encodes the USB path (root port 1, hub port 1) |
+| Wifi `wlan0` | `brcmfmac` on `&sdhci` (`bcm283x-rpi-wifi-bt.dtsi`); firmware `brcmfmac43430-sdio.raspberrypi,3-model-b.{bin,txt,clm_blob}` is in RPi-Distro `firmware-nonfree` at the pinned rev, via `hardware.firmware` |
+| Bluetooth | `BT_HCIUART_BCM`; `BCM43430A1.hcd` from the same firmware package |
+| DTB | `dtbs/broadcom/bcm2837-rpi-3-b.dtb`, the name U-Boot asks for; the vendor build had to copy `bcm2710-*` to it |
+| Undervoltage log | `SENSORS_RASPBERRYPI_HWMON`; the `dmesg \| grep -ci undervoltage` check still works |
+| blocky, keepalived, tailscale, NetworkManager | userland; no vendor-kernel dependency |
+
+Not proven without the board: that `enu1u1` and the LAN9514 MAC are unchanged, and that
+wifi associates. Both profiles autoconnect, so either link alone keeps the host reachable;
+if both fail the box is dark until the stick is edited (below). Mainline modules are larger
+than the vendor kernel's, which is cheap on a 15 GB stick holding 2.2 GB.
+
+### Deploy the kernel change once, attended
+
+The merge arms the keeper: its next 06:15 run does `nixos-rebuild switch`, which makes the
+new kernel the default extlinux entry, and any later power blip then boots it unattended.
+Do this instead:
+
+```bash
+# 0. delphi, before merging: the kernel must be fetched, not built
+nix build --dry-run .#nixosConfigurations.minyx.config.system.build.toplevel 2>&1 | grep -E 'linux-6|linux-rpi'
+#    expect only "will be fetched" lines; a "will be built" kernel means the pin is not in cache
+# 1. delphi: hold the keeper until the board is verified
+sudo systemctl stop minyx-keeper.timer
+# 2. on the board, record the baseline
+uname -r; ip -br link; ip -br addr; grep -E '^(DEFAULT|LABEL)' /boot/extlinux/extlinux.conf
+# 3. delphi: install as the next boot entry, do not switch
+nixos-rebuild boot -L --builders "" --flake .#minyx --target-host devji@192.168.3.3 --use-remote-sudo
+# 4. with HDMI + keyboard (or a serial adapter on ttyS0, 115200) attached:
+ssh devji@192.168.3.3 'sudo systemctl reboot'
+```
+
+After boot: `uname -r` has no `-rpi` suffix; `ip -br link` shows `enu1u1` with the MAC from step 2
+(DHCP reservations are per MAC); `wlan0` is up; `systemctl is-active blocky keepalived
+NetworkManager tailscaled` all active; `dmesg | grep -iE 'brcmfmac|firmware|undervoltage'`; the
+checks under "DNS failover role". Only then `sudo systemctl start minyx-keeper.timer` on delphi.
+Do not run `nix-collect-garbage -d` on the board before this passes: it deletes the old entry.
+
+### Rollback
+
+Reachable but misbehaving: `sudo nix-env -p /nix/var/nix/profiles/system --rollback &&
+sudo /nix/var/nix/profiles/system/bin/switch-to-configuration boot`, then reboot.
+
+Not reachable: pull the stick, mount its root partition (label `NIXOS_SD`) on any Linux
+machine, edit `boot/extlinux/extlinux.conf` so `DEFAULT` names the previous generation's
+`nixos-<N>-default` (the `LABEL` lines list them), unmount, put the stick back. With a
+keyboard on HDMI the same entry can be picked at the U-Boot menu. The firmware (FAT)
+partition and U-Boot are untouched by a kernel change. Revert the commit afterwards so the
+keeper does not push the mainline kernel again.
 
 ## DNS failover role (declared 2026-10-27; `status = "active"`)
 

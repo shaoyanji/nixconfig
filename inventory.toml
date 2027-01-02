@@ -34,12 +34,12 @@ kind = "nixos"
 arch = "x86_64-linux"
 role = "Central NAS Mainframe, Kitchen Light Workstation & Fleet Server"
 category = "server-and-workstation"
-desktop_environment = "headless by default; niri (Wayland) via greetd/dms-greeter autologin in the `desktop` specialisation (Dell D6000 Dock to Samsung 4K Display)"
+desktop_environment = "headless; no desktop specialisation active (the `desktop` specialisation code stays in hosts/frieren/desktop.nix but is disabled; no dock)"
 users = ["devji"]
 notes = [
   "Central NAS and services mainframe on a Lenovo ideapad 320-15IKB. Moved to the basement for 24/7 quiet operation.",
-  "External 4K display output driven through the Dell D6000 Universal Dock (DisplayLink EVDI) using profiles.dell-dock.enable — only in the `desktop` specialisation.",
-  "Boot default is headless server mode (no compositor, greeter, or DisplayLink); the niri media centre is the `desktop` specialisation, picked from the systemd-boot menu.",
+  "Headless server: no compositor, greeter, DisplayLink, or dock. The niri media-centre desktop specialisation code stays in hosts/frieren/desktop.nix but is disabled, so no GUI closure is pulled in.",
+  "The laptop is no longer on the Dell D6000 dock; external 4K display output through the dock is retired.",
   "Network interfaces: onboard Gigabit Ethernet (enp1s0, 192.168.3.25) and Wi-Fi (wlp2s0, 192.168.3.98).",  "Philips 65OLED759 TV at 192.168.3.26:1925 on the LAN (philips-tv-cast skill); no Hue bridge in the fleet.",
   "Atuin clients without .lan DNS use the tailnet address (sync_address in modules/shell/atuin.nix); signup is closed — one account exists.",
   "Samsung USB3 flash-cache tier at /mnt/flash-cache (F2FS+ZSTD): ephemeral eval/transcode/thumb scratch — a drive failure must degrade only throughput, never service availability.",
@@ -51,7 +51,7 @@ model = "Lenovo ideapad 320-15IKB (Type 81BG, Laptop-as-Server & Kitchen Worksta
 cpu = "Intel Core i5-8250U (Kaby Lake R, 4c/8t, 1.60 GHz base / 3.40 GHz turbo)"
 gpu = "Intel UHD Graphics 620 @ 1.10 GHz (QuickSync VA-API H.264/HEVC/H.265 4K)"
 ram = "11.47 GiB DDR4 (4GB soldered + 8GB SO-DIMM) + 13.73 GiB swap (8GB disk + 5.7GB zram)"
-display = "Samsung U28E590 28\" 4K Monitor (3840x2160 @ 60 Hz, 1.5x scaling via Dell D6000 DisplayLink Dock)"
+display = "headless (no console display; Dell D6000 dock retired)"
 battery = "Lenovo L16M2PB1 (acts as hardware UPS with UPower 5% clean poweroff)"
 storage_type = "Dual-disk btrfs (1TB SSD System + 2TB HDD Data Pool)"
 storage_layout = "/dev/sdb3 (1TB SSD: 923GB btrfs @root, @home, @nix, @snapshots, docker), /dev/sda2 (2TB HDD: 1.8TB btrfs data pool for /srv/data, /Volumes/data, Paperless, Immich, Media, Transmission)"
@@ -75,7 +75,7 @@ module_chain = "globalModulesNixos - dms"
 impermanence = false
 key_services = ["Harmonia (LAN binary cache on :5000)", "Shelter host for delphi's offloaded services: docs/vault/anki vhosts and /srv/backup/offload (paperless + vaultwarden moved to delphi 2026-11-02)", "Hermes Agent & Gateway (user systemd service)", "Home Assistant (:8123); Mosquitto module off since 2026-11-09 (zero clients in 7 days)", "Kiwix Serve (declarative ZIMs :8088 -> wiki.frieren.lan)", "Immich Photo Server & ML backend", "Jellyfin Media Server (:8096)", "Plex Media Server", "Aria2 RPC daemon (:6801 + AriaNg web)", "Paste (pb server at paste.frieren.lan)", "iVentoy PXE server", "Samba & NFS export (/srv/data)", "Residential local fetch lane proxy (tinyproxy on tailnet :8471, includes loopback firecrawl render door access)"]
 services = [{ name = "harmonia", port = 5000 }, { name = "home-assistant", port = 8123 }, { name = "kiwix", port = 8088 }, { name = "aria2", port = 6801 }, { name = "jellyfin", port = 8096 }, { name = "immich" }, { name = "plex" }, { name = "hermes" }, { name = "paste" }, { name = "iventoy" }, { name = "samba-nfs" }, { name = "fetch-local-proxy", port = 8471 }]
-traits = ["lan-binary-cache", "nightly-backup-window", "btrfs-heavy-io", "sops-secrets", "ssh-ca-client", "kitchen-workstation", "niri-wayland", "dms-greeter", "dell-dock", "ai-full", "tpm-identity", "nas-server", "agent-backend"]
+traits = ["lan-binary-cache", "nightly-backup-window", "btrfs-heavy-io", "sops-secrets", "ssh-ca-client", "kitchen-workstation", "ai-full", "tpm-identity", "nas-server", "agent-backend"]
 
 [hosts.frieren.persona]
 title = "Fleet Mainframe & Storage Steward"

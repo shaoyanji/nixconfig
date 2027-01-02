@@ -18,8 +18,8 @@
     && (osConfig.programs.niri.enable or false);
 in {
   programs = {
-    # Gate GPU-heavy Zed editor on hardware tier (GPUI/Vulkan unstable on legacy Haswell/low tier)
-    zed-editor.enable = lib.mkDefault (graphicsTier != "low");
+    # Zed editor off (terminal editors only); keep the toggle for a later opt-in.
+    zed-editor.enable = false;
 
     # The sync server moved to delphi on 2026-11-02 and kept the name: the
     # client URL is the vhost `anki.frieren.lan` (port 80), never the old

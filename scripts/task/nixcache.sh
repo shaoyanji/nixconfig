@@ -348,17 +348,29 @@ sync)
   fi
   echo "nixcache: sync on $current — ${#hosts[@]} host(s)"
 
+  # Where a closure gets realised is a property of THIS host, not the target:
+  # a cloud host and any host whose own nix.settings declares max-jobs = 0
+  # (delphi, minyx — "a cache miss fails fast instead of compiling") never
+  # build locally, so every target takes the substitution lane. Reading the
+  # live config rather than the inventory category keeps a preserved Pi from
+  # taking the native route and compiling on 1 GiB when it comes back online.
+  current_host="$(hostname)"
+  current_category="$(nix eval --raw ".#inventory.hosts.$current_host.category" 2>/dev/null || echo lan)"
+  current_max_jobs="$(nix show-config 2>/dev/null | sed -n 's/^max-jobs = //p' | head -1)"
+  substitution_only=0
+  if [ "$current_category" = "cloud" ] || [ "$current_max_jobs" = "0" ]; then
+    substitution_only=1
+  fi
+
   failed=0
   for host in "${hosts[@]}"; do
     arch="$(nix eval --raw ".#inventory.hosts.$host.arch" 2>/dev/null || echo unknown)"
     attr=".?submodules=1#nixosConfigurations.$host.config.system.build.toplevel"
     route=()
     where="native"
-    current_host="$(hostname)"
-    current_category="$(nix eval --raw ".#inventory.hosts.$current_host.category" 2>/dev/null || echo lan)"
-    if [ "$current_category" = "cloud" ]; then
+    if [ "$substitution_only" = 1 ]; then
       route=(--option max-jobs 0 --option builders ';')
-      where="cache substitution (cloud host)"
+      where="cache substitution (no local builds)"
     elif [ "$arch" != "$current" ]; then
       # `--max-jobs 0` is "offload or fail": compiling an x86_64 closure locally is
       # the mistake, and /etc/nix/machines is where the answer lives.

@@ -258,5 +258,5 @@ ops:notes:snapshot` refreshes the committed snapshot Nix reads.
    `watch: true` is CLI-only — so always `task checks:nix:watch:stop`.
 6. **Fetches** are registered in `modules/config/fetches.json`, resolved by `lib/fetches-extra.nix`, and
    their hashes rewritten by `task dev:config:hash-update`.
-7. **Hooks:** `.githooks/pre-commit` runs the hard gates and `pre-push` what CI's docs job runs; enable
+7. **Hooks:** `.githooks/pre-commit` runs the hard gates and `pre-push` runs `scripts/task/hygiene.sh` strictly (CI's `hygiene` job runs it advisory-only); enable
    once with `bash .git-hooks-setup.sh`.

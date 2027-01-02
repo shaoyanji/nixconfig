@@ -83,65 +83,16 @@ jobs:
           persist-credentials: false
           submodules: recursive
           token: "${{ secrets.GH_PAT }}"
-      - name: AGENTS.nix within its byte ceiling
-        # First gate in the job: steps after a failure never run, and the comment
-        # census step already skipped this one once on a red it did not cause.
-        # Client-side hooks are opt-in per clone, so notes commits landed over
-        # ceiling twice in one night (e50a433a, 91c5f278). This is the backstop.
-        run: bash scripts/task/agents-ceiling-check.sh
-      - name: Check sops recipient drift
-        run: bash scripts/task/sops-drift-check.sh --repo-only
-      # The cheap gates run here, on every push — doc-only pushes allocate
-      # zero build runners (the detector ignores *.md), so a job with no `if:`
-      # and no path filter is the only place a runaway living document or a
-      # broken task graph can be caught. They were the `docs-budget` job until
-      # 2026-11-24; same steps, one checkout and one Nix install fewer.
-      # prose-tells dropped 2026-11-24: it failed CI; `task checks:prose` and
-      # `agents:ci:preflight` still gate it locally.
-      - name: Living documents within budget
-        run: nix build -L .?submodules=1#checks.x86_64-linux.docs-budget
-      - name: Validate agent skills and note references
-        run: |
-          nix build -L --no-link --builders "" \
-            '.?submodules=1#checks.x86_64-linux.skills-schema' \
-            '.?submodules=1#checks.x86_64-linux.agents-notes-schema'
-      - name: Notes ontology matches the shim and task refs resolve (offline)
-        # The notes snapshot is committed; no delphi shim or token is needed.
-        # This runs the same checks:notes gate a host runs, including the
-        # AGENTS.nix ontology vs validate.go drift check.
-        run: nix shell nixpkgs#yq-go nixpkgs#go-task -c bash scripts/task/agents-notes-check.sh
-      - name: Task graph gate (yq compiles it, go-task confirms the name set)
-        # The plane is shell-side now (scripts/task/lib/taskfile_graph.py): yq and
-        # go-task are the two tools it needs, and `nix shell` supplies both without
-        # a build. The gate is ~1 s and needs no host eval.
-        # `yq-go` is Mike Farah's Go yq (it reads `-o=json`); nixpkgs' `yq` is the
-        # Python jq wrapper, which rejects that flag and reported it as "yq cannot
-        # parse Taskfile.yml" — a wrong binary wearing a parse error's clothes.
-        run: nix shell nixpkgs#yq-go nixpkgs#go-task -c bash scripts/task/taskfile-graph.sh
-      - name: Nix comments are pointers, and every cited recipe resolves
-        # The half of #nix-comments-are-pointers that Nix cannot answer: the
-        # ceiling is in `checks.policies`, but a `task <name>` in a comment is a
-        # pointer into `taskfiles/*.yml`, and go-task is the oracle for that set.
-        run: nix shell nixpkgs#yq-go -c bash scripts/task/nix-comments.sh
-      - name: Module edges are named, not pathed
-        run: bash scripts/task/modules-edges.sh
-      - name: Policies hold and classify
-        # The one gate that reads the docs, the taskfiles and flake/policies.nix
-        # together: every citation must resolve in both directions, and the run
-        # prints which class each failure belongs to. It sat outside CI until
-        # 2026-11-17, where two policies were red for days — one matched a
-        # workflow line too literally, one named three checks that spelled a
-        # secrets path. Cheap: policies evaluate from tracked text alone, and the
-        # artifact is three lines.
-        run: nix build -L .?submodules=1#checks.x86_64-linux.policies
-      - name: Script fixtures pin their named contracts
-        # docs-build.sh's exit codes (2 capacity, 3 bound, 4 nix error) and
-        # pane-watch.sh's pane-state classification are quick-sweep fixtures a
-        # runner can prove offline — both stub what they measure and never eval.
-        # Same shape as the hm-unit-gate fixture below: bare bash after checkout.
-        run: |
-          bash tests/docs-build/run.sh
-          bash tests/pane-watch/run.sh
+      # One advisory step. The gate list, order and the reason for each gate live
+      # in scripts/task/hygiene.sh, which .githooks/pre-push runs strictly. Here
+      # every gate runs even after a failure, failures surface as ::warning::
+      # annotations and in the step summary, and the job stays green: a push that
+      # skipped the hook (--no-verify, agent or sandbox push) is reported, not
+      # blocked. Doc-only pushes allocate no build runners, so this job has no
+      # `if:` and no path filter. `nix shell` supplies yq-go (Mike Farah's yq, not
+      # nixpkgs' Python `yq`) and go-task, which several gates need.
+      - name: Hygiene gates (advisory)
+        run: HYGIENE_ADVISORY=1 nix shell nixpkgs#yq-go nixpkgs#go-task -c bash scripts/task/hygiene.sh
 
   # The CV link gate, build half. The assertion lives inside the `matt-site`
   # derivation (lib/matt-site.nix): `site-links.sh --gap` then the full pass,

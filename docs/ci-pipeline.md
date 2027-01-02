@@ -23,8 +23,8 @@ whole step — dispatch input, strategy and `GITHUB_OUTPUT` — so
 Path rules:
 
 - Documentation and meta changes (`*.md`, `docs/`, `taskfiles/`) allocate **zero
-  build** runners. The `hygiene` job is not in the matrix and runs anyway, so
-  a doc-only push still has a gate.
+  build** runners. The `hygiene` job is not in the matrix and runs anyway (advisory), so
+  a doc-only push is still checked.
 - `hosts/<host>/**` builds that host only, on its own architecture.
 - Shared Nix (`modules/**`, `flake.lock`) anchors one host per runner shape
   `(kind, arch)` — `frieren` for x86_64 NixOS, `delphi` for aarch64, each
@@ -134,22 +134,34 @@ in a host config.
 
 One `hygiene` job (the `sops-drift` and `docs-budget` jobs folded together
 2026-11-24 — one checkout and one Nix install instead of two) runs on every
-push: `scripts/task/sops-drift-check.sh --repo-only` with `continue-on-error`,
-so recipient drift is reported without failing a build, then the cheap
-gates — `checks.x86_64-linux.docs-budget`, skills and notes schema
-(`checks:notes` runs offline against the committed snapshot; the shim is
-delphi-only), the task graph, nix-comments, module edges and `checks.policies` (`prose-tells` failed CI
-and was dropped 2026-11-24; `checks:prose` still gates it locally).
+push. It is **advisory**: its single step runs
+`HYGIENE_ADVISORY=1 scripts/task/hygiene.sh`, which executes every gate even
+after a failure, prints a PASS/FAIL/SKIPPED table, emits each failure as a
+`::warning::` annotation and into the step summary, and exits 0. The job is
+green when a gate fails, so read the annotations. No other job `needs` it.
+
+The gates are enforced strictly at **pre-push**: `.githooks/pre-push` runs the
+same script without `HYGIENE_ADVISORY` and refuses the push on any FAIL.
+Hooks are client-side and opt-in (`bash .git-hooks-setup.sh`), and
+`--no-verify` pushes and agent or sandbox pushes skip them, so CI reports those
+failures but cannot block them. `scripts/task/hygiene.sh` is the one gate list
+(`HYGIENE_SKIP_NIX=1` skips the nix builds, `HYGIENE_REQUIRE_TOOLS=1` turns a
+missing toolchain from SKIPPED into FAIL). The gates: AGENTS.nix byte ceiling,
+sops recipient drift, `checks.x86_64-linux.docs-budget`, skills and notes
+schema (`checks:notes` runs offline against the committed snapshot; the shim is
+delphi-only), the task graph, nix-comments, module edges, `checks.policies`
+and the docs-build/pane-watch fixtures (`prose-tells` failed CI and was dropped
+2026-11-24; `checks:prose` still gates it locally).
 
 The docs-budget step builds
 `checks.x86_64-linux.docs-budget` — the same gate as `task ops:docs:budget` and
 `nix flake check`, not a second implementation. It counts lines at eval time
-(manual 1200, ledger 150, root stubs 10 and pointing at `AGENTS.nix`) and fails
-the job on a violation, so documentation cannot grow past its `SCHEMA.md` §2
+(manual 1200, ledger 150, root stubs 10 and pointing at `AGENTS.nix`) and reports
+a violation (advisory in CI, refused at pre-push), so documentation cannot grow past its `SCHEMA.md` §2
 budget just because the change touched no host. The job carries no `if:` and no
-path filter, which is why a `*.md`-only push has a gate at all; `concurrency` is
+path filter, which is why a `*.md`-only push is checked at all; `concurrency` is
 per ref with `cancel-in-progress`, so a run superseded within seconds is
-cancelled and the newest commit on the branch is the one that must be green.
+cancelled and the newest commit on the branch is the one whose report counts.
 
 ## The boot canary (`modules/services/**`)
 

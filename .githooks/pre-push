@@ -1,16 +1,18 @@
 #!/usr/bin/env bash
-# Pre-push: two of the gates in CI's `docs-budget` job, plus two that CI cannot run
-# at all — the blob-size gate, and the gallery manifest, whose source rows live
+# Pre-push: the strict gate. It runs scripts/task/hygiene.sh (the one list of repo
+# hygiene gates) and fails the push on any FAIL, plus the checks CI cannot make at
+# all — the blob-size gate, and the gallery manifest, whose source rows live
 # outside the repo so only a machine that has them can compare the two.
 #
-# Every red run on main costs a mail and a context switch, and on this tree that
-# job is where a change lands red: a taskfile shard that no longer compiles to the
-# graph go-task sees, a living document over budget. Both are answered here in
-# a few seconds, and `scripts/task/repo-blobs.sh` adds the one check no CI step
-# makes — a >512 KiB blob entering the remote, which only a rewrite can undo. The
-# job's other two steps (prose tells, module edges) stay in CI. CI keeps running
-# everything either way (a `--no-verify` push must still be caught), so this only
-# moves the answer to where the change is still in hand.
+# CI's `hygiene` job runs the same script advisory-only (HYGIENE_ADVISORY=1): it
+# reports every failure as a warning and stays green. This hook is therefore where
+# a hygiene failure is enforced. Hooks are client-side and opt-in, and `--no-verify`
+# pushes and agent or sandbox pushes skip them, so CI still runs and reports the
+# same gates for those, it just cannot block them.
+#
+# `scripts/task/repo-blobs.sh` adds the one check no CI step makes — a >512 KiB
+# blob entering the remote, which only a rewrite can undo. A living document over
+# budget is also answered here in a few seconds, without needing nix.
 set -euo pipefail
 
 REPO_ROOT="$(git rev-parse --show-toplevel)"
@@ -100,18 +102,19 @@ if [ -f scripts/task/images-check.sh ]; then
   fi
 fi
 
-# The task graph gate: yq parses the shards, python applies the rules, go-task is
-# the oracle for the name set. ~3 s, no eval, no build, no host — 1.9 s of it is
-# go-task's own `--list-all --json`.
-if command -v yq >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1; then
-  if ! bash scripts/task/taskfile-graph.sh >/tmp/pre-push-task-graph.log 2>&1; then
-    echo "pre-push: the task graph gate failed:"
-    sed 's/^/  /' /tmp/pre-push-task-graph.log | tail -25
-    echo "  task checks:tasks explains every bucket."
+# Repo hygiene gates, strict. One script holds the list CI also runs (advisory
+# there): agents ceiling, sops drift, docs budget and schemas, notes, task graph,
+# nix comments, module edges, policies, fixtures. It runs every gate even after a
+# failure and prints a table; a gate whose toolchain is absent (no nix, yq or
+# go-task) is shown SKIPPED, never silently passed. HYGIENE_SKIP_NIX=1 skips the
+# nix builds for a quicker push.
+if [ -f scripts/task/hygiene.sh ]; then
+  if ! bash scripts/task/hygiene.sh >/tmp/pre-push-hygiene.log 2>&1; then
+    echo "pre-push: a hygiene gate failed:"
+    sed 's/^/  /' /tmp/pre-push-hygiene.log | tail -40
+    echo "  Re-run alone: bash scripts/task/hygiene.sh   (task checks:tasks explains the task graph buckets)."
     status=1
   fi
-else
-  echo "pre-push: yq or python3 not on PATH — the task graph gate was not run."
 fi
 
 # The small pinned datasets are checked here and refreshed in pre-commit, and

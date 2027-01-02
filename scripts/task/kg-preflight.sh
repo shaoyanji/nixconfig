@@ -72,9 +72,6 @@ anchor_for() {
     AGENTS.md | MANUAL.md | README.md)
       printf 'doc:%s' "$f"
       ;;
-    # The retired root narratives are one-line stubs and not graph nodes; the
-    # content lives on the notes bus, a separate projection (`ops:notes`).
-    ARCHITECTURE.md | TODO.md | HANDOFF.md | EXPERIMENTS.md) printf 'NOTES-WIDE' ;;
     AGENTS.nix | lib/agents-notes.nix | lib/agent-notes/*) printf 'NOTES-WIDE' ;;
     inventory.toml | lib/knowledge-graph.nix) printf 'GRAPH-WIDE' ;;
   esac

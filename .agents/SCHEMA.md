@@ -80,7 +80,6 @@ a skill instead of the manual.
 | :--- | :--- | ---: | :--- |
 | **Manual** | `AGENTS.md`, `MANUAL.md` | 80 / 200 lines | routing, invariants, operator procedure |
 | **Notes** | xs topic `agent.notes` (snapshot `lib/agent-notes/notes.json`) | append-only frames | decisions, proposals, open work, design studies: status + refs + a distilled body (≤30 lines), or a leaf with verbose intent |
-| **Stubs** | `ARCHITECTURE.md`, `TODO.md`, `HANDOFF.md`, `EXPERIMENTS.md` | 10 lines | a pointer to `AGENTS.nix`; content creeping back fails `docs-budget`; none under `hosts/` [[flake/policies.nix#no-host-handoff-md]] |
 | **Runbook** | `.agents/deploy/**`, `docs/*.md` | 400 lines | repeatable procedure; unique basenames [[flake/policies.nix#no-duplicate-doc-names]] |
 | **Skill** | `.agents/skills/*/SKILL.md` | 400 lines | routing + procedure; references ≤100 lines [[flake/policies.nix#skill-references-bounded]], no runtime duplicates [[flake/policies.nix#no-duplicate-skills]] |
 | **History** | `docs/history/*.md` | unlimited | superseded narrative, never linked as current |
@@ -92,9 +91,8 @@ it is a diary.
 A **note** is judged by whether it can be acted on: a note with refs is distilled
 (the code is the detail) and a note without refs is a **leaf** that must carry
 the original intent in prose. `AGENTS.nix` has no prose budget because the
-schema, not a line count, is what keeps it honest; the four root stubs are
-bounded at 10 lines each by `checks.<system>.docs-budget` and
-`task ops:docs:budget`.
+schema, not a line count, is what keeps it honest. The line budgets above are
+enforced by `checks.<system>.docs-budget` and `task ops:docs:budget`.
 
 ## 3. Status vocabulary (use these exact words)
 

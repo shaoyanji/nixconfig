@@ -244,9 +244,9 @@ layer the edit reached.
 
 ## Who does not push
 
-Delphi runs no `profiles.cachePush`. A post-build-hook fires for every locally built
-output as nix-daemon, so a switch that builds anything on this 2-vCPU guest turns
-into a NAR re-compress and upload per derivation, the copies outliving the rebuild.
+Delphi has no post-build push hook (the `profiles.cachePush` option that set one is gone). A hook fires
+for every locally built output as nix-daemon, so a switch that builds anything on this
+2-vCPU guest turns into a NAR re-compress and upload per derivation, outliving the rebuild.
 What delphi needs is the read direction: `cachix` already sits in the WAN tier of
 `fleet.inventory.cache.delphi`, so CI-built artifacts substitute with no token and no
 hook.

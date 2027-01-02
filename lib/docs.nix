@@ -548,8 +548,8 @@
       appear twice without a collision.
 
       Neither half is a liveness claim: `task checks:ports` proves whether a listener
-      answers on this host, and the unit and reach prose in `MANUAL.md` remains the map
-      of what each one is for.
+      answers on this host, and the host card and `nix eval --json .#inventory.hosts.<host>`
+      say what each one is for.
 
       ## Registry services (${portRows |> lib.length |> toString})
 

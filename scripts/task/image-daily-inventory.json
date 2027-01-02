@@ -1,0 +1,88 @@
+{
+  "version": 1,
+  "visual_system": {
+    "name": "one-working-part",
+    "statement": "Every plate shows one working part: one subject doing one thing, with one clear focal point and nothing else competing for the eye.",
+    "rules": [
+      "One subject, one action, one focal point.",
+      "The subject is isolated with generous negative space.",
+      "One restrained palette: warm off-white paper, ink blue, vermilion, warm grey.",
+      "Soft studio light with one grounded shadow; no busy background scenery.",
+      "Banners and wallpapers are landscape; logos are square.",
+      "No text, no lettering, no numbers, no signature, no watermark."
+    ],
+    "negative": [
+      "text",
+      "lettering",
+      "numbers",
+      "watermark",
+      "signature",
+      "collage",
+      "split screen",
+      "ui screenshot",
+      "multiple focal points"
+    ],
+    "style_tail": "one working part visual system, single isolated editorial 3D object, warm off-white paper background, ink blue and vermilion palette, soft studio light, one grounded shadow, generous negative space, one clear focal point, no text, no lettering, no numbers, no watermark, no collage"
+  },
+  "pacing": {
+    "interval_seconds": 195,
+    "max_per_hour": 18
+  },
+  "batch": {
+    "size": 20,
+    "per_day": 5
+  },
+  "reserve": {
+    "mode": "rolling-share",
+    "slots": 4,
+    "slot_times": ["01:10", "07:00", "13:20", "21:20"],
+    "slot_reserves": [0, 0, 0, 10]
+  },
+  "lanes": [
+    {
+      "key": "blog_seo_banner",
+      "priority": 1,
+      "lane": "blog",
+      "filler": false,
+      "source": "blog_posts",
+      "size": "1200x630",
+      "target": "blog/<slug>.jpg",
+      "template": "One working part visual system: a single editorial 3D object that shows {title}, isolated on a warm off-white paper background, ink blue and vermilion accents, soft studio light, one grounded shadow, generous negative space, wide 1200x630 SEO blog banner, one clear focal point, no text, no lettering, no numbers, no watermark, no collage."
+    },
+    {
+      "key": "repo_banner",
+      "priority": 2,
+      "lane": "site",
+      "filler": false,
+      "source": "repos",
+      "size": "1536x1024",
+      "target": "site/repo/<name>/banner.jpg",
+      "template": "One working part visual system: a single editorial 3D object that shows the purpose of the repository {name} ({purpose}), isolated on a warm off-white paper background, ink blue and vermilion accents, soft studio light, one grounded shadow, generous negative space, 3:2 landscape repository banner, one clear focal point, no text, no lettering, no numbers, no watermark, no collage."
+    },
+    {
+      "key": "repo_logo",
+      "priority": 3,
+      "lane": "site",
+      "filler": false,
+      "source": "repos",
+      "size": "1024x1024",
+      "target": "site/repo/<name>/logo.png",
+      "template": "One working part visual system: one simple geometric emblem that stands for the repository {name} ({purpose}), centered square logo mark on a warm off-white background, ink blue and vermilion palette, flat vector style, crisp edges, generous margin, no text, no lettering, no numbers, no watermark, no collage."
+    },
+    {
+      "key": "wallpaper",
+      "priority": 4,
+      "lane": "wall",
+      "filler": true,
+      "source": "wall_briefs",
+      "size": "1536x1024",
+      "target": "wall/<day>/<slug>.png",
+      "template": "One working part visual system: {prompt}"
+    }
+  ],
+  "sources": {
+    "inventory_toml": "inventory.toml",
+    "blog_posts_dir": "~/Documents/shaoyanji.is-a.dev/_posts",
+    "urls_tsv": "published/urls.tsv"
+  }
+}

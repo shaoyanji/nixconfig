@@ -247,61 +247,12 @@
             echo "=== [$(date)] Phased Audible Liberation Batch Finished Successfully ==="
     '';
 
-  agentCascadeScript = ''
-    run_agent_cascade() {
-      local prompt="$1" hermes_env
-
-      # Tier 1 is the OAuth account route: a nightly audit is many requests and the key's free
-      # tier is ~20/day, so one 429 there ended the job. Fallback tiers read keys from these files —
-      # agy reads GEMINI_API_KEY only under modelProvider=gemini, which this no longer sets.
-      # Rendered LAST, so the sops-owned file wins over ~/.hermes/.env.
-      for hermes_env in "${user.home}/.hermes/.env" "${user.home}/.config/hermes/hermes.env"; do
-        if [ -f "$hermes_env" ]; then
-          set -a
-          # shellcheck disable=SC1090
-          source "$hermes_env" 2>/dev/null || true
-          set +a
-        fi
-      done
-
-      echo "=== [$(date)] Agent Cascade: Attempting Tier 1 (agy / gemini-4-hydrogen-high) ==="
-      if ${pkgs.antigravity-cli}/bin/agy --model "''${GEMINI_MODEL:-gemini-4-hydrogen-high}" --output-format json --dangerously-skip-permissions -p "$prompt"; then
-        echo "=== [$(date)] Agent Cascade: Tier 1 (agy) succeeded. ==="
-        return 0
-      fi
-      echo "=== [$(date)] WARN: agy failed (credit exhaustion, quota, or execution error). Attempting fallback... ===" >&2
-
-      # Tier 2: Freebuff Headless (autonomous multi-session broker)
-      if command -v freebuff-headless >/dev/null 2>&1 || [ -x "${user.home}/.local/bin/freebuff-headless" ]; then
-        echo "=== [$(date)] Agent Cascade: Attempting Tier 2 (freebuff-headless) ==="
-        local fb_bin
-        fb_bin="$(command -v freebuff-headless 2>/dev/null || echo "${user.home}/.local/bin/freebuff-headless")"
-        if "$fb_bin" -C ${user.home} -t 600 "$prompt"; then
-          echo "=== [$(date)] Agent Cascade: Tier 2 (freebuff-headless) succeeded. ==="
-          return 0
-        fi
-        echo "=== [$(date)] WARN: freebuff-headless failed. Attempting Tier 3 fallback... ===" >&2
-      fi
-
-      # Tier 3 is `hermes chat -q … --oneshot -Q`, not top-level `hermes -q` — .agents/deploy/hosts/frieren.md §"Agent scheduler".
-      if command -v hermes >/dev/null 2>&1 || [ -x "/run/current-system/sw/bin/hermes" ]; then
-        echo "=== [$(date)] Agent Cascade: Attempting Tier 3 (hermes) ==="
-        local hermes_bin
-        hermes_bin="$(command -v hermes 2>/dev/null || echo "/run/current-system/sw/bin/hermes")"
-
-        if "$hermes_bin" chat -q "$prompt" --oneshot -Q --run-budget 600; then
-          echo "=== [$(date)] Agent Cascade: Tier 3 (hermes) succeeded. ==="
-          return 0
-        fi
-        echo "=== [$(date)] WARN: hermes failed. ===" >&2
-      fi
-
-      # Tier 4 was Crush. Retired 2026-11-06: free credits exhausted, so a call there burned a turn
-      # and failed. Three tiers is the cascade — do not add Crush back without a paid quota.
-      echo "=== [$(date)] ERROR: All agent execution tiers in cascade failed. ===" >&2
-      return 1
-    }
-  '';
+  agentCascadeScript = import self.nixFiles.lib."agent-cascade.nix" {
+    inherit pkgs;
+    home = user.home;
+    tier1Model = "gemini-4-hydrogen-high";
+    loadEnvBeforeTier1 = true;
+  };
 
   agySystemRunner = pkgs.writeShellScript "agy-system-runner" ''
     set -euo pipefail

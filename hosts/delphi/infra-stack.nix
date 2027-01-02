@@ -7,62 +7,11 @@
   user,
   ...
 }: let
-  agentCascadeScript = ''
-    run_agent_cascade() {
-      local prompt="$1"
-
-      # The OAuth account route, not agy-gemini: an agentic sweep outruns the
-      # key's daily quota, and this cascade loads no key.
-      echo "=== [$(date)] Agent Cascade: Attempting Tier 1 (agy / gemini-3.8-flash) ==="
-      if ${pkgs.antigravity-cli}/bin/agy --model "''${GEMINI_MODEL:-gemini-3.8-flash}" --output-format json --dangerously-skip-permissions -p "$prompt"; then
-        echo "=== [$(date)] Agent Cascade: Tier 1 (agy) succeeded. ==="
-        return 0
-      fi
-      echo "=== [$(date)] WARN: agy failed (credit exhaustion, quota, or execution error). Attempting fallback... ===" >&2
-
-      # Tier 2: Freebuff Headless (autonomous multi-session broker)
-      if command -v freebuff-headless >/dev/null 2>&1 || [ -x "${user.home}/.local/bin/freebuff-headless" ]; then
-        echo "=== [$(date)] Agent Cascade: Attempting Tier 2 (freebuff-headless) ==="
-        local fb_bin
-        fb_bin="$(command -v freebuff-headless 2>/dev/null || echo "${user.home}/.local/bin/freebuff-headless")"
-        if "$fb_bin" -C "${user.home}" -t 600 "$prompt"; then
-          echo "=== [$(date)] Agent Cascade: Tier 2 (freebuff-headless) succeeded. ==="
-          return 0
-        fi
-        echo "=== [$(date)] WARN: freebuff-headless failed. Attempting Tier 3 fallback... ===" >&2
-      fi
-
-      # Tier 3: Hermes Agent (Nous Research agent with ~/.hermes / hermes.env)
-      # `-q`/`--oneshot` are `hermes chat` options, not top-level ones: the
-      # old `hermes -q "$prompt" --oneshot` form exited 2 on argparse before
-      # any model call. Same fix as frieren; see that file for the measurement.
-      if command -v hermes >/dev/null 2>&1 || [ -x "/run/current-system/sw/bin/hermes" ]; then
-        echo "=== [$(date)] Agent Cascade: Attempting Tier 3 (hermes) ==="
-        local hermes_bin
-        hermes_bin="$(command -v hermes 2>/dev/null || echo "/run/current-system/sw/bin/hermes")"
-
-        for hermes_env in "${user.home}/.hermes/.env" "${user.home}/.config/hermes/hermes.env"; do
-          if [ -f "$hermes_env" ]; then
-            set -a
-            # shellcheck disable=SC1090
-            source "$hermes_env" 2>/dev/null || true
-            set +a
-          fi
-        done
-
-        if "$hermes_bin" chat -q "$prompt" --oneshot -Q --run-budget 600; then
-          echo "=== [$(date)] Agent Cascade: Tier 3 (hermes) succeeded. ==="
-          return 0
-        fi
-        echo "=== [$(date)] WARN: hermes failed. ===" >&2
-      fi
-
-      # Tier 4 was Crush, retired 2026-11-06 (free credits exhausted). Same change
-      # as hosts/frieren/infra-stack.nix — keep the two cascades in step.
-      echo "=== [$(date)] ERROR: All agent execution tiers in cascade failed. ===" >&2
-      return 1
-    }
-  '';
+  agentCascadeScript = import self.nixFiles.lib."agent-cascade.nix" {
+    inherit pkgs;
+    home = user.home;
+    tier1Model = "gemini-3.8-flash";
+  };
 
   # The LLM hop prefers clanker — scripts/task/clanker.sh job, the same line
   # task clanker:job runs, drops a detached job that `nix run`s agy

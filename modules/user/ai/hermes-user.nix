@@ -234,9 +234,7 @@ in {
       port = config.programs.hermes-user.firecrawl.port;
     };
 
-    home.activation.hermesPersonaSymlinks = lib.hm.dag.entryAfter ["writeBoundary"] ''
-      ${lib.optionalString (!config.programs.hermes-user.persona) "exit 0"}
-
+    home.activation.hermesPersonaSymlinks = lib.mkIf config.programs.hermes-user.persona (lib.hm.dag.entryAfter ["writeBoundary"] ''
       run mkdir -p $HOME/.hermes
       run mkdir -p $HOME/.hermes/memories
 
@@ -316,7 +314,7 @@ in {
         run mkdir -p "$HOME/.hermes/skills"
         run ln -sf "$HOME/.agents/skills" "$HOME/.hermes/skills/agents-sync"
       fi
-    '';
+    '');
 
     # Derived credential file. Runs for every host that enables the program,
     # persona or not: hermes' own dotenv load (and therefore the gateway's

@@ -1051,7 +1051,7 @@ func TestListDisplayLimitCapsAFilteredRead(t *testing.T) {
 	_, run := newHarness(t, shim)
 
 	_, stdout, _ := run("list", "--q", "needle", "--limit", "5", "--format", "text", "--quiet")
-	if got := strings.Count(stdout, "2026-"); got != 5 {
+	if got := strings.Count(stdout, "nixconfig:hit-"); got != 5 {
 		t.Fatalf("rendered %d rows, want 5:\n%s", got, stdout)
 	}
 }

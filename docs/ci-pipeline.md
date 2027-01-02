@@ -33,9 +33,14 @@ Path rules:
   switches to `all` or `none`.
 
 Commit-message overrides, checked before anything else: `[skip ci]` / `[ci skip]`
-builds nothing, `[ci all]` builds every CI-eligible active host, `[ci h1,h2]`
-builds the named hosts even if their inventory entry excludes them. The daily
-lock-bump PR carries `[ci all]` (see Upstream breakage below).
+builds nothing, `[ci all]` builds every CI-eligible active host (`ci = false`
+hosts stay out), `[ci h1,h2]` builds the named hosts even if their inventory
+entry excludes them. `[ci all]` counts only as the trailing marker of the commit
+subject (GitHub's ` (#N)` squash suffix is allowed) and only on
+`chore/auto-upgrade-pins` or `main`. Mid-subject or in a body it is prose, so a
+commit can describe the marker without sweeping the fleet (51711e44 did, and
+built 15 hosts). A feature branch that wants every host dispatches `host=all`.
+The daily lock-bump PR carries `[ci all]` (see Upstream breakage below).
 
 ## What it builds
 
@@ -82,7 +87,7 @@ git fetch origin && git log --oneline origin/deploy-frieren..origin/main -- host
 ### Upstream breakage: where it stops
 
 The daily `auto-upgrade-pins.yml` run opens one PR (`chore/auto-upgrade-pins`)
-with a new `flake.lock`. Its commit and title carry `[ci all]`, so that PR builds
+with a new `flake.lock`. Its commit subject and title end in `[ci all]`, so that PR builds
 every CI-eligible active host instead of one anchor per runner shape: an upstream
 break that only reaches `fern` or `poseidon` fails there, with
 `::error title=<host> build failed::` and the first `error:` line in the job

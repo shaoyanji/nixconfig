@@ -87,11 +87,14 @@ jobs:
           # bump, not one anchor per runner shape: an upstream break in a host the anchor
           # does not cover (fern, poseidon) fails here, not on the host. The squash title
           # carries it to main, where the builds are cache hits and advance deploy-<host>.
+          # The marker must stay the LAST thing in the subject: nixcachix.yml ignores it
+          # mid-subject, in a body, and on any ref but this branch and main.
+          # `ci = false` hosts (minyx) are never swept by it.
           commit-message: 'chore(flake): auto-upgrade flake inputs and pins [ci all]'
           title: 'chore(flake): auto-upgrade flake inputs and pins [ci all]'
           body: |
             Automated daily flake & transitive pin upgrade.
-            This PR's CI builds every CI-eligible active host (`[ci all]`). Merge only when
+            This PR's CI builds every CI-eligible active host (`[ci all]`, so not `ci = false` hosts such as minyx). Merge only when
             every `build-machines (<host>)` leg is green; a red leg names its first error line
             in the job summary. Merging to main advances `deploy-<host>` for each green host
             (docs/ci-pipeline.md).
